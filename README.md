@@ -53,20 +53,18 @@ Chinese UI:
 ## Install
 
 1. Install DSH on Windows.
-2. Open **Plugins → Add plugin** and add this repository (<https://github.com/gjunyoung/dsh-tela>) or the npm package name.
-   From a terminal, the npm form is:
+2. Install the plugin with one of these methods:
 
    ```bash
-   dsh plugin add dsh-tela
-   ```
+   # Prebuilt GitHub Release package (recommended)
+   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v0.1.0/dsh-tela-0.1.0.tgz
 
-   To install directly from GitHub instead:
-
-   ```bash
+   # Or install directly from the GitHub repository
    dsh plugin add github:gjunyoung/dsh-tela
    ```
 
-   The npm package is `dsh-tela`; the GitHub repository is `gjunyoung/dsh-tela`.
+   You can also paste either the Release tarball URL or the repository URL into **Plugins → Add plugin**.
+   The npm package name is prepared as `dsh-tela`, but it is not published on npm yet; once it is, `dsh plugin add dsh-tela` will work too.
 3. Enable the plugin if it is not enabled yet. Open the **Tela** entry in the left sidebar.
 4. Use **Install engine / 一键下载并安装** in the engine card to install tela and ffmpeg, or point **Path settings / 路径设置** at an existing `tela.exe`.
 5. Download the required model files from the links shown in the panel and place them in the model folders, or reuse a local ComfyUI model directory in **Path settings**.
@@ -136,7 +134,21 @@ This is an unofficial community integration. If you are unsure whether your use 
 ### 安装
 
 1. 在 Windows 上安装 DSH。
-2. 打开 **插件 → 添加插件**，填入本仓库地址 <https://github.com/gjunyoung/dsh-tela>，npm 发布后也可以直接填 `dsh-tela`。
+2. 任选一种方式安装：
+   - 推荐：GitHub Release 安装包：
+
+     ```powershell
+     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v0.1.0/dsh-tela-0.1.0.tgz
+     ```
+
+   - 或直接安装 GitHub 仓库：
+
+     ```powershell
+     dsh plugin add github:gjunyoung/dsh-tela
+     ```
+
+   - 也可以在 DSH 的 **插件 → 添加插件**里粘贴上面任一地址。
+   - npm 包名已准备为 `dsh-tela`，但尚未发布；发布后也可以直接填 `dsh-tela`。
 3. 启用插件，点击左侧边栏的 **Tela**。
 4. 用「一键下载并安装」安装 tela 和 ffmpeg，或在「路径设置」里指定已有的 `tela.exe`。
 5. 按面板里的链接下载模型，放到模型目录，或在「路径设置」里填写 ComfyUI 模型目录来复用已有模型。
@@ -146,7 +158,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 模型文件不随仓库分发；tela 和模型权重分别遵守它们自己的许可证。tela 当前使用 Business Source License 1.1，使用前请阅读[上游许可证](https://github.com/sfumato-ai/tela/blob/main/LICENSE)。
 
-GitHub 仓库是 `gjunyoung/dsh-tela`，npm 包名是 `dsh-tela`。
+GitHub 仓库是 `gjunyoung/dsh-tela`，npm 包名已准备为 `dsh-tela`（暂未发布）。
 
 ## Development
 
