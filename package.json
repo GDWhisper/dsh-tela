@@ -1,0 +1,55 @@
+{
+  "name": "dsh-tela",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Unofficial Windows plugin for DeepSeek Harness (DSH) that installs, configures, and drives the local tela (MiniMax-H3) engine, with first/last-frame, reference, long-video, person-swap, scene-change, RelayVSR upscaling, and clip-library workflows.",
+  "author": "gjunyoung",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "assets",
+    "screenshots.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gjunyoung/dsh-tela.git"
+  },
+  "homepage": "https://github.com/gjunyoung/dsh-tela#readme",
+  "bugs": {
+    "url": "https://github.com/gjunyoung/dsh-tela/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "tela",
+    "minimax-h3",
+    "video-generation"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  }
+}

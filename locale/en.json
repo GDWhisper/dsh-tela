@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tela workbench",
+    "description": "Unofficial Windows panel for the local tela (MiniMax-H3) engine: install and configure tela and ffmpeg, generate first/last-frame, reference, long-video, person-swap, and scene-change clips, upscale with RelayVSR 2x, and manage clips. Requires an NVIDIA GPU and separately licensed tela and model weights."
+  }
+}
