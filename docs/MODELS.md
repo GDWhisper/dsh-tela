@@ -1,0 +1,145 @@
+# 模型下载地址（Tela 工作台）
+
+本页列出 Tela 工作台各功能用到的模型文件。模型文件由上游发布，不随本插件分发；请遵守各自的许可证。
+
+- **国内地址**：`hf-mirror.com`（Hugging Face 镜像）
+- **国外地址**：`huggingface.co`
+- 同一行两边是同一个文件的镜像，选一个下载即可。
+- 也可以去魔搭上自行下载，不过魔搭上有些只是原版或社区量化仓库，第三方 ComfyUI 量化包不保证 Tela 兼容；请以本页列出的发布者和文件名为准。
+- **文件名不要改**。插件的文件角色检查和 Tela 都依赖这些文件名。
+- 下面的 `model\...` 是建议目录（默认 `<tela 安装目录>\model\`）；插件不要求扫描目录，也可以直接在功能版本的「修改模型配置」里选择 ComfyUI 或任意位置的兼容文件。
+
+> 本文里的“Tela 支持”以 [Tela 官方模型说明](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 为准。模型地址是官方仓库和其 `hf-mirror.com` 镜像。
+
+## 先选显存档位
+
+| 显卡 / 显存 | 推荐档位 | 说明 |
+|---|---|---|
+| RTX 30 / 40 / 50，24GB 左右 | **INT8** | 画质最好，文件最大；16GB 也能跑一部分任务 |
+| RTX 30 / 40 / 50，16GB 或更低 | **INT4（W4A8）** | Sfumato 4-bit 权重，显存占用更低 |
+| RTX 50 系 Blackwell / RTX PRO 6000 / GB10 | 可用 **NVFP4** | 必须使用本页列出的 Sfumato Tela 校准版；RTX 30/40 不能运行 NVFP4 |
+
+同一套模型的主模型、文本编码器要配套：
+
+- INT8 主模型 + `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`
+- INT4（W4A8）主模型 + `qwen3vl_32b_minimax_h3_int4.safetensors`
+- NVFP4 主模型 + `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`（仅 Blackwell）
+- VAE 三套通用；LoRA 是可选项。
+
+## ⚠ 「文生图 / 图生图」生图模型特别说明
+
+**普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。**
+
+- 例如 `Comfy-Org/MiniMax-H3-Image` 里的 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`，以及社区里各种名字带 NVFP4 的 ComfyUI 生图包，都是给 ComfyUI 用的，不是 Tela 支持的权重。
+- 不要因为文件名同样带 `nvfp4` 就直接拿来用；Tela 的 NVFP4 只支持下面列出的 **Sfumato 为 Tela 校准的** H3-Image NVFP4 模型，而且只能在 Blackwell 显卡上运行。
+- Comfy-Org 的 H3-Image **INT8 convrot** 主模型在 Tela 支持清单里，可以使用；不要把它和 Comfy-Org 的 NVFP4 包混淆。
+- 文生图 / 图生图必须选 **H3-Image** 主模型；重绘使用 **Ref2VA** 主模型 + 图片 VAE。
+- 图片 VAE 必须是 2D 图片 VAE，不能用视频 VAE 或音频 VAE。
+- 插件改配置时的文件名角色检查只能判断文件不是明显选错类型；它不能判断 Tela 量化格式是否兼容。请以本页列出的文件和 Tela 官方清单为准。
+
+## 公共模型：文本编码器
+
+这些模型放在 `model\text_encoders\`（或直接在版本里选择现有路径）。
+
+| 用途 | 来源 → 文件 | 放置目录 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|---|
+| 文本编码器 · INT8（默认） | `Comfy-Org/MiniMax-H3` → `text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors`（27.14 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors) |
+| 文本编码器 · INT4（低内存） | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors`（14.73 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) |
+| 文本编码器 · NVFP4-AWQ（仅 Blackwell） | `Comfy-Org/MiniMax-H3` → `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`（15.69 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) |
+
+> 首尾帧、参考图、重绘、换人、换场景、文生图/图生图都需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，当前插件不替代。
+
+## 公共模型：VAE
+
+这些模型放在 `model\vae\`。
+
+| 用途 | 来源 → 文件 | 放置目录 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|---|
+| 视频 VAE | `Comfy-Org/MiniMax-H3` → `vae/minimax_h3_video_vae_int8_convrot.safetensors` | `model\vae\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |
+| 音频 VAE | `Comfy-Org/MiniMax-H3` → `vae/minimax_h3_audio_vae_fp32.safetensors` | `model\vae\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) |
+| 图片 VAE（推荐，2D） | `ostris/ostris_h3_image_vae` → `ostris_h3_image_vae_fp16.safetensors` | `model\vae\` | [国内](https://hf-mirror.com/ostris/ostris_h3_image_vae/resolve/main/ostris_h3_image_vae_fp16.safetensors) | [国外](https://huggingface.co/ostris/ostris_h3_image_vae/resolve/main/ostris_h3_image_vae_fp16.safetensors) |
+| 图片 VAE（官方备用，2D） | `Comfy-Org/MiniMax-H3-Image` → `vae/minimax_h3_image_vae_fp16.safetensors` | `model\vae\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) |
+
+- 视频、音频 VAE 用于视频生成（首尾帧、参考图、长视频、换人/换场景）。
+- 图片 VAE 用于文生图、图生图、重绘。Ostris 版是 Tela 推荐项，官方版是自动回退项；两个二选一即可。
+
+## 主模型：首尾帧 / 长视频
+
+这些模型放在 `model\diffusion_models\`。这是 FL2VA 系列。
+
+| 档位 / 来源 | 文件 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|
+| INT8 · `Comfy-Org/MiniMax-H3` | `minimax_h3_fl2va_pruned_int8_convrot.safetensors`（21 GB） | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) |
+| INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-fl2va-int4.safetensors`（11.78 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) |
+| NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4`（仅 Blackwell） | `minimax-h3-fl2va-nvfp4.safetensors`（12.83 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) |
+
+可选 LoRA（放 `model\loras\`）：`pika_h3_flex_fl2va_v1_bf16.safetensors`。不加 LoRA 也能运行。INT4/NVFP4 主模型配 LoRA 时需要按 Tela 的说明使用对应应用方式；不熟悉时先不加 LoRA。
+
+## 主模型：参考图 / 重绘
+
+这些模型放在 `model\diffusion_models\`。这是 Ref2VA 系列。
+
+| 档位 / 来源 | 文件 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|
+| INT8 · Tela 官方基础版 · `Comfy-Org/MiniMax-H3` | `minimax_h3_ref2va_pruned_int8_convrot.safetensors`（21 GB） | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) |
+| INT8 · Singularity 社区版 · `WarmBloodAban/Minimax-h3_Singularity` | `Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors`（21 GB） | [国内](https://hf-mirror.com/WarmBloodAban/Minimax-h3_Singularity/resolve/main/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors) | [国外](https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/resolve/main/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors) |
+| INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-ref2va-int4.safetensors`（11.77 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-ref2va-int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-ref2va-int4.safetensors) |
+| NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4`（仅 Blackwell） | `minimax-h3-ref2va-nvfp4.safetensors`（12.83 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-ref2va-nvfp4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-ref2va-nvfp4.safetensors) |
+
+- **参考图**：选一个 Ref2VA 主模型；INT8 的官方基础版和 Singularity 版二选一。
+- **重绘**：使用 Ref2VA 主模型 + 图片 VAE；它不使用 H3-Image 主模型。
+- 可选 LoRA（放 `model\loras\`）：`pika_h3_flex_ref2va_v1_bf16.safetensors`。
+
+## 主模型：换人 / 换场景
+
+这些模型放在 `model\diffusion_models\`。
+
+| 功能 / 档位 | 来源 → 文件 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|
+| 换人 · INT8（推荐） | `Viggle/Viggle-Remake` → `int8/viggle_remake_swap_pruned_int8_convrot.safetensors` | [国内](https://hf-mirror.com/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_swap_pruned_int8_convrot.safetensors) | [国外](https://huggingface.co/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_swap_pruned_int8_convrot.safetensors) |
+| 换场景 · INT8（推荐） | `Viggle/Viggle-Remake` → `int8/viggle_remake_edit_pruned_int8_convrot.safetensors` | [国内](https://hf-mirror.com/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_edit_pruned_int8_convrot.safetensors) | [国外](https://huggingface.co/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_edit_pruned_int8_convrot.safetensors) |
+| 换人 · INT4/W4A8 | `sfumato-ai/Viggle-Remake-INT4` → `dit/viggle-remake-swap-int4.safetensors` | [国内](https://hf-mirror.com/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-swap-int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-swap-int4.safetensors) |
+| 换场景 · INT4/W4A8 | `sfumato-ai/Viggle-Remake-INT4` → `dit/viggle-remake-edit-int4.safetensors` | [国内](https://hf-mirror.com/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-edit-int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-edit-int4.safetensors) |
+| 换人 · NVFP4（仅 Blackwell） | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/viggle-remake-swap-nvfp4.safetensors` | [国内](https://hf-mirror.com/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-swap-nvfp4.safetensors) | [国外](https://huggingface.co/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-swap-nvfp4.safetensors) |
+| 换场景 · NVFP4（仅 Blackwell） | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/viggle-remake-edit-nvfp4.safetensors` | [国内](https://hf-mirror.com/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-edit-nvfp4.safetensors) | [国外](https://huggingface.co/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-edit-nvfp4.safetensors) |
+
+换人/换场景还需要文本编码器、视频 VAE 和音频 VAE；首次配置选 INT8 那一行即可。如果 Hugging Face 页面要求同意许可证，请先在页面上完成登录和接受。
+
+## 主模型：文生图 / 图生图（H3-Image）
+
+这些模型放在 `model\diffusion_models\`。下面三种是 Tela 支持的 H3-Image 主模型。**NVFP4 选项只适用于 Blackwell。**
+
+| 档位 / 来源 | 文件 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|
+| INT8 · `Comfy-Org/MiniMax-H3-Image` | `minimax_h3_image_pruned_int8_convrot.safetensors`（21 GB） | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors) |
+| INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-image-int4.safetensors`（11.78 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-image-int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-image-int4.safetensors) |
+| NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4`（仅 Blackwell） | `minimax-h3-image-nvfp4.safetensors`（12.83 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-image-nvfp4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-image-nvfp4.safetensors) |
+
+**不要使用：** `Comfy-Org/MiniMax-H3-Image` 的 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`（普通 ComfyUI NVFP4）或任何社区 ComfyUI NVFP4 生图权重。它们不在 Tela 支持清单中。NVFP4 H3-Image 请只用上表的 `sfumato-ai/MiniMax-H3-NVFP4` 文件，并且只能用于 Blackwell 显卡。
+
+文生图 / 图生图还需要 [文本编码器](#公共模型文本编码器) 和 [图片 VAE](#公共模型vae)。
+
+## 超分：RelayVSR 2x（可选）
+
+模型放 `model\upscale_models\`，VAE 放 `model\vae\`。超分功能的模型版本需要同时选择模型和匹配的 VAE（2x 配 2x）。
+
+| 用途 | 来源 → 文件 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|
+| 超分模型 | `Comfy-Org/RelayVSR` → `diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors` | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) |
+| 超分 VAE | `Comfy-Org/RelayVSR` → `vae/relayvsr_flash_vae_x2_fp32.safetensors` | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) | [国外](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) |
+
+## 可选：LoRA 和 DWD 适配器
+
+首次跑通可以先不下载这些。
+
+- 首尾帧 / 长视频 6 步 LoRA：`Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_fl2va_v1_bf16.safetensors`（[国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors) / [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors)）
+- 参考图 6 步 LoRA：`Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_ref2va_v1_bf16.safetensors`（[国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) / [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors)）
+- Pi-H3 1.5 DWD 适配器（首尾帧配置选 DWD 类型时需要）：`Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` 或 `pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors`（[4 步国内](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) / [4 步国外](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors)；[2 步国内](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors) / [2 步国外](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors)）
+
+## 用法速查
+
+1. 先确定显存档位，下载对应的一套主模型、文本编码器、VAE；需要某一个功能时再下载它的专用主模型。
+2. 把文件放到上面的建议目录；也可以保留在 ComfyUI 原目录。**不要改文件名**。
+3. 在功能页签旁的模型版本配置里逐个选择文件。**不要把 H3-Image 主模型选成 Ref2VA，也不要把 Ref2VA 选成 H3-Image。**
+4. 如果下载慢，使用表格里的“国内”链接；用 `hf` 命令时也可以先设 `$env:HF_ENDPOINT = "https://hf-mirror.com"`。
+5. 用 Tela 原生命令时，模型清单来源见 [Tela CLI 文档](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md)。

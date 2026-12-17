@@ -35,9 +35,176 @@ window.__ModuleLoader__.load({
       ? 'Install and configure the engine; generate long videos / first-last frame / reference / remake / upscale and manage clips'
       : '安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 换人 / 超分并管理成片')
 
+    const PROMPT_PREF_KEY = 'tela-workbench.prompt-prefs.v1'
+    const PROMPT_GROUP_IDS = ['fl', 'ref', 'long']
+    const PROMPT_GROUP_LABELS = { fl: '首尾帧', ref: '参考图', long: '长视频' }
+    const PROMPT_DEFAULT_IDS = {
+      fl: 'default-fl-standard',
+      ref: 'default-ref-standard',
+      long: 'default-long-standard',
+    }
+    const PROMPT_DEFAULT_NAME = '标准 H3 提示词扩写'
+    const PROMPT_FIXED_REQUIREMENTS = {
+      fl: [
+        'H3 字段名与顺序：integrated_multimodal_description → overall_soundscape → non_diegetic_music。',
+        'FL2VA 官方指南一般偏好单镜头；用户明确要求，或故事/整体想法明确写了切镜头、镜头切换时，会使用多镜头并写 [Shot N]。若提供尾帧，尾帧必须在最后一个 [Shot N] 的结尾到达。',
+        '镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在片长内。',
+        '标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。',
+        '每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。',
+        '总时长必须匹配请求的片长；参考标签保持一致；优先具体视觉和声音细节；使用关键帧时说明首尾帧如何连接时间线。',
+      ],
+      ref: [
+        'H3 六段式字段名与顺序：subject_definitions → summary → retention_analysis → detailed_description → overall_soundscape → non_diegetic_music。',
+        '<Subject N> / <Picture N> / <Video N> / <Audio N> 标签在所有段落中保持同一含义；subject_definitions 定义引用内容，retention_analysis 说明保留或引用方式。',
+        'Ref2VA 可以使用一个或多个镜头；镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在片长内。',
+        '标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。',
+        '每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。',
+        '总时长必须匹配请求的片长；参考标签保持一致；优先具体视觉和声音细节。',
+      ],
+      long: [
+        '每个片段使用 H3 三段式字段名与顺序：integrated_multimodal_description → overall_soundscape → non_diegetic_music。',
+        'FL2VA 官方指南一般偏好单镜头；用户明确要求，或故事/整体想法明确写了切镜头、镜头切换时，会使用多镜头并写 [Shot N]。若提供尾帧，尾帧必须在最后一个 [Shot N] 的结尾到达。',
+        '每个片段的镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在当前片段时长内。',
+        '标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。',
+        '每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。',
+        '每段总时长必须匹配该段时长；参考标签保持一致；优先具体视觉和声音细节；使用关键帧时说明衔接。',
+      ],
+    }
+    const PROMPT_PLUGIN_REQUIREMENTS = {
+      fl: [],
+      ref: [],
+      long: [
+        '长视频片段数量与每段时长由界面字段决定；输出使用 片段1：、片段2：… 标记。',
+        '后续片段自动接上一段最后一帧，保持人物、场景、光线和动作连续。',
+      ],
+    }
+    function defaultPromptPrefs() {
+      const out = {}
+      for (const group of PROMPT_GROUP_IDS) {
+        out[group] = { profileId: PROMPT_DEFAULT_IDS[group] }
+      }
+      return out
+    }
+    function loadPromptPrefs() {
+      const out = defaultPromptPrefs()
+      try {
+        const raw = JSON.parse(window.localStorage.getItem(PROMPT_PREF_KEY) || 'null')
+        if (raw && typeof raw === 'object') {
+          for (const group of PROMPT_GROUP_IDS) {
+            if (!raw[group] || typeof raw[group] !== 'object') continue
+            if (typeof raw[group].profileId === 'string' && raw[group].profileId) out[group].profileId = raw[group].profileId
+          }
+        }
+      } catch { /* first run or storage blocked */ }
+      return out
+    }
+    function fallbackPromptProfiles() {
+      const out = {}
+      for (const group of PROMPT_GROUP_IDS) {
+        out[group] = [{
+          id: PROMPT_DEFAULT_IDS[group], group, name: PROMPT_DEFAULT_NAME,
+          rules: [], extra: '',
+        }]
+      }
+      return out
+    }
+    const PROMPT_TAB_GROUP = { fl: 'fl', ref: 'ref', feature: 'long' }
+    function promptGroupForTab(tab) {
+      return PROMPT_TAB_GROUP[tab] || 'fl'
+    }
+
     // Filled in below by the translation build; kept as one flat exact-match
     // dictionary, with a phrase fallback for runtime-composed messages.
     const EN_DICT = {"ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到 tela 安装文件夹下的 model\\vae 里。":"ComfyUI users: open ComfyUI's vae folder and copy minimax_h3_video_vae_*.safetensors and minimax_h3_audio_vae_fp32.safetensors into model\\vae in the tela installation folder.","ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。":"Once ComfyUI users set the ComfyUI model directory, those models are used automatically and don't need to be downloaded; if you can't find them there, you can also copy the text encoder files into model\\text_encoders in the tela installation folder."," 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。":" developed the local MiniMax-H3 video generation engine. Tela Workbench just wraps it as an easier-to-use panel in DSH; the actual inference, models, presets, and video generation all come from tela."," 放参考图（最多 9 张）、参考视频、参考音频，写六段式提示词；参考图会按顺序对应 <Picture 1>、<Picture 2> 等标签。":" add reference images (up to 9), reference videos, and reference audio, then write a six-part prompt; reference images correspond in order to <Picture 1>, <Picture 2>, etc.","· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）":"· INT8 main model: qwen3vl_32b_minimax_h3_int8_convrot.safetensors (about 27 GB)","模型放在别的位置（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 里）？那就填「模型目录」那一格。":"Models stored elsewhere (neither in model under the tela installation folder nor in ComfyUI)? Then fill in the \"Model directory\" field.","1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，保存后会自动扫描。":"1. Open \"Path settings\" and enter ComfyUI's models folder in \"ComfyUI model directory\"; it will scan automatically after saving.","1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。":"1. In the engine section, click \"One-click download and install\" and choose an installation folder (drive D recommended). The plugin will automatically install tela and ffmpeg."," 里 agent-default-model 的 provider / model 两行，然后重启 DSH。":" and set the agent-default-model provider / model lines, then restart DSH."," 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成":" connects the local tela (the local video generation engine for MiniMax-H3) to DSH. After installation, you can do the following in the panel with just mouse clicks: ","· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors":"· Audio VAE: e.g. minimax_h3_audio_vae_fp32.safetensors","采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）":"Sampling steps table (defaults to 6-step sampling for the pika H3 build; leave empty to use the default; any custom values must decrease and end with 0)","画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。":"Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below.","「钉帧」把这张固定到某一帧；留空表示不固定。参考帧必须是画过的角色，不是原视频的截图。":"\"Pin frame\" holds this image at a specific frame; leave empty for no pin. Reference frames must be drawn characters, not screenshots from the original video.","2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的；不需要复制。":"2. The main model, LoRA, and text encoder can be reused directly from ComfyUI; no need to copy them.","（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）":"(Width and height are rounded to the nearest multiple of 32, same as ComfyUI; frame count follows 17n+5 as required by the H3 model)","提示词里用 <Audio 1> 指定说话人；有音频时提交会自动切到「生成音频」":"Use <Audio 1> in the prompt to specify the speaker; when audio is present, submitting automatically switches to \"Generate audio\"","tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。":"tela is the underlying video/audio generation engine and must be installed separately first (about 500 MB).","4. 点「启动引擎」，等它显示就绪，去首尾帧页或参考图页提交第一条视频。":"4. Click \"Start engine\", wait until it shows ready, then go to the First/Last Frames tab or Reference Images tab to submit your first video.","新用户（没用过 ComfyUI，本机也没安装 MiniMax 相关模型）":"New users (never used ComfyUI and no MiniMax models installed locally)","后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量":"Later segments still have prompts; clear or delete them in the segment list first, then reduce the number of segments","重新查找 tela.exe 并读取 tela doctor 报告":"Find tela.exe again and read the tela doctor report","六段式提示词：说明人物保留、背景按 <Picture 1> 替换":"Six-part prompt: explain that the person is kept and the background is replaced with <Picture 1>","需要 MiniMax H3 的视频 VAE 和音频 VAE：":"Requires the MiniMax H3 video VAE and audio VAE:","上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库）":"An upscale process left over from the previous session is still running (the file will appear in the video library when it finishes)","显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）":"VRAM limit: cap engine usage to leave room for other programs (takes effect after restarting the engine)","取一段做新的引导视频（Viggle 建议 3–12 秒）":"Take a segment as the new guide video (Viggle recommends 3–12 s)","2. 如果模型放在别处，把实际路径填进「模型目录」。":"2. If the models are stored elsewhere, enter the actual path in \"Model directory\".","$d.Description = '选择安装文件夹'":"$d.Description = 'Select installation folder'","清空页面里填写的草稿（不会动配置和已生成的文件）":"Clear the draft entered on this page (configuration and generated files are not affected)","很慢或卡住可以取消，改用「打开发布页」手动下载":"If it's very slow or stuck, you can cancel and use \"Open release page\" to download manually","分段长文（每段以「片段1：」「片段2：」开头）":"Segmented script (each clip starts with 片段1： or 片段2：)","_fp32.safetensors）：请放到 ":"_fp32.safetensors): please place it in ","还没有安装 tela：先点「一键下载并安装」":"tela isn't installed yet: click \"One-click download and install\" first","把长文拆成片段，检查后一次性生成整条长视频":"Split the script into segments, review them, then generate the whole long video in one go","关闭之后这些修改（包括文本编码器）会丢掉。":"Closing will discard these changes (including the text encoder).","点一下，自动拆成片段并填到下面的提示词框":"Click to automatically split into segments and fill them into the prompt boxes below","第 0 步：先切到「换场景」并启动引擎":"Step 0: first switch to \"Scene swap\" and start the engine","模型（INT4，16G 显存推荐）：":"Models (INT4, recommended for 16G VRAM):","第 0 步：先切到「换人」并启动引擎":"Step 0: first switch to \"Person swap\" and start the engine","# 由插件的预设配置生成，可直接修改":"# Generated from the plugin's preset configuration; you can edit it directly"," · 已请求停止（当前段跑完后停）":" · Stop requested (will stop after the current segment finishes)","还没有配置模型，先去点「配置模型」":"No models configured yet; click \"Configure models\" first"," 帧），请在第 ② 步点「裁到 ":" frames); in Step ②, click \"Trim to ","还没选择（列表里能找到就不用选）":"Not selected yet (no need if you can find it in the list)","整体想法（你写一句或一段故事）":"Overall idea (write a sentence or a short story)","视频库是空的，先出片或拖入文件":"The video library is empty; generate a video or drag files in first","当前模型不支持读图，只用了文字":"The current model doesn't support image input, so only text was used","打开 tela 官方项目主页":"Open the official tela project page","根据第 1 段首帧画面，写 ":"Using the first frame of segment 1, write "," 秒；提示词时间范围要写到 ":" s; the prompt's time range must reach ","所有文件 (*.*)|*.*":"All files (*.*)|*.*","原来就用 tela 的用户":"Existing tela users","长视频至少需要 2 个片段":"Long videos need at least 2 segments","正在生成 / 已完成的视频":"Videos generating / completed","下载 ffmpeg 失败：":"Failed to download ffmpeg: ","至少需要 2 个存在的视频":"At least 2 existing videos are required","INT4 VAE 下载页":"INT4 VAE download page","首帧：不用（纯文字开头）":"First frame: none (text-only start)","· 视频库：勾选状态\n\n":"· Video library: selection state\n\n","没有附件服务，只用了文字":"No attachment service available; only text was used","结束时间必须大于开始时间":"End time must be later than start time","至少要拆出 2 个片段":"Must split into at least 2 segments","第 1 段首帧（可选）":"Segment 1 first frame (optional)","只能拖入 mp4 文件":"Only mp4 files can be dropped here","先做第 ④ 步的提示词":"Complete the prompt in Step ④ first","加速开关（spark）":"Acceleration switch (spark)","只能合并视频库里的视频":"Only videos from the video library can be merged","INT4 模型下载页":"INT4 model download page","已上传第 1 段首帧":"Segment 1 first frame uploaded","环境就绪：tela ":"Environment ready: tela ","纯文字 AI 写长文":"Text-only AI long script","拖入 mp4 也可以":"You can also drop an mp4 here"," 秒（跟随引导视频）":" s (follows guide video)","cfg（一般不用改）":"cfg (usually no need to change)","GitHub 返回 ":"GitHub returned ","引擎没有返回这个视频":"The engine did not return this video","tela 项目地址":"tela project URL","（已读取首帧图片）":" (first frame image read)","。更换方法：编辑 ":". To change this, edit ","已转成 24fps":"Converted to 24fps","（dsh 工作台）":" (dsh Workbench)","现在没有在跑长视频":"No long video is running right now","怎么打开这个面板":"How to open this panel","INT4 下载页":"INT4 download page","没有找到放大模型":"No upscale models found","源文件（视频库）":"Source file (video library)","已保存到视频库：":"Saved to video library: ","或把视频拖到这里":"or drag a video here","不支持的显存上限":"Unsupported VRAM limit","上传图片/视频":"Upload image/video","已粘贴为目标帧":"Pasted as target frame","已刷新当前数据":"Current data refreshed","拆分长文到片段":"Split script into clips","已完成的长视频":"Completed long videos","⚠ 这块显卡（":"⚠ This GPU (","先做第 ① 步":"Complete Step ① first"," 页 · 共 ":" page · total ","（引擎未启动）":" (engine not started)","引擎没有在运行":"The engine is not running","收到 0 字节":"Received 0 bytes","正在验证版本":"Verifying version","选择文件夹…":"Choose folder…","，点右边按钮":", click the button on the right","名称（可选）":"Name (optional)","跟随引导视频":"Match guide video","先选引导视频":"Select a guide video first","没有种子记录":"No seed recorded","不保存，关闭":"Close without saving","太大（上限 ":" too large (limit ","路径不存在：":"Path does not exist: "," 版本 v":" version v","草稿里有 ":"The draft has ","时长（秒）":"Duration (s)","停止长视频":"Stop long video"," 帧 · ":" frames · ","可以提交了":"Ready to submit","打开文件夹":"Open folder","下一页 ›":"Next page ›","文本编码器":"Text encoder","合并失败：":"Merge failed: ","文件不存在":"File not found","上传超时":"Upload timed out","放大查看":"View larger","启动中…":"Starting…","环境就绪":"Environment ready","取消安装":"Cancel installation","扫描中…":"Scanning…","未知类型":"unknown type","，但缺 ":", but missing ","已完成 ":"Completed ","参考图-":"Reference image-","引擎日志":"Engine logs","已加入 ":"Added "," 帧）：":"):","参考帧 ":"Reference frame ","已生成：":"Generated: ","换场景-":"Scene swap-","取消选中":"Deselect","保存时间":"Saved at","长视频-":"Long video-","  片段":"  片段","未检测":"Not detected","显存 ":"VRAM ","缺少：":"Missing: ","渲染中":"Rendering","失败：":"Failed: ","文件夹":"Folder","已选 ":"Selected ","预计 ":"Est. ","（第 ":" (frame "," 帧）":")","清除":"Clear","移除":"Remove","下移":"Move down","停止":"Stop","失败":"Failed","播放":"Play","图片":"Image","准备":"Preparing","换人":"Person swap","钉帧":"Pin frame","帧数":"Frames","像素":"px","可选":"Optional","温度":"Temp","强度":"Strength","从":"From","Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like \"片段1：\" (Chinese label + full-width colon).":"Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like \"片段1：\" (Chinese label + full-width colon).","把 VAE（relayvsr_flash_vae_x2_fp32.safetensors）放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要子文件夹），然后重新扫描。":"Put the VAE (relayvsr_flash_vae_x2_fp32.safetensors) into model\\vae under the tela installation folder (place it directly there, not in a subfolder), then rescan.","[reference generation] 把 <Video 1> 的背景和场景替换成 <Picture 1> 里的样子，人物、动作、镜头和原声保持不变。":"[reference generation] Replace the background and setting of <Video 1> with those in <Picture 1>, keeping the people, motion, camera, and original audio unchanged."," 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。":" Play, open in folder, delete; select multiple to \"Merge selected\" and adjust the order; each row's \"Continue from first/last frame\" and \"Continue with reference image\" puts this video's last frame into a new shot.","[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。":"[reference generation] Replace the person in <Video 1> with <Subject 1>, keeping the motion, camera, and timing unchanged.","· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）":"· INT4 main model: qwen3vl_32b_minimax_h3_int4.safetensors (approx. 14.7 GB)","在下面「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，其他都不用填，点保存；模型不用复制。":"Under \"ComfyUI model directory\" below, enter ComfyUI's models folder; nothing else needs to be filled in. Click Save; you don't need to copy the models."," 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长":" s; each clip 0.2–60 s (5–15 s recommended); the AI writes according to the number of clips and durations set here, so don't repeat the clip count or total duration in the overall idea","做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；钉帧填这张图取自第几帧，留空也行。":"How to: extract a frame from the video → Photoshop the background into the target setting (keep the people as they are) → upload; for the pinned frame, enter which frame this image was taken from, or leave it blank.","可选：不传图就是纯文字生成。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。":"Optional: no image means text-only generation. Drag and drop, click to upload, or paste with Ctrl+V; later clips automatically continue from the previous clip's last frame.","<Video 1> (throughout [Shot 1]): 表演、运镜、剪辑与音轨逐帧保留。":"<Video 1> (throughout [Shot 1]): preserve the performance, camera movement, editing, and audio track frame by frame.","模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*":"Models (*.safetensors)|*.safetensors|All Files (*.*)|*.*","· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。":"· The guide page in the right sidebar also has a \"Tela Workbench\" card; close and reopen the tab if it's already open.","· 提示词辅助：转 H3 格式、AI 扩写（能否读参考图取决于当前 DSH 模型）。":"· Prompt helpers: convert to H3 format and AI expand (whether reference images can be read depends on the current DSH model).","新用户：不用填。ComfyUI 用户：填 ComfyUI 的 models 文件夹。":"New users: leave blank. ComfyUI users: enter ComfyUI's models folder.","留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找":"Leave blank = search the model directory and ComfyUI's text_encoders automatically","第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧":"Clip 1 can be text only or start from an image; later clips automatically continue from the previous clip's last frame","标准 H3 三段式提示词；可用上面的 AI 写成长文再拆分，也可以直接粘贴":"Standard H3 three-part prompt; use the AI above to write a long version and split it, or paste it directly","· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。":"· Managed automatically: tela, ffmpeg, the working directory, and cache are all stored on the drive you choose for installation.","tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。":"tela needs ffmpeg and ffprobe to read videos, extract frames, and transcode.","GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）":"GPU limit: lowering usage lets you use the computer while jobs run, at the cost of speed (takes effect after restarting the engine)","下载包里没有找到 ffmpeg.exe / ffprobe.exe":"ffmpeg.exe / ffprobe.exe not found in the download package","比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。":"For example: a girl waits on a rainy street at night, sees a boy walk toward her, and the two turn and walk away together.","没找到换人的模型配置，去启动引擎下方选择功能和模型，并启动引擎":"No face-swap model configuration found. Choose a feature and model under Start Engine, then start the engine","种子（留空或 -1 = 每次随机；填数字 = 固定可复现）":"Seed (blank or -1 = random each time; enter a number = fixed and reproducible)","六段式，用 <Picture 1> / <Video 1>":"Six-part format, using <Picture 1> / <Video 1>","新用户留空；ComfyUI 用户填 models 文件夹":"New users leave blank; ComfyUI users enter the models folder","重新读取引擎状态、视频库和超分列表（不会离开当前页签）":"Reload engine status, video library, and upscaling list (without leaving the current tab)","开启后，任务完成会自动下载到视频库，不用手动点保存":"When on, finished jobs are automatically downloaded to the video library; no need to click Save manually","超分需要先关闭生成模型（引擎正在运行，占着显存）":"Upscaling requires stopping the generation model first (the engine is running and using VRAM)"," 个文件已不在（目录变了或被删了），已自动去掉":" files are no longer there (the folder changed or they were deleted) and have been removed automatically","没有找到 tela.exe，请先安装 tela":"tela.exe not found. Please install tela first.","请选择安装目录（必须选；建议放在空间大的盘）":"Choose an install directory (required; a drive with plenty of free space is recommended)","重新编码成更小的文件；高度留空则保持原分辨率":"Re-encode to a smaller file; leave height blank to keep the original resolution","knots 格式不对：必须递减并以 0 结尾":"Invalid knots format: must be decreasing and end with 0","· 换人：引导视频、参考帧、底图、提示词\n":"· Face swap: guide video, reference frames, base image, prompt\n","。第一次用的话，先点上面的「配置模型」。":". First time? Click \"Configure Models\" above first.","硬性要求：24 fps、17n+5 帧":"Requirements: 24 fps, 17n+5 frames","至少需要 2 个片段，每段都要有提示词":"At least 2 clips are required, each with a prompt","目标帧（painted frame）":"Target frame (painted frame)","tela 本身不带模型。至少需要：":"tela doesn't include models. You need at least:","先在「整体想法」里写一句或一段故事":"Write a sentence or paragraph in \"Overall idea\" first","这个 DSH 里没有可用的对话模型":"No chat model is available in this DSH","$d.Title = '选择文件'":"$d.Title = 'Select File'","超分模型（RelayVSR）：":"Upscaling model (RelayVSR):","在右侧栏打开 Tela 工作台":"Open Tela Workbench in the right sidebar","MiniMax-H3 本地引擎":"MiniMax-H3 local engine","· 超分：勾选和拖入的源文件\n":"· Upscaling: checked and dragged-in source files\n","放完以后点下面「重新扫描」。":"After placing them, click \"Rescan\" below.","：把对应文件放到模型目录的 ":": put the corresponding file in the model directory's ","引擎已停止，现在可以开始超分":"Engine stopped. You can start upscaling now.","把 mp4 拖到这里加入列表":"Drag mp4 files here to add them to the list","请选择要启动的功能和模型：":"Choose the feature and model to start:","· 视频 / 音频 VAE":"· Video / Audio VAE","要换人的那段，3–12 秒":"The segment to face-swap, 3–12 s","至少 1 张，最多 4 张":"At least 1, up to 4 images","这个功能还没有配置过模型":"No models have been configured for this feature yet","正在解压（可能要几十秒）":"Extracting (this may take several dozen seconds)","已转成 H3 格式 · ":"Converted to H3 format · ","：要用换场景，点右边按钮":": to use scene replacement, click the button on the right","下载并安装 ffmpeg":"Download and install ffmpeg"," 要填文件夹，不是文件：":" must be a folder, not a file: ","已粘贴为第 1 段首帧":"Pasted as the first frame of clip 1","没有可以放置图片的位置":"No place to put the image","提示词（H3 三段式）":"Prompt (H3 three-part)","超分（把已有片子放大）":"Upscale (enlarge an existing video)","已保存，重启引擎后生效":"Saved. Takes effect after restarting the engine.","首帧图片没能发给模型：":"Could not send the first-frame image to the model: ","INT8 模型下载页":"INT8 model download page","VAE（视频/音频）":"VAE (video/audio)"," · 未读取任何图片":" · No images read","至少需要 2 个片段":"At least 2 clips are required","开始超分（先停引擎）":"Start upscaling (stop engine first)","已转成 24fps：":"Converted to 24 fps: ","启动或重启引擎后生效":"Takes effect after starting or restarting the engine","只有模型放在别处才填":"Only fill in if the models are kept elsewhere"," 指向的路径不存在：":" path does not exist: ","上传失败：网络错误":"Upload failed: network error","没有需要保存的改动":"No changes to save","只支持图片或视频：":"Only images or videos are supported: ","超分模型和 VAE":"Upscaling model and VAE","引擎正在用别的模型":"Engine is using a different model"," 段缺少尺寸或帧数":" clip is missing size or frame count","这个预设文件不存在":"This preset file does not exist"," 段还没有提示词":" clip has no prompt yet","找到 tela ":"Found tela ","至少放一张参考帧":"Add at least one reference frame","转成 24fps":"Convert to 24 fps","找不到模型文件：":"Model file not found: ","第 1 段首帧：":"Clip 1 first frame: ","模型配置文件：":"Model config file: "," · 主模型 ":" · Main model ","发现新版本 v":"New version v","AI 正在写…":"AI is writing…","转 H3 格式":"Convert to H3 format","打开输出文件夹":"Open output folder","已保存到视频库":"Saved to video library","目标帧（必填）":"Target frame (required)","找不到视频文件":"Video file not found","等待前面的任务":"Waiting for previous jobs","不认识的操作：":"Unknown action: ","一些下载地址":"Download links","（无损拼接）":" (lossless join)"," · 读取 ":" · Read ","尾帧（可选）":"Last frame (optional)"," · 约需 ":" · needs about ","抽一帧当底图":"Extract a frame as base image","保存到视频库":"Save to video library","任务已被移除":"The job was removed","下载大小不对":"Download size mismatch","路径读不到":"Cannot read path","版本发布：":"Releases: ","安装失败：":"Installation failed: ","检查失败：":"Check failed: ","先启动引擎":"Start the engine first","点击或拖入":"Click or drop files","分辨率未知":"Resolution unknown","正在上传 ":"Uploading ","先上传视频":"Upload a video first","」的模型。":"\" model.","\n…还有 ":"\n…and ","请选择模型":"Please select a model","抽帧失败：":"Frame extraction failed: ","更换素材":"Change media","长视频：":"Long video: ","检查更新":"Check for updates","模型目录":"Model directory","超分模型":"Upscaling model","已合并：":"Merged: ","切换中…":"Switching…","添加片段":"Add clip","参考图 ":"Reference image ","手动指定":"Specify manually","读取中…":"Loading…","已截取：":"Trimmed: ","截取片段":"Trim clip","渲染中…":"Rendering…","跟随视频":"Follow video","视频库（":"Video library (","采样方式":"Sampling method","生成第 ":"Generating ","> 第 ":"> #","感谢 ":"Thanks to ","未设置":"Not set","安装到":"Install to","种子 ":"Seed ","片段 ":"Clip ","实际：":"Actual: ","已选择":"Selected ","超分中":"Upscaling","裁到 ":"Trim to ","秒 到":"s to ","尾帧-":"last-frame-","关闭":"Close","缺 ":"Missing ","环境":"Environment","保存":"Save"," 秒":" s","音频":"Audio"," 张":" images","倍率":"Scale","帧率":"Frame rate","底图":"Base image","保持":"Keep","刷新":"Refresh","种子":"Seed","尾帧":"Last frame","把 RelayVSR 2x 模型放到 tela 安装文件夹下的 model\\upscale_models 里（或 ComfyUI 的 upscale_models 里，如果你填了 ComfyUI 目录）；也可以点「选择模型文件」指定。":"Put the RelayVSR 2x model in model\\upscale_models under the tela install folder (or ComfyUI's upscale_models if you set a ComfyUI folder); you can also click “Select model file” to choose it.","· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）":"· Video VAE: e.g. minimax_h3_video_vae_int8_convrot.safetensors (or minimax_h3_video_vae_fp16.safetensors)","把 seedvr2 / relayvsr 权重放进 tela 模型根的 upscale_models\\ 目录，或 ComfyUI 的 models\\upscale_models\\ 下":"Put seedvr2 / relayvsr weights in the upscale_models\\ folder under tela's model root, or under ComfyUI's models\\upscale_models\\","只有模型放在别的位置时才需要填（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 目录里）。新用户和 ComfyUI 用户都不用填。":"Only needed when models are somewhere else (neither in the model folder under the tela install folder nor in the ComfyUI folder). New users and ComfyUI users don't need to fill this in.","自己下载模型，放到 tela 安装文件夹下的 model 文件夹（例如 D:\\Tela\\model），然后下面的输入框都不用填，点保存。":"Download the models yourself and put them in the model folder under the tela install folder (e.g. D:\\Tela\\model), then leave the fields below blank and click Save.","自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。":"Auto-install puts ffmpeg.exe and ffprobe.exe in the bin folder under the tela install folder; put them there too if you download them manually.","实测 · RTX 5060 Ti 16G + DDR5 32G · 15 秒 736×1312 · 耗时约 10 分钟":"Measured · RTX 5060 Ti 16G + DDR5 32G · 15 s at 736×1312 · about 10 minutes","2. 按页面提示下载模型，放到「安装目录\\model」对应的子文件夹（也提供 HuggingFace 下载链接）。":"2. Download the models as prompted on the page and put them in the matching subfolders under “Install folder\\model” (HuggingFace download links are also provided).","3. VAE 需要复制到「安装目录\\model\\vae」里，并且平铺不要放子文件夹；超分 VAE 也一样。":"3. VAE files must be copied into “Install folder\\model\\vae” flat, with no subfolders; same for the upscale VAE."," 源文件来自视频库；在列表里选视频、选超分模型和倍率，开始超分。超分 VAE 要放在「模型目录\\vae」。":" Source files come from the video library; select a video in the list, choose the upscale model and scale, then start upscaling. Put the upscale VAE in “Model folder\\vae”.","<Subject 1>: 你在 <Picture 1> 里画的人物（保持长相、发型、服装不变）。":"<Subject 1>: The person you drew in <Picture 1> (keep their face, hairstyle, and clothing unchanged).","模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。":"Models come from tela's model folder and, if set, ComfyUI's model folder; if not found, enter the path manually.","放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要放子文件夹）。":"Put it in model\\vae under the tela install folder (directly inside, no subfolders).","换人 / 换场景只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。":"For person swap / scene swap you only choose a model; the other settings (sampler, steps, audio, etc.) are the official fixed values and don't need changing.","），用于指定说话人的音色。请在有对白的段落里用 <Audio N> 标注是谁在说话；":"), used to specify the speaker's voice. In dialogue segments, use <Audio N> to mark who is speaking;","上次会话的超分进程仍在运行，等它结束再开始（或到任务管理器结束 tela.exe）":"An upscale process from the last session is still running; wait for it to finish before starting (or end tela.exe in Task Manager)","它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。":"It generates each clip automatically, uses the last frame of the previous clip as the first frame of the next, and finally combines them into one long video.","如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。":"If you like tela, feel free to Star the project page, report issues, or contribute.","如果已经有 ComfyUI，在「路径设置」填 ComfyUI 模型目录。":"If you already have ComfyUI, enter the ComfyUI model folder in “Path settings”.","引擎首次启动要读约 19 GB 权重，通常 20–30 秒，请勿重复点击":"The engine loads about 19 GB of weights on its first start; it usually takes 20–30 s, so don't click repeatedly","底图只是拿去画：画好后上传到第 ③ 步，并在那张图的「钉帧」里填 ":"The base image is only for painting: once painted, upload it to step ③ and fill in that image's “pin frame” with ","安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。":"Install the engine, configure models, generate videos, upscale, and save and manage finished clips without using the command line.","· 左侧边栏点「Tela 工作台」图标：在主区域打开完整面板。":"· Click the “Tela Workbench” icon in the left sidebar to open the full panel in the main area.","放人物 / 场景 / 道具图或参考视频，走 Ref2VA 管线":"Add character / scene / prop images or reference videos to use the Ref2VA pipeline","把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致":"Send the first frame of clip 1 to the AI so clip 1's prompt matches this image","没有找到放大模型（upscale_models 目录为空）":"No upscale models found (the upscale_models folder is empty)","提取这条视频的最后一帧，在首尾帧页新建一个镜头并填成首帧":"Extract the last frame of this video, then create a new shot on the First/Last frame page and set it as the first frame","ComfyUI 用户（模型已经在 ComfyUI 里）":"ComfyUI users (models already in ComfyUI)","先在提示词框里写一句话，比如「两个人在夕阳下接吻」":"First write a sentence in the prompt box, e.g. “two people kissing at sunset”","建议 3–12 秒，当前偏短或偏长（不影响提交）":"Recommended 3–12 s; current length is too short or too long (won't block submission)","一键下载并安装 ffmpeg（约 35 MB）":"Download and install ffmpeg in one click (about 35 MB)","先检查或手动修改长文，再设置全片共用的画面参数":"Review or edit the long text first, then set the visual settings shared by the whole film","4. 「配置模型」里选好模型后启动引擎即可。":"4. Pick the models in “Configure models”, then start the engine.","1–2 张：源视频某帧，背景已换成你要的样子":"1–2 images: a frame from the source video with the background changed to the look you want","引擎正在运行，超分需要独占显存：请先停止引擎":"The engine is running; upscaling needs exclusive GPU memory, so stop the engine first","发布页里没有找到 Windows 的压缩包":"No Windows archive found on the release page","模型（sfumato-ai INT4）：":"Model (sfumato-ai INT4):","放好以后关闭这个窗口，点「重新扫描」。":"Once it's in place, close this window and click “Rescan”.","不会动：\n· 模型配置 / 路径设置\n":"Unaffected:\n· Model configuration / path settings\n","留空 = 自动查找 tela.exe":"Leave blank = find tela.exe automatically","已经装好了？选 tela.exe…":"Already installed? Select tela.exe…","换过去，引擎会重启（约 30 秒）":" to switch; the engine will restart (about 30 s)","压缩包里没有找到 tela.exe":"tela.exe not found in the archive","tela 与模型目录（本机路径）":"tela and model folders (local paths)","引擎没有在运行，先点「启动引擎」":"The engine isn't running; click “Start engine” first","已请求停止：当前这段跑完后会停":"Stop requested: it will stop after the current clip finishes","先做第 ③ 步（放一张目标帧）":"Do step ③ first (add a target frame)","· 已安装的 tela 和模型":"· Installed tela and models","· 主模型（首尾帧或参考图）":"· Main model (First/Last frame or Reference)","tela 面板渲染失败：\n\n":"Failed to render the tela panel:\n\n","只提交本片段任务，可重复提交":"Submits only this clip's job; you can submit again","必须是 17n+5（最接近 ":"Must be 17n+5 (closest ","tela 安装文件夹下的 ":"in the tela install folder: ","草稿已清空，配置和文件没动":"Draft cleared; configuration and files are untouched","（未选视频，按 9:16）":"(No video selected, using 9:16)","（可能不是这个功能的模型）":"(may not be a model for this feature)","没找到 tela.exe":"tela.exe not found","放好以后点「重新扫描」。":"Once it's in place, click “Rescan”.","先上传「第 1 段首帧」":"Upload the “first frame of clip 1” first","换好人的成片，或原始视频":"A finished video with the person swapped, or the original video","找不到 LoRA 文件：":"LoRA file not found: "," 要填文件，不是文件夹：":" must be a file, not a folder: ","）。下一步：配置模型。":"). Next: configure models.","没有可以放置音频的位置":"No place to put the audio","完成后自动保存到视频库":"Save to the video library automatically when done","先在下面选择或拖入视频":"Select or drag in a video below first","先写第 ④ 步的提示词":"Write the prompt for step ④ first","不支持的 GPU 上限":"Unsupported GPU limit","（改完重启引擎生效）":"(restart the engine to apply changes)","tela 已装好（v":"tela installed (v","音频已存入输入文件夹":"Audio saved to the input folder","启动（约 30 秒）":" to start (about 30 s)","首尾帧（FL2VA）":"First/Last frame (FL2VA)","读不到引导视频的帧数":"Couldn't read the guide video's frame count","感谢 tela 团队":"Thanks to the tela team","还有没保存的模型配置":"Unsaved model configuration","已经有一条长视频在跑":"A long video is already running","临时预览（未保存）":"Temporary preview (not saved)","下载 ffmpeg":"Downloading ffmpeg","分段长文与画面设置":"Segmented long text and visual settings","先选择要超分的视频":"Select a video to upscale first","已提交换场景任务：":"Scene swap job submitted: ","安装 ffmpeg":"Installing ffmpeg","图片没能发给模型：":"Couldn't send the image to the model: ","文本编码器已更新":"Text encoder updated","首帧图与整体想法":"First frame and overall idea","底图已生成（第 ":"Base image generated (#","太大可以重新压缩":"Too large? You can recompress","手动选择模型文件":"Select model file manually","模型没有返回内容":"The model returned no content","各个功能怎么用":"How each feature works","· 文本编码器":"· Text encoder","已写好分段长文":"Segmented long text written","清晰度（MP）":"Resolution (MP)","已关闭自动保存":"Auto-save disabled","选择模型文件…":"Select model file…","压缩 / 转码":"Compress / transcode","上传要改的视频":"Upload the video to modify","文本编码器文件":"Text encoder file","引擎连接中断：":"Engine connection lost: ","读不到这个文件":"Couldn't read this file","文本编码器：":"Text encoder:","引擎启动成功":"Engine started","已是最新 v":"Up to date, v","首帧（可选）":"First frame (optional)","×2（固定）":"×2 (fixed)","上传引导视频":"Upload guide video","已选好模型。":"Model selected. ","没有生成文件":"No output file was generated","模型调用失败":"Model call failed","图片到这里":"Drop image here","还没有模型":"No models yet","打开发布页":"Open release page","（当前 v":"(current v","引擎加载中":"Engine loading","AI 扩写":"Expand with AI","输出文件夹":"Output folder","未选择视频":"No video selected","，最接近 ":", closest ","本页选中 ":"Selected on this page: "," 条成片？":" clips?","释放失败：":"Release failed: ","处理失败：":"Processing failed: ","上传图片":"Upload image","参考图：":"Reference:","路径设置":"Path settings","自定义：":"Custom: ","配置模型":"Configure models","已保存：":"Saved: ","各段不同":"Varies per clip","片段列表":"Clip list","（可选）":"(optional)","未知模型":"Unknown model","停止引擎":"Stop engine","遗留进程":"Orphaned process","生成模板":"Generate template","渲染失败":"Render failed","已删除 ":"Deleted ","已选好「":"Selected “","清空草稿":"Clear draft"," 段尾帧":" end frame","删不掉：":"Couldn't delete: ","顶栏：":"Top bar:","安装中":"Installing","验证中":"Verifying"," 分钟":" min","无音频":"No audio","首尾帧":"First/Last frame","视频库":"Video library","已取消":"Canceled"," 帧」":" frames”","：要用":": to use ","删除 ":"Delete ","取消":"Cancel","出错":"Error","完成":"Done","预览":"Preview","第 ":"#","共 ":"Total "," 个":" items","约 ":"about ","时长":"Duration","抽帧":"Extract frame","开始":"Start","致谢":"Credits","大小":"Size","首帧":"First frame","一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。":"One-click install downloads a ~500 MB archive into the tela-install folder next to the install directory, then extracts it to the folder you choose (~1.5 GB). It also downloads and installs ffmpeg/ffprobe automatically (~35 MB download, ~210 MB extracted). The archive is not deleted automatically; delete it yourself if you don't need it. You must choose the install location — pick a drive with plenty of free space. Possible issues: GitHub access is required, and a slow or blocked connection will make the install fail; you can use \"Open release page\" to download manually instead. The version is chosen automatically based on your GPU driver (CUDA 13.4 or 12.8), and drivers that are too old won't install. After installation, you still need to download models (new users) or configure models (ComfyUI users).","AI 写完后会出现在这里，也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...":"AI output will appear here when it's done; you can also write or edit it yourself:\nClip 1:\nintegrated_multimodal_description: ...\n\nClip 2:\n...","具体文件名、放哪个文件夹，见 docs/INSTALL.md；国内下载慢可以设置 HF_ENDPOINT=https://hf-mirror.com。":"For exact filenames and where to put them, see docs/INSTALL.md; if downloads are slow in China, set HF_ENDPOINT=https://hf-mirror.com.","缺少 SeedVR2 的 VAE（seedvr2_ema_vae_fp16.safetensors）：请放到模型根的 vae\\ 目录":"Missing SeedVR2 VAE (seedvr2_ema_vae_fp16.safetensors): put it in the vae\\ folder at the model root"," 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「转 H3 格式」可整理提示词；提交后自动保存，可在视频库播放。":" Enter a prompt: you can give only a start frame, only an end frame, both, or text only; click \"Convert to H3 format\" to organize the prompt; submissions are saved automatically and can be played from the video library.","<Picture 1> (throughout [Shot 1]): 背景结构、家具、光线方向和色调来自这张目标帧。":"<Picture 1> (throughout [Shot 1]): The background structure, furniture, lighting direction, and color tone come from this target frame.","只支持 图片 / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a":"Only supports images / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a","<Subject 1> (throughout [Shot 1]): 外观完全来自 <Picture 1>。":"<Subject 1> (throughout [Shot 1]): The appearance comes entirely from <Picture 1>.","顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。":"The order is the merge order; each clip's duration can be changed individually. Resolution, aspect ratio, and audio are shared by all clips; clips are automatically re-encoded when resolution or codec settings differ.","<Subject 1>: 你在 <Picture 1> 里画的角色 —— 描述发型、脸、服装、体型。":"<Subject 1>: The character you drew in <Picture 1> — describe the hairstyle, face, clothing, and body type.","RelayVSR 2x：一步式关键帧 + Flash 解码器，速度比 SeedVR2 快很多":"RelayVSR 2x: one-step keyframe + Flash decoder, much faster than SeedVR2","<Video 1> (throughout [Shot 1]): 动作、构图与运镜逐帧保留。":"<Video 1> (throughout [Shot 1]): Motion, composition, and camera movement are preserved frame by frame."," s: 逐帧跟随 <Video 1> 的动作，把人物替换为 <Subject 1>。":" s: Follow the motion in <Video 1> frame by frame and replace the person with <Subject 1>.","4. 你的 tela 缓存、成片、输入、日志都在安装目录下，不占 C 盘用户目录。":"4. Your tela cache, finished videos, inputs, and logs all stay in the install directory, so nothing goes in the C: drive user folder.","当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新扫描。":"The tela.exe currently in use. If you change the install location, you can pick the new one directly; it rescans automatically after saving.","放到 tela 安装文件夹下的 model\\text_encoders 里。":"Place it in model\\text_encoders under the tela install folder.","缺少 RelayVSR 的 VAE（relayvsr_flash_vae_x":"Missing RelayVSR VAE (relayvsr_flash_vae_x","多段自动串行生成，最后拼成一条；需要引擎使用首尾帧 / FL2VA 预设":"Clips are generated automatically one after another and merged into one video at the end; the engine must use the First/Last frame / FL2VA preset","视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。":"The video library is empty. After a job finishes, click \"Save\" in the \"Asset queue\" and the file will appear here.","已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成":"New First/Last frame shot created (at the top): start frame = previous clip's end frame. Enter a prompt, then generate.","只支持 wav / mp3 / flac / ogg / m4a":"Only supports wav / mp3 / flac / ogg / m4a","没找到换场景的模型配置，去启动引擎下方选择功能和模型，并启动引擎":"No model configuration found for scene change. Go to the Start engine section below, select the feature and model, and start the engine.","硬性要求：24 fps、17n+5 帧；3–12 秒只是建议":"Hard requirements: 24 fps, 17n+5 frames; 3–12 s is only a suggestion","整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。":"Shared across the whole workbench. Saving triggers an automatic rescan; changes take effect after starting or restarting the engine.","释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复":"Frees the VRAM used by model weights while keeping the process running; the next render resumes in about 0.5 s","（DSH 全局默认模型，更换需改 profile 配置）":"(DSH global default model; change it in the profile configuration)","只读检查：读取本地版本并比对 GitHub 最新发布":"Read-only check: reads the local version and compares it with the latest GitHub release","的模型配置，去启动引擎下方选择功能和模型，并启动引擎":" model configuration. Go to the Start engine section below, select the feature and model, and start the engine.","显存已释放，进程保留；下次出片约 0.5 秒恢复":"VRAM released; the process stays running, and the next render resumes in about 0.5 s","· 已经生成的视频和上传到 input 的素材\n":"· Videos already generated and assets uploaded to input\n","输出到 tela 安装文件夹下的 output":"Output goes to the output folder in the tela install folder","这个位置只收图片，参考视频请放到「参考图」槽":"This slot only accepts images; put reference videos in the \"Reference\" slot","· 长视频：整体想法、分段长文、片段提示词\n":"· Long video: overall idea, segmented long script, clip prompts\n","帧数必须是 17n+5，去第 ② 步裁一下":"Frame count must be 17n+5 — trim it in step ②","支持仅首帧、仅尾帧、首尾都给，或纯文本生成":"Supports start frame only, end frame only, both, or text-only generation","点「生成模板」，然后按你的角色改一下描述":"Click \"Generate template\", then adjust the description for your character","tela 团队（sfumato-ai）":"tela team (sfumato-ai)","已停止；已经完成的段落保留在视频库。":"Stopped; clips that already finished remain in the video library.","尺寸（写成 宽x高，只能是字母 x）":"Size (write as widthxheight, using the letter x only)","你听不到音频内容，不要描述声音本身。":"You can't hear the audio content; do not describe the sound itself.","比如：雨夜街头；留空自动用时间命名":"e.g. rainy night street; leave empty to use the time as the name","doctor 没有返回可解析的结果":"doctor returned no parseable result","G）可能装不下，建议换更小的模型":"G) may not fit; a smaller model is recommended","\n\n文件会从磁盘删除，不能撤销。":"\n\nFiles will be deleted from disk; this cannot be undone.","，检查后点下面的「拆分到片段」":", then review and click \"Split into clips\" below","帧数必须是 17n+5（当前 ":"Frame count must be 17n+5 (current ","正在安装 ffmpeg，请稍等":"Installing ffmpeg, please wait","现在跑的不是这四个功能的模型":"The engine is currently running a model that isn't for any of these four features","正在取消安装 ffmpeg…":"Cancelling ffmpeg installation…","参考音频（可选） · 已放 ":"Reference audio (optional) · added ","引擎还在加载权重，稍等它就绪":"The engine is still loading weights; wait for it to be ready","ffmpeg（手动下载）：":"ffmpeg (manual download):","（参数不一致，已重新编码）":"(parameters differed, re-encoded)","已放弃这条，临时文件已删除":"Discarded this entry; temporary files deleted","没有找到 tela.exe":"tela.exe not found","tela 安装包/更新：":"tela installer/update:","INT8 VAE 下载页":"INT8 VAE download page","已选择 tela.exe":"tela.exe selected","ComfyUI 模型目录":"ComfyUI models directory","没有找到 ffmpeg：":"ffmpeg not found: ","只能删除输出目录里的文件":"Only files in the output directory can be deleted","路径设置（可指定文件）":"Path settings (files can be specified)","引擎现在跑的是别的功能":"The engine is currently running another feature","已开启：完成后自动保存":"Enabled: auto-save when done","第 0 步：先启动引擎":"Step 0: Start the engine first","放参考帧（你画的角色）":"Add reference frames (your drawn character)","先在提示词框里写一句话":"Write a sentence in the prompt box first","就绪 · 显存已释放":"Ready · VRAM released","tela 已安装：v":"tela installed: v","至少要有 2 个片段":"At least 2 clips are required","片段数量（2–12）":"Number of clips (2–12)","AI 根据首帧写长文":"AI long script from first frame","钉帧必须是整数帧号：":"Pin frame must be an integer frame number: ","提交后这里会显示结果":"Results will appear here after submitting","至少需要 2 个视频":"At least 2 videos are required","下载失败：HTTP ":"Download failed: HTTP ","合并视频（按顺序）":"Merge videos (in order)","缺少 ffmpeg":"ffmpeg missing","还没有完成的长视频":"No finished long videos yet","+ 添加下一个片段":"+ Add next clip","清空页面里的草稿？":"Clear the drafts on this page?","解压 ffmpeg":"Extracting ffmpeg","不是支持的图片格式":"Unsupported image format","正在处理，请稍等":"Processing, please wait","已加入超分队列：":"Added to upscale queue: ","已转成 mp4：":"Converted to mp4: ","帧数跟随引导视频":"Frame count follows the guide video","还缺少文本编码器":"Text encoder is still missing","没有这条超分任务":"No such upscale job","新用户怎么开始":"Getting started for new users","已粘贴为参考帧":"Pasted as reference frame","长视频开始生成":"Long video generation started","拆分并编辑片段":"Split and edit clips"," · 已提交「":" · Submitted \"","正在重新扫描…":"Rescanning…","先做第 ③ 步":"Do step ③ first","提交换场景任务":"Submit scene change job","（当前正在用）":"(currently in use)"," 段没有提示词":" has no prompt","不在输出目录里":"Not in the output directory","（还没配置）":"(not configured yet)"," 文件夹里。":" folder.","引擎还没启动":"The engine hasn't started yet","首帧：已上传":"Start frame: uploaded"," · 合计 ":" · Total ","提示词是空的":"Prompt is empty","删除本页选中":"Delete selected on this page","没有生成图片":"No image was generated","没有要改的项":"No changes to apply","拖入或粘贴":"Drag in or paste","显存 自动":"VRAM Auto","显存已释放":"VRAM released","切换并重启":"Switch and restart"," 帧 / ":" frames / ","当前使用 ":"Currently using ","已保存到 ":"Saved to ","已截取片段":"Clip trimmed","引擎未启动":"Engine not started","选择文件…":"Choose file…","一般不用填":"Usually leave blank","未知页签：":"Unknown tab: ","读不到帧数":"Couldn't read frame count","开始合并":"Start merge","首尾帧：":"First/Last frame:","释放显存":"Release VRAM","启动引擎":"Start engine","续首尾帧":"Continue from last frame","续参考图":"Continue reference","画面比例":"Aspect ratio","生成音频":"Generate audio","转换中…":"Converting…","扩写中…":"Expanding…","开始超分":"Start upscale","超分任务":"Upscale jobs","生成结果":"Generated result","渲染中 ":"Rendering ","，失败 ":", failed ","说明文档":"Documentation","退出码 ":"Exit code ","提取第 ":"Extracting clip ","帧数无效":"Invalid frame count","超分：":"Upscale:","下载中":"Downloading","解压中":"Extracting","长视频":"Long video","没找到":"Missing ","参考图":"Reference","换场景":"Scene change","钉帧 ":"Pin frame ","换人-":"Remake-","文件名":"Filename","分辨率":"Resolution","上移":"Move up","就绪":"Ready","配置":"Config","排队":"Queued","视频":"Video","模型":"Model","撤销":"Undo","超分":"Upscale","体积":"Size","帧号":"Frame","留空":"Leave empty"," 条":" items","操作":"Actions","默认":"Default","ComfyUI 用户：在「路径设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。":"ComfyUI users: after you set the ComfyUI models folder under “Path Settings,” the plugin will automatically use the text encoder from there, so no extra download is needed. If it cannot find it, you can also copy the text encoder file into model\\text_encoders under the tela install folder."," 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。":" Manage the clips yourself. Pick the first frame for clip 1 (optional) → describe your overall idea → set the number of clips and duration per clip → click “Write long script with text-only AI” or “Write long script with AI from first frame” → review the script, then click “Split script into clips” → review each clip → click “Start long video generation”.","更换方法：编辑 DSH profile 的 cordis.patch.yml 里 agent-default-model 的 provider / model，然后重启 DSH。":"To change it: edit the provider / model of agent-default-model in cordis.patch.yml in the DSH profile, then restart DSH.","只有当 tela 找不到文本编码器时才填（默认它会自己找 tela 安装文件夹下的 model\\text_encoders 和 ComfyUI 目录）。":"Only fill this in if tela cannot find the text encoder (by default it looks in model\\text_encoders under the tela install folder and in the ComfyUI folder).","下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。":"After downloading, put them in the diffusion_models, text_encoders, and vae folders under model in the tela install folder.","没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。":"This plugin would not exist without the work of the tela team. Thanks also to the MiniMax H3 and Comfy-Org communities for their models and workflows."," 上传引导视频，按页面步骤添加参考帧、底图、提示词，选好模型后提交。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。":" Upload a guide video, add reference frames, a base image, and a prompt by following the steps on the page, then choose a model and submit. The ffmpeg tools alongside can change frame rate, trim, and transcode.","1. 在「路径设置」的 tela.exe 一格直接选你现有的 tela.exe；插件会自动找到它旁边的模型和预设。":"1. In the tela.exe field under “Path Settings,” select your existing tela.exe; the plugin will automatically find the models and presets next to it.","下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。":"After downloading, put them in model under the tela install folder; or set the ComfyUI models folder and the models there will be used automatically."," 刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。":" Refresh only reloads the data and does not leave the current tab; Clear draft only clears what you entered on the page, without touching settings, models, or already generated files.","· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。":"· Click the “Tela Workbench” button at the top of the conversation: it opens the same workbench in the right sidebar, so you can chat and generate videos side by side."," s: 背景换成 <Picture 1> 的场景，人物与动作照 <Video 1> 保持不变。":" s: Replace the background with the scene in <Picture 1>, and keep the character and motion unchanged as in <Video 1>.","放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。":"Put it in model\\text_encoders under the tela install folder (place it directly inside).","3. 在「配置模型」里选择首尾帧/参考图/换人/换场景的模型配置文件，然后启动引擎。":"3. Under “Configure Models,” select the model config file for first/last frame, reference image, face swap, or scene change, then start the engine.","参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：":"Reference assets only support images / videos / audio (wav, mp3, flac, ogg, m4a):","按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。":"Merge in the order below. If resolution and codec match, the merge is lossless; otherwise it will re-encode automatically and take longer.","安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 换人 / 超分并管理成片":"Install and configure the engine, generate long videos / first/last frame / reference image / face swap / upscale, and manage finished videos","这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe":"This process is left over from a previous session, and the panel cannot cancel it: please end tela.exe in Task Manager.","已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成":"Created a new reference-image shot (at the top): reference image 1 = last frame of the previous clip. Fill in the prompt, then generate.","· 功能齐全：首尾帧、参考图、长视频、换人、换场景、超分、视频库。":"· Full-featured: first/last frame, reference image, long video, face swap, scene change, upscale, and video library.","3. 点「配置模型」选主模型；文本编码器可以自动查找，也可以手填。":"3. Click “Configure Models” to choose the main model; the text encoder can be found automatically or entered manually.","会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n":"This will clear:\n· First/last frame / reference image: shots, images/videos, audio, prompts\n","六段式，必须出现 <Picture 1> / <Video 1>":"Six-part format; <Picture 1> / <Video 1> must appear","提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1":"Extract the last frame of this video, create a new shot on the Reference Image tab, and fill it in as reference image 1","首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效":"On first use, configure your local model settings first; changes take effect only after you restart the engine.","· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。":"· Persistent engine: model weights are loaded only once, so you can generate repeatedly without reloading them.","下载完成后会自动解压并放到 tela 的 bin 文件夹":"After downloading, it will be extracted automatically into tela's bin folder"," sections labelled 片段1 .. 片段":" sections labelled 片段1 .. 片段","请先选择安装目录（建议选空间大的盘，比如 D 盘）":"Please choose an install directory first (we recommend a drive with plenty of free space, such as D:).","显存已释放；下次出片会自动恢复（约 0.5 秒）":"VRAM released; it will be restored automatically on the next generation (about 0.5 s).","没有找到「片段1：」「片段2：」这样的分段标记":"No clip markers such as \"片段1：\" or \"片段2：\" were found","视频只能放在「参考图」槽，切到参考图页签再粘贴":"Videos can only go in the “Reference Image” slot; switch to the Reference Image tab before pasting.","缺少文本编码器（text_encoders）":"Text encoder (text_encoders) is missing"," 帧，Viggle 只接受 17n+5（如 ":" frames; Viggle only accepts 17n+5 (e.g. ","需要 MiniMax H3 的文本编码器：":"A MiniMax H3 text encoder is required:","查看 Tela 工作台的简单说明和下载地址":"View the quick guide and download links for Tela Workbench","模型（INT8/ComfyUI 格式）：":"Models (INT8/ComfyUI format):","· 本地运行：视频和提示词不离开本机。":"· Runs locally: videos and prompts never leave your machine.","放完以后关闭这个窗口，点「重新扫描」。":"When done, close this window and click “Rescan”.","帧数必须是 17n+5，先点「裁到 ":"Frame count must be 17n+5; click “Trim to ","· 换场景：源视频、目标帧、提示词\n":"· Scene change: source video, target frame, prompt\n","参考图（Ref2VA） · 已放 ":"Reference image (Ref2VA) · added ","沿用 <Video 1> 的原声。":"Keep the original audio from <Video 1>.","点击上传，或把 mp4 拖到这里":"Click to upload, or drag an mp4 here","现在跑的不是换场景，去引擎卡切换":"You are not running scene change right now; switch to it in the Engine card.","下面的列表会随生成进度自动更新":"The list below updates automatically as generation progresses","请输入名称（默认用提示词开头）":"Enter a name (defaults to the start of the prompt)","帧数必须是 17n+5，例如 ":"Frame count must be 17n+5, for example ","模型（Comfy-Org）：":"Models (Comfy-Org):"," 段，填进下面的片段提示词框":" clips, placed in the clip prompt boxes below","先把要转换的文字写进提示词框":"First enter the text you want to convert in the prompt box","至少选择 2 个视频才能合并":"Select at least 2 videos to merge","ComfyUI 用户怎么用":"How to use with ComfyUI","读不到本地 tela 版本":"Could not read the local tela version"," 段的 H3 三段式提示词":" clips' H3 three-part prompt","引擎还在加载权重，等它就绪":"The engine is still loading weights; wait until it is ready","附加信息：本次提交还带有 ":"Additional info: this submission also includes ","配置每个功能的模型和参数":"Configure the model and parameters for each feature","台词保留原文语言，不翻译":"Keep dialogue in its original language; do not translate","· 自动保存、显存设置\n":"· Auto-save, VRAM settings\n","片段太多，最多 12 段":"Too many clips; the maximum is 12","不是支持的视频或音频格式":"Unsupported video or audio format","路径已保存，已重新扫描":"Path saved and rescanned","首帧：自动接上一段尾帧":"First frame: automatically continues from the previous clip's last frame","（引擎不支持中断渲染）":"(The engine does not support interrupting rendering)","需要转成 24 fps":"Needs to be converted to 24 fps","暂不配置（速度会很慢）":"Skip for now (will be very slow)","上传失败 HTTP ":"Upload failed: HTTP ","tela 项目主页：":"tela project page:","ffmpeg 已安装":"ffmpeg installed"," 个连续片段的故事。":" connected clips telling one continuous story."," 段 · 总时长约 ":" clips · total duration about ","先上传第 1 段首帧":"Upload the first frame of clip 1 first"," 超出范围（总帧数 ":" is out of range (total frames ","要用换人，点右边按钮":"To use face swap, click the button on the right","没有选择要超分的文件":"No files selected for upscaling","已经在安装了，请稍等":"Installation is already in progress, please wait","换人 / 换场景：":"Face swap / scene change:","还没安装 tela":"tela is not installed yet","这一段还没有提示词":"This clip has no prompt yet","帧数（17n+5）":"Frame count (17n+5)","[长视频] 完成 ":"[Long video] Completed ","请先安装 tela":"Please install tela first","Tela 工作台":"Tela Workbench","INT8 下载页":"INT8 download page","已存入输入文件夹":"Saved to the input folder"," 个，按顺序处理":" items, processed in order","已提交换人任务：":"Face swap task submitted:","至少放一张目标帧":"Add at least one target frame","没有可用的下载源":"No download source available","在文件夹中查看":"View in folder","一键下载并安装":"Download and install in one click","正在取消安装…":"Cancelling installation…","每段时长（秒）":"Duration per clip (s)","开始生成长视频":"Start generating long video","像素量（MP）":"Megapixels (MP)","在文件夹中显示":"Show in folder","已放弃这次结果":"This result was discarded","在文件夹中打开":"Open in folder","找不到源文件：":"Source file not found:"," 个参考音频（":" reference audio files (","提取尾帧失败：":"Failed to extract the last frame:","没有读到文件":"No file was read","已扩写 · ":"Expanded · ","本片段的任务":"Task for this clip","，已重新扫描":", rescanned","提示词与提交":"Prompt and submit","提交换人任务":"Submit face swap task"," 段生成失败":" generation failed","分块下载失败":"Chunked download failed","播放 · ":"Play · ","项目主页：":"Project page:","手动下载页":"Manual download page"," 张图/帧":" images/frames","当前任务 ":"Current task ","播放长视频":"Play long video","已超分 ×":"Upscaled ×","引导视频 ":"Guide video ","‹ 上一页":"‹ Previous","清空草稿…":"Clear draft…","引擎已停止":"Engine stopped","合并长视频":"Merging long video","音频不存在":"Audio not found","▶ 播放":"▶ Play","视频库：":"Video library:","检查中…":"Checking…","当前功能":"Current feature","重新扫描":"Rescan","已拆分 ":"Split into ","：要用 ":": to use ","正在跑：":"Running:","首尾帧-":"first-last-frame-","提交任务":"Submit task"," 个文件":" files","已压缩：":"Compressed:","检查规格":"Check specs","先选视频":"Select a video first","选择视频":"Choose video","合并所选":"Merge selected","模型文件":"Model file","保存第 ":"Saving ","未知页签":"Unknown tab","已停止":"Stopped","未选择":"Not selected","主模型":"Main model","已保存":"Saved","实际 ":"Actual ","音频 ":"Audio ","模型：":"Model:","排队中":"Queued","已压缩":"Compressed","已放 ":"Added "," 目录":" directory","下载":"Download","引擎":"Engine","端口":"Port","放弃":"Discard"," 帧":" frames","删除":"Delete"," 段":" clips","等待":"Waiting","更换":"Replace","比例":"Aspect ratio","高度":"Height","显存":"VRAM","内存":"RAM","分":"m","秒":"s"," 最左边 English / 中文 切换界面语言；刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。":" The English / 中文 button at the far left switches the interface language; Refresh reloads data without leaving the current tab; Clear draft only clears what is filled in the page and never touches configuration, models, or generated files.","· 左侧边栏点「Tela」图标：在主区域打开完整面板。":"· Click the \"Tela\" icon in the left sidebar to open the full panel in the main area.","目前仅接入RelayVSR 2x，后续会接入其他超分模型":"Currently only RelayVSR 2x is integrated; other upscaling models will be added later","模型目录看起来是 ComfyUI 的文件夹":"Model directory looks like a ComfyUI folder","「模型目录」填的是 ComfyUI 的 models 文件夹。\n\n如果要用 ComfyUI 的模型，请把它填到「ComfyUI 模型目录」，并清空「模型目录」；否则 tela 只会识别这个目录 vae 根文件夹里的 VAE，不会识别 ComfyUI 子文件夹里的 VAE，可能会一直提示缺 vae。\n\n你可以让插件自动改填并保存，也可以按当前设置继续保存。":"The \"Model directory\" currently points to ComfyUI's models folder.\n\nIf you want to use ComfyUI's models, enter that path under \"ComfyUI model directory\" and clear \"Model directory\". Otherwise tela only reads VAEs directly inside the model root's vae folder and will not see VAEs in ComfyUI subfolders, so it may keep reporting missing vae.\n\nYou can let the plugin move the path and save, or continue saving with the current settings.","自动改填并保存":"Move it and save","仍然保存":"Save anyway","放到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae；直接放进去，不要放子文件夹）。":"Place them in the vae folder of the active model directory (by default model\\vae under the tela installation folder; put the files directly in it, not in subfolders).","ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae）。":"ComfyUI users: open ComfyUI's vae folder and copy minimax_h3_video_vae_*.safetensors and minimax_h3_audio_vae_fp32.safetensors into the vae folder of the active model directory (by default model\\vae under the tela installation folder).","注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空（只有模型放在别处才填）；VAE 要平铺放在当前模型目录的 vae 里。":"Note: don't use the wrong path field — enter ComfyUI's models folder under \"ComfyUI model directory\" and leave \"Model directory\" empty (fill it only when your models live elsewhere); keep VAE files flat in the vae folder of the active model directory.","3. VAE 需要复制到「模型目录\\vae」里（默认是「安装目录\\model\\vae」），并且平铺不要放子文件夹；超分 VAE 也一样。注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空。":"3. Copy the VAE files into \"model directory\\vae\" (default: \"install folder\\model\\vae\") and keep them flat, not in subfolders; the same applies to the upscaling VAE. Note: don't use the wrong path field — enter ComfyUI's models folder under \"ComfyUI model directory\" and leave \"Model directory\" empty."}
+    Object.assign(EN_DICT, {
+      '文生图': 'Text to image',
+      '图生图': 'Image edit',
+      '重绘': 'Redraw',
+      '图片库': 'Image library',
+      '查看': 'View',
+      '名称': 'Name',
+      '生成图片': 'Generate image',
+      '图片库是空的。': 'The image library is empty.',
+      '正在生成图片，请稍候…': 'Generating image, please wait…',
+      '留空自动用「文生图-月日-时分」命名': 'Leave blank to name it automatically as "text-to-image-MMDD-HHmm"',
+      '用 MiniMax-H3-Image 从文字生成图片；生成结果保存在输出目录的 image 文件夹。': 'Generate images from text with MiniMax-H3-Image; results are saved to the image folder under the output directory.',
+      '查看、打开文件夹和删除已经保存的图片。': 'View, open in folder, and delete saved images.',
+      'MiniMax-H3-Image · 结果自动保存到输出目录的 image 文件夹': 'MiniMax-H3-Image · results are saved to the image folder under the output directory',
+      '描述你想要的画面，例如：阳光下的咖啡馆人像，35mm 镜头，纪实光感': 'Describe the image you want, e.g. a sunlit café portrait, 35mm lens, documentary feel',
+      '请先在右侧「修改模型配置」里配置文生图模型（H3-Image 主模型、文本编码器和图片 VAE）': 'Configure the text-to-image model first in "Edit model configuration" on the right (H3-Image weights, text encoder and image VAE).',
+      '输出到 tela 安装文件夹下的 output\\image': 'Saving to output\\image under the tela installation folder',
+      '输出到 tela 安装文件夹下的 output\\video': 'Saving to output\\video under the tela installation folder',
+      '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）': 'Reload engine state, video library, image library and upscale list (stays on this tab)',
+      '文生图：名称、提示词、比例、种子': 'Text to image: name, prompt, ratio, seed',
+      '文生图：名称、提示词、比例、种子、张数': 'Text to image: name, prompt, ratio, seed, count',
+      '已经生成的视频、图片和上传到 input 的素材': 'Generated videos, images, and files uploaded to input',
+      '按官方 H3-Image 提示词要求做 AI 扩写（使用 DSH 默认对话模型）': 'Expand with AI using the official H3-Image prompt requirements (uses the DSH default chat model)',
+      '撤销上一次提示词扩写': 'Undo the last prompt expansion',
+      '模型没有返回扩写结果': 'The model returned no expanded prompt',
+      '文生图只支持 AI 扩写': 'Text to image only supports AI expansion',
+      '复制': 'Copy',
+      '复制图片': 'Copy image',
+      '已复制图片': 'Image copied',
+      '没有图片路径': 'No image path',
+      '当前环境不支持复制图片': 'This environment cannot copy images',
+      '只能复制 PNG 图片': 'Only PNG images can be copied',
+      '读取图片失败：HTTP ': 'Failed to read image: HTTP ',
+      '张数': 'Count',
+      '生成张数': 'Image count',
+      '张': 'image(s)',
+      '（连续出图，可用于抽卡，建议种子随机）': '(continuous generations; useful for gacha sampling; random seed recommended)',
+      '种子必须是整数，留空或 -1 表示随机': 'Seed must be an integer; leave it blank or use -1 for random',
+      '提示词模板库': 'Prompt template library',
+      '模板只属于当前模式': 'Templates belong to this mode only',
+      '套用模板…': 'Apply template…',
+      '还没有模板': 'No templates yet',
+      '存为模板': 'Save as template',
+      '管理模板': 'Manage templates',
+      '把当前模式的模板填入提示词框': 'Fill the prompt from a template in this mode',
+      '当前模式还没有模板': 'No templates in this mode yet',
+      '把当前提示词保存为模板': 'Save the current prompt as a template',
+      '先在提示词框里写内容': 'Write something in the prompt box first',
+      '管理当前模式的模板库': 'Manage this mode\'s template library',
+      '✦ AI 扩写': '✦ AI expand',
+      'AI 扩写': 'AI expand',
+      '扩写中…': 'Expanding…',
+      '扩写语言': 'Expansion language',
+      'AI 扩写结果使用中文': 'AI expansion output uses Chinese',
+      'AI 扩写结果使用英文': 'AI expansion output uses English',
+      '撤销上一次提示词修改': 'Undo the last prompt change',
+      '固定底稿': 'Fixed base',
+      '无（不拼接）': 'None (prepend nothing)',
+      '固定底稿会在生成时自动加在本次提示词前面；默认无': 'The fixed base is prepended to the current prompt on generation; the default is none.',
+      '生成时自动加在本次提示词前': 'Prepended to the current prompt on generation',
+      '当前不使用固定底稿': 'No fixed base selected',
+      '未命名模板': 'Untitled template',
+      '当前固定底稿': 'Current fixed base',
+      '新建模板': 'New template',
+      '编辑模板': 'Edit template',
+      '模板名称': 'Template name',
+      '模板内容': 'Template content',
+      '请输入模板名称': 'Enter a template name',
+      '请输入模板内容': 'Enter template content',
+      '模板名称已经存在': 'That template name already exists',
+      '确认删除': 'Confirm delete',
+      '编辑': 'Edit',
+      '删除': 'Delete',
+      '取消固定底稿': 'Remove as fixed base',
+      '设为固定底稿': 'Set as fixed base',
+      '返回': 'Back',
+      '保存模板': 'Save template',
+      '关闭': 'Close',
+      '固定底稿从当前模式的模板里选择；没有选择时为无。': 'The fixed base is chosen from templates in this mode; none when unselected.',
+      '还没有模板。可以先在提示词框写好后点「存为模板」，或者点上面的「新建模板」。': 'No templates yet. Save the current prompt as a template, or create one with New template.',
+      '模板独立于草稿保存，清空草稿不会删除。': 'Templates are stored separately from drafts and are kept when drafts are cleared.',
+      '模板只保存正文，不会自动改写提示词或影响其他模式。': 'Templates store only text; applying one will not rewrite it or affect other modes.',
+      '写入固定底稿或完整提示词；套用时会填入当前提示词。': 'Write a fixed base or complete prompt; applying it fills the current prompt.',
+      '例如：写实棚拍产品': 'For example: realistic studio product shot',
+      '请先写提示词，或选择固定底稿': 'Write a prompt first, or select a fixed base',
+      '请先上传参考图': 'Upload a reference image first',
+      '按官方 H3-Image 重绘提示词要求做 AI 扩写（使用 DSH 默认对话模型）': 'Expand with AI using the official H3-Image redraw prompt requirements (uses the DSH default chat model)',
+      '按官方 H3-Image 参考图编辑提示词要求做 AI 扩写（使用 DSH 默认对话模型）': 'Expand with AI using the official H3-Image reference-edit prompt requirements (uses the DSH default chat model)',
+    })
     const translationCache = new Map()
     let phraseRegex = null
     let phraseKeys = []
@@ -61,6 +228,11 @@ window.__ModuleLoader__.load({
       [/^本页选中 (\d+) 条$/, (match) => match[1] + ' selected on this page'],
       [/^删除 (\d+) 条成片？$/, (match) => 'Delete ' + match[1] + ' clips?'],
       [/^删除 (\d+) 条$/, (match) => 'Delete ' + match[1]],
+      [/^生成结果（(\d+)）$/, (match) => 'Generated results (' + match[1] + ')'],
+      [/^图片库（(\d+)）$/, (match) => 'Image library (' + match[1] + ')'],
+      [/^删除 (\d+) 张图片？$/, (match) => 'Delete ' + match[1] + ' images?'],
+      [/^删除 (\d+) 张$/, (match) => 'Delete ' + match[1]],
+      [/^正在生成 (\d+) \/ (\d+)…$/, (match) => 'Generating ' + match[1] + ' / ' + match[2] + '…'],
       [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => 'Split into ' + match[1] + ' clips and filled into the clip prompt boxes below'],
     ]
     const protectText = (text) => {
@@ -139,6 +311,7 @@ window.__ModuleLoader__.load({
 
     const PANEL_ID = 'dsh-tela-workbench'
     const API = '/api/tela-workbench'
+    const TELA_IMAGE_TOOLS_EVENT = 'tela-workbench:image-tools'
     const DRAFT_KEY = 'tela-workbench.draft.v1'
 const REMAKE_KEY = 'tela-workbench.remake.v1'
 const readRemakeDraft = () => {
@@ -146,13 +319,327 @@ const readRemakeDraft = () => {
 }
 const SCENE_KEY = 'tela-workbench.scene.v1'
 const LONG_KEY = 'tela-workbench.long.v1'
+const IMAGE_KEY = 'tela-workbench.image.v1'
+const IMAGE_RESULTS_KEY = 'tela-workbench.image-results.v1'
+const IMAGE_PROMPT_SETTINGS_KEY = 'tela-workbench.image-prompt-settings.v1'
+const IMAGE_EDIT_MAX_REFS = 16
 const readSceneDraft = () => {
   try { return JSON.parse(window.localStorage.getItem(SCENE_KEY)) || {} } catch { return {} }
+}
+const readImageDraft = () => {
+  try { return JSON.parse(window.localStorage.getItem(IMAGE_KEY)) || {} } catch { return {} }
+}
+const readImagePromptDraft = (tab) => {
+  const draft = readImageDraft()
+  const legacy = typeof draft.prompt === 'string' ? draft.prompt : ''
+  const split = draft.editPrompt !== undefined || draft.redrawPrompt !== undefined
+  return {
+    text: split ? legacy : (tab === 'imgedit' || tab === 'redraw' ? '' : legacy),
+    edit: draft.editPrompt !== undefined
+      ? (typeof draft.editPrompt === 'string' ? draft.editPrompt : '')
+      : (!split && tab === 'imgedit' ? legacy : ''),
+    redraw: draft.redrawPrompt !== undefined
+      ? (typeof draft.redrawPrompt === 'string' ? draft.redrawPrompt : '')
+      : (!split && tab === 'redraw' ? legacy : ''),
+  }
+}
+const normalizeImageResults = (source) => {
+  if (!Array.isArray(source)) return []
+  const rows = []
+  const seen = new Set()
+  for (const row of source) {
+    if (!row || typeof row.path !== 'string' || !row.path || seen.has(row.path)) continue
+    seen.add(row.path)
+    rows.push(row)
+  }
+  rows.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
+  return rows
+}
+const normalizeImageCount = (value) => {
+  const count = Math.floor(Number(value))
+  if (!Number.isFinite(count)) return 1
+  return Math.min(8, Math.max(1, count))
+}
+const readImageResults = () => {
+  try { return normalizeImageResults(JSON.parse(window.sessionStorage.getItem(IMAGE_RESULTS_KEY) || '[]')) } catch { return [] }
+}
+const readImageModeDraft = () => {
+  // Older drafts stored one name/seed/count/aspect/MP set for all three image
+  // tabs. Seed each mode from those values once, then persist them separately.
+  const draft = readImageDraft()
+  const pickSeed = (value, fallback) => {
+    if (value === undefined || value === null) return fallback
+    const text = String(value)
+    return text === '' ? '-1' : text
+  }
+  const pickCount = (value, fallback) => {
+    if (value === undefined || value === null) return fallback
+    return String(normalizeImageCount(value))
+  }
+  const text = {
+    name: typeof draft.name === 'string' ? draft.name : '',
+    aspect: typeof draft.aspect === 'string' && draft.aspect ? draft.aspect : '1:1',
+    mp: draft.mp !== undefined && draft.mp !== null && draft.mp !== '' ? String(draft.mp) : '4',
+    seed: pickSeed(draft.seed, '-1'),
+    count: pickCount(draft.count, '1'),
+  }
+  return {
+    text,
+    edit: {
+      name: typeof draft.editName === 'string' ? draft.editName : text.name,
+      aspect: typeof draft.editAspect === 'string' && draft.editAspect ? draft.editAspect : 'auto',
+      mp: draft.editMP !== undefined && draft.editMP !== null
+        ? (draft.editMP === '' ? '4' : String(draft.editMP)) : text.mp,
+      seed: pickSeed(draft.editSeed, text.seed),
+      count: pickCount(draft.editCount, text.count),
+    },
+    redraw: {
+      name: typeof draft.redrawName === 'string' ? draft.redrawName : text.name,
+      seed: pickSeed(draft.redrawSeed, text.seed),
+      count: pickCount(draft.redrawCount, text.count),
+    },
+  }
+}
+const newImageTemplateId = () => 'tpl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7)
+const sanitizeImageTemplates = (input) => {
+  if (!Array.isArray(input)) return []
+  const rows = []
+  const seen = new Set()
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue
+    const id = typeof item.id === 'string' && item.id ? item.id : newImageTemplateId()
+    if (seen.has(id)) continue
+    const name = typeof item.name === 'string' ? item.name : ''
+    const text = typeof item.text === 'string' ? item.text : ''
+    if (!name.trim() && !text.trim()) continue
+    seen.add(id)
+    rows.push({ id, name, text })
+  }
+  return rows
+}
+const readImagePromptSettings = () => {
+  const fallbackLanguage = uiLang === 'en' ? 'en' : 'zh'
+  const blank = () => ({ language: fallbackLanguage, fixedBaseId: '', templates: [] })
+  const next = { text: blank(), edit: blank(), redraw: blank() }
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(IMAGE_PROMPT_SETTINGS_KEY) || 'null')
+    if (raw && typeof raw === 'object') {
+      for (const mode of ['text', 'edit', 'redraw']) {
+        const src = raw[mode]
+        if (!src || typeof src !== 'object') continue
+        if (src.language === 'zh' || src.language === 'en') next[mode].language = src.language
+        next[mode].templates = sanitizeImageTemplates(src.templates)
+        const baseId = typeof src.fixedBaseId === 'string' ? src.fixedBaseId : ''
+        next[mode].fixedBaseId = next[mode].templates.some((item) => item.id === baseId) ? baseId : ''
+      }
+    }
+  } catch { /* use defaults */ }
+  return next
+}
+const buildImageExpandInput = ({
+  mode, idea, promptLanguage, aspectRatio, canvas, refs, images, mask,
+}) => {
+  const input = {
+    idea,
+    mode: 'expand',
+    pipeline: 'image',
+    promptLanguage: promptLanguage === 'zh' ? 'zh' : 'en',
+  }
+  if (mode === 'redraw') {
+    input.task = 'redraw'
+    if (canvas) input.canvas = canvas
+    if (mask) input.mask = mask
+    const redrawRefs = Array.isArray(refs) ? refs.filter(Boolean) : []
+    if (redrawRefs.length) input.refs = redrawRefs
+  } else if (mode === 'edit') {
+    input.task = 'edit'
+    input.images = (Array.isArray(images) ? images : []).filter(Boolean)
+  } else {
+    input.aspectRatio = aspectRatio
+  }
+  return input
+}
+const normalizeRefSlots = (refs, limit) => {
+  const rows = []
+  for (let index = 0; index < limit; index += 1) {
+    const row = Array.isArray(refs) ? refs[index] : null
+    const path = row && typeof row.path === 'string' ? row.path : ''
+    rows.push({
+      path,
+      pin: path && row && row.pin !== undefined && row.pin !== null ? String(row.pin) : '',
+    })
+  }
+  return rows
 }
     const TAB_KEY = 'tela-workbench.tab.v1'
     const WORKBENCH_TAB_ID = 'dsh-tela-workbench/workbench'
     const WORKBENCH_KIND = 'tela-workbench'
     let clientCtx = null
+    const MODEL_PAGE_FOR_TAB = {
+      fl: 'fl', ref: 'ref', image: 'image', imgedit: 'image', redraw: 'repaint',
+      remake: 'remake', scene: 'scene', upscale: 'upscale',
+    }
+    const NAV_PAGE_FOR_TAB = Object.assign({}, MODEL_PAGE_FOR_TAB, { feature: 'fl' })
+    const MODEL_PAGES = [
+      { id: 'fl', label: '首尾帧' },
+      { id: 'ref', label: '参考图' },
+      { id: 'image', label: '文生图' },
+      { id: 'repaint', label: '重绘' },
+      { id: 'remake', label: '换人' },
+      { id: 'scene', label: '换场景' },
+      { id: 'upscale', label: '超分' },
+    ]
+    const MODEL_PAGE_LABELS = Object.fromEntries(MODEL_PAGES.map((item) => [item.id, item.label]))
+    const START_FUNCTIONS = [
+      { id: 'fl', label: '首尾帧', pageId: 'fl', tab: 'fl' },
+      { id: 'ref', label: '参考图', pageId: 'ref', tab: 'ref' },
+      { id: 'image', label: '文生图', pageId: 'image', tab: 'image' },
+      { id: 'imgedit', label: '图生图', pageId: 'image', tab: 'imgedit' },
+      { id: 'redraw', label: '重绘', pageId: 'repaint', tab: 'redraw' },
+      { id: 'feature', label: '长视频', pageId: 'fl', tab: 'feature' },
+      { id: 'remake', label: '换人', pageId: 'remake', tab: 'remake' },
+      { id: 'scene', label: '换场景', pageId: 'scene', tab: 'scene' },
+      { id: 'upscale', label: '超分', pageId: 'upscale', tab: 'upscale' },
+    ]
+    const FUNCTION_BY_ID = Object.fromEntries(START_FUNCTIONS.map((item) => [item.id, item]))
+    const FUNCTION_BY_TAB = Object.fromEntries(START_FUNCTIONS.map((item) => [item.tab, item]))
+    const TAB_HINTS = {
+      fl: '支持仅首帧、仅尾帧、首尾都给，或纯文本生成。',
+      ref: '放人物 / 场景 / 道具图或参考视频，走参考图管线。',
+      image: '用 MiniMax-H3-Image 从文字生成图片；生成结果保存在输出目录的 image 文件夹。',
+      imgedit: '用 MiniMax-H3-Image 按参考图改图；结果和文生图保存在同一个 image 文件夹。',
+      redraw: '官方重绘：Ref2VA 单张底图 + 降噪；结果保存在同一个 image 文件夹。',
+      feature: '长视频与首尾帧共用模型版本；这里切换会同时作用于两个页签。',
+          remake: '用引导视频和参考图替换人物；钉帧可选，按步骤完成后提交。',
+      scene: '用引导视频和目标帧替换场景或背景；按步骤完成后提交。',
+      upscale: '放大已有视频或图片；不需要启动生成引擎，开始前若有引擎在运行则先停止。',
+      outputs: '播放、查看、删除和合并已经保存的视频。',
+      images: '查看、打开文件夹和删除已经保存的图片。',
+      logs: '查看引擎运行日志；启动或切换异常时先看这里。',
+    }
+    function engineSessionText(pages, engine) {
+      const session = (engine && engine.session) || {}
+      const sessionPage = session.pageId && pages ? pages[session.pageId] : null
+      const label = (sessionPage && sessionPage.label)
+        || MODEL_PAGE_LABELS[session.pageId] || session.pageId || ''
+      return {
+        session,
+        label,
+        versionName: session.versionName || '',
+        text: session.versionName ? (label ? label + ' · ' : '') + session.versionName : '',
+      }
+    }
+    function pageEngineMatch(pageId, pages, engine) {
+      const page = pages && pages[pageId]
+      if (!page) return null
+      const summary = page.summary || {}
+      const status = (engine && engine.status) || 'stopped'
+      const sessionInfo = engineSessionText(pages, engine)
+      const sameTarget = Boolean(
+        sessionInfo.session.pageId === pageId
+        && sessionInfo.session.versionId === page.activeVersionId)
+      const ready = status === 'ready'
+      const matches = ready && sameTarget
+        && String(sessionInfo.session.fingerprint || '') === String(summary.fingerprint || '')
+      const pageLabel = page.label || MODEL_PAGE_LABELS[pageId] || pageId
+      const versionName = summary.versionName || '未配置'
+      return {
+        pageId,
+        page,
+        summary,
+        session: sessionInfo.session,
+        sessionInfo,
+        status,
+        ready,
+        starting: status === 'starting',
+        sameTarget,
+        matches,
+        stale: ready && sameTarget && !matches,
+        pageLabel,
+        versionName,
+        currentLabel: pageLabel + ' · ' + versionName,
+        engineModel: sessionInfo.text,
+      }
+    }
+    function pageModelNeedsConfig(page) {
+      const summary = page && page.summary
+      return Boolean(summary && (summary.visibleOk === false || summary.migrationPending))
+    }
+    const MODEL_VERSION_KINDS = {
+      fl: [
+        { id: 'pika', label: 'Pika H3' },
+        { id: 'dwd', label: 'Pi-H3 1.5（DWD）' },
+        { id: 'latent', label: '二采' },
+        { id: 'standard', label: '其他 H3' },
+      ],
+      ref: [
+        { id: 'pika', label: 'Pika H3' },
+        { id: 'latent', label: '二采' },
+        { id: 'standard', label: '其他 H3' },
+      ],
+      image: [{ id: 'image', label: 'H3-Image' }],
+      repaint: [{ id: 'ref2va', label: 'Ref2VA' }],
+      remake: [{ id: 'standard', label: 'Viggle' }],
+      scene: [{ id: 'standard', label: 'Viggle' }],
+      upscale: [
+        { id: 'relayvsr', label: 'RelayVSR' },
+        { id: 'seedvr2', label: 'SeedVR2' },
+      ],
+    }
+    const MODEL_ROLE_LABELS = {
+      checkpoint: '大模型',
+      textEncoder: '文本编码器',
+      videoVae: '视频 VAE',
+      audioVae: '音频 VAE',
+      imageVae: '图片 VAE',
+      dwdAdapter: 'DWD Adapter',
+      latentUpscaler: '潜空间放大器',
+      upscaler: '超分模型',
+      upscalerVae: '超分 VAE',
+      lora: 'LoRA',
+    }
+    const MODEL_SAMPLERS = [
+      '', 'euler', 'lcm', 'piflow', 'res_multistep', 'res_2s', 'er_sde',
+      'dpmpp_2m', 'euler_ancestral', 'dpmpp_2m_sde', 'dpmpp_3m_sde',
+    ]
+    function editorFileRoles(pageId, kind) {
+      if (pageId === 'upscale') {
+        return [
+          { role: 'upscaler', required: true },
+          { role: 'upscalerVae', required: true },
+        ]
+      }
+      if (pageId === 'fl' && kind === 'dwd') {
+        return [
+          { role: 'checkpoint', required: true },
+          { role: 'textEncoder', required: true },
+          { role: 'audioVae', required: true },
+          { role: 'dwdAdapter', required: true },
+        ]
+      }
+      if ((pageId === 'fl' || pageId === 'ref') && kind === 'latent') {
+        return [
+          { role: 'checkpoint', required: true },
+          { role: 'textEncoder', required: true },
+          { role: 'videoVae', required: true },
+          { role: 'audioVae', required: true },
+          { role: 'latentUpscaler', required: true },
+        ]
+      }
+      if (pageId === 'image' || pageId === 'repaint') {
+        return [
+          { role: 'checkpoint', required: true },
+          { role: 'textEncoder', required: true },
+          { role: 'imageVae', required: true },
+        ]
+      }
+      return [
+        { role: 'checkpoint', required: true },
+        { role: 'textEncoder', required: true },
+        { role: 'videoVae', required: true },
+        { role: 'audioVae', required: true },
+      ]
+    }
 
     const c = {
       base: 'var(--dsw-alias-bg-base)',
@@ -168,11 +655,113 @@ const readSceneDraft = () => {
       warn: 'var(--dsw-alias-state-warn-primary)',
       idle: 'var(--dsw-alias-state-idle-primary)',
     }
+    // The theme's layer-2 is nearly white and border-l1 is barely visible on a
+    // light background. Empty slots need a real surface and outline to read as
+    // drop targets instead of empty page space.
+    const EMPTY_SLOT_BG = 'color-mix(in srgb, ' + c.text2 + ' 7%, ' + c.layer2 + ')'
+    const EMPTY_SLOT_BORDER = 'color-mix(in srgb, ' + c.text2 + ' 48%, transparent)'
+    const SLOT_BUTTON_BORDER = 'color-mix(in srgb, ' + c.text2 + ' 38%, transparent)'
+    // Prompt toolbar actions share one neutral button surface; disabled states
+    // stay readable instead of becoming faint text.
+    const PROMPT_BUTTON_STYLE = {
+      display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
+      padding: '4px 12px', borderRadius: 10,
+      border: '1px solid ' + SLOT_BUTTON_BORDER,
+      background: c.layer2, color: c.text, fontSize: 12, fontWeight: 600,
+      boxShadow: '0 1px 2px rgba(0,0,0,.14)',
+      cursor: 'pointer',
+    }
 
     const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
     const BOX = 180
-    const isVideoPath = (value) => /\.(mp4|mov|webm)$/i.test(String(value || ''))
+    const isVideoPath = (value) => /\.(mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts)$/i.test(String(value || ''))
+    const REFERENCE_SLOT_KEYS = ['ref1', 'ref2', 'ref3', 'ref4', 'ref5', 'ref6', 'ref7', 'ref8', 'ref9']
+    const AUDIO_SLOT_KEYS = ['audio1', 'audio2', 'audio3', 'audio4']
+
+    // Keep the same numbering as Tela's reference presentation: pictures and
+    // videos are counted independently, video soundtracks take the first Audio
+    // labels, and standalone audio refs continue after them. `videoAudioMeta`
+    // comes from the Host's /clip-meta probe; null means it is still unknown.
+    function buildTelaReferenceLabels(shot, videoAudioMeta) {
+      const audioInfo = videoAudioMeta || {}
+      let pictures = 0
+      let videos = 0
+      let audios = 0
+      const labels = {}
+      const items = []
+      for (let index = 0; index < REFERENCE_SLOT_KEYS.length; index += 1) {
+        const key = REFERENCE_SLOT_KEYS[index]
+        const file = shot[key]
+        if (!file) continue
+        const kind = isVideoPath(file) ? 'video' : 'image'
+        let hasAudio = false
+        if (kind === 'video') {
+          videos += 1
+          hasAudio = Object.prototype.hasOwnProperty.call(audioInfo, file) ? audioInfo[file] : null
+        } else {
+          pictures += 1
+        }
+        const tag = kind === 'video' ? '<Video ' + videos + '>' : '<Picture ' + pictures + '>'
+        let audioTag = ''
+        if (kind === 'video' && hasAudio === true) {
+          audios += 1
+          audioTag = '<Audio ' + audios + '>'
+        }
+        labels[key] = { kind, tag, audioTag, hasAudio, slotIndex: index + 1 }
+        items.push({
+          slot: key, slotIndex: index + 1, kind, path: file, tag, audioTag, hasAudio,
+        })
+      }
+      const standaloneAudioCount = AUDIO_SLOT_KEYS.filter((key) => shot[key]).length
+      for (let index = 0; index < AUDIO_SLOT_KEYS.length; index += 1) {
+        const key = AUDIO_SLOT_KEYS[index]
+        const file = shot[key]
+        if (!file) continue
+        audios += 1
+        const tag = '<Audio ' + audios + '>'
+        labels[key] = { kind: 'audio', tag, audioTag: tag, hasAudio: true, slotIndex: index + 1 }
+        items.push({
+          slot: key, slotIndex: index + 1, kind: 'audio', path: file, tag, audioTag: tag, hasAudio: true,
+        })
+      }
+      const videoItems = items.filter((item) => item.kind === 'video')
+      const guideVideo = videoItems[0] || null
+      let forcedAllowed = false
+      let forcedReason = ''
+      if (!videoItems.length) {
+        forcedReason = '没有参考视频'
+      } else if (videoItems.length > 1) {
+        forcedReason = '有多个参考视频；Tela 会改用生成音频'
+      } else if (guideVideo.hasAudio === null) {
+        forcedReason = '正在检测参考视频有没有声音'
+      } else if (guideVideo.hasAudio !== true) {
+        forcedReason = '参考视频没有声音'
+      } else if (standaloneAudioCount > 0) {
+        forcedReason = '同时添加了额外音频'
+      } else {
+        forcedAllowed = true
+      }
+      return {
+        labels, items,
+        counts: {
+          pictures, videos, videoHasAudio: videoItems.filter((item) => item.hasAudio === true).length,
+          standaloneAudios: standaloneAudioCount, audios,
+        },
+        forcedAllowed, forcedReason,
+        autoAudioMode: forcedAllowed ? 'forced' : 'generate',
+      }
+    }
     const pathName = (value) => String(value || '').split(/[\\/]/).pop()
+    const replaceDwdStepPath = (value, step) => {
+      const raw = String(value || '')
+      const slash = Math.max(raw.lastIndexOf('\\'), raw.lastIndexOf('/'))
+      const dir = raw.slice(0, slash + 1)
+      const base = raw.slice(slash + 1)
+      if (!/(\d+)[\s_-]*step/i.test(base)) return ''
+      const nextBase = base.replace(/(\d+)([\s_-]*step)/i,
+        (_, _number, suffix) => String(step) + suffix)
+      return nextBase === base ? '' : dir + nextBase
+    }
     const shortStamp = () => {
       const d = new Date()
       const pad = (n) => String(n).padStart(2, '0')
@@ -182,6 +771,9 @@ const readSceneDraft = () => {
       const en = uiLang === 'en'
       if (kind === 'fl') return en ? 'first-last-frame-' : '首尾帧-'
       if (kind === 'ref') return en ? 'reference-' : '参考图-'
+      if (kind === 'image') return en ? 'text-to-image-' : '文生图-'
+      if (kind === 'imgedit') return en ? 'image-to-image-' : '图生图-'
+      if (kind === 'redraw') return en ? 'redraw-' : '重绘-'
       if (kind === 'remake') return en ? 'person-swap-' : '换人-'
       if (kind === 'scene') return en ? 'scene-change-' : '换场景-'
       if (kind === 'long') return en ? 'long-video-' : '长视频-'
@@ -209,11 +801,13 @@ const readSceneDraft = () => {
         '.tw-btn{transition:border-color .15s ease,filter .15s ease,transform .08s ease}',
         '.tw-btn:hover:not(:disabled){filter:brightness(1.06)}',
         '.tw-btn:active:not(:disabled){transform:translateY(1px);filter:brightness(.97)}',
+        '.tw-btn:disabled{opacity:.55;cursor:default}',
         // A thin pale outline was the real problem; hover then brightens that
         // outline the same quiet way the cards do, instead of flashing.
         '.tw-ghost{background:var(--dsw-alias-bg-layer-2);border:1px solid color-mix(in srgb,currentColor 55%,transparent)!important;',
         'box-shadow:0 1px 2px rgba(0,0,0,.08)}',
         '.tw-ghost:hover:not(:disabled){border-color:color-mix(in srgb,currentColor 80%,transparent)!important}',
+        '.tw-ghost:disabled,.tw-soft:disabled{opacity:.55;cursor:default}',
         '.tw-tab{transition:background-color .15s ease,color .15s ease}',
         // Inside the header card now, so it carries no surface of its own.
         '.tw-tabs{padding:0}',
@@ -276,6 +870,23 @@ const readSceneDraft = () => {
         'border:1px solid color-mix(in srgb,currentColor 50%,transparent)!important;',
         'box-shadow:0 1px 2px rgba(0,0,0,.08)}',
         '.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,currentColor 75%,transparent)!important}',
+        // AI expand action and its requirement selector read as one two-part control.
+        '.tw-ai-pair{display:inline-flex;align-items:stretch;flex:0 0 auto;max-width:100%;min-width:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
+        '.tw-ai-action{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:10px 0 0 10px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease}',
+        '.tw-ai-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
+        '.tw-ai-action:disabled{opacity:.55;cursor:default}',
+        '.tw-ai-pick{appearance:none;-webkit-appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:2px 6px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11.5px;line-height:1.15;max-width:230px;min-width:0;white-space:nowrap;cursor:pointer;transition:background-color .15s ease}',
+        '.tw-ai-pick:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
+        '.tw-prompt-action{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 52%,transparent);padding:5px 12px;border-radius:10px;font:inherit;font-size:12px;line-height:1.2;font-weight:650;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);transition:background-color .15s ease,border-color .15s ease,opacity .15s ease}',
+        '.tw-prompt-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 75%,transparent)}',
+        '.tw-prompt-action:disabled{opacity:.55;cursor:default}',
+        '.tw-prompt-quiet{appearance:none;-webkit-appearance:none;border:none;flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease,opacity .15s ease}',
+        '.tw-prompt-quiet:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '.tw-prompt-quiet:disabled{opacity:.55;cursor:default}',
+        '.tw-prompt-manage{appearance:none;-webkit-appearance:none;border:1px solid color-mix(in srgb,currentColor 28%,transparent);flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}',
+        '.tw-prompt-manage:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,currentColor 55%,transparent);color:var(--dsw-alias-label-primary)}',
+        '.tw-prompt-manage:disabled{opacity:.55;cursor:default}',
+        '.tw-prompt-manage.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,transparent)}',
         '.tw-badge{background:color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 18%,transparent);',
         'border:1px solid color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 40%,transparent);',
         'color:var(--tw-accent,var(--dsw-alias-brand-primary))}',
@@ -283,6 +894,146 @@ const readSceneDraft = () => {
         '.tw-dot::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:1px solid currentColor;opacity:0;',
         'animation:tw-breathe 2.6s ease-in-out infinite}',
         '@keyframes tw-breathe{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:.45;transform:scale(1.15)}}',
+        // Navigation: the active tab and its model version read as one control.
+        '.tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;height:36px;min-width:0}',
+        '.tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}',
+        '.tw-nav-scroll::-webkit-scrollbar{display:none}',
+        '.tw-mask-stage{scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior:contain}',
+        '.tw-mask-stage::-webkit-scrollbar{display:block;width:14px;height:14px}',
+        '.tw-mask-stage::-webkit-scrollbar-track{background:#171717}',
+        '.tw-mask-stage::-webkit-scrollbar-thumb{background:#7d7d7d;border:3px solid #171717;border-radius:7px}',
+        '.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}',
+        '.tw-mask-stage::-webkit-scrollbar-corner{background:#171717}',
+        '.tw-nav-scroll>.tw-nav-tab,.tw-nav-scroll>.tw-nav-pair{flex:0 0 auto}',
+        '.tw-nav-tab{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}',
+        '.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '.tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
+        '.tw-nav-pair{position:relative;display:inline-flex;align-items:stretch;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
+        '.tw-nav-pair>.tw-nav-tab{background:transparent!important;box-shadow:none!important;border-radius:10px 0 0 10px;padding-right:8px}',
+        '.tw-nav-pair>.tw-nav-tab:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)!important}',
+        '.tw-nav-version{appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:7px 10px 7px 9px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;max-width:220px;cursor:pointer;transition:background-color .15s ease}',
+        '.tw-nav-version:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
+        '.tw-nav-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-nav-chevron{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-1px);opacity:.6;flex:0 0 auto}',
+        '.tw-nav-warn{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}',
+        '.tw-nav-rule{width:1px;height:18px;background:var(--dsw-alias-border-l1);margin:0 4px}',
+        '.tw-nav-config{flex:0 0 auto;appearance:none;display:inline-grid;grid-template-columns:20px auto;grid-template-rows:auto auto;align-items:center;align-content:center;column-gap:8px;row-gap:1px;height:36px;padding:0 11px 0 9px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 46%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-label-primary);border-radius:10px;font:inherit;cursor:pointer;text-align:left;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}',
+        '.tw-nav-config:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 68%,transparent);box-shadow:0 2px 8px color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
+        '.tw-nav-config.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 48%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent)}',
+        '.tw-nav-config.needs-config:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 68%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
+        '.tw-nav-config-icon{grid-row:1 / 3;display:grid;place-items:center;width:20px;height:20px;color:var(--dsw-alias-brand-primary);flex:0 0 auto}',
+        '.tw-nav-config.needs-config .tw-nav-config-icon{color:var(--dsw-alias-state-warn-primary)}',
+        '.tw-nav-config-title{font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary);line-height:1.12}',
+        '.tw-nav-config-sub{font-size:11px;letter-spacing:.015em;color:var(--dsw-alias-label-secondary)}',
+        '.tw-nav-hint{min-width:0;height:18px;line-height:18px;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}',
+        '.tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}',
+        '.tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}',
+        '.tw-menu-item:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}',
+        '.tw-menu-item:disabled{opacity:.55;cursor:default}',
+        '.tw-menu-item.is-current{font-weight:600}',
+        '.tw-menu-check{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-brand-primary);font-size:11px;flex:0 0 auto}',
+        '.tw-menu-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-menu-pill{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);white-space:nowrap}',
+        '.tw-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:6px 6px}',
+        '.tw-menu-cascade{display:flex;align-items:flex-start;gap:4px;width:min(320px,calc(100vw - 16px));max-width:min(320px,calc(100vw - 16px));min-width:0;box-sizing:border-box;padding:0;background:transparent;border:none;box-shadow:none;pointer-events:none}',
+        '.tw-menu-pane{display:grid;gap:2px;align-content:start;align-self:flex-start;min-width:0;max-height:min(65vh,520px);overflow-y:auto;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18);pointer-events:auto}',
+        '.tw-menu-pages{flex:0 0 96px;max-width:96px;min-width:0}',
+        '.tw-menu-versions{flex:1 1 0;min-width:0}',
+        '.tw-menu-arrow{flex:0 0 auto;font-size:14px;line-height:1;color:var(--dsw-alias-label-secondary);opacity:.65}',
+        '.tw-menu-item.is-open{background:var(--dsw-alias-bg-layer-2)}',
+        '.tw-menu-cascade .tw-menu-head{padding:2px 9px 4px}',
+        '.tw-menu-note{padding:6px 9px 3px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
+        '.tw-engine-model{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:10px;height:36px;min-height:36px;padding:0 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.2;overflow:hidden;box-sizing:border-box}',
+        '.tw-engine-model-label{flex:0 0 auto;white-space:nowrap}',
+        '.tw-engine-model-current{flex:1 1 auto;min-width:0;color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-engine-model-session{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:65%;flex:0 1 auto;white-space:nowrap}',
+        '.tw-engine-model-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-engine-model>.tw-file-btn{flex:0 0 auto}',
+        '.tw-engine-model-state{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
+        '.tw-start-pair{position:relative;display:inline-flex;align-items:stretch;width:264px;max-width:100%;flex:0 1 auto;min-width:0;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.14)}',
+        '.tw-start-main{appearance:none;border:none;height:36px;flex:1 1 auto;min-width:0;padding:0 11px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12px;font-weight:650;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}',
+        '.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}',
+        '.tw-start-main:disabled{opacity:.55;cursor:default}',
+        '.tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 48%,transparent);height:36px;flex:1 1 138px;min-width:0;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 10px;border-radius:0 9px 9px 0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}',
+        '.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}',
+        '.tw-start-pick:disabled{opacity:.55;cursor:default}',
+        '.tw-start-pick-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-submit-hint{display:flex;align-items:center;gap:8px;height:48px;min-height:48px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);overflow:hidden;box-sizing:border-box}',
+        '.tw-submit-hint-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
+        '.tw-submit-hint-text{flex:1 1 auto;min-width:0;display:grid;gap:2px}',
+        '.tw-submit-hint-main{font-size:11.5px;font-weight:600;line-height:1.25;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-submit-hint-meta{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-submit-hint.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent)}',
+        '.tw-submit-hint.is-ok .tw-submit-hint-dot{background:var(--dsw-alias-state-success-primary)}',
+        '.tw-submit-hint.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,transparent)}',
+        '.tw-submit-hint.is-warn .tw-submit-hint-dot{background:var(--dsw-alias-state-warn-primary)}',
+        '.tw-submit-hint.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,transparent)}',
+        '.tw-submit-hint.is-error .tw-submit-hint-dot{background:var(--dsw-alias-state-error-primary)}',
+        // Three-level model configuration dialog.
+        '.tw-panel-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100vh);box-sizing:border-box}',
+        '.tw-cfg-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100vh);z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box}',
+        '.tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18)}',
+        '.tw-prompt-style-card{width:min(900px,100%);height:860px;max-height:100%}',
+        '.tw-cfg-head{display:flex;align-items:flex-start;gap:12px;padding:17px 20px 13px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}',
+        '.tw-cfg-title{font-size:15px;font-weight:650;color:var(--dsw-alias-label-primary)}',
+        '.tw-cfg-subtitle{margin-top:3px;font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-close{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:16px;line-height:1;cursor:pointer;padding:4px;border-radius:7px;flex:0 0 auto}',
+        '.tw-cfg-close:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '.tw-cfg-close:disabled{opacity:.55;cursor:default}',
+        '.tw-cfg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 16px;display:grid;gap:14px;align-content:start}',
+        '.tw-cfg-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 20px 13px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
+        '.tw-cfg-level{display:grid;gap:6px}',
+        '.tw-cfg-level-label{font-size:10.5px;font-weight:650;letter-spacing:.06em;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-pages{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:3px;border-radius:11px;background:var(--dsw-alias-bg-layer-2);align-self:start}',
+        '.tw-cfg-page{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:6px 12px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}',
+        '.tw-cfg-page:disabled{cursor:default;opacity:.55}',
+        '.tw-cfg-page:hover{color:var(--dsw-alias-label-primary)}',
+        '.tw-cfg-page.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.16)}',
+        '.tw-cfg-versions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}',
+        '.tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:7px;max-width:280px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:10px;padding:7px 11px;font:inherit;font-size:12.5px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}',
+        '.tw-cfg-version:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}',
+        '.tw-cfg-version.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
+        '.tw-cfg-version.is-add{border-style:dashed;color:var(--dsw-alias-label-secondary);background:transparent}',
+        '.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}',
+        '.tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}',
+        '.tw-cfg-version:disabled{cursor:default;opacity:.55}',
+        '.tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-cfg-card input:focus-visible,.tw-cfg-card select:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
+        '.tw-cfg-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-cfg-pill{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;white-space:nowrap;flex:0 0 auto}',
+        '.tw-cfg-pill.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent)}',
+        '.tw-cfg-pill.warn{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
+        '.tw-cfg-pill.latent{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}',
+        '.tw-cfg-toolbar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}',
+        '.tw-cfg-toolbar-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-toolbar-title strong{color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-cfg-section{display:grid;gap:9px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-2)}',
+        '.tw-cfg-section-head{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}',
+        '.tw-cfg-section-title{font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary)}',
+        '.tw-cfg-section-hint{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.5}',
+        '.tw-cfg-input,.tw-cfg-select{width:100%;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}',
+        '.tw-cfg-select{cursor:pointer}',
+        '.tw-cfg-input:focus,.tw-cfg-select:focus,.tw-file-input:focus,.tw-lora-control:focus{border-color:color-mix(in srgb,currentColor 78%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}',
+        '.tw-cfg-card input[type=checkbox]{accent-color:var(--dsw-alias-brand-primary)}',
+        '.tw-file-field{display:grid;gap:5px;min-width:0}',
+        '.tw-file-label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+        '.tw-file-row{display:flex;align-items:center;gap:8px;min-width:0}',
+        '.tw-file-input{flex:1 1 auto;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}',
+        '.tw-file-btn{appearance:none;flex:0 0 auto;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;transition:filter .15s ease}',
+        '.tw-file-btn:hover:not(:disabled){filter:brightness(1.06)}',
+        '.tw-file-btn:disabled{opacity:.55;cursor:default}',
+        '.tw-file-msg{font-size:11px;line-height:1.55;color:var(--dsw-alias-state-error-primary)}',
+        '.tw-file-msg.warn{color:var(--dsw-alias-state-warn-primary)}',
+        '.tw-file-msg.ok{color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-warning{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary);padding:8px 10px;border-radius:9px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,transparent)}',
+        '.tw-cfg-error{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-error-primary)}',
+        '.tw-cfg-note{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+        '.tw-cfg-actions .tw-btn{padding:5px 10px!important;font-size:11.5px!important;border-radius:8px!important}',
+        '.tw-cfg-actions .tw-btn.danger{color:var(--dsw-alias-state-error-primary)!important}',
+        '.tw-lora-card{display:grid;gap:7px;padding:9px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}',
+        '.tw-lora-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+        '.tw-lora-control{width:74px;padding:5px 7px;border-radius:7px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;outline:none}',
       ].join('')
       // Hot reload keeps the old <style> around; refresh it in place instead of
       // bailing out, otherwise CSS edits never reach a live page.
@@ -297,19 +1048,20 @@ const readSceneDraft = () => {
     // Stable across reloads: the id is persisted with the draft and sent to the
     // Host, so a clip keeps its task list after a refresh.
     const freshShotId = () => 's' + (++shotCounter) + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
-    const newShot = () => ({
-      id: freshShotId(), name: '', first: '', last: '', prompt: '', seconds: 15, seed: '-1',
-      ratio: '9:16', mp: 1, audio: 'generate', manual: false, sizeText: '', framesText: '',
-      ref1: '', ref2: '', ref3: '', ref4: '', ref5: '', ref6: '', ref7: '', ref8: '', ref9: '',
-      audio1: '', audio2: '', audio3: '', audio4: '',
-    })
+      const newShot = () => ({
+  id: freshShotId(), name: '', first: '', last: '', prompt: '', seconds: 15, seed: '-1',
+  ratio: '9:16', mp: 1, audio: 'auto', manual: false, sizeText: '', framesText: '',
+  latentSplit: '4+2', latentScale: '2',
+  ref1: '', ref2: '', ref3: '', ref4: '', ref5: '', ref6: '', ref7: '', ref8: '', ref9: '',
+  audio1: '', audio2: '', audio3: '', audio4: '',
+  })
     // A restored draft keeps its contents but never its ids: those must stay unique
     // against the shots added after the reload.
     const reviveShot = (shot) => Object.assign(
-      {
-        ref1: '', ref2: '', ref3: '', ref4: '', ref5: '', ref6: '', ref7: '', ref8: '', ref9: '',
-        audio1: '', audio2: '', audio3: '', audio4: '',
-      },
+  {
+    ref1: '', ref2: '', ref3: '', ref4: '', ref5: '', ref6: '', ref7: '', ref8: '', ref9: '',
+    audio1: '', audio2: '', audio3: '', audio4: '',
+  },
       shot,
       { id: shot && shot.id ? shot.id : freshShotId() },
     )
@@ -367,18 +1119,63 @@ const readSceneDraft = () => {
     }
 
     // Frame count must satisfy 17n+5; seconds is what a human actually thinks in.
-    function framesForSeconds(seconds) {
-      const target = Math.max(5, Math.round((Number(seconds) || 15) * FPS))
+    function snapFrameCount(value) {
+      const target = Math.max(5, Math.round(Number(value) || 0))
       const n = Math.max(0, Math.round((target - 5) / 17))
       return 17 * n + 5
     }
-
-    function normalizeSize(text) {
-      const raw = String(text || '').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
-      return /^\d+x\d+$/i.test(raw) ? raw.toLowerCase() : ''
+    function framesForSeconds(seconds) {
+      const target = Math.max(5, Math.round((Number(seconds) || 15) * FPS))
+      return snapFrameCount(target)
     }
 
-    function Icon(owner) {
+      function normalizeSize(text) {
+        const raw = String(text || '').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
+        return /^\d+x\d+$/i.test(raw) ? raw.toLowerCase() : ''
+      }
+      function latentScaleNumber(value) {
+        const n = Number(value)
+        if (!Number.isFinite(n)) return 2
+        return Math.min(4, Math.max(1, n))
+      }
+      function parseLatentSplitValue(value) {
+        const match = /^(\d+)\+(\d+)$/.exec(String(value || '').trim())
+        if (!match) return null
+        const s1 = Number(match[1])
+        const s2 = Number(match[2])
+        if (!Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 1 || s2 < 1) return null
+        return { s1, s2 }
+      }
+      function latentDefaultSplitValue(total) {
+        if (!Number.isInteger(total) || total < 2) return ''
+        const s2 = Math.max(1, Math.floor(total / 3))
+        return (total - s2) + '+' + s2
+      }
+      function latentSplitOptionsFor(total) {
+        if (!Number.isInteger(total) || total < 2) return []
+        const out = []
+        for (let s1 = 1; s1 < total; s1 += 1) out.push(s1 + '+' + (total - s1))
+        return out
+      }
+      function resolveLatentSplit(total, value) {
+        if (!Number.isInteger(total) || total < 2) return ''
+        const pair = parseLatentSplitValue(value)
+        if (pair && pair.s1 + pair.s2 === total) return pair.s1 + '+' + pair.s2
+        return latentDefaultSplitValue(total)
+      }
+      function latentSplitLabel(value) {
+        const pair = parseLatentSplitValue(value)
+        return pair ? value + '（一采 ' + pair.s1 + ' 步 + 二采 ' + pair.s2 + ' 步）' : value
+      }
+      function latentHighSizeFor(lowSize, scale) {
+        const match = /^(\d+)x(\d+)$/i.exec(String(lowSize || '').trim())
+        if (!match) return ''
+        const snap = (value) => Math.max(32, Math.round(value / 32) * 32)
+        const factor = latentScaleNumber(scale)
+        return snap(Number(match[1]) * factor) + 'x' + snap(Number(match[2]) * factor)
+      }
+
+      function Icon(owner) {
       const size = (owner && owner.size) || 18
       return h('svg', {
         viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': true,
@@ -396,8 +1193,29 @@ const readSceneDraft = () => {
         body: body ? JSON.stringify(body) : undefined,
       })
       const payload = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(payload.error || ('HTTP ' + res.status))
+      if (!res.ok) {
+        const error = new Error(payload.error || ('HTTP ' + res.status))
+        error.payload = payload
+        error.status = res.status
+        throw error
+      }
       return payload
+    }
+
+    async function copyImageToClipboard(imagePath) {
+      if (!imagePath) throw new Error('没有图片路径')
+      if (!window.navigator || !window.navigator.clipboard
+        || typeof window.navigator.clipboard.write !== 'function'
+        || typeof window.ClipboardItem !== 'function') {
+        throw new Error('当前环境不支持复制图片')
+      }
+      const response = await fetch(API + '/image?path=' + encodeURIComponent(imagePath))
+      if (!response.ok) throw new Error('读取图片失败：HTTP ' + response.status)
+      const blob = await response.blob()
+      if (blob.type !== 'image/png') throw new Error('只能复制 PNG 图片')
+      await window.navigator.clipboard.write([
+        new window.ClipboardItem({ 'image/png': blob }),
+      ])
     }
 
     // Upload with progress: `fetch` cannot report upload bytes, so videos (which
@@ -436,13 +1254,14 @@ const readSceneDraft = () => {
       type: 'button',
       className: 'tw-btn',
       onClick,
+      title: opts && opts.title,
       disabled: opts && opts.disabled,
       style: {
         padding: '6px 14px', borderRadius: 8, fontSize: 13, cursor: (opts && opts.disabled) ? 'default' : 'pointer',
         border: '1px solid ' + ((opts && opts.primary) ? 'transparent' : c.borderStrong),
         background: (opts && opts.primary) ? c.brand : c.layer2,
         color: (opts && opts.primary) ? 'var(--dsw-alias-bg-base)' : c.text,
-        opacity: (opts && opts.disabled) ? 0.5 : 1,
+        opacity: (opts && opts.disabled) ? 0.55 : 1,
         boxSizing: 'border-box',
         ...((opts && opts.style) || {}),
       },
@@ -509,7 +1328,7 @@ const readSceneDraft = () => {
     }
     // ComfyUI's LoadImage shape: one square, a plus when empty, the picture when
     // filled. The path is never shown; the file lives in the input folder.
-    function ImageBox({ file, active, onFile, onOpen, onMeta, onClear, accept }) {
+    function ImageBox({ file, active, onFile, onOpen, onMeta, onClear, accept, fill }) {
       const [broken, setBroken] = React.useState(false)
       const [over, setOver] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
@@ -529,13 +1348,15 @@ const readSceneDraft = () => {
           const dropped = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
           if (dropped) onFile(dropped)
         },
-        style: {
-          position: 'relative', width: BOX, height: BOX, flex: '0 0 auto',
-          borderRadius: 12, overflow: 'hidden', background: over ? c.layer1 : c.layer2,
-          border: '1px ' + (showImage ? 'solid' : 'dashed') + ' '
-            + (over || active ? c.brand : c.borderStrong),
-          boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
-        },
+  style: {
+    position: 'relative', width: fill ? '100%' : BOX, height: fill ? undefined : BOX,
+    aspectRatio: fill ? '1' : undefined, flex: fill ? undefined : '0 0 auto',
+    borderRadius: 12, overflow: 'hidden',
+    background: over ? c.layer1 : (showImage ? c.layer2 : EMPTY_SLOT_BG),
+    border: '1px ' + (showImage ? 'solid' : 'dashed') + ' '
+      + (over || active ? c.brand : (showImage ? c.borderStrong : EMPTY_SLOT_BORDER)),
+    boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
+  },
       },
       showImage
         ? h('img', {
@@ -597,7 +1418,7 @@ const readSceneDraft = () => {
     // tile instead of an <img> that would just fail to load.
     function VideoSlot({ label, file, onPlay, onClear }) {
       return h('div', { style: { display: 'grid', gap: 6, width: BOX } },
-        h('div', { style: { fontSize: 11.5, color: c.text2 } }, label),
+        h('div', { style: { fontSize: 11.5, color: c.text } }, label),
         h('div', {
           style: {
             width: BOX, height: BOX, borderRadius: 10, background: c.layer2,
@@ -662,8 +1483,14 @@ const readSceneDraft = () => {
       }
       return h('div', {
         style: {
-          position: 'fixed', top: 92, left: '50%', transform: 'translateX(-50%)', zIndex: 9000,
-          width: 'min(760px, 86vw)', background: c.layer1, border: '1px solid ' + c.borderStrong,
+          position: 'fixed',
+          top: 'calc(var(--tw-panel-top, 0px) + var(--tw-panel-height, 100vh) / 2)',
+          left: 'calc(var(--tw-panel-left, 0px) + var(--tw-panel-width, 100vw) / 2)',
+          transform: 'translate(-50%, -50%)', zIndex: 9000,
+          width: 'min(760px, calc(var(--tw-panel-width, 100vw) - 32px))',
+          maxHeight: 'calc(var(--tw-panel-height, 100vh) - 32px)', overflowY: 'auto',
+          boxSizing: 'border-box',
+          background: c.layer1, border: '1px solid ' + c.borderStrong,
           borderRadius: 12, boxShadow: '0 20px 60px rgba(0,0,0,0.30)', padding: 12,
         },
       },
@@ -692,11 +1519,12 @@ const readSceneDraft = () => {
             key: playing.url, src: playing.url, controls: true, autoPlay: true, preload: 'metadata',
             style: {
               width: '100%', marginTop: 10, borderRadius: 8, background: '#000',
-              display: 'block', maxHeight: '52vh',
+              display: 'block',
+              maxHeight: 'min(52vh, max(120px, calc(var(--tw-panel-height, 100vh) - 190px)))',
             },
           }))
     }
-    function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept }) {
+    function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
       const inputRef = React.useRef(null)
       const pick = (event) => {
         event.stopPropagation()
@@ -711,8 +1539,8 @@ const readSceneDraft = () => {
         onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(event); } },
         style: {
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-          width: BOX, fontSize: 12, outline: 'none', cursor: 'default',
-          color: active ? c.brand : c.text2,
+          width: fill ? '100%' : BOX, fontSize: 12, outline: 'none', cursor: 'default',
+          color: active ? c.brand : (file ? c.text : c.text2),
         },
       },
         h('div', {
@@ -723,14 +1551,14 @@ const readSceneDraft = () => {
         },
           label,
           dims ? h('span', { style: { fontSize: 11, opacity: 0.8 } }, dims) : null),
-        h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept }),
+        h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept, fill }),
         h('div', { style: { display: 'flex', gap: 6, marginTop: 2, flexWrap: 'wrap', justifyContent: 'center' } },
           h('button', {
             type: 'button', onClick: pick,
             style: {
               padding: '5px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-              border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              whiteSpace: 'nowrap',
+              border: '1px solid ' + SLOT_BUTTON_BORDER, background: c.layer2, color: c.text,
+              boxShadow: '0 1px 2px rgba(0,0,0,0.08)', fontWeight: 500, whiteSpace: 'nowrap',
             },
           }, file ? '更换素材' : (accept && accept.includes('video') ? '上传图片/视频' : '上传图片')),
         ),
@@ -747,23 +1575,1078 @@ const readSceneDraft = () => {
       )
     }
 
-    function ConfirmDialog({ title, detail, confirmLabel, onConfirm, onCancel, extraLabel, onExtra }) {
+    function ImageAddTile({ label, onAdd }) {
+      const [hovered, setHovered] = React.useState(false)
+      return h('div', {
+        style: {
+          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+          width: BOX, fontSize: 12, color: c.text2,
+        },
+      },
+        h('div', { style: { lineHeight: 1.5, textAlign: 'center' } }, label || '添加参考图'),
+        h('button', {
+          type: 'button',
+          title: '添加参考图方框',
+          'aria-label': '添加参考图方框',
+          onClick: onAdd,
+          onMouseEnter: () => setHovered(true),
+          onMouseLeave: () => setHovered(false),
+          style: {
+            width: BOX, height: BOX, padding: 0, borderRadius: 12,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            cursor: 'pointer', color: hovered ? c.brand : c.text2,
+            border: '1px dashed ' + (hovered ? c.brand : EMPTY_SLOT_BORDER),
+            background: hovered ? c.layer1 : EMPTY_SLOT_BG,
+          },
+        },
+          h('span', { style: { fontSize: 40, lineHeight: 1, fontWeight: 200 } }, '+')),
+      )
+    }
+
+    const MASK_EDITOR_MAX_SIDE = 2048
+
+    function maskPxValue(raw) {
+      const value = Number(raw)
+      return Number.isInteger(value) && value >= 0 && value <= 256 ? String(value) : '0'
+    }
+
+    function maskCanvasHasContent(canvas) {
+      if (!canvas) return false
+      const data = canvas.getContext('2d', { willReadFrequently: true })
+        .getImageData(0, 0, canvas.width, canvas.height).data
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] > 5) return true
+      }
+      return false
+    }
+
+    // Same hole-filling behavior as the desktop 遮罩画板: paint marks the
+    // inside; any unpainted region not reachable from the bounding-box edge is
+    // an enclosed hole and becomes part of the mask.
+    function floodFillMaskHoles(layer) {
+      const w = layer.width
+      const h = layer.height
+      const src = layer.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data
+      const out = new Uint8Array(w * h)
+      let minX = w
+      let minY = h
+      let maxX = -1
+      let maxY = -1
+      for (let i = 0; i < out.length; i += 1) {
+        if (src[i * 4 + 3] <= 5) continue
+        out[i] = 1
+        const x = i % w
+        const y = (i / w) | 0
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+      if (maxX < 0) return null
+      minX = Math.max(0, minX - 1)
+      minY = Math.max(0, minY - 1)
+      maxX = Math.min(w - 1, maxX + 1)
+      maxY = Math.min(h - 1, maxY + 1)
+      const outside = new Uint8Array(w * h)
+      const queue = new Int32Array((maxX - minX + 1) * (maxY - minY + 1))
+      let head = 0
+      let tail = 0
+      const visit = (x, y) => {
+        if (x < minX || y < minY || x > maxX || y > maxY) return
+        const i = y * w + x
+        if (out[i] || outside[i]) return
+        outside[i] = 1
+        queue[tail] = i
+        tail += 1
+      }
+      for (let x = minX; x <= maxX; x += 1) {
+        visit(x, minY)
+        visit(x, maxY)
+      }
+      for (let y = minY; y <= maxY; y += 1) {
+        visit(minX, y)
+        visit(maxX, y)
+      }
+      while (head < tail) {
+        const i = queue[head]
+        head += 1
+        const x = i % w
+        const y = (i / w) | 0
+        visit(x - 1, y)
+        visit(x + 1, y)
+        visit(x, y - 1)
+        visit(x, y + 1)
+      }
+      const filled = document.createElement('canvas')
+      filled.width = w
+      filled.height = h
+      const fctx = filled.getContext('2d')
+      const img = fctx.createImageData(w, h)
+      for (let y = minY; y <= maxY; y += 1) {
+        for (let x = minX; x <= maxX; x += 1) {
+          const i = y * w + x
+          if (!out[i] && outside[i]) continue
+          const o = i * 4
+          img.data[o] = 255
+          img.data[o + 1] = 255
+          img.data[o + 2] = 255
+          img.data[o + 3] = 255
+        }
+      }
+      fctx.putImageData(img, 0, 0)
+      return filled
+    }
+
+    // The redraw mask is generated by the base-image editor, not uploaded.
+    // This tile is only a preview and an entry point to that editor.
+    function MaskSlot({ label, file, dims, disabled, onEdit }) {
+      const [broken, setBroken] = React.useState(false)
+      const [hovered, setHovered] = React.useState(false)
+      React.useEffect(() => { setBroken(false) }, [file])
+      const showImage = Boolean(file) && !broken
+      return h('div', {
+        style: {
+          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+          width: BOX, fontSize: 12, color: c.text2,
+        },
+      },
+        h('div', {
+          style: {
+            display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0 6px',
+            flexWrap: 'wrap', textAlign: 'center', lineHeight: 1.5,
+          },
+        },
+          label,
+          dims ? h('span', { style: { fontSize: 11, opacity: 0.8 } }, dims) : null),
+        h('button', {
+          type: 'button',
+          disabled: Boolean(disabled),
+          title: disabled ? '先上传底图，再绘制遮罩' : (file ? '编辑遮罩' : '绘制遮罩'),
+          'aria-label': file ? '编辑遮罩' : '绘制遮罩',
+          onClick: (event) => { event.stopPropagation(); if (!disabled) onEdit() },
+          onDragOver: (event) => { event.preventDefault(); event.stopPropagation() },
+          onDrop: (event) => { event.preventDefault(); event.stopPropagation() },
+          onMouseEnter: () => setHovered(true),
+          onMouseLeave: () => setHovered(false),
+          style: {
+            position: 'relative', width: BOX, height: BOX, padding: 0, borderRadius: 12,
+            overflow: 'hidden', cursor: disabled ? 'not-allowed' : 'pointer',
+            border: '1px solid ' + (hovered && !disabled ? c.brand : c.borderStrong),
+            background: showImage ? '#000' : c.layer2,
+            opacity: disabled ? 0.55 : 1,
+          },
+        },
+          showImage ? h('img', {
+            src: API + '/image?path=' + encodeURIComponent(file),
+            alt: '', draggable: false,
+            onError: () => setBroken(true),
+            style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#000' },
+          }) : h('div', {
+            style: {
+              width: '100%', height: '100%', padding: 8, boxSizing: 'border-box',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              gap: 4, color: c.text2, textAlign: 'center',
+            },
+          },
+            h('span', { style: { fontSize: 30, lineHeight: 1, fontWeight: 200 } }, '✎'),
+            h('div', { style: { fontSize: 11, lineHeight: 1.5 } }, disabled ? '先上传底图' : '点击画遮罩')),
+          broken ? h('div', {
+            style: {
+              position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 11, color: c.error, background: c.layer2, padding: 8, textAlign: 'center',
+            },
+          }, '路径读不到') : null,
+          showImage && hovered && !disabled ? h('div', {
+            style: {
+              position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.38)', color: '#fff',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12,
+            },
+          }, '编辑遮罩') : null,
+        ),
+      )
+    }
+
+    function MaskEditorModal({
+      basePath, maskPath, onClose, onSave, onRemove, maskGrow, maskFeather, maskInvert,
+    }) {
+      const [loading, setLoading] = React.useState(true)
+      const [loadError, setLoadError] = React.useState('')
+      const [dims, setDims] = React.useState(null)
+      const [tool, setTool] = React.useState('brush')
+      const [brushSize, setBrushSize] = React.useState(28)
+      const [autoFill, setAutoFill] = React.useState(true)
+      const [hasPaint, setHasPaint] = React.useState(false)
+      const [saving, setSaving] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [zoom, setZoom] = React.useState(null)
+      const [stageSize, setStageSize] = React.useState({ w: 0, h: 0 })
+      const [overlayOpacity, setOverlayOpacity] = React.useState(55)
+      const [historyTick, setHistoryTick] = React.useState(0)
+      const [maskGrowValue, setMaskGrowValue] = React.useState(() => maskPxValue(maskGrow))
+      const [maskFeatherValue, setMaskFeatherValue] = React.useState(() => maskPxValue(maskFeather))
+      const [maskInvertValue, setMaskInvertValue] = React.useState(() => Boolean(maskInvert))
+      const initialRef = React.useRef({ basePath, maskPath })
+      const viewRef = React.useRef(null)
+      const sourceRef = React.useRef(null)
+      const paintRef = React.useRef(null)
+      const paintCtxRef = React.useRef(null)
+      const tintRef = React.useRef(null)
+      const stageRef = React.useRef(null)
+      const ringRef = React.useRef(null)
+      const dialogRef = React.useRef(null)
+      const cursorClientRef = React.useRef(null)
+      const zoomRef = React.useRef(null)
+      const pendingZoomAnchorRef = React.useRef(null)
+      const initialPaintRef = React.useRef(null)
+      const historyRef = React.useRef([])
+      const historyIndexRef = React.useRef(0)
+      const currentStrokeRef = React.useRef(null)
+      const drawingRef = React.useRef(false)
+      const lastPointRef = React.useRef(null)
+      const baseSizeRef = React.useRef(null)
+      const autoFillRef = React.useRef(true)
+
+      React.useEffect(() => {
+        autoFillRef.current = autoFill
+      }, [autoFill])
+
+      React.useEffect(() => {
+        const stage = stageRef.current
+        if (!stage) return undefined
+        const measure = () => setStageSize((previous) => {
+          const w = stage.clientWidth
+          const h = stage.clientHeight
+          if (previous.w === w && previous.h === h) return previous
+          return { w, h }
+        })
+        measure()
+        let observer = null
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(measure)
+          observer.observe(stage)
+        }
+        window.addEventListener('resize', measure)
+        return () => {
+          if (observer) observer.disconnect()
+          window.removeEventListener('resize', measure)
+        }
+      }, [])
+
+      React.useEffect(() => {
+        let cancelled = false
+        setLoading(true)
+        setLoadError('')
+        setError('')
+        setDims(null)
+        setHasPaint(false)
+        cursorClientRef.current = null
+        sourceRef.current = null
+        paintRef.current = null
+        paintCtxRef.current = null
+        tintRef.current = null
+        baseSizeRef.current = null
+        initialPaintRef.current = null
+        historyRef.current = []
+        historyIndexRef.current = 0
+        currentStrokeRef.current = null
+        setHistoryTick((value) => value + 1)
+
+        const loadImage = (src) => new Promise((resolve, reject) => {
+          const img = new Image()
+          img.onload = () => resolve(img)
+          img.onerror = () => reject(new Error('图片读取失败'))
+          img.src = src
+        })
+
+        ;(async () => {
+          try {
+            const base = await loadImage(API + '/image?path=' + encodeURIComponent(initialRef.current.basePath))
+            if (cancelled) return
+            const baseW = base.naturalWidth
+            const baseH = base.naturalHeight
+            if (!(baseW > 0 && baseH > 0)) throw new Error('底图尺寸无效')
+            const scale = Math.min(1, MASK_EDITOR_MAX_SIDE / Math.max(baseW, baseH))
+            const w = Math.max(1, Math.round(baseW * scale))
+            const h = Math.max(1, Math.round(baseH * scale))
+
+            const sourceCanvas = document.createElement('canvas')
+            sourceCanvas.width = w
+            sourceCanvas.height = h
+            sourceCanvas.getContext('2d').drawImage(base, 0, 0, w, h)
+
+            const paintCanvas = document.createElement('canvas')
+            paintCanvas.width = w
+            paintCanvas.height = h
+            const paintCtx = paintCanvas.getContext('2d', { willReadFrequently: true })
+            let warning = ''
+            if (initialRef.current.maskPath) {
+              try {
+                const maskImage = await loadImage(API + '/image?path=' + encodeURIComponent(initialRef.current.maskPath))
+                if (cancelled) return
+                const temp = document.createElement('canvas')
+                temp.width = w
+                temp.height = h
+                const tempCtx = temp.getContext('2d')
+                tempCtx.drawImage(maskImage, 0, 0, w, h)
+                const pixels = tempCtx.getImageData(0, 0, w, h).data
+                const converted = paintCtx.createImageData(w, h)
+                for (let i = 0; i < pixels.length; i += 4) {
+                  const luminance = Math.round(
+                    0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2],
+                  )
+                  converted.data[i] = 255
+                  converted.data[i + 1] = 255
+                  converted.data[i + 2] = 255
+                  converted.data[i + 3] = luminance
+                }
+                paintCtx.putImageData(converted, 0, 0)
+              } catch {
+                warning = '原遮罩读取失败，当前从空白开始'
+              }
+            }
+
+            if (cancelled) return
+            const tintCanvas = document.createElement('canvas')
+            tintCanvas.width = w
+            tintCanvas.height = h
+            const initialPaint = document.createElement('canvas')
+            initialPaint.width = w
+            initialPaint.height = h
+            initialPaint.getContext('2d').drawImage(paintCanvas, 0, 0)
+            sourceRef.current = sourceCanvas
+            paintRef.current = paintCanvas
+            paintCtxRef.current = paintCtx
+            tintRef.current = tintCanvas
+            initialPaintRef.current = initialPaint
+            baseSizeRef.current = { w: baseW, h: baseH }
+            if (warning) setError(warning)
+            setHasPaint(maskCanvasHasContent(paintCanvas))
+            setDims({ w, h })
+            setLoading(false)
+          } catch (err) {
+            if (cancelled) return
+            setLoadError(String((err && err.message) || err))
+            setLoading(false)
+          }
+        })()
+
+        return () => { cancelled = true }
+      }, [])
+
+      React.useLayoutEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return undefined
+        if (typeof dialog.showModal === 'function') {
+          if (!dialog.open) {
+            try { dialog.showModal() } catch { dialog.setAttribute('open', '') }
+          }
+        } else if (!dialog.open) {
+          dialog.setAttribute('open', '')
+        }
+        return () => {
+          try { if (dialog.open) dialog.close() } catch { /* ignore */ }
+        }
+      }, [])
+
+      function renderOverlay(fillHoles) {
+        const view = viewRef.current
+        const source = sourceRef.current
+        const paint = paintRef.current
+        const tint = tintRef.current
+        if (!view || !source || !paint || !tint) return
+        const vctx = view.getContext('2d')
+        vctx.imageSmoothingEnabled = true
+        vctx.imageSmoothingQuality = 'high'
+        vctx.clearRect(0, 0, view.width, view.height)
+        vctx.drawImage(source, 0, 0, view.width, view.height)
+        const mask = fillHoles ? (floodFillMaskHoles(paint) || paint) : paint
+        if (!mask) return
+        const tctx = tint.getContext('2d')
+        tctx.clearRect(0, 0, tint.width, tint.height)
+        tctx.globalCompositeOperation = 'source-over'
+        tctx.fillStyle = '#ff3b30'
+        if (maskInvertValue) {
+          tctx.fillRect(0, 0, tint.width, tint.height)
+          tctx.globalCompositeOperation = 'destination-out'
+          tctx.drawImage(mask, 0, 0)
+        } else {
+          tctx.drawImage(mask, 0, 0)
+          tctx.globalCompositeOperation = 'source-in'
+          tctx.fillRect(0, 0, tint.width, tint.height)
+        }
+        tctx.globalCompositeOperation = 'source-over'
+        vctx.save()
+        vctx.globalAlpha = Math.max(0.05, Math.min(1, overlayOpacity / 100))
+        vctx.drawImage(tint, 0, 0, view.width, view.height)
+        vctx.restore()
+      }
+
+      const availableW = Math.max(0, stageSize.w - 28)
+      const availableH = Math.max(0, stageSize.h - 28)
+      // Keep a small gap from the scrollport: custom scrollbars consume layout
+      // size, and a fit that lands on the edge makes them flip on and off.
+      const fitScale = dims && availableW > 0 && availableH > 0
+        ? Math.min(1, Math.max(1, availableW - 8) / dims.w, Math.max(1, availableH - 8) / dims.h)
+        : 1
+      const viewScale = zoom == null ? fitScale : zoom
+      const displayW = dims ? Math.max(1, Math.round(dims.w * viewScale)) : 0
+      const displayH = dims ? Math.max(1, Math.round(dims.h * viewScale)) : 0
+      const sizerW = Math.max(Math.max(0, availableW - 4), displayW)
+      const sizerH = Math.max(Math.max(0, availableH - 4), displayH)
+      const dpr = Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)
+      const backingScale = dims
+        ? Math.min(1, (displayW * dpr) / dims.w, (displayH * dpr) / dims.h)
+        : 0
+      const viewPixelW = dims ? Math.max(1, Math.round(dims.w * backingScale)) : 0
+      const viewPixelH = dims ? Math.max(1, Math.round(dims.h * backingScale)) : 0
+
+      React.useLayoutEffect(() => {
+        if (!loading && dims) renderOverlay(autoFillRef.current)
+      }, [loading, dims, autoFill, overlayOpacity, maskInvertValue, viewPixelW, viewPixelH])
+
+      React.useEffect(() => {
+        zoomRef.current = zoom
+      }, [zoom])
+
+      const setZoomValue = (next) => {
+        zoomRef.current = next
+        setZoom(next)
+      }
+
+      const zoomBy = (factor) => {
+        const base = zoomRef.current == null ? fitScale : zoomRef.current
+        const next = Math.max(0.05, Math.min(16, base * factor))
+        if (Math.abs(next - base) < 0.0001) return
+        setZoomValue(next)
+      }
+
+      const resetZoom = () => setZoomValue(null)
+
+      const updateCursorRing = () => {
+        const ring = ringRef.current
+        const view = viewRef.current
+        if (!ring || !view) return
+        const cursor = cursorClientRef.current
+        if (!cursor) {
+          ring.style.display = 'none'
+          return
+        }
+        const rect = view.getBoundingClientRect()
+        if (!rect.width || !rect.height) {
+          ring.style.display = 'none'
+          return
+        }
+        const relX = cursor.x - rect.left
+        const relY = cursor.y - rect.top
+        if (relX < 0 || relY < 0 || relX > rect.width || relY > rect.height) {
+          ring.style.display = 'none'
+          return
+        }
+        const scale = dims ? rect.width / dims.w : 1
+        const diameter = Math.max(2, brushSize * scale)
+        ring.style.display = 'block'
+        ring.style.width = diameter + 'px'
+        ring.style.height = diameter + 'px'
+        ring.style.left = relX + 'px'
+        ring.style.top = relY + 'px'
+        ring.style.borderColor = tool === 'eraser'
+          ? 'rgba(116, 192, 255, 0.95)'
+          : 'rgba(255, 255, 255, 0.95)'
+        ring.style.background = tool === 'eraser'
+          ? 'rgba(0, 0, 0, 0.18)'
+          : 'rgba(255, 255, 255, 0.10)'
+      }
+
+      React.useEffect(() => {
+        updateCursorRing()
+      }, [brushSize, tool, viewScale, stageSize.w, stageSize.h, loading, dims])
+
+      React.useEffect(() => {
+        const stage = stageRef.current
+        if (!stage) return undefined
+        const onWheel = (event) => {
+          if (loading || event.target !== viewRef.current) return
+          const view = viewRef.current
+          if (!view) return
+          event.preventDefault()
+          const factor = Math.exp(-event.deltaY * 0.0015)
+          const baseValue = zoomRef.current == null ? fitScale : zoomRef.current
+          const next = Math.max(0.05, Math.min(16, baseValue * factor))
+          if (Math.abs(next - baseValue) < 0.0001) return
+          const rect = view.getBoundingClientRect()
+          if (!rect.width || !rect.height) return
+          pendingZoomAnchorRef.current = {
+            x: event.clientX,
+            y: event.clientY,
+            u: (event.clientX - rect.left) / rect.width,
+            v: (event.clientY - rect.top) / rect.height,
+          }
+          zoomRef.current = next
+          setZoom(next)
+        }
+        stage.addEventListener('wheel', onWheel, { passive: false })
+        return () => stage.removeEventListener('wheel', onWheel)
+      }, [loading, fitScale])
+
+      React.useLayoutEffect(() => {
+        const anchor = pendingZoomAnchorRef.current
+        if (!anchor) return
+        pendingZoomAnchorRef.current = null
+        const stage = stageRef.current
+        if (!stage) return
+        const canvasOffsetX = (sizerW - displayW) / 2
+        const canvasOffsetY = (sizerH - displayH) / 2
+        const rect = stage.getBoundingClientRect()
+        const viewportX = anchor.x - rect.left - 14
+        const viewportY = anchor.y - rect.top - 14
+        const targetLeft = canvasOffsetX + anchor.u * displayW - viewportX
+        const targetTop = canvasOffsetY + anchor.v * displayH - viewportY
+        stage.scrollLeft = Math.max(0, Math.min(stage.scrollWidth - stage.clientWidth, targetLeft))
+        stage.scrollTop = Math.max(0, Math.min(stage.scrollHeight - stage.clientHeight, targetTop))
+        updateCursorRing()
+      }, [viewScale, displayW, displayH, availableW, availableH])
+
+      const drawStrokeAction = (pctx, action) => {
+        const points = action.points || []
+        if (!points.length) return
+        pctx.save()
+        pctx.globalCompositeOperation = action.tool === 'eraser' ? 'destination-out' : 'source-over'
+        pctx.strokeStyle = '#ffffff'
+        pctx.lineWidth = action.size
+        pctx.lineCap = 'round'
+        pctx.lineJoin = 'round'
+        pctx.beginPath()
+        pctx.moveTo(points[0].x, points[0].y)
+        if (points.length === 1) pctx.lineTo(points[0].x + 0.01, points[0].y)
+        else {
+          for (let i = 1; i < points.length; i += 1) pctx.lineTo(points[i].x, points[i].y)
+        }
+        pctx.stroke()
+        pctx.restore()
+      }
+
+      const replayHistory = (actions) => {
+        const paint = paintRef.current
+        const pctx = paintCtxRef.current
+        const initial = initialPaintRef.current
+        if (!paint || !pctx || !initial) return
+        pctx.clearRect(0, 0, paint.width, paint.height)
+        pctx.drawImage(initial, 0, 0)
+        for (const action of actions) {
+          if (action.type === 'clear') {
+            pctx.clearRect(0, 0, paint.width, paint.height)
+          } else {
+            drawStrokeAction(pctx, action)
+          }
+        }
+      }
+
+      const commitHistoryAction = (action) => {
+        const next = historyRef.current.slice(0, historyIndexRef.current)
+        next.push(action)
+        historyRef.current = next
+        historyIndexRef.current = next.length
+        setHistoryTick((value) => value + 1)
+      }
+
+      const undo = () => {
+        if (loading || saving || drawingRef.current || historyIndexRef.current <= 0) return
+        historyIndexRef.current -= 1
+        replayHistory(historyRef.current.slice(0, historyIndexRef.current))
+        setHasPaint(maskCanvasHasContent(paintRef.current))
+        renderOverlay(autoFillRef.current)
+        setHistoryTick((value) => value + 1)
+      }
+
+      const redo = () => {
+        if (loading || saving || drawingRef.current || historyIndexRef.current >= historyRef.current.length) return
+        historyIndexRef.current += 1
+        replayHistory(historyRef.current.slice(0, historyIndexRef.current))
+        setHasPaint(maskCanvasHasContent(paintRef.current))
+        renderOverlay(autoFillRef.current)
+        setHistoryTick((value) => value + 1)
+      }
+
+      React.useEffect(() => {
+        const onKey = (event) => {
+          if (loading || saving) return
+          if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+          const target = event.target
+          const tag = String((target && target.tagName) || '').toLowerCase()
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || (target && target.isContentEditable)) {
+            return
+          }
+          const key = String(event.key || '').toLowerCase()
+          const isRedo = key === 'y' || (key === 'z' && event.shiftKey)
+          const isUndo = key === 'z' && !event.shiftKey
+          if (isUndo && historyIndexRef.current > 0) {
+            event.preventDefault()
+            undo()
+          } else if (isRedo && historyIndexRef.current < historyRef.current.length) {
+            event.preventDefault()
+            redo()
+          }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [loading, saving, historyTick])
+
+      const pointFromEvent = (event) => {
+        const view = viewRef.current
+        if (!view) return null
+        const rect = view.getBoundingClientRect()
+        if (!rect.width || !rect.height) return null
+        const width = dims ? dims.w : view.width
+        const height = dims ? dims.h : view.height
+        return {
+          x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) * (width / rect.width))),
+          y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) * (height / rect.height))),
+        }
+      }
+
+      const stroke = (from, to) => {
+        const paint = paintRef.current
+        const pctx = paintCtxRef.current
+        if (!paint || !pctx) return
+        pctx.save()
+        pctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over'
+        pctx.strokeStyle = '#ffffff'
+        pctx.lineWidth = brushSize
+        pctx.lineCap = 'round'
+        pctx.lineJoin = 'round'
+        pctx.beginPath()
+        pctx.moveTo(from.x, from.y)
+        if (to) pctx.lineTo(to.x, to.y)
+        else pctx.lineTo(from.x + 0.01, from.y)
+        pctx.stroke()
+        pctx.restore()
+      }
+
+      const onPointerDown = (event) => {
+        if (event.button !== 0 || !paintRef.current) return
+        event.preventDefault()
+        const point = pointFromEvent(event)
+        if (!point) return
+        cursorClientRef.current = { x: event.clientX, y: event.clientY }
+        updateCursorRing()
+        drawingRef.current = true
+        lastPointRef.current = point
+        currentStrokeRef.current = {
+          type: 'stroke', tool, size: brushSize, points: [{ x: point.x, y: point.y }],
+        }
+        try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* ignore */ }
+        stroke(point, null)
+        renderOverlay(autoFillRef.current)
+      }
+
+      const onPointerMove = (event) => {
+        const point = pointFromEvent(event)
+        if (!point) return
+        cursorClientRef.current = { x: event.clientX, y: event.clientY }
+        updateCursorRing()
+        if (!drawingRef.current) return
+        const last = lastPointRef.current
+        if (!last) {
+          lastPointRef.current = point
+          return
+        }
+        if (currentStrokeRef.current) {
+          currentStrokeRef.current.points.push({ x: point.x, y: point.y })
+        }
+        stroke(last, point)
+        lastPointRef.current = point
+        renderOverlay(autoFillRef.current)
+      }
+
+      const onPointerEnter = (event) => {
+        cursorClientRef.current = { x: event.clientX, y: event.clientY }
+        updateCursorRing()
+      }
+
+      const onPointerLeave = () => {
+        if (drawingRef.current) return
+        cursorClientRef.current = null
+        updateCursorRing()
+      }
+
+      const onPointerUp = (event) => {
+        if (!drawingRef.current) return
+        drawingRef.current = false
+        lastPointRef.current = null
+        try { event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* ignore */ }
+        const action = currentStrokeRef.current
+        currentStrokeRef.current = null
+        if (action && action.points.length) commitHistoryAction(action)
+        setHasPaint(maskCanvasHasContent(paintRef.current))
+        renderOverlay(autoFillRef.current)
+      }
+
+      const clearMask = () => {
+        const paint = paintRef.current
+        const pctx = paintCtxRef.current
+        if (!paint || !pctx) return
+        pctx.clearRect(0, 0, paint.width, paint.height)
+        commitHistoryAction({ type: 'clear' })
+        setHasPaint(false)
+        setError('')
+        renderOverlay(autoFillRef.current)
+      }
+
+      const save = async () => {
+        if (saving) return
+        const baseSize = baseSizeRef.current
+        const paint = paintRef.current
+        if (!baseSize || !paint) return
+        if (!maskCanvasHasContent(paint)) {
+          setError('请先在底图上画遮罩')
+          return
+        }
+        const grow = maskGrowValue.trim() === '' ? 0 : Number(maskGrowValue)
+        const feather = maskFeatherValue.trim() === '' ? 0 : Number(maskFeatherValue)
+        if (!Number.isInteger(grow) || grow < 0 || grow > 256) {
+          setError('扩张必须是 0 到 256 的整数')
+          return
+        }
+        if (!Number.isInteger(feather) || feather < 0 || feather > 256) {
+          setError('羽化必须是 0 到 256 的整数')
+          return
+        }
+        setSaving(true)
+        setError('')
+        try {
+          const active = autoFillRef.current ? (floodFillMaskHoles(paint) || paint) : paint
+          const finalCanvas = document.createElement('canvas')
+          finalCanvas.width = baseSize.w
+          finalCanvas.height = baseSize.h
+          const fctx = finalCanvas.getContext('2d')
+          fctx.fillStyle = '#000'
+          fctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height)
+          fctx.drawImage(active, 0, 0, finalCanvas.width, finalCanvas.height)
+          const blob = await new Promise((resolve, reject) => {
+            finalCanvas.toBlob((result) => {
+              if (result) resolve(result)
+              else reject(new Error('生成遮罩失败'))
+            }, 'image/png')
+          })
+          await onSave(blob, { w: baseSize.w, h: baseSize.h }, {
+            grow, feather, invert: maskInvertValue,
+          })
+          onClose()
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const remove = async () => {
+        if (saving || !onRemove) return
+        setSaving(true)
+        setError('')
+        try {
+          await onRemove()
+          onClose()
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const toolButton = (id, label) => h('button', {
+        type: 'button',
+        onClick: () => setTool(id),
+        disabled: saving || loading,
+        style: {
+          padding: '6px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
+          border: '1px solid ' + (tool === id ? c.brand : c.borderStrong),
+          background: tool === id ? c.brand : c.layer2,
+          color: tool === id ? '#fff' : c.text,
+        },
+      }, label)
+
+      const actionButton = (label, onClick, options) => {
+        const opts = options || {}
+        return h('button', {
+          type: 'button',
+          onClick,
+          disabled: opts.disabled,
+          title: opts.title,
+          style: {
+            padding: opts.icon ? '5px 10px' : '6px 14px', borderRadius: 8,
+            fontSize: opts.icon ? 17 : 12, lineHeight: opts.icon ? 1 : undefined,
+            minWidth: opts.icon ? 32 : undefined,
+            cursor: opts.disabled ? 'not-allowed' : 'pointer',
+            border: '1px solid ' + (opts.primary ? c.brand : c.borderStrong),
+            background: opts.primary ? c.brand : c.layer2,
+            color: opts.primary ? '#fff' : c.text,
+            opacity: opts.disabled ? 0.55 : 1,
+          },
+        }, label)
+      }
+
+      return h('dialog', {
+        ref: dialogRef,
+        'aria-label': '编辑遮罩',
+        onCancel: (event) => {
+          event.preventDefault()
+          if (!saving) onClose()
+        },
+        onDragOver: (event) => { event.preventDefault(); event.stopPropagation() },
+        onDrop: (event) => { event.preventDefault(); event.stopPropagation() },
+        style: {
+          position: 'fixed', inset: 0, zIndex: 10003, width: '100%', height: '100%',
+          maxWidth: '100%', maxHeight: '100%', margin: 0, padding: 0,
+          border: 'none', outline: 'none', background: 'transparent', overflow: 'hidden',
+          overscrollBehavior: 'contain',
+        },
+      }, h('div', {
+        style: {
+          position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
+          padding: 0, boxSizing: 'border-box',
+          background: 'rgba(0,0,0,0.55)', cursor: 'default',
+        },
+      }, h('section', {
+        style: {
+          width: 'min(1700px, calc(100% - 160px))',
+          height: 'min(1100px, calc(100% - 160px))',
+          minHeight: 0,
+          display: 'flex', flexDirection: 'column', overflow: 'hidden',
+          borderRadius: 16,
+          border: '1px solid ' + c.borderStrong,
+          background: 'var(--dsw-alias-bg-layer-1)', color: c.text,
+          boxShadow: '0 28px 80px -20px rgba(0,0,0,.65)',
+        },
+      },
+        h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
+            borderBottom: '1px solid ' + c.border, flexWrap: 'wrap',
+          },
+        },
+          h('div', { style: { minWidth: 0, flex: '1 1 200px' } },
+            h('div', { style: { fontSize: 14, fontWeight: 600 } }, '编辑遮罩')),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' } },
+            actionButton('关闭', onClose, { disabled: saving }))),
+        h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+            padding: '10px 16px', borderBottom: '1px solid ' + c.border,
+          },
+        },
+          toolButton('brush', '画笔'),
+          toolButton('eraser', '橡皮'),
+          h('span', { style: { fontSize: 12, color: c.text2 } }, '大小'),
+          h('input', {
+            type: 'range', min: 2, max: 120, value: brushSize,
+            disabled: saving || loading,
+            'aria-label': '笔刷大小',
+            title: '画笔和橡皮共用的大小；画布上的圆环会显示实际大小',
+            onChange: (event) => setBrushSize(Number(event.target.value)),
+            style: { width: 110, accentColor: c.brand },
+          }),
+          h('span', { style: { fontSize: 12, color: c.text, fontFamily: 'monospace' } }, brushSize + ' px'),
+          h('label', {
+            title: '勾选后，会自动填满被遮罩完全围住的封闭空洞；取消勾选则保留这些空洞',
+            style: {
+              display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12,
+              color: c.text2, cursor: saving || loading ? 'not-allowed' : 'pointer',
+            },
+          },
+            h('input', {
+              type: 'checkbox', checked: autoFill, disabled: saving || loading,
+              onChange: (event) => setAutoFill(event.target.checked),
+            }),
+            '自动填充漏洞'),
+          h('label', {
+            title: '调整遮罩叠加的显示透明度；不影响保存的遮罩',
+            style: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: c.text2 },
+          },
+            '透明度',
+            h('input', {
+              type: 'range', min: 5, max: 100, value: overlayOpacity,
+              disabled: saving || loading,
+              'aria-label': '遮罩显示透明度',
+              onChange: (event) => setOverlayOpacity(Number(event.target.value)),
+              style: { width: 78, accentColor: c.brand },
+            }),
+            h('span', { style: { color: c.text, fontFamily: 'monospace' } }, overlayOpacity + '%')),
+          h('div', { style: { flex: 1 } }),
+          actionButton('清空', clearMask, { disabled: saving || loading || !hasPaint })),
+        h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+            padding: '10px 16px', borderBottom: '1px solid ' + c.border,
+          },
+        },
+          actionButton('↶', undo, {
+            icon: true,
+            disabled: saving || loading || historyIndexRef.current <= 0,
+            title: '返回上一步 (Ctrl+Z)',
+          }),
+          actionButton('↷', redo, {
+            icon: true,
+            disabled: saving || loading || historyIndexRef.current >= historyRef.current.length,
+            title: '返回下一步 (Ctrl+Y)',
+          }),
+          h('span', { style: { width: 1, height: 22, background: c.border, margin: '0 2px' } }),
+          h('span', {
+            title: '在图片上滚动鼠标滚轮缩放',
+            style: { fontSize: 12, color: c.text2 },
+          }, '缩放'),
+          actionButton('−', () => zoomBy(0.8), { disabled: saving || loading }),
+          h('span', {
+            style: { fontSize: 12, fontFamily: 'monospace', minWidth: 44, textAlign: 'center' },
+          }, Math.round(viewScale * 100) + '%'),
+          actionButton('＋', () => zoomBy(1.25), { disabled: saving || loading }),
+          actionButton('适应', resetZoom, { disabled: saving || loading }),
+          h('span', { style: { width: 1, height: 22, background: c.border, margin: '0 2px' } }),
+          h('span', {
+            title: '这些是 Tela 的遮罩修饰，在生成时应用',
+            style: { fontSize: 12, color: c.text2 },
+          }, '遮罩修饰'),
+          h('label', {
+            title: '向遮罩外围扩张的像素数（0–256）',
+            style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: c.text2 },
+          },
+            '扩张',
+            h('input', {
+              type: 'number', min: 0, max: 256, step: 1, inputMode: 'numeric',
+              value: maskGrowValue, disabled: saving || loading,
+              'aria-label': '遮罩扩张像素',
+              onChange: (event) => setMaskGrowValue(event.target.value),
+              style: {
+                width: 56, padding: '3px 6px', borderRadius: 6, boxSizing: 'border-box',
+                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+                fontSize: 12,
+              },
+            }),
+            'px'),
+          h('label', {
+            title: '遮罩边缘的羽化像素数（0–256）',
+            style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: c.text2 },
+          },
+            '羽化',
+            h('input', {
+              type: 'number', min: 0, max: 256, step: 1, inputMode: 'numeric',
+              value: maskFeatherValue, disabled: saving || loading,
+              'aria-label': '遮罩羽化像素',
+              onChange: (event) => setMaskFeatherValue(event.target.value),
+              style: {
+                width: 56, padding: '3px 6px', borderRadius: 6, boxSizing: 'border-box',
+                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+                fontSize: 12,
+              },
+            }),
+            'px'),
+          h('label', {
+            title: '反转遮罩：编辑器同步反转预览，生成时 Tela 也会应用',
+            style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: c.text2 },
+          },
+            h('input', {
+              type: 'checkbox', checked: maskInvertValue, disabled: saving || loading,
+              onChange: (event) => setMaskInvertValue(event.target.checked),
+            }),
+            '反转'),
+          h('div', { style: { flex: 1 } }),
+          h('span', { style: { fontSize: 11, color: c.text2, whiteSpace: 'nowrap' } }, 'Tela 生成时应用')),
+        h('div', {
+          ref: stageRef,
+          className: 'tw-mask-stage',
+          onScroll: () => updateCursorRing(),
+          style: {
+            position: 'relative', flex: '1 1 auto', minHeight: 160, overflow: 'auto',
+            padding: 14, background: '#111', boxSizing: 'border-box',
+          },
+        },
+          loading
+            ? h('div', {
+                style: {
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  width: '100%', height: Math.max(availableH, 160),
+                },
+              }, h('div', { style: { color: '#ddd', fontSize: 13 } }, '正在读取底图…'))
+            : (loadError
+              ? h('div', {
+                  style: {
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: '100%', height: Math.max(availableH, 160),
+                    color: '#ff8a8a', fontSize: 13, whiteSpace: 'pre-wrap', textAlign: 'center',
+                  },
+                }, loadError)
+              : h('div', {
+                  style: {
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: sizerW,
+                    height: sizerH,
+                  },
+                },
+                  h('div', {
+                    style: { position: 'relative', width: displayW, height: displayH, flex: '0 0 auto' },
+                  },
+                    h('canvas', {
+                      ref: viewRef,
+                      width: dims ? viewPixelW : undefined,
+                      height: dims ? viewPixelH : undefined,
+                      onPointerDown,
+                      onPointerMove,
+                      onPointerUp,
+                      onPointerCancel: onPointerUp,
+                      onPointerEnter,
+                      onPointerLeave,
+                      style: {
+                        display: 'block', width: displayW, height: displayH,
+                        touchAction: 'none', userSelect: 'none', cursor: 'crosshair',
+                      },
+                    }),
+                    h('div', {
+                      ref: ringRef,
+                      style: {
+                        position: 'absolute', display: 'none', pointerEvents: 'none', zIndex: 1,
+                        transform: 'translate(-50%, -50%)',
+                        border: '1.5px solid rgba(255,255,255,0.95)',
+                        borderRadius: '50%', background: 'rgba(255,255,255,0.10)',
+                        boxShadow: '0 0 0 1px rgba(0,0,0,0.55)',
+                        boxSizing: 'border-box',
+                      },
+                    }))))),
+        h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+            padding: '12px 16px', borderTop: '1px solid ' + c.border,
+            minHeight: 48, boxSizing: 'border-box',
+          },
+        },
+          error
+            ? h('div', { style: { color: c.error, fontSize: 12, flex: '1 1 220px' } }, error)
+            : h('div', { style: { flex: 1 } }),
+          maskPath && onRemove ? actionButton('移除遮罩', remove, { disabled: saving }) : null,
+          actionButton(saving ? '保存中…' : '保存遮罩', save, {
+            primary: true, disabled: saving || loading || !hasPaint,
+          }),
+        ),
+      )))
+    }
+
+    function ConfirmDialog({ title, detail, confirmLabel, cancelLabel, onConfirm, onCancel, extraLabel, onExtra }) {
       React.useEffect(() => {
         const onKey = (event) => { if (event.key === 'Escape') onCancel() }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [onCancel])
       return h('div', {
+        className: 'tw-panel-overlay',
         onClick: onCancel,
         style: {
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+          background: 'rgba(0,0,0,0.55)', zIndex: 10000,
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'default',
         },
       },
       h('div', {
         onClick: (event) => event.stopPropagation(),
         style: {
-          width: 'min(460px, 92vw)', background: c.layer1, border: '1px solid ' + c.borderStrong,
+          width: 'min(460px, 100%)', maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box',
+          background: c.layer1, border: '1px solid ' + c.borderStrong,
           borderRadius: 12, boxShadow: '0 24px 70px rgba(0,0,0,0.35)', padding: 18, display: 'grid', gap: 12,
         },
       },
@@ -776,7 +2659,7 @@ const readSceneDraft = () => {
             padding: '7px 16px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
             border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
           },
-        }, '取消'),
+        }, cancelLabel || '取消'),
         h('button', {
           type: 'button', onClick: onConfirm,
           style: {
@@ -794,6 +2677,846 @@ const readSceneDraft = () => {
         }, extraLabel) : null)))
     }
 
+    function PromptManagerEntryButton({ onClick, title }) {
+      return h('button', {
+        type: 'button', className: 'tw-prompt-quiet', onClick,
+        title: title || '管理 AI 扩写的提示词风格',
+      },
+      h('svg', {
+        viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+      },
+      h('path', { d: 'M7 4h7l4 4v12H7z' }),
+      h('path', { d: 'M14 4v4h4' }),
+      h('path', { d: 'M10 12h6M10 16h5' })),
+      h('span', null, '提示词管理'))
+    }
+
+    function PromptProfileMenuButton({ group, profile, profiles, onSelectProfile, onManage, panelRef, leadingAction, unified }) {
+      const [open, setOpen] = React.useState(false)
+      const [menuPos, setMenuPos] = React.useState(null)
+      const wrapRef = React.useRef(null)
+      const buttonRef = React.useRef(null)
+      React.useEffect(() => {
+        if (!open) return undefined
+        const closeOnOutside = (event) => {
+          if (wrapRef.current && !wrapRef.current.contains(event.target)) setOpen(false)
+        }
+        const closeOnEscape = (event) => { if (event.key === 'Escape') setOpen(false) }
+        const closeOnScroll = (event) => {
+          if (wrapRef.current && wrapRef.current.contains(event.target)) return
+          setOpen(false)
+        }
+        const closeOnResize = () => setOpen(false)
+        document.addEventListener('mousedown', closeOnOutside)
+        document.addEventListener('keydown', closeOnEscape)
+        document.addEventListener('scroll', closeOnScroll, true)
+        window.addEventListener('resize', closeOnResize)
+        return () => {
+          document.removeEventListener('mousedown', closeOnOutside)
+          document.removeEventListener('keydown', closeOnEscape)
+          document.removeEventListener('scroll', closeOnScroll, true)
+          window.removeEventListener('resize', closeOnResize)
+        }
+      }, [open])
+      React.useEffect(() => { setOpen(false) }, [group])
+      const profileName = profile && profile.name ? profile.name : PROMPT_DEFAULT_NAME
+      const label = profileName
+      const toggleMenu = () => {
+        if (open) {
+          setOpen(false)
+          return
+        }
+        const button = buttonRef.current
+        if (button) {
+          const rect = button.getBoundingClientRect()
+          const panelEl = panelRef && panelRef.current
+          const panel = panelEl ? panelEl.getBoundingClientRect() : {
+            top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
+            width: window.innerWidth, height: window.innerHeight,
+          }
+          const margin = 8
+          const width = Math.max(170, Math.min(220, panel.width - margin * 2))
+          const left = Math.min(
+            Math.max(rect.left, panel.left + margin),
+            Math.max(panel.left + margin, panel.right - width - margin))
+          let top = rect.bottom + 6
+          let maxHeight = panel.bottom - top - 16
+          if (maxHeight < 180) {
+            top = Math.max(panel.top + 8, panel.bottom - 216)
+            maxHeight = panel.bottom - top - 16
+          }
+          maxHeight = Math.max(120, maxHeight)
+          setMenuPos({
+            position: 'fixed', top, left, right: 'auto',
+            width, minWidth: 0, maxWidth: 'none',
+            maxHeight, overflowY: 'auto',
+          })
+        } else {
+          setMenuPos(null)
+        }
+        setOpen(true)
+      }
+      const pickProfile = (profileId) => {
+        setOpen(false)
+        onSelectProfile(profileId)
+      }
+      const manage = () => {
+        setOpen(false)
+        if (onManage) onManage()
+      }
+      const combined = Boolean(leadingAction)
+      const unifiedButton = Boolean(unified) && !combined
+      const profileLabel = unifiedButton
+        ? h('span', {
+          style: {
+            flex: '0 1 auto', minWidth: 0, overflow: 'hidden',
+            textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          },
+        }, '提示词风格：' + label)
+        : h('span', {
+          style: {
+            display: 'grid', gap: 0, textAlign: 'left', minWidth: 0, maxWidth: '100%',
+          },
+        },
+        h('span', {
+          style: {
+            fontSize: 9.5, fontWeight: 600, lineHeight: 1,
+            color: c.text2, whiteSpace: 'nowrap',
+          },
+        }, '提示词风格'),
+        h('span', {
+          style: {
+            minWidth: 0, overflow: 'hidden', lineHeight: 1.15,
+            textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          },
+        }, label))
+      return h('div', {
+        ref: wrapRef,
+        className: combined ? 'tw-ai-pair' : undefined,
+        style: combined ? { minWidth: 0, maxWidth: '100%' } : { display: 'inline-flex', minWidth: 0 },
+      },
+        combined ? h('button', {
+          type: 'button', className: 'tw-ai-action',
+          onClick: leadingAction.onClick,
+          disabled: Boolean(leadingAction.disabled),
+          title: leadingAction.title || leadingAction.label,
+        }, leadingAction.label) : null,
+        h('button', {
+          ref: buttonRef,
+          type: 'button', onClick: toggleMenu,
+          className: combined ? 'tw-ai-pick' : (unifiedButton ? 'tw-btn' : 'tw-btn tw-soft'),
+          'aria-haspopup': 'menu', 'aria-expanded': open,
+          title: '选择 AI 扩写使用的提示词风格（当前：' + label + '）；菜单底部可以管理提示词风格',
+          style: combined ? undefined : (unifiedButton
+            ? Object.assign({}, PROMPT_BUTTON_STYLE, { maxWidth: 260, minWidth: 0 })
+            : {
+            maxWidth: 230, padding: '2px 6px', borderRadius: 8, fontSize: 11.5, lineHeight: 1.15,
+            display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap',
+            border: '1px solid ' + c.border, background: c.layer2, color: c.text, cursor: 'pointer',
+            }),
+        },
+        profileLabel,
+        h('svg', {
+          viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none',
+          stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
+          'aria-hidden': 'true',
+          style: {
+            flex: '0 0 auto', opacity: 0.65, transition: 'transform .15s ease',
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+          },
+        }, h('path', { d: 'M6 9l6 6 6-6' }))),
+        open ? h('div', { className: 'tw-menu', role: 'menu', style: menuPos || undefined },
+          h('div', { className: 'tw-menu-head' }, '提示词风格'),
+          (profiles || []).map((item) => h('button', {
+            key: item.id, type: 'button', role: 'menuitemradio',
+            'aria-checked': Boolean(profile && item.id === profile.id),
+            className: 'tw-menu-item' + (profile && item.id === profile.id ? ' is-current' : ''),
+            title: item.name,
+            onClick: () => pickProfile(item.id),
+          },
+          h('span', { className: 'tw-menu-check' }, profile && item.id === profile.id ? '✓' : ''),
+          h('span', { className: 'tw-menu-name' }, item.name))),
+          h('div', { className: 'tw-menu-sep' }),
+          h('button', {
+            type: 'button', className: 'tw-menu-item', role: 'menuitem', onClick: manage,
+          },
+          h('span', { className: 'tw-menu-check' }, ''),
+          h('span', { className: 'tw-menu-name' }, '管理提示词风格…'))
+        ) : null)
+    }
+
+    function PromptManagerModal({ initialGroup, profiles, prefs, onClose, onSave }) {
+      const groups = PROMPT_GROUP_IDS
+      const startGroup = groups.includes(initialGroup) ? initialGroup : 'fl'
+      const [draft, setDraft] = React.useState(() => JSON.parse(JSON.stringify(profiles || fallbackPromptProfiles())))
+      const initialFingerprintRef = React.useRef(JSON.stringify(draft))
+      const [group, setGroup] = React.useState(startGroup)
+      const [view, setView] = React.useState('list')
+      const [profileId, setProfileId] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [closeConfirm, setCloseConfirm] = React.useState(false)
+      const list = Array.isArray(draft[group]) ? draft[group] : []
+      const current = profileId ? list.find((item) => item.id === profileId) || null : null
+      const dirty = JSON.stringify(draft) !== initialFingerprintRef.current
+      const activeId = prefs && prefs[group] && prefs[group].profileId
+
+      function makeId(prefix) {
+        return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+      }
+      function uniqueName(base, items) {
+        let candidate = base
+        let suffix = 2
+        while (items.some((item) => item.name === candidate)) {
+          candidate = base + ' ' + suffix
+          suffix += 1
+        }
+        return candidate
+      }
+      function updateProfile(mutator) {
+        if (!current) return
+        setDraft((prev) => {
+          const next = JSON.parse(JSON.stringify(prev))
+          const sourceList = Array.isArray(next[group]) ? next[group] : []
+          const target = sourceList.find((item) => item.id === profileId)
+          if (target) mutator(target)
+          next[group] = sourceList
+          return next
+        })
+        setError('')
+      }
+      function switchGroup(nextGroup) {
+        if (nextGroup === group) return
+        setGroup(nextGroup)
+        setView('list')
+        setProfileId('')
+        setError('')
+      }
+      function openProfile(id) {
+        setProfileId(id)
+        setView('detail')
+        setError('')
+      }
+      function backToList() {
+        setView('list')
+        setProfileId('')
+        setError('')
+      }
+      function copyProfile(item) {
+        if (!item || busy) return
+        const sourceList = list
+        const copy = JSON.parse(JSON.stringify(item))
+        copy.id = makeId('custom-' + group)
+        copy.group = group
+        copy.name = uniqueName(String(item.name || '风格') + ' 副本', sourceList)
+        copy.rules = (copy.rules || []).map((rule) => Object.assign({}, rule, { id: makeId('rule') }))
+        setDraft((prev) => {
+          const next = JSON.parse(JSON.stringify(prev))
+          const targetList = Array.isArray(next[group]) ? next[group] : []
+          targetList.push(copy)
+          next[group] = targetList
+          return next
+        })
+        setProfileId(copy.id)
+        setView('detail')
+        setError('')
+      }
+      function newProfile() {
+        if (busy) return
+        const profile = {
+          id: makeId('custom-' + group),
+          group,
+          name: uniqueName('新风格', list),
+          rules: [],
+          extra: '',
+        }
+        setDraft((prev) => {
+          const next = JSON.parse(JSON.stringify(prev))
+          const targetList = Array.isArray(next[group]) ? next[group] : []
+          targetList.push(profile)
+          next[group] = targetList
+          return next
+        })
+        setProfileId(profile.id)
+        setView('detail')
+        setError('')
+      }
+      function deleteProfile(item) {
+        if (!item || busy) return
+        if (list.length <= 1) {
+          setError('每个功能至少保留一个风格')
+          return
+        }
+        setDraft((prev) => {
+          const next = JSON.parse(JSON.stringify(prev))
+          next[group] = (Array.isArray(next[group]) ? next[group] : []).filter((entry) => entry.id !== item.id)
+          return next
+        })
+        if (profileId === item.id) {
+          setView('list')
+          setProfileId('')
+        }
+        setError('')
+      }
+      function patchProfile(patch) {
+        updateProfile((target) => Object.assign(target, patch))
+      }
+      function addRule() {
+        updateProfile((target) => {
+          const rules = Array.isArray(target.rules) ? target.rules : []
+          rules.push({ id: makeId('rule'), label: '', text: '', enabled: true })
+          target.rules = rules
+        })
+      }
+      function patchRule(index, patch) {
+        updateProfile((target) => {
+          const rules = Array.isArray(target.rules) ? target.rules : []
+          rules[index] = Object.assign({}, rules[index], patch)
+          target.rules = rules
+        })
+      }
+      function removeRule(index) {
+        updateProfile((target) => {
+          const rules = Array.isArray(target.rules) ? target.rules : []
+          rules.splice(index, 1)
+          target.rules = rules
+        })
+      }
+      function requestClose() {
+        if (busy) return
+        if (dirty) {
+          setCloseConfirm(true)
+          return
+        }
+        onClose()
+      }
+      function saveManager() {
+        if (busy) return
+        for (const groupId of groups) {
+          const groupList = Array.isArray(draft[groupId]) ? draft[groupId] : []
+          if (!groupList.length) {
+            setGroup(groupId)
+            setView('list')
+            setProfileId('')
+            setError('每个功能至少保留一个风格')
+            return
+          }
+          const seenNames = new Set()
+          for (const item of groupList) {
+            const name = String(item.name || '').trim()
+            if (!name) {
+              setGroup(groupId)
+              setProfileId(item.id)
+              setView('detail')
+              setError('风格名称不能为空')
+              return
+            }
+            if (seenNames.has(name)) {
+              setGroup(groupId)
+              setProfileId(item.id)
+              setView('detail')
+              setError('同一功能下的风格名称不能重复：' + name)
+              return
+            }
+            seenNames.add(name)
+          }
+        }
+        const all = []
+        for (const groupId of groups) {
+          for (const item of (draft[groupId] || [])) {
+            all.push({
+              id: item.id,
+              group: groupId,
+              name: String(item.name || '').trim(),
+              rules: (item.rules || [])
+                .filter((rule) => String(rule.text || '').trim())
+                .map((rule) => ({
+                  id: rule.id,
+                  label: String(rule.label || '').trim(),
+                  text: String(rule.text || '').trim(),
+                  enabled: rule.enabled !== false,
+                })),
+              extra: String(item.extra || '').trim(),
+            })
+          }
+        }
+        setBusy(true)
+        setError('')
+        Promise.resolve(onSave(all)).then(
+          () => { setBusy(false); onClose() },
+          (err) => { setBusy(false); setError(String((err && err.message) || err)) })
+      }
+
+      const inputStyle = {
+        width: '100%', boxSizing: 'border-box', padding: '6px 9px', borderRadius: 8,
+        border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+        font: 'inherit', fontSize: 12, lineHeight: 1.55,
+      }
+      const smallButtonStyle = {
+        padding: '5px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer',
+        border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+        whiteSpace: 'nowrap',
+      }
+      const primaryButtonStyle = {
+        padding: '6px 12px', borderRadius: 8, fontSize: 12, cursor: busy ? 'default' : 'pointer',
+        border: '1px solid transparent', background: c.brand, color: 'var(--dsw-alias-bg-base)',
+        fontWeight: 600, whiteSpace: 'nowrap', opacity: busy ? 0.55 : 1,
+      }
+      const profileTab = (item) => h('button', {
+        key: item[0], type: 'button', onClick: () => switchGroup(item[0]),
+        disabled: busy,
+        style: {
+          padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: busy ? 'default' : 'pointer',
+          border: '1px solid ' + (group === item[0] ? c.brand : c.border),
+          background: group === item[0] ? 'color-mix(in srgb, ' + c.brand + ' 14%, transparent)' : c.layer2,
+          color: c.text, fontWeight: group === item[0] ? 600 : 400,
+        },
+      }, item[1])
+      const currentBadge = () => h('span', {
+        className: 'tw-badge',
+        style: { padding: '1px 8px', borderRadius: 999, fontSize: 10.5 },
+      }, '当前使用')
+      const profileSummary = (item) => {
+        const count = (item.rules || [])
+          .filter((rule) => rule.enabled !== false && String(rule.text || '').trim()).length
+        const extraLength = String(item.extra || '').trim().length
+        if (!count && !extraLength) return '仅 H3 固定要求'
+        return count + ' 条可选要求' + (extraLength ? ' · 额外要求 ' + extraLength + ' 字' : '')
+      }
+
+      const groupTabs = h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+        PROMPT_GROUP_IDS.map((id) => profileTab([id, PROMPT_GROUP_LABELS[id]])))
+
+      const listView = h('div', { style: { display: 'grid', gap: 10 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } }, '风格列表'),
+          h('span', { style: { fontSize: 11.5, color: c.text2 } }, '共 ' + list.length + ' 个'),
+          h('div', { style: { flex: 1 } }),
+          h('button', {
+            type: 'button', onClick: newProfile, disabled: busy,
+            style: primaryButtonStyle,
+          }, '＋ 新建风格')),
+        h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
+          '当前使用哪个风格仍在 AI 扩写旁的下拉中切换；这里负责新建和编辑。'),
+        !list.length ? h('div', {
+          style: { padding: '18px 12px', border: '1px dashed ' + c.border, borderRadius: 10, fontSize: 12, color: c.text2 },
+        }, '还没有风格；点击右上角「＋ 新建风格」开始。') :
+          list.map((item) => h('div', {
+            key: item.id,
+            style: {
+              display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+              padding: '10px 12px', border: '1px solid ' + c.border, borderRadius: 10, background: c.layer2,
+            },
+          },
+          h('button', {
+            type: 'button', onClick: () => openProfile(item.id), disabled: busy,
+            style: {
+              flex: '1 1 260px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10,
+              border: 'none', background: 'transparent', color: c.text, padding: 0,
+              textAlign: 'left', cursor: busy ? 'default' : 'pointer',
+            },
+          },
+          h('div', { style: { minWidth: 0, flex: 1, display: 'grid', gap: 3 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+              h('span', {
+                style: {
+                  minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  fontSize: 13, fontWeight: 600, color: c.text,
+                },
+              }, item.name),
+              activeId === item.id ? currentBadge() : null),
+            h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.5 } }, profileSummary(item))),
+          h('span', { style: { flex: '0 0 auto', fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap' } }, '编辑 ›')),
+          h('button', {
+            type: 'button', onClick: () => copyProfile(item), disabled: busy,
+            style: Object.assign({}, smallButtonStyle, { opacity: busy ? 0.55 : 1 }),
+          }, '复制'),
+          h('button', {
+            type: 'button', onClick: () => deleteProfile(item), disabled: busy || list.length <= 1,
+            title: list.length <= 1 ? '每个功能至少保留一个风格' : '删除这个风格',
+            style: Object.assign({}, smallButtonStyle, {
+              color: c.error,
+              opacity: busy || list.length <= 1 ? 0.55 : 1,
+              cursor: busy || list.length <= 1 ? 'default' : 'pointer',
+            }),
+          }, '删除'))))
+
+      const detailView = current ? h('div', { style: { display: 'grid', gap: 10 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          h('button', {
+            type: 'button', onClick: backToList, disabled: busy,
+            style: {
+              padding: 0, border: 'none', background: 'transparent', color: c.text2,
+              fontSize: 12, cursor: busy ? 'default' : 'pointer',
+            },
+          }, '← 返回风格列表'),
+          h('div', { style: { flex: 1 } }),
+          activeId === current.id ? currentBadge() : null),
+        h('div', { style: { display: 'grid', gap: 6 } },
+          h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '风格名称'),
+          h('input', {
+            value: current.name || '',
+            onChange: (event) => patchProfile({ name: event.target.value }),
+            placeholder: '例如：真实感增强提示词扩写',
+            style: inputStyle,
+          })),
+        h('div', {
+          style: {
+            display: 'grid', gap: 6, padding: '10px 12px', borderRadius: 10,
+            border: '1px solid ' + c.border, background: c.layer2,
+          },
+        },
+        h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, 'H3 固定要求（官方 h3-prompt-writing）'),
+        h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
+          '按官方标准：字段、结构、标签、时间记法和原文保留规则不可修改，标准风格正文用英文且 FL2VA 偏好单镜头；自定义风格要求可显式指定正文语言和镜头偏好（要求文字为中文时正文可用中文）。'),
+        h('ul', {
+          style: {
+            margin: 0, paddingLeft: 18, display: 'grid', gap: 4,
+            fontSize: 11.5, color: c.text2, lineHeight: 1.65,
+          },
+        }, (PROMPT_FIXED_REQUIREMENTS[group] || []).map((text, index) => h('li', { key: 'fixed-' + index }, text)))),
+        (PROMPT_PLUGIN_REQUIREMENTS[group] || []).length ? h('div', {
+          style: {
+            display: 'grid', gap: 6, padding: '10px 12px', borderRadius: 10,
+            border: '1px solid ' + c.border, background: c.layer2,
+          },
+        },
+        h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '插件固定约定'),
+        h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
+          '长视频拆分、续帧和合并使用的固定输出约定，不是 H3 官方要求。'),
+        h('ul', {
+          style: {
+            margin: 0, paddingLeft: 18, display: 'grid', gap: 4,
+            fontSize: 11.5, color: c.text2, lineHeight: 1.65,
+          },
+        }, PROMPT_PLUGIN_REQUIREMENTS[group].map((text, index) => h('li', { key: 'plugin-' + index }, text)))) : null,
+        h('div', { style: { display: 'grid', gap: 8 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '可选要求'),
+            h('span', { style: { fontSize: 11, color: c.text2 } }, '勾选后作为要求发给 AI；名称和内容可以修改')),
+          h('div', { style: { display: 'grid', gap: 8 } },
+            (Array.isArray(current.rules) ? current.rules : []).map((rule, index) => h('div', {
+              key: rule.id || index,
+              style: { display: 'grid', gridTemplateColumns: 'auto 130px minmax(0,1fr) auto', gap: 8, alignItems: 'start' },
+            },
+            h('input', {
+              type: 'checkbox', checked: rule.enabled !== false,
+              style: { marginTop: 8 }, onChange: (event) => patchRule(index, { enabled: event.target.checked }),
+            }),
+            h('input', {
+              value: rule.label || '', placeholder: '要求名称',
+              onChange: (event) => patchRule(index, { label: event.target.value }),
+              style: inputStyle,
+            }),
+            h('textarea', {
+              value: rule.text || '', placeholder: '写清这条要求', rows: 2,
+              onChange: (event) => patchRule(index, { text: event.target.value }),
+              style: Object.assign({}, inputStyle, { resize: 'vertical' }),
+            }),
+            h('button', {
+              type: 'button', onClick: () => removeRule(index), disabled: busy,
+              style: Object.assign({}, smallButtonStyle, {
+                padding: '5px 8px', fontSize: 11, color: c.error,
+                opacity: busy ? 0.55 : 1,
+              }),
+            }, '移除'))),
+            !current.rules || !current.rules.length
+              ? h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
+                '还没有可选要求；可以添加，也可以只保留 H3 固定要求。')
+              : null),
+          h('button', {
+            type: 'button', onClick: addRule, disabled: busy,
+            style: Object.assign({}, smallButtonStyle, {
+              justifySelf: 'start', opacity: busy ? 0.55 : 1,
+            }),
+          }, '＋ 添加要求')),
+        h('div', { style: { display: 'grid', gap: 6 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '额外要求'),
+            h('span', { style: { fontSize: 11, color: c.text2 } }, '可直接粘贴 skill 要求')),
+          h('textarea', {
+            value: current.extra || '', rows: 5,
+            placeholder: '把 skill 的方法要求整理后粘贴在这里…',
+            onChange: (event) => patchProfile({ extra: event.target.value }),
+            style: Object.assign({}, inputStyle, { resize: 'vertical' }),
+          }))) : h('div', { style: { display: 'grid', gap: 8 } },
+        h('button', {
+          type: 'button', onClick: backToList, disabled: busy,
+          style: {
+            justifySelf: 'start', padding: 0, border: 'none', background: 'transparent',
+            color: c.text2, fontSize: 12, cursor: busy ? 'default' : 'pointer',
+          },
+        }, '← 返回风格列表'),
+        h('div', { style: { fontSize: 12, color: c.text2 } }, '找不到这个风格，请返回风格列表。'))
+
+      return h('div', {
+        className: 'tw-panel-overlay',
+        style: {
+          background: 'rgba(0,0,0,0.55)', zIndex: 10001,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'default',
+        },
+        onClick: (event) => { if (event.target === event.currentTarget) requestClose() },
+      },
+      h('div', {
+        className: 'tw-cfg-card tw-form tw-prompt-style-card',
+      },
+      h('div', { className: 'tw-cfg-head' },
+        h('div', { style: { minWidth: 0, flex: 1 } },
+          h('div', { className: 'tw-cfg-title' }, '管理提示词风格'),
+          h('div', { className: 'tw-cfg-subtitle' }, '按功能管理提示词风格；H3 固定结构不变，其余可选和额外要求由你调整。')),
+        h('button', {
+          type: 'button', className: 'tw-cfg-close', onClick: requestClose,
+          disabled: busy, title: '关闭',
+        }, '✕')),
+      h('div', { className: 'tw-cfg-body' },
+        groupTabs,
+        view === 'detail' ? detailView : listView),
+      h('div', { className: 'tw-cfg-foot' },
+        h('span', { style: { fontSize: 11.5, color: error ? c.error : c.text2, flex: '1 1 260px' } },
+          error || '修改风格后请点保存并关闭。'),
+        h('div', { style: { display: 'flex', gap: 8 } },
+          h('button', {
+            type: 'button', onClick: requestClose, disabled: busy,
+            style: {
+              padding: '7px 14px', borderRadius: 8, fontSize: 12.5, cursor: busy ? 'default' : 'pointer',
+              border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+            },
+          }, '关闭'),
+          h('button', {
+            type: 'button', onClick: saveManager, disabled: busy,
+            style: {
+              padding: '7px 14px', borderRadius: 8, fontSize: 12.5, cursor: busy ? 'default' : 'pointer',
+              border: '1px solid transparent', background: c.brand, color: 'var(--dsw-alias-bg-base)',
+              fontWeight: 600,
+            },
+          }, busy ? '保存中…' : '保存并关闭')))),
+      closeConfirm ? h(ConfirmDialog, {
+        title: '放弃未保存的修改？',
+        detail: '提示词风格的修改还没有保存。',
+        confirmLabel: '放弃并关闭',
+        cancelLabel: '继续编辑',
+        onConfirm: () => { setCloseConfirm(false); onClose() },
+        onCancel: () => setCloseConfirm(false),
+      }) : null)
+    }
+
+    function ImagePromptTemplateModal({
+      modeLabel, templates, fixedBaseId, startNew, initialName, initialText,
+      onClose, onChange, onSetFixedBase,
+    }) {
+      const list = Array.isArray(templates) ? templates : []
+      const [view, setView] = React.useState(startNew ? 'edit' : 'list')
+      const [editingId, setEditingId] = React.useState('')
+      const [name, setName] = React.useState(initialName || '')
+      const [text, setText] = React.useState(initialText || '')
+      const [error, setError] = React.useState('')
+      const [pendingDelete, setPendingDelete] = React.useState('')
+      React.useEffect(() => {
+        const onKey = (event) => { if (event.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [onClose])
+      const inputStyle = {
+        width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: 8,
+        fontSize: 12.5, color: c.text, background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid ' + c.borderStrong, outline: 'none',
+      }
+      const smallButton = {
+        padding: '5px 9px', borderRadius: 7, fontSize: 11.5, cursor: 'pointer',
+        border: '1px solid ' + c.borderStrong, background: c.layer1, color: c.text,
+      }
+      const beginNew = () => {
+        setEditingId('')
+        setName('')
+        setText('')
+        setError('')
+        setPendingDelete('')
+        setView('edit')
+      }
+      const beginEdit = (item) => {
+        setEditingId(item.id)
+        setName(item.name || '')
+        setText(item.text || '')
+        setError('')
+        setPendingDelete('')
+        setView('edit')
+      }
+      const backToList = () => {
+        setView('list')
+        setEditingId('')
+        setError('')
+        setPendingDelete('')
+      }
+      const saveTemplate = () => {
+        const cleanName = name.trim()
+        const content = text.trim()
+        if (!cleanName) { setError('请输入模板名称'); return }
+        if (!content) { setError('请输入模板内容'); return }
+        if (list.some((item) => item.name.trim() === cleanName && item.id !== editingId)) {
+          setError('模板名称已经存在')
+          return
+        }
+        const next = editingId
+          ? list.map((item) => (item.id === editingId
+            ? Object.assign({}, item, { name: cleanName, text: content })
+            : item))
+          : list.concat([{ id: newImageTemplateId(), name: cleanName, text: content }])
+        onChange(next)
+        backToList()
+      }
+      const removeTemplate = (id) => {
+        if (pendingDelete !== id) {
+          setPendingDelete(id)
+          return
+        }
+        onChange(list.filter((item) => item.id !== id))
+        if (fixedBaseId === id) onSetFixedBase('')
+        setPendingDelete('')
+      }
+      const title = view === 'edit'
+        ? (editingId ? '编辑模板' : '新建模板')
+        : '提示词模板库'
+      return h('div', {
+        className: 'tw-panel-overlay',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': title,
+        style: {
+          background: 'rgba(0,0,0,0.55)', zIndex: 10001,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'default',
+        },
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      },
+      h('div', {
+        className: 'tw-cfg-card tw-form',
+        style: { width: 'min(720px, 100%)' },
+        onClick: (event) => event.stopPropagation(),
+      },
+        h('div', { className: 'tw-cfg-head' },
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div', { className: 'tw-cfg-title' }, title),
+            h('div', { className: 'tw-cfg-subtitle' },
+              [modeLabel, ' · ', '模板只属于当前模式'])),
+          h('button', {
+            type: 'button', className: 'tw-cfg-close', onClick: onClose, title: '关闭',
+          }, '✕')),
+        h('div', { className: 'tw-cfg-body' },
+          view === 'edit'
+            ? h('div', { style: { display: 'grid', gap: 12 } },
+              h('div', { style: { display: 'grid', gap: 6 } },
+                h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '模板名称'),
+                h('input', {
+                  value: name, onChange: (event) => setName(event.target.value),
+                  placeholder: '例如：写实棚拍产品', style: inputStyle,
+                })),
+              h('div', { style: { display: 'grid', gap: 6 } },
+                h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '模板内容'),
+                h('textarea', {
+                  value: text, rows: 8, spellCheck: false,
+                  onChange: (event) => setText(event.target.value),
+                  placeholder: '写入固定底稿或完整提示词；套用时会填入当前提示词。',
+                  style: Object.assign({}, inputStyle, { lineHeight: 1.7, resize: 'vertical', minHeight: 170 }),
+                })),
+              error ? h('div', { style: { fontSize: 11.5, color: c.error } }, error) : null)
+            : h('div', { style: { display: 'grid', gap: 10 } },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+                h('button', {
+                  type: 'button',
+                  onClick: beginNew,
+                  style: Object.assign({}, smallButton, {
+                    border: '1px solid transparent', background: c.brand,
+                    color: 'var(--dsw-alias-bg-base)', fontWeight: 600,
+                  }),
+                }, '＋ 新建模板'),
+                h('span', { style: { fontSize: 11.5, color: c.text2 } },
+                  '固定底稿从当前模式的模板里选择；没有选择时为无。')),
+              !list.length
+                ? h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
+                  '还没有模板。可以先在提示词框写好后点「存为模板」，或者点上面的「新建模板」。')
+                : h('div', { style: { display: 'grid', gap: 8 } },
+                  list.map((item) => h('div', {
+                    key: item.id,
+                    style: {
+                      display: 'grid', gap: 6, padding: '9px 10px', borderRadius: 10,
+                      border: '1px solid ' + c.border, background: c.layer2,
+                    },
+                  },
+                    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
+                      h('div', {
+                        title: item.name || '',
+                        style: {
+                          fontSize: 12.5, fontWeight: 600, color: c.text, minWidth: 0,
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        },
+                      }, item.name || '未命名模板'),
+                      item.id === fixedBaseId
+                        ? h('span', {
+                          style: {
+                            flex: '0 0 auto', padding: '1px 6px', borderRadius: 999,
+                            fontSize: 10, color: c.text2, border: '1px solid ' + c.border,
+                          },
+                        }, '当前固定底稿')
+                        : null),
+                    h('div', {
+                      title: item.text || '',
+                      style: {
+                        fontSize: 11.5, color: c.text2, lineHeight: 1.6, whiteSpace: 'pre-wrap',
+                        display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
+                        overflow: 'hidden',
+                      },
+                    }, item.text || ''),
+                    h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+                      h('button', {
+                        type: 'button', onClick: () => beginEdit(item),
+                        style: smallButton,
+                      }, '编辑'),
+                      h('button', {
+                        type: 'button', onClick: () => removeTemplate(item.id),
+                        style: Object.assign({}, smallButton, {
+                          color: pendingDelete === item.id ? c.error : c.text,
+                          borderColor: pendingDelete === item.id ? c.error : c.borderStrong,
+                        }),
+                      }, pendingDelete === item.id ? '确认删除' : '删除'),
+                      h('button', {
+                        type: 'button',
+                        onClick: () => onSetFixedBase(item.id === fixedBaseId ? '' : item.id),
+                        style: Object.assign({}, smallButton, {
+                          borderColor: item.id === fixedBaseId ? c.brand : c.borderStrong,
+                          color: item.id === fixedBaseId ? c.brand : c.text,
+                        }),
+                      }, item.id === fixedBaseId ? '取消固定底稿' : '设为固定底稿'))))))),
+        h('div', { className: 'tw-cfg-foot' },
+          h('span', { style: { fontSize: 11.5, color: error ? c.error : c.text2, flex: '1 1 260px' } },
+            view === 'edit'
+              ? (error || '模板只保存正文，不会自动改写提示词或影响其他模式。')
+              : '模板独立于草稿保存，清空草稿不会删除。'),
+          h('div', { style: { display: 'flex', gap: 8 } },
+            view === 'edit'
+              ? [
+                  h('button', {
+                    key: 'back', type: 'button', className: 'tw-btn tw-soft', onClick: backToList,
+                    style: { padding: '7px 14px', borderRadius: 8, fontSize: 12.5, color: c.text },
+                  }, '返回'),
+                  h('button', {
+                    key: 'save', type: 'button', onClick: saveTemplate,
+                    style: {
+                      padding: '7px 14px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
+                      border: '1px solid transparent', background: c.brand,
+                      color: 'var(--dsw-alias-bg-base)', fontWeight: 600,
+                    },
+                  }, '保存模板'),
+                ]
+              : h('button', {
+                  type: 'button', onClick: onClose,
+                  style: {
+                    padding: '7px 14px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
+                    border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+                  },
+                }, '关闭')))))
+    }
+
     function MergeDialog({ paths, onMove, onRemove, onConfirm, onCancel }) {
       React.useEffect(() => {
         const onKey = (event) => { if (event.key === 'Escape') onCancel() }
@@ -805,16 +3528,18 @@ const readSceneDraft = () => {
         border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
       }
       return h('div', {
+        className: 'tw-panel-overlay',
         onClick: onCancel,
         style: {
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+          background: 'rgba(0,0,0,0.55)', zIndex: 10000,
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'default',
         },
       },
       h('div', {
         onClick: (event) => event.stopPropagation(),
         style: {
-          width: 'min(540px, 92vw)', background: c.layer1, border: '1px solid ' + c.borderStrong,
+          width: 'min(540px, 100%)', maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box',
+          background: c.layer1, border: '1px solid ' + c.borderStrong,
           borderRadius: 12, boxShadow: '0 24px 70px rgba(0,0,0,0.35)', padding: 18, display: 'grid', gap: 12,
         },
       },
@@ -836,12 +3561,12 @@ const readSceneDraft = () => {
         }, String(file).split(/[\\/]/).pop()),
         h('button', {
           type: 'button', disabled: index === 0, onClick: () => onMove(index, -1),
-          style: Object.assign({}, tone, { opacity: index === 0 ? 0.4 : 1, cursor: index === 0 ? 'default' : 'pointer' }),
+          style: Object.assign({}, tone, { opacity: index === 0 ? 0.55 : 1, cursor: index === 0 ? 'default' : 'pointer' }),
         }, '上移'),
         h('button', {
           type: 'button', disabled: index === paths.length - 1, onClick: () => onMove(index, 1),
           style: Object.assign({}, tone, {
-            opacity: index === paths.length - 1 ? 0.4 : 1,
+            opacity: index === paths.length - 1 ? 0.55 : 1,
             cursor: index === paths.length - 1 ? 'default' : 'pointer',
           }),
         }, '下移'),
@@ -858,31 +3583,60 @@ const readSceneDraft = () => {
           type: 'button', onClick: onConfirm, disabled: paths.length < 2,
           style: {
             padding: '7px 16px', borderRadius: 8, fontSize: 13,
-            cursor: paths.length < 2 ? 'default' : 'pointer', opacity: paths.length < 2 ? 0.45 : 1,
+            cursor: paths.length < 2 ? 'default' : 'pointer', opacity: paths.length < 2 ? 0.55 : 1,
             border: '1px solid transparent', background: c.brand, color: 'var(--dsw-alias-bg-base)',
           },
         }, '开始合并'))))
     }
 
-    function DocModal({ title, onClose, children }) {
+    function DocModal({ title, onClose, children, anchorRef }) {
+      const [, refresh] = React.useState(0)
       React.useEffect(() => {
         const onKey = (event) => { if (event.key === 'Escape') onClose() }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [onClose])
+      React.useEffect(() => {
+        const update = () => refresh((value) => value + 1)
+        const anchor = anchorRef && anchorRef.current
+        window.addEventListener('resize', update)
+        let observer = null
+        if (anchor && typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(update)
+          observer.observe(anchor)
+        }
+        return () => {
+          window.removeEventListener('resize', update)
+          if (observer) observer.disconnect()
+        }
+      }, [anchorRef])
+      const anchor = anchorRef && anchorRef.current
+      const bounds = anchor ? anchor.getBoundingClientRect() : null
+      const closeClick = typeof onClose === 'function' ? onClose : undefined
+      const overlayStyle = bounds
+        ? {
+            position: 'fixed', top: bounds.top, left: bounds.left,
+            width: bounds.width, height: bounds.height,
+            background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 24, boxSizing: 'border-box', cursor: 'default',
+          }
+        : {
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 24, boxSizing: 'border-box', cursor: 'default',
+          }
       return h('div', {
-        onClick: onClose,
-        style: {
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'default',
-        },
+        onClick: closeClick,
+        style: overlayStyle,
       },
       h('section', {
         onClick: (event) => event.stopPropagation(),
         style: {
-          width: 'min(760px, 94vw)', maxHeight: '86vh', overflow: 'auto',
+          width: 'min(760px, 100%)', maxHeight: '100%', overflow: 'auto',
           background: c.layer1, border: '1px solid ' + c.borderStrong, borderRadius: 12,
           boxShadow: '0 24px 70px rgba(0,0,0,0.35)', padding: 20, display: 'grid', gap: 10,
+          boxSizing: 'border-box',
         },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, position: 'sticky', top: -20, background: c.layer1, padding: '4px 0 10px', borderBottom: '1px solid ' + c.border } },
@@ -911,8 +3665,49 @@ const readSceneDraft = () => {
     const docList = (items) => h('div', {
       style: { display: 'grid', gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.85 },
     }, items.map((item, index) => h('div', { key: index }, item)))
+    const docLinkTable = (rows) => {
+      const headStyle = {
+        padding: '7px 10px', textAlign: 'left', fontSize: 11.5, fontWeight: 600,
+        color: c.text2, background: c.layer1, borderBottom: '1px solid ' + c.borderStrong,
+      }
+      const cellStyle = {
+        padding: '7px 10px', verticalAlign: 'top', fontSize: 12, lineHeight: 1.55,
+        color: c.text2, borderBottom: '1px solid ' + c.border, wordBreak: 'break-word',
+      }
+      return h('div', {
+        style: {
+          marginTop: 8, border: '1px solid ' + c.borderStrong, borderRadius: 10,
+          overflow: 'hidden', background: c.layer2,
+        },
+      },
+      h('table', {
+        style: { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 12 },
+      },
+      h('colgroup', null,
+        h('col', { style: { width: '34%' } }),
+        h('col', null)),
+      h('thead', null, h('tr', null,
+        h('th', { style: Object.assign({}, headStyle, { borderRight: '1px solid ' + c.border }) }, '用途'),
+        h('th', { style: headStyle }, '下载地址'))),
+      h('tbody', null, rows.map(([label, href], index) => {
+        const last = index === rows.length - 1
+        return h('tr', { key: href },
+          h('td', {
+            style: Object.assign({}, cellStyle, {
+              color: c.text, borderRight: '1px solid ' + c.border,
+              borderBottom: last ? 'none' : '1px solid ' + c.border,
+            }),
+          }, label),
+          h('td', {
+            style: Object.assign({}, cellStyle, {
+              fontFamily: mono, fontSize: 11.5,
+              borderBottom: last ? 'none' : '1px solid ' + c.border,
+            }),
+          }, docLink(href)))
+      }))))
+    }
 
-    function GuideDoc() {
+    function GuideDoc({ onModels }) {
       return h('div', {
         style: {
           padding: '10px 12px', borderRadius: 10, border: '1px solid ' + c.borderStrong,
@@ -926,8 +3721,8 @@ const readSceneDraft = () => {
         '· 本地运行：视频和提示词不离开本机。',
         '· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。',
         '· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。',
-        '· 功能齐全：首尾帧、参考图、长视频、换人、换场景、超分、视频库。',
-        '· 提示词辅助：转 H3 格式、AI 扩写（能否读参考图取决于当前 DSH 模型）。',
+        '· 功能齐全：首尾帧、参考图、文生图、图生图、重绘、长视频、换人、换场景、超分、图片库、视频库。',
+        '· 提示词辅助：规范提示词、AI 扩写（能否读参考图取决于当前 DSH 模型）。AI 扩写旁可选择提示词风格。',
       ]),
       docHeading('怎么打开这个面板'),
       docList([
@@ -938,54 +3733,310 @@ const readSceneDraft = () => {
       docHeading('新用户怎么开始'),
       docList([
         '1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。',
-        '2. 按页面提示下载模型，放到「安装目录\\model」对应的子文件夹（也提供 HuggingFace 下载链接）。',
-        '3. 点「配置模型」选主模型；文本编码器可以自动查找，也可以手填。',
-        '4. 点「启动引擎」，等它显示就绪，去首尾帧页或参考图页提交第一条视频。',
+        '2. 点顶栏「说明文档」旁的「模型下载」，按显存档位下载模型；里面每个文件都有国内（HF 镜像）和国外（Hugging Face）地址。模型可以放到「安装目录\\model」对应子文件夹，也可以选择任意已有路径。',
+        '3. 点页签栏右边醒目的「修改模型配置」，打开模型配置主页；主页列出各个功能和功能下的模型版本，可以新增、修改、删除或切换当前版本。进入某个版本后填写文件路径和参数，路径可以直接输入，也可以点「选择文件」。版本名字自己起，例如 Pika H3、Pi-H3 1.5（DWD）。',
+        '4. 点「保存并检查」；必填项没填完或文件检查未通过时不能保存，只能返回修改或取消。保存通过后新版本会自动设为当前版本，之后在页签旁切换版本并提交视频即可。',
+        '5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 换人 / 换场景 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也会列在这里，可直接跳到超分功能并修改超分配置，但超分不需要启动生成引擎。模型配置未完成时，主按钮会变成「先完成模型配置」。',
       ]),
       docHeading('ComfyUI 用户怎么用'),
       docList([
-        '1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，保存后会自动扫描。',
-        '2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的；不需要复制。',
-        '3. VAE 需要复制到「模型目录\\vae」里（默认是「安装目录\\model\\vae」），并且平铺不要放子文件夹；超分 VAE 也一样。注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空。',
-        '4. 「配置模型」里选好模型后启动引擎即可。',
+        '1. 插件不再扫描模型目录。直接打开「修改模型配置」，在对应版本里填写或选择 ComfyUI 里的模型文件路径。',
+        '2. 主模型、LoRA、文本编码器和 VAE 都可以留在 ComfyUI 原来的目录里，不需要复制；VAE 也可以直接选嵌套子文件夹里的文件。',
+        '3. 「修改模型配置」里每个文件都是一行地址输入框 +「选择文件」按钮；文件选择器会从当前路径附近开始。',
+        '4. 保存并检查通过后，在页签旁选择版本并提交生成。',
+        '5. 生图（H3-Image）不能直接用 ComfyUI 里普通的 NVFP4 主模型；必须使用顶栏「模型下载」里列出的 Tela 支持版本（Comfy-Org H3-Image INT8 convrot、Sfumato INT4 或 Sfumato NVFP4）。',
       ]),
       docHeading('原来就用 tela 的用户'),
       docList([
-        '1. 在「路径设置」的 tela.exe 一格直接选你现有的 tela.exe；插件会自动找到它旁边的模型和预设。',
-        '2. 如果模型放在别处，把实际路径填进「模型目录」。',
-        '3. 在「配置模型」里选择首尾帧/参考图/换人/换场景的模型配置文件，然后启动引擎。',
-        '4. 你的 tela 缓存、成片、输入、日志都在安装目录下，不占 C 盘用户目录。',
+        '1. 插件升级后的首次加载会读取旧配置和固定预设，生成「首尾帧 / 参考图 / 换人 / 换场景 / 超分」各功能的初始版本（长视频共用首尾帧版本），并自动备份旧配置。',
+        '2. 旧的模型预设文件不会被修改。迁移出来的版本会带「请确认」标记；打开「修改模型配置」，核对文件路径和参数并勾选确认，之后才能用于启动引擎。',
+        '3. 如果旧预设引用的文件找不到，可以在版本配置里直接输入或选择新的文件。同一个功能可以保存多个版本（例如 Pika H3、Pi-H3 1.5（DWD）），在页签旁的下拉里切换；新增版本时可以自己填写名字和类型。',
+        '4. 你的 tela 缓存、成片、输入、日志仍在安装目录下；显存释放、停止引擎等原有控制保留。',
+      ]),
+      docHeading('提示词风格'),
+      docList([
+        '· AI 扩写旁的提示词风格按钮用来选择当前使用的提示词风格；菜单底部是「管理提示词风格…」。',
+        '· 管理窗口按「首尾帧 / 参考图 / 长视频」分页。每个分页是风格列表，可以新建风格、复制或删除；点风格进入详情。当前使用哪个风格仍在 AI 扩写旁的提示词风格按钮里切换。',
+        '· 标准 H3 按官方视频 skill h3-prompt-writing：标准风格不预置额外的可选要求；H3 字段、结构、标签、时间格式和原文保留规则只读。可选要求由你在风格里自行添加。',
+        '· 详情里的可选要求可以勾选、改名、改内容、增加或移除；额外的 skill 要求可以直接粘贴。长视频的片段标记和续帧属于插件固定约定，与 H3 官方要求分开显示。',
+        '· 故事/整体想法里明确写了切镜头或镜头切换时，标准 H3 也会使用多镜头并写 [Shot N]；自定义风格里的要求还可以决定正文语言和镜头偏好（例如要求文字用中文，正文就用中文）。不能改变 H3 字段、结构、标签和时间格式。「规范提示词」不套用这些风格。',
       ]),
       docHeading('各个功能怎么用'),
       docList([
         h('b', { style: { color: c.text } }, '首尾帧：'),
-        ' 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「转 H3 格式」可整理提示词；提交后自动保存，可在视频库播放。',
+        ' 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。',
         h('b', { style: { color: c.text } }, '参考图：'),
-        ' 放参考图（最多 9 张）、参考视频、参考音频，写六段式提示词；参考图会按顺序对应 <Picture 1>、<Picture 2> 等标签。',
+        ' 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。',
+        h('b', { style: { color: c.text } }, '文生图 / 图生图 / 重绘：'),
+        ' 文生图和图生图使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。',
         h('b', { style: { color: c.text } }, '长视频：'),
         ' 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。'
         + '它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。',
         h('b', { style: { color: c.text } }, '换人 / 换场景：'),
-        ' 上传引导视频，按页面步骤添加参考帧、底图、提示词，选好模型后提交。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
+        ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
         h('b', { style: { color: c.text } }, '超分：'),
-        ' 源文件来自视频库；在列表里选视频、选超分模型和倍率，开始超分。超分 VAE 要放在「模型目录\\vae」。',
+        ' 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（当前接入 RelayVSR），在「修改模型配置」里设置。',
         h('b', { style: { color: c.text } }, '视频库：'),
         ' 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。',
         h('b', { style: { color: c.text } }, '顶栏：'),
-        ' 最左边 English / 中文 切换界面语言；刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。',
+        ' 顶栏有 English / 中文、说明文档、模型下载、致谢、刷新和清空草稿。刷新只重新读取数据，不会离开当前页签；清空草稿只清掉工作台里填的内容及已完成的超分任务记录，不会动配置、模型和已生成的文件。',
       ]),
-      docHeading('一些下载地址'),
-      docList([
-        'tela 安装包/更新：', docLink('https://github.com/sfumato-ai/tela/releases/latest'),
-        'tela 项目主页：', docLink('https://github.com/sfumato-ai/tela'),
-        'ffmpeg（手动下载）：', docLink('https://www.gyan.dev/ffmpeg/builds/'),
-        '模型（INT8/ComfyUI 格式）：', docLink('https://huggingface.co/Comfy-Org/MiniMax-H3'),
-        '模型（INT4，16G 显存推荐）：', docLink('https://huggingface.co/sfumato-ai/MiniMax-H3-INT4'),
-        'VAE：', docLink('https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/vae'),
-        '文本编码器：', docLink('https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/text_encoders'),
-        '超分模型（RelayVSR）：', docLink('https://huggingface.co/Comfy-Org/RelayVSR'),
-        h('span', { style: { opacity: 0.8 } }, '具体文件名、放哪个文件夹，见 docs/INSTALL.md；国内下载慢可以设置 HF_ENDPOINT=https://hf-mirror.com。'),
-      ]))
+      docHeading('下载地址'),
+      docLinkTable([
+        ['tela 安装包 / 更新', 'https://github.com/sfumato-ai/tela/releases/latest'],
+        ['tela 项目主页', 'https://github.com/sfumato-ai/tela'],
+        ['ffmpeg（手动下载）', 'https://www.gyan.dev/ffmpeg/builds/'],
+      ]),
+      h('div', {
+        style: { marginTop: 8, fontSize: 11.5, color: c.text2, lineHeight: 1.7, opacity: 0.85 },
+      },
+      '模型地址已经单独整理到顶栏「模型下载」：每个文件都有国内（HF 镜像）和国外（Hugging Face）两个直链，按功能分组。',
+      h('br'),
+      '生图（文生图 / 图生图）必须使用 Tela 支持的 H3-Image 模型；普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。NVFP4 只支持 Blackwell 显卡。'),
+      typeof onModels === 'function' ? h('button', {
+        type: 'button',
+        className: 'tw-btn tw-ghost',
+        onClick: onModels,
+        style: {
+          marginTop: 10, padding: '5px 12px', borderRadius: 8, fontSize: 12,
+          cursor: 'pointer', color: c.text,
+        },
+      }, '打开模型下载地址') : null)
+    }
+
+    function ModelDownloadDoc() {
+      const mirrorBase = 'https://hf-mirror.com'
+      const hfBase = 'https://huggingface.co'
+      const groups = [
+        {
+          category: '公共模型',
+          title: '文本编码器',
+          folder: 'model\\text_encoders\\',
+          rows: [
+            { name: 'INT8 · 默认', repo: 'Comfy-Org/MiniMax-H3', path: 'text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors', note: '27.14 GB；配 INT8 主模型。' },
+            { name: 'INT4 · 低内存', repo: 'sfumato-ai/MiniMax-H3-INT4', path: 'text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors', note: '14.73 GB；配 INT4/W4A8 主模型。' },
+            { name: 'NVFP4-AWQ · 仅 Blackwell', repo: 'Comfy-Org/MiniMax-H3', path: 'text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', note: '15.69 GB；配 NVFP4 主模型。' },
+          ],
+        },
+        {
+          category: '公共模型',
+          title: 'VAE',
+          folder: 'model\\vae\\',
+          rows: [
+            { name: '视频 VAE', repo: 'Comfy-Org/MiniMax-H3', path: 'vae/minimax_h3_video_vae_int8_convrot.safetensors' },
+            { name: '音频 VAE', repo: 'Comfy-Org/MiniMax-H3', path: 'vae/minimax_h3_audio_vae_fp32.safetensors' },
+            { name: '图片 VAE · 推荐（2D）', repo: 'ostris/ostris_h3_image_vae', path: 'ostris_h3_image_vae_fp16.safetensors' },
+            { name: '图片 VAE · 官方备用（2D）', repo: 'Comfy-Org/MiniMax-H3-Image', path: 'vae/minimax_h3_image_vae_fp16.safetensors' },
+          ],
+        },
+        {
+          category: '主模型',
+          title: '首尾帧 / 长视频（FL2VA）',
+          folder: 'model\\diffusion_models\\',
+          rows: [
+            { name: 'INT8', repo: 'Comfy-Org/MiniMax-H3', path: 'diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors', note: '21 GB。' },
+            { name: 'INT4/W4A8', repo: 'sfumato-ai/MiniMax-H3-INT4', path: 'dit/minimax-h3-fl2va-int4.safetensors', note: '11.78 GB。' },
+            { name: 'NVFP4 · 仅 Blackwell', repo: 'sfumato-ai/MiniMax-H3-NVFP4', path: 'dit/minimax-h3-fl2va-nvfp4.safetensors', note: '12.83 GB。' },
+          ],
+        },
+        {
+          category: '主模型',
+          title: '参考图 / 重绘（Ref2VA）',
+          folder: 'model\\diffusion_models\\',
+          rows: [
+            { name: 'INT8 · 官方基础版', repo: 'Comfy-Org/MiniMax-H3', path: 'diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors', note: '21 GB。' },
+            { name: 'INT8 · Singularity 社区版（二选一）', repo: 'WarmBloodAban/Minimax-h3_Singularity', path: 'Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors', note: '21 GB；旧安装说明沿用这个版本。' },
+            { name: 'INT4/W4A8', repo: 'sfumato-ai/MiniMax-H3-INT4', path: 'dit/minimax-h3-ref2va-int4.safetensors', note: '11.77 GB。' },
+            { name: 'NVFP4 · 仅 Blackwell', repo: 'sfumato-ai/MiniMax-H3-NVFP4', path: 'dit/minimax-h3-ref2va-nvfp4.safetensors', note: '12.83 GB。' },
+          ],
+        },
+        {
+          category: '主模型',
+          title: '文生图 / 图生图（H3-Image）',
+          folder: 'model\\diffusion_models\\',
+          rows: [
+            { name: 'INT8 · Comfy-Org', repo: 'Comfy-Org/MiniMax-H3-Image', path: 'diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors', note: '21 GB；Tela 支持的 Comfy-Org 版本。' },
+            { name: 'INT4/W4A8 · Sfumato', repo: 'sfumato-ai/MiniMax-H3-INT4', path: 'dit/minimax-h3-image-int4.safetensors', note: '11.78 GB；Tela 校准版。' },
+            { name: 'NVFP4 · Sfumato · 仅 Blackwell', repo: 'sfumato-ai/MiniMax-H3-NVFP4', path: 'dit/minimax-h3-image-nvfp4.safetensors', note: '12.83 GB；Tela 校准版。' },
+          ],
+        },
+        {
+          category: '主模型',
+          title: '换人 / 换场景（Viggle Remake）',
+          folder: 'model\\diffusion_models\\',
+          rows: [
+            { name: '换人 · INT8（推荐）', repo: 'Viggle/Viggle-Remake', path: 'int8/viggle_remake_swap_pruned_int8_convrot.safetensors' },
+            { name: '换场景 · INT8（推荐）', repo: 'Viggle/Viggle-Remake', path: 'int8/viggle_remake_edit_pruned_int8_convrot.safetensors' },
+            { name: '换人 · INT4/W4A8', repo: 'sfumato-ai/Viggle-Remake-INT4', path: 'dit/viggle-remake-swap-int4.safetensors' },
+            { name: '换场景 · INT4/W4A8', repo: 'sfumato-ai/Viggle-Remake-INT4', path: 'dit/viggle-remake-edit-int4.safetensors' },
+            { name: '换人 · NVFP4 · 仅 Blackwell', repo: 'sfumato-ai/Viggle-Remake-NVFP4', path: 'dit/viggle-remake-swap-nvfp4.safetensors' },
+            { name: '换场景 · NVFP4 · 仅 Blackwell', repo: 'sfumato-ai/Viggle-Remake-NVFP4', path: 'dit/viggle-remake-edit-nvfp4.safetensors' },
+          ],
+        },
+        {
+          category: '超分',
+          title: 'RelayVSR 2x（可选）',
+          folder: 'model\\upscale_models\\ + model\\vae\\',
+          rows: [
+            { name: '超分模型', repo: 'Comfy-Org/RelayVSR', path: 'diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors', note: '放 model\\upscale_models\\。' },
+            { name: '超分 VAE', repo: 'Comfy-Org/RelayVSR', path: 'vae/relayvsr_flash_vae_x2_fp32.safetensors', note: '放 model\\vae\\；必须与 2x 模型匹配。' },
+          ],
+        },
+        {
+          category: '可选组件',
+          title: 'LoRA 与 DWD 适配器',
+          folder: 'model\\loras\\',
+          rows: [
+            { name: '首尾帧 6 步 LoRA', repo: 'Comfy-Org/MiniMax-H3', path: 'loras/pika_h3_flex_fl2va_v1_bf16.safetensors' },
+            { name: '参考图 6 步 LoRA', repo: 'Comfy-Org/MiniMax-H3', path: 'loras/pika_h3_flex_ref2va_v1_bf16.safetensors' },
+            { name: 'Pi-H3 1.5 DWD 适配器（4 步）', repo: 'Lakonik/pi-H3', path: 'pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors' },
+            { name: 'Pi-H3 1.5 DWD 适配器（2 步）', repo: 'Lakonik/pi-H3', path: 'pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors' },
+          ],
+        },
+      ]
+      const warningStyle = {
+        padding: '8px 10px', borderRadius: 8,
+        border: '1px solid color-mix(in srgb, ' + c.warn + ' 45%, transparent)',
+        background: 'color-mix(in srgb, ' + c.warn + ' 8%, transparent)',
+        color: c.text, fontSize: 11.5, lineHeight: 1.65, marginTop: 8,
+      }
+      const tableHeadStyle = {
+        padding: '7px 9px', textAlign: 'left', verticalAlign: 'bottom',
+        fontSize: 10.5, fontWeight: 600, color: c.text2, background: c.layer2,
+        borderBottom: '1px solid ' + c.borderStrong, whiteSpace: 'normal',
+      }
+      const tableCellStyle = {
+        padding: '7px 9px', verticalAlign: 'top', fontSize: 11.5, color: c.text2,
+        borderBottom: '1px solid ' + c.border, wordBreak: 'break-word',
+      }
+      const choiceCards = [
+        {
+          title: 'INT8 · 画质优先',
+          desc: 'RTX 30 / 40 / 50 系\n24GB 显存左右最舒服',
+        },
+        {
+          title: 'INT4/W4A8 · 省显存',
+          desc: 'RTX 30 / 40 / 50 系\n16GB 或更低优先',
+        },
+        {
+          title: 'NVFP4 · Blackwell 专用',
+          desc: 'RTX 50 系 / RTX PRO 6000 / GB10\n必须用 Sfumato Tela 校准版',
+        },
+      ]
+      return h('div', {
+        style: {
+          padding: '10px 12px', borderRadius: 10, border: '1px solid ' + c.borderStrong,
+          background: c.layer2, fontSize: 12.5, color: c.text2, lineHeight: 1.8,
+        },
+      },
+      docLine('模型文件由上游发布，插件不附带。每个模型都同时列出国内（hf-mirror.com 镜像）和国外（Hugging Face）直链，两边是同一个文件。文件名不要改。也可以去魔搭上自行下载。'),
+      h('div', { style: { marginTop: 8, fontSize: 13.5, fontWeight: 600, color: c.text } }, '先选一套'),
+      h('div', {
+        style: {
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+          gap: 8, marginTop: 6,
+        },
+      },
+      choiceCards.map((card, index) => h('div', {
+        key: index,
+        style: {
+          padding: '8px 10px', borderRadius: 9, border: '1px solid ' + c.borderStrong,
+          background: c.layer1, display: 'grid', gap: 3,
+        },
+      },
+      h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, card.title),
+      h('div', {
+        style: { fontSize: 10.5, lineHeight: 1.55, color: c.text2, whiteSpace: 'pre-wrap' },
+      }, card.desc)))),
+      h('div', { style: { marginTop: 6, fontSize: 11, lineHeight: 1.6, color: c.text2 } },
+        '主模型和文本编码器要按同档配套：INT8 配 INT8、INT4 配 INT4、NVFP4 配 NVFP4-AWQ；VAE 三套通用；LoRA 可选。换人 / 换场景还需要文本编码器、视频 VAE、音频 VAE。'),
+      h('div', { style: warningStyle },
+        h('div', { style: { fontWeight: 600, color: c.text } }, '⚠ 生图 H3-Image 特别注意'),
+        h('div', null,
+          '普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。例如 ',
+          h('span', { style: { fontFamily: mono, fontSize: 11 } }, 'Comfy-Org/MiniMax-H3-Image'),
+          ' 的 ',
+          h('span', { style: { fontFamily: mono, fontSize: 11 } }, 'diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors'),
+          '。'),
+        h('div', null,
+          '文生图 / 图生图只能用：Comfy-Org 的 H3-Image INT8 convrot、Sfumato 的 INT4/W4A8，或 Sfumato 的 NVFP4（仅 Blackwell）。重绘使用 Ref2VA + 图片 VAE，不要选成 H3-Image。'),
+        h('div', null,
+          'Comfy-Org 的 NVFP4-AWQ 文本编码器在 Tela 支持清单里，可以用；不能用的是普通 ComfyUI 的 NVFP4 生图主模型。')),
+      groups.map((group, groupIndex) => h('div', {
+        key: groupIndex, style: { display: 'grid', gap: 4, marginTop: 6 },
+      },
+      h('div', {
+        style: {
+          display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+          gap: 8, flexWrap: 'wrap',
+        },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 7, flexWrap: 'wrap', minWidth: 0 } },
+        h('span', {
+          style: {
+            padding: '1px 6px', borderRadius: 999,
+            background: 'color-mix(in srgb, ' + c.text2 + ' 9%, transparent)',
+            fontSize: 10, fontWeight: 600, color: c.text2, whiteSpace: 'nowrap',
+          },
+        }, group.category),
+        h('span', { style: { fontSize: 13.5, fontWeight: 600, color: c.text } }, group.title)),
+      group.folder ? h('span', {
+        style: { fontFamily: mono, fontSize: 10, color: c.text2, wordBreak: 'break-all' },
+      }, group.folder) : null),
+      h('div', {
+        style: {
+          border: '1px solid ' + c.borderStrong, borderRadius: 10,
+          overflowX: 'auto', overflowY: 'hidden', background: c.layer1,
+        },
+      },
+      h('table', {
+        style: {
+          width: '100%', minWidth: 620, borderCollapse: 'collapse',
+          tableLayout: 'fixed', fontSize: 11.5,
+        },
+      },
+      h('colgroup', null,
+        h('col', { style: { width: '25%' } }),
+        h('col', { style: { width: '41%' } }),
+        h('col', { style: { width: '17%' } }),
+        h('col', { style: { width: '17%' } })),
+      h('thead', null, h('tr', null,
+        h('th', { style: tableHeadStyle, scope: 'col' }, '版本 / 来源'),
+        h('th', { style: tableHeadStyle, scope: 'col' }, '文件'),
+        h('th', { style: tableHeadStyle, scope: 'col' }, '国内（hf-mirror）'),
+        h('th', { style: tableHeadStyle, scope: 'col' }, '国外（Hugging Face）'))),
+      h('tbody', null, group.rows.map((item, index) => {
+        const mirrorUrl = mirrorBase + '/' + item.repo + '/resolve/main/' + item.path
+        const hfUrl = hfBase + '/' + item.repo + '/resolve/main/' + item.path
+        const last = index === group.rows.length - 1
+        const cellStyle = Object.assign({}, tableCellStyle, {
+          borderBottom: last ? 'none' : tableCellStyle.borderBottom,
+        })
+        return h('tr', {
+          key: index,
+          style: {
+            background: index % 2 === 1
+              ? 'color-mix(in srgb, ' + c.text2 + ' 4%, transparent)'
+              : 'transparent',
+          },
+        },
+        h('td', { style: cellStyle },
+          h('div', { style: { fontSize: 11.5, fontWeight: 600, color: c.text } }, item.name),
+          h('div', {
+            style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2, wordBreak: 'break-all' },
+          }, item.repo)),
+        h('td', { style: cellStyle },
+          h('div', {
+            style: { fontFamily: mono, fontSize: 10.5, lineHeight: 1.45, color: c.text, wordBreak: 'break-all' },
+          }, item.path.split('/').pop()),
+          item.note ? h('div', {
+            style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2 },
+          }, item.note) : null),
+        h('td', { style: cellStyle }, docLink(mirrorUrl, '下载')),
+        h('td', { style: cellStyle }, docLink(hfUrl, '下载')))
+      })))))),
+      docLine('更详细的模型说明见项目里的 docs/MODELS.md；Tela 官方支持清单：',
+        docLink('https://github.com/sfumato-ai/tela/blob/main/docs/cli.md', 'tela CLI 文档')))
     }
 
     function ThanksDoc() {
@@ -1011,22 +4062,125 @@ const readSceneDraft = () => {
     }
 
     function Lightbox({ file, onClose }) {
+      const [view, setView] = React.useState({ scale: 1, x: 0, y: 0 })
+      const [dragging, setDragging] = React.useState(false)
+      const overlayRef = React.useRef(null)
+      const dragRef = React.useRef(null)
+      const dragMovedRef = React.useRef(false)
+      const suppressClickRef = React.useRef(false)
       React.useEffect(() => {
         const onKey = (event) => { if (event.key === 'Escape') onClose() }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [onClose])
+      React.useEffect(() => {
+        setView({ scale: 1, x: 0, y: 0 })
+        setDragging(false)
+        dragRef.current = null
+        dragMovedRef.current = false
+        suppressClickRef.current = false
+      }, [file])
+      React.useEffect(() => {
+        const node = overlayRef.current
+        if (!node) return undefined
+        const onWheel = (event) => {
+          event.preventDefault()
+          const box = node.getBoundingClientRect()
+          const dx = event.clientX - (box.left + box.width / 2)
+          const dy = event.clientY - (box.top + box.height / 2)
+          const factor = Math.min(2, Math.max(0.5, Math.exp(-Number(event.deltaY || 0) * 0.002)))
+          setView((prev) => {
+            const scale = Math.min(8, Math.max(1, prev.scale * factor))
+            if (scale === prev.scale) return prev
+            if (scale <= 1) return { scale: 1, x: 0, y: 0 }
+            const k = scale / prev.scale
+            return {
+              scale,
+              x: dx - k * (dx - prev.x),
+              y: dy - k * (dy - prev.y),
+            }
+          })
+        }
+        node.addEventListener('wheel', onWheel, { passive: false })
+        return () => node.removeEventListener('wheel', onWheel)
+      }, [])
+      const startDrag = (event) => {
+        if (view.scale <= 1 || event.button !== 0) return
+        dragRef.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          originX: view.x,
+          originY: view.y,
+        }
+        dragMovedRef.current = false
+        suppressClickRef.current = false
+        setDragging(true)
+        try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* unavailable */ }
+      }
+      const moveDrag = (event) => {
+        const drag = dragRef.current
+        if (!drag || drag.pointerId !== event.pointerId || view.scale <= 1) return
+        const dx = event.clientX - drag.startX
+        const dy = event.clientY - drag.startY
+        if (Math.abs(dx) + Math.abs(dy) > 3) dragMovedRef.current = true
+        setView((prev) => ({ scale: prev.scale, x: drag.originX + dx, y: drag.originY + dy }))
+      }
+      const endDrag = (event) => {
+        const drag = dragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        dragRef.current = null
+        setDragging(false)
+        suppressClickRef.current = dragMovedRef.current
+        try { event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* ignore */ }
+        window.setTimeout(() => {
+          suppressClickRef.current = false
+          dragMovedRef.current = false
+        }, 60)
+      }
+      const handleOverlayClick = (event) => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false
+          event.stopPropagation()
+          return
+        }
+        onClose()
+      }
       return h('div', {
-        onClick: onClose,
+        ref: overlayRef,
+        className: 'tw-panel-overlay',
+        onClick: handleOverlayClick,
         style: {
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', zIndex: 9999,
+          background: 'rgba(0,0,0,0.72)', zIndex: 9999, overflow: 'hidden',
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'zoom-out',
         },
       },
       h('img', {
         src: API + '/image?path=' + encodeURIComponent(file), alt: '',
-        onClick: (event) => event.stopPropagation(),
-        style: { maxWidth: '92vw', maxHeight: '86vh', borderRadius: 10, boxShadow: '0 16px 60px rgba(0,0,0,0.55)' },
+        draggable: false,
+        onPointerDown: startDrag,
+        onPointerMove: moveDrag,
+        onPointerUp: endDrag,
+        onPointerCancel: endDrag,
+        onClick: (event) => {
+          if (suppressClickRef.current || view.scale > 1 || dragging) {
+            event.stopPropagation()
+            if (!dragging) suppressClickRef.current = false
+          }
+        },
+        onDoubleClick: (event) => {
+          event.stopPropagation()
+          setView({ scale: 1, x: 0, y: 0 })
+          setDragging(false)
+        },
+        style: {
+          maxWidth: '100%', maxHeight: '100%', borderRadius: 10,
+          boxShadow: '0 16px 60px rgba(0,0,0,0.55)',
+          transform: 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.scale + ')',
+          transformOrigin: 'center center',
+          cursor: view.scale > 1 ? (dragging ? 'grabbing' : 'grab') : 'zoom-out',
+          userSelect: 'none', touchAction: 'none',
+        },
       }),
       h('div', {
         style: {
@@ -1036,7 +4190,7 @@ const readSceneDraft = () => {
       }, file))
     }
 
-    function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg }) {
+    function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab }) {
       const [installDir, setInstallDir] = React.useState('')
       const installRoot = String(engine.exe || '').replace(/[\\/]bin[\\/]tela\.exe$/i, '')
       const relPath = (value) => {
@@ -1063,14 +4217,11 @@ const readSceneDraft = () => {
       const effective = detected && detected.effective ? detected.effective : null
       const missing = effective && Array.isArray(effective.missing) ? effective.missing : []
       const noModels = Boolean(effective && effective.mainModels === 0)
-      const activeTarget = (engine.targets || []).find((item) => item.preset
-        && String(item.preset).toLowerCase() === String(engine.preset || '').toLowerCase())
-      const envTone = !detected || !detected.exe ? c.error : ((missing.length || noModels) ? c.warn : c.ok)
+      const mediaMissing = Boolean(effective && (effective.mediaFfmpeg === false || effective.mediaFfprobe === false))
+      const envTone = !detected || !detected.exe ? c.error : (mediaMissing ? c.warn : c.ok)
       const envText = !detected
         ? '未检测'
-        : (!detected.exe
-          ? '没找到 tela.exe'
-          : (missing.length ? '缺 ' + missing.join('、') : (noModels ? '还没有模型' : '环境就绪')))
+        : (!detected.exe ? '没找到 tela.exe' : (mediaMissing ? '缺少 ffmpeg / ffprobe' : '环境就绪'))
       return h('section', {
         className: 'tw-card',
         style: { padding: 16 },
@@ -1122,15 +4273,15 @@ const readSceneDraft = () => {
           title: '只读检查：读取本地版本并比对 GitHub 最新发布',
           style: {
             padding: '4px 10px', borderRadius: 8, fontSize: 12,
-            cursor: checking ? 'default' : 'pointer', opacity: checking ? 0.6 : 1,
+            cursor: checking ? 'default' : 'pointer', opacity: checking ? 0.55 : 1,
             color: c.text,
           },
         }, checking ? '检查中…' : '检查更新'),
         onSettings ? h('button', {
           type: 'button', onClick: onSettings, className: 'tw-btn tw-ghost',
-          title: 'tela 与模型目录（本机路径）',
+          title: 'tela.exe 与 ffmpeg 的本机路径',
           style: { padding: '4px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer', color: c.text },
-        }, '路径设置') : null,
+        }, '引擎设置') : null,
         // Same idea as ComfyUI's "free model and node cache": give the VRAM back
         // without paying a 20–40 s reload, because the process stays warm.
         engine.status === 'ready'
@@ -1142,91 +4293,18 @@ const readSceneDraft = () => {
               style: {
                 padding: '4px 10px', borderRadius: 8, fontSize: 12,
                 cursor: busy || parked ? 'default' : 'pointer',
-                opacity: busy || parked ? 0.5 : 1,
+                opacity: busy || parked ? 0.55 : 1,
                 color: c.text,
               },
             }, parked ? '显存已释放' : '释放显存')
           : null,
         engine.status === 'ready'
           ? button('停止', onStop, { disabled: busy, style: { height: 36 } })
-          : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 36 } }),
+          : (startControl || (startDisabled
+            ? button('启动引擎', onStart, { primary: true, disabled: true, title: startTitle, style: { height: 36 } })
+            : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 36 } }))),
       ),
-      // Which feature we are starting for: picking a target selects its fixed
-      // preset file, so 首尾帧/参考图/换人/换场景 cannot drift apart.
-      engine.targets && engine.targets.length
-        ? h('div', {
-            style: {
-              display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-              justifyContent: 'space-between', marginTop: 6, fontSize: 13,
-            },
-          },
-          h('span', { style: { fontSize: 11, color: c.text2 } },
-            (() => {
-              const picked = engine.targets.find((item) => item.id ===
-                ((engine.targets.find((x) => x.preset
-                  && String(x.preset).toLowerCase() === String(engine.preset || '').toLowerCase()) || {}).id || ''))
-              if (!picked) return '现在跑的不是这四个功能的模型'
-              return picked.exists
-                ? '模型配置文件：' + String(picked.preset).split(/[\\/]/).pop() + '（改完重启引擎生效）'
-                : '这个功能还没有配置过模型'
-            })()),
-          h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } },
-            h('span', { style: { color: c.text2, fontSize: 13 } }, '请选择要启动的功能和模型：'),
-            h('select', {
-              className: 'tw-select',
-              value: (engine.targets.find((item) => item.preset
-                  && String(item.preset).toLowerCase() === String(engine.preset || '').toLowerCase()) || {}).id || '',
-              onChange: (event) => {
-                const picked = engine.targets.find((item) => item.id === event.target.value)
-                if (picked && picked.preset) onPreset(picked.preset, picked.label)
-              },
-              style: {
-                padding: '0 30px 0 12px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            },
-            (() => {
-              const active = engine.targets.find((item) => item.preset
-                && String(item.preset).toLowerCase() === String(engine.preset || '').toLowerCase())
-              const options = engine.targets.map((item) => h('option', {
-                key: item.id, value: item.id, disabled: !item.exists,
-              }, item.label + (item.exists ? '' : '（还没配置）')))
-              if (!active) {
-                options.unshift(h('option', { key: 'custom', value: '' },
-                  '自定义：' + (String(engine.preset || '').split(/[\\/]/).pop() || '未选择')))
-              }
-              return options
-            })())))
-        : null,
-      h('div', {
-        style: {
-          marginTop: 8, borderRadius: 10, border: '1px solid ' + c.borderStrong,
-          background: c.layer2, overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr',
-          width: '100%', fontSize: 13,
-        },
-      },
-      [
-        ['端口', String(engine.port), String(engine.port)],
-        ['引擎', engine.exe ? String(engine.exe).split(/[\\/]/).pop() : '', engine.exe],
-        ['模型目录', engine.models ? relPath(engine.models) : '未设置', engine.models],
-        ['当前功能', activeTarget ? activeTarget.label : (String(engine.preset || '').split(/[\\/]/).pop() || '未设置'), engine.preset],
-      ].map(([label, shown, full], index) => h('div', {
-        key: label,
-        title: full,
-        style: {
-          display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0, padding: '10px 14px',
-          borderTop: index >= 2 ? '1px solid ' + c.border : 'none',
-          borderLeft: index % 2 === 1 ? '1px solid ' + c.border : 'none',
-        },
-      },
-      h('span', { style: { fontSize: 12, color: c.text2, flex: '0 0 54px' } }, label),
-      h('span', {
-        style: {
-          fontSize: 13, fontFamily: mono, color: c.text,
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        },
-      }, shown))),
-      ),
+      modelStatus ? h('div', { style: { width: '100%' } }, modelStatus) : null,
       // Discovery: which binary we found, and whether the model layout it sees
       // is complete. This is the row a first-time user reads first.
       detected && !detected.exe
@@ -1310,21 +4388,24 @@ const readSceneDraft = () => {
             },
           }, detected.exe)
         : null,
-      effective && effective.modelsDir
+      false && effective && effective.modelsDir
         ? h('span', { style: { color: c.text2 } },
             '· VAE ' + effective.vaes + ' · 主模型 ' + effective.checkpoints + ' · LoRA ' + effective.loras)
         : null,
       h('div', { style: { flex: 1 } }),
-      h('button', {
-        type: 'button', onClick: onScan, disabled: scanning, className: 'tw-btn tw-ghost',
-        title: '重新查找 tela.exe 并读取 tela doctor 报告',
-        style: {
-          padding: '4px 10px', borderRadius: 8, fontSize: 12,
-          cursor: scanning ? 'default' : 'pointer', opacity: scanning ? 0.6 : 1,
-          color: c.text,
-        },
-      }, scanning ? '扫描中…' : '重新扫描')),
-      detected && detected.exe && effective && effective.mainModels === 0
+      utilityTabs && utilityTabs.length
+        ? h('div', {
+            style: { display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' },
+          }, utilityTabs.map(([id, label]) => h('button', {
+            key: id,
+            type: 'button',
+            className: 'tw-nav-tab' + (activeTab === id ? ' is-active' : ''),
+            'aria-current': activeTab === id ? 'page' : undefined,
+            title: label,
+            onClick: () => onSetTab && onSetTab(id),
+          }, label)))
+        : null),
+      false && detected && detected.exe && effective && effective.mainModels === 0
         ? h('div', {
             style: {
               marginTop: 10, padding: '10px 12px', borderRadius: 10, display: 'grid', gap: 6,
@@ -1356,14 +4437,14 @@ const readSceneDraft = () => {
             onSettings ? h('button', {
               type: 'button', onClick: onSettings, className: 'tw-btn tw-ghost',
               style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
-            }, '路径设置') : null,
+            }, '引擎与扫描目录') : null,
             onScan ? h('button', {
               type: 'button', onClick: onScan, disabled: scanning, className: 'tw-btn tw-ghost',
               style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: scanning ? 'default' : 'pointer', color: c.text },
             }, scanning ? '扫描中…' : '重新扫描') : null))
         : null,
       (() => {
-        const other = (missing || []).filter((m) => m !== 'text_encoders')
+        const other = []
         if (!detected || !detected.exe || !other.length) return null
         const names = { vae: 'VAE（视频/音频）', loras: 'LoRA', diffusion_models: '主模型', upscale_models: '超分模型' }
         return h('div', {
@@ -1405,7 +4486,7 @@ const readSceneDraft = () => {
             style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: scanning ? 'default' : 'pointer', color: c.text },
           }, scanning ? '扫描中…' : '重新扫描') : null) : null)
       })(),
-      detected && detected.exe && missing.includes('text_encoders')
+      false && detected && detected.exe && missing.includes('text_encoders')
         && !(detected.textEncoder && detected.textEncoder.exists)
         ? h('div', {
             style: {
@@ -1489,7 +4570,7 @@ const readSceneDraft = () => {
           h('div', { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
             '自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。'))
         : null,
-      detected && detected.exe && engine.install && engine.install.stage === '完成'
+      false && detected && detected.exe && engine.install && engine.install.stage === '完成'
         && (!effective || !effective.ok || missing.length > 0 || noModels)
         ? h('div', {
             style: {
@@ -1503,7 +4584,7 @@ const readSceneDraft = () => {
           h('div', { style: { flex: 1 } }),
           onPresetConfig ? button('配置模型', onPresetConfig, { primary: true, style: { height: 32, fontSize: 12 } }) : null)
         : null,
-      onPresetConfig || (engine.presets && engine.presets.length)
+      false && (onPresetConfig || (engine.presets && engine.presets.length))
         ? h('div', {
             style: {
               display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap',
@@ -1519,6 +4600,2476 @@ const readSceneDraft = () => {
           }, '配置模型') : null,
           h('span', { style: { flex: '1 1 auto' } }, '首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效'))
         : null)
+    }
+
+    function PageModelSummary({ tab, pages, engine, busy, workRunning, onEdit, onManage, onEnsure, onSetTab }) {
+      if (tab === 'feature') {
+        return h('div', {
+          style: {
+            marginTop: 10, padding: '10px 12px', borderRadius: 10,
+            border: '1px solid ' + c.borderStrong, background: c.layer2,
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+            fontSize: 12, color: c.text2, lineHeight: 1.7,
+          },
+        },
+        h('span', { style: { color: c.text } }, '长视频使用首尾帧（FL2VA）的模型配置。请先在「首尾帧」功能完成配置。'),
+        h('div', { style: { flex: 1 } }),
+        button('前往首尾帧', () => onSetTab('fl'), { style: { padding: '5px 12px', fontSize: 12 } }))
+      }
+      const pageId = MODEL_PAGE_FOR_TAB[tab]
+      if (!pageId || !pages || !pages[pageId]) return null
+      const page = pages[pageId]
+      const summary = page.summary || {}
+      const fields = Array.isArray(summary.fields) ? summary.fields : []
+      const session = (engine && engine.session) || {}
+      const ready = Boolean(engine && engine.status === 'ready')
+      const matches = ready && session.pageId === pageId && session.versionId === page.activeVersionId
+        && String(session.fingerprint || '') === String(summary.fingerprint || '')
+      const toneFor = (state) => {
+        if (state === 'invalid' || state === 'missing') return c.error
+        if (state === 'confirm' || state === 'warning') return c.warn
+        if (state === 'ok') return c.text
+        return c.text2
+      }
+      const footer = []
+      if (summary.migrationPending) {
+        footer.push(h('span', {
+          key: 'migration',
+          style: { color: c.warn, fontSize: 11.5 },
+        }, '旧配置已迁移，请在「修改配置」中核对并确认'))
+      }
+      if (pageId !== 'upscale') {
+        if (!ready) {
+          footer.push(h('span', {
+            key: 'engine',
+            style: { color: c.text2, fontSize: 11.5 },
+          }, engine && engine.status === 'starting' ? '引擎启动中…' : '引擎未启动，生成时会自动启动'))
+        } else if (matches) {
+          footer.push(h('span', {
+            key: 'engine',
+            style: { color: c.ok, fontSize: 11.5 },
+          }, '引擎当前使用同一模型版本'))
+        } else {
+          footer.push(h('span', {
+            key: 'engine',
+            style: { color: c.warn, fontSize: 11.5 },
+          }, '引擎当前使用其他模型版本'))
+        }
+      }
+      return h('div', { style: { marginTop: 10, display: 'grid', gap: 8 } },
+        h('div', {
+          style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+        },
+        h('span', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } },
+          (page.label || '') + ' · 当前模型配置'),
+        h('div', { style: { flex: 1 } }),
+        onEdit ? button('修改配置', () => onEdit(pageId, page.activeVersionId), { style: { padding: '4px 10px', fontSize: 11.5 } }) : null,
+        onManage ? button('管理版本', () => onManage(pageId), { style: { padding: '4px 10px', fontSize: 11.5 } }) : null),
+        h('div', {
+          style: {
+            borderRadius: 10, border: '1px solid ' + c.borderStrong,
+            background: c.layer2, overflow: 'hidden', display: 'grid',
+            gridTemplateColumns: '1fr 1fr', fontSize: 12.5,
+          },
+        }, fields.map((field, index) => h('div', {
+          key: 'field-' + index,
+          title: field.title || '',
+          style: {
+            minWidth: 0, padding: '8px 12px',
+            borderTop: index >= 2 ? '1px solid ' + c.border : 'none',
+            borderLeft: index % 2 === 1 ? '1px solid ' + c.border : 'none',
+            display: 'flex', alignItems: 'baseline', gap: 8,
+          },
+        },
+        field.label ? h('span', {
+          style: { flex: '0 0 58px', color: c.text2, fontSize: 11 },
+        }, field.label) : null,
+        h('span', {
+          style: {
+            minWidth: 0, flex: 1, fontFamily: mono,
+            color: toneFor(field.state), overflow: 'hidden',
+            textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          },
+        }, field.value || (field.pad ? '' : '无')))),
+        ),
+        (footer.length || (ready && pageId !== 'upscale' && !matches))
+          ? h('div', {
+              style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+            },
+            footer.map((item) => item),
+            ready && pageId !== 'upscale' && !matches && onEnsure
+              ? button('切换并重启', () => onEnsure(pageId), {
+                  primary: true,
+                  disabled: Boolean(busy || workRunning),
+                  style: { padding: '4px 10px', fontSize: 11.5 },
+                })
+              : null)
+          : null
+      )
+    }
+
+    function VersionManagerModal({ pageId, label, pageInfo, workRunning, busy, onClose, onEdit, onNew, onActivate, onDuplicate, onDelete }) {
+      const [pendingDelete, setPendingDelete] = React.useState('')
+      const versions = (pageInfo && pageInfo.versions) || []
+      const activeId = pageInfo && pageInfo.activeVersionId
+      const kinds = MODEL_VERSION_KINDS[pageId] || []
+      const kindLabel = (id) => (kinds.find((item) => item.id === id) || {}).label || id || ''
+      return h('div', {
+        style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10001, display: 'grid', placeItems: 'center' },
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      },
+      h('section', {
+        className: 'tw-card tw-form',
+        style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 94vw)', maxHeight: '88vh', overflowY: 'auto', boxSizing: 'border-box' },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+        h('div', { style: { fontSize: 14, fontWeight: 600 } }, (label || '') + ' · 版本管理'),
+        h('div', { style: { flex: 1 } }),
+        h('button', {
+          type: 'button', onClick: onClose, title: '关闭',
+          style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
+        }, '✕')),
+      h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
+        '每个版本保存完整的模型文件路径、LoRA 和采样参数。切换版本后，引擎会在下次生成前自动重启。'),
+      h('div', { style: { display: 'grid', gap: 8 } },
+        versions.map((version) => h('div', {
+          key: version.id,
+          style: {
+            display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+            padding: '9px 10px', borderRadius: 9, border: '1px solid ' + c.borderStrong, background: c.layer2,
+          },
+        },
+        h('div', { style: { minWidth: 0, flex: '1 1 220px', display: 'grid', gap: 2 } },
+          h('span', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, version.name),
+        h('span', { style: { fontSize: 11, color: c.text2 } }, kindLabel(version.kind))),
+        version.id === activeId ? chip('当前', c.ok) : null,
+        version.migrationPending ? chip('迁移待确认', c.warn) : null,
+        h('div', { style: { flex: 1 } }),
+        version.id === activeId ? null : button('设为当前', () => onActivate(pageId, version.id), {
+          disabled: busy || workRunning, style: { padding: '4px 10px', fontSize: 11.5 },
+        }),
+        button('编辑', () => onEdit(pageId, version.id), { style: { padding: '4px 10px', fontSize: 11.5 } }),
+        button('复制', () => onDuplicate(pageId, version.id), {
+          disabled: busy, style: { padding: '4px 10px', fontSize: 11.5 },
+        }),
+        pendingDelete === version.id
+          ? button('确认删除', () => { setPendingDelete(''); onDelete(pageId, version.id) }, {
+              disabled: busy || workRunning || versions.length <= 1,
+              style: { padding: '4px 10px', fontSize: 11.5, color: c.error, border: '1px solid ' + c.error },
+            })
+          : button('删除', () => setPendingDelete(version.id), {
+              disabled: busy || workRunning || versions.length <= 1,
+              style: { padding: '4px 10px', fontSize: 11.5 },
+            })))),
+      h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+        kinds.map((kind) => button('新建 ' + kind.label + ' 版本', () => onNew(pageId, kind.id), {
+          primary: kind.id === (kinds[0] && kinds[0].id),
+          style: { padding: '6px 12px', fontSize: 12 },
+        }))),
+      h('div', { style: { fontSize: 11, color: c.text2 } },
+        workRunning ? '当前有任务在运行，暂时不能切换或删除版本。' : '新建的版本需要选择模型文件并通过检查后，才能在生成时使用。')))
+    }
+
+    function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
+      const [pendingDelete, setPendingDelete] = React.useState('')
+      const allPages = pages || {}
+      const kindLabel = (pageId, kindId) => {
+        const kinds = MODEL_VERSION_KINDS[pageId] || []
+        return (kinds.find((item) => item.id === kindId) || {}).label || kindId || ''
+      }
+      const lockNote = workRunning
+        ? '当前有任务在运行：可以新增或修改非当前版本；切换版本和删除要先等任务结束。'
+        : '新增版本或修改后，都要先通过必填项和文件检查才能保存；取消不会留下空版本。'
+      const versionRow = (pageId, version, activeId, count) => {
+        const canDelete = !busy && !workRunning && version.id !== activeId && count > 1
+        return h('div', {
+          key: 'home-version-' + pageId + '-' + version.id,
+          style: {
+            display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+            padding: '9px 11px', borderRadius: 9,
+            border: '1px solid ' + (version.id === activeId ? c.borderStrong : c.border),
+            background: c.layer2,
+          },
+        },
+        h('div', { style: { minWidth: 0, flex: '1 1 220px', display: 'grid', gap: 2 } },
+          h('span', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, version.name || '未命名'),
+          h('span', { style: { fontSize: 11, color: c.text2 } }, kindLabel(pageId, version.kind))),
+        version.id === activeId ? h('span', { className: 'tw-cfg-pill ok' }, '当前') : null,
+        version.migrationPending ? h('span', { className: 'tw-cfg-pill warn' }, '待确认') : null,
+        h('span', { style: { flex: 1 } }),
+        version.id === activeId ? null : button('设为当前', () => onActivate(pageId, version.id), {
+          disabled: Boolean(busy || workRunning),
+          style: { padding: '4px 10px', fontSize: 11.5 },
+        }),
+        button('修改', () => onEdit(pageId, version.id), {
+          disabled: busy,
+          style: { padding: '4px 10px', fontSize: 11.5 },
+        }),
+        button('复制', () => onDuplicate(pageId, version.id), {
+          disabled: busy,
+          style: { padding: '4px 10px', fontSize: 11.5 },
+        }),
+        pendingDelete === version.id
+          ? h('span', { style: { display: 'inline-flex', gap: 4 } },
+              button('确认删除', () => {
+                setPendingDelete('')
+                onDelete(pageId, version.id)
+              }, {
+                disabled: !canDelete,
+                style: { padding: '4px 10px', fontSize: 11.5, color: c.error, border: '1px solid ' + c.error },
+              }),
+              button('取消', () => setPendingDelete(''), {
+                style: { padding: '4px 10px', fontSize: 11.5 },
+              }))
+          : button('删除', () => setPendingDelete(version.id), {
+              disabled: !canDelete,
+              title: version.id === activeId
+                ? '当前版本不能删除，请先切换到其他版本'
+                : (count <= 1 ? '至少要保留一个模型版本' : (workRunning ? '任务运行中，完成后再删除版本' : '删除这个模型版本（不会删除磁盘文件）')),
+              style: { padding: '4px 10px', fontSize: 11.5 },
+            }))
+      }
+      const pageSection = (page) => {
+        const pageInfo = allPages[page.id] || {}
+        const versions = pageInfo.versions || []
+        const activeId = pageInfo.activeVersionId || ''
+        const summary = pageInfo.summary || {}
+        return h('div', { key: 'home-page-' + page.id, className: 'tw-cfg-section' },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+            h('div', { style: { fontSize: 13, fontWeight: 650, color: c.text } }, page.label),
+            h('span', { style: { fontSize: 11, color: c.text2 } }, versions.length + ' 个版本'),
+            summary.ok === false
+              ? h('span', { className: 'tw-cfg-pill warn', title: '当前版本未通过检查，请打开修改' }, '当前版本需检查')
+              : null,
+            h('span', { style: { flex: 1 } }),
+            button('＋ 新增版本', () => onAdd(page.id), {
+              disabled: busy,
+              style: { padding: '5px 10px', fontSize: 11.5 },
+            })),
+          versions.length
+            ? h('div', { style: { display: 'grid', gap: 7 } },
+                versions.map((version) => versionRow(page.id, version, activeId, versions.length)))
+            : h('div', { className: 'tw-cfg-note' }, '暂无模型版本；点右上角新增。'))
+      }
+      return h('div', {
+        className: 'tw-cfg-overlay',
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      },
+      h('section', { className: 'tw-cfg-card tw-form' },
+        h('div', { className: 'tw-cfg-head' },
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div', { className: 'tw-cfg-title' }, '模型配置'),
+            h('div', { className: 'tw-cfg-subtitle' }, '各功能和各功能下的模型版本；可以在这里新增、修改、删除或切换当前版本。')),
+          h('button', {
+            type: 'button', className: 'tw-cfg-close', onClick: onClose,
+            disabled: busy, title: '关闭',
+          }, '✕')),
+        h('div', { className: 'tw-cfg-body' }, MODEL_PAGES.map(pageSection)),
+        h('div', { className: 'tw-cfg-foot' },
+          h('span', { className: 'tw-cfg-note', style: { flex: '1 1 240px', lineHeight: 1.7 } }, lockNote),
+          button('关闭', onClose, { disabled: busy }))))
+    }
+
+    function ModelEditorModal({ pageId, versionId, newKind, workRunning, onClose, onChanged, flash }) {
+      const [data, setData] = React.useState(null)
+      const [draft, setDraft] = React.useState(null)
+      const [validation, setValidation] = React.useState(null)
+      const [loading, setLoading] = React.useState(true)
+      const [saving, setSaving] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [dirty, setDirty] = React.useState(false)
+      const [confirmRoles, setConfirmRoles] = React.useState({})
+      const [confirmMigration, setConfirmMigration] = React.useState(false)
+      const [picking, setPicking] = React.useState('')
+
+      const modalStyle = {
+        padding: 18, display: 'grid', gap: 12, width: 'min(820px, 96vw)', maxWidth: '96vw',
+        maxHeight: '90vh', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box',
+        alignContent: 'start', wordBreak: 'break-word',
+      }
+      const pathInputStyle = {
+        padding: '5px 8px', borderRadius: 7, fontSize: 11.5, color: c.text, fontFamily: mono,
+        background: c.layer1, border: '1px solid ' + c.borderStrong, outline: 'none', minWidth: 0,
+      }
+      const localInput = {
+        padding: '7px 10px', borderRadius: 8, fontSize: 12.5, color: c.text,
+        background: c.layer1, border: '1px solid ' + c.borderStrong, outline: 'none', minWidth: 0,
+      }
+
+      React.useEffect(() => {
+        let alive = true
+        setLoading(true)
+        setError('')
+        call('GET', '/model-config?page=' + encodeURIComponent(pageId)).then((payload) => {
+          if (!alive) return
+          setData(payload)
+          const defaultKind = newKind || (payload.kinds && payload.kinds[0] && payload.kinds[0].id) || 'standard'
+          if (versionId) {
+            const found = (payload.versions || []).find((item) => item.id === versionId)
+            if (!found) throw new Error('这个版本不存在')
+            const copy = JSON.parse(JSON.stringify(found))
+            delete copy.validation
+            setDraft(copy)
+            setValidation(found.validation || null)
+          } else {
+            const defaults = (payload.defaults && payload.defaults[defaultKind]) || {}
+            setDraft({
+              id: '', name: defaults.name || defaultKind, kind: defaultKind,
+              files: Object.fromEntries(editorFileRoles(pageId, defaultKind).map((item) => [item.role, ''])),
+              loras: [],
+              params: Object.assign({}, defaults.params || {}),
+              confirmations: {},
+              migrationPending: false,
+            })
+            setValidation(null)
+          }
+          setDirty(false)
+          setConfirmMigration(false)
+          setConfirmRoles({})
+          setNotice('')
+          setLoading(false)
+        }).catch((err) => {
+          if (!alive) return
+          setError(String((err && err.message) || err))
+          setLoading(false)
+        })
+        return () => { alive = false }
+      }, [pageId, versionId, newKind])
+
+      if (loading) {
+        return h('div', {
+          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+        }, h('section', { className: 'tw-card tw-form', style: { padding: 18 } }, '正在读取模型配置…'))
+      }
+      if (error && !draft) {
+        return h('div', {
+          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+          onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+        }, h('section', { className: 'tw-card tw-form', style: modalStyle },
+          h('div', { style: { fontSize: 14, fontWeight: 600 } }, '无法打开模型配置'),
+          h('div', { style: { color: c.error, fontSize: 12.5 } }, error),
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, button('关闭', onClose))))
+      }
+      if (!data || !draft) {
+        return h('div', {
+          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+        }, h('section', { className: 'tw-card tw-form', style: { padding: 18 } }, '没有可编辑的版本'))
+      }
+
+      const candidates = data.candidates || {}
+      const kinds = data.kinds || []
+      const roles = editorFileRoles(pageId, draft.kind)
+      const roleResults = (validation && validation.results) || {}
+      const pendingMigration = Boolean(validation ? validation.migrationPending : draft.migrationPending)
+      const confirmable = (validation && validation.confirmRequired) || []
+      const errors = (validation && validation.errors) || []
+      const warnings = (validation && validation.warnings) || []
+
+      const touch = (next) => {
+        setDraft(next)
+        setDirty(true)
+        setValidation(null)
+        setConfirmRoles({})
+        setConfirmMigration(false)
+        setError('')
+        setNotice('')
+      }
+      const setFile = (role, value) => {
+        const files = Object.assign({}, draft.files, { [role]: value })
+        touch(Object.assign({}, draft, { files }))
+      }
+      const changeKind = (kind) => {
+        const files = Object.assign({}, draft.files)
+        for (const item of editorFileRoles(pageId, kind)) {
+          if (files[item.role] === undefined) files[item.role] = ''
+        }
+        const params = Object.assign({}, draft.params)
+        const defaults = (data.defaults && data.defaults[kind] && data.defaults[kind].params) || {}
+        if (kind === 'dwd') {
+          for (const [key, value] of Object.entries(defaults)) if (!params[key]) params[key] = value
+        }
+        if (kind === 'pika') {
+          for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
+        }
+        if (kind === 'latent') {
+          if (draft.kind !== 'latent') {
+            delete params.steps
+            delete params.knots
+            delete params.sampler
+            delete params.shift
+          }
+          for (const [key, value] of Object.entries(defaults)) params[key] = value
+        }
+        touch(Object.assign({}, draft, { kind, files, params }))
+      }
+      const setParam = (key, value) => {
+        touch(Object.assign({}, draft, { params: Object.assign({}, draft.params, { [key]: value }) }))
+      }
+      const updateLoras = (next) => touch(Object.assign({}, draft, { loras: next }))
+
+      const candidateRows = (role, current) => {
+        const list = ((candidates && candidates[role]) || []).slice()
+        if (current && !list.some((row) => String(row.path).toLowerCase() === String(current).toLowerCase())) {
+          list.unshift({ name: pathName(current) + '（当前）', path: current })
+        }
+        return list
+      }
+      const chooseFromSelect = (role, value) => setFile(role, value)
+      const pickRoleFile = async (role, index) => {
+        const key = role + ':' + (index === undefined ? '' : index)
+        setPicking(key)
+        try {
+          const out = await call('POST', '/pick-file', { kind: 'safetensors' })
+          if (out && out.path) {
+            if (role === 'lora') {
+              const rows = draft.loras.slice()
+              rows[index] = Object.assign({}, rows[index], { path: out.path })
+              updateLoras(rows)
+            } else {
+              setFile(role, out.path)
+            }
+          } else if (out && out.error) {
+            setError(out.error)
+          }
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setPicking('')
+        }
+      }
+      const save = async () => {
+        if (!draft || saving) return
+        setSaving(true)
+        setError('')
+        setNotice('')
+        try {
+          const createdInactive = !draft.id && Boolean(workRunning)
+          const files = Object.assign({}, draft.files)
+          for (const item of roles) if (typeof files[item.role] !== 'string') files[item.role] = ''
+          const version = Object.assign({}, draft, { files, confirmations: undefined })
+          delete version.validation
+          delete version.confirmations
+          const out = await call('POST', '/model-config/save', {
+            page: pageId,
+            version,
+            confirmRoles: Object.keys(confirmRoles).filter((role) => confirmRoles[role]),
+            confirmMigration,
+            activate: !draft.id && !workRunning,
+          })
+          const saved = (out && out.version) || {}
+          const nextValidation = saved.validation || null
+          const nextDraft = JSON.parse(JSON.stringify(saved))
+          delete nextDraft.validation
+          setDraft(nextDraft)
+          setValidation(nextValidation)
+          setDirty(false)
+          setConfirmRoles({})
+          setConfirmMigration(false)
+          if (onChanged) onChanged()
+          if (nextValidation && nextValidation.ok) {
+            if (createdInactive) {
+              setNotice('已保存为新版本；当前有任务运行，新版本尚未设为当前。任务结束后到「管理版本」里设为当前。')
+            } else {
+              setNotice('已保存')
+              if (onClose) onClose()
+            }
+          } else {
+            setNotice('已保存，请处理下面的检查项')
+          }
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setSaving(false)
+        }
+      }
+      const requestClose = () => {
+        if (saving) return
+        if (dirty && !window.confirm('有未保存的修改，直接关闭？')) return
+        onClose()
+      }
+      const statusTone = (state) => {
+        if (state === 'invalid' || state === 'missing') return c.error
+        if (state === 'confirm' || state === 'warning') return c.warn
+        if (state === 'ok') return c.text
+        return c.text2
+      }
+
+      const roleField = (item) => {
+        const role = item.role
+        const label = MODEL_ROLE_LABELS[role] || role
+        const current = String((draft.files && draft.files[role]) || '')
+        const rows = candidateRows(role, current)
+        const result = roleResults[role]
+        return h('div', { key: 'role-' + role, style: { display: 'grid', gap: 5 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } },
+            h('span', { style: { fontWeight: 600, color: c.text } }, label),
+            h('span', { style: { color: c.text2, fontSize: 11 } }, item.required ? '必需' : '可选'),
+            role === 'dwdAdapter' ? h('span', { style: { color: c.text2, fontSize: 11 } }, '（启动前检查；不显示在功能六格摘要里）') : null),
+          h('div', { style: { display: 'flex', gap: 8 } },
+            h('select', {
+              className: 'tw-select',
+              value: rows.some((row) => String(row.path).toLowerCase() === current.toLowerCase()) ? current : '',
+              onChange: (event) => chooseFromSelect(role, event.target.value),
+              style: { flex: '1 1 auto', minWidth: 0, padding: '0 26px 0 10px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
+            }, [h('option', { key: 'empty', value: '' }, '（未选择）')].concat(
+              rows.map((row) => h('option', { key: row.path, value: row.path }, row.name)))),
+            h('button', {
+              type: 'button', onClick: () => pickRoleFile(role), disabled: picking === role + ':',
+              className: 'tw-btn tw-ghost',
+              style: { padding: '6px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
+            }, picking === role + ':' ? '选择中…' : '选择文件…')),
+          h('input', {
+            value: current,
+            onChange: (event) => setFile(role, event.target.value),
+            placeholder: '绝对路径（也可以从上面的候选里选择）',
+            title: current,
+            style: pathInputStyle,
+          }),
+          result && result.message
+            ? h('div', { style: { fontSize: 11, color: statusTone(result.state), lineHeight: 1.6 } }, result.message)
+            : null)
+      }
+
+      const loraSection = pageId === 'upscale' ? null : h('div', { style: { display: 'grid', gap: 8 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          h('span', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, 'LoRA（可选，可多个）'),
+          h('div', { style: { flex: 1 } }),
+          h('button', {
+            type: 'button', onClick: () => updateLoras((draft.loras || []).concat([{ path: '', strength: 1, apply: 'fold' }])),
+            className: 'tw-btn', style: { padding: '4px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text, background: c.layer2, border: '1px solid ' + c.borderStrong },
+          }, '添加 LoRA')),
+        (draft.loras || []).length
+          ? (draft.loras || []).map((row, index) => {
+              const rows = candidateRows('lora', row.path)
+              return h('div', {
+                key: 'lora-' + index,
+                style: { display: 'grid', gap: 6, padding: 8, borderRadius: 8, border: '1px solid ' + c.border, background: c.layer2 },
+              },
+              h('div', { style: { display: 'flex', gap: 8 } },
+                h('select', {
+                  className: 'tw-select',
+                  value: rows.some((item) => String(item.path).toLowerCase() === String(row.path || '').toLowerCase()) ? String(row.path || '') : '',
+                  onChange: (event) => {
+                    const next = (draft.loras || []).slice()
+                    next[index] = Object.assign({}, next[index], { path: event.target.value })
+                    updateLoras(next)
+                  },
+                  style: { flex: '1 1 auto', minWidth: 0, padding: '0 26px 0 10px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
+                }, [h('option', { key: 'empty', value: '' }, '（未选择）')].concat(
+                  rows.map((item) => h('option', { key: item.path, value: item.path }, item.name)))),
+                h('button', {
+                  type: 'button', onClick: () => pickRoleFile('lora', index), disabled: picking === 'lora:' + index,
+                  className: 'tw-btn tw-ghost',
+                  style: { padding: '5px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
+                }, picking === 'lora:' + index ? '选择中…' : '选择文件…')),
+              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+                h('input', {
+                  value: row.path || '',
+                  onChange: (event) => {
+                    const next = (draft.loras || []).slice()
+                    next[index] = Object.assign({}, next[index], { path: event.target.value })
+                    updateLoras(next)
+                  },
+                  placeholder: 'LoRA 绝对路径', title: row.path || '', style: pathInputStyle,
+                }),
+                h('input', {
+                  value: String(row.strength === undefined ? 1 : row.strength),
+                  inputMode: 'decimal', title: 'LoRA 强度',
+                  onChange: (event) => {
+                    const next = (draft.loras || []).slice()
+                    next[index] = Object.assign({}, next[index], { strength: event.target.value })
+                    updateLoras(next)
+                  },
+                  style: Object.assign({ width: 70 }, localInput),
+                }),
+                h('select', {
+                  value: row.apply || 'fold', title: '应用方式',
+                  onChange: (event) => {
+                    const next = (draft.loras || []).slice()
+                    next[index] = Object.assign({}, next[index], { apply: event.target.value })
+                    updateLoras(next)
+                  },
+                  style: { padding: '5px 8px', borderRadius: 8, fontSize: 11.5, color: c.text, background: c.layer1, border: '1px solid ' + c.borderStrong },
+                }, ['fold', 'branch', 'ref'].map((value) => h('option', { key: value, value }, value))),
+                h('div', { style: { flex: 1 } }),
+                h('button', {
+                  type: 'button', onClick: () => updateLoras((draft.loras || []).filter((_, i) => i !== index)),
+                  className: 'tw-btn tw-ghost', style: { padding: '4px 8px', borderRadius: 7, fontSize: 11, cursor: 'pointer', color: c.error },
+                }, '移除')))
+            })
+          : h('div', { style: { fontSize: 11.5, color: c.text2 } }, '无'),
+        ((validation && validation.loras) || []).filter((item) => item.state !== 'ok').map((item, index) =>
+          h('div', { key: 'lora-error-' + index, style: { fontSize: 11, color: c.error } },
+            (item.message || 'LoRA 无效') + '：' + pathName(item.path || ''))),
+        )
+
+      const paramSection = pageId === 'upscale'
+        ? null
+        : (pageId === 'remake' || pageId === 'scene')
+          ? h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7, padding: '8px 10px', borderRadius: 8, background: c.layer2 } },
+              '换人 / 换场景的采样参数使用官方固定值；这里只配置模型文件。')
+          : h('div', { style: { display: 'grid', gap: 10 } },
+              h('div', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, '采样参数（保存在这个版本里）'),
+              h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } },
+                field('采样方式', h('select', {
+                  value: draft.params.sampler || '',
+                  onChange: (event) => setParam('sampler', event.target.value),
+                  style: localInput,
+                }, MODEL_SAMPLERS.map((name) => h('option', { key: name, value: name }, name || '默认')))),
+                field('步数', h('input', {
+                  value: draft.params.steps || '', inputMode: 'numeric', placeholder: '默认',
+                  onChange: (event) => setParam('steps', event.target.value), style: localInput,
+                })),
+                field('CFG', h('input', {
+                  value: draft.params.cfg || '', inputMode: 'decimal', placeholder: '默认',
+                  onChange: (event) => setParam('cfg', event.target.value), style: localInput,
+                })),
+                field('shift（视频/音频）', h('input', {
+                  value: draft.params.shift || '', placeholder: '例如 12/3',
+                  onChange: (event) => setParam('shift', event.target.value), style: localInput,
+                }))),
+              field('knots（递减并以 0 结尾）', h('input', {
+                value: draft.params.knots || '', placeholder: '1.0,0.9,...,0.0',
+                onChange: (event) => setParam('knots', event.target.value), style: localInput,
+              })),
+              h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: c.text2, cursor: 'pointer' } },
+                h('input', {
+                  type: 'checkbox', checked: (draft.params.spark || 'on') !== 'off',
+                  onChange: (event) => setParam('spark', event.target.checked ? 'on' : 'off'),
+                }), '加速开关（spark）'))
+
+      const migrationRow = pendingMigration
+        ? h('label', {
+            style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: c.warn, cursor: 'pointer' },
+          },
+          h('input', {
+            type: 'checkbox', checked: Boolean(confirmMigration),
+            onChange: (event) => { setConfirmMigration(event.target.checked); setDirty(true); setNotice('') },
+          }), '旧配置已迁移，我已核对这个版本的文件和参数，确认使用')
+        : null
+      const confirmRows = confirmable.length
+        ? h('div', { style: { display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid color-mix(in srgb, ' + c.warn + ' 40%, transparent)', background: 'color-mix(in srgb, ' + c.warn + ' 8%, transparent)' } },
+            h('div', { style: { fontSize: 12, color: c.warn, fontWeight: 600 } }, '请确认这些无法从文件名确认角色的文件：'),
+            confirmable.map((item) => h('label', {
+              key: 'confirm-' + item.role,
+              style: { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 11.5, color: c.text2, lineHeight: 1.6, cursor: 'pointer' },
+            },
+            h('input', {
+              type: 'checkbox',
+              checked: Boolean(confirmRoles[item.role]),
+              onChange: (event) => {
+                setConfirmRoles((prev) => Object.assign({}, prev, { [item.role]: event.target.checked }))
+                setDirty(true)
+              },
+            }),
+            h('span', null, (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + (item.message || '无法确认角色') + ' — ' + (item.path || '')))))
+        : null
+      const issueRows = h('div', { style: { display: 'grid', gap: 5 } },
+        errors.map((item, index) => h('div', { key: 'err-' + index, style: { fontSize: 11.5, color: c.error, lineHeight: 1.6 } },
+          '✕ ' + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + item.message)),
+        warnings.map((item, index) => h('div', { key: 'warn-' + index, style: { fontSize: 11.5, color: c.warn, lineHeight: 1.6 } },
+          '! ' + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + item.message)))
+
+      return h('div', {
+        style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+        onClick: (event) => { if (event.target === event.currentTarget) requestClose() },
+      },
+      h('section', { className: 'tw-card tw-form', style: modalStyle },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+          h('div', { style: { fontSize: 14, fontWeight: 600 } }, (data.label || '') + ' · 模型配置'),
+          h('div', { style: { flex: 1 } }),
+          h('button', {
+            type: 'button', onClick: requestClose, title: '关闭',
+            style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
+          }, '✕')),
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(160px, 1fr) minmax(180px, 1fr)', gap: 10 } },
+          field('版本名称', h('input', {
+            value: draft.name || '',
+            onChange: (event) => touch(Object.assign({}, draft, { name: event.target.value })),
+            style: localInput,
+          })),
+          field('版本类型', h('select', {
+            value: draft.kind,
+            onChange: (event) => changeKind(event.target.value),
+            disabled: kinds.length <= 1,
+            style: localInput,
+          }, kinds.map((kind) => h('option', { key: kind.id, value: kind.id }, kind.label))))),
+        workRunning
+          ? h('div', {
+              style: {
+                fontSize: 11.5, color: c.warn, padding: '7px 9px', borderRadius: 8,
+                background: 'color-mix(in srgb, ' + c.warn + ' 8%, transparent)',
+                border: '1px solid color-mix(in srgb, ' + c.warn + ' 35%, transparent)', lineHeight: 1.6,
+              },
+            }, '当前有任务运行：可以编辑或保存未激活的版本；新的版本不会自动设为当前，当前激活的版本要等任务结束后才能修改。')
+          : null,
+        h('div', { style: { display: 'grid', gap: 10 } }, roles.map((item) => roleField(item))),
+        migrationRow,
+        errors.length || warnings.length ? issueRows : null,
+        confirmRows,
+        loraSection,
+        paramSection,
+        notice || error
+          ? h('div', {
+              style: {
+                fontSize: 11.5, color: error ? c.error : c.text2,
+                padding: '7px 9px', borderRadius: 8, background: c.layer2,
+              },
+            }, error || notice)
+          : null,
+        validation && !validation.ok && !errors.length && !confirmRows && !pendingMigration
+          ? h('div', { style: { fontSize: 11.5, color: c.text2 } }, '配置未通过检查；请保存后再查看具体问题。')
+          : null,
+        h('div', {
+          style: {
+            display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border,
+            paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2,
+          },
+        },
+        button('关闭', requestClose, { disabled: saving }),
+        button(saving ? '保存中…' : '保存并检查', save, { primary: true, disabled: saving }))))
+    }
+
+    function PreflightModal({ preflight, onClose, onOpenConfig }) {
+      const details = (preflight && preflight.details) || {}
+      const errors = Array.isArray(details.errors) ? details.errors : []
+      const confirmRequired = Array.isArray(details.confirmRequired) ? details.confirmRequired : []
+      const warnings = Array.isArray(details.warnings) ? details.warnings : []
+      const label = (item) => MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role || ''
+      return h('div', {
+        className: 'tw-panel-overlay',
+        style: { background: 'rgba(0,0,0,0.55)', zIndex: 10003, display: 'grid', placeItems: 'center', padding: 18 },
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      },
+      h('section', {
+        className: 'tw-card tw-form',
+        style: { padding: 18, display: 'grid', gap: 12, width: 'min(700px, 100%)', maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box' },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+        h('div', { style: { fontSize: 14, fontWeight: 600 } }, '模型配置检查未通过'),
+        h('div', { style: { flex: 1 } }),
+        h('button', {
+          type: 'button', onClick: onClose, title: '关闭',
+          style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
+        }, '✕')),
+      h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
+        '当前功能还没有满足启动条件。请打开对应版本的配置，补齐、修正或确认文件后再试。'),
+      details.migrationPending
+        ? h('div', { style: { fontSize: 12, color: c.warn } }, '旧配置已经迁移，还需要在版本配置里确认。')
+        : null,
+      errors.length
+        ? h('div', { style: { display: 'grid', gap: 5 } },
+            errors.map((item, index) => h('div', { key: 'pf-err-' + index, style: { fontSize: 12, color: c.error, lineHeight: 1.6 } },
+              '✕ ' + label(item) + '：' + (item.message || '文件不可用'))))
+        : null,
+      confirmRequired.length
+        ? h('div', { style: { display: 'grid', gap: 5 } },
+            confirmRequired.map((item, index) => h('div', { key: 'pf-confirm-' + index, style: { fontSize: 12, color: c.warn, lineHeight: 1.6 } },
+              '! ' + label(item) + '：' + (item.message || '需要确认') + ' — ' + (item.path || ''))))
+        : null,
+      warnings.length
+        ? h('div', { style: { display: 'grid', gap: 5 } },
+            warnings.map((item, index) => h('div', { key: 'pf-warn-' + index, style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
+              '· ' + label(item) + '：' + item.message)))
+        : null,
+      h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end' } },
+        button('关闭', onClose),
+        onOpenConfig ? button('打开配置', () => onOpenConfig(preflight.pageId, preflight.versionId), {
+          primary: true, disabled: !preflight.pageId,
+        }) : null)))
+    }
+
+    function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+      const [open, setOpen] = React.useState(false)
+      const [menuPos, setMenuPos] = React.useState(null)
+      const wrapRef = React.useRef(null)
+      const versionRef = React.useRef(null)
+      React.useEffect(() => {
+        if (!open) return undefined
+        const closeOnOutside = (event) => {
+          if (wrapRef.current && !wrapRef.current.contains(event.target)) setOpen(false)
+        }
+        const closeOnEscape = (event) => { if (event.key === 'Escape') setOpen(false) }
+        const closeOnScroll = (event) => {
+          if (wrapRef.current && wrapRef.current.contains(event.target)) return
+          setOpen(false)
+        }
+        const closeOnResize = () => setOpen(false)
+        document.addEventListener('mousedown', closeOnOutside)
+        document.addEventListener('keydown', closeOnEscape)
+        document.addEventListener('scroll', closeOnScroll, true)
+        window.addEventListener('resize', closeOnResize)
+        return () => {
+          document.removeEventListener('mousedown', closeOnOutside)
+          document.removeEventListener('keydown', closeOnEscape)
+          document.removeEventListener('scroll', closeOnScroll, true)
+          window.removeEventListener('resize', closeOnResize)
+        }
+      }, [open])
+      React.useEffect(() => { if (!active) setOpen(false) }, [active])
+
+      if (!active || !pageId || !pageInfo) {
+        return h('button', {
+          type: 'button', onClick: () => onSetTab(id),
+          className: 'tw-nav-tab' + (active ? ' is-active' : ''),
+          'aria-current': active ? 'page' : undefined,
+          title: label,
+        }, label)
+      }
+
+      const versions = (pageInfo && pageInfo.versions) || []
+      const currentVersion = versions.find((item) => item.id === pageInfo.activeVersionId) || null
+      const summary = (pageInfo && pageInfo.summary) || {}
+      const versionName = (currentVersion && currentVersion.name) || summary.versionName || '未配置'
+      const attention = summary.migrationPending || summary.visibleOk === false
+      const attentionTitle = summary.migrationPending ? '旧配置已迁移，需要确认' : '当前模型配置需要检查'
+      const selectVersion = (versionId) => {
+        setOpen(false)
+        if (versionId === pageInfo.activeVersionId) return
+        onActivate(pageId, versionId)
+      }
+      const openConfig = (versionId) => {
+        setOpen(false)
+        onOpenConfig(pageId, versionId)
+      }
+      const addVersion = () => {
+        setOpen(false)
+        onNewVersion(pageId)
+      }
+      const toggleMenu = () => {
+        if (open) {
+          setOpen(false)
+          return
+        }
+        const button = versionRef.current
+        if (button) {
+          const rect = button.getBoundingClientRect()
+          const panelEl = panelRef && panelRef.current
+          const panel = panelEl ? panelEl.getBoundingClientRect() : {
+            top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
+            width: window.innerWidth, height: window.innerHeight,
+          }
+          const margin = 8
+          const width = Math.max(180, Math.min(300, panel.width - margin * 2))
+          const left = Math.min(
+            Math.max(rect.left, panel.left + margin),
+            Math.max(panel.left + margin, panel.right - width - margin))
+          let top = rect.bottom + 6
+          let maxHeight = panel.bottom - top - 16
+          if (maxHeight < 160) {
+            top = Math.max(panel.top + 8, panel.bottom - 176)
+            maxHeight = panel.bottom - top - 16
+          }
+          maxHeight = Math.max(120, maxHeight)
+          setMenuPos({
+            position: 'fixed', top, left, right: 'auto',
+            width, minWidth: 0, maxWidth: 'none',
+            maxHeight, overflowY: 'auto',
+          })
+        } else {
+          setMenuPos(null)
+        }
+        setOpen(true)
+      }
+
+      return h('div', { ref: wrapRef, className: 'tw-nav-pair' },
+        h('button', {
+          type: 'button', className: 'tw-nav-tab is-active',
+          onClick: () => { setOpen(false); onSetTab(id) },
+          'aria-current': 'page',
+          title: label,
+        }, label),
+        h('button', {
+          ref: versionRef,
+          type: 'button', className: 'tw-nav-version', onClick: toggleMenu,
+          'aria-haspopup': 'menu', 'aria-expanded': open,
+          'aria-label': '切换' + label + '的模型版本：' + versionName,
+          title: '模型版本：' + versionName + '；点击切换或修改模型配置',
+        },
+        attention ? h('span', { className: 'tw-nav-warn', title: attentionTitle }) : null,
+        h('span', { className: 'tw-nav-version-name' }, versionName),
+        h('span', { className: 'tw-nav-chevron', 'aria-hidden': 'true' })),
+        open ? h('div', { className: 'tw-menu', role: 'menu', style: menuPos || undefined },
+          h('div', { className: 'tw-menu-head' }, '模型版本'),
+          versions.length
+            ? versions.map((version) => h('button', {
+                key: version.id, type: 'button', role: 'menuitemradio',
+                'aria-checked': version.id === pageInfo.activeVersionId,
+                className: 'tw-menu-item' + (version.id === pageInfo.activeVersionId ? ' is-current' : ''),
+                disabled: Boolean(busy || workRunning) && version.id !== pageInfo.activeVersionId,
+                onClick: () => selectVersion(version.id),
+                title: version.name,
+              },
+              h('span', { className: 'tw-menu-check' }, version.id === pageInfo.activeVersionId ? '✓' : ''),
+              h('span', { className: 'tw-menu-name' }, version.name),
+              version.kind === 'latent' ? h('span', { className: 'tw-cfg-pill latent' }, '二采') : null,
+              version.id === pageInfo.activeVersionId ? h('span', { className: 'tw-cfg-pill ok' }, '当前') : null,
+              version.migrationPending ? h('span', { className: 'tw-menu-pill' }, '待确认') : null))
+            : h('div', { className: 'tw-menu-note' }, '还没有模型版本'),
+          workRunning ? h('div', { className: 'tw-menu-note' }, '任务运行中，暂不能切换版本；可以继续查看或修改模型配置。') : null,
+          h('div', { className: 'tw-menu-sep' }),
+          h('button', {
+            type: 'button', className: 'tw-menu-item', role: 'menuitem',
+            onClick: () => openConfig(pageInfo.activeVersionId || ''),
+          }, '修改模型配置…'),
+          h('button', {
+            type: 'button', className: 'tw-menu-item', role: 'menuitem',
+            onClick: addVersion,
+          }, '＋ 新增模型版本'))
+        : null)
+    }
+
+    function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
+      const pageId = tab === 'feature' ? 'fl' : MODEL_PAGE_FOR_TAB[tab]
+      const functionInfo = FUNCTION_BY_TAB[tab] || null
+      const status = (engine && engine.status) || 'stopped'
+      const starting = status === 'starting'
+      const ready = status === 'ready'
+      const renderBar = (label, currentLabel, stateText, tone, switchButton, currentTitle) => h('div', {
+        className: 'tw-engine-model',
+      },
+      h('span', { className: 'tw-engine-model-label' }, label),
+      h('strong', {
+        className: 'tw-engine-model-current',
+        title: currentTitle || currentLabel,
+      }, currentLabel),
+      h('span', { className: 'tw-engine-model-session', title: stateText },
+        h('span', { className: 'tw-engine-model-state', style: { background: tone } }),
+        h('span', { className: 'tw-engine-model-status' }, stateText)),
+      switchButton || null)
+
+      const isModelPage = Boolean(pageId && pageId !== 'upscale')
+      if (!isModelPage) {
+      const tabLabel = tab === 'outputs' ? '视频库'
+        : (tab === 'images' ? '图片库' : (tab === 'logs' ? '引擎日志' : (MODEL_PAGE_LABELS[pageId] || '当前功能')))
+        const viewLabel = pageId ? '当前功能' : '当前页签'
+        let tone = c.idle
+        let stateText = tab === 'upscale' ? '超分不需要启动生成引擎' : '引擎未启动'
+        if (starting) {
+          tone = c.warn
+          stateText = '引擎启动中…'
+        } else if (ready) {
+          if (tab === 'upscale') {
+            tone = c.warn
+            stateText = '开始超分前请先停止生成引擎'
+          } else {
+            tone = c.ok
+            const sessionInfo = engineSessionText(pages, engine)
+            stateText = sessionInfo.text
+              ? '引擎正在使用：' + sessionInfo.text + (engine && engine.parked ? ' · 显存已释放' : '')
+              : (engine && engine.parked ? '引擎就绪 · 显存已释放' : '引擎就绪')
+          }
+        } else if (status === 'error' && tab !== 'upscale') {
+          tone = c.error
+          stateText = '引擎出错'
+        }
+        return renderBar(viewLabel, tabLabel, stateText, tone, null, viewLabel + '：' + tabLabel)
+      }
+
+      const info = pageEngineMatch(pageId, pages, engine)
+      if (!info) {
+        const pageLabel = (functionInfo && functionInfo.label) || MODEL_PAGE_LABELS[pageId] || pageId
+        let tone = c.idle
+        let stateText = '正在读取模型配置…'
+        if (status === 'error') { tone = c.error; stateText = '引擎出错' }
+        else if (ready) { tone = c.ok; stateText = '引擎就绪' }
+        else if (starting) { tone = c.warn; stateText = '引擎启动中…' }
+        return renderBar('当前模型', pageLabel + ' · 正在读取…', stateText, tone, null)
+      }
+
+      const needsConfig = pageModelNeedsConfig(info.page)
+      const migrationPending = Boolean(info.summary.migrationPending)
+      let tone = needsConfig ? (migrationPending ? c.warn : c.error) : c.idle
+      let stateText = needsConfig
+        ? (migrationPending ? '旧配置待确认 · 请修改并确认' : '模型配置未完成 · 请先完成配置')
+        : '引擎未启动 · 提交时自动启动'
+      if (starting) {
+        tone = c.warn
+        stateText = '引擎启动中…'
+      } else if (needsConfig) {
+        tone = migrationPending ? c.warn : c.error
+        stateText = migrationPending ? '旧配置待确认 · 请修改并确认' : '模型配置未完成 · 请先完成配置'
+      } else if (info.ready) {
+        if (info.matches) {
+          tone = c.ok
+          stateText = '引擎已加载此模型'
+        } else if (info.stale) {
+          tone = c.warn
+          stateText = '引擎加载的是这个版本的旧配置'
+        } else {
+          tone = c.warn
+          stateText = info.engineModel ? '引擎正在使用：' + info.engineModel : '引擎正在使用未知模型'
+        }
+      } else if (status === 'error') {
+        tone = c.error
+        stateText = '引擎出错'
+      }
+      const showSwitch = info.ready && !info.matches && !info.starting && !needsConfig
+      const currentLabel = functionInfo
+        ? functionInfo.label + ' · ' + info.versionName : info.currentLabel
+      return renderBar('当前模型', currentLabel, stateText, tone,
+        showSwitch && onSwitch
+          ? h('button', {
+              type: 'button', className: 'tw-file-btn', disabled: Boolean(busy || workRunning),
+              title: workRunning ? '当前有任务运行，完成后再切换引擎' : '切换到当前功能的模型',
+              onClick: () => onSwitch(pageId),
+              style: { padding: '4px 9px', fontSize: 11.5 },
+            }, '切换并重启')
+          : null)
+    }
+
+    function SubmitEngineHint({ pageId, taskLabel, pages, engine, workRunning }) {
+      const info = pageId ? pageEngineMatch(pageId, pages, engine) : null
+      const taskName = taskLabel || (info && info.pageLabel)
+        || (pageId ? (MODEL_PAGE_LABELS[pageId] || pageId) : '')
+      let tone = 'idle'
+      let headline = '正在读取模型配置…'
+      let meta = '请稍候'
+      if (info) {
+        const inUse = info.engineModel || '其他模型'
+        const taskMeta = '当前任务：' + taskName
+        if (pageModelNeedsConfig(info.page)) {
+          const migration = Boolean(info.summary.migrationPending)
+          tone = migration ? 'warn' : 'error'
+          headline = migration ? '旧配置待确认，暂时不能提交' : '模型配置未通过，暂时不能提交'
+          meta = taskMeta + ' · 请先点上方「修改模型配置」' + (migration ? '并确认' : '')
+        } else if (info.status === 'error') {
+          tone = 'error'
+          headline = '引擎出错，请先查看「引擎日志」再提交'
+          meta = taskMeta
+        } else if (info.starting) {
+          tone = 'warn'
+          headline = '引擎正在启动，提交后会继续等待'
+          meta = taskMeta + ' · 引擎启动中'
+        } else if (workRunning && !(info.ready && info.matches)) {
+          tone = 'warn'
+          headline = info.ready
+            ? '当前有任务正在运行，完成后再切换引擎'
+            : '当前有任务正在运行，完成后再启动或切换引擎'
+          meta = taskMeta + ' · 引擎' + (info.ready ? '正在使用：' + inUse : '未启动')
+        } else if (info.ready) {
+          if (info.matches) {
+            tone = 'ok'
+            headline = '引擎已加载此配置，可直接提交'
+            meta = taskMeta + ' · 引擎正在使用：' + (info.engineModel || inUse)
+          } else if (info.stale) {
+            tone = 'warn'
+            headline = '提交任务将重启引擎加载最新配置，需要等待几秒'
+            meta = taskMeta + ' · 引擎加载的是该版本的旧配置'
+          } else {
+            tone = 'warn'
+            headline = '提交任务将切换并重启引擎，需要等待几秒'
+            meta = taskMeta + ' · 引擎正在使用：' + inUse
+          }
+        } else {
+          headline = '提交任务将启动引擎，需要等待几秒'
+          meta = taskMeta + ' · 引擎未启动'
+        }
+      }
+      const fullText = meta ? headline + '。' + meta : headline
+      return h('div', {
+        className: 'tw-submit-hint' + (tone === 'idle' ? '' : ' is-' + tone),
+        title: fullText,
+        'aria-label': fullText,
+      },
+      h('span', { className: 'tw-submit-hint-dot' }),
+      h('span', { className: 'tw-submit-hint-text' },
+        h('span', { className: 'tw-submit-hint-main' }, headline),
+        h('span', { className: 'tw-submit-hint-meta' }, meta)))
+    }
+
+    function EngineStartControl({ pageId, functionId, pages, engine, busy, workRunning, onStart, onChooseVersion, onConfigure, panelRef }) {
+      const [open, setOpen] = React.useState(false)
+      const [groupFunction, setGroupFunction] = React.useState(functionId || 'fl')
+      const [menuPos, setMenuPos] = React.useState(null)
+      const wrapRef = React.useRef(null)
+      React.useEffect(() => {
+        if (!open) return undefined
+        const onPointer = (event) => {
+          if (wrapRef.current && !wrapRef.current.contains(event.target)) setOpen(false)
+        }
+        const onKey = (event) => { if (event.key === 'Escape') setOpen(false) }
+        const onScroll = (event) => {
+          if (wrapRef.current && wrapRef.current.contains(event.target)) return
+          setOpen(false)
+        }
+        const onResize = () => setOpen(false)
+        document.addEventListener('mousedown', onPointer)
+        document.addEventListener('keydown', onKey)
+        document.addEventListener('scroll', onScroll, true)
+        window.addEventListener('resize', onResize)
+        let observer = null
+        const panel = panelRef && panelRef.current
+        if (panel && typeof ResizeObserver === 'function') {
+          const panelWidth = panel.clientWidth
+          const panelHeight = panel.clientHeight
+          observer = new ResizeObserver(() => {
+            const current = panelRef && panelRef.current
+            if (!current) return
+            if (current.clientWidth !== panelWidth || current.clientHeight !== panelHeight) setOpen(false)
+          })
+          observer.observe(panel)
+        }
+        return () => {
+          document.removeEventListener('mousedown', onPointer)
+          document.removeEventListener('keydown', onKey)
+          document.removeEventListener('scroll', onScroll, true)
+          window.removeEventListener('resize', onResize)
+          if (observer) observer.disconnect()
+        }
+      }, [open, panelRef])
+
+      const page = pages && pages[pageId]
+      const currentFunction = FUNCTION_BY_ID[functionId] || null
+      const pageLabel = (currentFunction && currentFunction.label)
+        || (page && page.label) || MODEL_PAGE_LABELS[pageId] || pageId || '当前功能'
+      const versionName = page && page.summary && page.summary.versionName
+        ? page.summary.versionName : '未配置'
+      const currentLabel = pageLabel + ' · ' + versionName
+      const starting = Boolean(engine && engine.status === 'starting')
+      const blocked = Boolean(busy || starting || workRunning)
+      const needsConfig = pageModelNeedsConfig(page)
+      const blockReason = starting ? '引擎正在启动'
+        : (busy ? '正在处理其他操作'
+          : (workRunning ? '当前有任务在运行，完成后再启动或切换引擎' : ''))
+      const mainTitle = blockReason || (needsConfig
+        ? '打开模型配置，补全当前功能的模型文件'
+        : '使用当前功能选中的模型版本启动引擎')
+      const pickerTitle = blockReason || '选择要启动的功能和模型版本（当前：' + currentLabel + '）'
+      const positionMenu = () => {
+        const trigger = wrapRef.current
+        if (!trigger) return null
+        const triggerRect = trigger.getBoundingClientRect()
+        const panelEl = panelRef && panelRef.current
+        const panel = panelEl ? panelEl.getBoundingClientRect() : {
+          top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
+          width: window.innerWidth, height: window.innerHeight,
+        }
+        const margin = 8
+        const gap = 6
+        const width = Math.max(160, Math.min(320, panel.width - margin * 2))
+        const left = Math.min(
+          Math.max(triggerRect.right - width, panel.left + margin),
+          Math.max(panel.left + margin, panel.right - width - margin))
+        const below = Math.max(0, panel.bottom - triggerRect.bottom - gap - margin)
+        const above = Math.max(0, triggerRect.top - panel.top - gap - margin)
+        const openUp = below < 220 && above > below
+        const paneHeight = Math.max(80, Math.min(520, (openUp ? above : below) - 16))
+        return {
+          width, left, openUp, paneHeight,
+          top: openUp ? null : triggerRect.bottom + gap,
+          bottom: openUp ? window.innerHeight - triggerRect.top + gap : null,
+        }
+      }
+      const toggleMenu = () => {
+        if (!open) {
+          setGroupFunction(functionId || 'fl')
+          setMenuPos(positionMenu())
+        }
+        setOpen((value) => !value)
+      }
+      const menuStyle = menuPos ? Object.assign({
+        position: 'fixed', left: menuPos.left, width: menuPos.width,
+        maxWidth: menuPos.width, minWidth: 0, right: 'auto',
+      }, menuPos.openUp
+        ? { top: 'auto', bottom: menuPos.bottom }
+        : { top: menuPos.top, bottom: 'auto' }) : undefined
+      const submenuFunction = FUNCTION_BY_ID[groupFunction] || START_FUNCTIONS[0]
+      const submenuPageId = submenuFunction.pageId
+      const submenuMeta = pages && pages[submenuPageId]
+      const submenuUpscale = submenuFunction.id === 'upscale'
+      const submenuFeature = submenuFunction.id === 'feature'
+      const submenuPageLabel = submenuFunction.label
+      const submenuHead = submenuUpscale
+        ? '超分 · 模型配置'
+        : (submenuFeature ? '长视频 · 共用首尾帧版本' : submenuPageLabel + ' · 模型版本')
+      const submenuVersions = submenuMeta && Array.isArray(submenuMeta.versions)
+        ? submenuMeta.versions : []
+      const versionRow = (version) => h('button', {
+        key: submenuFunction.id + ':' + version.id,
+        type: 'button', role: 'menuitem',
+        className: 'tw-menu-item'
+          + (submenuMeta && submenuMeta.activeVersionId === version.id ? ' is-current' : ''),
+        disabled: blocked,
+        'aria-label': submenuPageLabel + ' · ' + version.name
+          + (submenuMeta && submenuMeta.activeVersionId === version.id ? '，当前版本' : '')
+          + (version.migrationPending ? '，待确认' : ''),
+        title: submenuUpscale
+          ? '选择超分功能 · ' + version.name + '（不需要启动引擎）'
+          : '选择 ' + submenuPageLabel + ' · ' + version.name + '（不会自动启动）',
+        onClick: () => {
+          if (blocked) return
+          setOpen(false)
+          onChooseVersion(submenuFunction.id, version.id)
+        },
+      },
+      h('span', { className: 'tw-menu-check' },
+        submenuMeta && submenuMeta.activeVersionId === version.id ? '✓' : ''),
+      h('span', { className: 'tw-menu-name' }, version.name),
+      version.kind === 'latent' ? h('span', { className: 'tw-cfg-pill latent' }, '二采') : null,
+      version.migrationPending
+        ? h('span', { className: 'tw-menu-pill' }, '待确认') : null);
+      return h('div', { ref: wrapRef, className: 'tw-start-pair' },
+        h('button', {
+          type: 'button', className: 'tw-start-main', disabled: blocked,
+          title: mainTitle,
+          onClick: () => {
+            if (blocked) return
+            setOpen(false)
+            if (needsConfig) {
+              if (onConfigure) onConfigure(pageId)
+              return
+            }
+            onStart(pageId, false)
+          },
+        }, starting ? '引擎启动中…' : (needsConfig ? '先完成模型配置' : '启动当前功能引擎')),
+        h('button', {
+          type: 'button', className: 'tw-start-pick', disabled: blocked,
+          'aria-haspopup': 'menu', 'aria-expanded': open,
+          'aria-label': '选择功能和模型版本',
+          title: pickerTitle,
+          onClick: toggleMenu,
+        },
+        h('span', { className: 'tw-start-pick-label' }, currentLabel),
+        h('span', { className: 'tw-nav-chevron', 'aria-hidden': 'true' })),
+        open ? h('div', {
+          className: 'tw-menu tw-menu-cascade', role: 'menu', style: menuStyle,
+        },
+          h('div', {
+            className: 'tw-menu-pane tw-menu-pages',
+            style: menuPos ? { maxHeight: menuPos.paneHeight + 'px' } : undefined,
+          },
+            h('div', { className: 'tw-menu-head' }, '功能选择'),
+            START_FUNCTIONS.map((item) => h('button', {
+              key: item.id, type: 'button', role: 'menuitem',
+              className: 'tw-menu-item' + (item.id === groupFunction ? ' is-open' : ''),
+              'aria-haspopup': 'menu',
+              'aria-expanded': item.id === groupFunction,
+              title: '查看 ' + item.label + ' 的模型版本',
+              onClick: () => setGroupFunction(item.id),
+            },
+            h('span', { className: 'tw-menu-name' }, item.label),
+            h('span', { className: 'tw-menu-arrow', 'aria-hidden': 'true' }, '›')))
+          ),
+          h('div', {
+            className: 'tw-menu-pane tw-menu-versions',
+            style: menuPos ? { maxHeight: menuPos.paneHeight + 'px' } : undefined,
+          },
+            h('div', { className: 'tw-menu-head' }, submenuHead),
+            submenuVersions.length
+              ? submenuVersions.map((version) => versionRow(version))
+              : h('div', { className: 'tw-menu-note' }, '还没有模型版本'),
+            submenuUpscale ? h('button', {
+              type: 'button', role: 'menuitem', className: 'tw-menu-item', disabled: blocked,
+              title: '打开超分模型配置',
+              onClick: () => {
+                if (blocked) return
+                setOpen(false)
+                if (onConfigure) onConfigure('upscale', true)
+              },
+            },
+            h('span', { className: 'tw-menu-check' }, ''),
+            h('span', { className: 'tw-menu-name' }, '修改超分模型配置…')) : null,
+            h('div', { className: 'tw-menu-note' }, submenuUpscale
+              ? '无需启动引擎；选版本只切功能。'
+              : '选版本不启动，选好后点启动按钮。'),
+            workRunning ? h('div', { className: 'tw-menu-note' },
+              '任务运行中，暂不能切换。') : null
+          )
+        ) : null)
+    }
+
+    function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
+      const [pageId, setPageId] = React.useState(initialPageId || 'fl')
+      const [data, setData] = React.useState(null)
+      const [draft, setDraft] = React.useState(null)
+      const [validation, setValidation] = React.useState(null)
+      const [loading, setLoading] = React.useState(true)
+      const [loadError, setLoadError] = React.useState('')
+      const [saving, setSaving] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [dirty, setDirty] = React.useState(false)
+      const [confirmRoles, setConfirmRoles] = React.useState({})
+      const [confirmMigration, setConfirmMigration] = React.useState(false)
+      const [picking, setPicking] = React.useState('')
+      const [confirmDialog, setConfirmDialog] = React.useState(null)
+      const initialSelectionRef = React.useRef(startNew
+        ? { mode: 'new', kind: startKind || '' }
+        : { mode: 'existing', versionId: initialVersionId || '' })
+      const lastSelectionRef = React.useRef(initialSelectionRef.current)
+      const seqRef = React.useRef(0)
+      const autoActivateRef = React.useRef(Boolean(startNew))
+
+      function runWithDiscard(action) {
+        if (!dirty) {
+          action()
+          return
+        }
+        setConfirmDialog({
+          title: '有未保存的修改',
+          detail: '放弃当前修改并继续？',
+          confirmLabel: '放弃并继续',
+          onConfirm: () => {
+            setConfirmDialog(null)
+            action()
+          },
+          onCancel: () => setConfirmDialog(null),
+        })
+      }
+
+      function resetTransient() {
+        setDirty(false)
+        setError('')
+        setNotice('')
+        setConfirmRoles({})
+        setConfirmMigration(false)
+      }
+
+      function makeNewDraft(pageData, kind, targetPageId) {
+        const defaults = (pageData.defaults && pageData.defaults[kind]) || {}
+        return {
+          id: '', name: '', kind,
+          files: Object.fromEntries(editorFileRoles(targetPageId, kind).map((item) => [item.role, ''])),
+          loras: [],
+          params: Object.assign({}, defaults.params || {}),
+          latentPlan: '',
+          latentCustomSteps: '',
+          latentRecipe: '',
+          scheduleMode: '',
+          confirmations: {},
+          migrationPending: false,
+        }
+      }
+
+      function loadExistingVersion(versionId) {
+        if (!data) return false
+        const versions = data.versions || []
+        const version = versions.find((item) => item.id === versionId)
+          || versions.find((item) => item.id === data.activeVersionId)
+          || versions[0]
+        if (!version) return false
+        const copy = JSON.parse(JSON.stringify(version))
+        delete copy.validation
+        setDraft(copy)
+        setValidation(version.validation || null)
+        resetTransient()
+        return true
+      }
+
+      async function fetchPage(targetPage, selection) {
+        const seq = ++seqRef.current
+        lastSelectionRef.current = selection || { mode: 'existing', versionId: '' }
+        setPageId(targetPage)
+        setLoading(true)
+        setLoadError('')
+        setData(null)
+        setDraft(null)
+        setValidation(null)
+        resetTransient()
+        try {
+          const payload = await call('GET', '/model-config?page=' + encodeURIComponent(targetPage))
+          if (seq !== seqRef.current) return
+          setData(payload)
+          if (selection && selection.mode === 'new') {
+            const requestedKind = (payload.kinds || []).find((item) => item.id === selection.kind)
+            const kind = requestedKind ? selection.kind
+              : ((payload.kinds && payload.kinds[0] && payload.kinds[0].id) || 'standard')
+            setDraft(makeNewDraft(payload, kind, targetPage))
+            setValidation(null)
+            autoActivateRef.current = true
+          } else {
+            autoActivateRef.current = false
+            const versions = payload.versions || []
+            const version = versions.find((item) => item.id === (selection && selection.versionId))
+              || versions.find((item) => item.id === payload.activeVersionId)
+              || versions[0]
+            if (version) {
+              const copy = JSON.parse(JSON.stringify(version))
+              delete copy.validation
+              setDraft(copy)
+              setValidation(version.validation || null)
+            } else {
+              setLoadError('这个功能还没有可编辑的模型版本')
+            }
+          }
+          setLoading(false)
+        } catch (err) {
+          if (seq !== seqRef.current) return
+          setLoadError(String((err && err.message) || err))
+          setLoading(false)
+        }
+      }
+
+      function switchPage(nextPageId) {
+        if (saving || !nextPageId || nextPageId === pageId) return
+        runWithDiscard(() => {
+          autoActivateRef.current = false
+          fetchPage(nextPageId, { mode: 'existing', versionId: '' })
+        })
+      }
+
+      function selectExisting(versionId) {
+        if (saving) return
+        if (draft && draft.id === versionId) return
+        runWithDiscard(() => {
+          autoActivateRef.current = false
+          if (!loadExistingVersion(versionId)) setError('这个版本已不存在，请重新选择。')
+        })
+      }
+
+      function selectNewVersion() {
+        if (saving || !data || (draft && !draft.id)) return
+        runWithDiscard(() => {
+          const kind = (data.kinds && data.kinds[0] && data.kinds[0].id) || 'standard'
+          autoActivateRef.current = true
+          setDraft(makeNewDraft(data, kind, pageId))
+          setValidation(null)
+          resetTransient()
+        })
+      }
+
+      function cancelNewVersion() {
+        if (saving) return
+        runWithDiscard(() => {
+          autoActivateRef.current = false
+          if (!data || !loadExistingVersion(data.activeVersionId)) setError('取消新增失败，请重试。')
+        })
+      }
+
+      function touch(next) {
+        setDraft(next)
+        setDirty(true)
+        setValidation(null)
+        setConfirmRoles({})
+        setConfirmMigration(false)
+        setError('')
+        setNotice('')
+      }
+
+      function setFile(role, value) {
+        const files = Object.assign({}, draft.files, { [role]: value })
+        touch(Object.assign({}, draft, { files }))
+      }
+
+      function setDwdStep(step) {
+        const current = String((draft.files && draft.files.dwdAdapter) || '')
+        const next = replaceDwdStepPath(current, step)
+        if (!next) {
+          setError('请先在“模型文件”里选择 DWD Adapter（文件名需包含 2step 或 4step），再切换 2 步 / 4 步。')
+          setNotice('')
+          return
+        }
+        if (next !== current) setFile('dwdAdapter', next)
+      }
+
+      function changeKind(kind) {
+        const files = Object.assign({}, draft.files)
+        for (const item of editorFileRoles(pageId, kind)) {
+          if (files[item.role] === undefined) files[item.role] = ''
+        }
+        const params = Object.assign({}, draft.params)
+        const defaults = (data.defaults && data.defaults[kind] && data.defaults[kind].params) || {}
+        if (kind === 'dwd') {
+          for (const [key, value] of Object.entries(defaults)) if (!params[key]) params[key] = value
+        }
+        if (kind === 'latent') {
+          if (draft.kind !== 'latent') {
+            delete params.steps
+            delete params.knots
+            delete params.sampler
+            delete params.shift
+          }
+          for (const [key, value] of Object.entries(defaults)) params[key] = value
+        }
+        touch(Object.assign({}, draft, {
+          kind, files, params,
+          latentPlan: '',
+          latentCustomSteps: '',
+          latentRecipe: '',
+          scheduleMode: '',
+        }))
+      }
+
+      function setParam(key, value) {
+        touch(Object.assign({}, draft, { params: Object.assign({}, draft.params, { [key]: value }) }))
+      }
+
+      function setLatentPlan(plan) {
+        touch(Object.assign({}, draft, { latentPlan: plan }))
+      }
+
+      function setLatentCustomSteps(value) {
+        touch(Object.assign({}, draft, { latentCustomSteps: value }))
+      }
+
+      function setLatentRecipe(recipe) {
+        const params = Object.assign({}, draft.params)
+        if (recipe === 'pika') {
+          for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
+        }
+        touch(Object.assign({}, draft, {
+          latentRecipe: recipe,
+          latentPlan: recipe === 'pika' ? '6' : '',
+          latentCustomSteps: '',
+          params,
+        }))
+      }
+
+      function setScheduleMode(mode) {
+        const params = Object.assign({}, draft.params)
+        if (mode === 'sigma') delete params.steps
+        if (mode === 'steps') delete params.knots
+        touch(Object.assign({}, draft, { scheduleMode: mode, params }))
+      }
+
+      function updateLoras(next) {
+        touch(Object.assign({}, draft, { loras: next }))
+      }
+
+      async function pickRoleFile(role, index) {
+        if (saving) return
+        const key = role + ':' + (index === undefined ? '' : index)
+        setPicking(key)
+        setError('')
+        try {
+          const current = role === 'lora'
+            ? String((draft.loras && draft.loras[index] && draft.loras[index].path) || '')
+            : String((draft.files && draft.files[role]) || '')
+          const out = await call('POST', '/pick-file', { kind: 'safetensors', current })
+          if (out && out.path) {
+            if (role === 'lora') {
+              const rows = (draft.loras || []).slice()
+              rows[index] = Object.assign({}, rows[index], { path: out.path })
+              updateLoras(rows)
+            } else {
+              setFile(role, out.path)
+            }
+          } else if (out && out.error) {
+            setError(String(out.error))
+          }
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setPicking('')
+        }
+      }
+
+      function savePayload(name) {
+        const roles = editorFileRoles(pageId, draft.kind)
+        const files = Object.assign({}, draft.files)
+        for (const item of roles) if (typeof files[item.role] !== 'string') files[item.role] = ''
+        const version = Object.assign({}, draft, { name, files })
+        if (version.kind === 'latent') {
+          version.params = Object.assign({}, version.params)
+          delete version.params.steps
+          if (version.latentRecipe === 'pika') {
+            version.latentPlan = '6'
+            version.latentCustomSteps = ''
+            for (const key of ['knots', 'sampler', 'cfg', 'shift']) delete version.params[key]
+          }
+        }
+        if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'standard') {
+          version.params = Object.assign({}, version.params)
+          if (version.scheduleMode === 'sigma') {
+            delete version.params.steps
+          }
+          if (version.scheduleMode === 'steps') {
+            delete version.params.knots
+          }
+        }
+        if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'pika') {
+          version.params = Object.assign({}, version.params)
+          for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) {
+            delete version.params[key]
+          }
+          version.scheduleMode = ''
+        }
+        delete version.validation
+        delete version.confirmations
+        return {
+          page: pageId,
+          version,
+          confirmRoles: Object.keys(confirmRoles).filter((role) => confirmRoles[role]),
+          confirmMigration,
+          activate: false,
+        }
+      }
+
+      function issueSummary(validation) {
+        const lines = []
+        if (!validation) return lines
+        if (validation.migrationPending) lines.push('- 旧配置迁移尚未确认')
+        for (const error of validation.errors || []) {
+          lines.push('- ' + (error.roleLabel || error.role || '模型文件') + '：' + (error.message || '未通过检查'))
+        }
+        for (const item of validation.confirmRequired || []) {
+          lines.push('- ' + (item.roleLabel || item.role || '模型文件') + '：需要确认使用这个文件')
+        }
+        if (!lines.length && validation.loraOk === false) lines.push('- LoRA 文件未通过检查')
+        if (!lines.length) lines.push('- 模型配置未通过检查')
+        if (lines.length > 8) return lines.slice(0, 8).concat(['- 还有更多问题，请返回修改查看完整列表。'])
+        return lines
+      }
+
+      function applySavedResult(out) {
+        const saved = (out && out.version) || {}
+        if (!saved.id) throw new Error('保存失败：Host 没有返回版本 ID')
+        const nextValidation = saved.validation || null
+        const savedEntry = Object.assign({}, saved, { validation: nextValidation })
+        const nextDraft = JSON.parse(JSON.stringify(saved))
+        delete nextDraft.validation
+        setDraft(nextDraft)
+        setValidation(nextValidation)
+        setData((prev) => {
+          if (!prev) return prev
+          const versions = (prev.versions || []).slice()
+          const index = versions.findIndex((item) => item.id === savedEntry.id)
+          if (index >= 0) versions[index] = savedEntry
+          else versions.push(savedEntry)
+          return Object.assign({}, prev, {
+            versions,
+            activeVersionId: (out && out.activeVersionId) || prev.activeVersionId,
+          })
+        })
+        setDirty(false)
+        setConfirmRoles({})
+        setConfirmMigration(false)
+        return { nextDraft, nextValidation }
+      }
+
+      async function commitSave(body) {
+        setSaving(true)
+        setError('')
+        setNotice('')
+        try {
+          const out = await call('POST', '/model-config/save', body)
+          const { nextDraft, nextValidation } = applySavedResult(out)
+          if (nextValidation && nextValidation.ok) {
+            let activated = false
+            let activateError = ''
+            const wantsAutoActivate = autoActivateRef.current
+            if (wantsAutoActivate && !workRunning && nextDraft.id) {
+              try {
+                await call('POST', '/model-config/active', { page: pageId, versionId: nextDraft.id })
+                activated = true
+                autoActivateRef.current = false
+                setData((prev) => (prev ? Object.assign({}, prev, { activeVersionId: nextDraft.id }) : prev))
+              } catch (activeErr) {
+                activateError = String((activeErr && activeErr.message) || activeErr)
+              }
+            }
+            if (activateError) {
+              setError('已保存，但设为当前版本失败：' + activateError)
+              setNotice('配置已保存，之后可以在这个功能点「设为当前」。')
+              setSaving(false)
+              if (onChanged) await Promise.resolve(onChanged())
+              return
+            }
+            if (onChanged) await Promise.resolve(onChanged())
+            if (onSaved) {
+              onSaved(
+                activated ? '模型配置已保存，并设为当前版本。'
+                  : (wantsAutoActivate && workRunning ? '模型配置已保存；当前有任务在运行，稍后可设为当前版本。' : '模型配置已保存。'),
+                c.ok)
+            }
+            setSaving(false)
+            onClose()
+            return
+          }
+          setSaving(false)
+          if (onChanged) await Promise.resolve(onChanged())
+          setError('模型配置未通过检查，未保存；请修正后再试。')
+          setNotice('')
+        } catch (err) {
+          setSaving(false)
+          setError(String((err && err.message) || err))
+        }
+      }
+
+      async function save() {
+        if (!draft || saving) return
+        const name = String(draft.name || '').trim()
+        if (!name) {
+          setError('请先填写模型版本名称，例如 Pika H3 或 Pi-H3 1.5（DWD）。')
+          setNotice('')
+          return
+        }
+        const latentRecipe = draft.kind === 'latent' ? String(draft.latentRecipe || '') : ''
+        if (draft.kind === 'latent') {
+          if (!['pika', 'h3'].includes(latentRecipe)) {
+            setError('请先选择二采配方：Pika 二采或其他 H3 二采。')
+            setNotice('')
+            return
+          }
+        }
+        if (draft.kind === 'latent' && latentRecipe === 'h3') {
+          const plan = String(draft.latentPlan || '')
+          if (!['6', '8', 'custom'].includes(plan)) {
+            setError('请先选择二采总步数方案：6步二采、8步二采或自定义。')
+            setNotice('')
+            return
+          }
+          if (plan === 'custom') {
+            const raw = String(draft.latentCustomSteps === undefined || draft.latentCustomSteps === null
+              ? '' : draft.latentCustomSteps).trim()
+            const value = Number(raw)
+            if (!/^\d+$/.test(raw) || !Number.isInteger(value)
+              || value < 2 || value > 2147483647) {
+              setError('自定义二采总步数必须是 2 到 2147483647 的整数。')
+              setNotice('')
+              return
+            }
+          }
+        }
+        if ((pageId === 'fl' || pageId === 'ref') && draft.kind === 'standard') {
+          const mode = String(draft.scheduleMode || '')
+          if (!['steps', 'sigma'].includes(mode)) {
+            setError('请先选择调度方案：按步数或手动 Sigma。')
+            setNotice('')
+            return
+          }
+          if (mode === 'steps') {
+            const raw = String(draft.params && draft.params.steps !== undefined
+              && draft.params.steps !== null ? draft.params.steps : '').trim()
+            const value = Number(raw)
+            if (!/^\d+$/.test(raw) || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+              setError('按步数调度需要填写步数，且必须是 1 到 2147483647 的整数。')
+              setNotice('')
+              return
+            }
+          }
+          if (mode === 'sigma' && !String((draft.params && draft.params.knots) || '').trim()) {
+            setError('手动 Sigma 需要填写 Sigma 值列表。')
+            setNotice('')
+            return
+          }
+        }
+        const needsPikaLora = draft.kind === 'pika' || latentRecipe === 'pika'
+        if ((pageId === 'fl' || pageId === 'ref') && needsPikaLora
+          && !(draft.loras || []).some((item) => /pika/i.test(pathName(item && item.path)))) {
+          setError((draft.kind === 'pika' ? 'Pika H3' : 'Pika 二采')
+            + ' 需要至少一个文件名包含 Pika 的 LoRA。')
+          setNotice('')
+          return
+        }
+        const body = savePayload(name)
+        setSaving(true)
+        setError('')
+        setNotice('')
+        try {
+          const checked = await call('POST', '/model-config/check', body)
+          const checkValidation = checked && checked.version && checked.version.validation
+          if (checkValidation && !checkValidation.ok) {
+            setValidation(checkValidation)
+            setSaving(false)
+            setError('模型配置未通过检查，本次没有保存；请补齐必填项或修正错误后再保存。')
+            setNotice('')
+            return
+          }
+          await commitSave(body)
+        } catch (err) {
+          setSaving(false)
+          setError(String((err && err.message) || err))
+        }
+      }
+
+      async function makeActive() {
+        if (!draft || !draft.id || saving || dirty || workRunning) return
+        if (!validation || !validation.ok) {
+          setError('配置检查通过后才能设为当前版本。')
+          return
+        }
+        setSaving(true)
+        setError('')
+        setNotice('')
+        try {
+          await call('POST', '/model-config/active', { page: pageId, versionId: draft.id })
+          autoActivateRef.current = false
+          setData((prev) => (prev ? Object.assign({}, prev, { activeVersionId: draft.id }) : prev))
+          setNotice('已设为当前版本。')
+          if (onChanged) onChanged()
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      async function deleteCurrentVersionNow(versionId) {
+        if (!versionId || saving || dirty || workRunning) return
+        setSaving(true)
+        setError('')
+        setNotice('')
+        try {
+          await call('POST', '/model-config/delete', { page: pageId, versionId })
+          autoActivateRef.current = false
+          if (onChanged) onChanged()
+          await fetchPage(pageId, { mode: 'existing', versionId: '' })
+          setNotice('已删除版本。')
+        } catch (err) {
+          setError(String((err && err.message) || err))
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      function deleteCurrentVersion() {
+        if (!draft || !draft.id || saving || dirty || workRunning) return
+        if (!data || (data.versions || []).length <= 1) return
+        if (draft.id === data.activeVersionId) return
+        const target = draft
+        setConfirmDialog({
+          title: '删除模型版本',
+          detail: '删除「' + (target.name || '未命名') + '」？\n\n只会删除配置，磁盘上的模型文件不会删除。',
+          confirmLabel: '删除版本',
+          onConfirm: () => {
+            setConfirmDialog(null)
+            deleteCurrentVersionNow(target.id)
+          },
+          onCancel: () => setConfirmDialog(null),
+        })
+      }
+
+      function requestClose() {
+        if (saving) return
+        runWithDiscard(onClose)
+      }
+
+      function shell(content, footer) {
+        return h('div', {
+          className: 'tw-cfg-overlay',
+          onClick: (event) => { if (event.target === event.currentTarget) requestClose() },
+        },
+        h('section', { className: 'tw-cfg-card tw-form' },
+          h('div', { className: 'tw-cfg-head' },
+            h('div', { style: { minWidth: 0, flex: 1 } },
+              h('div', { className: 'tw-cfg-title' }, '模型配置'),
+              h('div', { className: 'tw-cfg-subtitle' },
+                fromHome
+                  ? '填写当前功能的模型版本；必填项未补齐时不能保存，可以返回模型配置主页。'
+                  : '按 1 → 2 → 3 选择功能和模型版本，再填写文件路径；保存后会检查文件。')),
+            h('button', {
+              type: 'button', className: 'tw-cfg-close', onClick: requestClose,
+              disabled: saving, title: '关闭',
+            }, '✕')),
+          h('div', { className: 'tw-cfg-body' }, ...(Array.isArray(content) ? content : [content])),
+          footer ? h('div', { className: 'tw-cfg-foot' }, footer) : null),
+        confirmDialog ? h(ConfirmDialog, {
+          title: confirmDialog.title,
+          detail: confirmDialog.detail,
+          confirmLabel: confirmDialog.confirmLabel,
+          cancelLabel: confirmDialog.cancelLabel,
+          onConfirm: confirmDialog.onConfirm,
+          onCancel: confirmDialog.onCancel,
+        }) : null
+      )
+      }
+
+      React.useEffect(() => {
+        fetchPage(initialPageId || 'fl', initialSelectionRef.current)
+        return () => { seqRef.current += 1 }
+      }, [])
+
+      if (loading) {
+        return shell(h('div', { className: 'tw-cfg-note', style: { padding: '16px 0' } }, '正在读取模型配置…'),
+          h('div', { className: 'tw-cfg-actions', style: { marginLeft: 'auto' } },
+            button(fromHome ? '返回模型配置' : '关闭', requestClose, { disabled: saving })))
+      }
+      if (loadError && !data) {
+        return shell(h('div', { className: 'tw-cfg-error' }, loadError),
+          h('div', { className: 'tw-cfg-actions', style: { marginLeft: 'auto' } },
+            button('重试', () => fetchPage(pageId, lastSelectionRef.current), {}),
+            button(fromHome ? '返回模型配置' : '关闭', requestClose, {})))
+      }
+      if (!data || !draft) {
+        return shell(h('div', { className: 'tw-cfg-error' }, '没有可编辑的模型版本。'),
+          h('div', { className: 'tw-cfg-actions', style: { marginLeft: 'auto' } },
+            button(fromHome ? '返回模型配置' : '关闭', requestClose, {})))
+      }
+
+      const kinds = data.kinds || []
+      const roles = editorFileRoles(pageId, draft.kind)
+      const roleResults = (validation && validation.results) || {}
+      const pendingMigration = Boolean(validation ? validation.migrationPending : draft.migrationPending)
+      const confirmable = (validation && validation.confirmRequired) || []
+      const errors = (validation && validation.errors) || []
+      const warnings = (validation && validation.warnings) || []
+      const loraErrors = ((validation && validation.loras) || []).filter((item) => item.state !== 'ok')
+      const versions = data.versions || []
+      const isNewDraft = !draft.id
+      const pageLabel = MODEL_PAGE_LABELS[pageId] || data.label || pageId
+      const latentRecipeValue = draft.kind === 'latent' ? String(draft.latentRecipe || '') : ''
+      const latentPika = draft.kind === 'latent' && latentRecipeValue === 'pika'
+      const latentH3 = draft.kind === 'latent' && latentRecipeValue === 'h3'
+      const pikaLoRARequired = draft.kind === 'pika' || latentPika
+
+      const messageClass = (result) => {
+        if (!result) return 'tw-file-msg'
+        return (result.state === 'confirm' || result.state === 'warning'
+          || (result.state === 'ok' && result.warning))
+          ? 'tw-file-msg warn'
+          : 'tw-file-msg'
+      }
+
+      const roleField = (item) => {
+        const role = item.role
+        const label = MODEL_ROLE_LABELS[role] || role
+        const current = String((draft.files && draft.files[role]) || '')
+        const result = roleResults[role]
+        const resultMessage = result && (result.message || result.warning)
+        return h('div', { key: 'role-' + role, className: 'tw-file-field' },
+          h('div', { className: 'tw-file-label' },
+            h('span', null, label),
+            h('span', { className: 'tw-cfg-note' }, item.required ? '必需' : '可选')),
+          h('div', { className: 'tw-file-row' },
+            h('input', {
+              className: 'tw-file-input',
+              value: current,
+              placeholder: item.required ? '输入完整路径' : '可留空',
+              title: current,
+              disabled: saving,
+              onChange: (event) => setFile(role, event.target.value),
+            }),
+            h('button', {
+              type: 'button', className: 'tw-file-btn',
+              disabled: saving || picking === role + ':',
+              onClick: () => pickRoleFile(role),
+              style: { padding: '7px 11px' },
+            }, picking === role + ':' ? '选择中…' : '选择文件')),
+          resultMessage
+            ? h('div', { className: messageClass(result) }, resultMessage)
+            : null)
+      }
+
+      const loraList = draft.loras || []
+      const loraVariantHint = pageId === 'fl' || pageId === 'ref'
+        ? '请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。'
+        : ''
+      const loraSection = pageId === 'upscale' ? null : h('div', { className: 'tw-cfg-section' },
+        h('div', { className: 'tw-cfg-section-head' },
+          h('div', { className: 'tw-cfg-section-title' }, pikaLoRARequired ? 'LoRA（至少一个 Pika）' : 'LoRA（可选）'),
+          h('div', { className: 'tw-cfg-section-hint' }, pikaLoRARequired
+            ? 'Pika 配方需要至少一个文件名包含 Pika 的 LoRA；其它 LoRA 可以继续添加。' + loraVariantHint
+            : '每个 LoRA 单独填写路径；不需要就留空。' + loraVariantHint),
+          h('button', {
+            type: 'button', className: 'tw-file-btn', disabled: saving,
+            onClick: () => updateLoras(loraList.concat([{ path: '', strength: 1, apply: 'fold' }])),
+          }, '＋ 添加 LoRA')),
+        loraList.length
+          ? loraList.map((row, index) => h('div', { key: 'lora-' + index, className: 'tw-lora-card' },
+              h('div', { className: 'tw-lora-row' },
+                h('input', {
+                  className: 'tw-file-input', value: row.path || '',
+                  placeholder: 'LoRA 完整路径', title: row.path || '',
+                  disabled: saving,
+                  onChange: (event) => {
+                    const next = loraList.slice()
+                    next[index] = Object.assign({}, next[index], { path: event.target.value })
+                    updateLoras(next)
+                  },
+                }),
+                h('button', {
+                  type: 'button', className: 'tw-file-btn',
+                  disabled: saving || picking === 'lora:' + index,
+                  onClick: () => pickRoleFile('lora', index),
+                }, picking === 'lora:' + index ? '选择中…' : '选择文件')),
+              h('div', { className: 'tw-lora-row' },
+                h('span', { className: 'tw-cfg-note' }, '强度'),
+                h('input', {
+                  className: 'tw-lora-control', value: String(row.strength === undefined ? 1 : row.strength),
+                  inputMode: 'decimal', title: 'LoRA 强度', disabled: saving,
+                  onChange: (event) => {
+                    const next = loraList.slice()
+                    next[index] = Object.assign({}, next[index], { strength: event.target.value })
+                    updateLoras(next)
+                  },
+                }),
+                h('span', { className: 'tw-cfg-note' }, '应用'),
+                h('select', {
+                  className: 'tw-lora-control', value: row.apply || 'fold', title: '应用方式',
+                  disabled: saving, style: { width: 92 },
+                  onChange: (event) => {
+                    const next = loraList.slice()
+                    next[index] = Object.assign({}, next[index], { apply: event.target.value })
+                    updateLoras(next)
+                  },
+                }, ['fold', 'branch', 'ref'].map((value) => h('option', { key: value, value }, value))),
+                h('span', { style: { flex: 1 } }),
+                h('button', {
+                  type: 'button', className: 'tw-file-btn',
+                  style: { color: c.error }, disabled: saving,
+                  onClick: () => updateLoras(loraList.filter((_, i) => i !== index)),
+                }, '移除'))))
+            : h('div', { className: 'tw-cfg-note' }, '没有添加 LoRA。'),
+        loraErrors.map((item, index) => h('div', { key: 'lora-error-' + index, className: 'tw-cfg-error' },
+          (item.message || 'LoRA 无效') + '：' + pathName(item.path || ''))))
+
+      const showParams = pageId === 'fl' || pageId === 'ref'
+      const ordinaryH3 = showParams && draft.kind === 'standard'
+      const pikaH3 = showParams && draft.kind === 'pika'
+      const scheduleMode = String(draft.scheduleMode || '')
+      const standardModeReady = !ordinaryH3 || ['steps', 'sigma'].includes(scheduleMode)
+      const dwdAdapterName = pathName(draft.files && draft.files.dwdAdapter).toLowerCase()
+      const dwdMatch = /(\d+)[\s_-]*step/.exec(dwdAdapterName)
+      const dwdSteps = dwdMatch && Number(dwdMatch[1]) >= 1 && Number(dwdMatch[1]) <= 64
+        ? Number(dwdMatch[1]) : 0
+      const dwdAdapterText = String((draft.files && draft.files.dwdAdapter) || '')
+      const dwdStepSwitchable = Boolean(dwdAdapterText) && /(\d+)[\s_-]*step/i.test(dwdAdapterName)
+      const dwdChoice = (step, label) => h('label', {
+        key: 'dwd-step-' + step,
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: 6,
+          cursor: 'pointer', color: c.text, fontSize: 12.5,
+          opacity: saving || !dwdStepSwitchable ? 0.55 : 1,
+        },
+      },
+      h('input', {
+        type: 'radio', name: 'tw-dwd-step', value: String(step),
+        checked: dwdSteps === Number(step), disabled: saving || !dwdStepSwitchable,
+        accentColor: c.brand,
+        onChange: () => setDwdStep(step),
+      }), h('span', null, label))
+      const PIKA_DEFAULT_SIGMA = '1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0'
+      const hideStepField = draft.kind === 'latent' || draft.kind === 'dwd' || draft.kind === 'pika'
+        || (ordinaryH3 && scheduleMode !== 'steps')
+      const stepHint = draft.kind === 'latent'
+        ? (latentPika
+          ? 'Pika 二采：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma'
+          : (latentH3
+            ? '二采总步数由上方方案决定；不需要覆盖默认值时留空即可'
+            : '请先选择二采配方'))
+        : (draft.kind === 'dwd'
+          ? 'Pi-H3 1.5（DWD）：只选择 2 步或 4 步，其它采样参数固定'
+          : (draft.kind === 'pika'
+            ? 'Pika H3：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma'
+            : (ordinaryH3
+              ? (scheduleMode === 'steps'
+                ? '按步数：Tela 按步数和 shift 生成调度，步数必填'
+                : (scheduleMode === 'sigma'
+                  ? '手动 Sigma：按下方 Sigma 运行，步数由列表长度决定'
+                  : '请先选择调度方案'))
+              : '不需要覆盖默认值时留空即可')))
+      const scheduleModeHint = scheduleMode === 'steps'
+        ? '适合其他 H3 或没有固定 Sigma 的 LoRA；必须填写步数。'
+        : (scheduleMode === 'sigma'
+          ? '适合自带 Sigma 列表的 LoRA 或 H3 底模；请填写下方 Sigma 值。'
+          : 'Pika LoRA 版本请使用 Pika H3 类型；其他 H3 请选择按步数或手动 Sigma。')
+      const scheduleModeSection = ordinaryH3 ? h('div', { style: { display: 'grid', gap: 6 } },
+        field('调度方案（必选）', h('select', {
+          className: 'tw-cfg-select', value: scheduleMode, disabled: saving,
+          onChange: (event) => setScheduleMode(event.target.value),
+        }, [
+          h('option', { key: 'blank', value: '' }, '请选择调度方案'),
+          h('option', { key: 'steps', value: 'steps' }, '按步数'),
+          h('option', { key: 'sigma', value: 'sigma' }, '手动 Sigma'),
+        ])),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } }, scheduleModeHint)) : null
+      const scheduleFieldGrid = h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 } },
+        field(draft.kind === 'dwd'
+          ? '采样方式（Pi-H3 DWD 使用 piflow）'
+          : '采样方式（不填使用默认值 lcm）', h('select', {
+          className: 'tw-cfg-select', value: draft.params.sampler || '', disabled: saving,
+          onChange: (event) => setParam('sampler', event.target.value),
+        }, MODEL_SAMPLERS.map((name) => h('option', { key: name, value: name }, name || '默认（lcm）')))),
+        hideStepField ? null : field(scheduleMode === 'steps'
+          ? '步数（必填；Tela 按步数和 shift 生成）'
+          : '步数（不填使用 Tela 默认值）', h('input', {
+            className: 'tw-cfg-input', value: draft.params.steps || '', inputMode: 'numeric',
+            disabled: saving,
+            onChange: (event) => setParam('steps', event.target.value),
+          })),
+        field('CFG（不填使用默认值 1.0）', h('input', {
+          className: 'tw-cfg-input', value: draft.params.cfg || '', inputMode: 'decimal',
+          disabled: saving,
+          onChange: (event) => setParam('cfg', event.target.value),
+        })),
+        field('shift（视频 / 音频，不填使用默认值 12/3）', h('input', {
+          className: 'tw-cfg-input', value: draft.params.shift || '',
+          disabled: saving,
+          onChange: (event) => setParam('shift', event.target.value),
+        })))
+      const sparkField = h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: c.text2, cursor: 'pointer' } },
+        h('input', {
+          type: 'checkbox', checked: (draft.params.spark || 'on') !== 'off',
+          disabled: saving, accentColor: c.brand,
+          onChange: (event) => setParam('spark', event.target.checked ? 'on' : 'off'),
+        }), '加速开关（spark）')
+      const dwdStepBlock = h('div', { style: { display: 'grid', gap: 8 } },
+        field('DWD 步数方案', h('div', { style: { display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' } },
+          dwdChoice('2', '2 步（2step）'),
+          dwdChoice('4', '4 步（4step）'))),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          dwdStepSwitchable
+            ? '切换步数会自动把 DWD Adapter 路径替换成对应的 2step / 4step 文件。'
+            : '请先在“模型文件”里选择文件名包含 2step 或 4step 的 DWD Adapter。'),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          '固定配方：采样方式 piflow；步数 ' + (dwdSteps ? dwdSteps + ' 步（' + dwdSteps + 'step 适配器）' : '由适配器决定')
+          + '；CFG 1.0；shift 12/3。'))
+      const pikaScheduleBlock = h('div', { style: { display: 'grid', gap: 8 } },
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          '固定调度：Tela 默认 Pika 6步；采样方式 lcm；步数 6；CFG 1.0；shift 12/3。'),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          '不需要填写步数、Sigma 或调度方案。更换底模或额外 LoRA 时仍使用同一套 Pika 调度。'))
+      const pikaLatentScheduleBlock = h('div', { style: { display: 'grid', gap: 8 } },
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          '固定调度：Tela 默认 Pika 6步；二采总步数 6；采样方式 lcm；CFG 1.0；shift 12/3。'),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          '不需要填写步数或 Sigma；潜空间放大器继续使用。'))
+      const paramSection = showParams ? h('div', { className: 'tw-cfg-section' },
+        h('div', { className: 'tw-cfg-section-head' },
+          h('div', { className: 'tw-cfg-section-title' }, '调度'),
+          h('div', { className: 'tw-cfg-section-hint' }, stepHint)),
+        scheduleModeSection,
+        ordinaryH3
+          ? (standardModeReady ? scheduleFieldGrid : null)
+          : (draft.kind === 'dwd'
+            ? dwdStepBlock
+            : (draft.kind === 'pika'
+              ? pikaScheduleBlock
+              : (draft.kind === 'latent'
+                ? (latentPika ? pikaLatentScheduleBlock : (latentH3 ? scheduleFieldGrid : null))
+                : scheduleFieldGrid))),
+        sparkField
+      ) : null
+      const sigmaInput = h('input', {
+        className: 'tw-cfg-input', value: draft.params.knots || '',
+        disabled: saving,
+        onChange: (event) => setParam('knots', event.target.value),
+      })
+      let sigmaSection = null
+      if (showParams && pikaH3) {
+        sigmaSection = h('div', { className: 'tw-cfg-section' },
+          h('div', { className: 'tw-cfg-section-head' },
+            h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值'),
+            h('div', { className: 'tw-cfg-section-hint' }, 'Pika 默认 6步')),
+          h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+            '默认 Sigma：' + PIKA_DEFAULT_SIGMA + '。Pika H3 直接使用这套曲线，不需要填写。'))
+      } else if (showParams && ordinaryH3) {
+        if (scheduleMode === 'steps') {
+          sigmaSection = h('div', { className: 'tw-cfg-section' },
+            h('div', { className: 'tw-cfg-section-head' },
+              h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值'),
+              h('div', { className: 'tw-cfg-section-hint' }, '按步数生成')),
+            h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+              '当前调度方案按步数和 shift 生成 Sigma，不使用手填 Sigma。'
+              + '要使用 LoRA 自带的固定 Sigma，请把调度方案改成「手动 Sigma」。'))
+        } else if (scheduleMode === 'sigma') {
+          sigmaSection = h('div', { className: 'tw-cfg-section' },
+            h('div', { className: 'tw-cfg-section-head' },
+              h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值'),
+              h('div', { className: 'tw-cfg-section-hint' }, '手动模式必填')),
+            field('Sigma 值（手动模式必填）', sigmaInput),
+            h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+              '用逗号分隔，数字从高到低、最后必须是 0。填写后步数由列表长度决定。'))
+        } else {
+          sigmaSection = h('div', { className: 'tw-cfg-section' },
+            h('div', { className: 'tw-cfg-section-head' },
+              h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值')),
+            h('div', { className: 'tw-cfg-note' }, '请先选择调度方案。'))
+        }
+      } else if (showParams && draft.kind === 'dwd') {
+        sigmaSection = h('div', { className: 'tw-cfg-section' },
+          h('div', { className: 'tw-cfg-section-head' },
+            h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值'),
+            h('div', { className: 'tw-cfg-section-hint' }, '自动生成')),
+          h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+            'Sigma 由 piflow 按 pi-H3 1.5 方案自动生成，不需要填写，也没有手动 Sigma 覆盖。'))
+      } else if (showParams && latentPika) {
+        sigmaSection = h('div', { className: 'tw-cfg-section' },
+          h('div', { className: 'tw-cfg-section-head' },
+            h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值'),
+            h('div', { className: 'tw-cfg-section-hint' }, 'Pika 默认 6步')),
+          h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+            '默认 Sigma：' + PIKA_DEFAULT_SIGMA + '。Pika 二采直接使用这套曲线，不需要填写。'))
+      } else if (showParams && latentH3) {
+        sigmaSection = h('div', { className: 'tw-cfg-section' },
+          h('div', { className: 'tw-cfg-section-head' },
+            h('div', { className: 'tw-cfg-section-title' }, 'Sigma 值'),
+            h('div', { className: 'tw-cfg-section-hint' }, '可留空')),
+          field('Sigma 值（不填由 Tela 自动生成）', sigmaInput),
+          h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+            '用逗号分隔，数字从高到低、最后必须是 0。留空时由 Tela 自动生成；'
+            + '填写时数量必须等于上方总步数加一，否则不能保存。'))
+      }
+
+      const migrationRow = pendingMigration
+        ? h('div', { className: 'tw-cfg-warning' },
+            h('label', { style: { display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox', checked: Boolean(confirmMigration),
+                disabled: saving, accentColor: c.brand,
+                onChange: (event) => { setConfirmMigration(event.target.checked); setDirty(true); setNotice('') },
+              }),
+              h('span', null, '旧配置已迁移，我已核对这个版本的文件和参数，确认使用。')))
+        : null
+
+      const confirmRows = confirmable.length
+        ? h('div', { className: 'tw-cfg-warning' },
+            h('div', { style: { fontWeight: 600, marginBottom: 6 } }, '请确认这些无法从文件名判断角色的文件：'),
+            confirmable.map((item) => h('label', {
+              key: 'confirm-' + item.role,
+              style: { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 11.5, color: c.text2, lineHeight: 1.6, cursor: 'pointer', marginTop: 4 },
+            },
+            h('input', {
+              type: 'checkbox', checked: Boolean(confirmRoles[item.role]),
+              disabled: saving, accentColor: c.brand,
+              onChange: (event) => {
+                setConfirmRoles((prev) => Object.assign({}, prev, { [item.role]: event.target.checked }))
+                setDirty(true)
+              },
+            }),
+            h('span', null, (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + (item.message || '无法确认角色') + ' — ' + (item.path || '')))))
+        : null
+
+      const issueRows = errors.length || warnings.length
+        ? h('div', { className: 'tw-cfg-section' },
+            h('div', { className: 'tw-cfg-section-title' }, '检查信息'),
+            errors.map((item, index) => h('div', { key: 'err-' + index, className: 'tw-cfg-error' },
+              '✕ ' + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + item.message)),
+            warnings.map((item, index) => h('div', { key: 'warn-' + index, className: 'tw-cfg-note' },
+              '! ' + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + item.message)))
+        : null
+
+      const pageLevel = h('div', { className: 'tw-cfg-level' },
+        h('div', { className: 'tw-cfg-level-label' }, '1 · 选择功能'),
+        h('div', { className: 'tw-cfg-pages' },
+          MODEL_PAGES.map((page) => h('button', {
+            key: page.id, type: 'button',
+            className: 'tw-cfg-page' + (page.id === pageId ? ' is-active' : ''),
+            disabled: saving,
+            onClick: () => switchPage(page.id),
+          }, page.label))))
+
+      const versionLevel = h('div', { className: 'tw-cfg-level' },
+        h('div', { className: 'tw-cfg-level-label' }, '2 · 选择模型版本'),
+        h('div', { className: 'tw-cfg-versions' },
+          versions.map((version) => h('button', {
+            key: version.id, type: 'button',
+            className: 'tw-cfg-version' + (draft.id === version.id ? ' is-selected' : ''),
+            disabled: saving,
+            title: version.name,
+            onClick: () => selectExisting(version.id),
+          },
+          h('span', { className: 'tw-cfg-version-name' }, version.name),
+          version.kind === 'latent' ? h('span', { className: 'tw-cfg-pill latent' }, '二采') : null,
+          version.id === data.activeVersionId ? h('span', { className: 'tw-cfg-pill ok' }, '当前') : null,
+          version.migrationPending ? h('span', { className: 'tw-cfg-pill warn' }, '待确认') : null)),
+          isNewDraft
+            ? h('div', { className: 'tw-cfg-version is-add is-selected' },
+                h('span', { className: 'tw-cfg-version-name' }, draft.name || '新模型版本'),
+                h('span', { className: 'tw-cfg-pill warn' }, '未保存'))
+            : h('button', {
+                type: 'button', className: 'tw-cfg-version is-add', disabled: saving,
+                onClick: selectNewVersion,
+              }, '＋ 新增模型版本')))
+
+      const actions = []
+      if (!fromHome) {
+        if (isNewDraft) {
+          actions.push(button('取消新增', cancelNewVersion, {
+            disabled: saving, title: '放弃这个尚未保存的新版本',
+          }))
+        } else {
+          if (draft.id !== data.activeVersionId) {
+            actions.push(button('设为当前', makeActive, {
+              disabled: saving || workRunning || dirty || !validation || !validation.ok,
+              title: workRunning ? '任务运行中，完成后再切换当前版本'
+                : (dirty ? '请先保存当前修改' : (validation && validation.ok ? '把当前版本设为功能正在使用的版本' : '检查通过后才能设为当前版本')),
+            }))
+          }
+          if (versions.length > 1 && draft.id !== data.activeVersionId) {
+            actions.push(button('删除版本', deleteCurrentVersion, {
+              disabled: saving || workRunning || dirty,
+              title: dirty ? '请先保存当前修改' : (workRunning ? '任务运行中，完成后再删除版本' : '删除这个模型版本（不会删除磁盘文件）'),
+              style: {
+                color: c.error,
+                border: '1px solid color-mix(in srgb, ' + c.error + ' 55%, transparent)',
+                background: 'transparent',
+              },
+            }))
+          }
+        }
+      }
+
+      const latentPlanValue = String(draft.latentPlan || '')
+      const latentRecipeChoice = (value, label) => h('label', {
+        key: 'latent-recipe-' + value,
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: c.text, fontSize: 12.5 },
+      },
+      h('input', {
+        type: 'radio', name: 'tw-latent-recipe', value,
+        checked: latentRecipeValue === value, disabled: saving,
+        accentColor: c.brand,
+        onChange: () => setLatentRecipe(value),
+      }), h('span', null, label))
+      const latentRecipeHint = latentRecipeValue === 'pika'
+        ? 'Pika 二采需要 Pika LoRA，固定使用 Tela 默认 Pika 6步；不用填写步数或采样参数。'
+        : (latentRecipeValue === 'h3'
+          ? '其他 H3 二采按下方总步数方案和采样参数运行。'
+          : '必选：Pika LoRA 配方选 Pika 二采；其他配方选其他 H3 二采。')
+      const latentRecipeSection = draft.kind === 'latent' ? h('div', { className: 'tw-cfg-section' },
+        h('div', { className: 'tw-cfg-section-head' },
+          h('div', { className: 'tw-cfg-section-title' }, '二采配方'),
+          h('div', { className: 'tw-cfg-section-hint' }, '必填；决定二采调度方式')),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' } },
+          latentRecipeChoice('pika', 'Pika 二采（固定 6步）'),
+          latentRecipeChoice('h3', '其他 H3 二采（按步数 / Sigma）')),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7, marginTop: 8 } }, latentRecipeHint))
+        : null
+      const planChoice = (value, label) => h('label', {
+        key: 'latent-plan-' + value,
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: c.text, fontSize: 12.5 },
+      },
+      h('input', {
+        type: 'radio', name: 'tw-latent-plan', value,
+        checked: latentPlanValue === value, disabled: saving,
+        accentColor: c.brand,
+        onChange: () => setLatentPlan(value),
+      }), h('span', null, label))
+      const latentPlanHint = latentPlanValue === '6'
+        ? '总步数 6；下方调度留空时，Tela 会按步数和 shift 生成调度。'
+        : (latentPlanValue === '8'
+          ? '总步数设为 8。Tela 不会自动按 8步 LoRA 切换采样方案；如该 LoRA 需要专用采样器或 Sigma 值，请在下方按它的说明填写。'
+          : (latentPlanValue === 'custom'
+            ? '输入总步数（≥2）；下方调度可留空，Sigma 留空时 Tela 按总步数自动生成。'
+            : '必选：请选择 6步二采、8步二采，或自定义总步数。'))
+      const latentPlanSection = draft.kind === 'latent' && latentRecipeValue === 'h3' ? h('div', { className: 'tw-cfg-section' },
+        h('div', { className: 'tw-cfg-section-head' },
+          h('div', { className: 'tw-cfg-section-title' }, '二采总步数方案'),
+          h('div', { className: 'tw-cfg-section-hint' }, '必填；生成页的一采/二采拆分以此总步数为准')),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' } },
+          planChoice('6', '6步二采'),
+          planChoice('8', '8步二采'),
+          h('label', {
+            key: 'latent-plan-custom',
+            style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: c.text, fontSize: 12.5 },
+          },
+          h('input', {
+            type: 'radio', name: 'tw-latent-plan', value: 'custom',
+            checked: latentPlanValue === 'custom', disabled: saving,
+            accentColor: c.brand,
+            onChange: () => setLatentPlan('custom'),
+          }),
+          h('span', null, '自定义'),
+          h('input', {
+            className: 'tw-cfg-input', value: draft.latentCustomSteps || '',
+            inputMode: 'numeric', placeholder: '总步数',
+            disabled: saving || latentPlanValue !== 'custom',
+            style: { width: 92, display: 'inline-block' },
+            'aria-label': '自定义二采总步数',
+            onChange: (event) => setLatentCustomSteps(event.target.value),
+          }))),
+        h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7, marginTop: 8 } }, latentPlanHint))
+        : null
+
+      const body = [
+        ...(fromHome ? [] : [pageLevel, versionLevel]),
+        h('div', { className: 'tw-cfg-level' },
+          h('div', { className: 'tw-cfg-level-label' }, '3 · 配置文件与参数'),
+          h('div', { className: 'tw-cfg-toolbar' },
+            h('div', { className: 'tw-cfg-toolbar-title' },
+              h('span', null, pageLabel),
+              h('span', { style: { opacity: 0.45 } }, '·'),
+              h('strong', { title: draft.name || '' }, draft.name || (isNewDraft ? '新模型版本' : '未命名版本')),
+              draft.id && draft.id === data.activeVersionId ? h('span', { className: 'tw-cfg-pill ok' }, '当前使用') : null,
+              pendingMigration ? h('span', { className: 'tw-cfg-pill warn' }, '待确认') : null),
+            h('div', { className: 'tw-cfg-actions' }, ...actions)),
+          pageId === 'repaint'
+            ? h('div', {
+                className: 'tw-cfg-note',
+                style: {
+                  padding: '10px 12px', marginTop: 10, borderRadius: 8,
+                  border: '1px solid ' + c.border, background: c.layer2, lineHeight: 1.75,
+                },
+              },
+              h('div', { style: { color: c.text, fontWeight: 600 } }, '重绘模型说明'),
+              h('div', null, '大模型：用 Ref2VA 主模型，不要选 H3-Image'),
+              h('div', null, '图片 VAE：H3 图片 VAE，不要选视频或音频 VAE'),
+              h('div', null, 'LoRA：官方建议用 Pika 的 Ref2VA 加速 LoRA，强度 1、应用选 fold'),
+              h('div', null, '这些文件可直接复用「参考图」页和「文生图」页里的同款文件；采样参数保持当前官方默认'))
+            : null,
+          workRunning
+            ? h('div', { className: 'tw-cfg-warning' }, '当前有任务运行：可以编辑或保存未激活的版本；当前使用中的版本要等任务结束后才能修改；新版本也不会自动设为当前。')
+            : null,
+          latentRecipeSection,
+          latentPlanSection,
+          h('div', { className: 'tw-cfg-section' },
+            h('div', { className: 'tw-cfg-section-head' },
+              h('div', { className: 'tw-cfg-section-title' }, '基本信息')),
+            h('div', {
+              style: {
+                display: 'grid',
+                gridTemplateColumns: kinds.length > 1 ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)',
+                gap: 10,
+              },
+            },
+            field('版本名称', h('input', {
+        className: 'tw-cfg-input', value: draft.name || '', placeholder: '例如：Pika H3、Pi-H3 1.5（DWD）',
+              disabled: saving, autoFocus: isNewDraft,
+              onChange: (event) => touch(Object.assign({}, draft, { name: event.target.value })),
+            })),
+            kinds.length > 1 ? field('模型类型', h('select', {
+              className: 'tw-cfg-select', value: draft.kind, disabled: saving,
+              onChange: (event) => changeKind(event.target.value),
+            }, kinds.map((kind) => h('option', { key: kind.id, value: kind.id }, kind.label)))) : null),
+            kinds.length > 1
+              ? h('div', { className: 'tw-cfg-note' }, draft.kind === 'dwd'
+              ? 'Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。'
+                : (draft.kind === 'latent'
+              ? '二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。'
+              : 'Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。'))
+              : null),
+          draft.kind === 'latent' ? h('div', {
+            className: 'tw-cfg-note',
+            style: {
+              padding: '10px 12px', marginTop: 10, borderRadius: 8,
+              border: '1px solid ' + c.border, background: c.layer2, lineHeight: 1.75,
+            },
+          },
+            h('div', { style: { color: c.text, fontWeight: 600 } }, '二采使用建议'),
+            h('div', null,
+              h('span', { style: { color: c.ok, fontWeight: 600, marginRight: 6 } }, '可用'),
+              '标准 H3 的首尾帧（文生、首帧、尾帧）和参考图（Ref2VA，含参考图/视频/音频），可搭配 Pika 或其它兼容 LoRA；按模型总步数自由拆分（一采 + 二采 = 总步数）；普通音频生成。'),
+            h('div', null,
+              h('span', { style: { color: c.error, fontWeight: 600, marginRight: 6 } }, '不可用'),
+              'Pi-H3 1.5（DWD）、换人、换场景、重绘/局部重绘、分窗长视频、文生图/改图、成品超分。'),
+            h('div', { style: { color: c.text2 } },
+              '总步数由上方「二采步数方案」决定；6步二采默认使用 Tela 的 Pika 6步 Sigma，8步二采需要和 8步 LoRA 的采样方案匹配（Tela 不会自动识别）。'),
+            h('div', { style: { color: c.text2 } },
+              '生成时选择一采/二采步数，二者相加必须等于总步数；每步 sigma 由 Tela 自动生成。潜空间放大器请选择 latent_upscale_models 目录下的 .safetensors；其它基础文件可选择本页 Pika 版本所使用的相同文件。'),
+            h('div', { style: { color: c.text2 } },
+              '二采是可选的模型类型；不需要时可以不创建、删除或改成其他类型。'))
+            : null,
+          h('div', { className: 'tw-cfg-section' },
+            h('div', { className: 'tw-cfg-section-head' },
+          h('div', { className: 'tw-cfg-section-title' }, '模型文件'),
+          h('div', { className: 'tw-cfg-section-hint' }, '直接填写完整路径，或点右侧按钮选择文件'
+            + (pageId === 'fl' || pageId === 'ref'
+              ? '；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA' : ''))),
+            roles.map((item) => roleField(item))),
+          loraSection,
+          paramSection,
+          sigmaSection,
+          migrationRow,
+          confirmRows,
+          issueRows,
+        ),
+      ]
+
+      const footer = h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', width: '100%' } },
+        h('span', {
+          className: error ? 'tw-cfg-error' : 'tw-cfg-note',
+          style: { flex: '1 1 240px' },
+        },
+        error || notice || (isNewDraft
+          ? '保存并通过检查后，新版本会自动设为当前版本。'
+          : '保存只更新当前版本；要切换功能正在使用的版本，请点「设为当前」或页签旁的版本按钮。')),
+        button(fromHome ? '返回模型配置' : '关闭', requestClose, { disabled: saving }),
+        button(saving ? '保存中…' : '保存并检查', save, { primary: true, disabled: saving }))
+
+      return shell(body, footer)
     }
 
     function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
@@ -1679,8 +7230,79 @@ const readSceneDraft = () => {
           return saved === 'jobs' ? 'fl' : saved
         } catch { return 'fl' }
       })
+  const panelRootRef = React.useRef(null)
+  // Keyboard paste is handled on the window, so remember whether the pointer
+  // or keyboard focus is currently inside this panel. Without this gate, a
+  // screenshot pasted into the chat composer can be consumed by the workbench.
+  const panelEngagedRef = React.useRef(false)
+  React.useEffect(() => {
+    const mark = (event) => {
+      const root = panelRootRef.current
+      const target = event.target
+      panelEngagedRef.current = Boolean(
+        root && target && target.nodeType && root.contains(target))
+    }
+    document.addEventListener('pointerdown', mark, true)
+    document.addEventListener('focusin', mark, true)
+    return () => {
+      document.removeEventListener('pointerdown', mark, true)
+      document.removeEventListener('focusin', mark, true)
+    }
+  }, [])
+  const workbenchOwnsPaste = (event) => {
+    const root = panelRootRef.current
+    if (!root) return false
+    if (panelEngagedRef.current) return true
+    const target = event.target
+    const active = document.activeElement
+    return Boolean(
+      (target && target.nodeType && root.contains(target))
+      || (active && root.contains(active)))
+  }
+  const navScrollRef = React.useRef(null)
+      const skipNavScrollRef = React.useRef(null)
+      const syncPanelVars = () => {
+        const element = panelRootRef.current
+        if (!element) return
+        const rect = element.getBoundingClientRect()
+        element.style.setProperty('--tw-panel-top', rect.top + 'px')
+        element.style.setProperty('--tw-panel-left', rect.left + 'px')
+        element.style.setProperty('--tw-panel-width', rect.width + 'px')
+        element.style.setProperty('--tw-panel-height', rect.height + 'px')
+      }
+      React.useEffect(() => {
+        syncPanelVars()
+        const onResize = () => syncPanelVars()
+        window.addEventListener('resize', onResize)
+        let observer = null
+        if (typeof ResizeObserver === 'function' && panelRootRef.current) {
+          observer = new ResizeObserver(onResize)
+          observer.observe(panelRootRef.current)
+        }
+        return () => {
+          window.removeEventListener('resize', onResize)
+          if (observer) observer.disconnect()
+        }
+      }, [])
+      React.useEffect(() => { syncPanelVars() })
       React.useEffect(() => {
         try { window.localStorage.setItem(TAB_KEY, tab) } catch { /* storage blocked */ }
+      }, [tab])
+      React.useEffect(() => {
+        const skip = skipNavScrollRef.current === tab
+        skipNavScrollRef.current = null
+        if (skip) return
+        const container = navScrollRef.current
+        if (!container) return
+        const active = container.querySelector('.tw-nav-tab.is-active')
+        if (!active) return
+        const view = container.getBoundingClientRect()
+        const item = active.getBoundingClientRect()
+        if (item.left < view.left) {
+          container.scrollLeft = Math.max(0, container.scrollLeft - (view.left - item.left + 8))
+        } else if (item.right > view.right) {
+          container.scrollLeft += item.right - view.right + 8
+        }
       }, [tab])
       const [playing, setPlaying] = React.useState(null)
       const [zoom, setZoom] = React.useState(null)
@@ -1688,11 +7310,9 @@ const readSceneDraft = () => {
       const [toast, setToast] = React.useState(null)
       // Super-resolution tab: sources to process, chosen model, factor.
       const [upscaleSel, setUpscaleSel] = React.useState({})
-      const [upscaleModel, setUpscaleModel] = React.useState('')
-      const [upscaleScale, setUpscaleScale] = React.useState(2)
-      const [upscalers, setUpscalers] = React.useState(null)
-      const [upscaleInfo, setUpscaleInfo] = React.useState(null)
       const [upscaleExtra, setUpscaleExtra] = React.useState([])
+      const [upscaleSourceKind, setUpscaleSourceKind] = React.useState('video')
+      const [upscaleLibraryImages, setUpscaleLibraryImages] = React.useState(null)
       // Viggle Remake: one guide clip, up to four painted reference frames.
       // Restored from localStorage so switching panels does not wipe the draft.
       const [remakeGuide, setRemakeGuide] = React.useState(() => readRemakeDraft().guide || '')
@@ -1701,8 +7321,10 @@ const readSceneDraft = () => {
       const [remakeGuideSeconds, setRemakeGuideSeconds] = React.useState(() => readRemakeDraft().seconds || 0)
       const [remakeGuideW, setRemakeGuideW] = React.useState(() => readRemakeDraft().width || 0)
       const [remakeGuideH, setRemakeGuideH] = React.useState(() => readRemakeDraft().height || 0)
-      const [remakeRefs, setRemakeRefs] = React.useState(() => readRemakeDraft().refs || [])
+      const [remakeRefs, setRemakeRefs] = React.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4))
       const [remakePrompt, setRemakePrompt] = React.useState(() => readRemakeDraft().prompt || '')
+      const [remakePinsOpen, setRemakePinsOpen] = React.useState(false)
+      const [remakeActiveRef, setRemakeActiveRef] = React.useState(null)
       // Output = aspect × megapixels; the concrete WxH is computed from both.
       const [remakeAspect, setRemakeAspect] = React.useState(() => readRemakeDraft().aspect || 'auto')
       const [remakeMP, setRemakeMP] = React.useState(() => readRemakeDraft().mp || '0.38')
@@ -1719,6 +7341,10 @@ const readSceneDraft = () => {
       const presetTextEncoderBase = React.useRef('')
       // Unsaved edits per tab, so switching 首尾帧/参考图/换人/换场景 keeps them.
       const presetDrafts = React.useRef({})
+      const [modelEditor, setModelEditor] = React.useState(null)
+      const [modelConfigHome, setModelConfigHome] = React.useState(false)
+      const [versionManager, setVersionManager] = React.useState(null)
+      const [preflight, setPreflight] = React.useState(null)
       const [settingsForm, setSettingsForm] = React.useState(null)
       const [comfyDirHint, setComfyDirHint] = React.useState(null)
       const [installingTela, setInstallingTela] = React.useState(false)
@@ -1748,11 +7374,82 @@ const readSceneDraft = () => {
       const [sceneSeconds, setSceneSeconds] = React.useState(() => readSceneDraft().seconds || 0)
       const [scenePxW, setScenePxW] = React.useState(() => readSceneDraft().width || 0)
       const [scenePxH, setScenePxH] = React.useState(() => readSceneDraft().height || 0)
-      const [sceneRefs, setSceneRefs] = React.useState(() => readSceneDraft().refs || [])
+      const [sceneRefs, setSceneRefs] = React.useState(() => normalizeRefSlots(readSceneDraft().refs, 2))
       const [scenePrompt, setScenePrompt] = React.useState(() => readSceneDraft().prompt || '')
+      const [sceneActiveRef, setSceneActiveRef] = React.useState(null)
       const [sceneAspect, setSceneAspect] = React.useState(() => readSceneDraft().aspect || 'auto')
       const [sceneMP, setSceneMP] = React.useState(() => readSceneDraft().mp || '0.38')
       const [sceneUpload, setSceneUpload] = React.useState(null)
+      // H3-Image text-to-image draft. The image-edit mode will reuse this
+      // function page and model version, so it gets its own compact draft.
+      const [imageName, setImageName] = React.useState(() => readImageModeDraft().text.name)
+      const [imageEditName, setImageEditName] = React.useState(() => readImageModeDraft().edit.name)
+      const [imageRedrawName, setImageRedrawName] = React.useState(() => readImageModeDraft().redraw.name)
+      const [imagePrompt, setImagePrompt] = React.useState(() => readImagePromptDraft(tab).text)
+      const [imageEditPrompt, setImageEditPrompt] = React.useState(() => readImagePromptDraft(tab).edit)
+      const [imageRedrawPrompt, setImageRedrawPrompt] = React.useState(() => readImagePromptDraft(tab).redraw)
+      const [imageAspect, setImageAspect] = React.useState(() => readImageModeDraft().text.aspect)
+      const [imageMP, setImageMP] = React.useState(() => readImageModeDraft().text.mp)
+      const [imageSeed, setImageSeed] = React.useState(() => readImageModeDraft().text.seed)
+      const [imageCount, setImageCount] = React.useState(() => readImageModeDraft().text.count)
+      const [imageEditMP, setImageEditMP] = React.useState(() => readImageModeDraft().edit.mp)
+      const [imageEditSeed, setImageEditSeed] = React.useState(() => readImageModeDraft().edit.seed)
+      const [imageEditCount, setImageEditCount] = React.useState(() => readImageModeDraft().edit.count)
+      const [imageEditSources, setImageEditSources] = React.useState(() => {
+        const draft = readImageDraft()
+        const saved = Array.isArray(draft.editSlots)
+          ? draft.editSlots
+          : (Array.isArray(draft.editSources) ? draft.editSources : (draft.editSource ? [draft.editSource] : []))
+        const slots = saved.filter((item) => typeof item === 'string').slice(0, IMAGE_EDIT_MAX_REFS)
+        while (slots.length < 2) slots.push('')
+        return slots
+      })
+      const [imageEditAspect, setImageEditAspect] = React.useState(() => readImageModeDraft().edit.aspect)
+      const [imageEditDims, setImageEditDims] = React.useState({})
+      const [imageEditActive, setImageEditActive] = React.useState(null)
+      const [imageRedrawFocus, setImageRedrawFocus] = React.useState('')
+      const [imageRedrawSource, setImageRedrawSource] = React.useState(() => readImageDraft().redrawSource || '')
+      const [imageRedrawDenoise, setImageRedrawDenoise] = React.useState(() => {
+        const saved = readImageDraft().denoise
+        const value = Number(saved)
+        return saved === undefined || saved === null || saved === ''
+          || !Number.isFinite(value) || value <= 0 || value > 1 ? '0.65' : String(value)
+      })
+      const [imageRedrawDims, setImageRedrawDims] = React.useState(null)
+      const [imageRedrawSeed, setImageRedrawSeed] = React.useState(() => readImageModeDraft().redraw.seed)
+      const [imageRedrawCount, setImageRedrawCount] = React.useState(() => readImageModeDraft().redraw.count)
+      const [imageRedrawMask, setImageRedrawMask] = React.useState(() => readImageDraft().redrawMask || '')
+      const [imageRedrawMaskDims, setImageRedrawMaskDims] = React.useState(null)
+      const [imageRedrawFacefix, setImageRedrawFacefix] = React.useState(() => Boolean(readImageDraft().redrawFacefix))
+      const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = React.useState(
+        () => maskPxValue(readImageDraft().redrawMaskGrow),
+      )
+      const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = React.useState(
+        () => maskPxValue(readImageDraft().redrawMaskFeather),
+      )
+      const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = React.useState(
+        () => Boolean(readImageDraft().redrawMaskInvert),
+      )
+      const [imageRedrawRefs, setImageRedrawRefs] = React.useState(() => {
+        const saved = readImageDraft().redrawRefs
+        const slots = (Array.isArray(saved) ? saved : [])
+          .filter((item) => typeof item === 'string').slice(0, IMAGE_EDIT_MAX_REFS)
+        while (slots.length < 2) slots.push('')
+        return slots
+      })
+      const [redrawMaskOpen, setRedrawMaskOpen] = React.useState(false)
+      const [imageProgress, setImageProgress] = React.useState(null)
+      const [imagePromptBusy, setImagePromptBusy] = React.useState(false)
+      const [imagePromptUndo, setImagePromptUndo] = React.useState('')
+      const [imageEditPromptBusy, setImageEditPromptBusy] = React.useState(false)
+      const [imageEditPromptUndo, setImageEditPromptUndo] = React.useState('')
+      const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = React.useState(false)
+      const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = React.useState('')
+      const [imageTextPromptSettings, setImageTextPromptSettings] = React.useState(() => readImagePromptSettings().text)
+      const [imageEditPromptSettings, setImageEditPromptSettings] = React.useState(() => readImagePromptSettings().edit)
+      const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = React.useState(() => readImagePromptSettings().redraw)
+      const [imageTemplateManager, setImageTemplateManager] = React.useState(null)
+      const [imageResults, setImageResults] = React.useState(() => readImageResults())
       const [longForm, setLongForm] = React.useState(() => {
         const fallback = freshLongForm()
         try {
@@ -1794,6 +7491,42 @@ const readSceneDraft = () => {
           }))
         } catch { /* storage blocked */ }
       }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP])
+      React.useEffect(() => {
+        try {
+          window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
+            name: imageName, prompt: imagePrompt, aspect: imageAspect, mp: imageMP, seed: imageSeed, count: imageCount,
+            editPrompt: imageEditPrompt, redrawPrompt: imageRedrawPrompt,
+            editName: imageEditName, editMP: imageEditMP, editSeed: imageEditSeed, editCount: imageEditCount,
+            redrawName: imageRedrawName, redrawSeed: imageRedrawSeed, redrawCount: imageRedrawCount,
+            editSlots: imageEditSources, editAspect: imageEditAspect,
+            redrawSource: imageRedrawSource, denoise: imageRedrawDenoise,
+            redrawMask: imageRedrawMask, redrawFacefix: imageRedrawFacefix, redrawRefs: imageRedrawRefs,
+            redrawMaskGrow: imageRedrawMaskGrow, redrawMaskFeather: imageRedrawMaskFeather,
+            redrawMaskInvert: imageRedrawMaskInvert,
+          }))
+        } catch { /* storage blocked */ }
+      }, [
+        imageName, imagePrompt, imageEditPrompt, imageRedrawPrompt, imageAspect, imageMP, imageSeed, imageCount,
+        imageEditName, imageEditMP, imageEditSeed, imageEditCount,
+        imageRedrawName, imageRedrawSeed, imageRedrawCount,
+        imageEditSources, imageEditAspect, imageRedrawSource, imageRedrawDenoise,
+        imageRedrawMask, imageRedrawFacefix, imageRedrawRefs,
+        imageRedrawMaskGrow, imageRedrawMaskFeather, imageRedrawMaskInvert,
+      ])
+      React.useEffect(() => {
+        try {
+          window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []))
+        } catch { /* storage blocked */ }
+      }, [imageResults])
+      React.useEffect(() => {
+        try {
+          window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
+            text: imageTextPromptSettings,
+            edit: imageEditPromptSettings,
+            redraw: imageRedrawPromptSettings,
+          }))
+        } catch { /* storage blocked */ }
+      }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings])
       // Result of the last ffmpeg tool, shown in place so it is not just a toast.
       const [remakeToolResult, setRemakeToolResult] = React.useState(null)
       // Live upload progress for the (possibly large) guide video.
@@ -1829,6 +7562,37 @@ const readSceneDraft = () => {
       const [clips, setClips] = React.useState(null)
       const [selected, setSelected] = React.useState({})
       const [pendingDelete, setPendingDelete] = React.useState(null)
+      const [imageClips, setImageClips] = React.useState(null)
+      const [imagePage, setImagePage] = React.useState(1)
+      const [imagePageInfo, setImagePageInfo] = React.useState({ page: 1, pages: 1, total: 0 })
+      const [pendingImageDelete, setPendingImageDelete] = React.useState(null)
+      const [imageSelected, setImageSelected] = React.useState({})
+      async function loadImageLibrary(targetPage) {
+        const info = await call('GET', '/images?page=' + targetPage + '&size=48')
+        setImageClips(info.images || [])
+        setImagePageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 })
+        if (info.page !== targetPage) setImagePage(info.page || 1)
+      }
+      const toggleImageSelected = (target) => setImageSelected((prev) => {
+        const next = Object.assign({}, prev)
+        if (next[target]) delete next[target]
+        else next[target] = true
+        return next
+      })
+      async function loadAllImagesForUpscale() {
+        const rows = []
+        let page = 1
+        let pages = 1
+        // /images caps one page at 200 rows; walk until the last page so the
+        // upscale source list is not silently limited to the first page.
+        while (page <= pages && page <= 200) {
+          const info = await call('GET', '/images?page=' + page + '&size=200')
+          rows.push(...(info.images || []))
+          pages = info.pages || 1
+          page += 1
+        }
+        return rows
+      }
       const [clearOpen, setClearOpen] = React.useState(false)
       const [helpModal, setHelpModal] = React.useState('')
       const [mergeList, setMergeList] = React.useState(null)
@@ -1855,6 +7619,106 @@ const readSceneDraft = () => {
         return () => clearTimeout(timer)
       }, [toast])
       const [state, setState] = React.useState(null)
+      const [promptPrefs, setPromptPrefs] = React.useState(loadPromptPrefs)
+      const [promptManager, setPromptManager] = React.useState(null)
+      const promptProfilesView = React.useMemo(() => {
+        const source = state && state.promptProfiles
+        const base = fallbackPromptProfiles()
+        if (!source || typeof source !== 'object') return base
+        const out = {}
+        for (const group of PROMPT_GROUP_IDS) {
+          const list = Array.isArray(source[group]) ? source[group] : []
+          out[group] = list.length ? list : base[group]
+        }
+        return out
+      }, [state && state.promptProfiles])
+      React.useEffect(() => {
+        try { window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs)) } catch { /* storage blocked */ }
+      }, [promptPrefs])
+      React.useEffect(() => {
+        const source = state && state.promptProfiles
+        if (!source) return
+        setPromptPrefs((prev) => {
+          let changed = false
+          const next = Object.assign({}, prev)
+          for (const group of PROMPT_GROUP_IDS) {
+            const list = Array.isArray(source[group]) ? source[group] : []
+            const current = prev[group] || {}
+            if (list.length && !list.some((item) => item.id === current.profileId)) {
+              next[group] = Object.assign({}, current, { profileId: list[0].id })
+              changed = true
+            }
+          }
+          return changed ? next : prev
+        })
+      }, [state && state.promptProfiles])
+      function promptProfilesForGroup(group) {
+        return promptProfilesView[group] || fallbackPromptProfiles()[group] || []
+      }
+      function activePromptProfile(group) {
+        const list = promptProfilesForGroup(group)
+        const wanted = promptPrefs[group] && promptPrefs[group].profileId
+        return list.find((item) => item.id === wanted) || list[0] || {
+          id: PROMPT_DEFAULT_IDS[group], group, name: PROMPT_DEFAULT_NAME, rules: [], extra: '',
+        }
+      }
+      function changePromptProfile(group, profileId) {
+        const list = promptProfilesForGroup(group)
+        if (!list.some((item) => item.id === profileId)) return
+        setPromptPrefs((prev) => Object.assign({}, prev, {
+          [group]: Object.assign({}, prev[group] || {}, { profileId }),
+        }))
+      }
+      function openPromptManager(group) {
+        if (!state || !state.promptProfiles) {
+          flash('提示词风格还在读取，请稍后再试', c.warn)
+          return
+        }
+        setPromptManager({
+          group: PROMPT_GROUP_IDS.includes(group) ? group : promptGroupForTab(tab),
+          stamp: Date.now() + Math.random(),
+        })
+      }
+      async function savePromptProfileEdits(profileList) {
+        const out = await call('POST', '/prompt-profiles/save', { profiles: profileList })
+        if (out && out.promptProfiles) {
+          setState((prev) => (prev ? Object.assign({}, prev, { promptProfiles: out.promptProfiles }) : prev))
+        }
+        flash('提示词风格已保存', c.ok)
+      }
+      const updateImagePromptTemplates = (mode, templates) => {
+        const apply = (setter) => setter((prev) => {
+          const nextTemplates = sanitizeImageTemplates(templates)
+          return Object.assign({}, prev, {
+            templates: nextTemplates,
+            fixedBaseId: nextTemplates.some((item) => item.id === prev.fixedBaseId) ? prev.fixedBaseId : '',
+          })
+        })
+        if (mode === 'edit') apply(setImageEditPromptSettings)
+        else if (mode === 'redraw') apply(setImageRedrawPromptSettings)
+        else apply(setImageTextPromptSettings)
+      }
+      const setImagePromptFixedBase = (mode, fixedBaseId) => {
+        const apply = (setter) => setter((prev) => Object.assign({}, prev, { fixedBaseId }))
+        if (mode === 'edit') apply(setImageEditPromptSettings)
+        else if (mode === 'redraw') apply(setImageRedrawPromptSettings)
+        else apply(setImageTextPromptSettings)
+      }
+      function imagePromptSettingsForMode(mode) {
+        if (mode === 'edit') return imageEditPromptSettings
+        if (mode === 'redraw') return imageRedrawPromptSettings
+        return imageTextPromptSettings
+      }
+      const openImageTemplateManager = (mode, modeLabel, options) => {
+        setImageTemplateManager(Object.assign({
+          mode,
+          modeLabel,
+          startNew: false,
+          initialName: '',
+          initialText: '',
+          stamp: Date.now() + Math.random(),
+        }, options || {}))
+      }
       const [busy, setBusy] = React.useState(false)
       // Two pipelines, two independent drafts: keyframes never leak into
       // references. `form` always points at the active queue tab.
@@ -1916,7 +7780,61 @@ const readSceneDraft = () => {
         })
       }, [bucket])
       const [slot, setSlot] = React.useState(null)
+      React.useEffect(() => { setSlot(null) }, [tab])
       const [longSlot, setLongSlot] = React.useState(false)
+      const [videoAudioMeta, setVideoAudioMeta] = React.useState({})
+      const [audioPanelsOpen, setAudioPanelsOpen] = React.useState({})
+      const referenceVideoKey = ((form && form.shots) || [])
+        .flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key]))
+        .filter((file) => file && isVideoPath(file))
+        .join('|')
+      React.useEffect(() => {
+        const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split('|') : []))
+        const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file))
+        if (!missing.length) return undefined
+        let alive = true
+        Promise.all(missing.map(async (file) => {
+          try {
+            const response = await fetch(API + '/clip-meta?path=' + encodeURIComponent(file))
+            const info = response.ok ? await response.json() : null
+            return [file, info && typeof info.hasAudio === 'boolean' ? info.hasAudio : null]
+          } catch {
+            return [file, null]
+          }
+        })).then((pairs) => {
+          if (!alive) return
+          setVideoAudioMeta((prev) => {
+            const next = Object.assign({}, prev)
+            for (const [file, hasAudio] of pairs) next[file] = hasAudio
+            return next
+          })
+        })
+        return () => { alive = false }
+      }, [referenceVideoKey, videoAudioMeta])
+      // A forced-audio selection can become invalid after the user removes the
+      // only guide video, adds a second video, adds a standalone audio, or the
+      // probe discovers the guide is silent. Once that is known, fall back to
+      // auto instead of leaving a form that the Host must reject.
+      React.useEffect(() => {
+        if (!form || !Array.isArray(form.shots)) return
+        const needsFix = form.shots.some((shot) => {
+          if (shot.audio !== 'forced') return false
+          const map = buildTelaReferenceLabels(shot, videoAudioMeta)
+          return !map.forcedAllowed
+        })
+        if (!needsFix) return
+        setForm((prev) => {
+          let changed = false
+          const shots = prev.shots.map((shot) => {
+            if (shot.audio !== 'forced') return shot
+            const map = buildTelaReferenceLabels(shot, videoAudioMeta)
+            if (map.forcedAllowed) return shot
+            changed = true
+            return Object.assign({}, shot, { audio: 'auto' })
+          })
+          return changed ? Object.assign({}, prev, { shots }) : prev
+        })
+      }, [form.shots, videoAudioMeta, setForm])
       // Drop draft file references that no longer exist (old install folder,
       // cleaned input dir, ...) so stale previews don't pile up forever.
       React.useEffect(() => {
@@ -1959,7 +7877,9 @@ const readSceneDraft = () => {
             setRemakeBase('')
             setRemakeBaseFrame(0)
           }
-          setRemakeRefs((prev) => (prev || []).filter((row) => ok(row && row.path)))
+          setRemakeRefs((prev) => normalizeRefSlots((prev || []).map((row) => (
+            ok(row && row.path) ? row : { path: '', pin: '' }
+          )), 4))
           if (sceneGuide && !ok(sceneGuide)) {
             setSceneGuide('')
             setSceneFrames(0)
@@ -1968,7 +7888,9 @@ const readSceneDraft = () => {
             setScenePxW(0)
             setScenePxH(0)
           }
-          setSceneRefs((prev) => (prev || []).filter((row) => ok(row && row.path)))
+          setSceneRefs((prev) => normalizeRefSlots((prev || []).map((row) => (
+            ok(row && row.path) ? row : { path: '', pin: '' }
+          )), 2))
           setDrafts((prev) => {
             let changed = false
             const fixBucket = (bucketName) => {
@@ -2015,12 +7937,15 @@ const readSceneDraft = () => {
           })]),
         })
       })
-      const removeShot = (id) => setForm((prev) => (prev.shots.length <= 1
-        ? prev
-        : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) })))
+      const removeShot = (id) => {
+        if (slot && slot.shotId === id) setSlot(null)
+        setForm((prev) => (prev.shots.length <= 1
+          ? prev
+          : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) })))
+      }
 
       const framesFor = (shot) => (shot.manual
-        ? Math.max(5, Math.round(Number(shot.framesText) || framesForSeconds(shot.seconds)))
+        ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds))
         : framesForSeconds(shot.seconds))
       const sizeFor = (shot) => {
         if (shot.manual) {
@@ -2051,71 +7976,12 @@ const readSceneDraft = () => {
         } catch { /* quota */ }
       }, [drafts, tab])
 
-      // Ctrl+V on the remake tab drops a screenshot straight into the next free
-      // reference slot, matching how the keyframe slots behave.
-      React.useEffect(() => {
-        if (tab !== 'remake') return undefined
-        const onPaste = (event) => {
-          const items = event.clipboardData && event.clipboardData.items
-            ? Array.from(event.clipboardData.items)
-            : []
-          const image = items.find((entry) => entry.type && entry.type.indexOf('image/') === 0)
-          if (!image) return
-          const file = image.getAsFile()
-          if (!file) return
-          const name = file.name || ('paste-' + Date.now() + '.png')
-          fetch(API + '/upload?name=' + encodeURIComponent(name), {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'image/png' },
-            body: file,
-          })
-            .then((response) => response.json())
-            .then((payload) => {
-              if (!payload || !payload.path) return
-              setRemakeRefs((prev) => prev.concat([{ path: payload.path, pin: '' }]).slice(0, 4))
-              flash('已粘贴为参考帧')
-            })
-            .catch(() => undefined)
-        }
-        window.addEventListener('paste', onPaste)
-        return () => window.removeEventListener('paste', onPaste)
-      }, [tab])
-
-      // Same paste affordance on the scene tab: a screenshot lands in the next
-      // free target-frame slot (up to two).
-      React.useEffect(() => {
-        if (tab !== 'scene') return undefined
-        const onPaste = (event) => {
-          const items = event.clipboardData && event.clipboardData.items
-            ? Array.from(event.clipboardData.items)
-            : []
-          const image = items.find((entry) => entry.type && entry.type.indexOf('image/') === 0)
-          if (!image) return
-          const file = image.getAsFile()
-          if (!file) return
-          const name = file.name || ('paste-' + Date.now() + '.png')
-          fetch(API + '/upload?name=' + encodeURIComponent(name), {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'image/png' },
-            body: file,
-          })
-            .then((response) => response.json())
-            .then((payload) => {
-              if (!payload || !payload.path) return
-              setSceneRefs((prev) => prev.concat([{ path: payload.path, pin: '' }]).slice(0, 2))
-              flash('已粘贴为目标帧')
-            })
-            .catch(() => undefined)
-        }
-        window.addEventListener('paste', onPaste)
-        return () => window.removeEventListener('paste', onPaste)
-      }, [tab])
-
       // Ctrl+V on the long-video tab drops a screenshot into segment 1's first
       // frame (the same affordance the keyframe/remake/scene slots have).
       React.useEffect(() => {
         if (tab !== 'feature') return undefined
         const onPaste = (event) => {
+          if (!workbenchOwnsPaste(event)) return
           const items = event.clipboardData && event.clipboardData.items
             ? Array.from(event.clipboardData.items)
             : []
@@ -2158,24 +8024,15 @@ const readSceneDraft = () => {
         // refresh when entering the tab and whenever a new upscale finishes.
         if (tab !== 'upscale') return undefined
         refresh()
-        return undefined
+        let alive = true
+        loadAllImagesForUpscale()
+          .then((rows) => { if (alive) setUpscaleLibraryImages(rows) })
+          .catch(() => { if (alive) setUpscaleLibraryImages((prev) => prev || []) })
+        return () => { alive = false }
       }, [tab, upscaleDoneCount, refresh])
 
       const stateRef = React.useRef(null)
       React.useEffect(() => { stateRef.current = state }, [state])
-
-React.useEffect(() => {
-        if (tab !== 'upscale' || upscalers) return undefined
-        let alive = true
-        call('GET', '/upscalers').then((data) => {
-          if (!alive) return
-          setUpscaleInfo(data)
-          const items = Array.isArray(data.items) ? data.items : []
-          setUpscalers(items)
-          if (items.length) setUpscaleModel((prev) => prev || items[0].id)
-        }).catch(() => { if (alive) setUpscalers([]) })
-        return () => { alive = false }
-      }, [tab, upscalers])
 
       React.useEffect(() => {
         // One fetch for the full picture, then a single event stream. Nothing here
@@ -2199,6 +8056,8 @@ React.useEffect(() => {
             return Object.assign({}, prev, {
               engine: Object.assign({}, prev.engine, frame.engine || {}),
               jobs,
+              imageBusy: Boolean(frame.imageBusy),
+              imageTools: frame.imageTools || prev.imageTools,
               sys: frame.sys || prev.sys,
               // Without this the upscale list only refreshed on a full /state,
               // so a running job looked frozen at "排队中".
@@ -2223,10 +8082,74 @@ React.useEffect(() => {
       const run = async (fn) => {
         setBusy(true)
         try { await fn() } catch (error) {
-          const at = new Date().toLocaleTimeString()
-          flash(at + ' · ' + String(error.message || error), c.error)
-        } finally { setBusy(false); refresh() }
+          const payload = error && error.payload
+          if (payload && payload.code === 'MODEL_CONFIG_INVALID') {
+            setPreflight({
+              pageId: payload.pageId || '',
+              versionId: payload.versionId || '',
+              details: payload.details || {},
+              message: payload.error || String(error.message || error),
+            })
+          } else {
+            const at = new Date().toLocaleTimeString()
+            flash(at + ' · ' + String(error.message || error), c.error)
+          }
+        } finally {
+          setBusy(false)
+          refresh()
+          try { window.dispatchEvent(new CustomEvent(TELA_IMAGE_TOOLS_EVENT)) } catch { /* ignore */ }
+        }
       }
+      const toggleImageTools = () => run(async () => {
+        const enabled = Boolean(state && state.imageTools && state.imageTools.enabled)
+        const out = await call('POST', '/image-tools', { enabled: !enabled })
+        if (out && out.imageTools) {
+          setState((prev) => prev ? Object.assign({}, prev, { imageTools: out.imageTools }) : prev)
+        }
+        flash(uiLang === 'en'
+          ? (enabled ? 'Disabled DSH local image generation / editing.' : 'Enabled DSH local image generation / editing.')
+          : (enabled ? '已关闭 DSH 本地生图 / 改图能力' : '已开启 DSH 本地生图 / 改图能力'), c.ok)
+      })
+      const openModelEditor = (pageId, versionId, options) => {
+        const opts = options || {}
+        setVersionManager(null)
+        setModelConfigHome(false)
+        setModelEditor({
+          pageId: pageId || 'fl',
+          versionId: versionId || '',
+          newKind: opts.newKind || '',
+          startNew: Boolean(opts.startNew),
+          returnHome: Boolean(opts.returnHome),
+          stamp: Date.now() + Math.random(),
+        })
+      }
+      const openModelHome = () => {
+        setVersionManager(null)
+        setModelEditor(null)
+        setModelConfigHome(true)
+      }
+      const openVersionManager = (pageId) => setVersionManager({ pageId })
+      const activateModelVersion = (pageId, versionId) => run(async () => {
+        await call('POST', '/model-config/active', { page: pageId, versionId })
+        flash('已切换模型版本，生成时会自动应用', c.ok)
+      })
+      const duplicateModelVersion = (pageId, versionId) => run(async () => {
+        await call('POST', '/model-config/duplicate', { page: pageId, versionId })
+        flash('已复制模型版本', c.ok)
+      })
+      const deleteModelVersion = (pageId, versionId) => run(async () => {
+        await call('POST', '/model-config/delete', { page: pageId, versionId })
+        flash('已删除模型版本', c.ok)
+      })
+      const ensureEngineForPage = async (pageId, versionId) => {
+        const body = { page: pageId }
+        if (versionId) body.versionId = versionId
+        await call('POST', '/engine/ensure', body)
+      }
+      const switchCurrentEngine = (pageId) => run(async () => {
+        await ensureEngineForPage(pageId)
+        flash('引擎已切换到当前模型版本', c.ok)
+      })
 
       // Switching the pipeline means switching the checkpoint, which only a
       // restart can do; one call does both.
@@ -2354,10 +8277,6 @@ React.useEffect(() => {
         const info = await call('GET', '/settings')
         setSettingsForm({
           exe: info.settings.exe || '',
-          modelsDir: info.settings.modelsDir || '',
-          comfyDir: info.settings.comfyDir || '',
-          textEncoder: info.settings.textEncoder || '',
-          effective: info.effective || {}, detected: info.detected || {},
           saving: false, error: '',
         })
       })
@@ -2366,10 +8285,8 @@ React.useEffect(() => {
         run(async () => {
           setSettingsForm(Object.assign({}, form, { saving: true, error: '' }))
           try {
-            await call('POST', '/settings', {
-              exe: form.exe, modelsDir: form.modelsDir, comfyDir: form.comfyDir, textEncoder: form.textEncoder,
-            })
-            flash('路径已保存，已重新扫描', c.ok)
+            await call('POST', '/settings', { exe: form.exe })
+            flash('已保存，并重新检测引擎环境', c.ok)
             setSettingsForm(null)
           } catch (error) {
             setSettingsForm(Object.assign({}, form, { saving: false, error: String(error.message || error) }))
@@ -2379,15 +8296,6 @@ React.useEffect(() => {
       const saveSettings = () => {
         const form = settingsForm
         if (!form) return
-        const models = String(form.modelsDir || '').trim()
-        const comfy = String(form.comfyDir || '').trim()
-        // A common first-run mistake: putting ComfyUI's models folder in the
-        // general "Model directory" field. Tela only scans the given root's
-        // flat vae/ folder, while ComfyUI keeps the VAEs in subfolders.
-        if (models && !comfy && /comfy/i.test(models)) {
-          setComfyDirHint(form)
-          return
-        }
         persistSettings(form)
       }
 
@@ -2430,6 +8338,8 @@ React.useEffect(() => {
           window.localStorage.removeItem(REMAKE_KEY)
           window.localStorage.removeItem(SCENE_KEY)
           window.localStorage.removeItem(LONG_KEY)
+          window.localStorage.removeItem(IMAGE_KEY)
+          window.sessionStorage.removeItem(IMAGE_RESULTS_KEY)
         } catch { /* storage blocked */ }
         const blank = () => ({ version: 2, shots: [newShot()] })
         setDrafts({ fl: blank(), ref: blank() })
@@ -2440,7 +8350,9 @@ React.useEffect(() => {
         setRemakeGuideSeconds(0)
         setRemakeGuideW(0)
         setRemakeGuideH(0)
-        setRemakeRefs([])
+        setRemakeRefs(normalizeRefSlots([], 4))
+        setRemakeActiveRef(null)
+        setRemakePinsOpen(false)
         setRemakePrompt('')
         setRemakeAspect('auto')
         setRemakeMP('0.38')
@@ -2456,29 +8368,80 @@ React.useEffect(() => {
         setSceneSeconds(0)
         setScenePxW(0)
         setScenePxH(0)
-        setSceneRefs([])
+        setSceneRefs(normalizeRefSlots([], 2))
+        setSceneActiveRef(null)
         setScenePrompt('')
         setSceneAspect('auto')
         setSceneMP('0.38')
         setSceneUpload(null)
+        setImageName('')
+        setImageEditName('')
+        setImageRedrawName('')
+        setImagePrompt('')
+        setImageEditPrompt('')
+        setImageRedrawPrompt('')
+        setImagePromptBusy(false)
+        setImagePromptUndo('')
+        setImageEditPromptBusy(false)
+        setImageEditPromptUndo('')
+        setImageRedrawPromptBusy(false)
+        setImageRedrawPromptUndo('')
+        setImageAspect('1:1')
+        setImageMP('4')
+        setImageSeed('-1')
+        setImageCount('1')
+        setImageEditMP('4')
+        setImageEditSeed('-1')
+        setImageEditCount('1')
+        setImageRedrawSeed('-1')
+        setImageRedrawCount('1')
+        setImageEditSources(['', ''])
+        setImageEditAspect('auto')
+        setImageEditDims({})
+        setImageEditActive(null)
+        setImageRedrawFocus('')
+        setImageRedrawSource('')
+        setImageRedrawDenoise('0.65')
+        setImageRedrawDims(null)
+        setImageRedrawMask('')
+        setImageRedrawMaskDims(null)
+        setImageRedrawFacefix(false)
+        setImageRedrawMaskGrow('0')
+        setImageRedrawMaskFeather('0')
+        setImageRedrawMaskInvert(false)
+        setImageRedrawRefs(['', ''])
+        setRedrawMaskOpen(false)
+        setImageProgress(null)
+        setImageResults([])
         setUpscaleSel({})
         setUpscaleExtra([])
         setSelected({})
         setLongForm(freshLongForm())
         setZoom(null)
         setClearOpen(false)
-        flash('草稿已清空，配置和文件没动', c.ok)
+        call('POST', '/upscale/clear')
+          .then((cleared) => {
+            const removed = Number(cleared && cleared.removed) || 0
+            flash('草稿已清空，配置和文件没动'
+              + (removed ? '（已清除 ' + removed + ' 条超分任务记录）' : ''), c.ok)
+            refresh()
+          })
+          .catch((error) => {
+            flash('草稿已清空，但超分任务记录没清掉：'
+              + String((error && error.message) || error), c.warn)
+            refresh()
+          })
       }
 
       const softRefresh = () => run(async () => {
         await refresh()
-        if (tab === 'upscale') setUpscalers(null)
         if (tab === 'outputs') {
           const info = await call('GET', '/outputs?page=' + page + '&size=50')
           setClips(info.outputs || [])
           setPageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 })
           if (info.page !== page) setPage(info.page)
         }
+        if (tab === 'images') await loadImageLibrary(imagePage)
         flash('已刷新当前数据', c.ok)
       })
 
@@ -2517,6 +8480,46 @@ React.useEffect(() => {
           : '已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成', c.ok)
       })
 
+      // The same task rows are used by every page: keyframe shots, Viggle
+      // remake and scene changes all get the same preview/save/discard/continue
+      // actions instead of page-specific result cards.
+      const renderTaskPanel = (rows, title, saveName) => {
+        if (!rows || !rows.length) return null
+        const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+        return h('div', {
+          style: {
+            border: '1px solid ' + c.borderStrong, borderRadius: 10, background: c.layer1,
+            boxShadow: '0 1px 3px rgba(0,0,0,0.07)', padding: '2px 12px 8px',
+          },
+        },
+        h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: '8px 0 2px' } },
+          title,
+          h('span', { style: { fontWeight: 400, marginLeft: 6 } }, '（引擎不支持中断渲染）')),
+        ordered.map((job) => h(JobRow, {
+          key: job.id, job,
+          onContinue: (source, target) => continueFromFrame(source, target),
+          onReveal: (target) => run(async () => {
+            await call('POST', '/reveal', { path: target.savedTo })
+          }),
+          onPreview: (target) => setPlaying({
+            name: target.savedTo ? target.savedTo.split(/[\\/]/).pop() : (target.name || target.id),
+            url: target.savedTo
+              ? API + '/clip?path=' + encodeURIComponent(target.savedTo)
+              : API + '/preview?id=' + encodeURIComponent(target.id),
+            saved: Boolean(target.savedTo),
+            path: target.savedTo || '',
+          }),
+          onSave: (id) => run(async () => {
+            const saved = await call('POST', '/save', { id, name: saveName || '' })
+            flash('已保存到 ' + saved.path)
+          }),
+          onDiscard: (id) => run(async () => {
+            await call('POST', '/discard', { id })
+            flash('已放弃这条，临时文件已删除')
+          }),
+        })))
+      }
+
       const moveMerge = (index, delta) => setMergeList((prev) => {
         if (!prev) return prev
         const next = prev.slice()
@@ -2552,6 +8555,7 @@ React.useEffect(() => {
         for (let i = 0; i < segments.length; i += 1) {
           if (!String(segments[i].prompt || '').trim()) throw new Error('第 ' + (i + 1) + ' 段还没有提示词')
         }
+        await ensureEngineForPage('fl')
         const shots = segments.map((segment, index) => {
           const shot = Object.assign({}, segment, {
             ratio: longForm.ratio, mp: longForm.mp, audio: longForm.audio,
@@ -2593,10 +8597,12 @@ React.useEffect(() => {
         if (longForm.segments.length < 2) throw new Error('至少要有 2 个片段')
         setLongPromptBusy(true)
         try {
+          const longProfile = activePromptProfile('long')
           const out = await call('POST', '/long-video/prompt', {
             idea,
             durations: longForm.segments.map((seg) => Number(seg.seconds) || 5),
             first: withFirst ? longForm.first : '',
+            promptProfileId: longProfile.id,
           })
           setLongForm((prev) => Object.assign({}, prev, { master: out.text || '' }))
           flash('已写好分段长文'
@@ -2728,14 +8734,207 @@ React.useEffect(() => {
         flash('音频已存入输入文件夹')
       })
 
+      const uploadImageSourceFile = async (file) => {
+        if (!file) throw new Error('没有读到文件')
+        const looksLikeImage = /^image\//.test(file.type || '')
+          || /\.(png|jpe?g|webp)$/i.test(file.name || '')
+        if (!looksLikeImage) throw new Error('这里只收图片文件：' + (file.type || '未知类型'))
+        const name = file.name || ('paste-' + Date.now() + '.png')
+        const response = await fetch(API + '/upload?name=' + encodeURIComponent(name), {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(payload.error || ('上传失败 HTTP ' + response.status))
+        if (!payload.path) throw new Error('上传后没有返回文件路径')
+        return payload.path
+      }
+
+      const acceptImageSource = (file, onPath, onDims) => run(async () => {
+        const path = await uploadImageSourceFile(file)
+        onPath(path)
+        if (onDims) onDims(null)
+        flash('图片已存入输入文件夹')
+      })
+
+      const acceptRedrawBase = (file) => run(async () => {
+        const path = await uploadImageSourceFile(file)
+        setImageRedrawSource(path)
+        setImageRedrawDims(null)
+        setImageRedrawMask('')
+        setImageRedrawMaskDims(null)
+        setImageRedrawFacefix(false)
+        setImageRedrawMaskGrow('0')
+        setImageRedrawMaskFeather('0')
+        setImageRedrawMaskInvert(false)
+        flash('图片已存入输入文件夹')
+      })
+
+      const saveRedrawMask = async (blob, dims, modifiers) => {
+        const file = new File(
+          [blob], 'redraw-mask-' + Date.now() + '.png', { type: 'image/png' },
+        )
+        const path = await uploadImageSourceFile(file)
+        setImageRedrawMask(path)
+        setImageRedrawMaskDims({ w: dims.w, h: dims.h })
+        setImageRedrawMaskGrow(maskPxValue(modifiers && modifiers.grow))
+        setImageRedrawMaskFeather(maskPxValue(modifiers && modifiers.feather))
+        setImageRedrawMaskInvert(Boolean(modifiers && modifiers.invert))
+        flash('遮罩已保存')
+      }
+
+      const removeRedrawMask = () => {
+        setImageRedrawMask('')
+        setImageRedrawMaskDims(null)
+        setImageRedrawFacefix(false)
+        setImageRedrawMaskGrow('0')
+        setImageRedrawMaskFeather('0')
+        setImageRedrawMaskInvert(false)
+        flash('遮罩已移除')
+      }
+
+      const openRedrawMaskEditor = () => {
+        if (!imageRedrawSource) {
+          flash('请先上传底图，再编辑遮罩', c.warn)
+          return
+        }
+        setRedrawMaskOpen(true)
+      }
+
+      const appendImageEditRef = (file) => run(async () => {
+        const path = await uploadImageSourceFile(file)
+        const nextIndex = imageEditSources.length
+        setImageEditSources((prev) => (prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(path)))
+        if (nextIndex < IMAGE_EDIT_MAX_REFS) setImageEditActive(nextIndex)
+        flash('参考图已存入输入文件夹')
+      })
+
+      const appendImageEditSlot = () => {
+        const nextIndex = imageEditSources.length
+        if (nextIndex >= IMAGE_EDIT_MAX_REFS) return
+        setImageEditSources((prev) => (prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat('')))
+        setImageEditActive(nextIndex)
+      }
+
+      const replaceImageEditRef = (index, file) => run(async () => {
+        const path = await uploadImageSourceFile(file)
+        setImageEditSources((prev) => {
+          if (index < 0 || index >= prev.length) return prev
+          const next = prev.slice()
+          next[index] = path
+          return next
+        })
+        setImageEditActive(index)
+        flash('参考图已更新')
+      })
+
+      const clearImageEditRef = (index) => {
+        setImageEditSources((prev) => prev.map((item, i) => (i === index ? '' : item)))
+      }
+
+      const removeImageEditSlot = (index) => {
+        if (index < 2) return
+        setImageEditSources((prev) => prev.filter((_, i) => i !== index))
+        setImageEditActive((current) => {
+          if (typeof current !== 'number') return current
+          if (current === index) return null
+          if (current > index) return current - 1
+          return current
+        })
+      }
+
+      const appendImageRedrawRefSlot = () => {
+        const nextIndex = imageRedrawRefs.length
+        if (nextIndex >= IMAGE_EDIT_MAX_REFS) return
+        setImageRedrawRefs((prev) => (prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat('')))
+        setImageRedrawFocus('ref:' + nextIndex)
+      }
+
+      const replaceImageRedrawRef = (index, file) => run(async () => {
+        const path = await uploadImageSourceFile(file)
+        setImageRedrawRefs((prev) => {
+          if (index < 0 || index >= prev.length) return prev
+          const next = prev.slice()
+          next[index] = path
+          return next
+        })
+        setImageRedrawFocus('ref:' + index)
+        flash('参考图已更新')
+      })
+
+      const clearImageRedrawRef = (index) => {
+        setImageRedrawRefs((prev) => prev.map((item, i) => (i === index ? '' : item)))
+      }
+
+      const removeImageRedrawRefSlot = (index) => {
+        if (index < 2) return
+        setImageRedrawRefs((prev) => prev.filter((_, i) => i !== index))
+        setImageRedrawFocus((current) => {
+          if (typeof current !== 'string' || !current.startsWith('ref:')) return current
+          const currentIndex = Number(current.slice(4))
+          if (currentIndex === index) return ''
+          if (currentIndex > index) return 'ref:' + (currentIndex - 1)
+          return current
+        })
+      }
+
+      // Paste fills the selected slot; with nothing selected it fills the first
+      // empty box, or appends one more when every box is already full.
+      React.useEffect(() => {
+        if (redrawMaskOpen || (tab !== 'imgedit' && tab !== 'redraw')) return undefined
+        const onPaste = (event) => {
+          if (!workbenchOwnsPaste(event)) return
+          const items = event.clipboardData && event.clipboardData.items
+            ? Array.from(event.clipboardData.items)
+            : []
+          const image = items.find((entry) => entry.type && entry.type.indexOf('image/') === 0)
+          if (!image) return
+          const file = image.getAsFile()
+          if (!file) return
+          event.preventDefault()
+          if (tab === 'imgedit') {
+            let target = -1
+            if (typeof imageEditActive === 'number'
+              && imageEditActive >= 0 && imageEditActive < imageEditSources.length) {
+              target = imageEditActive
+            } else {
+              target = imageEditSources.findIndex((item) => !item)
+            }
+            if (target >= 0) {
+              replaceImageEditRef(target, file)
+            } else if (imageEditSources.length >= IMAGE_EDIT_MAX_REFS) {
+              flash('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张参考图', c.warn)
+            } else {
+              appendImageEditRef(file)
+            }
+          } else {
+            const focus = imageRedrawFocus
+            if (focus.startsWith('ref:')) {
+              const index = Number(focus.slice(4))
+              if (Number.isInteger(index) && index >= 0 && index < imageRedrawRefs.length) {
+                replaceImageRedrawRef(index, file)
+                return
+              }
+            }
+            setImageRedrawFocus('base')
+            acceptRedrawBase(file)
+          }
+        }
+        window.addEventListener('paste', onPaste)
+        return () => window.removeEventListener('paste', onPaste)
+      }, [tab, imageEditActive, imageEditSources, imageRedrawFocus, imageRedrawRefs, redrawMaskOpen])
+
       const emptyRefField = (shot) => {
         for (let index = 1; index <= 9; index += 1) {
           if (!shot['ref' + index]) return 'ref' + index
         }
         return 'ref9'
       }
+      const validSlot = () => (slot && form.shots.some((shot) => shot.id === slot.shotId) ? slot : null)
       const pasteSlot = () => {
-        if (slot) return slot
+        const currentSlot = validSlot()
+        if (currentSlot) return currentSlot
         // In the reference tab the visible slots are the ref ones; filling an
         // invisible `first` field would swallow the file silently.
         if (tab === 'ref') {
@@ -2758,7 +8957,7 @@ React.useEffect(() => {
           if (!file) continue
           const video = /^video\//.test(file.type || '') || isVideoPath(file.name)
           if (!video && !/^image\//.test(file.type || '')) continue
-          const dest = slot || pasteSlot()
+          const dest = validSlot() || pasteSlot()
           if (video && !(dest && String(dest.field).startsWith('ref'))) {
             flash('视频只能放在「参考图」槽，切到参考图页签再粘贴', c.warn)
             return
@@ -2773,7 +8972,7 @@ React.useEffect(() => {
         event.preventDefault()
         const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
         if (!file) return
-        const dest = slot || pasteSlot()
+        const dest = validSlot() || pasteSlot()
         const allowVideo = Boolean(dest && String(dest.field).startsWith('ref'))
         acceptImage(file, dest, allowVideo)
       }
@@ -2783,9 +8982,9 @@ React.useEffect(() => {
         const allowVideo = field.startsWith('ref')
         if (allowVideo && isVideoPath(shot[field])) {
           return h(VideoSlot, {
-            label,
-            file: shot[field],
-            onPlay: () => setPlaying({
+          label,
+          file: shot[field],
+          onPlay: () => setPlaying({
               name: String(shot[field]).split(/[\\/]/).pop(),
               url: API + '/clip?path=' + encodeURIComponent(shot[field]),
               saved: false,
@@ -2819,7 +9018,7 @@ React.useEffect(() => {
         }
         setPromptBusy({ shotId: shot.id, mode })
         try {
-          const out = await call('POST', '/prompt', {
+          const request = {
             idea, seconds: framesFor(shot) / FPS, mode,
             first: shot.first || '', last: shot.last || '',
             // The tab id is 'ref'; the Host wants the pipeline name.
@@ -2830,11 +9029,28 @@ React.useEffect(() => {
             audios: (pipeline === 'ref' || pipeline === 'ref2va')
               ? ['audio1', 'audio2', 'audio3', 'audio4'].map((key) => shot[key]).filter(Boolean)
               : [],
-          })
+            refItems: (pipeline === 'ref' || pipeline === 'ref2va')
+              ? REFERENCE_SLOT_KEYS.map((key, index) => ({
+                  slot: key, slotIndex: index + 1, path: shot[key],
+                })).filter((item) => item.path)
+              : [],
+            audioItems: (pipeline === 'ref' || pipeline === 'ref2va')
+              ? AUDIO_SLOT_KEYS.map((key, index) => ({
+                  slot: key, slotIndex: index + 1, path: shot[key],
+                })).filter((item) => item.path)
+              : [],
+            audioMode: shot.audio || 'auto',
+          }
+          if (mode === 'expand') {
+            const promptGroup = (pipeline === 'ref' || pipeline === 'ref2va') ? 'ref' : 'fl'
+            request.promptProfileId = activePromptProfile(promptGroup).id
+          }
+          const out = await call('POST', '/prompt', request)
           setUndoMap((prev) => Object.assign({}, prev, { [shot.id]: shot.prompt }))
           patchShot(shot.id, { prompt: out.text })
           flash(
             (mode === 'format' ? '已转成 H3 格式 · ' : '已扩写 · ') + (out.model || '模型')
+              + (out.profileName ? ' · ' + out.profileName : '')
               + (out.images ? ' · 读取 ' + out.images + ' 张图/帧' : ' · 未读取任何图片')
               + (out.note ? ' · ' + out.note : ''),
             (out.note || !out.images) ? c.warn : c.ok,
@@ -2868,10 +9084,7 @@ React.useEffect(() => {
             flash('没有找到 tela.exe，请先安装 tela', c.error)
             return
           }
-          const missing = (detected.effective && detected.effective.missing) || []
-          flash(missing.length
-            ? '找到 tela ' + detected.version + '，但缺 ' + missing.join('、')
-            : '环境就绪：tela ' + detected.version, missing.length ? c.warn : c.ok)
+          flash('找到 tela ' + (detected.version || '') + '；模型文件请在页签栏右侧「修改模型配置」里检查', c.ok)
         } finally {
           setScanning(false)
           refresh()
@@ -2882,6 +9095,7 @@ React.useEffect(() => {
       const jobs = state ? state.jobs : []
       const outputs = state ? state.outputs : []
       const log = state ? state.log : []
+      const modelPages = (state && state.modelPages) || {}
 
       const longFilmInfo = (state && state.longFilm) || {
         running: false, stage: '', index: 0, total: 0, clips: [], error: '',
@@ -2903,10 +9117,22 @@ React.useEffect(() => {
         manual: false, sizeText: '', framesText: '',
       })
       const longPromptMissing = longForm.segments.findIndex((seg) => !String(seg.prompt || '').trim())
+      const imageBusyNow = Boolean(state && state.imageBusy)
+      const upscalesActiveNow = Boolean(state && Array.isArray(state.upscales)
+        && state.upscales.some((row) => row.status === 'running' || row.status === 'queued' || row.status === 'orphan'))
       const longProblems = []
       if (longForm.segments.length < 2) longProblems.push('至少需要 2 个片段')
       if (longPromptMissing >= 0) longProblems.push('第 ' + (longPromptMissing + 1) + ' 段还没有提示词')
-      const longStartBlocked = Boolean(longFilmInfo.running) || longProblems.length > 0 || !engine.canSubmit
+      if ((((modelPages.fl || {}).summary || {}).kind) === 'latent') {
+      longProblems.push('长视频暂不支持二采，请先在首尾帧页切回 Pika H3 或其他 H3')
+      }
+      if (imageBusyNow) longProblems.push('图片生成还在占用引擎，等它完成后再开始长视频')
+      if (upscalesActiveNow) longProblems.push('超分还在使用显卡，等它完成后再开始长视频')
+      const longStartBlocked = Boolean(longFilmInfo.running) || longProblems.length > 0
+      const workInProgress = Boolean(longFilmInfo.running
+        || jobs.some((job) => job.status !== 'completed' && job.status !== 'failed')
+        || imageBusyNow
+        || upscalesActiveNow)
       const smallAction = {
         padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
         border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
@@ -2946,24 +9172,7 @@ React.useEffect(() => {
       const longVideoView = () => h('div', { style: { display: 'grid', gap: 14 } },
         h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
           h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, '长视频'),
-          h('div', { style: { fontSize: 11.5, color: c.text2 } }, '多段自动串行生成，最后拼成一条；需要引擎使用首尾帧 / FL2VA 预设')),
-        pipelineMismatch ? h('div', {
-          style: {
-            display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap',
-            padding: '10px 14px', borderRadius: 10,
-            border: '1px solid ' + c.warn, background: c.layer1,
-          },
-        },
-        h('span', { style: { fontSize: 12.5, color: c.warn, lineHeight: 1.7 } },
-          (engine.status === 'ready' ? '引擎现在跑的是别的功能' : '引擎还没启动')
-          + '：要用 ' + wantLabel + '，点右边按钮'
-          + (engine.status === 'ready' ? '换过去，引擎会重启（约 30 秒）' : '启动（约 30 秒）')
-          + '。第一次用的话，先点上面的「配置模型」。'),
-        h('div', { style: { flex: 1 } }),
-        presetForPipeline ? button(switching ? '切换中…' : '切换并重启',
-          () => switchPipeline(presetForPipeline), { primary: true, disabled: switching || busy })
-          : h('span', { style: { fontSize: 11.5, color: c.text2 } },
-              '没找到' + wantLabel + '的模型配置，去启动引擎下方选择功能和模型，并启动引擎')) : null,
+          h('div', { style: { fontSize: 11.5, color: c.text2 } }, '多段自动串行生成，最后拼成一条；使用首尾帧功能当前选中的 FL2VA 模型版本')),
         h('section', { style: longSectionStyle },
           longSectionTitle(1, '首帧图与整体想法', '第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧'),
           h('div', { style: { display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' } },
@@ -3006,13 +9215,13 @@ React.useEffect(() => {
               h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
                 '共 ' + longForm.segments.length + ' 段 · 总时长约 ' + longTotalSeconds.toFixed(2)
                   + ' 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长'),
-              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+              h('div', { style: { display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' } },
                 h('button', {
                   type: 'button',
                   disabled: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2,
                   onClick: () => longWriteSegments(false),
                   style: Object.assign({}, longPrimary, {
-                    opacity: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2 ? 0.45 : 1,
+                    opacity: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2 ? 0.55 : 1,
                     cursor: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2 ? 'default' : 'pointer',
                   }),
               }, longPromptBusy ? 'AI 正在写…' : '纯文字 AI 写长文'),
@@ -3022,10 +9231,19 @@ React.useEffect(() => {
                   onClick: () => longWriteSegments(true),
                   title: longForm.first ? '把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致' : '先上传第 1 段首帧',
                   style: Object.assign({}, longPrimary, {
-                    opacity: longPromptBusy || !longForm.first || longForm.segments.length < 2 ? 0.45 : 1,
+                    opacity: longPromptBusy || !longForm.first || longForm.segments.length < 2 ? 0.55 : 1,
                     cursor: longPromptBusy || !longForm.first || longForm.segments.length < 2 ? 'default' : 'pointer',
                   }),
                 }, longPromptBusy ? 'AI 正在写…' : 'AI 根据首帧写长文'),
+                h(PromptProfileMenuButton, {
+                  group: 'long',
+                  profile: activePromptProfile('long'),
+                  profiles: promptProfilesForGroup('long'),
+                  unified: true,
+                  onSelectProfile: (id) => changePromptProfile('long', id),
+                  onManage: () => openPromptManager('long'),
+                  panelRef: panelRootRef,
+                }),
                 h('span', { style: { fontSize: 11.5, color: c.text2 } },
                   '台词保留原文语言，不翻译'))),
             )),
@@ -3069,7 +9287,7 @@ React.useEffect(() => {
               type: 'button', disabled: !String(longForm.master || '').trim(), onClick: splitLongMaster,
               style: Object.assign({}, longPrimary, {
                 padding: '9px 22px', fontSize: 14,
-                opacity: !String(longForm.master || '').trim() ? 0.45 : 1,
+                opacity: !String(longForm.master || '').trim() ? 0.55 : 1,
                 cursor: !String(longForm.master || '').trim() ? 'default' : 'pointer',
               }),
             }, '拆分长文到片段'),
@@ -3100,14 +9318,14 @@ React.useEffect(() => {
                 h('button', {
                   type: 'button', disabled: index === 0, onClick: () => moveLongSegment(segment.id, -1),
                   style: Object.assign({}, segmentAction, {
-                    opacity: index === 0 ? 0.4 : 1, cursor: index === 0 ? 'default' : 'pointer',
+                    opacity: index === 0 ? 0.55 : 1, cursor: index === 0 ? 'default' : 'pointer',
                   }),
                 }, '上移'),
                 h('button', {
                   type: 'button', disabled: index === longForm.segments.length - 1,
                   onClick: () => moveLongSegment(segment.id, 1),
                   style: Object.assign({}, segmentAction, {
-                    opacity: index === longForm.segments.length - 1 ? 0.4 : 1,
+                    opacity: index === longForm.segments.length - 1 ? 0.55 : 1,
                     cursor: index === longForm.segments.length - 1 ? 'default' : 'pointer',
                   }),
                 }, '下移'),
@@ -3135,13 +9353,17 @@ React.useEffect(() => {
             h('button', {
               type: 'button', disabled: longStartBlocked, onClick: startLongFilm,
               style: Object.assign({}, longPrimary, {
-                opacity: longStartBlocked ? 0.45 : 1,
+                opacity: longStartBlocked ? 0.55 : 1,
                 cursor: longStartBlocked ? 'default' : 'pointer',
               }),
             }, '开始生成长视频'),
-            longProblems.length ? h('span', { style: { fontSize: 11.5, color: c.text2 } }, longProblems.join('；')) : null,
-        !engine.canSubmit ? h('span', { style: { fontSize: 11.5, color: c.text2 } },
-          engine.status === 'starting' ? '引擎加载中' : '先启动引擎') : null) : null,
+            longProblems.length ? h('span', { style: { fontSize: 11.5, color: c.text2 } }, longProblems.join('；')) : null) : null,
+          !longFilmInfo.running
+            ? h(SubmitEngineHint, {
+                pageId: 'fl', taskLabel: '长视频', pages: modelPages,
+                engine, workRunning: workInProgress,
+              })
+            : null,
           longFilmInfo.running ? h('div', {
             style: {
               padding: '10px 12px', borderRadius: 10, border: '1px solid ' + c.borderStrong,
@@ -3161,7 +9383,7 @@ React.useEffect(() => {
             h('button', {
               type: 'button', disabled: Boolean(longFilmInfo.cancelRequested), onClick: cancelLongFilm,
               style: Object.assign({}, smallAction, {
-                opacity: longFilmInfo.cancelRequested ? 0.45 : 1,
+                opacity: longFilmInfo.cancelRequested ? 0.55 : 1,
                 cursor: longFilmInfo.cancelRequested ? 'default' : 'pointer',
               }),
             }, '停止长视频'))) : null,
@@ -3232,13 +9454,25 @@ React.useEffect(() => {
       // One click, one clip: the segment owns its own submission.
       const submitShot = (shot) => run(async () => {
         if (!shot.prompt.trim()) throw new Error('这一段还没有提示词')
+        const pageId = tab === 'ref' ? 'ref' : 'fl'
+        const summary = (modelPages[pageId] || {}).summary || {}
+        let latentSplit = shot.latentSplit || '4+2'
+        if (summary.kind === 'latent') {
+          latentSplit = resolveLatentSplit(Number(summary.latentSteps), shot.latentSplit)
+          if (!latentSplit) {
+        throw new Error('当前二采版本的步数方案无效，请先在模型配置的「二采总步数方案」里重新选择')
+          }
+        }
         const refs = ['ref1', 'ref2', 'ref3', 'ref4', 'ref5', 'ref6', 'ref7', 'ref8', 'ref9'].map((key) => shot[key]).filter(Boolean)
         const audios = ['audio1', 'audio2', 'audio3', 'audio4'].map((key) => shot[key]).filter(Boolean)
-        await call('POST', '/jobs', {
-          name: shot.name || (defaultNamePrefix(tab === 'ref' ? 'ref' : 'fl') + shortStamp()),
-          source: shot.id,
-          first: shot.first, last: shot.last, prompt: shot.prompt,
+        await ensureEngineForPage(pageId)
+  await call('POST', '/jobs', {
+    name: shot.name || (defaultNamePrefix(tab === 'ref' ? 'ref' : 'fl') + shortStamp()),
+    source: shot.id,
+    page: pageId,
+    first: shot.first, last: shot.last, prompt: shot.prompt,
           size: sizeFor(shot), frames: framesFor(shot), seed: shot.seed, audio: shot.audio,
+          latentSplit, latentScale: shot.latentScale || '2',
           refs, audios,
         })
         flash(new Date().toLocaleTimeString() + ' · 已提交「' + (shot.name || ('片段 ' + (form.shots.indexOf(shot) + 1))) + '」')
@@ -3246,7 +9480,7 @@ React.useEffect(() => {
 
       // Reference audio: tela reads a voice clip as `--ref file.wav` and labels it
       // <Audio N> in the prompt, so it needs the same drop affordances as images.
-      function AudioSlot({ file, index, onFile, onClear, onPlay }) {
+    function AudioSlot({ file, label, tag, onFile, onClear, onPlay }) {
         const [over, setOver] = React.useState(false)
         const [meta, setMeta] = React.useState(null)
         React.useEffect(() => {
@@ -3274,11 +9508,12 @@ React.useEffect(() => {
             const dropped = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
             if (dropped) onFile(dropped)
           },
-          style: {
-            display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 10,
-            minHeight: 74, alignContent: 'center',
-            background: over ? c.layer1 : c.layer2,
-            border: '1px ' + (file ? 'solid' : 'dashed') + ' ' + (file ? c.borderStrong : c.border),
+  style: {
+    display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 10,
+    minHeight: 74, alignContent: 'center',
+    background: over ? c.layer1 : (file ? c.layer2 : EMPTY_SLOT_BG),
+    border: '1px ' + (file ? 'solid' : 'dashed') + ' '
+      + (file ? c.borderStrong : EMPTY_SLOT_BORDER),
           },
         },
         file
@@ -3299,18 +9534,18 @@ React.useEffect(() => {
                   type: 'button', className: 'tw-btn tw-soft', onClick: onClear,
                   style: { padding: '2px 8px', borderRadius: 7, fontSize: 11, cursor: 'pointer', color: c.error },
                 }, '✕')),
-              h('div', { style: { fontSize: 10.5, color: c.text2, fontFamily: mono } },
-                '<Audio ' + (index + 1) + '>'
-                + (meta && meta.duration ? ' · ' + meta.duration.toFixed(2) + ' 秒' : '')))
+  h('div', { style: { fontSize: 11, color: c.text, fontFamily: mono } },
+    (tag || '<Audio ?>')
+    + (meta && meta.duration ? ' · ' + meta.duration.toFixed(2) + ' 秒' : '')))
           : h('label', { style: { display: 'grid', gap: 3, justifyItems: 'center', cursor: 'pointer' } },
               h('input', {
                 type: 'file', accept: 'audio/wav,audio/mpeg,audio/flac,audio/ogg,audio/mp4,.wav,.mp3,.flac,.ogg,.m4a',
                 style: { display: 'none' },
                 onChange: (event) => pick(event.target),
               }),
-              h('span', { style: { fontSize: 16, color: c.text2 } }, '＋'),
-              h('span', { style: { fontSize: 11.5, color: c.text2 } }, '音频 ' + (index + 1)),
-              h('span', { style: { fontSize: 10.5, color: c.text2 } }, '点击或拖入')))
+              h('span', { style: { fontSize: 19, lineHeight: 1, color: c.text2 } }, '＋'),
+              h('span', { style: { fontSize: 12, color: c.text, fontWeight: 500 } }, label),
+              h('span', { style: { fontSize: 11, color: c.text2 } }, '点击或拖入')))
       }
 
       // Global auto-save switch, reused by every tab that creates jobs.
@@ -3331,6 +9566,10 @@ React.useEffect(() => {
       // pixel budget stay global because a batch is normally delivered in one format.
       const shotCard = (shot, index, mode) => {
         const frames = framesFor(shot)
+        const manualTypedText = shot.manual ? String(shot.framesText || '').trim() : ''
+        const manualTypedFrames = Number(manualTypedText)
+        const manualFrameAdjusted = Boolean(manualTypedText
+          && (!Number.isFinite(manualTypedFrames) || manualTypedFrames !== frames))
         const busyMode = promptBusy && promptBusy.shotId === shot.id ? promptBusy.mode : null
         const stored = undoMap[shot.id]
         const canUndo = typeof stored === 'string'
@@ -3338,24 +9577,129 @@ React.useEffect(() => {
         const audioKeys = ['audio1', 'audio2', 'audio3', 'audio4']
         const refUsed = refKeys.filter((key) => shot[key]).length
         const audioUsed = audioKeys.filter((key) => shot[key]).length
+        const promptGroup = mode === 'ref' ? 'ref' : 'fl'
+        const promptProfile = activePromptProfile(promptGroup)
+        const promptProfiles = promptProfilesForGroup(promptGroup)
+        // Tela numbers pictures/videos independently; a video's reference audio
+        // takes an Audio label before extra audio. Show both the input slot and
+        // the canonical label so users can write prompts unambiguously.
+        const referenceMap = buildTelaReferenceLabels(shot, videoAudioMeta)
+        const refLabels = {}
+        for (let index = 0; index < refKeys.length; index += 1) {
+          const key = refKeys[index]
+          const file = shot[key]
+          const map = referenceMap.labels[key]
+          if (!file) {
+            refLabels[key] = '参考图 / 视频（可选）'
+          } else if (isVideoPath(file)) {
+            refLabels[key] = '槽 ' + (index + 1) + ' · 参考视频 ' + map.tag
+              + (map.hasAudio === true ? ' · 参考原声 ' + map.audioTag
+                : (map.hasAudio === false ? ' · 没有声音' : ''))
+          } else {
+            refLabels[key] = '槽 ' + (index + 1) + ' · 参考图 ' + map.tag
+          }
+        }
+        const audioLabels = {}
+        for (const key of audioKeys) {
+          const map = referenceMap.labels[key]
+          audioLabels[key] = shot[key]
+            ? { label: '额外添加的音频', tag: map.tag }
+            : { label: '额外音频（可选）', tag: '' }
+        }
+        const videoItems = referenceMap.items.filter((item) => item.kind === 'video')
+        const videoAudioTags = videoItems.filter((item) => item.audioTag).map((item) => item.audioTag)
+        let audioNumberingNote = ''
+        if (mode === 'ref') {
+          if (videoItems.some((item) => item.hasAudio === null)) {
+            audioNumberingNote = '正在检测参考视频有没有声音；检测完成后再确定下面额外音频的编号。'
+          } else if (videoAudioTags.length) {
+            audioNumberingNote = '参考视频的声音 ' + videoAudioTags.join('、')
+              + ' 已占用；下面第一个额外音频是 <Audio ' + (videoAudioTags.length + 1) + '>，不是 <Audio 1>。'
+          } else {
+            audioNumberingNote = '参考视频没有声音；下面第一个额外音频是 <Audio 1>。'
+          }
+        }
+        const showAudioPanel = mode === 'ref' && (audioUsed > 0 || Boolean(audioPanelsOpen[shot.id]))
+        const audioChoice = ['auto', 'forced', 'generate', 'none'].includes(shot.audio)
+          ? shot.audio
+          : 'generate'
+        const autoWouldForce = mode === 'ref' && referenceMap.forcedAllowed
+        let audioModeHint = ''
+        let audioModeWarn = false
+        if (mode === 'ref') {
+          if (audioChoice === 'auto') {
+            audioModeHint = autoWouldForce
+              ? '自动：将沿用参考视频原声（Tela forced）；提示词不要写 (S1) 或 <d> 新对白标签，改为保留原声并让嘴型同步。'
+              : '自动：将生成音频（Tela generate）。'
+          } else if (audioChoice === 'forced') {
+            audioModeHint = referenceMap.forcedAllowed
+              ? '沿用参考视频原声（Tela forced）；提示词不要写 (S1) 或 <d> 新对白标签，改为保留原声并让嘴型同步。'
+              : '不可用：' + referenceMap.forcedReason
+            audioModeWarn = !referenceMap.forcedAllowed
+          } else if (audioChoice === 'none') {
+            audioModeHint = '输出无音频（Tela none）。'
+          } else {
+            audioModeHint = '生成音频（Tela generate）；新对白用 (S1) 和 <d> 标签，音色参考用 <Audio N>。'
+            if (autoWouldForce) {
+              audioModeHint += ' 检测到带原声的参考视频；想保留原声请改成「自动」或「沿用参考视频原声」。'
+              audioModeWarn = true
+            }
+          }
+        }
+        const audioModeOptions = mode === 'ref' ? [
+          ['auto', '自动（按素材）'],
+          ['forced', '沿用参考视频原声'],
+          ['generate', '生成音频'],
+          ['none', '无音频'],
+        ] : [
+          ['auto', '自动（生成音频）'],
+          ['generate', '生成音频'],
+          ['none', '无音频'],
+        ]
+        const audioModeSelect = h('select', {
+          value: audioChoice,
+          onChange: (e) => patchShot(shot.id, { audio: e.target.value }),
+          title: mode === 'ref' ? '参考视频原声、生成音频或无音频' : '生成音频或无音频',
+          style: {
+            padding: '6px 9px', borderRadius: 8, fontSize: 12, color: c.text,
+            background: c.layer1, border: '1px solid ' + c.borderStrong,
+            boxSizing: 'border-box', maxWidth: '100%',
+          },
+        }, audioModeOptions.map(([value, label]) => h('option', {
+          key: value, value,
+          disabled: value === 'forced' && !referenceMap.forcedAllowed,
+        }, label)))
+        const audioModeNote = mode === 'ref' ? h('div', {
+          style: {
+            fontSize: 11, lineHeight: 1.55, color: audioModeWarn ? c.warn : c.text2,
+            display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+            overflowWrap: 'anywhere',
+          },
+        },
+          h('span', null, audioModeHint),
+          audioChoice === 'generate' && autoWouldForce ? h('button', {
+            type: 'button',
+            onClick: () => patchShot(shot.id, { audio: 'auto' }),
+            style: {
+              padding: '2px 8px', borderRadius: 6, border: '1px solid ' + SLOT_BUTTON_BORDER,
+              background: c.layer2, color: c.text, fontSize: 10.5, cursor: 'pointer',
+            },
+          }, '改用自动') : null) : null
         // All eight slots are always on screen: what you can see is what the
         // panel can do, and nothing appears or disappears while filling them.
-        const refFields = refKeys.map((key, i) => h('div', { key },
-          imageField(shot, key, '参考图 ' + (i + 1) + '（可选）')))
-        const smallButton = (label, onClick, disabled, primary) => h('button', {
-          type: 'button', onClick, disabled,
-          className: 'tw-btn tw-soft',
-          style: {
-            padding: '4px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
-            cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1,
-            border: '1px solid transparent',
-            // Tinted text was unreadable on the dark theme; keep them plain.
-            color: c.text,
-            fontWeight: primary ? 600 : 500,
-          },
-        }, label)
-
+        const refFields = refKeys.map((key) => h('div', { key },
+          imageField(shot, key, refLabels[key])))
         const accent = mode === 'fl' ? '#4f8cff' : '#a855f7'
+        const generationSummary = (modelPages[mode] || {}).summary || {}
+        const latentActive = generationSummary.kind === 'latent'
+        const latentStepTotal = Number(generationSummary.latentSteps)
+        const latentSplitChoices = latentActive ? latentSplitOptionsFor(latentStepTotal) : []
+        const latentSplitValue = latentActive ? resolveLatentSplit(latentStepTotal, shot.latentSplit) : ''
+        const lowSize = sizeFor(shot)
+        const latentHigh = latentActive ? latentHighSizeFor(lowSize, shot.latentScale) : ''
+        const highMp = latentHigh
+          ? (latentHigh.split('x').map(Number).reduce((a, b) => a * b, 1) / 1048576).toFixed(2)
+          : ''
         return h('div', {
           key: shot.id,
           className: 'tw-card',
@@ -3364,7 +9708,7 @@ React.useEffect(() => {
             '--tw-accent': accent,
           },
         },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
           // Sequence badge stays, but quietly: it is only a position hint and it
           // shifts when a clip is deleted, so the name is what identifies a clip.
           h('span', {
@@ -3388,19 +9732,33 @@ React.useEffect(() => {
           h('div', { style: { flex: 1 } }),
           form.shots.length > 1 ? h('button', {
             type: 'button', onClick: () => removeShot(shot.id),
-            style: {
-              padding: '6px 16px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
-              border: '1px solid ' + c.border, background: c.layer1, color: c.text2,
-            },
-          }, '删除') : null),
+            className: 'tw-prompt-manage is-danger', title: '删除这个片段',
+          },
+          h('svg', {
+            viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none',
+            stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+            'aria-hidden': 'true',
+          },
+          h('path', { d: 'M4 7h16' }),
+          h('path', { d: 'M9 7V4h6v3' }),
+          h('path', { d: 'M6 7l1 13h10l1-13' }),
+          h('path', { d: 'M10 11v5M14 11v5' })),
+          h('span', null, '删除')) : null),
         h('div', { style: { display: 'flex', gap: 18, alignItems: 'stretch', flexWrap: 'wrap' } },
           // Two separate material columns: keyframes belong to FL2VA, references
           // to Ref2VA. Keeping them apart stops the two pipelines from looking
           // like one pool of ten pictures.
-          h('div', { style: { display: 'grid', gap: 12, flex: '0 0 auto', alignContent: 'start' } },
+          h('div', {
+            style: mode === 'ref'
+              ? {
+                  display: 'grid', gap: 12, flex: '0 0 auto', alignContent: 'start', minWidth: 0,
+                  width: BOX * 3 + 2 * 14 + 20, maxWidth: '100%',
+                }
+              : { display: 'grid', gap: 12, flex: '0 0 auto', alignContent: 'start', minWidth: 0 },
+          },
             h('div', {
               className: 'tw-inset',
-              style: { display: 'grid', gap: 8, padding: 10 },
+              style: { display: 'grid', gap: 8, padding: 10, minWidth: 0 },
             },
             mode === 'fl'
               ? h('div', { style: { fontSize: 12, color: accent, fontWeight: 600 } }, '首尾帧（FL2VA）')
@@ -3414,18 +9772,52 @@ React.useEffect(() => {
             },
               mode === 'fl'
                 ? [imageField(shot, 'first', '首帧（可选）'), imageField(shot, 'last', '尾帧（可选）')]
-                : refFields)),
-            mode === 'ref' ? h('div', {
+                : refFields),
+            mode === 'ref' && !showAudioPanel ? h('div', {
+              style: { display: 'grid', gap: 5 },
+            },
+            h('button', {
+              type: 'button',
+              onClick: () => setAudioPanelsOpen((prev) => Object.assign({}, prev, { [shot.id]: true })),
+              title: '参考视频自带的声音会自动编号；这里只放你另外上传的音频',
+              style: {
+                width: '100%', padding: '6px 10px', borderRadius: 8,
+                border: '1px solid ' + c.borderStrong, background: c.layer2,
+                color: c.text, fontSize: 11.5, cursor: 'pointer', textAlign: 'center',
+              },
+            }, '＋ 添加额外音频'),
+            h('div', { style: { fontSize: 10.5, color: c.text2, lineHeight: 1.55 } },
+              '参考视频自带的声音会自动编号；需要另外上传声音时再添加。')) : null),
+            mode === 'ref' && showAudioPanel ? h('div', {
               className: 'tw-inset',
-              style: { display: 'grid', gap: 8, padding: 10 },
+              style: { display: 'grid', gap: 8, padding: 10, minWidth: 0 },
+            },
+            h('div', {
+              style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
             },
             h('div', { style: { fontSize: 12, color: accent, fontWeight: 600 } },
-              '参考音频（可选） · 已放 ' + audioUsed + ' 个'),
+              '额外添加的音频 · 已放 ' + audioUsed + ' 个'),
+            audioUsed === 0 ? h('button', {
+              type: 'button',
+              onClick: () => setAudioPanelsOpen((prev) => Object.assign({}, prev, { [shot.id]: false })),
+              style: {
+                padding: '2px 8px', borderRadius: 6, border: '1px solid ' + c.borderStrong,
+                background: c.layer2, color: c.text2, fontSize: 10.5, cursor: 'pointer',
+              },
+            }, '收起') : null),
+            audioNumberingNote ? h('div', {
+              style: {
+                fontSize: 10.5, lineHeight: 1.55, color: c.text,
+                background: c.layer1, border: '1px solid ' + c.borderStrong,
+                borderRadius: 8, padding: '6px 8px',
+              },
+            }, audioNumberingNote) : null,
             h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(200px, 1fr))', gap: 10 } },
-              audioKeys.map((key, i) => h(AudioSlot, {
+              audioKeys.map((key) => h(AudioSlot, {
                 key,
                 file: shot[key],
-                index: i,
+                label: audioLabels[key].label,
+                tag: audioLabels[key].tag,
                 onFile: (picked) => acceptAudio(picked, { shotId: shot.id, field: key }),
                 onClear: () => patchShot(shot.id, { [key]: '' }),
                 onPlay: () => setPlaying({
@@ -3436,13 +9828,18 @@ React.useEffect(() => {
                   path: shot[key],
                 }),
               }))),
-            h('div', { style: { fontSize: 10.5, color: c.text2 } },
-              '提示词里用 <Audio 1> 指定说话人；有音频时提交会自动切到「生成音频」')) : null),
+            h('div', { style: { fontSize: 10.5, color: c.text2, lineHeight: 1.65 } },
+              '每个已填参考槽会显示引用标签；AI 扩写会收到同一份清单。'
+              + '最终提示词不要使用“参考视频5 / 槽5”这类界面编号，直接使用引用标签。')) : null),
           h('div', { style: { flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: c.text2 } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-              h('span', null, '提示词（H3 三段式）'),
-              h('button', {
+              h('span', { style: { color: c.text, fontWeight: 600 } }, '提示词'),
+              h('div', {
+                style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto', minWidth: 0 },
+              },
+              canUndo ? h('button', {
                 type: 'button',
+                className: 'tw-btn',
                 onClick: () => {
                   patchShot(shot.id, { prompt: stored })
                   setUndoMap((prev) => {
@@ -3451,29 +9848,49 @@ React.useEffect(() => {
                     return next
                   })
                 },
-                disabled: !canUndo,
-                style: {
-                  padding: '3px 10px', borderRadius: 999, fontSize: 11.5, whiteSpace: 'nowrap',
-                  cursor: canUndo ? 'pointer' : 'default', opacity: canUndo ? 1 : 0.45,
-                  border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
-                },
-              }, '撤销'),
-              smallButton(busyMode === 'format' ? '转换中…' : '转 H3 格式', () => runPrompt(shot, 'format', mode), promptBusy !== null),
-              smallButton(busyMode === 'expand' ? '扩写中…' : 'AI 扩写', () => runPrompt(shot, 'expand', mode), promptBusy !== null, true),
-              h('span', {
-                title: engine.configFile
-                  ? '当前使用 ' + (engine.model ? engine.model.provider + '/' + engine.model.model : '未知模型')
-                    + '。更换方法：编辑 ' + engine.configFile
-                    + ' 里 agent-default-model 的 provider / model 两行，然后重启 DSH。'
-                  : '更换方法：编辑 DSH profile 的 cordis.patch.yml 里 agent-default-model 的 provider / model，然后重启 DSH。',
-                style: {
-                  fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap',
-                  borderBottom: '1px dotted ' + c.border, cursor: 'help',
-                },
-              }, '（DSH 全局默认模型，更换需改 profile 配置）')),
+                title: '撤销上一次提示词生成',
+                style: PROMPT_BUTTON_STYLE,
+              },
+              h('svg', {
+                viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none',
+                stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+                'aria-hidden': 'true',
+              },
+              h('path', { d: 'M9 14 4 9l5-5' }),
+              h('path', { d: 'M4 9h10a6 6 0 0 1 0 12h-2' })),
+              h('span', null, '撤销')) : null,
+              h('button', {
+                type: 'button', className: 'tw-btn',
+                onClick: () => runPrompt(shot, 'format', mode),
+                disabled: promptBusy !== null,
+                title: '把提示词整理成 H3 格式，并把口语化的素材引用改成正确标签（不新增内容）',
+                style: Object.assign({}, PROMPT_BUTTON_STYLE, {
+                  cursor: promptBusy !== null ? 'default' : 'pointer',
+                  opacity: promptBusy !== null ? 0.55 : 1,
+                }),
+              }, busyMode === 'format' ? '整理中…' : '规范提示词'),
+              h('button', {
+                type: 'button', className: 'tw-btn',
+                onClick: () => runPrompt(shot, 'expand', mode),
+                disabled: promptBusy !== null,
+                title: '使用当前提示词风格做 AI 扩写。使用 DSH 默认对话模型（不是 Tela 视频引擎模型）；要更换请修改 DSH 官方配置后重启。',
+                style: Object.assign({}, PROMPT_BUTTON_STYLE, {
+                  cursor: promptBusy !== null ? 'default' : 'pointer',
+                  opacity: promptBusy !== null ? 0.55 : 1,
+                }),
+              }, busyMode === 'expand' ? '扩写中…' : 'AI 扩写'),
+              h(PromptProfileMenuButton, {
+                group: promptGroup,
+                profile: promptProfile,
+                profiles: promptProfiles,
+                unified: true,
+                onSelectProfile: (id) => changePromptProfile(promptGroup, id),
+                onManage: () => openPromptManager(promptGroup),
+                panelRef: panelRootRef,
+              }),
+            )),
             h('textarea', {
               value: shot.prompt,
-              placeholder: 'integrated_multimodal_description: [Shot 1] ...\n  0.00-3.00 s: ...\n\noverall_soundscape: ...\n\nnon_diegetic_music: N/A',
               onChange: (e) => patchShot(shot.id, { prompt: e.target.value }),
               style: {
                 flex: 1, minHeight: 224, padding: '8px 10px', borderRadius: 8, fontSize: 13,
@@ -3482,7 +9899,13 @@ React.useEffect(() => {
               },
             })),
         ),
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 12, alignItems: 'end' } },
+        h('div', {
+          style: {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+            gap: 12, alignItems: 'end',
+          },
+        },
           field('画面比例', h('select', {
             value: shot.ratio,
             onChange: (e) => patchShot(shot.id, { ratio: e.target.value }),
@@ -3491,7 +9914,7 @@ React.useEffect(() => {
             background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
             },
           }, RATIOS.map(([label]) => h('option', { key: label, value: label }, label)))),
-          field('像素量（MP）', input({
+          field(latentActive ? '一采像素量（MP）' : '像素量（MP）', input({
             type: 'number', step: '0.1', min: '0.1', value: shot.mp,
             onChange: (e) => patchShot(shot.id, { mp: e.target.value }),
           })),
@@ -3503,18 +9926,47 @@ React.useEffect(() => {
             value: shot.seed,
             onChange: (e) => patchShot(shot.id, { seed: e.target.value }),
           })),
-          field('音频', h('select', {
-            value: shot.audio,
-            onChange: (e) => patchShot(shot.id, { audio: e.target.value }),
+          field('音频', audioModeSelect),
+        ),
+        mode === 'ref' ? h('div', {
+          style: {
+            fontSize: 11, lineHeight: 1.55, color: audioModeWarn ? c.warn : c.text2,
+            marginTop: -4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+          },
+        },
+        h('span', null, audioModeHint),
+        audioChoice === 'generate' && autoWouldForce ? h('button', {
+          type: 'button',
+          onClick: () => patchShot(shot.id, { audio: 'auto' }),
+          style: {
+            padding: '2px 8px', borderRadius: 6, border: '1px solid ' + SLOT_BUTTON_BORDER,
+            background: c.layer2, color: c.text, fontSize: 10.5, cursor: 'pointer',
+          },
+        }, '改用自动') : null) : null,
+        latentActive ? h('div', {
+          style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, alignItems: 'end' },
+        },
+        field('二采拆分（总步数 ' + (Number.isInteger(latentStepTotal) && latentStepTotal >= 2 ? latentStepTotal : '?') + '）', h('select', {
+            value: latentSplitValue,
+            disabled: latentSplitChoices.length === 0,
+            onChange: (e) => patchShot(shot.id, { latentSplit: e.target.value }),
             style: {
               padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
-            background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
+              background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
+              opacity: latentSplitChoices.length === 0 ? 0.55 : 1,
             },
-          }, [
-            ['generate', '生成音频'],
-            ['none', '无音频'],
-          ].map(([value, label]) => h('option', { key: value, value }, label)))),
-        ),
+          }, latentSplitChoices.length
+            ? latentSplitChoices.map((value) => h('option', { key: value, value }, latentSplitLabel(value)))
+            : [h('option', { key: 'invalid', value: '' }, '当前模型总步数无效')])),
+          field('二采倍率（相对一采）', input({
+            type: 'number', step: '0.25', min: '1', max: '4', value: shot.latentScale || '2',
+            onChange: (e) => patchShot(shot.id, { latentScale: e.target.value }),
+          })),
+          h('div', {
+            style: { gridColumn: '1 / -1', fontSize: 11, color: c.text2, lineHeight: 1.6 },
+          },
+          '一采 + 二采 = 总步数；每步 sigma 由 Tela 按当前模型调度自动生成。' +
+          '总步数在「修改模型配置 → 二采总步数方案」里改。')) : null,
         h('div', {
           style: {
             display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
@@ -3524,8 +9976,12 @@ React.useEffect(() => {
         },
           h('span', null, '实际：'),
           h('b', { style: { color: c.text, fontFamily: mono } },
-            sizeFor(shot).replace('x', '×') + ' · ' + mpFor(shot) + ' MP · '
-            + frames + ' 帧 · ' + (frames / FPS).toFixed(1) + ' 秒'),
+            latentActive && latentHigh
+              ? lowSize.replace('x', '×') + ' → ' + latentHigh.replace('x', '×')
+                + ' · 一采 ' + mpFor(shot) + ' MP → 二采 ' + highMp + ' MP · '
+                + frames + ' 帧 · ' + (frames / FPS).toFixed(1) + ' 秒'
+              : sizeFor(shot).replace('x', '×') + ' · ' + mpFor(shot) + ' MP · '
+                + frames + ' 帧 · ' + (frames / FPS).toFixed(1) + ' 秒'),
           h('span', { style: { color: c.brand, fontFamily: mono } }, '≈ ' + estimate(shot)),
           h('span', null, '（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）'),
           h('div', { style: { flex: 1 } }),
@@ -3546,53 +10002,32 @@ React.useEffect(() => {
             onChange: (e) => patchShot(shot.id, { framesText: e.target.value }),
           })),
         ) : null,
+        shot.manual && manualFrameAdjusted ? h('div', {
+          style: { fontSize: 11, color: c.warn, lineHeight: 1.6 },
+        }, !Number.isFinite(manualTypedFrames)
+          ? '帧数输入无法识别，会按 ' + frames + ' 帧提交。'
+          : '手动帧数会按 17n+5 对齐为 ' + frames + ' 帧提交。') : null,
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
-          button('提交任务', () => submitShot(shot), { primary: true, disabled: busy || !engine.canSubmit }),
-          h('span', { style: { fontSize: 11.5, color: c.text2 } },
-            engine.canSubmit ? '只提交本片段任务，可重复提交' : (engine.status === 'starting' ? '引擎加载中' : '先启动引擎')),
+          button('提交任务', () => submitShot(shot), { primary: true, disabled: busy }),
+          h('span', { style: { fontSize: 11.5, color: c.text2 } }, '只提交本片段任务'),
           h('div', { style: { flex: 1 } }),
           autoSaveToggle(),
-          null))
+          null),
+        h(SubmitEngineHint, {
+          pageId: mode === 'ref' ? 'ref' : 'fl',
+          pages: modelPages,
+          engine,
+          workRunning: workInProgress,
+        }))
       }
 
       // Tasks belong to the clip that produced them, so each card carries its own
       // list instead of one global table.
-      const shotTasks = (shot) => {
-        const rows = (state ? state.jobs || [] : []).filter((job) => job.source === shot.id)
-        if (!rows.length) return null
-        return h('div', {
-          style: {
-            border: '1px solid ' + c.borderStrong, borderRadius: 10, background: c.layer1,
-            boxShadow: '0 1px 3px rgba(0,0,0,0.07)', padding: '2px 12px 8px',
-          },
-        },
-        h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: '8px 0 2px' } },
-          '本片段的任务',
-          h('span', { style: { fontWeight: 400, marginLeft: 6 } }, '（引擎不支持中断渲染）')),
-        rows.map((job) => h(JobRow, {
-          key: job.id, job,
-          onContinue: (source, target) => continueFromFrame(source, target),
-          onReveal: (target) => run(async () => {
-            await call('POST', '/reveal', { path: target.savedTo })
-          }),
-          onPreview: (target) => setPlaying({
-            name: target.savedTo ? target.savedTo.split(/[\\/]/).pop() : (target.name || target.id),
-            url: target.savedTo
-              ? API + '/clip?path=' + encodeURIComponent(target.savedTo)
-              : API + '/preview?id=' + encodeURIComponent(target.id),
-            saved: Boolean(target.savedTo),
-            path: target.savedTo || '',
-          }),
-          onSave: (id) => run(async () => {
-            const saved = await call('POST', '/save', { id, name: shot.name || '' })
-            flash('已保存到 ' + saved.path)
-          }),
-          onDiscard: (id) => run(async () => {
-            await call('POST', '/discard', { id })
-            flash('已放弃这条，临时文件已删除')
-          }),
-        })))
-      }
+      const shotTasks = (shot) => renderTaskPanel(
+        (state ? state.jobs || [] : []).filter((job) => job.source === shot.id),
+        '本片段的任务',
+        shot.name,
+      )
 
       const addBlock = () => h('section', {
         key: 'add',
@@ -3613,68 +10048,79 @@ React.useEffect(() => {
 
       // 首尾帧 and 参考图 are separate queues: different checkpoint, different
       // material, and a preset that only applies after a restart.
-      const tabs = [['fl', '首尾帧'], ['ref', '参考图'], ['feature', '长视频'], ['remake', '换人'], ['scene', '换场景'], ['upscale', '超分'], ['outputs', '视频库'], ['logs', '引擎日志']]
+      const tabs = [['fl', '首尾帧'], ['ref', '参考图'], ['image', '文生图'], ['imgedit', '图生图'], ['redraw', '重绘'], ['feature', '长视频'], ['remake', '换人'], ['scene', '换场景'], ['upscale', '超分']]
+      const utilityTabs = [['outputs', '视频库'], ['images', '图片库'], ['logs', '引擎日志']]
 
       // --- super-resolution tab -------------------------------------------------
       // Upscaling is a separate model, so it can only run with the engine stopped.
       const upscaleRuns = () => (state && Array.isArray(state.upscales) ? state.upscales : [])
-      const upscaleFiles = () => {
+      const upscaleMediaName = /\.(?:mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts|png|jpe?g|webp)$/i
+      const isUpscaleImageName = (value) => /\.(?:png|jpe?g|webp)$/i.test(String(value || ''))
+      const isUpscaleVideoName = (value) => /\.(?:mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts)$/i.test(String(value || ''))
+      const upscaleVideoFiles = () => {
         const base = state && Array.isArray(state.outputs) ? state.outputs : []
-        const rows = base.map((row) => ({ path: row.path, name: row.name, probe: row.probe }))
+        const rows = base.map((row) => ({ path: row.path, name: row.name, probe: row.probe, kind: 'video' }))
         for (const extra of upscaleExtra) {
-          if (!rows.some((row) => row.path === extra.path)) rows.unshift(extra)
+          if (!isUpscaleVideoName(extra.path)) continue
+          if (!rows.some((row) => row.path === extra.path)) rows.unshift(Object.assign({}, extra, { kind: 'video' }))
         }
         return rows
       }
-      const pickedSources = () => upscaleFiles().filter((row) => upscaleSel[row.path]).map((row) => row.path)
+      const upscaleImageFiles = () => {
+        const base = Array.isArray(upscaleLibraryImages) ? upscaleLibraryImages : []
+        const rows = base.map((row) => ({
+          path: row.path, name: row.name, bytes: row.bytes, at: row.at,
+          meta: row.meta || null, probe: null, kind: 'image',
+        }))
+        for (const extra of upscaleExtra) {
+          if (!isUpscaleImageName(extra.path)) continue
+          if (!rows.some((row) => row.path === extra.path)) rows.unshift(Object.assign({}, extra, { kind: 'image' }))
+        }
+        return rows
+      }
+      const upscaleFiles = () => (upscaleSourceKind === 'image' ? upscaleImageFiles() : upscaleVideoFiles())
+      const pickedSources = () => upscaleVideoFiles().concat(upscaleImageFiles())
+        .filter((row) => upscaleSel[row.path])
+        .map((row) => row.path)
 
       const submitUpscale = (sources) => run(async () => {
-        if (!sources.length) throw new Error('先选择要超分的视频')
-        const model = (upscalers && upscalers.length)
-          ? (upscaleModel || upscalers[0].id)
-          : ''
-        const out = await call('POST', '/upscale', { sources, modelId: model, scale: upscaleScale })
+        if (!sources.length) throw new Error('先选择要超分的文件')
+        const out = await call('POST', '/upscale', { sources })
         flash('已加入超分队列：' + (out.queued || sources.length) + ' 个', c.ok)
         setUpscaleSel({})
         setUpscaleExtra([])
       })
 
-      const pickUpscaleFile = (key, label) => run(async () => {
-        const out = await call('POST', '/pick-file', { kind: 'safetensors' })
-        if (!out || !out.path) {
-          if (out && out.error) throw new Error(out.error)
-          return
-        }
-        await call('POST', '/settings', { [key]: out.path })
-        setUpscalers(null)
-        flash('已选择' + label + '，已重新扫描', c.ok)
-      })
-
-      const dropUpscale = (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        const files = Array.from((event.dataTransfer && event.dataTransfer.files) || [])
-          .filter((file) => /\.mp4$/i.test(file.name || ''))
-        if (!files.length) { flash('只能拖入 mp4 文件', c.warn); return }
+      const addUpscaleFiles = (rawFiles) => {
+        const files = Array.from(rawFiles || [])
+          .filter((file) => upscaleMediaName.test(file.name || ''))
+        if (!files.length) { flash('只能添加视频或图片文件', c.warn); return }
         run(async () => {
           const added = []
           for (const file of files) {
+            const fallbackType = isUpscaleImageName(file.name)
+              ? (/\.png$/i.test(file.name) ? 'image/png'
+                : (/\.webp$/i.test(file.name) ? 'image/webp' : 'image/jpeg'))
+              : 'video/mp4'
             const res = await fetch(API + '/upload?name=' + encodeURIComponent(file.name), {
               method: 'POST',
-              headers: { 'Content-Type': file.type || 'video/mp4' },
+              headers: { 'Content-Type': file.type || fallbackType },
               body: file,
             })
             const payload = await res.json().catch(() => ({}))
             if (!res.ok) throw new Error(payload.error || ('上传失败 HTTP ' + res.status))
+            const uploadedPath = payload.path
             added.push({
-              path: payload.path,
-              name: pathName(payload.path),
+              path: uploadedPath,
+              name: pathName(uploadedPath),
               bytes: payload.bytes,
               probe: payload.probe || null,
               at: Date.now(),
+              kind: isUpscaleImageName(uploadedPath) ? 'image' : 'video',
             })
           }
           setUpscaleExtra((prev) => prev.concat(added))
+          if (added[0] && added[0].kind) setUpscaleSourceKind(added[0].kind)
           setUpscaleSel((prev) => {
             const next = Object.assign({}, prev)
             for (const row of added) next[row.path] = true
@@ -3684,15 +10130,31 @@ React.useEffect(() => {
         })
       }
 
+      const dropUpscale = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        addUpscaleFiles(event.dataTransfer && event.dataTransfer.files)
+      }
+
       const upscaleView = () => {
-        const selectStyle = {
-          padding: '4px 10px', borderRadius: 8, fontSize: 12,
-          color: c.text, background: c.layer2, border: '1px solid ' + c.border,
-        }
-        // RelayVSR is a one-step keyframe pass plus a flash decoder, so it costs a
-        // fraction of what SeedVR2 needed per frame.
+        const upscaleModelPage = modelPages && modelPages.upscale
+        const upscaleSummary = upscaleModelPage && upscaleModelPage.summary
+        const upscaleVersionName = upscaleSummary ? upscaleSummary.versionName : ''
+        const upscaleModelField = upscaleSummary && Array.isArray(upscaleSummary.fields)
+          ? upscaleSummary.fields.find((field) => field && field.role === 'upscaler')
+          : null
+        const upscaleModelFile = String(
+          (upscaleModelField && (upscaleModelField.title || upscaleModelField.value)) || '',
+        )
+        const upscaleIsSeedvr = Boolean(
+          (upscaleSummary && upscaleSummary.kind === 'seedvr2') || /seedvr/i.test(upscaleModelFile),
+        )
+        // RelayVSR is a one-step keyframe pass plus a flash decoder, so 0.12s/frame
+        // is only a rough guide for that family. SeedVR2 speed varies too much to
+        // pretend we can estimate it here.
         const SECONDS_PER_FRAME = 0.12
         const estimate = (file) => {
+          if (upscaleIsSeedvr) return 0
           const probe = file.probe || {}
           const frames = probe.frames || (probe.duration && probe.fps ? Math.round(probe.duration * probe.fps) : 0)
           if (!frames) return 0
@@ -3701,15 +10163,26 @@ React.useEffect(() => {
         const pace = (seconds) => seconds >= 90
           ? '约 ' + Math.round(seconds / 60) + ' 分钟'
           : '约 ' + Math.max(1, Math.round(seconds)) + ' 秒'
-        const models = upscalers || []
-        const model = models.find((item) => item.id === upscaleModel) || models[0] || null
-        const vramMB = state && state.sys ? state.sys.vramTotalMB : null
-        const needMB = model ? model.needMB : 0
-        const tight = Boolean(vramMB && needMB && needMB > vramMB * 0.92)
         const busy = engine.status === 'ready' || engine.status === 'starting'
-        const files = upscaleFiles()
+        const videos = upscaleVideoFiles()
+        const images = upscaleImageFiles()
+        const sourceIsImage = upscaleSourceKind === 'image'
+        const files = sourceIsImage ? images : videos
         const picked = pickedSources()
         const runs = upscaleRuns()
+        const videoSelected = videos.filter((file) => upscaleSel[file.path]).length
+        const imageSelected = images.filter((file) => upscaleSel[file.path]).length
+        const chosenVideos = videos.filter((file) => upscaleSel[file.path])
+        const chosenImages = images.filter((file) => upscaleSel[file.path])
+        const chosenCount = chosenVideos.length + chosenImages.length
+        const totalSeconds = chosenVideos.reduce((sum, file) => sum + estimate(file), 0)
+        const chosenParts = []
+        if (chosenVideos.length) chosenParts.push('视频 ' + chosenVideos.length + ' 个')
+        if (chosenImages.length) chosenParts.push('图片 ' + chosenImages.length + ' 张')
+        const refreshImages = () => run(async () => {
+          setUpscaleLibraryImages(await loadAllImagesForUpscale())
+          flash('已刷新图片库', c.ok)
+        })
         const startNow = () => submitUpscale(picked)
         // Stop only. Starting the upscale is the user's next, separate action.
         const stopOnly = () => run(async () => {
@@ -3722,83 +10195,163 @@ React.useEffect(() => {
           else next[file] = true
           return next
         })
+        const sourceKindButton = (kind, label, count) => {
+          const active = upscaleSourceKind === kind
+          return h('button', {
+            type: 'button',
+            onClick: () => setUpscaleSourceKind(kind),
+            style: {
+              padding: '4px 10px', borderRadius: 6, fontSize: 11.5, cursor: 'pointer',
+              border: '1px solid ' + (active ? c.brand : 'transparent'),
+              background: active ? 'color-mix(in srgb, ' + c.brand + ' 15%, transparent)' : 'transparent',
+              color: active ? c.brand : c.text2,
+              whiteSpace: 'nowrap',
+            },
+          }, label + (count ? ' (' + count + ')' : ''))
+        }
+        const imageSourceModeLabel = (meta) => meta.mode === 'edit' ? '图生图'
+          : (meta.mode === 'redraw' ? '重绘'
+            : (meta.mode === 'text' ? '文生图'
+              : (meta.mode === 'upscale' ? '超分' + (meta.scale ? ' ×' + meta.scale : '') : '')))
+        const imageSourceTile = (file) => {
+          const meta = file.meta || {}
+          const isSelected = Boolean(upscaleSel[file.path])
+          const facts = [
+            meta.width && meta.height ? meta.width + '×' + meta.height : '分辨率未知',
+            imageSourceModeLabel(meta),
+            typeof file.bytes === 'number' && file.bytes
+              ? (file.bytes / 1048576).toFixed(1) + ' MB'
+              : null,
+            file.at
+              ? new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+              : null,
+          ].filter(Boolean).join(' · ')
+          return h('div', {
+            key: file.path,
+            className: 'tw-row',
+            style: {
+              position: 'relative', display: 'grid', gap: 5, padding: 6, borderRadius: 10,
+              border: '1px solid ' + (isSelected ? c.brand : c.border), background: c.layer2,
+              minWidth: 0,
+            },
+          },
+          h('label', {
+            title: '选择这张图片',
+            onClick: (event) => event.stopPropagation(),
+            style: {
+              position: 'absolute', top: 8, left: 8, zIndex: 2,
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              padding: 3, borderRadius: 6, border: '1px solid rgba(255,255,255,0.32)',
+              background: 'rgba(0,0,0,0.58)', cursor: 'pointer',
+            },
+          }, h('input', {
+            type: 'checkbox',
+            checked: isSelected,
+            'aria-label': '选择图片',
+            onChange: () => toggle(file.path),
+            style: { width: 14, height: 14, margin: 0, cursor: 'pointer' },
+          })),
+          h('button', {
+            type: 'button', title: file.path,
+            onClick: () => setZoom({ path: file.path }),
+            style: {
+              display: 'block', width: '100%', aspectRatio: '1', padding: 0, border: 'none',
+              background: 'transparent', cursor: 'zoom-in', borderRadius: 8, overflow: 'hidden',
+            },
+          }, h('img', {
+            src: API + '/image?path=' + encodeURIComponent(file.path),
+            alt: file.name || '图片',
+            loading: 'lazy', decoding: 'async',
+            style: {
+              display: 'block', width: '100%', height: '100%', objectFit: 'cover',
+              background: 'var(--dsw-alias-bg-layer-1)',
+            },
+          })),
+          h('div', {
+            title: file.path,
+            style: {
+              minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              fontSize: 11, color: c.text,
+            },
+          }, file.name),
+          h('div', {
+            title: facts,
+            style: {
+              minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              fontSize: 10.5, color: c.text2, fontFamily: mono,
+            },
+          }, facts))
+        }
+        const videoSourceRow = (file) => {
+          const probe = file.probe || {}
+          const meta = file.meta || {}
+          const facts = [
+            probe.width ? probe.width + '×' + probe.height : '分辨率未知',
+            probe.duration ? probe.duration.toFixed(1) + ' 秒' : null,
+            estimate(file) ? '预计 ' + pace(estimate(file)) : null,
+            typeof file.bytes === 'number' && file.bytes
+              ? (file.bytes / 1048576).toFixed(1) + ' MB'
+              : null,
+            file.at
+              ? new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+              : null,
+          ].filter(Boolean).join(' · ')
+          return h('label', {
+            key: file.path,
+            className: 'tw-row',
+            style: {
+              display: 'flex', gap: 10, alignItems: 'center', padding: '7px 8px',
+              borderRadius: 8, cursor: 'pointer', fontSize: 12,
+            },
+          },
+          h('input', {
+            type: 'checkbox', checked: Boolean(upscaleSel[file.path]),
+            onChange: () => toggle(file.path),
+          }),
+          h('div', { style: { flex: '1 1 auto', minWidth: 0, display: 'grid', gap: 2 } },
+            h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 } },
+              h('span', {
+                style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+                title: file.path,
+              }, file.name),
+              meta.scale
+                ? h('span', {
+                    style: {
+                      flex: '0 0 auto', fontSize: 10, padding: '0 6px', borderRadius: 999,
+                      color: c.ok, background: 'color-mix(in srgb, ' + c.ok + ' 15%, transparent)',
+                      border: '1px solid color-mix(in srgb, ' + c.ok + ' 35%, transparent)',
+                    },
+                  }, '已超分 ×' + meta.scale)
+                : null),
+            h('div', {
+              style: { color: c.text2, fontFamily: mono, fontSize: 10.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+            }, facts)),
+          h('button', {
+            type: 'button', className: 'tw-btn tw-soft',
+            onClick: (event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              setPlaying({
+                name: file.name,
+                url: API + '/clip?path=' + encodeURIComponent(file.path),
+                saved: true,
+                path: file.path,
+              })
+            },
+            style: {
+              flex: '0 0 auto', padding: '4px 10px', borderRadius: 8, fontSize: 11.5,
+              cursor: 'pointer', color: c.text,
+            },
+          }, '▶ 播放'))
+        }
         return h('div', { style: { display: 'grid', gap: 12 } },
           h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 10 } },
-            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
-              h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
-                h('div', { style: { fontSize: 13, fontWeight: 600 } }, '超分（把已有片子放大）'),
-                h('div', { style: { fontSize: 11.5, color: c.warn } },
-                  '目前仅接入RelayVSR 2x，后续会接入其他超分模型')),
-              h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-                h('span', {
-                  style: { fontSize: 11, color: c.text2, fontFamily: mono, maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                  title: '输出文件夹',
-                }, state && state.outputDir ? '输出到 tela 安装文件夹下的 output' : ''),
-                h('button', {
-                  type: 'button',
-                  className: 'tw-btn tw-ghost',
-                  onClick: () => run(async () => {
-                    if (!(state && state.outputDir)) return
-                    await call('POST', '/reveal', { path: state.outputDir })
-                  }),
-                  style: { padding: '3px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
-                }, '打开输出文件夹'))),
-            h('div', {
-              style: {
-                display: 'grid', gap: 6, padding: '10px 12px', borderRadius: 10,
-                background: c.layer2, fontSize: 11.5, color: c.text2, lineHeight: 1.7,
-              },
-            },
-            h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '超分模型和 VAE'),
-            h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
-              h('span', null, '模型：'),
-              h('span', { style: { fontFamily: mono, color: model ? c.text : c.warn, wordBreak: 'break-all' } },
-                model ? model.name : '没找到')),
-            h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
-              h('span', null, 'VAE：'),
-              h('span', {
-                style: {
-                  fontFamily: mono, wordBreak: 'break-all',
-                  color: upscaleInfo && upscaleInfo.vae && upscaleInfo.vae.path ? c.text : c.warn,
-                },
-              }, upscaleInfo && upscaleInfo.vae && upscaleInfo.vae.path
-                ? 'model\\vae\\relayvsr_flash_vae_x2_fp32.safetensors'
-                : '没找到')),
-            model ? null : h('div', null,
-              '把 RelayVSR 2x 模型放到 tela 安装文件夹下的 model\\upscale_models 里（或 ComfyUI 的 upscale_models 里，如果你填了 ComfyUI 目录）；也可以点「选择模型文件」指定。'),
-            upscaleInfo && upscaleInfo.vae && upscaleInfo.vae.path ? null : h('div', null,
-              '把 VAE（relayvsr_flash_vae_x2_fp32.safetensors）放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要子文件夹），然后重新扫描。'),
-            h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-              h('button', {
-                type: 'button', className: 'tw-btn tw-ghost',
-                onClick: () => pickUpscaleFile('upscaleModel', '超分模型'),
-                style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
-              }, '选择模型文件…'),
-
-              h('button', {
-                type: 'button', className: 'tw-btn tw-ghost',
-                onClick: () => { setUpscalers(null); flash('正在重新扫描…', c.warn) },
-                style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
-              }, '重新扫描'))),
-            h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
-              h('span', { style: { color: c.text2 } }, '模型'),
-              h('select', {
-                value: model ? model.id : '',
-                onChange: (event) => setUpscaleModel(event.target.value),
-                disabled: !models.length,
-                style: selectStyle,
-              }, models.length
-                ? models.map((item) => h('option', { key: item.id, value: item.id },
-                    item.label + ' · 约需 ' + (item.needMB / 1024).toFixed(1) + 'G'))
-                : h('option', { value: '' }, upscalers ? '没有找到放大模型' : '读取中…')),
-              h('span', { style: { color: c.text2 } }, '倍率'),
-              h('span', { style: { fontFamily: mono, color: c.text } }, '×2（固定）'),
-              tight ? h('span', { style: { color: c.warn, fontSize: 11.5 } },
-                '⚠ 这块显卡（' + (vramMB / 1024).toFixed(0) + 'G）可能装不下，建议换更小的模型') : null),
-            !models.length && upscalers
-              ? h('div', { style: { fontSize: 11.5, color: c.text2 } },
-                  '把 seedvr2 / relayvsr 权重放进 tela 模型根的 upscale_models\\ 目录，或 ComfyUI 的 models\\upscale_models\\ 下')
-              : null,
+            h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+              h('div', { style: { fontSize: 13, fontWeight: 600 } }, '超分（把已有视频或图片放大）'),
+              h('div', { style: { fontSize: 11.5, color: c.text2 } },
+                '模型、VAE 和倍率由当前超分版本'
+                + (upscaleVersionName ? '「' + upscaleVersionName + '」' : '')
+                + '配置决定')),
             busy
               ? h('div', {
                   style: {
@@ -3813,92 +10366,77 @@ React.useEffect(() => {
                 h('div', { style: { flex: 1 } }),
                 button('停止引擎', stopOnly, { primary: true }))
               : null,
-            (() => {
-              const chosen = files.filter((file) => upscaleSel[file.path])
-              const totalSeconds = chosen.reduce((sum, file) => sum + estimate(file), 0)
-              return h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-                button(busy ? '开始超分（先停引擎）' : '开始超分', startNow, { primary: true, disabled: busy || !chosen.length }),
-                h('span', { style: { fontSize: 11.5, color: c.text2 } },
-                  chosen.length
-                    ? '已选 ' + chosen.length + ' 个，按顺序处理' + (totalSeconds ? ' · 合计 ' + pace(totalSeconds) : '')
-                    : '先在下面选择或拖入视频'))
-            })()),
+            h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
+              button(busy ? '开始超分（先停引擎）' : '开始超分', startNow, { primary: true, disabled: busy || !chosenCount }),
+              h('span', { style: { fontSize: 11.5, color: c.text2 } },
+                chosenCount
+                  ? '已选 ' + chosenParts.join('、') + '，按顺序处理'
+                    + (totalSeconds ? ' · 视频预计 ' + pace(totalSeconds) : '')
+                  : '先在下面选择或拖入视频或图片'))),
           h('section', {
             className: 'tw-card',
             style: { padding: 12, display: 'grid', gap: 8 },
             onDragOver: (event) => event.preventDefault(),
             onDrop: dropUpscale,
           },
-          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-            h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '源文件（视频库）'),
-            h('div', { style: { fontSize: 11, color: c.text2 } }, '拖入 mp4 也可以')),
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '源文件'),
+              h('div', {
+                style: {
+                  display: 'inline-flex', gap: 2, padding: 2, borderRadius: 8,
+                  border: '1px solid ' + c.border, background: c.layer2,
+                },
+              },
+              sourceKindButton('video', '视频', videoSelected),
+              sourceKindButton('image', '图片', imageSelected))),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+              sourceIsImage
+                ? h('button', {
+                    type: 'button', className: 'tw-btn tw-ghost', onClick: refreshImages,
+                    style: { padding: '4px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
+                  }, '刷新图片')
+                : null,
+              h('label', {
+                title: '选择视频或图片文件',
+                style: {
+                  padding: '4px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer',
+                  border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+                  whiteSpace: 'nowrap',
+                },
+              }, '添加文件',
+              h('input', {
+                type: 'file', multiple: true,
+                accept: 'image/png,image/jpeg,image/webp,video/*,.mp4,.mov,.webm,.mkv,.avi,.m4v,.png,.jpg,.jpeg,.webp',
+                style: { display: 'none' },
+                onChange: (event) => {
+                  const list = Array.from(event.target.files || [])
+                  event.target.value = ''
+                  addUpscaleFiles(list)
+                },
+              })),
+              h('div', { style: { fontSize: 11, color: c.text2 } }, '或拖入'))),
           h('div', {
-            style: { display: 'grid', gap: 4, maxHeight: 260, overflowY: 'auto' },
+            style: {
+              display: 'grid', gap: 4,
+              maxHeight: sourceIsImage ? 380 : 260,
+              overflowY: 'auto',
+            },
           },
           files.length
-            ? files.map((file) => {
-                const probe = file.probe || {}
-                const meta = file.meta || {}
-                const facts = [
-                  probe.width ? probe.width + '×' + probe.height : '分辨率未知',
-                  probe.duration ? probe.duration.toFixed(1) + ' 秒' : null,
-                  estimate(file) ? '预计 ' + pace(estimate(file)) : null,
-                  typeof file.bytes === 'number' && file.bytes
-                    ? (file.bytes / 1048576).toFixed(1) + ' MB'
-                    : null,
-                  file.at
-                    ? new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-                    : null,
-                ].filter(Boolean).join(' · ')
-                return h('label', {
-                  key: file.path,
-                  className: 'tw-row',
+            ? sourceIsImage
+              ? h('div', {
                   style: {
-                    display: 'flex', gap: 10, alignItems: 'center', padding: '7px 8px',
-                    borderRadius: 8, cursor: 'pointer', fontSize: 12,
+                    display: 'grid', gap: 10,
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                    alignContent: 'start',
                   },
-                },
-                h('input', {
-                  type: 'checkbox', checked: Boolean(upscaleSel[file.path]),
-                  onChange: () => toggle(file.path),
-                }),
-                h('div', { style: { flex: '1 1 auto', minWidth: 0, display: 'grid', gap: 2 } },
-                  h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 } },
-                    h('span', {
-                      style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                      title: file.path,
-                    }, file.name),
-                    meta.scale
-                      ? h('span', {
-                          style: {
-                            flex: '0 0 auto', fontSize: 10, padding: '0 6px', borderRadius: 999,
-                            color: c.ok, background: 'color-mix(in srgb, ' + c.ok + ' 15%, transparent)',
-                            border: '1px solid color-mix(in srgb, ' + c.ok + ' 35%, transparent)',
-                          },
-                        }, '已超分 ×' + meta.scale)
-                      : null),
-                  h('div', {
-                    style: { color: c.text2, fontFamily: mono, fontSize: 10.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-                  }, facts)),
-                h('button', {
-                  type: 'button', className: 'tw-btn tw-soft',
-                  onClick: (event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setPlaying({
-                      name: file.name,
-                      url: API + '/clip?path=' + encodeURIComponent(file.path),
-                      saved: true,
-                      path: file.path,
-                    })
-                  },
-                  style: {
-                    flex: '0 0 auto', padding: '4px 10px', borderRadius: 8, fontSize: 11.5,
-                    cursor: 'pointer', color: c.text,
-                  },
-                }, '▶ 播放'))
-              })
-            : h('div', { style: { fontSize: 12, color: c.text2 } }, '视频库是空的，先出片或拖入文件')),
+                }, files.map(imageSourceTile))
+              : files.map(videoSourceRow)
+            : h('div', { style: { fontSize: 12, color: c.text2 } },
+              sourceIsImage && upscaleLibraryImages === null
+                ? '读取中…'
+                : (sourceIsImage ? '图片库是空的，先出图或拖入图片' : '视频库是空的，先出片或拖入文件'))),
           h('div', {
             onDragOver: (event) => event.preventDefault(),
             onDrop: dropUpscale,
@@ -3906,15 +10444,20 @@ React.useEffect(() => {
               padding: '14px 10px', borderRadius: 10, textAlign: 'center',
               border: '1px dashed ' + c.borderStrong, fontSize: 12, color: c.text2,
             },
-          }, '把 mp4 拖到这里加入列表')),
+          }, '把视频或图片拖到这里加入列表')),
           runs.length
             ? h('section', { className: 'tw-card', style: { padding: 12, display: 'grid', gap: 6 } },
                 h('div', { style: { fontSize: 12.5, fontWeight: 600, marginBottom: 2 } }, '超分任务'),
-                runs.map((runRow) => h('div', {
-                  key: runRow.id,
-                  className: 'tw-row',
-                  style: { display: 'grid', gap: 4, padding: '7px 8px', borderRadius: 8 },
-                },
+                runs.map((runRow) => {
+                  const rowIsImage = runRow.kind === 'image'
+                    || (runRow.kind !== 'video' && isUpscaleImageName(runRow.output || runRow.source))
+                  const rowDir = rowIsImage ? (state && state.imageDir) : (state && state.videoDir)
+                  const outputPath = runRow.path || ((rowDir || '') + '\\' + (runRow.output || ''))
+                  return h('div', {
+                    key: runRow.id,
+                    className: 'tw-row',
+                    style: { display: 'grid', gap: 4, padding: '7px 8px', borderRadius: 8 },
+                  },
                 h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12 } },
                   h('span', { style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                     runRow.source + (runRow.output ? ' → ' + runRow.output : '')),
@@ -3950,20 +10493,26 @@ React.useEffect(() => {
                   title: runRow.error,
                 }, runRow.error) : null,
                 runRow.status === 'done' ? h('div', { style: { display: 'flex', gap: 6, marginTop: 2 } },
-                  h('button', {
-                    type: 'button', className: 'tw-btn tw-soft',
-                    onClick: () => setPlaying({
-                      name: runRow.output,
-                      url: API + '/clip?path=' + encodeURIComponent(runRow.path || ((state.outputDir || '') + '\\' + runRow.output)),
-                      saved: true,
-                      path: runRow.path || ((state.outputDir || '') + '\\' + runRow.output),
-                    }),
-                    style: { padding: '3px 10px', borderRadius: 8, fontSize: 11, cursor: 'pointer', color: c.text },
-                  }, '播放'),
+                  rowIsImage
+                    ? h('button', {
+                        type: 'button', className: 'tw-btn tw-soft',
+                        onClick: () => setZoom({ path: outputPath }),
+                        style: { padding: '3px 10px', borderRadius: 8, fontSize: 11, cursor: 'pointer', color: c.text },
+                      }, '查看')
+                    : h('button', {
+                        type: 'button', className: 'tw-btn tw-soft',
+                        onClick: () => setPlaying({
+                          name: runRow.output,
+                          url: API + '/clip?path=' + encodeURIComponent(outputPath),
+                          saved: true,
+                          path: outputPath,
+                        }),
+                        style: { padding: '3px 10px', borderRadius: 8, fontSize: 11, cursor: 'pointer', color: c.text },
+                      }, '播放'),
                   h('button', {
                     type: 'button', className: 'tw-btn tw-soft',
                     onClick: () => run(async () => {
-                      await call('POST', '/reveal', { path: runRow.path || ((state.outputDir || '') + '\\' + runRow.output) })
+                      await call('POST', '/reveal', { path: outputPath })
                     }),
                     style: { padding: '3px 10px', borderRadius: 8, fontSize: 11, cursor: 'pointer', color: c.text },
                   }, '在文件夹中显示')) : null,
@@ -3975,8 +10524,953 @@ React.useEffect(() => {
                     flash('已取消', c.warn)
                   }),
                   style: { justifySelf: 'start', padding: '3px 10px', borderRadius: 8, fontSize: 11, color: c.error, cursor: 'pointer' },
-                }, '取消') : null)))
+                }, '取消') : null)}))
             : null)
+      }
+      // --- H3-Image tab ---------------------------------------------------------
+      const imageView = (mode = 'text') => {
+        const imageInput = {
+          padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text,
+          background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border,
+          outline: 'none', boxSizing: 'border-box',
+        }
+        const isEdit = mode === 'edit'
+        const isRedraw = mode === 'redraw'
+        const isText = !isEdit && !isRedraw
+        const modePrompt = isRedraw
+          ? imageRedrawPrompt
+          : (isEdit ? imageEditPrompt : imagePrompt)
+        const setModePrompt = isRedraw
+          ? setImageRedrawPrompt
+          : (isEdit ? setImageEditPrompt : setImagePrompt)
+        const promptBusy = isRedraw
+          ? imageRedrawPromptBusy
+          : (isEdit ? imageEditPromptBusy : imagePromptBusy)
+        const setPromptBusy = isRedraw
+          ? setImageRedrawPromptBusy
+          : (isEdit ? setImageEditPromptBusy : setImagePromptBusy)
+        const promptUndo = isRedraw
+          ? imageRedrawPromptUndo
+          : (isEdit ? imageEditPromptUndo : imagePromptUndo)
+        const setPromptUndo = isRedraw
+          ? setImageRedrawPromptUndo
+          : (isEdit ? setImageEditPromptUndo : setImagePromptUndo)
+        const modePromptSettings = isRedraw
+          ? imageRedrawPromptSettings
+          : (isEdit ? imageEditPromptSettings : imageTextPromptSettings)
+        const setModePromptSettings = isRedraw
+          ? setImageRedrawPromptSettings
+          : (isEdit ? setImageEditPromptSettings : setImageTextPromptSettings)
+        const modeTemplates = Array.isArray(modePromptSettings.templates)
+          ? modePromptSettings.templates : []
+        const selectedBaseTemplate = modeTemplates.find(
+          (item) => item.id === modePromptSettings.fixedBaseId,
+        ) || null
+        const fixedBaseText = selectedBaseTemplate && selectedBaseTemplate.text.trim()
+          ? selectedBaseTemplate.text.trim() : ''
+        const promptReady = Boolean(modePrompt.trim() || fixedBaseText)
+        const updateModePromptSettings = (patch) => {
+          setModePromptSettings((prev) => Object.assign({}, prev, patch))
+        }
+        const applyImageTemplate = (templateId) => {
+          const template = modeTemplates.find((item) => item.id === templateId)
+          if (!template || !template.text.trim()) return
+          if (modePrompt === template.text) return
+          setPromptUndo(modePrompt.trim() ? modePrompt : '')
+          setModePrompt(template.text)
+        }
+        const modeName = isRedraw ? imageRedrawName : (isEdit ? imageEditName : imageName)
+        const setModeName = isRedraw ? setImageRedrawName : (isEdit ? setImageEditName : setImageName)
+        const modeAspect = isEdit ? imageEditAspect : imageAspect
+        const setModeAspect = isEdit ? setImageEditAspect : setImageAspect
+        const modeMP = isEdit ? imageEditMP : imageMP
+        const setModeMP = isEdit ? setImageEditMP : setImageMP
+        const modeSeed = isRedraw ? imageRedrawSeed : (isEdit ? imageEditSeed : imageSeed)
+        const setModeSeed = isRedraw ? setImageRedrawSeed : (isEdit ? setImageEditSeed : setImageSeed)
+        const modeCount = isRedraw ? imageRedrawCount : (isEdit ? imageEditCount : imageCount)
+        const setModeCount = isRedraw ? setImageRedrawCount : (isEdit ? setImageEditCount : setImageCount)
+        const modelPageId = isRedraw ? 'repaint' : 'image'
+        const modeLabel = isText ? '文生图' : (isEdit ? '图生图' : '重绘')
+        const editSlots = isEdit ? imageEditSources : []
+        const editFilled = isEdit ? imageEditSources.filter((path) => path) : []
+        const editSlotLabels = []
+        if (isEdit) {
+          let order = 0
+          for (const path of imageEditSources) {
+            if (path) {
+              order += 1
+              editSlotLabels.push('参考图 ' + order)
+            } else {
+              editSlotLabels.push('参考图')
+            }
+          }
+        }
+        const editSlotLabelNodes = editSlotLabels.map((label, index) => {
+          if (index < 2) return label
+          return h(React.Fragment, null, label,
+            h('button', {
+              type: 'button',
+              title: '移除这个参考图框',
+              'aria-label': '移除参考图框',
+              onClick: (event) => { event.stopPropagation(); removeImageEditSlot(index) },
+              style: {
+                width: 18, height: 18, marginLeft: 2, padding: 0, borderRadius: 999,
+                border: '1px solid ' + c.borderStrong, background: c.layer1,
+                color: c.text2, fontSize: 14, lineHeight: '16px', cursor: 'pointer',
+                flex: '0 0 auto',
+              },
+            }, '−'))
+        })
+        const redrawRefLabels = []
+        let redrawRefOrder = 0
+        for (const path of imageRedrawRefs) {
+          if (path) {
+            redrawRefOrder += 1
+            redrawRefLabels.push('参考图 ' + redrawRefOrder)
+          } else {
+            redrawRefLabels.push('参考图')
+          }
+        }
+        const redrawRefLabelNodes = redrawRefLabels.map((label, index) => {
+          if (index < 2) return label
+          return h(React.Fragment, null, label,
+            h('button', {
+              type: 'button',
+              title: '移除这个参考图框',
+              'aria-label': '移除参考图框',
+              onClick: (event) => { event.stopPropagation(); removeImageRedrawRefSlot(index) },
+              style: {
+                width: 18, height: 18, marginLeft: 2, padding: 0, borderRadius: 999,
+                border: '1px solid ' + c.borderStrong, background: c.layer1,
+                color: c.text2, fontSize: 14, lineHeight: '16px', cursor: 'pointer',
+                flex: '0 0 auto',
+              },
+            }, '−'))
+        })
+        const imageSource = isRedraw ? imageRedrawSource : ''
+        const imageSourceDims = isRedraw ? imageRedrawDims : null
+        const firstEditDims = isEdit && editFilled.length
+          ? (imageEditDims[editFilled[0]] || null)
+          : null
+        const imageInfo = pageEngineMatch(modelPageId, modelPages, engine)
+        const imageConfigured = Boolean(imageInfo && !pageModelNeedsConfig(imageInfo.page))
+        const editRatio = isEdit
+          ? (modeAspect === 'auto'
+              ? (firstEditDims ? [firstEditDims.w, firstEditDims.h] : null)
+              : (RATIO_MAP[modeAspect] || RATIO_MAP['1:1']))
+          : null
+        const solved = isRedraw
+          ? null
+          : solveSize(isEdit ? (editRatio || RATIO_MAP['1:1']) : (RATIO_MAP[modeAspect] || RATIOS[2][1]), modeMP)
+        const sizeValue = solved ? (solved.w + 'x' + solved.h) : ''
+        const imageSizePending = isEdit && modeAspect === 'auto'
+          && editFilled.length > 0 && !firstEditDims
+        const sourceReady = isText
+          ? true
+          : (isEdit ? editFilled.length > 0 && !imageSizePending : Boolean(imageSource))
+        const actionLabel = isText ? '生成图片' : (isEdit ? '开始改图' : '开始重绘')
+        const outputEndpoint = isText ? '/image/generate' : (isEdit ? '/image/edit' : '/image/redraw')
+        const defaultNameKind = isText ? 'image' : (isEdit ? 'imgedit' : 'redraw')
+        const submitImage = () => run(async () => {
+          const currentPrompt = modePrompt.trim()
+          const prompt = fixedBaseText && currentPrompt
+            ? fixedBaseText + '\n\n' + currentPrompt
+            : (fixedBaseText || currentPrompt)
+          if (!prompt) throw new Error('请先写提示词，或选择固定底稿')
+          if (isEdit) {
+            if (!editFilled.length) throw new Error('请先上传参考图')
+            if (modeAspect === 'auto' && !firstEditDims) throw new Error('参考图尺寸还没读出来，稍等一下')
+          }
+          if (isRedraw) {
+            if (!imageRedrawSource) throw new Error('请先上传底图')
+            const denoise = Number(imageRedrawDenoise)
+            if (!Number.isFinite(denoise) || denoise <= 0 || denoise > 1) {
+              throw new Error('降噪必须在 0 到 1 之间（不能为 0）')
+            }
+            if (String(denoise) !== String(imageRedrawDenoise)) setImageRedrawDenoise(String(denoise))
+            if (imageRedrawFacefix && !imageRedrawMask) throw new Error('facefix 需要先绘制遮罩')
+            if (imageRedrawMask && imageRedrawDims && imageRedrawMaskDims
+              && (imageRedrawDims.w !== imageRedrawMaskDims.w || imageRedrawDims.h !== imageRedrawMaskDims.h)) {
+              throw new Error('遮罩尺寸必须与底图一致')
+            }
+          }
+          const count = normalizeImageCount(modeCount)
+          setModeCount(String(count))
+          const outputName = String(modeName || '').trim()
+            || (defaultNamePrefix(defaultNameKind) + shortStamp())
+          let sessionResults = normalizeImageResults([
+            ...(Array.isArray(imageResults) ? imageResults : []),
+            ...readImageResults(),
+          ])
+          await ensureEngineForPage(modelPageId)
+          let completed = 0
+          let lastName = ''
+          setImageProgress({ done: 0, total: count })
+          try {
+            for (let index = 0; index < count; index += 1) {
+              const payload = {
+                prompt,
+                seed: modeSeed,
+                n: 1,
+                name: outputName,
+              }
+              if (isText) payload.size = sizeValue
+              if (isEdit) {
+                payload.size = sizeValue
+                payload.images = editFilled
+              }
+              if (isRedraw) {
+                payload.image = imageRedrawSource
+                payload.denoise = String(Number(imageRedrawDenoise))
+                if (imageRedrawMask) {
+                  payload.mask = imageRedrawMask
+                  payload.maskGrow = Number(imageRedrawMaskGrow) || 0
+                  payload.maskFeather = Number(imageRedrawMaskFeather) || 0
+                  payload.maskInvert = Boolean(imageRedrawMaskInvert)
+                }
+                if (imageRedrawFacefix) payload.facefix = true
+                const redrawRefs = imageRedrawRefs.filter((path) => path)
+                if (redrawRefs.length) payload.refs = redrawRefs
+              }
+              const out = await call('POST', outputEndpoint, payload)
+              const generated = Array.isArray(out && out.images) ? out.images : []
+              if (generated.length) {
+                const last = generated[generated.length - 1]
+                lastName = (last && last.name) || lastName
+              }
+              completed += generated.length
+              sessionResults = normalizeImageResults([
+                ...generated,
+                ...sessionResults,
+              ])
+              try {
+                window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(sessionResults))
+              } catch { /* storage blocked */ }
+              setImageResults(sessionResults)
+              setImageProgress({ done: completed, total: count })
+            }
+          } catch (error) {
+            if (count > 1) {
+              const reason = String((error && error.message) || error)
+              throw new Error(completed > 0
+                ? '已生成 ' + completed + ' 张；第 ' + (completed + 1) + ' 张失败：' + reason
+                : '第 1 张失败：' + reason)
+            }
+            throw error
+          } finally {
+            setImageProgress(null)
+          }
+          flash(new Date().toLocaleTimeString() + ' · ' + (
+            count > 1
+              ? '已生成 ' + completed + ' 张图片'
+              : '已生成：' + (lastName || outputName)
+          ))
+        })
+        const expandImagePrompt = () => run(async () => {
+          const idea = modePrompt.trim()
+          if (!idea) throw new Error('先在提示词框里写一句话')
+          if (isEdit && !editFilled.length) throw new Error('请先上传参考图')
+          setPromptBusy(true)
+          try {
+            const promptInput = buildImageExpandInput({
+              mode,
+              idea,
+              promptLanguage: modePromptSettings.language === 'zh' ? 'zh' : 'en',
+              aspectRatio: modeAspect,
+              canvas: imageRedrawSource,
+              refs: imageRedrawRefs,
+              images: editFilled,
+              mask: imageRedrawMask,
+            })
+            const out = await call('POST', '/prompt', promptInput)
+            if (!out || typeof out.text !== 'string' || !out.text.trim()) {
+              throw new Error('模型没有返回扩写结果')
+            }
+            setPromptUndo(modePrompt)
+            setModePrompt(out.text)
+            const note = typeof out.note === 'string' && out.note ? '（' + out.note + '）' : ''
+            flash(new Date().toLocaleTimeString() + ' · 已扩写 · ' + (out.model || '模型') + note,
+              out.note ? c.warn : c.ok)
+          } finally {
+            setPromptBusy(false)
+          }
+        })
+        const redrawFieldLabel = { fontSize: 11.5, fontWeight: 600, color: c.text2, lineHeight: 1.2 }
+        const redrawFieldHint = { fontSize: 11, color: c.text2, lineHeight: 1.5 }
+        const aiExpandTitle = isRedraw
+          ? '按官方 H3-Image 重绘提示词要求做 AI 扩写（使用 DSH 默认对话模型）'
+          : (isEdit
+            ? '按官方 H3-Image 参考图编辑提示词要求做 AI 扩写（使用 DSH 默认对话模型）'
+            : '按官方 H3-Image 提示词要求做 AI 扩写（使用 DSH 默认对话模型）')
+        const imageExpandDisabled = promptBusy || busy || !modePrompt.trim() || (isEdit && !editFilled.length)
+        const imagePromptButton = (disabled) => Object.assign({}, PROMPT_BUTTON_STYLE, {
+          cursor: disabled ? 'default' : 'pointer',
+          opacity: disabled ? 0.55 : 1,
+        })
+        const promptLanguageButton = (active) => Object.assign({}, PROMPT_BUTTON_STYLE, {
+          border: '1px solid ' + (active ? c.brand : SLOT_BUTTON_BORDER),
+          background: active ? c.layer1 : c.layer2, color: active ? c.text : c.text2,
+        })
+        // Results persist in one sessionStorage list, but each tab renders only
+        // rows belonging to its own image mode.
+        const latest = (Array.isArray(imageResults) ? imageResults : [])
+          .filter((row) => (row && row.mode ? row.mode : 'text') === mode)
+        return h('div', { style: { display: 'grid', gap: 16 } },
+          h('section', {
+            className: 'tw-card',
+            style: { padding: 16, display: 'grid', gap: 12 },
+          },
+          h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
+            h('div', { style: { fontSize: 15, fontWeight: 600, color: c.text } }, modeLabel),
+            h('div', { style: { fontSize: 11.5, color: c.text2 } },
+              isText
+                ? 'MiniMax-H3-Image · 结果自动保存到输出目录的 image 文件夹'
+                : (isEdit
+                  ? 'MiniMax-H3-Image · 参考图改图 · 结果自动保存到输出目录的 image 文件夹'
+                  : 'Ref2VA · 底图重绘 · 结果自动保存到输出目录的 image 文件夹')),
+            h('div', { style: { flex: 1 } }),
+            h('button', {
+              type: 'button',
+              onClick: () => setTab('images'),
+              style: {
+                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
+                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+              },
+            }, '图片库')),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '名称'),
+            h('input', {
+              value: modeName,
+              onChange: (event) => setModeName(event.target.value),
+              placeholder: isText
+                ? '留空自动用「文生图-月日-时分」命名'
+                : (isEdit ? '留空自动用「图生图-月日-时分」命名' : '留空自动用「重绘-月日-时分」命名'),
+              style: Object.assign({}, imageInput, {
+                width: 280, maxWidth: '100%', flex: '0 1 280px', minWidth: 180,
+              }),
+            })),
+          !isText ? h('div', {
+            style: {
+              display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap',
+              padding: '10px 12px', borderRadius: 10, border: '1px solid ' + c.border,
+              background: c.layer2,
+            },
+          },
+          isEdit
+            ? [
+                ...editSlots.map((path, index) => h(ImageSlot, {
+                  key: 'edit-ref-' + index,
+                  label: editSlotLabelNodes[index] || '参考图',
+                  file: path || '',
+                  dims: path && imageEditDims[path] ? imageEditDims[path].w + '×' + imageEditDims[path].h : '',
+                  active: imageEditActive === index,
+                  onSelect: () => setImageEditActive(index),
+                  onFile: (file) => replaceImageEditRef(index, file),
+                  onOpen: () => { if (path) setZoom({ path }) },
+                  onMeta: (width, height) => {
+                    if (!path || !(width > 0 && height > 0)) return
+                    setImageEditDims((prev) => Object.assign({}, prev, { [path]: { w: width, h: height } }))
+                  },
+                  onClear: () => clearImageEditRef(index),
+                  accept: 'image/png,image/jpeg,image/webp',
+                })),
+                imageEditSources.length < IMAGE_EDIT_MAX_REFS ? h(ImageAddTile, {
+                  key: 'edit-ref-add',
+                  label: '添加参考图',
+                  onAdd: appendImageEditSlot,
+                }) : null,
+              ]
+            : [
+                h(ImageSlot, {
+                  key: 'redraw-base',
+                  label: '底图',
+                  file: imageSource,
+                  dims: imageSourceDims ? imageSourceDims.w + '×' + imageSourceDims.h : '',
+                    active: imageRedrawFocus === 'base',
+                    onSelect: () => setImageRedrawFocus('base'),
+                    onFile: (file) => {
+                      setImageRedrawFocus('base')
+                      acceptRedrawBase(file)
+                    },
+                  onOpen: () => { if (imageSource) setZoom({ path: imageSource }) },
+                  onMeta: (width, height) => {
+                    if (width > 0 && height > 0) setImageRedrawDims({ w: width, h: height })
+                  },
+                    onClear: () => {
+                      setImageRedrawSource('')
+                      setImageRedrawDims(null)
+                      setImageRedrawMask('')
+                      setImageRedrawMaskDims(null)
+                      setImageRedrawFacefix(false)
+                      setImageRedrawMaskGrow('0')
+                      setImageRedrawMaskFeather('0')
+                      setImageRedrawMaskInvert(false)
+                    },
+                    accept: 'image/png,image/jpeg,image/webp',
+                  }),
+                  h(MaskSlot, {
+                    key: 'redraw-mask',
+                    label: '遮罩',
+                    file: imageRedrawMask,
+                    dims: imageRedrawMaskDims ? imageRedrawMaskDims.w + '×' + imageRedrawMaskDims.h : '',
+                    disabled: !imageSource,
+                    onEdit: openRedrawMaskEditor,
+                  }),
+                ...imageRedrawRefs.map((path, index) => h(ImageSlot, {
+                  key: 'redraw-ref-' + index,
+                  label: redrawRefLabelNodes[index] || '参考图',
+                  file: path || '',
+                  active: imageRedrawFocus === 'ref:' + index,
+                  onSelect: () => setImageRedrawFocus('ref:' + index),
+                  onFile: (file) => replaceImageRedrawRef(index, file),
+                  onOpen: () => { if (path) setZoom({ path }) },
+                  onClear: () => clearImageRedrawRef(index),
+                  accept: 'image/png,image/jpeg,image/webp',
+                })),
+                imageRedrawRefs.length < IMAGE_EDIT_MAX_REFS ? h(ImageAddTile, {
+                  key: 'redraw-ref-add',
+                  label: '添加参考图',
+                  onAdd: appendImageRedrawRefSlot,
+                }) : null,
+              ])
+          : null,
+          h('div', { style: { display: 'grid', gap: 8 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '提示词'),
+              h('select', {
+                value: '',
+                disabled: !modeTemplates.length,
+                'aria-label': '套用模板',
+                title: modeTemplates.length ? '把当前模式的模板填入提示词框' : '当前模式还没有模板',
+                onChange: (event) => {
+                  const templateId = event.target.value
+                  event.target.value = ''
+                  if (templateId) applyImageTemplate(templateId)
+                },
+                style: Object.assign({}, imageInput, { width: 152 }),
+              }, [
+                h('option', { value: '' }, modeTemplates.length ? '套用模板…' : '还没有模板'),
+                ...modeTemplates.map((item) => h('option', { key: item.id, value: item.id },
+                  item.name || '未命名模板')),
+              ]),
+              h('button', {
+                type: 'button', className: 'tw-btn',
+                onClick: () => openImageTemplateManager(mode, modeLabel, {
+                  startNew: true, initialText: modePrompt,
+                }),
+                disabled: !modePrompt.trim(),
+                title: modePrompt.trim() ? '把当前提示词保存为模板' : '先在提示词框里写内容',
+                style: imagePromptButton(!modePrompt.trim()),
+              }, '存为模板'),
+              h('button', {
+                type: 'button', className: 'tw-btn',
+                onClick: () => openImageTemplateManager(mode, modeLabel, {}),
+                title: '管理当前模式的模板库',
+                style: imagePromptButton(false),
+              }, '管理模板')),
+            h('textarea', {
+              value: modePrompt,
+              onChange: (event) => setModePrompt(event.target.value),
+              spellCheck: false,
+              placeholder: isText
+                ? '描述你想要的画面，例如：阳光下的咖啡馆人像，35mm 镜头，纪实光感'
+                : (isEdit
+                  ? '描述要改什么，例如：把参考图里的外套换成红色，背景保持不变；可用 <Picture 1> 指代参考图'
+                  : '描述目标画面，例如：把这张照片重绘成更清晰的 35mm 纪实摄影风格'),
+              style: {
+                width: '100%', minHeight: 170, padding: '10px 12px', borderRadius: 10, outline: 'none',
+                fontSize: 12.5, lineHeight: 1.7, color: c.text,
+                background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border,
+                fontFamily: mono, boxSizing: 'border-box', resize: 'vertical',
+              },
+            }),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              h('button', {
+                type: 'button', className: 'tw-btn',
+                onClick: expandImagePrompt,
+                disabled: imageExpandDisabled,
+                title: aiExpandTitle
+                  + (!modePrompt.trim() ? '；先在提示词框里写一句话' : '')
+                  + (isEdit && !editFilled.length ? '；先上传参考图' : ''),
+                style: imagePromptButton(imageExpandDisabled),
+              }, promptBusy ? '扩写中…' : 'AI 扩写'),
+              h('span', { style: { fontSize: 11, color: c.text2 } }, '扩写语言'),
+              h('button', {
+                type: 'button',
+                'aria-pressed': modePromptSettings.language === 'zh',
+                title: 'AI 扩写结果使用中文',
+                onClick: () => updateModePromptSettings({ language: 'zh' }),
+                style: promptLanguageButton(modePromptSettings.language === 'zh'),
+              }, '中文'),
+              h('button', {
+                type: 'button',
+                'aria-pressed': modePromptSettings.language !== 'zh',
+                title: 'AI 扩写结果使用英文',
+                onClick: () => updateModePromptSettings({ language: 'en' }),
+                style: promptLanguageButton(modePromptSettings.language !== 'zh'),
+              }, 'English'),
+              promptUndo ? h('button', {
+                type: 'button', className: 'tw-btn',
+                onClick: () => {
+                  setModePrompt(promptUndo)
+                  setPromptUndo('')
+                },
+                title: '撤销上一次提示词修改',
+                style: PROMPT_BUTTON_STYLE,
+              }, '撤销') : null),
+            h('div', { style: { display: 'grid', gap: 6 } },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '固定底稿'),
+                h('select', {
+                  value: selectedBaseTemplate ? selectedBaseTemplate.id : '',
+                  disabled: !modeTemplates.length,
+                  'aria-label': '固定底稿',
+                  title: '固定底稿会在生成时自动加在本次提示词前面；默认无',
+                  onChange: (event) => updateModePromptSettings({ fixedBaseId: event.target.value }),
+                  style: Object.assign({}, imageInput, { width: 210 }),
+                }, [
+                  h('option', { value: '' }, '无（不拼接）'),
+                  ...modeTemplates.map((item) => h('option', { key: item.id, value: item.id },
+                    item.name || '未命名模板')),
+                ]),
+                h('span', { style: { fontSize: 11, color: c.text2 } },
+                  selectedBaseTemplate ? '生成时自动加在本次提示词前' : '当前不使用固定底稿')),
+              selectedBaseTemplate ? h('div', {
+                title: selectedBaseTemplate.text,
+                style: {
+                  fontSize: 11, color: c.text2, lineHeight: 1.6,
+                  whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                },
+              }, selectedBaseTemplate.text) : null)),
+          isRedraw
+            ? h('div', {
+                className: 'tw-inset',
+                style: { display: 'grid', gap: 12, padding: '12px 14px', border: '1px solid ' + c.border },
+              },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '重绘参数'),
+                h('span', {
+                  style: {
+                    padding: '2px 8px', borderRadius: 999, border: '1px solid ' + c.border,
+                    background: 'var(--dsw-alias-bg-layer-1)', fontSize: 11, color: c.text2,
+                  },
+                }, '底图 ' + (imageSourceDims
+                  ? imageSourceDims.w + '×' + imageSourceDims.h
+                  : (imageSource ? '读取中…' : '未上传')))),
+              h('div', {
+                style: {
+                  display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                  gap: '12px 18px', alignItems: 'start',
+                },
+              },
+                h('div', { style: { display: 'grid', gap: 6, minWidth: 0 } },
+                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                    h('span', { style: redrawFieldLabel }, '降噪'),
+                    h('span', { style: { flex: 1 } }),
+                    h('span', { style: { fontFamily: mono, fontSize: 12, color: c.text } }, imageRedrawDenoise)),
+                  h('input', {
+                    type: 'range', min: '0.05', max: '1', step: '0.05',
+                    value: imageRedrawDenoise,
+                    'aria-label': '降噪',
+                    onChange: (event) => setImageRedrawDenoise(event.target.value),
+                    style: { width: '100%', margin: 0, accentColor: c.brand },
+                  }),
+                  h('span', { style: redrawFieldHint }, '越低越接近底图，越高改动越大')),
+                h('label', { style: { display: 'grid', gap: 6, minWidth: 0 } },
+                  h('span', { style: redrawFieldLabel }, '种子'),
+                h('input', {
+                  value: modeSeed, inputMode: 'numeric', placeholder: '-1',
+                  'aria-label': '种子',
+                  onChange: (event) => setModeSeed(event.target.value),
+                    style: Object.assign({}, imageInput, { width: '100%', boxSizing: 'border-box' }),
+                  }),
+                  h('span', { style: redrawFieldHint }, '留空或 -1 每次随机；填数字固定可复现')),
+                h('div', { style: { display: 'grid', gap: 6, minWidth: 0 } },
+                  h('span', { style: redrawFieldLabel }, 'facefix'),
+                  h('label', {
+                    title: '只重画遮罩圈出的人脸区域，再把结果贴回底图（需要先绘制遮罩）',
+                    style: {
+                      display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 34,
+                      color: imageRedrawMask ? c.text : c.text2,
+                      cursor: imageRedrawMask ? 'pointer' : 'not-allowed',
+                    },
+                  },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: imageRedrawFacefix,
+                      disabled: !imageRedrawMask,
+                      onChange: (event) => setImageRedrawFacefix(event.target.checked),
+                    }),
+                    h('span', null, imageRedrawMask ? '只精修遮罩内的人脸区域' : '需要先绘制遮罩')),
+                  h('span', { style: redrawFieldHint },
+                    imageRedrawMask ? '关闭时重绘整个遮罩区域' : '绘制遮罩后可用'))))
+            : h('div', {
+                style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 },
+              },
+              h('span', { style: { color: c.text2 } }, '比例'),
+              h('select', {
+                value: modeAspect,
+                onChange: (event) => {
+                  setModeAspect(event.target.value)
+                },
+                style: Object.assign({}, imageInput, { width: isEdit ? 128 : 78 }),
+              }, [
+                ...(isEdit ? [h('option', { key: 'auto', value: 'auto' }, '自动（参考图）')] : []),
+                ...RATIOS.map(([label]) => h('option', { key: label, value: label }, label)),
+              ]),
+              h('span', { style: { color: c.text2 } }, '像素'),
+              h('input', {
+                value: modeMP, inputMode: 'decimal', placeholder: '4',
+                onChange: (event) => setModeMP(event.target.value),
+                style: Object.assign({}, imageInput, { width: 66 }),
+              }),
+              h('span', { style: { color: c.text2 } }, 'MP'),
+              h('span', { style: { color: c.text2, fontFamily: mono } },
+                imageSizePending ? '读取参考图尺寸…' : sizeValue),
+              h('span', { style: { color: c.text2 } },
+                '种子（留空或 -1 = 每次随机；填数字 = 固定可复现）'),
+              h('input', {
+                value: modeSeed, inputMode: 'numeric', placeholder: '-1',
+                onChange: (event) => setModeSeed(event.target.value),
+                style: Object.assign({}, imageInput, { width: 130 }),
+              })),
+          h('div', {
+            style: {
+              display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+              paddingTop: 12, borderTop: '1px solid ' + c.border,
+            },
+          },
+            button(actionLabel, submitImage, {
+              primary: true,
+              disabled: busy || !imageConfigured || !promptReady || !sourceReady,
+            }),
+            h('div', {
+              title: '连续出图可用于抽卡，建议种子随机',
+              style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: c.text2 },
+            },
+            h('span', null, '张数'),
+            h('input', {
+              type: 'number', min: 1, max: 8, step: 1,
+              value: modeCount, disabled: busy,
+              'aria-label': '生成张数',
+              onChange: (event) => setModeCount(event.target.value),
+              onBlur: () => setModeCount(String(normalizeImageCount(modeCount))),
+              style: Object.assign({}, imageInput, { width: 62, textAlign: 'center' }),
+            }),
+            h('span', null, '张')),
+            h('span', { style: { fontSize: 11.5, color: c.text2 } },
+              !imageConfigured
+                ? (isRedraw
+                  ? '请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 主模型、文本编码器和图片 VAE）'
+                  : '请先在右侧「修改模型配置」里配置图片模型（H3-Image 主模型、文本编码器和图片 VAE）')
+                : (busy
+                  ? (imageProgress && imageProgress.total > 1
+                    ? '正在生成 ' + Math.min(imageProgress.total, imageProgress.done + 1)
+                      + ' / ' + imageProgress.total + '…'
+                    : '正在生成图片，请稍候…')
+                  : (!sourceReady
+                    ? (isEdit
+                      ? (imageSizePending ? '正在读取参考图尺寸…' : '请先上传参考图')
+                      : '请先上传底图')
+                    : (!promptReady ? '请先写提示词，或选择固定底稿' : '')))),
+            h('div', { style: { flex: 1 } }),
+            h('span', { style: { fontSize: 11, color: c.text2 } }, 'PNG')),
+          h(SubmitEngineHint, {
+            pageId: modelPageId, taskLabel: modeLabel, pages: modelPages,
+            engine, workRunning: workInProgress,
+          })),
+          latest.length ? h('section', {
+            className: 'tw-card',
+            style: { padding: 16, display: 'grid', gap: 12 },
+          },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
+              '生成结果（' + latest.length + '）')),
+          h('div', {
+            style: {
+              display: 'grid', gap: 12,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+            },
+          }, latest.map((row) => h('div', {
+              key: row.path,
+              style: {
+                position: 'relative',
+                display: 'grid', gap: 6, padding: 8, borderRadius: 10,
+                border: '1px solid ' + c.border, background: c.layer2,
+              },
+            },
+            h('button', {
+              type: 'button',
+              title: '复制图片',
+              onClick: (event) => {
+                event.stopPropagation()
+                run(async () => {
+                  await copyImageToClipboard(row.path)
+                  flash('已复制图片', c.ok)
+                })
+              },
+              style: {
+                position: 'absolute', top: 12, right: 12, zIndex: 2,
+                padding: '4px 8px', borderRadius: 7, fontSize: 11, lineHeight: 1.2,
+                border: '1px solid rgba(255,255,255,0.28)', background: 'rgba(0,0,0,0.58)',
+                color: '#fff', cursor: 'pointer', backdropFilter: 'blur(4px)',
+              },
+            }, '复制'),
+            h('button', {
+              type: 'button', title: row.path,
+              onClick: () => setZoom({ path: row.path }),
+              style: {
+                display: 'block', width: '100%', padding: 0, border: 'none',
+                background: 'transparent', cursor: 'zoom-in', borderRadius: 8, overflow: 'hidden',
+              },
+            }, h('img', {
+              src: API + '/image?path=' + encodeURIComponent(row.path),
+              alt: row.name || '生成的图片',
+              loading: 'lazy', decoding: 'async',
+              style: {
+                display: 'block', width: '100%', height: 200, objectFit: 'contain',
+                background: 'var(--dsw-alias-bg-layer-1)',
+              },
+            })),
+            h('div', {
+              style: {
+                display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: c.text2,
+              },
+            },
+            h('span', {
+              title: row.name || '',
+              style: {
+                flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap', fontFamily: mono, color: c.text,
+              },
+            }, row.name || 'image'),
+            ),
+            h('div', {
+              style: {
+                fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
+                overflow: 'hidden', textOverflow: 'ellipsis',
+              },
+            }, [
+              (row.mode || 'text') === 'edit'
+                ? '图生图'
+                : ((row.mode || 'text') === 'redraw' ? '重绘' : '文生图'),
+              row.width && row.height ? row.width + '×' + row.height : row.size,
+              row.seed !== undefined && row.seed !== null && row.seed !== '' ? '种子 ' + row.seed : '',
+              row.bytes ? (Math.round(row.bytes / 1024) + ' KB') : '',
+            ].filter(Boolean).join(' · ')))))
+          ) : null
+        )
+      }
+      const imageLibraryView = () => {
+        const images = imageClips || []
+        const imageDir = state && state.imageDir ? state.imageDir : ''
+        const imagePageSelected = images.filter((row) => imageSelected[row.path]).length
+        const actionStyle = {
+          padding: '4px 8px', borderRadius: 7, fontSize: 11, cursor: 'pointer',
+          border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
+        }
+        const imagePager = h('div', {
+          style: {
+            display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center',
+            marginTop: 12, fontSize: 12, color: c.text2, flexWrap: 'wrap',
+          },
+        },
+        h('button', {
+          type: 'button', disabled: imagePageInfo.page <= 1,
+          onClick: () => setImagePage(Math.max(1, imagePageInfo.page - 1)),
+          style: {
+            padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
+            cursor: imagePageInfo.page <= 1 ? 'default' : 'pointer',
+            opacity: imagePageInfo.page <= 1 ? 0.55 : 1,
+            border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
+          },
+        }, '‹ 上一页'),
+        h('span', null, '第 ' + imagePageInfo.page + ' / ' + imagePageInfo.pages + ' 页 · 共 ' + imagePageInfo.total + ' 条'),
+        h('button', {
+          type: 'button', disabled: imagePageInfo.page >= imagePageInfo.pages,
+          onClick: () => setImagePage(Math.min(imagePageInfo.pages, imagePageInfo.page + 1)),
+          style: {
+            padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
+            cursor: imagePageInfo.page >= imagePageInfo.pages ? 'default' : 'pointer',
+            opacity: imagePageInfo.page >= imagePageInfo.pages ? 0.55 : 1,
+            border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
+          },
+        }, '下一页 ›'))
+        const imageCard = (file) => {
+          const meta = file.meta || {}
+          const isSelected = Boolean(imageSelected[file.path])
+          const facts = [
+            meta.mode === 'edit' ? '图生图'
+              : (meta.mode === 'redraw' ? '重绘'
+                : (meta.mode === 'text' ? '文生图'
+                  : (meta.mode === 'upscale' ? '超分' + (meta.scale ? ' ×' + meta.scale : '') : ''))),
+            meta.width && meta.height ? meta.width + '×' + meta.height : (meta.size || ''),
+            meta.seed !== undefined && meta.seed !== null ? '种子 ' + meta.seed : '',
+            file.bytes ? (Math.round(file.bytes / 1024) + ' KB') : '',
+          ].filter(Boolean).join(' · ')
+          const cardAction = (label, onClick, danger) => h('button', {
+            type: 'button', onClick,
+            style: Object.assign({}, actionStyle, danger
+              ? { border: '1px solid ' + c.error, color: c.error }
+              : {}),
+          }, label)
+          return h('div', {
+            key: file.path,
+            style: {
+              position: 'relative',
+              display: 'grid', gap: 6, padding: 8, borderRadius: 10,
+              border: '1px solid ' + (isSelected ? c.brand : c.border), background: c.layer2,
+            },
+          },
+          h('label', {
+            key: 'select',
+            title: '选择图片',
+            onClick: (event) => event.stopPropagation(),
+            style: {
+              position: 'absolute', top: 12, left: 12, zIndex: 3,
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              padding: 4, borderRadius: 7, border: '1px solid rgba(255,255,255,0.32)',
+              background: 'rgba(0,0,0,0.58)', cursor: 'pointer', backdropFilter: 'blur(4px)',
+            },
+          }, h('input', {
+            type: 'checkbox',
+            checked: isSelected,
+            'aria-label': '选择图片',
+            onChange: () => toggleImageSelected(file.path),
+            style: { width: 14, height: 14, margin: 0, cursor: 'pointer' },
+          })),
+          h('button', {
+            key: 'copy',
+            type: 'button', title: '复制图片',
+            onClick: (event) => {
+              event.stopPropagation()
+              run(async () => {
+                await copyImageToClipboard(file.path)
+                flash('已复制图片', c.ok)
+              })
+            },
+            style: {
+              position: 'absolute', top: 12, right: 12, zIndex: 3,
+              padding: '4px 8px', borderRadius: 7, fontSize: 11, lineHeight: 1.2,
+              border: '1px solid rgba(255,255,255,0.28)', background: 'rgba(0,0,0,0.58)',
+              color: '#fff', cursor: 'pointer', backdropFilter: 'blur(4px)',
+            },
+          }, '复制'),
+          h('button', {
+            type: 'button', title: file.path,
+            onClick: () => setZoom({ path: file.path }),
+            style: {
+              display: 'block', width: '100%', padding: 0, border: 'none',
+              background: 'transparent', cursor: 'zoom-in', borderRadius: 8, overflow: 'hidden',
+            },
+          }, h('img', {
+            src: API + '/image?path=' + encodeURIComponent(file.path),
+            alt: file.name || '图片',
+            loading: 'lazy', decoding: 'async',
+            style: {
+              display: 'block', width: '100%', height: 200, objectFit: 'contain',
+              background: 'var(--dsw-alias-bg-layer-1)',
+            },
+          })),
+          h('div', {
+            title: meta.promptHead || file.path,
+            style: {
+              minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              fontFamily: mono, fontSize: 11.5, color: c.text,
+            },
+          }, file.name || 'image'),
+          h('div', {
+            style: {
+              fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
+              overflow: 'hidden', textOverflow: 'ellipsis',
+            },
+          }, facts),
+          h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+            cardAction('查看', () => setZoom({ path: file.path })),
+            cardAction('文件夹', () => run(async () => {
+              await call('POST', '/reveal', { path: file.path })
+            })),
+            cardAction('删除', () => setPendingImageDelete([file.path]), true)))
+        }
+        return h('section', {
+          style: {
+            border: '1px solid ' + c.borderStrong, borderRadius: 12, background: c.layer1,
+            boxShadow: '0 1px 3px rgba(0,0,0,0.07)', padding: 16,
+          },
+        },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 4 } },
+          h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
+            '图片库（' + imagePageInfo.total + '）'),
+          h('div', { style: { flex: 1 } }),
+          h('button', {
+            type: 'button', disabled: !imageDir,
+            onClick: () => run(async () => {
+              if (!imageDir) throw new Error('图片文件夹还没有创建')
+              await call('POST', '/reveal', { path: imageDir })
+            }),
+            style: {
+              padding: '5px 12px', borderRadius: 8, fontSize: 12,
+              cursor: imageDir ? 'pointer' : 'default', opacity: imageDir ? 1 : 0.55,
+              border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+            },
+          }, '打开文件夹')),
+        h('div', { style: { fontSize: 11.5, color: c.text2, marginBottom: 10, fontFamily: mono, wordBreak: 'break-all' } },
+          imageDir ? '输出到 tela 安装文件夹下的 output\\image' : ''),
+        h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 } },
+          h('label', {
+            title: '全选本页',
+            style: {
+              display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12,
+              color: c.text2, whiteSpace: 'nowrap', cursor: images.length ? 'pointer' : 'default',
+            },
+          }, h('input', {
+            type: 'checkbox',
+            checked: images.length > 0 && imagePageSelected === images.length,
+            disabled: !images.length,
+            onChange: (event) => {
+              if (!event.target.checked) { setImageSelected({}); return }
+              const next = {}
+              for (const row of images) next[row.path] = true
+              setImageSelected(next)
+            },
+            style: { margin: 0, cursor: images.length ? 'pointer' : 'default' },
+          }), '全选本页'),
+          h('button', {
+            type: 'button', disabled: imagePageSelected === 0,
+            onClick: () => setPendingImageDelete(
+              images.filter((row) => imageSelected[row.path]).map((row) => row.path),
+            ),
+            style: {
+              padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
+              cursor: imagePageSelected === 0 ? 'default' : 'pointer',
+              opacity: imagePageSelected === 0 ? 0.55 : 1,
+              border: '1px solid ' + c.error, background: 'transparent', color: c.error,
+            },
+          }, '删除本页选中'),
+          h('button', {
+            type: 'button', disabled: imagePageSelected === 0,
+            onClick: () => setImageSelected({}),
+            style: {
+              padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
+              cursor: imagePageSelected === 0 ? 'default' : 'pointer',
+              opacity: imagePageSelected === 0 ? 0.55 : 1,
+              border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+            },
+          }, '取消选中'),
+          h('div', { style: { marginLeft: 6, fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap' } },
+            '本页选中 ' + imagePageSelected + ' 条')),
+        imageClips === null
+          ? h('div', { style: { fontSize: 12, color: c.text2 } }, '读取中…')
+          : images.length
+            ? h('div', null,
+              h('div', {
+                style: {
+                  display: 'grid', gap: 12,
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                },
+              }, images.map(imageCard)),
+              imagePager)
+            : h('div', { style: { fontSize: 12, color: c.text2 } }, '图片库是空的。'))
       }
       // --- Viggle Remake tab ----------------------------------------------------
       // Recasting an existing clip: 1 guide video + up to 4 painted reference frames.
@@ -4027,31 +11521,30 @@ React.useEffect(() => {
         })()
         const fpsOk = guideFps > 0 && Math.abs(guideFps - 24) < 0.02
         const durationOk = guideSeconds > 0 && guideSeconds >= 3 && guideSeconds <= 12
-        const presetName = engine.session && engine.session.preset ? pathName(engine.session.preset) : ''
-        const vigglePreset = (engine.presets || []).find((row) => /viggle-swap\.txt$/i.test(row.name || row.path || ''))
-        const onViggle = /viggle-swap\.txt$/i.test(presetName)
-        const engineUp = engine.status === 'ready'
         const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : []).filter((job) => /^(?:换人|person-swap-)/i.test(job.name || ''))
-        const lastJob = remakeJobs.length ? remakeJobs[remakeJobs.length - 1] : null
-        const refsDone = remakeRefs.length > 0
+        const remakeRows = normalizeRefSlots(remakeRefs, 4)
+        const remakeFilled = remakeRows
+          .map((row, index) => ({ row, index }))
+          .filter((item) => item.row.path)
+        const remakeOrder = new Map(remakeFilled.map((item, order) => [item.index, order + 1]))
+        const refsDone = remakeFilled.length > 0
+        const pinnedRefs = remakeFilled.filter((item) => String(item.row.pin || '').trim()).length
         const promptDone = Boolean(remakePrompt.trim())
         // Viggle only accepts 17n+5 frame counts and wants the guide to match exactly.
         const legalFrames = (value) => (value >= 5 ? 5 + 17 * Math.floor((value - 5) / 17) : 0)
         const framesLegal = Boolean(guideFrames && legalFrames(guideFrames) === guideFrames)
-        const ready = Boolean(engineUp && onViggle && remakeGuide && framesLegal && refsDone && promptDone)
+        const ready = Boolean(remakeGuide && fpsOk && framesLegal && refsDone && promptDone)
         const blockReason = ready
           ? '可以提交了'
-          : (!engineUp
-            ? '第 0 步：先启动引擎'
-            : (!onViggle
-              ? '第 0 步：先切到「换人」并启动引擎'
-              : (!remakeGuide
-                ? '先做第 ① 步'
-                : (!framesLegal
-                  ? '帧数必须是 17n+5，去第 ② 步裁一下'
-                  : (!refsDone
+          : (!remakeGuide
+            ? '先做第 ① 步'
+            : (!fpsOk
+              ? '引导视频必须是 24 fps，去第 ② 步转成 24fps'
+              : (!framesLegal
+                ? '帧数必须是 17n+5，去第 ② 步裁一下'
+                : (!refsDone
                   ? '先做第 ③ 步'
-                  : '先做第 ④ 步的提示词')))))
+                  : '先做第 ④ 步的提示词'))))
         const upload = (file, done) => run(async () => {
           if (!file) throw new Error('没有读到文件')
           setRemakeUpload({ name: file.name, pct: 0 })
@@ -4092,23 +11585,48 @@ React.useEffect(() => {
           event.target.value = ''
           ingestGuide(file)
         }
-        const addRef = (event) => {
-          const file = event.target.files && event.target.files[0]
-          event.target.value = ''
+        const putRemakeRef = (file, index) => run(async () => {
           if (!file) return
-          upload(file, (payload) => {
-            setRemakeRefs((prev) => prev.concat([{ path: payload.path, pin: '' }]).slice(0, 4))
+          if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp)$/i.test(file.name || '')) {
+            throw new Error('参考图只支持图片')
+          }
+          const payload = await uploadWithProgress(file, () => undefined)
+          setRemakeRefs((prev) => {
+            const next = normalizeRefSlots(prev, 4)
+            next[index] = { path: payload.path, pin: next[index] ? next[index].pin : '' }
+            return next
           })
+          setRemakeActiveRef(index)
+        })
+        const clearRemakeRef = (index) => setRemakeRefs((prev) => {
+          const next = normalizeRefSlots(prev, 4)
+          next[index] = { path: '', pin: '' }
+          return next
+        })
+        const remakePasteTarget = () => {
+          if (remakeActiveRef !== null && remakeActiveRef >= 0 && remakeActiveRef < 4) return remakeActiveRef
+          const empty = normalizeRefSlots(remakeRefs, 4).findIndex((row) => !row.path)
+          return empty >= 0 ? empty : 3
         }
-        // Same affordances as the keyframe slots: drop a file straight onto a slot.
-        const dropRef = (event) => {
+        const onRemakePaste = (event) => {
+          const items = event.clipboardData && event.clipboardData.items
+            ? Array.from(event.clipboardData.items)
+            : []
+          for (const item of items) {
+            if (item.kind !== 'file') continue
+            const file = item.getAsFile()
+            if (!file) continue
+            const isImage = /^image\//.test(file.type || '') || /\.(jpe?g|png|webp)$/i.test(file.name || '')
+            if (!isImage) continue
+            event.preventDefault()
+            putRemakeRef(file, remakePasteTarget())
+            return
+          }
+        }
+        const onRemakeRefDrop = (event) => {
           event.preventDefault()
-          event.stopPropagation()
           const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
-          if (!file) return
-          upload(file, (payload) => {
-            setRemakeRefs((prev) => prev.concat([{ path: payload.path, pin: '' }]).slice(0, 4))
-          })
+          if (file) putRemakeRef(file, remakePasteTarget())
         }
         const runTool = (payload) => run(async () => {
           if (!remakeGuide) throw new Error('先选引导视频')
@@ -4127,10 +11645,29 @@ React.useEffect(() => {
           setRemakeBaseFrame(out.frame || 0)
           flash('底图已生成（第 ' + (out.frame || 0) + ' 帧）：' + out.name)
         })
-        const template = () => {
+        const templateNatural = () => {
+          const two = remakeFilled.length >= 2
+          const refs = two
+            ? [
+                '<Picture 1> 提供目标角色的脸部、发型、发色、肤色、眼睛和妆容。',
+                '<Picture 2> 提供目标角色的身材比例、轮廓、整套服装和鞋子。',
+              ]
+            : [
+                '<Picture 1> 提供目标角色的脸部、发型、发色、肤色、身体比例、服装和妆容。',
+              ]
+          setRemakePrompt([
+            '主体替换：完全替换 <Video 1> 整个视频中的人物，全程是同一位〔目标角色：性别、年龄段、体型和身份特征〕。',
+            ...refs,
+            '',
+            '运动与框架锁定：替代人物严格遵循 <Video 1> 的全身动作、姿势转换、头部转动、朝向、面部表情、时机和镜头构图，按原始速度播放；绝不恢复原人物的面部、头发或服装。',
+            '',
+            '灯光与场景融合：保留 <Video 1> 的原始背景、环境和摄像机运动；让新人物的面部、皮肤、头发和服装的光线、高光、阴影和色调与场景自然匹配；替换应无缝覆盖全片。',
+          ].join('\n'))
+        }
+        const templateSix = () => {
           setRemakePrompt([
             'subject_definitions:',
-            '<Subject 1>: 你在 <Picture 1> 里画的角色 —— 描述发型、脸、服装、体型。',
+            '<Subject 1>: 参考 <Picture 1> 的目标角色 —— 描述发型、脸、服装、体型。',
             '',
             'summary:',
             '[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。',
@@ -4150,7 +11687,8 @@ React.useEffect(() => {
         }
         const submit = () => run(async () => {
           if (!remakeGuide) throw new Error('先选引导视频')
-          if (!remakeRefs.length) throw new Error('至少放一张参考帧')
+          if (!fpsOk) throw new Error('引导视频必须是 24 fps，请先在第 ② 步点「转成 24fps」')
+          if (!remakeFilled.length) throw new Error('至少放一张参考图')
           if (!remakePrompt.trim()) throw new Error('提示词是空的')
           if (!guideFrames) throw new Error('读不到引导视频的帧数')
           // Re-read the decoded frame count right before submitting: the engine
@@ -4162,7 +11700,7 @@ React.useEffect(() => {
           } catch { /* fall back to the probed count */ }
           // All-blank means "no pins at all": tela rejects `--pins none,none...`,
           // the option has to be omitted instead.
-          const rawPins = remakeRefs.map((row) => String(row.pin || '').trim())
+          const rawPins = remakeFilled.map((item) => String(item.row.pin || '').trim())
           const pinned = rawPins.filter(Boolean).length > 0
           const pins = pinned
             ? rawPins.map((raw) => {
@@ -4181,12 +11719,13 @@ React.useEffect(() => {
             seed: '-1',
             audio: 'forced',
             pins: pins || undefined,
-            refs: remakeRefs.map((row) => row.path).concat([remakeGuide]),
+            refs: remakeFilled.map((item) => item.row.path).concat([remakeGuide]),
           })
           if (legalFrames(exact) !== exact) {
             throw new Error('引导视频 ' + exact + ' 帧，Viggle 只接受 17n+5（如 '
               + legalFrames(exact) + ' 帧），请在第 ② 步点「裁到 ' + legalFrames(exact) + ' 帧」')
           }
+          await ensureEngineForPage('remake')
           await post(exact)
           setRemakeGuideFrames(exact)
           flash('已提交换人任务：' + exact + ' 帧')
@@ -4207,53 +11746,49 @@ React.useEffect(() => {
         h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, title),
         h('div', { style: { flex: 1 } }),
         hint ? h('span', { style: { fontSize: 11, color: c.text2 } }, hint) : null)
-        const slot = (row, index) => h('div', {
-          key: row ? row.path + index : 'slot' + index,
-          className: 'tw-slot',
-          onDragOver: (event) => { event.preventDefault() },
-          onDrop: dropRef,
-          style: {
-            position: 'relative', width: '100%', aspectRatio: '1', borderRadius: 12, overflow: 'hidden',
-            background: 'var(--dsw-alias-bg-layer-2)', display: 'grid', placeItems: 'center',
-            border: '1px ' + (row ? 'solid' : 'dashed') + ' ' + (row ? c.borderStrong : c.border),
-          },
-        },
-        row
-          ? [
-              h('img', {
-                key: 'img', alt: pathName(row.path),
-                src: API + '/image?path=' + encodeURIComponent(row.path),
-                style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
-              }),
-              h('div', {
-                key: 'bar',
-                style: {
-                  position: 'absolute', left: 0, right: 0, bottom: 0,
-                  display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px',
-                  background: 'rgba(0,0,0,0.6)', fontSize: 10.5, color: '#fff',
-                },
+        const remakeRefSlot = (index) => {
+          const row = remakeRows[index]
+          const order = remakeOrder.get(index)
+          const label = row.path
+            ? h(React.Fragment, null,
+                '参考图 ' + order,
+                h('span', { style: { fontFamily: mono, fontSize: 11, opacity: 0.75 } },
+                  ' <Picture ' + order + '>'))
+            : '添加参考图'
+          const pin = row.path && remakePinsOpen
+            ? h('div', {
+                style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: c.text2, marginTop: 2 },
               },
-              h('span', { style: { fontFamily: mono } }, '<Picture ' + (index + 1) + '>'),
+              h('span', null, '钉帧'),
               h('input', {
-                value: row.pin, placeholder: '钉帧',
-                onChange: (event) => setRemakeRefs((prev) => prev.map((item, i) =>
-                  (i === index ? Object.assign({}, item, { pin: event.target.value }) : item))),
-                style: {
-                  width: 52, padding: '1px 5px', borderRadius: 5, fontSize: 10,
-                  color: c.text, background: c.layer1, border: '1px solid ' + c.borderStrong, outline: 'none',
+                value: row.pin, inputMode: 'numeric', placeholder: '留空',
+                onChange: (event) => {
+                  const value = event.target.value
+                  setRemakeRefs((prev) => {
+                    const next = normalizeRefSlots(prev, 4)
+                    next[index] = Object.assign({}, next[index], { pin: value })
+                    return next
+                  })
                 },
-              }),
-              h('div', { style: { flex: 1 } }),
-              h('button', {
-                type: 'button',
-                onClick: () => setRemakeRefs((prev) => prev.filter((_, i) => i !== index)),
-                style: { padding: '0 4px', borderRadius: 5, fontSize: 12, cursor: 'pointer', background: 'transparent', border: 'none', color: '#fff' },
-              }, '✕')),
-            ]
-          : h('label', { style: { display: 'grid', gap: 4, justifyItems: 'center', cursor: 'pointer' } },
-              h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onChange: addRef }),
-              h('span', { style: { fontSize: 20, color: c.text2, lineHeight: 1 } }, '＋'),
-              h('span', { style: { fontSize: 11, color: c.text2 } }, '参考帧 ' + (index + 1))))
+                style: {
+                  width: 52, padding: '2px 6px', borderRadius: 6, fontSize: 10.5, color: c.text,
+                  background: c.layer1, border: '1px solid ' + c.border, outline: 'none',
+                },
+              })) : null
+          return h('div', { key: 'remake-ref-' + index, style: { display: 'grid', gap: 6, width: '100%' } },
+            h(ImageSlot, {
+              label,
+              file: row.path,
+              active: remakeActiveRef === index,
+              onSelect: () => setRemakeActiveRef(index),
+              onFile: (file) => putRemakeRef(file, index),
+              onOpen: () => { if (row.path) setZoom({ path: row.path }) },
+              onClear: () => clearRemakeRef(index),
+              accept: 'image/png,image/jpeg,image/webp',
+              fill: true,
+            }),
+            pin)
+        }
         const stepOne = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 10 } },
           stepHead(1, '上传引导视频', Boolean(remakeGuide), remakeGuide ? pathName(remakeGuide) : '要换人的那段，3–12 秒'),
           // Large clips take a while: show real byte progress instead of a silent wait.
@@ -4284,6 +11819,7 @@ React.useEffect(() => {
             onDragOver: (event) => event.preventDefault(),
             onDrop: (event) => {
               event.preventDefault()
+              event.stopPropagation()
               const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
               ingestGuide(file)
             },
@@ -4380,7 +11916,7 @@ React.useEffect(() => {
           h('div', {
             style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11.5, color: c.text2, borderTop: '1px solid ' + c.border, paddingTop: 8 },
           },
-          h('span', { style: { width: 96, color: c.text2 } }, '抽一帧当底图'),
+          h('span', { style: { width: 120, color: c.text2 } }, '抽帧当底图（可选）'),
           h('input', {
             value: remakeBaseAt, inputMode: 'numeric', placeholder: '0',
             onChange: (event) => setRemakeBaseAt(event.target.value),
@@ -4408,16 +11944,23 @@ React.useEffect(() => {
             : null,
           remakeBase
             ? h('div', { style: { fontSize: 10.5, color: c.warn } },
-                '底图只是拿去画：画好后上传到第 ③ 步，并在那张图的「钉帧」里填 ' + remakeBaseFrame)
+                '底图只是辅助：画好后上传到第 ③ 步；需要把它锁到这一帧时，再到「高级：按帧锁定」里填 ' + remakeBaseFrame + '（可选）。')
             : null)
         const stepThree = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 14 } },
-          stepHead(3, '放参考帧（你画的角色）', refsDone, refsDone ? '已放 ' + remakeRefs.length + ' 张' : '至少 1 张，最多 4 张'),
+          stepHead(3, '放参考图（1–4 张）', refsDone, refsDone ? '已放 ' + remakeFilled.length + ' 张' : '至少 1 张，最多 4 张'),
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 } },
-            [0, 1, 2, 3].map((index) => slot(remakeRefs[index], index))),
-          h('div', { style: { fontSize: 10.5, color: c.text2 } },
-            '「钉帧」把这张固定到某一帧；留空表示不固定。参考帧必须是画过的角色，不是原视频的截图。'))
+            [0, 1, 2, 3].map(remakeRefSlot)),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: c.text2 } },
+            h('span', null, '参考图应是目标角色（照片、生成图或画过的帧均可），不要放原视频截图；按上传顺序对应 <Picture 1>…，常见做法是图 1 放脸、图 2 放身体/服装。'),
+            h('button', {
+              type: 'button', className: 'tw-prompt-quiet',
+              'aria-expanded': remakePinsOpen,
+              onClick: () => setRemakePinsOpen((open) => !open),
+            }, (remakePinsOpen ? '收起' : '展开') + '高级：按帧锁定（可选）' + (pinnedRefs ? ' · 已设置 ' + pinnedRefs + ' 个' : ''))),
+          remakePinsOpen ? h('div', { style: { fontSize: 10.5, color: c.text2 } },
+            '钉帧把参考图锁定到指定帧；全部留空时，参考图仍会作为全片人物参考。') : null)
         const stepFour = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 10 } },
-          stepHead(4, '提示词与提交', Boolean(promptDone && ready), '六段式，必须出现 <Picture 1> / <Video 1>'),
+          stepHead(4, '提示词与提交', Boolean(promptDone && ready), '自然语言或六段式均可；引用 <Picture N> / <Video 1>'),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
             h('span', { style: { color: c.text2 } }, '比例'),
             h('select', {
@@ -4448,12 +11991,13 @@ React.useEffect(() => {
             h('span', { style: { color: c.text2, fontFamily: mono } },
               guideFrames ? guideFrames + ' 帧 · ' + seconds + ' 秒（跟随引导视频）' : '帧数跟随引导视频'),
             h('div', { style: { flex: 1 } }),
-            smallBtn('生成模板', template)),
+            smallBtn('自然语言模板', templateNatural),
+            smallBtn('六段式模板', templateSix)),
           h('textarea', {
             value: remakePrompt,
             onChange: (event) => setRemakePrompt(event.target.value),
             spellCheck: false,
-            placeholder: '点「生成模板」，然后按你的角色改一下描述',
+            placeholder: '点「自然语言模板」或「六段式模板」，然后按你的角色改一下描述',
             style: {
               width: '100%', flex: '1 1 auto', minHeight: 200, padding: '10px 12px', borderRadius: 10, outline: 'none',
               fontSize: 12.5, lineHeight: 1.7, color: c.text,
@@ -4467,109 +12011,25 @@ React.useEffect(() => {
               style: { fontSize: 11.5, color: ready ? c.ok : c.text2 },
             }, blockReason),
             h('div', { style: { flex: 1 } }),
-            autoSaveToggle()))
-        const presetBanner = (engine.status === 'ready' && onViggle) ? null : h('div', {
-          style: {
-            display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-            padding: '8px 12px', borderRadius: 10, fontSize: 12, color: c.warn,
-            background: 'color-mix(in srgb, ' + c.warn + ' 12%, transparent)',
-            border: '1px solid color-mix(in srgb, ' + c.warn + ' 35%, transparent)',
-          },
-        },
-        h('span', null, engineUp ? '引擎正在用别的模型' : '引擎未启动'),
-        h('span', { style: { color: c.text2 } }, '要用换人，点右边按钮' + (engineUp ? '换过去，引擎会重启（约 30 秒）' : '启动（约 30 秒）') + '。第一次用的话，先点上面的「配置模型」。'),
-        h('div', { style: { flex: 1 } }),
-        vigglePreset
-          ? smallBtn('切换并重启', () => run(async () => {
-              const out = await call('POST', '/switch', { preset: vigglePreset.path })
-              if (out && out.error) throw new Error(out.error)
-              flash('引擎启动成功', c.ok)
-            }), { primary: true })
-          : h('span', null, '没找到换人的模型配置，去启动引擎下方选择功能和模型，并启动引擎'))
-        const statusTone = lastJob
-          ? (lastJob.status === 'failed' ? c.error : (lastJob.status === 'completed' ? c.ok : c.brand))
-          : c.text2
-        const resultCard = h('section', {
-          className: 'tw-card',
-          style: { padding: 14, display: 'grid', gap: 10, alignContent: 'start', minHeight: 260 },
-        },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '生成结果'),
-          h('div', { style: { flex: 1 } }),
-          lastJob ? h('span', {
-            style: {
-              fontSize: 11, padding: '1px 8px', borderRadius: 999, color: statusTone,
-              background: 'color-mix(in srgb, ' + statusTone + ' 14%, transparent)',
-              border: '1px solid color-mix(in srgb, ' + statusTone + ' 32%, transparent)',
-            },
-          }, lastJob.status === 'completed' ? '完成' : (lastJob.status === 'failed' ? '失败' : '渲染中 ' + Math.round(lastJob.progress || 0) + '%')) : null),
-        lastJob
-          ? (lastJob.status === 'completed'
-            ? h(PlayBox, {
-                name: lastJob.savedTo ? lastJob.savedTo.split(/[\\/]/).pop() : (lastJob.name || lastJob.id),
-                url: lastJob.savedTo
-                  ? API + '/clip?path=' + encodeURIComponent(lastJob.savedTo)
-                  : API + '/preview?id=' + encodeURIComponent(lastJob.id),
-                saved: Boolean(lastJob.savedTo),
-                path: lastJob.savedTo || '',
-                onOpen: (info) => setPlaying(info),
-              })
-            : h('div', {
-                style: {
-                  display: 'grid', gap: 8, placeItems: 'center', minHeight: 220,
-                  fontSize: 12, color: lastJob.status === 'failed' ? c.error : c.text2,
-                },
-              },
-              h('div', null, lastJob.status === 'failed' ? '渲染失败' : '渲染中…'),
-              lastJob.status === 'failed' && lastJob.error
-                ? h('div', { style: { fontSize: 11, maxWidth: 460, textAlign: 'center' } }, String(lastJob.error).slice(0, 220))
-                : null))
-          : h('div', {
-              style: { display: 'grid', placeItems: 'center', minHeight: 220, fontSize: 12, color: c.text2 },
-            }, '提交后这里会显示结果'),
-        // Saving is what makes the result survive: the engine only keeps a temp file.
-        lastJob && lastJob.status === 'completed'
-          ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-              lastJob.savedTo
-                ? h('span', {
-                    style: {
-                      fontSize: 11, padding: '1px 8px', borderRadius: 999, color: c.ok,
-                      background: 'color-mix(in srgb, ' + c.ok + ' 14%, transparent)',
-                      border: '1px solid color-mix(in srgb, ' + c.ok + ' 32%, transparent)',
-                    },
-                  }, '已保存到视频库')
-                : smallBtn('保存到视频库', () => run(async () => {
-                    const saved = await call('POST', '/save', {
-                      id: lastJob.id,
-                      name: lastJob.name || (defaultNamePrefix('remake') + shortStamp()),
-                    })
-                    flash('已保存到视频库：' + pathName(saved.path || ''), c.ok)
-                  }), { primary: true }),
-              lastJob.savedTo
-                ? smallBtn('打开文件夹', () => run(async () => {
-                    await call('POST', '/reveal', { path: lastJob.savedTo })
-                  }))
-                : smallBtn('放弃', () => run(async () => {
-                    await call('POST', '/discard', { id: lastJob.id })
-                    flash('已放弃这次结果', c.warn)
-                  }), { danger: true }),
-              h('div', { style: { flex: 1 } }),
-              lastJob.elapsed
-                ? h('span', { style: { fontSize: 11, color: c.text2, fontFamily: mono } },
-                    Math.round(lastJob.elapsed) + ' 秒')
-                : null)
-          : null)
+            autoSaveToggle()),
+          h(SubmitEngineHint, {
+            pageId: 'remake', pages: modelPages, engine, workRunning: workInProgress,
+          }))
         const toolModal = remakeTool
           ? h('div', {
               key: 'tool-modal',
+              className: 'tw-panel-overlay',
               style: {
-                position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
-                display: 'grid', placeItems: 'center',
+                background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+                display: 'grid', placeItems: 'center', padding: 18,
               },
             },
             h('section', {
               className: 'tw-card',
-              style: { padding: 16, display: 'grid', gap: 12, width: 400, maxWidth: '92vw' },
+              style: {
+                padding: 16, display: 'grid', gap: 12, width: 'min(400px, 100%)',
+                maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box',
+              },
             },
             h('div', { style: { fontSize: 13, fontWeight: 600 } },
               remakeTool.type === 'trim' ? '截取片段' : '压缩 / 转码'),
@@ -4615,13 +12075,15 @@ React.useEffect(() => {
                 }
               }, { primary: true }))))
           : null
-        const main = h('div', { key: 'remake-main', style: { display: 'grid', gap: 12 } },
-          presetBanner,
+        const main = h('div', {
+          key: 'remake-main', onPaste: onRemakePaste, onDrop: onRemakeRefDrop,
+          onDragOver: (event) => event.preventDefault(), style: { display: 'grid', gap: 12 },
+        },
           // 2×2 steps: ① ② on the first row, ③ ④ on the second, result below.
           h('div', {
             style: { display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'stretch' },
           }, stepOne, stepTwo, stepThree, stepFour),
-          resultCard)
+          renderTaskPanel(remakeJobs, '生成结果'))
         return toolModal ? [main, toolModal] : main
       }
       // --- Viggle Edit tab (场景/背景替换) ------------------------------------
@@ -4654,24 +12116,23 @@ React.useEffect(() => {
           const align = (value) => Math.max(32, Math.round(value / 32) * 32)
           return align(Math.sqrt(area * aspectRatio)) + 'x' + align(Math.sqrt(area / aspectRatio))
         })()
-        const presetName = engine.session && engine.session.preset ? pathName(engine.session.preset) : ''
-        const onEdit = /viggle-edit\.txt$/i.test(presetName)
-        const editPreset = (engine.presets || []).find((row) => /viggle-edit\.txt$/i.test(row.name || row.path || ''))
-        const engineUp = engine.status === 'ready'
-        const refsDone = sceneRefs.length > 0
+        const sceneRows = normalizeRefSlots(sceneRefs, 2)
+        const sceneFilled = sceneRows
+          .map((row, index) => ({ row, index }))
+          .filter((item) => item.row.path)
+        const sceneOrder = new Map(sceneFilled.map((item, order) => [item.index, order + 1]))
+        const refsDone = sceneFilled.length > 0
         const promptDone = Boolean(scenePrompt.trim())
-        const ready = Boolean(engineUp && onEdit && sceneGuide && framesLegal && refsDone && promptDone)
+        const ready = Boolean(sceneGuide && fpsOk && framesLegal && refsDone && promptDone)
         const blockReason = ready
           ? '可以提交了'
-          : (!engineUp
-            ? '第 0 步：先启动引擎'
-            : (!onEdit
-              ? '第 0 步：先切到「换场景」并启动引擎'
-              : (!sceneGuide
-                ? '先做第 ① 步'
-                : (!framesLegal
-                  ? '帧数必须是 17n+5（当前 ' + sceneFrames + '，最接近 ' + legalFrames(sceneFrames) + '）'
-                  : (!refsDone ? '先做第 ③ 步（放一张目标帧）' : '先写第 ④ 步的提示词')))))
+          : (!sceneGuide
+            ? '先做第 ① 步'
+            : (!fpsOk
+              ? '引导视频必须是 24 fps，去第 ② 步转成 24fps'
+              : (!framesLegal
+                ? '帧数必须是 17n+5（当前 ' + sceneFrames + '，最接近 ' + legalFrames(sceneFrames) + '）'
+                : (!refsDone ? '先做第 ③ 步（放一张目标帧）' : '先写第 ④ 步的提示词'))))
         const applyClip = (payload) => {
           setSceneGuide(payload.path)
           setSceneFrames(payload.probe && payload.probe.frames ? payload.probe.frames : 0)
@@ -4708,6 +12169,7 @@ React.useEffect(() => {
         }
         const dropScene = (event) => {
           event.preventDefault()
+          event.stopPropagation()
           const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
           ingest(file)
         }
@@ -4717,76 +12179,92 @@ React.useEffect(() => {
           applyClip({ path: out.path, probe: out.probe })
           flash('已生成：' + out.name)
         })
-        const addRef = (event) => {
-          const file = event.target.files && event.target.files[0]
-          event.target.value = ''
+        const putSceneRef = (file, index) => run(async () => {
           if (!file) return
-          run(async () => {
-            const payload = await uploadWithProgress(file, () => undefined)
-            setSceneRefs((prev) => prev.concat([{ path: payload.path, pin: '' }]).slice(0, 2))
+          if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp)$/i.test(file.name || '')) {
+            throw new Error('目标帧只支持图片')
+          }
+          const payload = await uploadWithProgress(file, () => undefined)
+          setSceneRefs((prev) => {
+            const next = normalizeRefSlots(prev, 2)
+            next[index] = { path: payload.path, pin: next[index] ? next[index].pin : '' }
+            return next
           })
+          setSceneActiveRef(index)
+        })
+        const clearSceneRef = (index) => setSceneRefs((prev) => {
+          const next = normalizeRefSlots(prev, 2)
+          next[index] = { path: '', pin: '' }
+          return next
+        })
+        const scenePasteTarget = () => {
+          if (sceneActiveRef !== null && sceneActiveRef >= 0 && sceneActiveRef < 2) return sceneActiveRef
+          const empty = normalizeRefSlots(sceneRefs, 2).findIndex((row) => !row.path)
+          return empty >= 0 ? empty : 1
         }
-        const dropRef = (event) => {
+        const onScenePaste = (event) => {
+          const items = event.clipboardData && event.clipboardData.items
+            ? Array.from(event.clipboardData.items)
+            : []
+          for (const item of items) {
+            if (item.kind !== 'file') continue
+            const file = item.getAsFile()
+            if (!file) continue
+            const isImage = /^image\//.test(file.type || '') || /\.(jpe?g|png|webp)$/i.test(file.name || '')
+            if (!isImage) continue
+            event.preventDefault()
+            putSceneRef(file, scenePasteTarget())
+            return
+          }
+        }
+        const onSceneRefDrop = (event) => {
           event.preventDefault()
-          event.stopPropagation()
           const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
-          if (!file) return
-          run(async () => {
-            const payload = await uploadWithProgress(file, () => undefined)
-            setSceneRefs((prev) => prev.concat([{ path: payload.path, pin: '' }]).slice(0, 2))
-          })
+          if (file) putSceneRef(file, scenePasteTarget())
         }
-        const slot = (row, index) => h('div', {
-          key: row ? row.path + index : 'scene' + index,
-          onDragOver: (event) => { event.preventDefault() },
-          onDrop: dropRef,
-          style: {
-            position: 'relative', width: '100%', aspectRatio: '1', borderRadius: 12, overflow: 'hidden',
-            background: 'var(--dsw-alias-bg-layer-2)', display: 'grid', placeItems: 'center',
-            border: '1px ' + (row ? 'solid' : 'dashed') + ' ' + (row ? c.borderStrong : c.border),
-          },
-        },
-        row
-          ? [
-              h('img', {
-                key: 'img', alt: pathName(row.path), src: API + '/image?path=' + encodeURIComponent(row.path),
-                style: { width: '100%', height: '100%', objectFit: 'cover' },
-              }),
-              h('button', {
-                key: 'x', type: 'button', className: 'tw-btn tw-ghost', title: '移除',
-                onClick: () => setSceneRefs((prev) => prev.filter((_, i) => i !== index)),
-                style: {
-                  position: 'absolute', top: 6, right: 6, width: 22, height: 22, padding: 0,
-                  borderRadius: 999, fontSize: 12, lineHeight: '20px', color: c.text,
-                  background: 'color-mix(in srgb, var(--dsw-alias-bg-base) 80%, transparent)',
-                },
-              }, '×'),
-              h('div', {
-                key: 'pin',
-                style: {
-                  position: 'absolute', left: 6, right: 6, bottom: 6, display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '4px 6px', borderRadius: 8, fontSize: 10.5,
-                  background: 'color-mix(in srgb, var(--dsw-alias-bg-base) 82%, transparent)',
-                },
+        const sceneRefSlot = (index) => {
+          const row = sceneRows[index]
+          const order = sceneOrder.get(index)
+          const label = row.path
+            ? h(React.Fragment, null,
+                '目标帧 ' + order,
+                h('span', { style: { fontFamily: mono, fontSize: 11, opacity: 0.75 } },
+                  ' <Picture ' + order + '>'))
+            : '添加目标帧'
+          const pin = row.path
+            ? h('div', {
+                style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: c.text2, marginTop: 2 },
               },
-              h('span', { style: { color: c.text2 } }, '钉帧'),
+              h('span', null, '钉帧'),
               h('input', {
                 value: row.pin, inputMode: 'numeric', placeholder: '留空',
                 onChange: (event) => {
                   const value = event.target.value
-                  setSceneRefs((prev) => prev.map((item, i) => (i === index ? Object.assign({}, item, { pin: value }) : item)))
+                  setSceneRefs((prev) => {
+                    const next = normalizeRefSlots(prev, 2)
+                    next[index] = Object.assign({}, next[index], { pin: value })
+                    return next
+                  })
                 },
-                style: { width: 56, padding: '2px 6px', borderRadius: 6, fontSize: 10.5, color: c.text,
-                  background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none' },
-              }))
-            ]
-          : h('label', {
-              style: { display: 'grid', placeItems: 'center', gap: 4, cursor: 'pointer', width: '100%', height: '100%' },
-            },
-            h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onChange: addRef }),
-            h('span', { style: { fontSize: 20, color: c.text2 } }, '+'),
-            h('span', { style: { fontSize: 11, color: c.text2 } }, index === 0 ? '目标帧（必填）' : '可选'))
-        )
+                style: {
+                  width: 56, padding: '2px 6px', borderRadius: 6, fontSize: 10.5, color: c.text,
+                  background: c.layer1, border: '1px solid ' + c.border, outline: 'none',
+                },
+              })) : null
+          return h('div', { key: 'scene-ref-' + index, style: { display: 'grid', gap: 6, width: '100%' } },
+            h(ImageSlot, {
+              label,
+              file: row.path,
+              active: sceneActiveRef === index,
+              onSelect: () => setSceneActiveRef(index),
+              onFile: (file) => putSceneRef(file, index),
+              onOpen: () => { if (row.path) setZoom({ path: row.path }) },
+              onClear: () => clearSceneRef(index),
+              accept: 'image/png,image/jpeg,image/webp',
+              fill: true,
+            }),
+            pin)
+        }
         const template = () => setScenePrompt([
           'subject_definitions:',
           '<Subject 1>: 你在 <Picture 1> 里画的人物（保持长相、发型、服装不变）。',
@@ -4807,12 +12285,12 @@ React.useEffect(() => {
           'non_diegetic_music: N/A',
         ].join('\n'))
         const submit = () => run(async () => {
-          if (!onEdit) throw new Error('现在跑的不是换场景，去引擎卡切换')
           if (!sceneGuide) throw new Error('先上传视频')
+          if (!fpsOk) throw new Error('引导视频必须是 24 fps，请先在第 ② 步点「转成 24fps」')
           if (!framesLegal) throw new Error('帧数必须是 17n+5，先点「裁到 ' + legalFrames(sceneFrames) + ' 帧」')
-          if (!sceneRefs.length) throw new Error('至少放一张目标帧')
+          if (!sceneFilled.length) throw new Error('至少放一张目标帧')
           if (!scenePrompt.trim()) throw new Error('提示词是空的')
-          const rawPins = sceneRefs.map((row) => String(row.pin || '').trim())
+          const rawPins = sceneFilled.map((item) => String(item.row.pin || '').trim())
           const pinned = rawPins.filter(Boolean).length > 0
           const pins = pinned
             ? rawPins.map((raw) => {
@@ -4823,6 +12301,7 @@ React.useEffect(() => {
                 return String(frame)
               }).join(',')
             : ''
+          await ensureEngineForPage('scene')
           await call('POST', '/jobs', {
             name: defaultNamePrefix('scene') + shortStamp(),
             prompt: scenePrompt,
@@ -4831,12 +12310,11 @@ React.useEffect(() => {
             seed: '-1',
             audio: 'forced',
             pins: pins || undefined,
-            refs: sceneRefs.map((row) => row.path).concat([sceneGuide]),
+            refs: sceneFilled.map((item) => item.row.path).concat([sceneGuide]),
           })
           flash('已提交换场景任务：' + sceneFrames + ' 帧')
         })
         const sceneJobs = (state && Array.isArray(state.jobs) ? state.jobs : []).filter((job) => /^(?:换场景|scene-change-)/i.test(job.name || ''))
-        const last = sceneJobs.length ? sceneJobs[sceneJobs.length - 1] : null
         const stepHead = (number, title, done, hint) => h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
           h('span', {
             style: {
@@ -4850,22 +12328,6 @@ React.useEffect(() => {
           h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, title),
           h('div', { style: { flex: 1 } }),
           hint ? h('span', { style: { fontSize: 11, color: c.text2 } }, hint) : null)
-        const banner = (engine.status === 'ready' && onEdit) ? null : h('div', {
-          style: {
-            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11.5,
-            padding: '8px 12px', borderRadius: 10, color: c.warn,
-            background: 'color-mix(in srgb, ' + c.warn + ' 12%, transparent)',
-            border: '1px solid color-mix(in srgb, ' + c.warn + ' 34%, transparent)',
-          },
-        },
-        h('span', null, (engine.status === 'ready' ? '引擎正在用别的模型' : '引擎未启动')
-          + '：要用换场景，点右边按钮' + (engine.status === 'ready' ? '换过去，引擎会重启（约 30 秒）' : '启动（约 30 秒）') + '。第一次用的话，先点上面的「配置模型」。'),
-        h('div', { style: { flex: 1 } }),
-        editPreset ? tiny('切换并重启', () => run(async () => {
-          const out = await call('POST', '/switch', { preset: editPreset.path })
-          if (out && out.error) throw new Error(out.error)
-          flash('引擎启动成功', c.ok)
-        }), { primary: true }) : h('span', null, '没找到换场景的模型配置，去启动引擎下方选择功能和模型，并启动引擎'))
         const stepOne = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 12 } },
           stepHead(1, '上传要改的视频', Boolean(sceneGuide), sceneGuide ? pathName(sceneGuide) : '换好人的成片，或原始视频'),
           sceneUpload
@@ -4927,11 +12389,11 @@ React.useEffect(() => {
                 ? tiny('裁到 ' + legalFrames(sceneFrames) + ' 帧', () => runTool({ action: 'frames', frames: legalFrames(sceneFrames) }), { primary: true })
                 : null)))
         const stepThree = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 12 } },
-          stepHead(3, '目标帧（painted frame）', refsDone, '1–2 张：源视频某帧，背景已换成你要的样子'),
+          stepHead(3, '放目标帧（1–2 张）', refsDone, '源视频某帧，背景已换成你要的样子'),
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 } },
-            [0, 1].map((index) => slot(sceneRefs[index], index))),
+            [0, 1].map(sceneRefSlot)),
           h('div', { style: { fontSize: 10.5, color: c.text2 } },
-            '做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；钉帧填这张图取自第几帧，留空也行。'))
+            '做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；「钉帧」填这张图取自第几帧，留空也行。'))
         const stepFour = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 10 } },
           stepHead(4, '提示词与提交', Boolean(promptDone && ready), '六段式，用 <Picture 1> / <Video 1>'),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
@@ -4975,63 +12437,18 @@ React.useEffect(() => {
             tiny('提交换场景任务', submit, { primary: true, disabled: !ready }),
             h('span', { style: { fontSize: 11.5, color: ready ? c.ok : c.text2 } }, blockReason),
             h('div', { style: { flex: 1 } }),
-            autoSaveToggle()))
-        const resultCard = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 10, minHeight: 200 } },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-            h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '生成结果'),
-            h('div', { style: { flex: 1 } }),
-            last ? h('span', { style: { fontSize: 11, color: c.text2 } },
-              last.status === 'completed' ? '完成' : (last.status === 'failed' ? '失败' : '渲染中 ' + Math.round(last.progress || 0) + '%')) : null),
-          last
-            ? (last.status === 'completed'
-              ? h(PlayBox, {
-                  name: last.savedTo ? last.savedTo.split(/[\\/]/).pop() : (last.name || last.id),
-                  url: last.savedTo
-                    ? API + '/clip?path=' + encodeURIComponent(last.savedTo)
-                    : API + '/preview?id=' + encodeURIComponent(last.id),
-                  saved: Boolean(last.savedTo),
-                  path: last.savedTo || '',
-                  onOpen: (info) => setPlaying(info),
-                })
-              : h('div', { style: { display: 'grid', gap: 8, placeItems: 'center', minHeight: 160, fontSize: 12, color: last.status === 'failed' ? c.error : c.text2 } },
-                  h('div', null, last.status === 'failed' ? '渲染失败' : '渲染中…'),
-                  last.status === 'failed' && last.error
-                    ? h('div', { style: { fontSize: 11, maxWidth: 460, textAlign: 'center' } }, String(last.error).slice(0, 220))
-                    : null))
-            : h('div', { style: { display: 'grid', placeItems: 'center', minHeight: 160, fontSize: 12, color: c.text2 } }, '提交后这里会显示结果'),
-          last && last.status === 'completed'
-            ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-                last.savedTo
-                  ? h('span', { style: { fontSize: 11, color: c.ok } }, '已保存到视频库')
-                  : tiny('保存到视频库', () => run(async () => {
-                      const saved = await call('POST', '/save', { id: last.id, name: last.name || (defaultNamePrefix('scene') + shortStamp()) })
-                      flash('已保存到视频库：' + pathName(saved.path || ''), c.ok)
-                    }), { primary: true }),
-                last.savedTo
-                  ? tiny('打开文件夹', () => run(async () => { await call('POST', '/reveal', { path: last.savedTo }) }))
-                  : tiny('放弃', () => run(async () => { await call('POST', '/discard', { id: last.id }) })),
-                h('div', { style: { flex: 1 } }),
-                last.elapsed ? h('span', { style: { fontSize: 11, color: c.text2, fontFamily: mono } }, Math.round(last.elapsed) + ' 秒') : null)
-            : null)
-        return h('div', { key: 'scene-main', style: { display: 'grid', gap: 12 } },
-          banner,
+            autoSaveToggle()),
+          h(SubmitEngineHint, {
+            pageId: 'scene', pages: modelPages, engine, workRunning: workInProgress,
+          }))
+        return h('div', {
+          key: 'scene-main', onPaste: onScenePaste, onDrop: onSceneRefDrop,
+          onDragOver: (event) => event.preventDefault(), style: { display: 'grid', gap: 12 },
+        },
           h('div', { style: { display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'stretch' } },
             stepOne, stepTwo, stepThree, stepFour),
-          resultCard)
+          renderTaskPanel(sceneJobs, '生成结果'))
       }
-      // What the engine is actually serving, versus what this tab needs. Only a
-      // filename with an explicit marker lets us claim anything; otherwise stay
-      // quiet instead of guessing wrong.
-      const session = engine.session || {}
-      const runningPipeline = session.pipeline || 'unknown'
-      const wantPipeline = tab === 'ref' ? 'ref2va' : 'fl2va'
-      const wantLabel = tab === 'ref' ? '参考图' : '首尾帧'
-      const targetForTab = (engine.targets || []).find((item) => item.id === (tab === 'ref' ? 'ref' : 'fl'))
-      const pipelineMismatch = !(engine.status === 'ready' && runningPipeline === wantPipeline)
-      const presetForPipeline = (targetForTab && targetForTab.preset)
-        || ((engine.presets || []).find((item) => item.pipeline === wantPipeline && item.source === 'custom') || {}).path
-        || ((engine.presets || []).find((item) => item.pipeline === wantPipeline) || {}).path
-        || ''
       // Selection is page-local, like a mail list: turning the page forgets it,
       // so an accidental tick on page 3 can never delete something on page 1.
       const pageSelected = (clips || []).filter((row) => selected[row.path]).length
@@ -5046,7 +12463,7 @@ React.useEffect(() => {
         onClick: () => setPage(Math.max(1, pageInfo.page - 1)),
         style: {
           padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
-          cursor: pageInfo.page <= 1 ? 'default' : 'pointer', opacity: pageInfo.page <= 1 ? 0.45 : 1,
+          cursor: pageInfo.page <= 1 ? 'default' : 'pointer', opacity: pageInfo.page <= 1 ? 0.55 : 1,
           border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
         },
       }, '‹ 上一页'),
@@ -5057,7 +12474,7 @@ React.useEffect(() => {
         style: {
           padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap',
           cursor: pageInfo.page >= pageInfo.pages ? 'default' : 'pointer',
-          opacity: pageInfo.page >= pageInfo.pages ? 0.45 : 1,
+          opacity: pageInfo.page >= pageInfo.pages ? 0.55 : 1,
           border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
         },
       }, '下一页 ›'))
@@ -5076,6 +12493,18 @@ React.useEffect(() => {
         setPage(info.page || 1)
         const failed = (result.failed || []).length
         flash('已删除 ' + (result.deleted || []).length + ' 条' + (failed ? '，失败 ' + failed + ' 条' : ''))
+      })
+
+      const confirmImageDeleteNow = () => run(async () => {
+        const paths = pendingImageDelete || []
+        setPendingImageDelete(null)
+        if (!paths.length) return
+        const result = await call('POST', '/delete-files', { paths })
+        await loadImageLibrary(imagePage)
+        setImageSelected({})
+        setImageResults((prev) => (prev || []).filter((row) => !paths.includes(row.path)))
+        const failed = (result.failed || []).length
+        flash('已删除 ' + (result.deleted || []).length + ' 张图片' + (failed ? '，失败 ' + failed + ' 张' : ''))
       })
 
       const toggleSelected = (target) => setSelected((prev) => {
@@ -5111,15 +12540,87 @@ React.useEffect(() => {
         const timer = setInterval(load, 5000)
         return () => { alive = false; clearInterval(timer) }
       }, [tab, page, savedJobsKey])
-      return h('div', { style: { height: '100%', overflow: 'auto', background: c.base, color: c.text, padding: '20px 24px 40px' } },
+      React.useEffect(() => {
+        if (tab !== 'images') return undefined
+        loadImageLibrary(imagePage).catch(() => undefined)
+        return undefined
+      }, [tab, imagePage])
+      // Like the video library, selection is page-local: turning the page or
+      // leaving the tab forgets it, so a tick on one page cannot delete items
+      // the user is no longer looking at.
+      React.useEffect(() => {
+        setImageSelected({})
+      }, [tab, imagePage])
+      const currentModelPageId = tab === 'feature' ? 'fl' : (MODEL_PAGE_FOR_TAB[tab] || null)
+      const currentFunction = FUNCTION_BY_TAB[tab] || null
+      const currentEnginePageId = currentModelPageId && currentModelPageId !== 'upscale'
+        ? currentModelPageId : null
+      const configTargetPage = currentModelPageId || 'fl'
+      const configPageInfo = modelPages[configTargetPage] || null
+      const currentPageInfo = currentModelPageId ? (modelPages[currentModelPageId] || null) : null
+      const currentPageNeedsConfig = pageModelNeedsConfig(currentPageInfo)
+      const navHint = currentPageNeedsConfig
+        ? (currentPageInfo.summary.migrationPending
+          ? '旧配置待确认：请在右侧「修改模型配置」里核对并勾选确认。'
+          : '先完成模型配置：点右侧「修改模型配置」填写模型文件。')
+        : (TAB_HINTS[tab] || '')
+      const startEngineAtPage = (targetPage, displayLabel) => run(async () => {
+        await ensureEngineForPage(targetPage)
+        const targetInfo = modelPages[targetPage]
+        const targetLabel = displayLabel
+          || (targetInfo && targetInfo.label) || MODEL_PAGE_LABELS[targetPage] || targetPage
+        const targetVersion = targetInfo && targetInfo.summary && targetInfo.summary.versionName
+        flash('引擎启动成功：' + targetLabel + (targetVersion ? ' · ' + targetVersion : ''), c.ok)
+      })
+      const startEngineFromControl = (targetPage, switchTab) => {
+        if (switchTab) setTab(targetPage)
+        const targetFunction = currentFunction && currentFunction.pageId === targetPage
+          ? currentFunction : null
+        startEngineAtPage(targetPage, targetFunction && targetFunction.label)
+      }
+      const chooseStartFunctionVersion = (functionId, versionId) => run(async () => {
+        const targetFunction = FUNCTION_BY_ID[functionId]
+        if (!targetFunction) throw new Error('找不到这个功能')
+        const targetPage = targetFunction.pageId
+        const targetInfo = modelPages[targetPage]
+        if (!targetInfo) throw new Error('找不到这个功能的模型配置')
+        const targetVersion = Array.isArray(targetInfo.versions)
+          ? targetInfo.versions.find((item) => item.id === versionId)
+          : null
+        if (!targetVersion) throw new Error('找不到这个模型版本')
+        const activeChanged = targetInfo.activeVersionId !== versionId
+        if (activeChanged) {
+          await call('POST', '/model-config/active', { page: targetPage, versionId })
+        }
+        if (activeChanged) await refresh()
+        setTab(targetFunction.tab)
+        if (targetFunction.id === 'upscale') {
+          flash('已选择超分模型版本：' + targetVersion.name + '；超分不需要启动生成引擎', c.ok)
+          return
+        }
+        flash('已选择 ' + targetFunction.label + ' · ' + targetVersion.name
+          + '；请点击「启动当前功能引擎」', c.ok)
+      })
+      const configureEnginePage = (targetPage, switchTab) => {
+        if (switchTab) setTab(targetPage)
+        const info = modelPages[targetPage]
+        openModelEditor(targetPage, (info && info.activeVersionId) || '')
+      }
+      return h('div', {
+        ref: panelRootRef,
+        style: {
+          height: '100%', overflow: 'auto', scrollbarGutter: 'stable',
+          background: c.base, color: c.text, padding: '20px 24px 40px',
+        },
+      },
         // One fixed stack for every message, so nothing ever pushes the page.
         toast || engine.status === 'starting' ? h('div', {
           style: {
-            position: 'fixed', top: 20,
+            position: 'fixed', top: 'calc(var(--tw-panel-top, 0px) + 20px)',
             left: columnCenter === null ? '50%' : columnCenter,
             transform: 'translateX(-50%)', zIndex: 9998,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
-            pointerEvents: 'none', maxWidth: 'min(760px, 86vw)',
+            pointerEvents: 'none', maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 32px))',
           },
         },
         engine.status === 'starting' ? h('div', {
@@ -5130,13 +12631,14 @@ React.useEffect(() => {
           },
         },
         h('span', { style: { width: 8, height: 8, borderRadius: 999, background: c.warn, flex: '0 0 auto' } }),
-        h('span', null, '引擎首次启动要读约 19 GB 权重，通常 20–30 秒，请勿重复点击')) : null,
+        h('span', null, '引擎正在启动或切换模型，加载约 19 GB 权重，通常 20–30 秒，请勿重复点击')) : null,
         toast ? h('div', {
           style: {
             display: 'flex', alignItems: 'center', gap: 10, padding: '14px 26px',
             borderRadius: toast.tone === c.error ? 12 : 999,
             fontSize: 14, color: toast.tone, background: c.layer1, border: '1px solid ' + toast.tone,
-            boxShadow: '0 12px 36px rgba(0,0,0,0.22)', maxWidth: 'min(760px, 86vw)',
+            boxShadow: '0 12px 36px rgba(0,0,0,0.22)',
+            maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 32px))',
             pointerEvents: 'auto', userSelect: 'text', cursor: 'text',
           },
         },
@@ -5172,13 +12674,22 @@ React.useEffect(() => {
             }, uiLang === 'zh' ? 'English' : '中文'),
             h('button', {
               type: 'button',
-              title: '查看 Tela 工作台的简单说明和下载地址',
+              title: '查看 Tela 工作台的说明',
               onClick: () => setHelpModal('guide'),
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
                 border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
               },
             }, '说明文档'),
+            h('button', {
+              type: 'button',
+              title: '模型下载地址：国内 HF 镜像 / 国外 Hugging Face；含 H3-Image 兼容说明',
+              onClick: () => setHelpModal('models'),
+              style: {
+                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
+                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+              },
+            }, '模型下载'),
             h('button', {
               type: 'button',
               title: '感谢 tela 团队',
@@ -5190,7 +12701,7 @@ React.useEffect(() => {
             }, '致谢'),
             h('button', {
               type: 'button',
-              title: '重新读取引擎状态、视频库和超分列表（不会离开当前页签）',
+              title: '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）',
               onClick: softRefresh,
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
@@ -5199,7 +12710,7 @@ React.useEffect(() => {
             }, '刷新'),
             h('button', {
               type: 'button',
-              title: '清空页面里填写的草稿（不会动配置和已生成的文件）',
+              title: '清空工作台里填写的草稿（不会动配置和已生成的文件）',
               onClick: () => setClearOpen(true),
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
@@ -5232,22 +12743,132 @@ React.useEffect(() => {
             cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
             cell('温度', sys.gpuTempC === null ? '—' : sys.gpuTempC + '°C', tempTone),
             cell('内存', gb(sys.ramTotalMB - sys.ramFreeMB) + ' / ' + gb(sys.ramTotalMB), ramTone),
-            h('span', { style: { color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, sys.gpuName || ''))
+            h('span', {
+              style: {
+                color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                flex: '0 1 auto', minWidth: 0,
+              },
+            }, sys.gpuName || ''),
+            (() => {
+              const info = state && state.imageTools ? state.imageTools : null
+              const enabled = Boolean(info && info.enabled)
+              const checking = Boolean(info && info.checking)
+              const error = info && info.error ? String(info.error) : ''
+              const detail = info && info.errorDetail ? String(info.errorDetail) : error
+              const disabled = busy || checking || !info
+              const label = uiLang === 'en'
+                ? 'DSH local image generation / editing capability'
+                : 'DSH 本地生图 / 改图能力'
+              const switchLabel = uiLang === 'en'
+                ? 'DSH local image generation / editing capability switch'
+                : 'DSH 本地生图 / 改图能力开关'
+              const title = error
+                ? (uiLang === 'en'
+                    ? 'Chat image capability unavailable: ' + detail
+                    : '聊天生图 / 改图能力当前不可用：' + detail)
+                : (enabled
+                    ? (uiLang === 'en'
+                        ? 'Chat image capability is on. Click to turn it off; the engine is not stopped.'
+                        : '聊天生图 / 改图能力当前已开启。点击关闭；不会停止引擎。')
+                    : (uiLang === 'en'
+                        ? 'Chat image capability is off. Click to turn it on; the engine is not started.'
+                        : '聊天生图 / 改图能力当前已关闭。点击开启；不会启动引擎。'))
+              const segmentStyle = {
+                position: 'relative', zIndex: 1, width: 46, padding: '3px 0',
+                textAlign: 'center', fontSize: 12, fontWeight: 600, lineHeight: 1.4, whiteSpace: 'nowrap',
+              }
+              return h('div', {
+                title,
+                style: {
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  marginLeft: 'auto', paddingLeft: 12, borderLeft: '1px solid ' + c.border,
+                  flex: '0 0 auto',
+                },
+              },
+              h('span', {
+                style: {
+                  fontSize: 14, fontWeight: 600, color: error ? c.warn : c.text,
+                  whiteSpace: 'nowrap',
+                },
+              }, label),
+              h('button', {
+                type: 'button',
+                role: 'switch',
+                'aria-checked': enabled,
+                'aria-label': switchLabel + (uiLang === 'en'
+                  ? (enabled ? ', currently on' : ', currently off')
+                  : (enabled ? '，当前已开启' : '，当前已关闭')),
+                onClick: toggleImageTools,
+                disabled,
+                title,
+                style: {
+                  position: 'relative', display: 'inline-flex', alignItems: 'center',
+                  padding: 3, borderRadius: 999, border: '1px solid ' + c.borderStrong,
+                  background: c.layer2, cursor: disabled ? 'default' : 'pointer',
+                  opacity: disabled ? 0.55 : 1, font: 'inherit', boxSizing: 'border-box',
+                },
+              },
+              h('span', {
+                'aria-hidden': true,
+                style: {
+                  position: 'absolute', top: 3, bottom: 3, left: 3,
+                  width: 'calc(50% - 3px)', borderRadius: 999,
+                  background: enabled ? c.ok : c.error,
+                  transition: 'transform .18s ease',
+                  transform: enabled ? 'translateX(0)' : 'translateX(100%)',
+                },
+              }),
+              h('span', {
+                style: Object.assign({}, segmentStyle, {
+                  color: enabled ? 'var(--dsw-alias-bg-base)' : c.text2,
+                }),
+              }, uiLang === 'en' ? 'On' : (enabled ? '已开启' : '开启')),
+              h('span', {
+                style: Object.assign({}, segmentStyle, {
+                  color: enabled ? c.text2 : 'var(--dsw-alias-bg-base)',
+                }),
+              }, uiLang === 'en' ? 'Off' : (enabled ? '关闭' : '已关闭'))))
+            })())
           })(),
           h(EngineCard, {
             engine, busy, checking: checkingUpdate, onCheck: checkUpdate,
             onSettings: openSettings,
-            onPresetConfig: () => openPresetForm('fl'),
             onInstallTela: installTela,
             installingTela,
             onPickTela: pickTela,
             onCancelInstall: cancelInstall,
             onInstallFfmpeg: installFfmpeg,
             onCancelFfmpeg: cancelFfmpeg,
-            onStart: () => run(async () => {
-              await call('POST', '/engine/start')
-              flash('引擎启动成功', c.ok)
+            modelStatus: h(EngineModelBar, {
+              tab, pages: modelPages, engine, busy, workRunning: workInProgress,
+              onSwitch: switchCurrentEngine,
             }),
+            startControl: currentEnginePageId ? h(EngineStartControl, {
+              key: 'start-' + tab,
+              pageId: currentEnginePageId,
+              functionId: currentFunction ? currentFunction.id : null,
+              pages: modelPages,
+              engine,
+              busy,
+              workRunning: workInProgress,
+              onStart: startEngineFromControl,
+              onChooseVersion: chooseStartFunctionVersion,
+              onConfigure: configureEnginePage,
+              panelRef: panelRootRef,
+            }) : null,
+            startDisabled: !currentEnginePageId,
+            startTitle: tab === 'upscale'
+        ? '超分不需要启动生成引擎；直接选择超分模型版本和源视频或图片即可开始超分'
+              : '当前页签没有可启动的模型；请切到首尾帧 / 参考图 / 长视频 / 换人 / 换场景等功能',
+            utilityTabs,
+            activeTab: tab,
+            onSetTab: (id) => {
+              if (id === tab) return
+              setTab(id)
+            },
+            onStart: () => {
+              if (currentEnginePageId) startEngineAtPage(currentEnginePageId)
+            },
             onStop: () => run(() => call('POST', '/engine/stop')),
             onScan: scanTela, scanning,
             onFree: () => run(async () => {
@@ -5260,10 +12881,6 @@ React.useEffect(() => {
               await call('POST', '/resources', patch)
               flash('已保存，重启引擎后生效', c.warn)
             }),
-            onPreset: (path, label) => run(async () => {
-              await call('POST', '/preset', { path })
-              flash((label ? '已选好「' + label + '」的模型。' : '已选好模型。') + '启动或重启引擎后生效', c.warn)
-            }),
           }),
           // Tabs and their hint live on ONE card, so the caption belongs to the
           // navigation instead of floating on the page background below it.
@@ -5273,45 +12890,62 @@ React.useEffect(() => {
             // the 16px column rhythm), which reads as "tab bar + its panel".
             style: { padding: '10px 12px', display: 'grid', gap: 8 },
           },
-          h('div', { className: 'tw-tabs', style: { display: 'flex', gap: 4, flexWrap: 'wrap' } },
-            tabs.map(([id, label]) => h('button', {
-              key: id, type: 'button', onClick: () => setTab(id),
-              className: 'tw-tab' + (tab === id ? ' tw-tab-on' : ''),
-              style: {
-                padding: '7px 16px', fontSize: 13, cursor: 'pointer', borderRadius: 9,
-                background: 'transparent', border: 'none',
-                color: tab === id ? c.text : c.text2,
-                fontWeight: tab === id ? 600 : 500,
+          h('div', { className: 'tw-nav' },
+            h('div', { ref: navScrollRef, className: 'tw-nav-scroll' },
+              tabs.map(([id, label]) => h(ModelNavTab, {
+              key: id, id, label,
+              active: tab === id,
+              pageId: NAV_PAGE_FOR_TAB[id] || null,
+              pageInfo: NAV_PAGE_FOR_TAB[id] ? (modelPages[NAV_PAGE_FOR_TAB[id]] || null) : null,
+              busy, workRunning: workInProgress,
+              onSetTab: (id) => {
+                if (id === tab) return
+                skipNavScrollRef.current = id
+                setTab(id)
               },
-            }, label))),
-          tab === 'fl' || tab === 'ref'
-            ? h('div', {
-                style: { display: 'grid', gap: 2, fontSize: 11.5, color: c.text2, lineHeight: 1.6 },
-              },
-              h('span', null, tab === 'fl'
-                ? '支持仅首帧、仅尾帧、首尾都给，或纯文本生成'
-                : '放人物 / 场景 / 道具图或参考视频，走 Ref2VA 管线'),
-              h('span', { style: { opacity: 0.7 } },
-                '实测 · RTX 5060 Ti 16G + DDR5 32G · 15 秒 736×1312 · 耗时约 10 分钟'))
-            : null),
-          tab === 'fl' || tab === 'ref' ? h('div', { style: { display: 'grid', gap: 16 } },
-            pipelineMismatch ? h('div', {
-              style: {
-                display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap',
-                padding: '10px 14px', borderRadius: 10,
-                border: '1px solid ' + c.warn, background: c.layer1,
-              },
+              onActivate: activateModelVersion,
+              onOpenConfig: () => openModelHome(),
+              onNewVersion: (pageId) => openModelEditor(pageId, '', { startNew: true }),
+              panelRef: panelRootRef,
+              }))),
+            h('button', {
+              type: 'button',
+              className: 'tw-nav-config' + (currentPageNeedsConfig ? ' needs-config' : ''),
+              title: '修改模型配置：模型文件、版本和采样参数',
+              onClick: openModelHome,
             },
-            h('span', { style: { fontSize: 12.5, color: c.warn, lineHeight: 1.7 } },
-              (engine.status === 'ready' ? '引擎现在跑的是别的功能' : '引擎还没启动')
-              + '：要用' + wantLabel + '，点右边按钮'
-              + (engine.status === 'ready' ? '换过去，引擎会重启（约 30 秒）' : '启动（约 30 秒）')
-              + '。第一次用的话，先点上面的「配置模型」。'),
-            h('div', { style: { flex: 1 } }),
-            presetForPipeline ? button(switching ? '切换中…' : '切换并重启',
-              () => switchPipeline(presetForPipeline), { primary: true, disabled: switching || busy })
-              : h('span', { style: { fontSize: 11.5, color: c.text2 } },
-                  '没找到' + wantLabel + '的模型配置，去启动引擎下方选择功能和模型，并启动引擎')) : null,
+            h('span', { className: 'tw-nav-config-icon', 'aria-hidden': 'true' },
+              h('svg', {
+                viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none',
+                stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round',
+              },
+              h('path', { d: 'M4 7h8M17 7h3M4 17h3M12 17h8' }),
+              h('circle', { cx: 15, cy: 7, r: 2.4 }),
+              h('circle', { cx: 9, cy: 17, r: 2.4 }))),
+            h('span', { className: 'tw-nav-config-title' }, '修改模型配置'),
+            h('span', { className: 'tw-nav-config-sub' }, '模型文件 · 版本 · 参数'))),
+          h('div', { className: 'tw-nav-hint', title: navHint }, navHint)),
+          tab === 'fl' || tab === 'ref' ? h('div', { style: { display: 'grid', gap: 16 } },
+            currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind === 'latent'
+              ? h('div', {
+                  style: {
+                    padding: '10px 12px', borderRadius: 10, border: '1px solid ' + c.borderStrong,
+                    background: c.layer2, display: 'grid', gap: 4, fontSize: 11.5, lineHeight: 1.7,
+                  },
+                },
+                h('div', { style: { color: currentPageInfo.summary.ok ? c.text : c.warn, fontWeight: 600 } },
+        currentPageInfo.summary.ok ? '二采已启用' : '二采尚未配置完整'),
+                !currentPageInfo.summary.ok
+                  ? h('div', { style: { color: c.warn } },
+                      '请先在「修改模型配置」里补全或修正模型文件和采样参数；当前还不能生成。')
+                  : null,
+                h('div', null,
+                  h('span', { style: { color: c.ok, fontWeight: 600, marginRight: 6 } }, '可用'),
+                  '标准 H3 的首尾帧（含文生、首帧、尾帧）和参考图（Ref2VA，含参考图/视频/音频），可搭配 Pika 或其它兼容 LoRA；按模型总步数自由拆分（一采 + 二采 = 总步数）；普通音频生成。'),
+                h('div', null,
+                  h('span', { style: { color: c.error, fontWeight: 600, marginRight: 6 } }, '不可用'),
+        'Pi-H3 1.5（DWD）、换人、换场景、重绘/局部重绘、分窗长视频、文生图/改图、成品超分。'))
+              : null,
             h('div', {
               onPaste, onDrop,
               onDragOver: (event) => event.preventDefault(),
@@ -5340,14 +12974,16 @@ React.useEffect(() => {
             h('div', { style: { flex: 1 } }),
             h('button', {
               type: 'button',
-              onClick: () => run(async () => { await call('POST', '/reveal', { path: engine.output }) }),
+              onClick: () => run(async () => {
+                await call('POST', '/reveal', { path: (state && state.videoDir) || engine.output })
+              }),
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
                 border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
               },
             }, '打开文件夹')),
           h('div', { style: { fontSize: 11.5, color: c.text2, marginBottom: 10, fontFamily: mono, wordBreak: 'break-all' } },
-            state && state.outputDir ? '输出到 tela 安装文件夹下的 output' : ''),
+            state && state.videoDir ? '输出到 tela 安装文件夹下的 output\\video' : ''),
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'nowrap', marginBottom: 10 } },
             h('button', {
               type: 'button', disabled: pageSelected < 2,
@@ -5355,7 +12991,7 @@ React.useEffect(() => {
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap', flex: '0 0 auto',
                 cursor: pageSelected < 2 ? 'default' : 'pointer',
-                opacity: pageSelected < 2 ? 0.45 : 1,
+                opacity: pageSelected < 2 ? 0.55 : 1,
                 border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
               },
             }, '合并所选'),
@@ -5365,7 +13001,7 @@ React.useEffect(() => {
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap', flex: '0 0 auto',
                 cursor: pageSelected === 0 ? 'default' : 'pointer',
-                opacity: pageSelected === 0 ? 0.45 : 1,
+                opacity: pageSelected === 0 ? 0.55 : 1,
                 border: '1px solid ' + c.error, background: 'transparent', color: c.error,
               },
             }, '删除本页选中'),
@@ -5375,7 +13011,7 @@ React.useEffect(() => {
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, whiteSpace: 'nowrap', flex: '0 0 auto',
                 cursor: pageSelected ? 'pointer' : 'default',
-                opacity: pageSelected ? 1 : 0.45,
+                opacity: pageSelected ? 1 : 0.55,
                 border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
               },
             }, '取消选中'),
@@ -5468,7 +13104,7 @@ React.useEffect(() => {
                     h('button', {
                       type: 'button',
                       onClick: () => continueFromFrame(file.path, 'fl'),
-                      title: '提取这条视频的最后一帧，在首尾帧页新建一个镜头并填成首帧',
+                      title: '提取这条视频的最后一帧，在首尾帧功能新建一个镜头并填成首帧',
                       style: {
                         padding: '5px 8px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer',
                         border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
@@ -5497,7 +13133,11 @@ React.useEffect(() => {
                 pager)
               : h('div', { style: { fontSize: 12, color: c.text2 } },
                 '视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。')) : null,
+      tab === 'images' ? imageLibraryView() : null,
       tab === 'feature' ? longVideoView() : null,
+      tab === 'image' ? imageView('text') : null,
+      tab === 'imgedit' ? imageView('edit') : null,
+      tab === 'redraw' ? imageView('redraw') : null,
       tab === 'upscale' ? upscaleView() : null,
       tab === 'scene' ? sceneView() : null,
           tab === 'remake' ? remakeView() : null,
@@ -5511,12 +13151,13 @@ React.useEffect(() => {
         ),
         presetForm ? h('div', {
           key: 'preset-modal',
-          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center' },
+          className: 'tw-panel-overlay',
+          style: { background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center', padding: 18 },
           onClick: (event) => { if (event.target === event.currentTarget) closePresetForm() },
         },
         h('section', {
           className: 'tw-card tw-form',
-          style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 94vw)', maxWidth: '94vw', maxHeight: '88vh', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
+          style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
         },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
           h('div', { style: { fontSize: 14, fontWeight: 600 } }, '配置模型'),
@@ -5720,32 +13361,26 @@ React.useEffect(() => {
           button('保存', savePresetForm, { primary: true, disabled: presetForm.saving || !(Boolean(presetForm.checkpoint || String(presetForm.manualPath || '').trim()) || Object.values(presetDrafts.current).some((d) => d && d.dirty && d.target !== presetForm.target && (d.checkpoint || String(d.manualPath || '').trim()))) })))) : null,
         settingsForm ? h('div', {
           key: 'settings-modal',
-          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center' },
+          className: 'tw-panel-overlay',
+          style: { background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center', padding: 18 },
           onClick: (event) => { if (event.target === event.currentTarget) setSettingsForm(null) },
         },
         h('section', {
           className: 'tw-card tw-form',
-          style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 94vw)', maxWidth: '94vw', maxHeight: '88vh', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
+          style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
         },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-          h('div', { style: { fontSize: 14, fontWeight: 600 } }, '路径设置'),
+          h('div', { style: { fontSize: 14, fontWeight: 600 } }, '引擎设置'),
           h('div', { style: { flex: 1 } }),
           h('button', {
             type: 'button', onClick: () => setSettingsForm(null), title: '关闭',
             style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
           }, '✕')),
-        h('div', { style: { display: 'grid', gap: 8 } },
-          h('div', {
-            style: { padding: '8px 10px', borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.8 },
-          },
-          h('div', { style: { color: c.text, fontWeight: 600 } }, '新用户（没用过 ComfyUI，本机也没安装 MiniMax 相关模型）'),
-          h('div', null, '自己下载模型，放到 tela 安装文件夹下的 model 文件夹（例如 D:\\Tela\\model），然后下面的输入框都不用填，点保存。')),
-          h('div', {
-            style: { padding: '8px 10px', borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.8 },
-          },
-          h('div', { style: { color: c.text, fontWeight: 600 } }, 'ComfyUI 用户（模型已经在 ComfyUI 里）'),
-          h('div', null, '在下面「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，其他都不用填，点保存；模型不用复制。'))),
-        h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } }, '模型放在别的位置（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 里）？那就填「模型目录」那一格。'),
+        h('div', {
+          style: { padding: '8px 10px', borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.8 },
+        },
+        h('div', { style: { color: c.text, fontWeight: 600 } }, '模型文件在页签栏右侧的「修改模型配置」里逐个选择'),
+        h('div', null, '这里不再扫描模型目录，也不保存模型路径。每个模型版本都会保存自己需要的绝对路径；换模型时直接修改对应版本即可。')),
         h('div', { style: { display: 'grid', gap: 5, fontSize: 12, color: c.text2 } },
           h('span', { style: { color: c.text, fontWeight: 600 } }, 'tela.exe'),
           h('div', { style: { display: 'flex', gap: 8 } },
@@ -5768,22 +13403,7 @@ React.useEffect(() => {
               }),
               style: { padding: '7px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
             }, '选择文件…')),
-          h('span', { style: { fontSize: 11, color: c.text2 } }, '当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新扫描。')),
-        [
-          ['modelsDir', '模型目录', '只有模型放在别的位置时才需要填（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 目录里）。新用户和 ComfyUI 用户都不用填。', '只有模型放在别处才填'],
-          ['comfyDir', 'ComfyUI 模型目录', '新用户：不用填。ComfyUI 用户：填 ComfyUI 的 models 文件夹。', '新用户留空；ComfyUI 用户填 models 文件夹'],
-          ['textEncoder', '文本编码器文件', '只有当 tela 找不到文本编码器时才填（默认它会自己找 tela 安装文件夹下的 model\\text_encoders 和 ComfyUI 目录）。', '一般不用填'],
-        ].map(([key, label, help, placeholder]) =>
-          h('label', { key, style: { display: 'grid', gap: 5, fontSize: 12, color: c.text2 } },
-            h('span', { style: { color: c.text, fontWeight: 600 } }, label),
-            h('input', {
-              value: settingsForm[key],
-              placeholder,
-              onChange: (event) => setSettingsForm(Object.assign({}, settingsForm, { [key]: event.target.value })),
-              style: { padding: '7px 10px', borderRadius: 8, fontSize: 12, color: c.text, fontFamily: mono,
-                background: c.layer1, border: '1px solid ' + c.borderStrong, outline: 'none' },
-            }),
-            h('span', { style: { fontSize: 11, color: c.text2 } }, help))),
+          h('span', { style: { fontSize: 11, color: c.text2 } }, '当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新检测。')),
         settingsForm.error ? h('div', { style: { fontSize: 11.5, color: c.error } }, settingsForm.error) : null,
         h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
           button('取消', () => setSettingsForm(null), { disabled: settingsForm.saving }),
@@ -5811,10 +13431,23 @@ React.useEffect(() => {
           onCancel: () => setComfyDirHint(null),
         }) : null,
         zoom ? h(Lightbox, { file: zoom.path, onClose: () => setZoom(null) }) : null,
+        redrawMaskOpen && imageRedrawSource ? h(MaskEditorModal, {
+          basePath: imageRedrawSource,
+          maskPath: imageRedrawMask,
+          maskGrow: imageRedrawMaskGrow,
+          maskFeather: imageRedrawMaskFeather,
+          maskInvert: imageRedrawMaskInvert,
+          onClose: () => setRedrawMaskOpen(false),
+          onSave: saveRedrawMask,
+          onRemove: removeRedrawMask,
+        }) : null,
         helpModal ? h(DocModal, {
-          title: helpModal === 'guide' ? '说明文档' : '致谢',
+          title: helpModal === 'guide' ? '说明文档' : (helpModal === 'models' ? '模型下载' : '致谢'),
           onClose: () => setHelpModal(''),
-        }, helpModal === 'guide' ? h(GuideDoc) : h(ThanksDoc)) : null,
+          anchorRef: panelRootRef,
+        }, helpModal === 'guide'
+          ? h(GuideDoc, { onModels: () => setHelpModal('models') })
+          : (helpModal === 'models' ? h(ModelDownloadDoc) : h(ThanksDoc))) : null,
         mergeList ? h(MergeDialog, {
           paths: mergeList,
           onMove: moveMerge,
@@ -5833,17 +13466,81 @@ React.useEffect(() => {
           },
           onCancel: () => setPresetCloseOpen(false),
         }) : null,
+        modelConfigHome ? h(ModelConfigHomeModal, {
+          pages: modelPages,
+          workRunning: workInProgress,
+          busy,
+          onClose: () => setModelConfigHome(false),
+          onAdd: (pageId) => openModelEditor(pageId, '', { startNew: true, returnHome: true }),
+          onEdit: (pageId, versionId) => openModelEditor(pageId, versionId, { returnHome: true }),
+          onActivate: activateModelVersion,
+          onDuplicate: duplicateModelVersion,
+          onDelete: deleteModelVersion,
+        }) : null,
+        modelEditor ? h(ModelConfigModal, {
+          key: [
+            modelEditor.pageId, modelEditor.versionId || 'new', modelEditor.startNew ? 'new' : 'edit',
+            modelEditor.newKind || '', modelEditor.stamp,
+          ].join(':'),
+          initialPageId: modelEditor.pageId,
+          initialVersionId: modelEditor.versionId,
+          startNew: Boolean(modelEditor.startNew),
+          startKind: modelEditor.newKind || '',
+          workRunning: workInProgress,
+          fromHome: Boolean(modelEditor.returnHome),
+          onClose: () => {
+            const returnHome = Boolean(modelEditor.returnHome)
+            setModelEditor(null)
+            if (returnHome) setModelConfigHome(true)
+          },
+          onChanged: refresh,
+          onSaved: (text, tone) => flash(text, tone || c.ok),
+        }) : null,
+        promptManager ? h(PromptManagerModal, {
+          key: String(promptManager.stamp),
+          initialGroup: promptManager.group,
+          profiles: promptProfilesView,
+          prefs: promptPrefs,
+          onSave: savePromptProfileEdits,
+          onClose: () => setPromptManager(null),
+        }) : null,
+        imageTemplateManager ? (() => {
+          const managerSettings = imagePromptSettingsForMode(imageTemplateManager.mode)
+          return h(ImagePromptTemplateModal, {
+            key: String(imageTemplateManager.stamp),
+            modeLabel: imageTemplateManager.modeLabel,
+            templates: managerSettings.templates,
+            fixedBaseId: managerSettings.fixedBaseId,
+            startNew: imageTemplateManager.startNew,
+            initialName: imageTemplateManager.initialName,
+            initialText: imageTemplateManager.initialText,
+            onClose: () => setImageTemplateManager(null),
+            onChange: (templates) => updateImagePromptTemplates(imageTemplateManager.mode, templates),
+            onSetFixedBase: (id) => setImagePromptFixedBase(imageTemplateManager.mode, id),
+          })
+        })() : null,
+        preflight ? h(PreflightModal, {
+          preflight,
+          onClose: () => setPreflight(null),
+          onOpenConfig: (pageId, versionId) => {
+            setPreflight(null)
+            openModelEditor(pageId, versionId)
+          },
+        }) : null,
         clearOpen ? h(ConfirmDialog, {
-          title: '清空页面里的草稿？',
+          title: '清空工作台里的草稿？',
           detail: '会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n'
-            + '· 换人：引导视频、参考帧、底图、提示词\n'
+            + '· 文生图 / 图生图 / 重绘：名称、提示词、参考图/底图、比例/MP、种子、张数\n'
+            + '· 换人：引导视频、参考图、可选底图/钉帧、提示词\n'
             + '· 换场景：源视频、目标帧、提示词\n'
             + '· 长视频：整体想法、分段长文、片段提示词\n'
-            + '· 超分：勾选和拖入的源文件\n'
+            + '· 超分：勾选和拖入的源文件、已完成/已失败的任务记录\n'
             + '· 视频库：勾选状态\n\n'
             + '不会动：\n· 模型配置 / 路径设置\n'
             + '· 自动保存、显存设置\n'
-            + '· 已经生成的视频和上传到 input 的素材\n'
+            + '· 图片提示词模板库、固定底稿、AI 扩写语言\n'
+            + '· 已经生成的视频、图片和上传到 input 的素材\n'
+            + '· 正在运行或排队中的超分任务\n'
             + '· 已安装的 tela 和模型',
           confirmLabel: '清空草稿',
           onConfirm: clearDraftsNow,
@@ -5858,7 +13555,241 @@ React.useEffect(() => {
           onConfirm: confirmDeleteNow,
           onCancel: () => setPendingDelete(null),
         }) : null,
+        pendingImageDelete ? h(ConfirmDialog, {
+          title: '删除 ' + pendingImageDelete.length + ' 张图片？',
+          detail: pendingImageDelete.slice(0, 6).map((target) => '· ' + target.split(/[\\/]/).pop()).join('\n')
+            + (pendingImageDelete.length > 6 ? '\n…还有 ' + (pendingImageDelete.length - 6) + ' 张' : '')
+            + '\n\n文件会从磁盘删除，不能撤销。',
+          confirmLabel: '删除 ' + pendingImageDelete.length + ' 张',
+          onConfirm: confirmImageDeleteNow,
+          onCancel: () => setPendingImageDelete(null),
+        }) : null,
       )
+    }
+
+    function telaToolImageUrl(filePath) {
+      return API + '/image?path=' + encodeURIComponent(String(filePath || ''))
+    }
+
+    function TelaToolImage(props) {
+      const attachment = props && props.attachment
+      const fallbackSrc = props && props.fallbackSrc ? props.fallbackSrc : ''
+      const loadImage = props && props.loadImage
+      const alt = props && props.alt ? props.alt : ''
+      const [src, setSrc] = React.useState(() => {
+        if (attachment && loadImage && typeof loadImage.peek === 'function') {
+          try { return loadImage.peek(attachment) || '' } catch { return '' }
+        }
+        return ''
+      })
+      const [failed, setFailed] = React.useState(false)
+
+      React.useEffect(() => {
+        let alive = true
+        if (src) return () => { alive = false }
+        if (!attachment || !loadImage) {
+          if (fallbackSrc) setSrc(fallbackSrc)
+          else setFailed(true)
+          return () => { alive = false }
+        }
+        Promise.resolve().then(() => loadImage(attachment)).then((loaded) => {
+          if (!alive) return
+          if (loaded) setSrc(loaded)
+          else if (fallbackSrc) setSrc(fallbackSrc)
+          else setFailed(true)
+        }).catch(() => {
+          if (!alive) return
+          if (fallbackSrc) setSrc(fallbackSrc)
+          else setFailed(true)
+        })
+        return () => { alive = false }
+      }, [src, attachment, loadImage, fallbackSrc])
+
+      const emptyStyle = {
+        marginTop: '8px', padding: '28px 12px', borderRadius: '10px',
+        background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '12px', textAlign: 'center',
+      }
+      if (failed) {
+        return h('div', { style: emptyStyle }, uiLang === 'en' ? 'Image unavailable' : '图片无法显示')
+      }
+      if (!src) {
+        return h('div', { style: emptyStyle }, uiLang === 'en' ? 'Loading image…' : '正在加载图片…')
+      }
+      return h('a', {
+        href: src, target: '_blank', rel: 'noreferrer',
+        style: { display: 'block', marginTop: '8px', lineHeight: 0 },
+      }, h('img', {
+        src,
+        alt: alt || (uiLang === 'en' ? 'Tela generated image' : 'Tela 生成的图片'),
+        style: {
+          display: 'block', maxWidth: '100%', height: 'auto', maxHeight: '560px',
+          borderRadius: '10px', background: 'var(--dsw-alias-bg-base)',
+        },
+        onError: () => {
+          if (fallbackSrc && src !== fallbackSrc) setSrc(fallbackSrc)
+          else setFailed(true)
+        },
+      }))
+    }
+
+    function TelaImageToolView(props) {
+      useUiLang()
+      const phase = props && props.phase
+      const block = props && props.block
+      const isEdit = props && props.toolName === 'tela_edit_image'
+      const title = uiLang === 'en'
+        ? (isEdit ? 'Tela image edit' : 'Tela image generation')
+        : (isEdit ? 'Tela 改图' : 'Tela 生图')
+      const result = phase === 'result' ? block : null
+      const content = result && Array.isArray(result.content) ? result.content : []
+      const imageParts = []
+      const textParts = []
+      for (const part of content) {
+        if (!part) continue
+        if (part.type === 'image' && part.attachment) imageParts.push(part.attachment)
+        else if (part.type === 'text' && typeof part.text === 'string') textParts.push(part.text)
+      }
+      const meta = result && result.meta && typeof result.meta === 'object' ? result.meta : null
+      const metaImages = meta && Array.isArray(meta.images)
+        ? meta.images.filter((item) => item && typeof item.path === 'string')
+        : []
+      const summary = textParts.join('\n')
+        || (meta && typeof meta.summary === 'string' ? meta.summary : '')
+        || (result && typeof result.error === 'string' ? result.error : '')
+      const isError = phase === 'result' && Boolean(result && result.isError)
+      const body = []
+
+      if (phase === 'result') {
+        if (isError) {
+          body.push(h('div', {
+            key: 'error',
+            style: {
+              padding: '10px 0 0', color: 'var(--dsw-alias-state-error-primary)',
+              fontSize: '12px', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+            },
+          }, summary || (uiLang === 'en' ? 'Image tool failed' : '图片工具执行失败')))
+        } else {
+          const count = Math.max(imageParts.length, metaImages.length)
+          if (count > 0) {
+            const tiles = []
+            for (let index = 0; index < count; index += 1) {
+              const attachment = imageParts[index]
+              const metaImage = metaImages[index] || null
+              tiles.push(h(TelaToolImage, {
+                key: 'tela-image-' + index,
+                attachment,
+                fallbackSrc: metaImage && metaImage.path ? telaToolImageUrl(metaImage.path) : '',
+                loadImage: props.loadImage,
+                alt: (metaImage && metaImage.name) || '',
+              }))
+            }
+            body.push(h('div', { key: 'images', style: { display: 'flex', flexDirection: 'column' } }, tiles))
+          }
+          if (summary) {
+            body.push(h('div', {
+              key: 'summary',
+              style: {
+                marginTop: '8px', color: 'var(--dsw-alias-label-secondary)',
+                fontSize: '12px', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+              },
+            }, summary))
+          }
+          if (!body.length) {
+            body.push(h('div', {
+              key: 'empty',
+              style: { paddingTop: '8px', color: 'var(--dsw-alias-label-secondary)', fontSize: '12px' },
+            }, uiLang === 'en' ? 'No result returned' : '没有返回结果'))
+          }
+        }
+      }
+
+      const statusText = phase !== 'result'
+        ? (uiLang === 'en' ? 'Generating…' : '正在生成…')
+        : (isError ? (uiLang === 'en' ? 'Failed' : '失败') : '')
+      const dotColor = phase !== 'result'
+        ? 'var(--dsw-alias-state-idle-primary)'
+        : (isError ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)')
+      return h('div', {
+        role: 'group',
+        'aria-label': title,
+        style: {
+          margin: '10px 0', maxWidth: '820px', overflow: 'hidden',
+          border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px',
+          background: 'var(--dsw-alias-bg-layer-1)',
+        },
+      },
+      h('div', {
+        style: {
+          display: 'flex', alignItems: 'center', gap: '8px',
+          padding: '10px 12px', color: 'var(--dsw-alias-label-primary)',
+          fontSize: '13px', lineHeight: 1.4,
+        },
+      },
+      h('span', { 'aria-hidden': true, style: { width: '7px', height: '7px', borderRadius: '50%', background: dotColor, flex: '0 0 auto' } }),
+      h('span', { style: { fontWeight: 600 } }, title),
+      statusText ? h('span', { style: { color: dotColor, fontSize: '12px' } }, statusText) : null),
+      body.length ? h('div', { style: { padding: '0 12px 12px' } }, body) : null)
+    }
+
+    function TelaImageToolsMarker() {
+      useUiLang()
+      const [info, setInfo] = React.useState(null)
+      React.useEffect(() => {
+        let alive = true
+        const load = () => {
+          Promise.resolve().then(() => call('GET', '/image-tools')).then((out) => {
+            if (alive) setInfo(out && out.imageTools ? out.imageTools : null)
+          }).catch(() => { /* keep the last known state */ })
+        }
+        load()
+        const timer = setInterval(load, 15000)
+        window.addEventListener('focus', load)
+        window.addEventListener(TELA_IMAGE_TOOLS_EVENT, load)
+        return () => {
+          alive = false
+          clearInterval(timer)
+          window.removeEventListener('focus', load)
+          window.removeEventListener(TELA_IMAGE_TOOLS_EVENT, load)
+        }
+      }, [])
+      if (!info || !info.anomaly) return null
+      const error = info.error || (uiLang === 'en' ? 'configuration error' : '配置异常')
+      const open = () => {
+        try {
+          const right = clientCtx && (clientCtx.sidebarRight || clientCtx.get('sidebarRight'))
+          if (right && typeof right.openTab === 'function') right.openTab(WORKBENCH_KIND)
+        } catch (error) {
+          console.error('[tela-workbench] open failed:', error && error.message)
+        }
+      }
+      const prefix = uiLang === 'en'
+        ? 'DSH local image generation / editing capability: '
+        : 'DSH 本地生图 / 改图能力：'
+      const suffix = uiLang === 'en' ? ' · Open' : ' · 查看'
+      const title = uiLang === 'en'
+        ? 'Tela Workbench image tools: ' + (info.errorDetail || error) + ' Click to open Tela Workbench; the switch is at the right of the hardware status row.'
+        : 'Tela 工作台生图 / 改图能力：' + (info.errorDetail || error) + '点击打开 Tela 工作台；开关在顶部显存 / GPU 状态行右侧。'
+      return h('div', {
+        style: { display: 'flex', justifyContent: 'flex-start', padding: '4px 2px 0' },
+      }, h('button', {
+        type: 'button',
+        onClick: open,
+        title,
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%',
+          padding: '3px 10px', borderRadius: 999, cursor: 'pointer',
+          border: '1px solid color-mix(in srgb, ' + c.warn + ' 55%, transparent)',
+          background: 'color-mix(in srgb, ' + c.warn + ' 12%, transparent)',
+          color: c.warn, fontSize: 11.5, lineHeight: 1.5, textAlign: 'left',
+          whiteSpace: 'normal',
+        },
+      },
+      h('span', {
+        'aria-hidden': true,
+        style: { width: 6, height: 6, borderRadius: '50%', background: c.warn, flex: '0 0 auto' },
+      }),
+      h('span', null, prefix + error + suffix)))
     }
 
     return {
@@ -5944,6 +13875,48 @@ React.useEffect(() => {
             }
           }
         }, 'tela-workbench: panel + sidebar row')
+
+        // The abnormal-capability marker sits below the composer. It is
+        // intentionally silent for the normal defaults (off or ready).
+        ctx.effect(() => {
+          const offs = []
+          try {
+            offs.push(ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+              name: 'conversation.composer.dock',
+              id: 'tela-image-tools-status',
+              order: 2,
+            }, TelaImageToolsMarker)))
+          } catch (error) {
+            console.error('[tela-workbench] composer image tool status failed:', error && error.message)
+          }
+          return () => {
+            for (const off of offs) {
+              if (typeof off !== 'function') continue
+              try { off() } catch { /* already disposed */ }
+            }
+          }
+        }, 'tela-workbench: composer image tool status')
+
+        // Show images returned by the two chat tools. The keyed view replaces
+        // the generic tool card for these tool names only.
+        ctx.effect(() => {
+          const offs = []
+          for (const key of ['tela_generate_image', 'tela_edit_image']) {
+            try {
+              offs.push(ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+                name: 'tool.call.toolview', key,
+              }, TelaImageToolView)))
+            } catch (error) {
+              console.error('[tela-workbench] image tool view failed:', error && error.message)
+            }
+          }
+          return () => {
+            for (const off of offs) {
+              if (typeof off !== 'function') continue
+              try { off() } catch { /* already disposed */ }
+            }
+          }
+        }, 'tela-workbench: image tool views')
       },
     }
   },

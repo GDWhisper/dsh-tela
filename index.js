@@ -88,7 +88,9 @@ async function refreshPaths() {
   try { await fsp.mkdir(path.dirname(DIAG_FILE), { recursive: true }) } catch { /* best effort */ }
   // Create the working folders up front: the first thing a fresh panel does is
   // "open output folder", and that must work before the first render.
-  for (const dir of [OUTPUT_DIR, INPUT_DIR, SPILL_DIR, CACHE_DIR]) {
+  const workingDirs = [OUTPUT_DIR, INPUT_DIR, SPILL_DIR, CACHE_DIR]
+  if (OUTPUT_DIR) workingDirs.push(videoOutputDir(), imageOutputDir())
+  for (const dir of workingDirs) {
     if (!dir) continue
     try { await fsp.mkdir(dir, { recursive: true }) } catch { /* best effort */ }
   }
@@ -172,6 +174,10 @@ function configPath() {
   const dir = profileDir()
   return dir ? path.join(dir, 'tela-workbench.json') : ''
 }
+function promptProfilesPath() {
+  const dir = profileDir()
+  return dir ? path.join(dir, 'tela-prompt-profiles.json') : ''
+}
 // User presets live next to the plugin config so a plugin update never touches
 // them. Anything dropped here shows up in the picker on the next load.
 function userPresetsDir() {
@@ -188,7 +194,10 @@ const engine = {
   // DSH) instead of spawned here, so it has no child handle.
   adopted: false,
   // What the running process was actually started with.
-  session: { preset: '', checkpoint: '', pipeline: 'unknown', startedAt: 0, served: '' },
+  session: {
+    preset: '', checkpoint: '', pipeline: 'unknown', pageId: '', versionId: '',
+    versionName: '', kind: '', fingerprint: '', startedAt: 0, served: '',
+  },
 }
 
 // Idle policy: heartbeats do not count as activity, jobs always win.
@@ -262,6 +271,8 @@ function quickState() {
       error: (job.snapshot && job.snapshot.error) || null,
       savedTo: job.savedTo,
     })),
+    imageBusy: imageWork > 0,
+    imageTools: imageToolsSnapshot(),
     at: Date.now(),
     sys: sysCache.value,
     upscales: upscaleSnapshot(),
@@ -304,7 +315,10 @@ async function idleTick() {
     await stopEngine().catch(() => undefined)
   }
 }
-const jobs = new Map()
+  const jobs = new Map()
+  // Synchronous image requests do not create a video job, but they still own
+  // the engine: keep model switching and shutdown blocked until they finish.
+  let imageWork = 0
 // Long film = run the 首尾帧 shots in order, chaining each clip's last frame
 // into the next shot's first frame, then merge the saved clips.
 const longFilm = {
@@ -337,7 +351,7 @@ function pushLog(text) {
   if (engine.log.length > LOG_LIMIT) engine.log.splice(0, engine.log.length - LOG_LIMIT)
 }
 
-function childEnv() {
+function childEnv(extraEnv) {
   const env = {
     ...process.env,
     TELA_MODELS: paths.models || MODEL_ROOT,
@@ -360,12 +374,15 @@ function childEnv() {
     delete env.Path
     env.PATH = current ? binDir + path.delimiter + current : binDir
   }
+  // One process may need a different ComfyUI root than the one found during
+  // startup (currently the latent upscaler lives under a ComfyUI models tree).
+  Object.assign(env, extraEnv || {})
   return env
 }
 
 // Kill whatever is listening on our port. Windows has no parent-child kill here:
 // an engine left behind by a previous DSH process has no handle to call.
-async function killByPort(port) {
+async function listenerPids(port) {
   try {
     const { stdout } = await runOnce('netstat.exe', ['-ano', '-p', 'TCP'], { timeout: 15000 })
     const pids = new Set()
@@ -375,31 +392,63 @@ async function killByPort(port) {
       const pid = line.trim().split(/\s+/).pop()
       if (/^\d+$/.test(pid) && pid !== '0') pids.add(pid)
     }
-    for (const pid of pids) {
-      await runOnce('taskkill.exe', ['/PID', pid, '/F'], { timeout: 10000 }).catch(() => undefined)
-    }
     return [...pids]
   } catch {
-    return []
+    return null
   }
+}
+
+async function killByPort(port) {
+  const pids = (await listenerPids(port)) || []
+  for (const pid of pids) {
+    await runOnce('taskkill.exe', ['/PID', pid, '/F'], { timeout: 10000 }).catch(() => undefined)
+  }
+  return pids
+}
+
+function isTelaHealth(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value)
+    && typeof value.ready === 'boolean'
+    && typeof value.version === 'string'
+    && typeof value.abi_version === 'number')
 }
 
 async function health() {
   try {
     const res = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2500) })
     if (!res.ok) return null
-    return await res.json()
+    const data = await res.json()
+    // Another local service may also answer /health. Treat the Tela-specific
+    // shape as the identity check before ever adopting or killing a port owner.
+    return isTelaHealth(data) ? data : null
   } catch {
     return null
   }
 }
 
-async function waitReady(timeoutMs = 180000) {
+async function waitReady(expectedChild = null, timeoutMs = 180000) {
   const started = Date.now()
+  const assertChild = () => {
+    if (!engine.child || (expectedChild && engine.child !== expectedChild)
+      || (expectedChild && (expectedChild.exitCode !== null || expectedChild.signalCode !== null))) {
+      throw new Error(engine.error || 'engine process exited before it became ready')
+    }
+  }
   while (Date.now() - started < timeoutMs) {
-    if (!engine.child) throw new Error('engine process exited before it became ready')
+    assertChild()
     const snapshot = await health()
+    // A slow /health response must not make a process that died meanwhile look ready.
+    assertChild()
     if (snapshot && snapshot.ready) {
+      if (expectedChild && expectedChild.pid) {
+        const pids = await listenerPids(PORT)
+        // netstat can be unavailable in a stripped environment; only enforce a
+        // positive mismatch. This catches a different tela process owning the port.
+        if (pids && pids.length && !pids.includes(String(expectedChild.pid))) {
+          throw new Error('the port is served by another tela process (pid ' + pids.join(',') + ')')
+        }
+        assertChild()
+      }
       engine.status = 'ready'
       engine.readyAt = Date.now()
       pushLog(`[engine] ready (${snapshot.version}) in ${Math.round((engine.readyAt - engine.startedAt) / 1000)}s`)
@@ -573,30 +622,358 @@ async function resolveResources() {
   return { vramBudget, gpuLimit }
 }
 
-async function startEngine() {
-  await refreshPaths().catch(() => undefined)
-  if (engine.child) {
-    const snapshot = await health()
-    if (snapshot && snapshot.ready) {
-      engine.status = 'ready'
-      if (!engine.readyAt) engine.readyAt = Date.now()
-      return { status: 'ready', health: snapshot }
+async function writeRuntimePreset(pageId, version) {
+  const dir = path.join(profileDir() ? path.join(profileDir(), 'tela-runtime') : path.join(os.tmpdir(), 'dsh-tela-runtime'))
+  await fsp.mkdir(dir, { recursive: true })
+  const safeId = String(version.id || 'version').replace(/[^A-Za-z0-9_.-]/g, '_')
+  const file = path.join(dir, `${pageId}-${safeId}.txt`)
+  const lines = [
+    '# generated by dsh-tela; page=' + pageId + ' version=' + version.name,
+    '# model paths are passed explicitly on the command line',
+    'checkpoint=' + String(version.files.checkpoint || '').replace(/\r?\n/g, ' '),
+  ]
+  const latentKnots = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
+    ? latentKnotsText(version)
+    : ''
+  const latent = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
+  const latentPlan = latent ? normaliseLatentPlan(version.latentPlan) : ''
+  const latentPlanSteps = latent ? latentPlanTotal(version) : 0
+  const latentRecipe = latent ? normaliseLatentRecipe(version.latentRecipe) : ''
+  const latentPika = latent && latentRecipe === 'pika'
+  const dwd = pageId === 'fl' && version.kind === 'dwd'
+  const pikaH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'pika'
+  const ordinaryH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'standard'
+  const ordinaryScheduleMode = ordinaryH3 ? normaliseScheduleMode(version.scheduleMode) : ''
+  let hasStepSetting = false
+  for (const [key, value] of Object.entries(version.params || {})) {
+    if (MODEL_PATH_KEYS.includes(key)) continue
+      let text = String(value === undefined || value === null ? '' : value).replace(/\r?\n/g, ' ').trim()
+      if (text) {
+        // The two-stage total is controlled by latentPlan, not by a raw steps
+        // parameter left in an old config or hidden from the form.
+        if ((latent || dwd) && key === 'steps') continue
+        // Pi-H3 DWD always runs the fixed pi-H3 1.5 recipe. Sampling
+        // parameters left in older configs are deliberately ignored.
+        if (dwd && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+        // Pika H3 deliberately uses Tela's built-in Pika default. Ignore any
+        // sampling parameters left over from an old ordinary-H3 version.
+        if (pikaH3 && (key === 'steps' || key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+        // Pika 二采 uses the same fixed Tela Pika default. Ignore stale
+        // sampling parameters from old generic two-stage versions.
+        if (latentPika && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+        if (ordinaryH3 && key === 'steps' && ordinaryScheduleMode === 'sigma') continue
+        if (ordinaryH3 && key === 'knots' && ordinaryScheduleMode === 'steps') continue
+        // Tela parses each knot with std::from_chars, which rejects the spaces
+        // many users put after commas. The host accepts those, so normalize.
+        if ((latentKnots || (ordinaryH3 && ordinaryScheduleMode === 'sigma')) && key === 'knots') {
+          text = normalizeKnotText(text) || text.replace(/\s+/g, '')
+        }
+        lines.push(key + '=' + text)
+      if (key === 'steps' || key === 'knots') hasStepSetting = true
     }
-    return { status: engine.status }
   }
-  // A previous DSH process may have left the engine running. Adopting it beats
-  // failing to bind the port, and `stopEngine` can still kill it by port.
-  const orphan = await health()
-  // Only trust it when it looks like our engine, not some other app on the port.
-  if (orphan && orphan.ready && (orphan.vram_total_mb !== undefined || orphan.model)) {
-    engine.adopted = true
-    engine.status = 'ready'
-    engine.readyAt = Date.now()
-    engine.parked = false
-    diag(`adopted engine already listening on ${PORT}`)
-    pushState(true)
-    return { status: 'ready', adopted: true, health: orphan }
+  if (latent && !latentPika && !hasStepSetting && latentPlanSteps >= 2) {
+    // Other-H3 二采 must not fall back to Tela's Pika default, so write an
+    // explicit step schedule for 6, 8, and custom totals when no Sigma list was
+    // supplied. Pika 二采 deliberately leaves the scheduling fields absent.
+    lines.push('steps=' + String(latentPlanSteps))
   }
+  if (dwd) {
+    // Pi-H3 1.5 DWD has a fixed recipe: piflow, CFG 1.0, shift 12/3, a Sigma
+    // schedule generated by piflow, and the step count belonging to the 2step /
+    // 4step adapter. The user-facing form only chooses the adapter/step; these
+    // values must still be sent to Tela explicitly.
+    lines.push('sampler=piflow')
+    lines.push('cfg=1.0')
+    lines.push('shift=12/3')
+    const dwdSteps = dwdAdapterStepCount(version)
+    if (dwdSteps >= 1) lines.push('steps=' + String(dwdSteps))
+  }
+  await fsp.writeFile(file, lines.join('\r\n') + '\r\n', 'utf8')
+  return file
+}
+
+function loraSpecValue(item) {
+  const strength = Number(item.strength)
+  const apply = ['fold', 'branch', 'ref'].includes(String(item.apply || '').toLowerCase())
+    ? String(item.apply).toLowerCase()
+    : 'fold'
+  return `${item.path}:${Number.isFinite(strength) && strength > 0 ? strength : 1}:${apply}`
+}
+
+function videoDecodeQuant(version) {
+  const name = path.basename(String(version.files.videoVae || '')).toLowerCase()
+  // Current tela accepts int8 / int8:bf16 / int4 for vae-video-dec; there is no
+  // pure fp16 decode mode. Int8 convrot VAEs are the supported path.
+  return /int4|w4a4/.test(name) ? 'int4' : 'int8'
+}
+
+function latentUpscalerInfo(version) {
+  if (!version || version.kind !== 'latent') return null
+  const file = String((version.files && version.files.latentUpscaler) || '').trim()
+  if (!file) return null
+  const parent = path.dirname(file)
+  const folderOk = path.basename(parent).toLowerCase() === LATENT_UPSCALER_FOLDER
+  return {
+    file,
+    id: path.basename(file),
+    root: folderOk ? path.dirname(parent) : '',
+    folderOk,
+    exists: existsSync(file),
+  }
+}
+
+function latentKnotsText(version) {
+  const params = (version && version.params) || {}
+  return String(params.knots === undefined || params.knots === null ? '' : params.knots).trim()
+}
+
+function normaliseLatentPlan(value) {
+  const text = String(value === undefined || value === null ? '' : value).trim()
+  return text === '6' || text === '8' || text === 'custom' ? text : ''
+}
+
+function normaliseLatentRecipe(value) {
+  const text = String(value === undefined || value === null ? '' : value).trim()
+  return text === 'pika' || text === 'h3' ? text : ''
+}
+
+function legacyLatentStepCountFromParams(params) {
+  const source = params && typeof params === 'object' ? params : {}
+  const knots = String(source.knots === undefined || source.knots === null ? '' : source.knots).trim()
+  if (knots) {
+    const normalized = normalizeKnotText(knots)
+    if (!normalized) return 0
+    const parts = normalized.split(',')
+    return parts.length > 1 ? parts.length - 1 : 0
+  }
+  if (source.steps !== undefined) {
+    const raw = String(source.steps === undefined || source.steps === null ? '' : source.steps).trim()
+    if (!raw) return LATENT_DEFAULT_STEPS
+    if (!/^\d+$/.test(raw)) return 0
+    const steps = Number(raw)
+    return Number.isInteger(steps) && steps > 0 && steps <= 2147483647 ? steps : 0
+  }
+  return LATENT_DEFAULT_STEPS
+}
+
+function latentPlanTotal(version) {
+  const plan = normaliseLatentPlan(version && version.latentPlan)
+  if (plan === '6') return 6
+  if (plan === '8') return 8
+  if (plan === 'custom') {
+    const raw = String(version && version.latentCustomSteps !== undefined
+      && version.latentCustomSteps !== null ? version.latentCustomSteps : '').trim()
+    if (!/^\d+$/.test(raw)) return 0
+    const steps = Number(raw)
+    return Number.isInteger(steps) && steps >= 2 && steps <= 2147483647 ? steps : 0
+  }
+  return 0
+}
+
+function dwdAdapterStepCount(version) {
+  const file = String(version && version.files && version.files.dwdAdapter || '').trim()
+  if (!file) return 0
+  const name = path.basename(file).toLowerCase()
+  const matches = [...name.matchAll(/(\d+)[\s_-]*step/gi)]
+  if (!matches.length) return 0
+  const steps = Number(matches[matches.length - 1][1])
+  return Number.isInteger(steps) && steps >= 1 && steps <= 64 ? steps : 0
+}
+
+function normaliseScheduleMode(value) {
+  const text = String(value === undefined || value === null ? '' : value).trim()
+  return text === 'steps' || text === 'sigma' ? text : ''
+}
+
+function versionHasPikaLora(version) {
+  return ((version && version.loras) || [])
+    .some((item) => /pika/i.test(path.basename(String((item && item.path) || ''))))
+}
+
+function scheduleModeFromLegacy(params) {
+  const source = params && typeof params === 'object' ? params : {}
+  const knots = String(source.knots === undefined || source.knots === null ? '' : source.knots).trim()
+  if (knots) return 'sigma'
+  const steps = String(source.steps === undefined || source.steps === null ? '' : source.steps).trim()
+  if (steps) return 'steps'
+  return ''
+}
+
+function prequantizedCheckpointLabel(file) {
+  const name = path.basename(String(file || '')).toLowerCase()
+  if (/(?:^|[^a-z0-9])(?:int4|w4a8)(?:[^a-z0-9]|$)/.test(name)) return 'INT4/W4A8'
+  if (/(?:^|[^a-z0-9])nvfp4(?:[^a-z0-9]|$)/.test(name)) return 'NVFP4'
+  return ''
+}
+
+function latentStepCount(version) {
+  if (version && Object.prototype.hasOwnProperty.call(version, 'latentPlan')) {
+    return latentPlanTotal(version)
+  }
+  // Old configs without the plan field used the old steps/knots fallback.
+  return legacyLatentStepCountFromParams((version && version.params) || {})
+}
+
+function parseLatentSplit(value) {
+  const match = /^(\d+)\+(\d+)$/.exec(String(value || '').trim())
+  if (!match) return null
+  const s1 = Number(match[1])
+  const s2 = Number(match[2])
+  if (!Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 1 || s2 < 1) return null
+  return { s1, s2 }
+}
+
+function latentDefaultSplit(total) {
+  if (!Number.isInteger(total) || total < 2) return null
+  const s2 = Math.max(1, Math.floor(total / 3))
+  return { s1: total - s2, s2 }
+}
+
+function latentScaleValue(value) {
+  const scale = Number(value)
+  if (!Number.isFinite(scale)) return 2
+  return Math.min(4, Math.max(1, scale))
+}
+
+function latentHighSize(lowSize, scale) {
+  const match = /^(\d+)x(\d+)$/i.exec(String(lowSize || '').trim())
+  if (!match) return ''
+  const snap = (value) => Math.max(32, Math.round(value / 32) * 32)
+  return snap(Number(match[1]) * scale) + 'x' + snap(Number(match[2]) * scale)
+}
+
+async function buildLatentJobSpec(session, size, input) {
+  if (!session || !session.pageId) return ''
+  const config = await readConfig()
+  const version = pageVersionFor(config, session.pageId, session.versionId)
+  if (!version || version.kind !== 'latent') return ''
+  const totalSteps = latentStepCount(version)
+  if (!Number.isInteger(totalSteps) || totalSteps < 2) {
+    throw new Error('二采的步数方案无效；请在模型配置的「二采步数方案」里选择 6步、8步或自定义步数')
+  }
+  const info = latentUpscalerInfo(version)
+  if (!info || !info.folderOk) {
+    throw new Error('潜空间放大器必须放在 ' + LATENT_UPSCALER_FOLDER + ' 目录下')
+  }
+  if (!info.exists) throw new Error('潜空间放大器文件不存在：' + info.file)
+  const provided = input && input.latentSplit
+  let split = parseLatentSplit(provided)
+  if (!split && provided !== undefined && provided !== null && String(provided).trim() !== '') {
+    throw new Error('二采拆分格式应为“一采步数+二采步数”，例如 6+2')
+  }
+  if (!split) split = latentDefaultSplit(totalSteps)
+  if (!split || split.s1 + split.s2 !== totalSteps) {
+    throw new Error('二采拆分 ' + (split ? split.s1 + '+' + split.s2 : String(provided || ''))
+      + ' 与当前模型总步数 ' + totalSteps + ' 不一致，请重新选择拆分')
+  }
+  const scale = latentScaleValue(input && input.latentScale)
+  const high = latentHighSize(size, scale)
+  return info.id + ':' + split.s1 + '+' + split.s2 + (high ? ':size=' + high : ':x' + scale)
+}
+
+function versionFingerprint(pageId, version) {
+  const files = {}
+  for (const role of (PAGE_DEFS[pageId] && PAGE_DEFS[pageId].roles) || []) {
+    files[role] = String((version.files && version.files[role]) || '').toLowerCase()
+  }
+  const loras = (version.loras || [])
+    .filter((item) => item && item.path)
+    .map((item) => [
+      String(item.path).toLowerCase(),
+      Number.isFinite(Number(item.strength)) ? Number(item.strength) : 1,
+      String(item.apply || 'fold').toLowerCase(),
+    ])
+  const params = {}
+  for (const key of Object.keys(version.params || {}).sort()) {
+    params[key] = String(version.params[key])
+  }
+  return JSON.stringify({
+    pageId, kind: version.kind || '',
+    scheduleMode: normaliseScheduleMode(version.scheduleMode),
+    latentRecipe: normaliseLatentRecipe(version.latentRecipe),
+    latentPlan: normaliseLatentPlan(version.latentPlan),
+    latentCustomSteps: String(version.latentCustomSteps === undefined || version.latentCustomSteps === null
+      ? '' : version.latentCustomSteps).trim(),
+    files, loras, params,
+  })
+}
+
+function buildServeArgs(pageId, version, runtimePreset, resources) {
+  const args = [
+    'serve',
+    '--preset', runtimePreset,
+    '--quant', 'text=auto',
+  ]
+  const imagePage = PAGE_DEFS[pageId] && PAGE_DEFS[pageId].pipeline === 'image'
+  if (imagePage) {
+    // H3-Image uses the 2D image VAE instead of the video/audio pair.
+    args.push('--image-vae', version.files.imageVae)
+  } else {
+    if (version.kind !== 'dwd') {
+      args.push('--quant', 'vae-video-dec=' + videoDecodeQuant(version))
+      args.push('--video-vae', version.files.videoVae)
+    }
+    args.push('--audio-vae', version.files.audioVae)
+  }
+  args.push('--text-encoder', version.files.textEncoder)
+  args.push('--listen', `127.0.0.1:${PORT}`)
+  if (version.kind === 'dwd') args.push('--dwd-adapter', version.files.dwdAdapter)
+  for (const lora of version.loras || []) {
+    if (lora && lora.path) args.push('--lora', loraSpecValue(lora))
+  }
+  if (resources.vramBudget !== 'auto') args.push('--vram-budget', resources.vramBudget)
+  if (resources.gpuLimit < 100) args.push('--gpu-limit', String(resources.gpuLimit) + '%')
+  return args
+}
+
+async function resolveEngineTarget(pageId, versionId) {
+  const config = await readConfig()
+  const page = pageConfigFor(config, pageId)
+  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  const version = pageVersionFor(config, pageId, versionId)
+  if (!version) throw Object.assign(new Error('这个功能还没有模型版本'), { status: 400 })
+  if (pageId === 'upscale') {
+    throw Object.assign(new Error('超分使用独立的渲染进程，不需要启动生成引擎'), { status: 400 })
+  }
+  const validation = await validateVersion(pageId, version)
+  if (!validation.ok) throw makeConfigPreflightError(pageId, version, validation)
+  const runtimePreset = await writeRuntimePreset(pageId, version)
+  const latent = latentUpscalerInfo(version)
+  return {
+    pageId,
+    versionId: version.id,
+    versionName: version.name,
+    kind: version.kind,
+    version,
+    validation,
+    runtimePreset,
+    pipeline: PAGE_DEFS[pageId].pipeline,
+    checkpoint: path.basename(version.files.checkpoint || ''),
+    latentRoot: latent && latent.folderOk ? latent.root : '',
+    fingerprint: versionFingerprint(pageId, version),
+  }
+}
+
+let engineStartChain = Promise.resolve()
+let engineStartPending = 0
+
+function failUnfinishedJobs(message) {
+  let changed = false
+  for (const job of jobs.values()) {
+    const state = job.snapshot && job.snapshot.status
+    if (state === 'completed' || state === 'failed') continue
+    job.snapshot = Object.assign({}, job.snapshot || {}, {
+      status: 'failed',
+      error: message,
+      progress: (job.snapshot && job.snapshot.progress) || 0,
+    })
+    changed = true
+  }
+  return changed
+}
+
+async function spawnEngineForTarget(target) {
   await fsp.mkdir(OUTPUT_DIR, { recursive: true })
   await fsp.mkdir(SPILL_DIR, { recursive: true })
   const exe = detection.exe || TELA_EXE
@@ -605,40 +982,34 @@ async function startEngine() {
     error.status = 400
     throw error
   }
-  const preset = await resolvePreset()
-  if (!preset || !existsSync(preset)) {
-    const error = new Error('还没有配置模型，先去点「配置模型」')
-    error.status = 400
+  const resources = await resolveResources()
+  // A start may have been queued or validated while an upscale was admitted.
+  // Re-check immediately before spawning so the two GPU clients cannot overlap.
+  if (hasActiveWork()) {
+    const error = new Error('当前还有任务或超分在使用显卡，等完成后再启动引擎')
+    error.status = 409
     throw error
   }
-  const resources = await resolveResources()
-  // Remember what this process was started with: the running engine cannot be
-  // interrogated for its pipeline, so this is the only truthful source.
-  const session = { preset, checkpoint: '', pipeline: 'unknown', startedAt: Date.now(), served: '' }
-  try {
-    const text = (await fsp.readFile(preset, 'utf8')).replace(/^\uFEFF/, '')
-    const line = text.split(/\r?\n/).find((row) => /^\s*checkpoint\s*=/.test(row))
-    session.checkpoint = line ? path.basename(line.split('=').slice(1).join('=').trim()) : ''
-    if (/ref2va/i.test(session.checkpoint)) session.pipeline = 'ref2va'
-    else if (/fl2va/i.test(session.checkpoint)) session.pipeline = 'fl2va'
-  } catch { /* keep unknown */ }
+  const args = buildServeArgs(target.pageId, target.version, target.runtimePreset, resources)
+  const session = {
+    preset: target.runtimePreset,
+    checkpoint: target.checkpoint,
+    pipeline: target.pipeline,
+    pageId: target.pageId,
+    versionId: target.versionId,
+    versionName: target.versionName,
+    kind: target.kind,
+    fingerprint: target.fingerprint,
+    startedAt: Date.now(),
+    served: '',
+  }
   engine.session = session
-  const args = [
-    'serve',
-    '--preset', preset,
-    '--quant', 'text=auto',
-    '--quant', 'vae-video-dec=int8',
-    '--listen', `127.0.0.1:${PORT}`,
-  ]
-  // Let tela pick the DiT precision from the checkpoint itself: forcing int8 here
-  // would break every INT4 preset. The text encoder is passed only when that
-  // exact file exists, so a standard model layout can rely on auto-discovery.
-  if (paths.text && existsSync(paths.text)) args.push('--text-encoder', paths.text)
-  if (resources.vramBudget !== 'auto') args.push('--vram-budget', resources.vramBudget)
-  if (resources.gpuLimit < 100) args.push('--gpu-limit', String(resources.gpuLimit) + '%')
-  diag(`engine resources vram=${resources.vramBudget} gpu=${resources.gpuLimit}%`)
   pushLog(`[engine] ${exe} ${args.join(' ')}`)
-  const child = spawn(exe, args, { env: childEnv(), windowsHide: true })
+  diag(`engine start page=${target.pageId} version=${target.versionId} kind=${target.kind} resources vram=${resources.vramBudget} gpu=${resources.gpuLimit}%`)
+  const child = spawn(exe, args, {
+    env: childEnv(target.latentRoot ? { COMFYUI_MODELS: target.latentRoot } : undefined),
+    windowsHide: true,
+  })
   engine.child = child
   engine.parked = false
   engine.adopted = false
@@ -651,21 +1022,117 @@ async function startEngine() {
   child.stderr.setEncoding('utf8')
   child.stdout.on('data', pushLog)
   child.stderr.on('data', pushLog)
+  child.on('error', (error) => {
+    const message = String((error && error.message) || error || 'unknown error')
+    pushLog(`[engine] error: ${message}`)
+    diag(`engine error: ${message}`)
+    if (engine.child !== child) return
+    engine.child = null
+    engine.readyAt = 0
+    engine.status = 'error'
+    engine.error = 'engine failed: ' + message
+    failUnfinishedJobs('引擎进程错误：' + message)
+    pushState(true)
+  })
   child.on('exit', (code) => {
     pushLog(`[engine] exited with code ${code}`)
     if (engine.child === child) {
       engine.child = null
       engine.readyAt = 0
       if (engine.status !== 'stopped') engine.status = 'stopped'
+      failUnfinishedJobs('引擎进程意外退出（退出码 ' + code + '）')
+      pushState(true)
     }
   })
-  return waitReady()
+  return waitReady(child)
+}
+
+async function startEngineLocked(pageId = 'fl', versionId = '') {
+  await refreshPaths().catch(() => undefined)
+  await ensureConfigMigrated()
+  const target = await resolveEngineTarget(pageId, versionId)
+  const live = Boolean(engine.child || engine.adopted)
+  if (live) {
+    const sameTarget = engine.session && engine.session.pageId === target.pageId
+      && engine.session.versionId === target.versionId
+      && engine.session.fingerprint === target.fingerprint
+    if (sameTarget) {
+      const snapshot = await health()
+      if ((snapshot && snapshot.ready) || engine.status === 'ready' || engine.readyAt) {
+        engine.status = 'ready'
+        if (!engine.readyAt) engine.readyAt = Date.now()
+        return { status: 'ready', session: engine.session, health: snapshot }
+      }
+      if (engine.status === 'starting') {
+        await waitReady(engine.child)
+        return { status: 'ready', session: engine.session }
+      }
+    }
+    if (hasActiveWork()) {
+      const error = new Error('当前有生成任务正在运行，完成后再切换引擎模型')
+      error.status = 409
+      throw error
+    }
+    await stopEngine().catch(() => undefined)
+  } else {
+    if (hasActiveWork()) {
+      const error = new Error('当前还有生成任务或超分在使用显卡，等完成后再启动引擎')
+      error.status = 409
+      throw error
+    }
+    // A crash of the previous Host can leave a tela process on the port. Adopt
+    // it only long enough to stop it, so the page's explicit version is what
+    // this Host actually runs. If tracked work exists, never replace it.
+    const orphan = await health()
+    // A health response means something is already listening on our port, even
+    // if that tela is still loading. It is not tracked by this Host, so replace
+    // it; otherwise the new child would race it for the port and health checks
+    // could be answered by the wrong process.
+    if (orphan) {
+      engine.adopted = true
+      engine.status = orphan.ready ? 'ready' : 'starting'
+      engine.readyAt = Date.now()
+      engine.parked = false
+      engine.session = { preset: '', checkpoint: '', pipeline: 'unknown', pageId: '', versionId: '', versionName: '', kind: '', fingerprint: '', startedAt: 0, served: '' }
+      diag(`found orphan engine ready=${Boolean(orphan.ready)}; replacing with explicit page version`)
+      pushState(true)
+      if (hasActiveWork()) {
+        const error = new Error('检测到已有 tela 引擎在运行，且当前有任务进行中；完成后再切换模型')
+        error.status = 409
+        throw error
+      }
+      await stopEngine().catch(() => undefined)
+    } else {
+      // health() returning null may mean "nothing listening" or "something that
+      // is not Tela". Never kill a foreign service on our port; report it instead.
+      const portPids = await listenerPids(PORT)
+      if (portPids && portPids.length) {
+        const error = new Error(`端口 ${PORT} 正被其他程序占用（PID ${portPids.join(', ')}）；关闭该程序后再启动引擎`)
+        error.status = 409
+        throw error
+      }
+    }
+  }
+  const result = await spawnEngineForTarget(target)
+  return Object.assign({ pageId: target.pageId, versionId: target.versionId }, result)
+}
+
+function startEngine(pageId = 'fl', versionId = '') {
+  engineStartPending += 1
+  const run = async () => {
+    try { return await startEngineLocked(pageId, versionId) }
+    finally { engineStartPending = Math.max(0, engineStartPending - 1) }
+  }
+  const next = engineStartChain.then(run, run)
+  engineStartChain = next.catch(() => undefined)
+  return next
 }
 
 async function stopEngine() {
   const child = engine.child
   engine.status = 'stopped'
   engine.readyAt = 0
+  failUnfinishedJobs('引擎已停止')
   // An adopted engine was not spawned here, so there is no child handle to kill:
   // find whatever owns the port and terminate that.
   if (engine.adopted) {
@@ -675,20 +1142,12 @@ async function stopEngine() {
     pushState(true)
     return { status: 'stopped', pids }
   }
-  if (!child) return { status: 'stopped' }
+  if (!child) {
+    pushState(true)
+    return { status: 'stopped' }
+  }
   engine.child = null
   try { child.kill() } catch { /* already gone */ }
-  // Whatever was queued dies with the process; say so instead of leaving rows
-  // spinning at "渲染中" forever.
-  for (const job of jobs.values()) {
-    const state = job.snapshot && job.snapshot.status
-    if (state === 'completed' || state === 'failed') continue
-    job.snapshot = Object.assign({}, job.snapshot || {}, {
-      status: 'failed',
-      error: '引擎已停止',
-      progress: (job.snapshot && job.snapshot.progress) || 0,
-    })
-  }
   pushLog('[engine] stop requested')
   pushState(true)
   return { status: 'stopped' }
@@ -701,8 +1160,9 @@ async function submitJob(input) {
   // Accept the multiplication sign people actually type: tela only parses "x".
   const size = String(input.size || '736x1312').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
   form.set('size', size)
+  const latentSpec = await buildLatentJobSpec(engine.session, size, input)
+  if (latentSpec) form.set('latent_upscaler', latentSpec)
   form.set('frames', String(input.frames || 362))
-  form.set('audio', String(input.audio || 'generate'))
   // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
   // keep it, so the clip can be reproduced later. Any other value is literal.
   const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
@@ -720,7 +1180,23 @@ async function submitJob(input) {
   // Reference audio is a `ref` too, but it is a voice guide: without audio
   // generation it would be treated as a soundtrack to copy.
   const audios = Array.isArray(input.audios) ? input.audios.filter(Boolean).slice(0, 4) : []
-  if (audios.length) form.set('audio', 'generate')
+  let audioMode = String(input.audio || 'generate').trim().toLowerCase()
+  if (String(input.page || '') === 'ref') {
+    // Auto/forced are only resolved for the Ref2VA page. Other callers keep
+    // their historical explicit audio values.
+    const referenceMap = await buildReferenceMap(refs, audios)
+    try {
+      audioMode = resolveReferenceAudioMode(audioMode, referenceMap)
+    } catch (error) {
+      if (error && typeof error === 'object') error.statusCode = 400
+      throw error
+    }
+  } else {
+    if (audioMode === 'auto') audioMode = 'generate'
+    if (audios.length) audioMode = 'generate'
+  }
+  if (!['forced', 'generate', 'none'].includes(audioMode)) audioMode = 'generate'
+  form.set('audio', audioMode)
   // `pins` pins each reference image to an output frame; one entry per image,
   // `none` leaves that image unpinned (tela rejects a mismatch).
   const pinsValue = String(input.pins || '').trim()
@@ -817,6 +1293,384 @@ async function uniqueFile(dir, stem, ext) {
   }
 }
 
+// Generated media is separated by kind inside the output root. These folders
+// are created as soon as the plugin resolves the tela install (see
+// refreshPaths), so both libraries work before the first render.
+function videoOutputDir() {
+  return OUTPUT_DIR ? path.join(OUTPUT_DIR, 'video') : ''
+}
+
+function imageOutputDir() {
+  return OUTPUT_DIR ? path.join(OUTPUT_DIR, 'image') : ''
+}
+
+async function listImages(limit = 200) {
+  const dir = imageOutputDir()
+  if (!dir) return []
+  try {
+    const names = await fsp.readdir(dir)
+    const rows = []
+    for (const entry of names) {
+      if (!/\.(?:png|jpe?g|webp)$/i.test(entry)) continue
+      const full = path.join(dir, entry)
+      const info = await fsp.stat(full)
+      if (info.isFile()) rows.push({ name: entry, path: full, bytes: info.size, at: info.mtimeMs })
+    }
+    rows.sort((a, b) => b.at - a.at)
+    const index = await readIndex()
+    const withMeta = rows.map((row) => Object.assign({}, row, { meta: index[row.name] || null }))
+    return Number.isFinite(Number(limit)) ? withMeta.slice(0, Number(limit)) : withMeta
+  } catch {
+    return []
+  }
+}
+
+async function listImagesPage(page, size) {
+  const rows = await listImages(Infinity)
+  const total = rows.length
+  const pages = Math.max(1, Math.ceil(total / size))
+  const current = Math.min(Math.max(1, page), pages)
+  return {
+    images: rows.slice((current - 1) * size, current * size),
+    total,
+    page: current,
+    pages,
+    size,
+    dir: imageOutputDir(),
+  }
+}
+
+function imageBytesFromDataUrl(value) {
+  const match = /^data:image\/[a-z0-9.+-]+;base64,(.+)$/i.exec(String(value || ''))
+  if (!match) return null
+  return Buffer.from(match[1], 'base64')
+}
+
+async function decodeImageResult(payload) {
+  const items = Array.isArray(payload && payload.data) ? payload.data : []
+  const outputs = []
+  for (const item of items) {
+    if (!item) continue
+    if (item.b64_json) {
+      outputs.push(Buffer.from(String(item.b64_json), 'base64'))
+      continue
+    }
+    if (item.url) {
+      const embedded = imageBytesFromDataUrl(item.url)
+      if (embedded) {
+        outputs.push(embedded)
+        continue
+      }
+      if (/^https?:\/\//i.test(String(item.url))) {
+        const response = await fetch(item.url, { signal: AbortSignal.timeout(120000) })
+        if (!response.ok) throw new Error('下载生成的图片失败：HTTP ' + response.status)
+        outputs.push(Buffer.from(await response.arrayBuffer()))
+      }
+    }
+  }
+  return outputs
+}
+
+function imageUploadType(filePath) {
+  const ext = path.extname(String(filePath || '')).toLowerCase()
+  if (ext === '.png') return 'image/png'
+  if (ext === '.webp') return 'image/webp'
+  return 'image/jpeg'
+}
+
+function pngImageDimensions(buffer) {
+  if (!buffer || buffer.length < 24) return null
+  if (buffer.readUInt32BE(0) !== 0x89504e47 || buffer.readUInt32BE(4) !== 0x0d0a1a0a) return null
+  if (buffer.toString('ascii', 12, 16) !== 'IHDR') return null
+  const width = buffer.readUInt32BE(16)
+  const height = buffer.readUInt32BE(20)
+  return width > 0 && height > 0 ? { width, height } : null
+}
+
+async function pngFileDimensions(file) {
+  let handle = null
+  try {
+    handle = await fsp.open(file, 'r')
+    const buffer = Buffer.alloc(24)
+    const { bytesRead } = await handle.read(buffer, 0, 24, 0)
+    return bytesRead === 24 ? pngImageDimensions(buffer) : null
+  } catch {
+    return null
+  } finally {
+    if (handle) await handle.close().catch(() => undefined)
+  }
+}
+
+async function readSourceImage(filePath, label) {
+  const supplied = String(filePath || '').trim()
+  if (!supplied) {
+    throw Object.assign(new Error('请先上传' + (label || '图片')), { status: 400 })
+  }
+  const resolved = path.resolve(supplied)
+  if (!['.png', '.jpg', '.jpeg', '.webp'].includes(path.extname(resolved).toLowerCase())) {
+    throw Object.assign(new Error((label || '输入') + '只支持 PNG / JPG / JPEG / WebP'), { status: 400 })
+  }
+  let bytes
+  try {
+    bytes = await fsp.readFile(resolved)
+  } catch {
+    throw Object.assign(new Error('找不到' + (label || '图片') + '：' + path.basename(resolved)), { status: 400 })
+  }
+  if (!bytes.length) throw Object.assign(new Error((label || '图片') + '是空文件'), { status: 400 })
+  return {
+    path: resolved,
+    name: path.basename(resolved),
+    type: imageUploadType(resolved),
+    bytes,
+  }
+}
+
+const IMAGE_EDIT_MAX_REFS = 16
+
+// Tela's image endpoints are synchronous, so the panel saves the returned
+// bytes immediately and gives the user file paths it can show and reopen.
+async function generateImage(input) {
+  const mode = input.mode === 'edit' || input.mode === 'redraw' ? input.mode : 'text'
+  const prompt = String(input.prompt || '').trim()
+  if (!prompt) throw Object.assign(new Error('请先写图片提示词'), { status: 400 })
+  // Tela 0.5.21 supports exactly one image per synchronous request.
+  if (Number(input.n === undefined || input.n === null ? 1 : input.n) !== 1) {
+    throw Object.assign(new Error('当前引擎一次只支持生成 1 张图片'), { status: 400 })
+  }
+  const rawSize = String(input.size || '').trim().replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
+  const size = mode === 'redraw' ? '' : (rawSize || (mode === 'text' ? '1024x1024' : ''))
+  if (size && !/^\d{2,5}x\d{2,5}$/i.test(size)) {
+    throw Object.assign(new Error('图片尺寸格式不对，应为 宽x高'), { status: 400 })
+  }
+  const outputFormat = ['png', 'jpeg', 'webp'].includes(String(input.outputFormat || '').toLowerCase())
+    ? String(input.outputFormat).toLowerCase()
+    : 'png'
+  const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
+  const randomSeed = rawSeed === '' || rawSeed === '-1'
+  if (!randomSeed && !/^\d+$/.test(rawSeed)) {
+    throw Object.assign(new Error('种子必须是整数，留空或 -1 表示随机'), { status: 400 })
+  }
+  const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
+  const fields = {
+    prompt,
+    n: 1,
+    seed: Number(seed),
+    output_format: outputFormat,
+    response_format: 'b64_json',
+  }
+  if (size) fields.size = size
+  let response
+  let sources = []
+  let denoise = null
+  let mask = null
+  let maskGrow = 0
+  let maskFeather = 0
+  let maskInvert = false
+  let extraRefs = []
+  let facefix = false
+  if (mode === 'text') {
+    response = await fetch(`${BASE}/v1/images/generations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(fields),
+      signal: AbortSignal.timeout(600000),
+    })
+  } else {
+    if (mode === 'edit') {
+      const rawPaths = Array.isArray(input.images)
+        ? input.images
+        : (Array.isArray(input.refs) ? input.refs : [input.image || input.ref || input.canvas || ''])
+      const paths = rawPaths.filter((item) => typeof item === 'string' && item.trim())
+      if (!paths.length) throw Object.assign(new Error('请先上传参考图'), { status: 400 })
+      if (paths.length > IMAGE_EDIT_MAX_REFS) {
+        throw Object.assign(new Error('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张参考图'), { status: 400 })
+      }
+      for (const file of paths) sources.push(await readSourceImage(file, '参考图'))
+    } else {
+      sources = [await readSourceImage(
+        input.image || input.ref || input.canvas || '',
+        '底图',
+      )]
+    }
+    if (mode === 'redraw') {
+      const rawDenoise = input.denoise === undefined || input.denoise === null || String(input.denoise).trim() === ''
+        ? '0.65' : String(input.denoise).trim()
+      denoise = Number(rawDenoise)
+      if (!Number.isFinite(denoise) || denoise <= 0 || denoise > 1) {
+        throw Object.assign(new Error('降噪必须在 0 到 1 之间（不能为 0）'), { status: 400 })
+      }
+      if (input.mask) mask = await readSourceImage(input.mask, '遮罩')
+      const maskPx = (value, label) => {
+        if (value === undefined || value === null || String(value).trim() === '') return 0
+        const number = Number(value)
+        if (!Number.isInteger(number) || number < 0 || number > 256) {
+          throw Object.assign(new Error(label + '必须是 0 到 256 的整数'), { status: 400 })
+        }
+        return number
+      }
+      maskGrow = maskPx(input.maskGrow, '遮罩扩张')
+      maskFeather = maskPx(input.maskFeather, '遮罩羽化')
+      maskInvert = input.maskInvert === true || input.maskInvert === 'on'
+        || input.maskInvert === 'true' || input.maskInvert === 1
+      if (!mask && (maskGrow > 0 || maskFeather > 0 || maskInvert)) {
+        throw Object.assign(new Error('遮罩修饰需要先绘制遮罩'), { status: 400 })
+      }
+      facefix = input.facefix === true || input.facefix === 'on'
+        || input.facefix === 'true' || input.facefix === 1
+      if (facefix && !mask) {
+        throw Object.assign(new Error('facefix 需要先绘制遮罩'), { status: 400 })
+      }
+      const rawRefs = Array.isArray(input.refs) ? input.refs : []
+      const refPaths = rawRefs.filter((item) => typeof item === 'string' && item.trim())
+      if (refPaths.length > IMAGE_EDIT_MAX_REFS) {
+        throw Object.assign(new Error('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张额外参考图'), { status: 400 })
+      }
+      for (const file of refPaths) extraRefs.push(await readSourceImage(file, '参考图'))
+    }
+    if (mode === 'redraw') {
+      // Tela's multipart /v1/images/edits requires at least one image/ref
+      // upload. A redraw can legitimately have no extra reference images, so
+      // use the JSON form, where a canvas-only edit is accepted.
+      const imageDataUri = (image) => 'data:' + (image.type || 'image/png') + ';base64,'
+        + Buffer.from(image.bytes).toString('base64')
+      const body = { ...fields, canvas: imageDataUri(sources[0]) }
+      if (denoise !== null) body.denoise = denoise
+      if (facefix) body.facefix = true
+      if (mask) {
+        body.mask = imageDataUri(mask)
+        body.mask_grow = maskGrow
+        body.mask_feather = maskFeather
+        body.mask_invert = maskInvert
+      }
+      if (extraRefs.length) body.refs = extraRefs.map(imageDataUri)
+      response = await fetch(`${BASE}/v1/images/edits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(600000),
+      })
+    } else {
+      const form = new FormData()
+      for (const [key, value] of Object.entries(fields)) {
+        if (Array.isArray(value)) {
+          for (const item of value) form.append(key, String(item))
+        } else {
+          form.set(key, String(value))
+        }
+      }
+      for (const source of sources) {
+        form.append('image', new Blob([source.bytes], { type: source.type }), source.name)
+      }
+      response = await fetch(`${BASE}/v1/images/edits`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(600000),
+      })
+    }
+  }
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const message = payload && (payload.error?.message || payload.error || payload.message)
+    throw new Error(message ? String(message) : `图片生成失败 HTTP ${response.status}`)
+  }
+  const buffers = await decodeImageResult(payload)
+  if (!buffers.length) throw new Error('引擎没有返回图片')
+  const dir = imageOutputDir()
+  if (!dir) throw new Error('还没有输出目录')
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+  const fallbackPrefix = mode === 'edit' ? 'image-edit' : (mode === 'redraw' ? 'redraw' : 'image')
+  const stemBase = safeStem(input.name) || `${fallbackPrefix}-${stamp}`
+  const requestedDimensions = size ? size.split('x').map(Number) : [0, 0]
+  const saved = []
+  for (let index = 0; index < buffers.length; index += 1) {
+    const suffix = buffers.length > 1 ? '-' + String(index + 1).padStart(2, '0') : ''
+    const target = await uniqueFile(dir, stemBase + suffix, '.' + outputFormat)
+    await fsp.writeFile(target, buffers[index])
+    const info = await fsp.stat(target)
+    const fileName = path.basename(target)
+    const actual = pngImageDimensions(buffers[index])
+    const imageWidth = actual ? actual.width : requestedDimensions[0]
+    const imageHeight = actual ? actual.height : requestedDimensions[1]
+    const imageSize = imageWidth && imageHeight ? `${imageWidth}x${imageHeight}` : size
+    const indexEntry = {
+      file: fileName,
+      kind: 'image',
+      name: stemBase,
+      job: '',
+      source: sources.map((item) => item.name).join(', '),
+      promptHead: prompt.slice(0, 160),
+      seed: Number(seed),
+      seedRandom: randomSeed,
+      size: imageSize || '',
+      width: imageWidth,
+      height: imageHeight,
+      format: outputFormat,
+      model: engine.session && engine.session.versionName ? engine.session.versionName : '',
+      savedAt: Date.now(),
+      mode,
+    }
+    if (denoise !== null) indexEntry.denoise = denoise
+    await writeIndexEntry(indexEntry).catch((error) => diag(`image index write failed: ${String((error && error.message) || error)}`))
+    const resultRow = {
+      name: fileName,
+      path: target,
+      bytes: info.size,
+      at: info.mtimeMs,
+      seed: Number(seed),
+      seedRandom: randomSeed,
+      promptHead: prompt.slice(0, 160),
+      size: imageSize || '',
+      width: imageWidth,
+      height: imageHeight,
+      format: outputFormat,
+      mode,
+    }
+    if (denoise !== null) resultRow.denoise = denoise
+    saved.push(resultRow)
+  }
+  const resultSize = saved.length ? saved[0].size : (size || '')
+  diag(`image generated mode=${mode} n=${saved.length} size=${resultSize} seed=${seed} format=${outputFormat}`)
+  return { images: saved, seed: Number(seed), seedRandom: randomSeed, size: resultSize, n: saved.length, format: outputFormat, mode }
+}
+
+// One image operation shared by the image page routes and the chat tools. The
+// page route requires the engine to be ready already; the tools ask for it to
+// be started/switched first, but only when there is no other active work.
+async function executeImageWork(mode, input, options = {}) {
+  const pageId = mode === 'redraw' ? 'repaint' : 'image'
+  if (options.ensure) {
+    if (hasActiveWork()) {
+      throw Object.assign(new Error('当前有生成任务正在运行，完成后再生成图片'), { status: 409 })
+    }
+    await startEngine(pageId)
+  }
+  if (imageWork > 0) {
+    throw Object.assign(new Error('已有一张图片正在生成，完成后再试'), { status: 409 })
+  }
+  imageWork += 1
+  try {
+    pushState(true)
+    const live = Boolean(engine.child || engine.adopted)
+    const snapshot = live ? await health() : null
+    if (!snapshot || !snapshot.ready) {
+      throw Object.assign(new Error(live
+        ? '引擎还在加载' + (mode === 'redraw' ? '重绘模型' : 'H3-Image 模型') + '，稍等它就绪'
+        : (mode === 'redraw'
+          ? '引擎没有在运行，请先在「重绘」页启动 Ref2VA 模型'
+          : '引擎没有在运行，请先在「文生图」或「图生图」页启动 H3-Image 模型')), { status: 409 })
+    }
+    if (!engine.session || engine.session.pageId !== pageId) {
+      throw Object.assign(new Error(mode === 'redraw'
+        ? '当前引擎不是重绘模型；请先在「重绘」页启动对应 Ref2VA 模型版本'
+        : '当前引擎不是 H3-Image 模型；请先在图片页启动对应模型版本'), { status: 409 })
+    }
+    return await generateImage({ ...(input || {}), mode })
+  } finally {
+    imageWork = Math.max(0, imageWork - 1)
+    pushState(true)
+  }
+}
+
 // Grab the last frame of a clip (same trick tela-studio uses: the first frame
 // of the final 0.12 s) so it can be fed back as the next clip's first frame.
 async function extractLastFrameFile(source, lang) {
@@ -858,7 +1712,7 @@ async function extractLastFrameFile(source, lang) {
 async function concatVideos(files, stem, source) {
   if (!existsSync(FFMPEG)) throw new Error('没有找到 ffmpeg：' + FFMPEG)
   if (!Array.isArray(files) || files.length < 2) throw new Error('至少需要 2 个视频')
-  const target = await uniqueFile(OUTPUT_DIR, stem, '.mp4')
+  const target = await uniqueOutput(stem)
   const listFile = path.join(os.tmpdir(), `tela_concat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.txt`)
   const lines = files.map((file) => `file '${String(file).replace(/'/g, "'\\''")}'`)
   try {
@@ -916,12 +1770,62 @@ const upscales = new Map()
 const UPSCALE_STATE_FILE = process.env.TELA_WORKBENCH_UPSCALE_STATE
   || path.join(path.dirname(DIAG_FILE), 'tela-upscale-run.json')
 
-function upscaleStem(base, factor) {
+function upscaleStem(base, factor, kind = 'video') {
   // Keep generated names readable even when the source came from a long upload
   // name or a previous output.
-  const clean = safeStem(base) || 'clip'
+  const clean = safeStem(base) || (kind === 'image' ? 'image' : 'clip')
   const short = clean.length > 28 ? clean.slice(0, 28).trim() : clean
   return short + '_upscale' + factor + 'x'
+}
+
+const UPSCALE_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp'])
+
+function upscaleSourceKind(file) {
+  return UPSCALE_IMAGE_EXTS.has(path.extname(String(file || '')).toLowerCase()) ? 'image' : 'video'
+}
+
+function upscaleScaleDetected(...values) {
+  const text = values.filter(Boolean).join(' ').toLowerCase()
+  if (/x4|_4x/.test(text)) return 4
+  if (/x2|_2x/.test(text)) return 2
+  return 0
+}
+
+function upscaleFamilyOf(...values) {
+  const text = values.filter(Boolean).join(' ').toLowerCase()
+  if (/seedvr/.test(text)) return 'seedvr2'
+  if (/relay/.test(text)) return 'relayvsr'
+  return 'custom'
+}
+
+function upscaleFamilyLabel(family, fallback, file) {
+  if (family === 'relayvsr') return 'RelayVSR'
+  if (family === 'seedvr2') {
+    const name = path.basename(String(file || '')).toLowerCase()
+    if (/7b/.test(name)) return 'SeedVR2 7B'
+    if (/3b/.test(name)) return 'SeedVR2 3B'
+    return 'SeedVR2'
+  }
+  return String(fallback || '').trim() || path.basename(String(file || '')) || 'Upscaler'
+}
+
+function upscaleModelInfo(version) {
+  const modelFile = (version && version.files && version.files.upscaler) || ''
+  const vaeFile = (version && version.files && version.files.upscalerVae) || ''
+  const family = upscaleFamilyOf(version && version.kind, version && version.name, modelFile, vaeFile)
+  return {
+    family,
+    label: upscaleFamilyLabel(family, version && version.name, modelFile),
+    file: modelFile,
+    vae: vaeFile,
+    scale: upscaleScaleDetected(modelFile, vaeFile) || 2,
+  }
+}
+
+function upscaleLaunchArgs(file, output, version, factor) {
+  const vae = version && version.files ? version.files.upscalerVae : ''
+  const spec = version.files.upscaler + ':x' + factor + (vae ? ':vae=' + vae : '')
+  return ['render', '-i', file, '--upscaler', spec, '-o', output]
 }
 
 async function rememberUpscaleRun(state) {
@@ -932,14 +1836,18 @@ async function rememberUpscaleRun(state) {
   } catch { /* best effort */ }
 }
 
-async function pidIsTela(pid) {
+async function telaPidStatus(pid) {
   if (!pid) return false
   try {
     const { stdout } = await runOnce('tasklist.exe', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { timeout: 10000 })
     return /^"tela\.exe"/im.test(String(stdout).trim())
   } catch {
-    return false
+    return null
   }
+}
+
+async function pidIsTela(pid) {
+  return (await telaPidStatus(pid)) === true
 }
 
 // Called once on load: adopt the record of a render that outlived the last Host.
@@ -951,25 +1859,133 @@ async function recoverUpscaleRun() {
     return
   }
   if (!saved || !saved.pid) return
-  if (!(await pidIsTela(saved.pid))) {
+  const alive = await telaPidStatus(saved.pid)
+  if (alive === false) {
     await rememberUpscaleRun(null)
     return
   }
+  if (alive === null) diag(`could not verify orphan upscale pid=${saved.pid}; keeping it tracked`)
   upscales.set(saved.id || ('up_orphan_' + saved.pid), {
     id: saved.id || ('up_orphan_' + saved.pid),
     source: saved.source || '',
     output: saved.output || '',
     model: saved.model || '',
     scale: saved.scale || 2,
+    kind: saved.kind || upscaleSourceKind(saved.source || saved.output || ''),
     status: 'orphan',
     progress: 0,
     elapsed: Math.round((Date.now() - (saved.startedAt || Date.now())) / 1000),
     error: null,
-    stage: '上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库）',
+    stage: '上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库或图片库）',
     startedAt: saved.startedAt || Date.now(),
+    pid: saved.pid || 0,
     log: [],
   })
   diag(`recovered orphan upscale pid=${saved.pid}`)
+}
+
+let orphanCheckBusy = false
+let lastOrphanCheckAt = 0
+
+async function pngTailHasIend(file) {
+  const handle = await fsp.open(file, 'r')
+  try {
+    const stats = await handle.stat()
+    const length = Math.min(65536, stats.size)
+    if (length < 12) return false
+    const buffer = Buffer.alloc(length)
+    await handle.read(buffer, 0, length, stats.size - length)
+    const marker = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82])
+    return buffer.indexOf(marker) >= 0
+  } finally {
+    await handle.close().catch(() => undefined)
+  }
+}
+
+async function verifyRecoveredImage(file) {
+  if (path.extname(file).toLowerCase() !== '.png') return { state: 'unknown' }
+  const dims = await pngFileDimensions(file)
+  if (!dims || !dims.width || !dims.height) return { state: 'invalid' }
+  try {
+    return { state: (await pngTailHasIend(file)) ? 'ok' : 'invalid' }
+  } catch {
+    return { state: 'unknown' }
+  }
+}
+
+async function verifyRecoveredVideo(file) {
+  const args = [
+    '-v', 'error',
+    '-select_streams', 'v:0',
+    '-show_entries', 'stream=width,height,nb_frames,avg_frame_rate',
+    '-show_entries', 'format=duration',
+    '-of', 'json', file,
+  ]
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { stdout } = await runOnce(FFPROBE, args, { timeout: 20000 })
+      let parsed = null
+      try { parsed = JSON.parse(stdout) } catch { return { state: 'unknown' } }
+      const stream = (parsed.streams && parsed.streams[0]) || {}
+      const duration = Number((parsed.format && parsed.format.duration) || 0)
+      const ok = Number(stream.width) > 0 && Number(stream.height) > 0 && duration > 0
+      // A successful ffprobe that finds no usable video/length is evidence of a
+      // bad render. If ffprobe itself cannot run, do not delete the file.
+      return { state: ok ? 'ok' : 'invalid' }
+    } catch {
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300))
+    }
+  }
+  return { state: 'unknown' }
+}
+
+// A render adopted from a previous Host is not our child, so there is no close
+// event to wait for. Poll its PID until it finishes, then release the GPU slot.
+async function refreshOrphanUpscales() {
+  const orphans = [...upscales.values()].filter((record) => record && record.status === 'orphan')
+  if (!orphans.length) return false
+  let changed = false
+  for (const record of orphans) {
+    if (!record.pid) continue
+    const alive = await telaPidStatus(record.pid)
+    if (alive !== false) continue
+    const outputPresent = Boolean(record.output && existsSync(record.output))
+    let outcome = 'missing'
+    if (outputPresent) {
+      // A crashed render can leave a truncated file. Only call it done when it
+      // is actually readable (the normal child-close path can trust exit code 0).
+      const outputKind = record.kind || upscaleSourceKind(record.output || record.source || '')
+      const verification = outputKind === 'image'
+        ? await verifyRecoveredImage(record.output)
+        : await verifyRecoveredVideo(record.output)
+      outcome = verification.state
+      // Only delete when we have positive evidence the output is unusable.
+      // An unavailable ffprobe must not destroy a valid render.
+      if (outcome === 'invalid') await fsp.rm(record.output, { force: true }).catch(() => undefined)
+    }
+    const done = outcome === 'ok'
+    const message = done
+      ? '上次会话遗留的超分已完成，文件在视频库或图片库'
+      : (outcome === 'missing'
+        ? '上次会话遗留的超分进程已结束，但没有生成输出文件'
+        : (outcome === 'invalid'
+          ? '上次会话遗留的超分进程已结束，但输出文件不完整，已删除'
+          : '上次会话遗留的超分进程已结束，但无法验证输出完整性，文件已保留（请确认 ffprobe 或人工检查）'))
+    record.child = null
+    record.status = done ? 'done' : 'failed'
+    record.progress = done ? 100 : 0
+    record.elapsed = Math.round((Date.now() - (record.startedAt || Date.now())) / 1000)
+    record.stage = message
+    record.error = done ? null : message
+    changed = true
+    diag(`orphan upscale finished pid=${record.pid} status=${record.status}`)
+  }
+  if (!changed) return false
+  const stillActive = [...upscales.values()].some((record) => record
+    && (record.status === 'running' || record.status === 'orphan'))
+  if (!stillActive) await rememberUpscaleRun(null)
+  pushState(true)
+  return true
 }
 
 function upscaleRoots() {
@@ -1022,25 +2038,22 @@ async function findUpscalers() {
     for (const name of names) {
       if (!/\.safetensors$/i.test(name)) continue
       if (!/seedvr|relay|esrgan|upscal/i.test(name)) continue
+      if (/vae/i.test(name)) continue
       const full = path.join(root, name)
       if (seen.has(full.toLowerCase())) continue
       seen.add(full.toLowerCase())
       let bytes = 0
       try { bytes = (await fsp.stat(full)).size } catch { /* unreadable */ }
-      const relay = /relay/i.test(name)
-      const sevenB = /7b/i.test(name)
-      const threeB = /3b/i.test(name)
-      const label = relay
-        ? 'RelayVSR' + (/x4/i.test(name) ? '' : '')
-        : 'SeedVR2 ' + (sevenB ? '7B' : (threeB ? '3B' : '?'))
+      const family = upscaleFamilyOf(name)
+      const scale = upscaleScaleDetected(name) || 2
       found.push({
         id: full.toLowerCase(),
         path: full,
         name,
-        label,
-        kind: relay ? 'relayvsr' : 'seedvr2',
-        scale: relay ? (/x4/i.test(name) ? 4 : 2) : 2,
-        vae: relay ? findRelayVae(/x4/i.test(name) ? 4 : 2) : findVaeFor(full),
+        label: upscaleFamilyLabel(family, name, full),
+        kind: family === 'seedvr2' ? 'seedvr2' : (family === 'relayvsr' ? 'relayvsr' : 'custom'),
+        scale,
+        vae: family === 'relayvsr' ? findRelayVae(scale) : findVaeFor(full),
         bytes,
         // Rough VRAM need, used to warn before a small card tries something big.
         needMB: Math.round(bytes / 1048576 * 1.25) + 1500,
@@ -1055,41 +2068,57 @@ async function findUpscalers() {
     let bytes = 0
     try { bytes = (await fsp.stat(picked)).size } catch { /* unreadable */ }
     const name = path.basename(picked)
+    const family = upscaleFamilyOf(name)
+    const scale = upscaleScaleDetected(name) || 2
     found.push({
       id: picked.toLowerCase(),
       path: picked,
       name,
-      label: 'RelayVSR',
-      kind: 'relayvsr',
-      scale: /x4/i.test(name) ? 4 : 2,
-      vae: findRelayVae(/x4/i.test(name) ? 4 : 2),
+      label: upscaleFamilyLabel(family, name, picked),
+      kind: family === 'seedvr2' ? 'seedvr2' : (family === 'relayvsr' ? 'relayvsr' : 'custom'),
+      scale,
+      vae: family === 'relayvsr' ? findRelayVae(scale) : findVaeFor(picked),
       bytes,
       needMB: Math.round(bytes / 1048576 * 1.25) + 1500,
     })
   }
   found.sort((a, b) => a.needMB - b.needMB)
-  // Only RelayVSR is wired up in the panel now: SeedVR2 entries stay on disk but
-  // are no longer offered.
-  return found.filter((item) => item.kind === 'relayvsr')
+  return found
 }
 
-async function uniqueOutput(stem) {
-  await fsp.mkdir(OUTPUT_DIR, { recursive: true })
-  let target = path.join(OUTPUT_DIR, stem + '.mp4')
+async function uniqueOutput(stem, kind = 'video') {
+  const dir = kind === 'image' ? imageOutputDir() : videoOutputDir()
+  if (!dir) throw new Error('还没有输出目录')
+  await fsp.mkdir(dir, { recursive: true })
+  const extension = kind === 'image' ? '.png' : '.mp4'
+  let target = path.join(dir, stem + extension)
   let counter = 2
   for (;;) {
-    try {
-      await fsp.access(target)
-      target = path.join(OUTPUT_DIR, `${stem}_${counter}.mp4`)
-      counter += 1
-    } catch {
+    // Legacy clips may still live in the output root; never create a second
+    // file with the same name across the two locations.
+    if (!existsSync(target) && !existsSync(path.join(OUTPUT_DIR, path.basename(target)))) {
       return target
     }
+    target = path.join(dir, `${stem}_${counter}${extension}`)
+    counter += 1
   }
 }
 
 // `tela render -i <clip> --upscaler <file>:x2[:vae=...]` — pure super-resolution.
-async function startUpscale({ source, modelId, scale }) {
+let upscaleLaunchPending = 0
+
+async function startUpscale(input) {
+  if (engineStartPending > 0) {
+    const error = new Error('生成引擎正在启动或切换，等它完成后再开始超分')
+    error.status = 409
+    throw error
+  }
+  upscaleLaunchPending += 1
+  try { return await startUpscaleUnlocked(input) }
+  finally { upscaleLaunchPending = Math.max(0, upscaleLaunchPending - 1) }
+}
+
+async function startUpscaleUnlocked({ source, modelId, scale }) {
   if (engine.child || engine.adopted) {
     const error = new Error('引擎正在运行，超分需要独占显存：请先停止引擎')
     error.status = 409
@@ -1101,57 +2130,52 @@ async function startUpscale({ source, modelId, scale }) {
     error.status = 400
     throw error
   }
-  const models = await findUpscalers()
-  const model = models.find((item) => item.id === String(modelId || '').toLowerCase())
-    || models[0]
-  if (!model) {
-    const error = new Error('没有找到放大模型（upscale_models 目录为空）')
+  const config = await readConfig()
+  const upscalePage = pageConfigFor(config, 'upscale')
+  const version = pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
+  if (!version) {
+    const error = new Error('超分功能还没有模型版本')
     error.status = 400
     throw error
   }
-  // SeedVR2 cannot run without its paired VAE; failing here beats failing after
-  // minutes of GPU time.
-  if (model.kind === 'seedvr2' && !model.vae) {
-    const error = new Error('缺少 SeedVR2 的 VAE（seedvr2_ema_vae_fp16.safetensors）：请放到模型根的 vae\\ 目录')
-    error.status = 400
-    throw error
+  const validation = await validateVersion('upscale', version)
+  if (!validation.ok) throw makeConfigPreflightError('upscale', version, validation)
+  const kind = upscaleSourceKind(file)
+  const info = upscaleModelInfo(version)
+  // The selected version is the source of truth.  Its filename can carry an
+  // explicit x4 marker; otherwise both RelayVSR and SeedVR2 default to x2.
+  const factor = info.scale
+  const model = {
+    label: info.label,
+    path: info.file,
+    vae: info.vae,
+    family: info.family,
+    needMB: 0,
   }
-  // RelayVSR also needs its matched Flash VAE, and now it must live in tela's
-  // own vae\ folder (copy it from ComfyUI if that's where it was downloaded).
-  if (model.kind === 'relayvsr' && !model.vae) {
-    const error = new Error('缺少 RelayVSR 的 VAE（relayvsr_flash_vae_x'
-      + model.scale + '_fp32.safetensors）：请放到 ' + path.join(paths.models || MODEL_ROOT, 'vae') + ' 目录')
-    error.status = 400
-    throw error
-  }
-  // RelayVSR checkpoints carry their own factor; a mismatched :x value fails, so
-  // the checkpoint wins over whatever the UI sent.
-  const factor = model.kind === 'relayvsr' ? model.scale : (scale === 4 ? 4 : (scale === 2 ? 2 : model.scale))
-  const stem = upscaleStem(path.basename(file, path.extname(file)), factor)
-  const output = await uniqueOutput(stem)
-  const spec = model.path + ':x' + factor + (model.vae ? ':vae=' + model.vae : '')
-  const args = ['render', '-i', file, '--upscaler', spec, '-o', output]
+  const stem = upscaleStem(path.basename(file, path.extname(file)), factor, kind)
+  const output = await uniqueOutput(stem, kind)
+  const args = upscaleLaunchArgs(file, output, version, factor)
   const resources = await resolveResources()
   if (resources.vramBudget !== 'auto') args.push('--vram-budget', resources.vramBudget)
 
   const id = 'up_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const record = {
     id, source: file, output, model: model.label, modelPath: model.path,
-    scale: factor, status: 'running', progress: 0, elapsed: 0, error: null,
+    kind, scale: factor, status: 'running', progress: 0, elapsed: 0, error: null,
     startedAt: Date.now(), log: [],
   }
   upscales.set(id, record)
   pushLog(`[upscale] ${model.label} x${factor} <- ${path.basename(file)}`)
-  diag(`upscale start id=${id} model=${model.label} x${factor} src=${file}`)
+  diag(`upscale start id=${id} kind=${kind} model=${model.label} x${factor} src=${file}`)
   pushState(true)
   await rememberUpscaleRun({
-    id, pid: null, source: file, output, model: model.label, scale: factor, startedAt: record.startedAt,
+    id, pid: null, kind, source: file, output, model: model.label, scale: factor, startedAt: record.startedAt,
   })
 
   const child = spawn(detection.exe || TELA_EXE, args, { env: childEnv(), windowsHide: true })
   record.child = child
   await rememberUpscaleRun({
-    id, pid: child.pid, source: file, output, model: model.label, scale: factor, startedAt: record.startedAt,
+    id, pid: child.pid, kind, source: file, output, model: model.label, scale: factor, startedAt: record.startedAt,
   })
   const feed = (chunk) => {
     const text = String(chunk)
@@ -1183,23 +2207,36 @@ async function startUpscale({ source, modelId, scale }) {
       record.status = 'done'
       record.progress = 100
       try {
-        await writeIndexEntry({
+        const now = Date.now()
+        const entry = {
           file: path.basename(output),
+          kind,
           source: path.basename(file),
           model: model.label,
           scale: factor,
-          at: Date.now(),
-        })
+          at: now,
+          savedAt: now,
+        }
+        if (kind === 'image') {
+          const dimensions = await pngFileDimensions(output).catch(() => null)
+          entry.name = path.basename(output, path.extname(output))
+          entry.mode = 'upscale'
+          entry.width = dimensions ? dimensions.width : 0
+          entry.height = dimensions ? dimensions.height : 0
+          entry.size = dimensions ? dimensions.width + 'x' + dimensions.height : ''
+          entry.format = path.extname(output).slice(1).toLowerCase()
+        }
+        await writeIndexEntry(entry)
       } catch { /* index is best effort */ }
-      diag(`upscale done id=${id} out=${path.basename(output)} ${record.elapsed}s`)
+      diag(`upscale done id=${id} kind=${kind} out=${path.basename(output)} ${record.elapsed}s`)
     } else {
       record.status = 'failed'
       const tail = record.log.join('').split(/\r?\n/).filter(Boolean).slice(-3).join(' ')
       // A user cancel is not a crash: keep the reason the user actually caused.
       record.error = record.cancelled ? '已取消' : (tail.slice(-300) || ('退出码 ' + code))
       diag(`upscale failed id=${id} code=${code}`)
-      // A killed or crashed render leaves a truncated mp4 behind; drop it so the
-      // library never shows an unplayable clip.
+      // A killed or crashed render leaves a truncated file behind; drop it so the
+      // library never shows an unplayable clip or image.
       await fsp.rm(output, { force: true }).catch(() => undefined)
     }
     await rememberUpscaleRun(null)
@@ -1216,13 +2253,13 @@ async function startUpscale({ source, modelId, scale }) {
     pushState(true)
     pumpUpscale()
   })
-  return { id, output: path.basename(output), model: model.label, scale: factor, needMB: model.needMB }
+  return { id, output: path.basename(output), model: model.label, scale: factor, kind, needMB: model.needMB }
 }
 
 function upscaleSnapshot() {
   const rows = [...upscales.values()].map((record) => ({
     id: record.id, source: path.basename(record.source), output: path.basename(record.output),
-    model: record.model, scale: record.scale, status: record.status,
+    model: record.model, kind: record.kind || upscaleSourceKind(record.source), scale: record.scale, status: record.status,
     path: record.output,
     progress: record.progress,
     // An adopted orphan has no timer of its own: derive its age from startedAt.
@@ -1239,18 +2276,43 @@ function upscaleSnapshot() {
       // Index keeps two queued copies of the same file from sharing a React key.
       id: 'q_' + index + '_' + path.basename(item.source),
       source: path.basename(item.source), output: '',
-      model: '', scale: item.scale, status: 'queued',
+      model: '', kind: item.kind || upscaleSourceKind(item.source), scale: item.scale, status: 'queued',
       progress: 0, elapsed: 0, error: null, stage: '等待前面的任务',
     })
   })
   return rows
 }
 
+function clearFinishedUpscales() {
+  let removed = 0
+  for (const [id, record] of upscales) {
+    if (!record) continue
+    // A just-cancelled process can still be alive briefly; keep its row until
+    // the close handler releases the child so it can still be seen as active.
+    if (record.status === 'done' || (record.status === 'failed' && !record.child)) {
+      upscales.delete(id)
+      removed += 1
+    }
+  }
+  return removed
+}
+
 // One GPU, one upscale at a time: extra sources wait in this queue and start as
 // the previous process exits.
 const upscaleQueue = []
 
-async function enqueueUpscales({ sources, modelId, scale }) {
+async function enqueueUpscales(input) {
+  if (engineStartPending > 0) {
+    const error = new Error('生成引擎正在启动或切换，等它完成后再开始超分')
+    error.status = 409
+    throw error
+  }
+  upscaleLaunchPending += 1
+  try { return await enqueueUpscalesUnlocked(input) }
+  finally { upscaleLaunchPending = Math.max(0, upscaleLaunchPending - 1) }
+}
+
+async function enqueueUpscalesUnlocked({ sources }) {
   if (engine.child || engine.adopted) {
     const error = new Error('引擎正在运行，超分需要独占显存：请先停止引擎')
     error.status = 409
@@ -1269,6 +2331,16 @@ async function enqueueUpscales({ sources, modelId, scale }) {
     error.status = 400
     throw error
   }
+  const config = await readConfig()
+  const upscalePage = pageConfigFor(config, 'upscale')
+  const version = pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
+  if (!version) {
+    const error = new Error('超分功能还没有模型版本')
+    error.status = 400
+    throw error
+  }
+  const validation = await validateVersion('upscale', version)
+  if (!validation.ok) throw makeConfigPreflightError('upscale', version, validation)
   for (const source of list) {
     const file = path.resolve(String(source))
     if (!existsSync(file)) {
@@ -1276,7 +2348,7 @@ async function enqueueUpscales({ sources, modelId, scale }) {
       error.status = 400
       throw error
     }
-    upscaleQueue.push({ source: file, modelId, scale: Number(scale) || 2 })
+    upscaleQueue.push({ source: file, kind: upscaleSourceKind(file) })
   }
   pumpUpscale()
   return { queued: list.length, running: upscaleQueue.length }
@@ -1297,18 +2369,7 @@ async function saveJob(id, preferredName) {
   const record = jobs.get(id)
   const stem = safeStem(preferredName || (record && record.name) || '')
   const base = stem || String(id).replace(/[^A-Za-z0-9._-]/g, '_')
-  await fsp.mkdir(OUTPUT_DIR, { recursive: true })
-  let target = path.join(OUTPUT_DIR, base + '.mp4')
-  let counter = 2
-  for (;;) {
-    try {
-      await fsp.access(target)
-      target = path.join(OUTPUT_DIR, `${base}_${counter}.mp4`)
-      counter += 1
-    } catch {
-      break
-    }
-  }
+  const target = await uniqueOutput(base)
   const res = await fetch(`${BASE}/v1/videos/${encodeURIComponent(id)}/content`, { signal: AbortSignal.timeout(120000) })
   if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`)
   const bytes = Buffer.from(await res.arrayBuffer())
@@ -1464,13 +2525,18 @@ async function startLongFilm(shots, title, lang) {
 
 async function listOutputs() {
   try {
-    const names = await fsp.readdir(OUTPUT_DIR)
+    const dir = videoOutputDir()
+    if (!dir) return []
     const rows = []
+    const names = await fsp.readdir(dir)
     for (const entry of names) {
       if (!entry.toLowerCase().endsWith('.mp4')) continue
-      const full = path.join(OUTPUT_DIR, entry)
-      const info = await fsp.stat(full)
-      rows.push({ name: entry, path: full, bytes: info.size, at: info.mtimeMs })
+      const full = path.join(dir, entry)
+      try {
+        const info = await fsp.stat(full)
+        if (!info.isFile()) continue
+        rows.push({ name: entry, path: full, bytes: info.size, at: info.mtimeMs })
+      } catch { /* file vanished */ }
     }
     rows.sort((a, b) => b.at - a.at)
     return rows
@@ -1556,10 +2622,19 @@ async function probeClip(file) {
     }
     if (!parsed) throw lastError || new Error('probe failed')
     const stream = (parsed.streams && parsed.streams[0]) || {}
+    let hasAudio = null
+    try {
+      const { stdout: audioOut } = await runOnce(FFPROBE, [
+        '-v', 'error', '-select_streams', 'a:0',
+        '-show_entries', 'stream=index', '-of', 'csv=p=0', file,
+      ], { timeout: 15000 })
+      hasAudio = Boolean(String(audioOut || '').trim())
+    } catch { /* a missing audio stream is a normal probe result */ }
     const info = {
       duration: Number((parsed.format && parsed.format.duration) || 0),
       width: stream.width || 0,
       height: stream.height || 0,
+      hasAudio,
       // Frames drive the upscale time estimate; fall back to duration × fps.
       frames: Number(stream.nb_frames) || 0,
       fps: (() => {
@@ -1578,6 +2653,193 @@ async function probeClip(file) {
   }
 }
 
+const TELA_VIDEO_RE = /\.(mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts)$/i
+const TELA_AUDIO_RE = /\.(wav|mp3|flac|ogg|m4a)$/i
+
+function normaliseMediaItems(items) {
+  return (Array.isArray(items) ? items : []).map((item, index) => {
+    if (typeof item === 'string') {
+      return { path: item, slot: '', slotIndex: index + 1 }
+    }
+    const raw = item && typeof item === 'object' ? item : {}
+    return {
+      path: String(raw.path || ''),
+      slot: String(raw.slot || ''),
+      slotIndex: Number.isInteger(Number(raw.slotIndex)) && Number(raw.slotIndex) > 0
+        ? Number(raw.slotIndex) : index + 1,
+    }
+  }).filter((item) => item.path)
+}
+
+// Tela numbers references per media type in input order. A video soundtrack
+// consumes an <Audio N> label and standalone audio refs continue after it.
+// Keep this map in one place so the prompt writer, UI and job validation agree.
+async function buildReferenceMap(refsInput, audiosInput) {
+  const refs = normaliseMediaItems(refsInput)
+  const audios = normaliseMediaItems(audiosInput)
+  let imageCount = 0
+  let videoCount = 0
+  let audioCount = 0
+  const items = []
+  const audioTracks = []
+  for (const item of refs) {
+    if (TELA_VIDEO_RE.test(item.path)) {
+      videoCount += 1
+      const probe = await probeClip(item.path)
+      const hasAudio = probe && typeof probe.hasAudio === 'boolean' ? probe.hasAudio : null
+      let audioLabel = ''
+      if (hasAudio === true) {
+        audioCount += 1
+        audioLabel = '<Audio ' + audioCount + '>'
+      }
+      item.kind = 'video'
+      item.label = '<Video ' + videoCount + '>'
+      item.hasAudio = hasAudio
+      item.audioLabel = audioLabel
+      if (audioLabel) {
+        audioTracks.push({
+          label: audioLabel, kind: 'video', slot: item.slot, slotIndex: item.slotIndex,
+          path: item.path, sourceIndex: videoCount, sourceLabel: item.label,
+        })
+      }
+    } else {
+      imageCount += 1
+      item.kind = 'image'
+      item.label = '<Picture ' + imageCount + '>'
+      item.hasAudio = false
+      item.audioLabel = ''
+    }
+    items.push(item)
+  }
+  const videoItems = items.filter((item) => item.kind === 'video')
+  for (const item of audios) {
+    audioCount += 1
+    item.kind = 'audio'
+    item.label = '<Audio ' + audioCount + '>'
+    item.hasAudio = true
+    item.audioLabel = item.label
+    audioTracks.push({
+      label: item.label, kind: 'audio', slot: item.slot, slotIndex: item.slotIndex,
+      path: item.path, sourceIndex: audioCount, sourceLabel: item.label,
+    })
+    items.push(item)
+  }
+  const videoHasAudioCount = videoItems.filter((item) => item.hasAudio === true).length
+  const guideVideo = videoItems[0] || null
+  let forcedAllowed = false
+  let forcedReason = ''
+  if (videoCount === 0) {
+    forcedReason = '没有参考视频'
+  } else if (videoCount > 1) {
+    forcedReason = '有多个参考视频；Tela 会改用生成音频，不能沿用原声'
+  } else if (guideVideo.hasAudio === null) {
+    forcedReason = '无法检测参考视频有没有声音'
+  } else if (guideVideo.hasAudio !== true) {
+    forcedReason = '参考视频没有声音'
+  } else if (audios.length > 0) {
+    forcedReason = '同时添加了额外音频'
+  } else {
+    forcedAllowed = true
+  }
+  return {
+    refs: items.filter((item) => item.kind !== 'audio'),
+    audios: items.filter((item) => item.kind === 'audio'),
+    items,
+    audioTracks,
+    counts: {
+      images: imageCount, videos: videoCount, audios: audioCount,
+      videoHasAudio: videoHasAudioCount, standaloneAudios: audios.length,
+    },
+    forcedAllowed,
+    forcedReason,
+    autoAudioMode: forcedAllowed ? 'forced' : 'generate',
+  }
+}
+
+function resolveReferenceAudioMode(choice, refMap) {
+  const selected = String(choice || 'generate').trim().toLowerCase()
+  if (selected === 'auto') return refMap.autoAudioMode
+  if (selected === 'forced') {
+    if (!refMap.forcedAllowed) {
+      throw new Error('不能沿用参考视频原声：' + (refMap.forcedReason || '当前参考素材不满足条件'))
+    }
+    return 'forced'
+  }
+  if (selected === 'none') return 'none'
+  if (selected === 'generate') return 'generate'
+  return 'generate'
+}
+
+function referenceMapPromptText(refMap, audioMode) {
+  const lines = []
+  for (const item of refMap.items) {
+    const slot = item.slot
+      ? (item.kind === 'audio' ? '音频槽 ' : '输入槽 ')
+        + (item.slotIndex || item.slot) + '（' + item.slot + '）'
+      : '参考项 ' + (item.slotIndex || '?')
+    const kind = item.kind === 'image' ? '图片'
+      : (item.kind === 'video' ? '视频' : '额外添加的音频')
+    let line = '- ' + slot + ' → ' + item.label + '（' + kind + '）'
+    if (item.kind === 'video') {
+      line += item.hasAudio === null ? '；音轨状态未知'
+        : (item.hasAudio ? '；参考原声 ' + item.audioLabel : '；没有声音')
+    }
+    lines.push(line)
+  }
+  if (refMap.forcedAllowed && audioMode === 'forced') {
+    const audioTrack = refMap.audioTracks.find((track) => track.kind === 'video')
+    if (audioTrack) {
+      lines.push('- 原声复用：' + audioTrack.sourceLabel + ' 的参考原声 ' + audioTrack.label
+        + ' 是当前参考视频自带的声音')
+    }
+  }
+  lines.push('')
+  lines.push('提示词规则：')
+  lines.push('- 只能使用上面的规范标签；不要把“参考视频5”“输入槽5”“方框5”写进最终提示词。')
+  lines.push('- 用户说“方框5”“输入槽5”“参考视频5”时，先按参考槽 5 查看清单；说“参考音频2”时先按音频槽 2 查找。若该槽为空或类型不符，再按该类型的序号理解；最终必须转换成对应的 <Picture N>/<Video N>/<Audio N>。')
+  lines.push('- 用户说“用参考视频N的音频”时，使用清单中该视频的参考原声标签，不要臆造额外音频标签。')
+  lines.push('- 用户说“额外音频”“下面音频”时，只能使用清单中标注为“额外添加的音频”的标签，不能改用视频的参考原声标签。')
+  lines.push('- 参考视频自带的声音已经占用引用标签；下面额外音频从后续编号开始，不要把下面第一个额外音频默认写成 <Audio 1>。')
+  lines.push('- 参考视频的原声是独立编号的音频标签，不能假设 <Video N> 与 <Audio N> 编号相同。')
+  if (audioMode === 'forced') {
+    lines.push('- 当前音频模式是 forced（沿用原声）：不要写 (S1) 或 <d> 新对白标签；把对应 <Audio N> 标为原声复用/fully_copy，并让嘴型与保留的原声同步。')
+  } else if (audioMode === 'generate') {
+    lines.push('- 当前音频模式是 generate（生成音频）：新对白使用 (S1) 和 <d> 标签；如果引用了音频标签，明确它是音色参考还是原始音轨。')
+  } else {
+    lines.push('- 当前输出无音频：不要要求保留或生成声音。')
+  }
+  return lines.join('\n')
+}
+
+function validatePromptReferenceTags(text, refMap, audioMode) {
+  const issues = []
+  const labelTypes = {
+    Picture: refMap.counts.images,
+    Video: refMap.counts.videos,
+    Audio: refMap.counts.audios,
+  }
+  const tagRe = /<(Picture|Video|Audio)\s+(\d+)>/gi
+  let match
+  while ((match = tagRe.exec(String(text || '')))) {
+    const type = match[1][0].toUpperCase() + match[1].slice(1).toLowerCase()
+    const number = Number(match[2])
+    const max = labelTypes[type]
+    if (!max || number < 1 || number > max) {
+      issues.push('提示词引用了不存在的标签 ' + match[0])
+    }
+  }
+  const promptText = String(text || '')
+  if (/(?:参考(?:视频|音频|图)|输入槽|音频槽|额外音频|方框|槽)\s*\d+/.test(promptText)
+    || /(?:下方|下面)\s*(?:的\s*)?第(?:一|1)个?\s*(?:额外(?:添加的)?\s*)?(?:独立\s*)?音频/.test(promptText)
+    || /第(?:一|1)个?\s*(?:额外(?:添加的)?|独立)\s*音频/.test(promptText)) {
+    issues.push('提示词里仍有“参考视频N / 槽N / 下面第一个音频”这类界面说法，Tela 只识别引用标签')
+  }
+  if (audioMode === 'forced' && (/\((S\d+)\)/.test(String(text || '')) || /<\s*d\s*>/i.test(String(text || '')))) {
+    issues.push('当前为沿用原声模式，但提示词里出现了 (S1) 或 <d> 新对白标签')
+  }
+  return [...new Set(issues)]
+}
+
 
 // One page at a time: probing is the expensive part, so only the visible slice
 // is touched.
@@ -1592,7 +2854,7 @@ async function listOutputsPage(page, size) {
     probe: await probeClip(row.path),
     meta: index[row.name] || null,
   })))
-  return { outputs, total, page: current, pages, size, dir: OUTPUT_DIR }
+  return { outputs, total, page: current, pages, size, dir: videoOutputDir() }
 }
 
 // `sfumato tela 0.5.20 (abi v5)` -> `0.5.20`
@@ -1653,12 +2915,60 @@ async function readConfig() {
   }
 }
 
-async function writeConfig(patch) {
+let configMutationQueue = Promise.resolve()
+
+function withConfigMutationLock(task) {
+  const next = configMutationQueue.then(task, task)
+  configMutationQueue = next.catch(() => undefined)
+  return next
+}
+
+// Mutating operations must never treat an unreadable config as an empty one:
+// writing a single preference back would otherwise erase every model version.
+async function readConfigForWrite() {
+  const target = configPath()
+  if (!target) return {}
+  let text
+  try {
+    text = await fsp.readFile(target, 'utf8')
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return {}
+    throw Object.assign(new Error('读取模型配置失败：' + String((error && error.message) || error)), { status: 500 })
+  }
+  try {
+    const parsed = JSON.parse(text.replace(/^\uFEFF/, ''))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('配置文件顶层必须是对象')
+    }
+    return parsed
+  } catch (error) {
+    throw Object.assign(new Error('模型配置文件无法解析：' + path.basename(target)
+      + '（' + String((error && error.message) || error) + '）'), { status: 500 })
+  }
+}
+
+async function writeConfigFileUnlocked(config) {
   const target = configPath()
   if (!target) return
-  const current = await readConfig()
   await fsp.mkdir(path.dirname(target), { recursive: true })
-  await fsp.writeFile(target, JSON.stringify({ ...current, ...patch }, null, 2), 'utf8')
+  const temp = target + '.tmp-' + process.pid + '-' + Date.now().toString(36)
+    + '-' + Math.random().toString(36).slice(2, 8)
+  try {
+    await fsp.writeFile(temp, JSON.stringify(config, null, 2), 'utf8')
+    await fsp.rename(temp, target)
+  } catch (error) {
+    await fsp.rm(temp, { force: true }).catch(() => undefined)
+    throw error
+  }
+}
+
+async function writeConfig(patch) {
+  return withConfigMutationLock(async () => {
+    const target = configPath()
+    if (!target) return
+    const current = await readConfigForWrite()
+    await writeConfigFileUnlocked({ ...current, ...patch })
+  })
 }
 
 // Discovery must not inherit the overrides injected when starting the engine:
@@ -1880,6 +3190,254 @@ function sendJson(res, code, value) {
   res.end(body)
 }
 
+const PROMPT_PROFILE_GROUPS = ['fl', 'ref', 'long']
+const PROMPT_PROFILE_DEFAULT_IDS = {
+  fl: 'default-fl-standard',
+  ref: 'default-ref-standard',
+  long: 'default-long-standard',
+}
+const PROMPT_PROFILE_DEFAULT_NAME = '标准 H3 提示词扩写'
+// These were plugin-only suggestions, not part of the official H3 guide.
+// The standard profiles are cleaned up on read so old files keep their custom
+// styles but lose those non-official defaults from the standard H3 styles.
+const PROMPT_LEGACY_DEFAULT_RULE_IDS = new Set([
+  'fl-time-beats', 'fl-length', 'fl-visual',
+  'ref-subject', 'ref-visual',
+  'long-time-beats', 'long-length', 'long-visual',
+])
+
+function defaultPromptProfile(group) {
+  return {
+    id: PROMPT_PROFILE_DEFAULT_IDS[group],
+    group,
+    name: PROMPT_PROFILE_DEFAULT_NAME,
+    rules: [],
+    extra: '',
+  }
+}
+
+function normalizePromptRule(raw, fallbackId) {
+  const item = raw && typeof raw === 'object' ? raw : {}
+  const text = String(item.text || '').trim()
+  if (!text) return null
+  const id = String(item.id || fallbackId || '').trim() || fallbackId || 'rule'
+  return {
+    id,
+    label: String(item.label || '').trim().slice(0, 80),
+    text: text.slice(0, 4000),
+    enabled: item.enabled !== false,
+  }
+}
+
+function normalizePromptProfile(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const group = PROMPT_PROFILE_GROUPS.includes(raw.group) ? raw.group : ''
+  if (!group) return null
+  const id = String(raw.id || '').trim()
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id)) return null
+  const name = String(raw.name || '').trim().slice(0, 80)
+  if (!name) return null
+  const seen = new Set()
+  const rules = []
+  const rawRules = Array.isArray(raw.rules) ? raw.rules : []
+  for (let index = 0; index < rawRules.length && rules.length < 60; index += 1) {
+    const rule = normalizePromptRule(rawRules[index], 'rule-' + (index + 1))
+    if (!rule) continue
+    let candidate = rule.id
+    let suffix = 1
+    while (seen.has(candidate)) {
+      suffix += 1
+      candidate = rule.id + '-' + suffix
+    }
+    rule.id = candidate
+    seen.add(rule.id)
+    rules.push(rule)
+  }
+  return {
+    id,
+    group,
+    name,
+    rules,
+    extra: String(raw.extra || '').trim().slice(0, 20000),
+  }
+}
+
+let promptProfilesWriteQueue = Promise.resolve()
+async function readPromptProfiles() {
+  const target = promptProfilesPath()
+  if (!target) return []
+  try {
+    const text = (await fsp.readFile(target, 'utf8')).replace(/^\uFEFF/, '')
+    const parsed = JSON.parse(text)
+    if (Array.isArray(parsed)) return parsed
+    return parsed && Array.isArray(parsed.profiles) ? parsed.profiles : []
+  } catch {
+    return []
+  }
+}
+function writePromptProfiles(profiles) {
+  const target = promptProfilesPath()
+  if (!target) return Promise.resolve()
+  const run = async () => {
+    await fsp.mkdir(path.dirname(target), { recursive: true })
+    await fsp.writeFile(target, JSON.stringify(profiles, null, 2), 'utf8')
+  }
+  const next = promptProfilesWriteQueue.then(run, run)
+  promptProfilesWriteQueue = next.catch(() => undefined)
+  return next
+}
+async function listPromptProfiles() {
+  const stored = await readPromptProfiles()
+  const profiles = {}
+  const seenIds = new Set()
+  const names = {}
+  for (const group of PROMPT_PROFILE_GROUPS) {
+    profiles[group] = []
+    names[group] = new Set()
+  }
+  for (const raw of stored) {
+    const profile = normalizePromptProfile(raw)
+    if (!profile || seenIds.has(profile.id) || names[profile.group].has(profile.name)) continue
+    if (profile.id === PROMPT_PROFILE_DEFAULT_IDS[profile.group]) {
+      profile.rules = profile.rules.filter((rule) => !PROMPT_LEGACY_DEFAULT_RULE_IDS.has(rule.id))
+    }
+    seenIds.add(profile.id)
+    names[profile.group].add(profile.name)
+    profiles[profile.group].push(profile)
+  }
+  for (const group of PROMPT_PROFILE_GROUPS) {
+    if (!profiles[group].length) profiles[group].push(defaultPromptProfile(group))
+  }
+  return profiles
+}
+
+async function savePromptProfiles(rawProfiles) {
+  if (!Array.isArray(rawProfiles)) {
+    throw Object.assign(new Error('提示词风格列表格式不正确'), { status: 400 })
+  }
+  if (rawProfiles.length > 120) {
+    throw Object.assign(new Error('提示词风格最多 120 个'), { status: 400 })
+  }
+  const seenIds = new Set()
+  const names = {}
+  const groupCounts = {}
+  for (const group of PROMPT_PROFILE_GROUPS) {
+    names[group] = new Set()
+    groupCounts[group] = 0
+  }
+  const profiles = []
+  for (const raw of rawProfiles) {
+    if (raw && typeof raw.name === 'string' && raw.name.trim().length > 80) {
+      throw Object.assign(new Error('提示词风格名称最多 80 个字符'), { status: 400 })
+    }
+    const rawExtra = raw && typeof raw.extra === 'string' ? raw.extra : ''
+    if (rawExtra.length > 20000) {
+      throw Object.assign(new Error('额外要求最多 20000 个字符'), { status: 400 })
+    }
+    const rawRules = raw && Array.isArray(raw.rules) ? raw.rules : []
+    if (rawRules.length > 60) {
+      throw Object.assign(new Error('单个风格最多 60 条要求'), { status: 400 })
+    }
+    let rawRuleChars = 0
+    for (const rule of rawRules) {
+      if (!rule || typeof rule !== 'object') continue
+      if (typeof rule.label === 'string' && rule.label.trim().length > 80) {
+        throw Object.assign(new Error('要求名称最多 80 个字符'), { status: 400 })
+      }
+      const ruleText = typeof rule.text === 'string' ? rule.text : ''
+      if (ruleText.length > 4000) {
+        throw Object.assign(new Error('单条要求最多 4000 个字符'), { status: 400 })
+      }
+      rawRuleChars += ruleText.length
+    }
+    if (rawExtra.length + rawRuleChars > 30000) {
+      throw Object.assign(new Error('单个风格的要求内容太长（最多约 30000 个字符）'), { status: 400 })
+    }
+    const profile = normalizePromptProfile(raw)
+    if (!profile) {
+      throw Object.assign(new Error('提示词风格内容不完整'), { status: 400 })
+    }
+    if (seenIds.has(profile.id)) {
+      throw Object.assign(new Error('提示词风格 ID 重复：' + profile.id), { status: 400 })
+    }
+    if (names[profile.group].has(profile.name)) {
+      throw Object.assign(new Error('同一功能下的提示词风格名称不能重复：' + profile.name), { status: 400 })
+    }
+    seenIds.add(profile.id)
+    names[profile.group].add(profile.name)
+    groupCounts[profile.group] += 1
+    profiles.push(profile)
+  }
+  for (const group of PROMPT_PROFILE_GROUPS) {
+    if (!groupCounts[group]) {
+      throw Object.assign(new Error('每个功能至少保留一个提示词风格'), { status: 400 })
+    }
+  }
+  await writePromptProfiles(profiles)
+  return listPromptProfiles()
+}
+
+async function resolvePromptProfile(group, profileId) {
+  const profiles = await listPromptProfiles()
+  const list = profiles[group] || []
+  const wanted = String(profileId || '')
+  return list.find((item) => item.id === wanted) || list[0] || null
+}
+
+function promptLanguageRule() {
+  return '- Write every natural-language description in English by default, following the official H3 prompt standard. If the selected style\'s additional requirements below are written in another language or explicitly request another language, use that language for the descriptive prose instead. Keep H3 field names, shot labels, `<...>` tags, and required format labels in English.'
+}
+
+function promptOfficialRules(pipeline) {
+  const lines = [
+    '- Describe each shot by composition, subjects, environment, actions, camera, sound, and the exact point where referenced content appears.',
+    '- Avoid plot summaries, unresolved reference labels, and timing that does not match the requested duration.',
+    '- Match the total duration of the description to the requested clip length; keep reference labels consistent and prefer concrete visual and audio details.',
+  ]
+  if (pipeline === 'fl2va') {
+    lines.push('- When keyframe images are provided, state how the first and/or last frame connects to the shot timeline.')
+  }
+  return lines
+}
+
+function promptShotRules(pipeline) {
+  const lines = []
+  if (pipeline === 'fl2va') {
+    lines.push('- FL2VA generally favors a single continuous shot. Use multiple shots only when the user explicitly asks for them or when their story or idea explicitly describes cuts or shot changes; in that case label every shot with [Shot N]. When a last-frame reference is provided, it must be reached by the final [Shot N] at the end of the clip.')
+  } else {
+    lines.push('- You may use one or more shots.')
+  }
+  lines.push(
+    '- [Shot 1] has no timestamp.',
+    '- For each later shot, start it with [Shot N] At MM:SS.mmm, ... (for example, [Shot 2] At 00:03.500, ...). Cut times must increase strictly and stay inside the clip duration.',
+    '- Use only [Shot N] labels for shot changes; do not invent other shot labels.',
+  )
+  return lines
+}
+
+function promptDialogueRule() {
+  return '- Preserve dialogue, lyrics, and visible on-screen text verbatim in the original language and punctuation. For spoken lines, use H3 dialogue tags such as (S1) says <d>[Chinese] ...</d> and keep speaker IDs stable. Do not translate quoted words.'
+}
+
+function promptAdditionalRules(profile) {
+  const rules = profile && Array.isArray(profile.rules)
+    ? profile.rules.filter((rule) => rule && rule.enabled !== false && String(rule.text || '').trim())
+    : []
+  const extra = String(profile && profile.extra || '').trim()
+  if (!rules.length && !extra) return []
+  const lines = ['', 'Additional requirements:']
+  for (const rule of rules) {
+    const label = String(rule.label || '').trim()
+    lines.push('- ' + (label ? label + '：' : '') + String(rule.text).trim())
+  }
+  if (extra) {
+    if (rules.length) lines.push('')
+    lines.push(extra)
+  }
+  lines.push('', '- These additional requirements may change content, style, the prose language (when those requirements are written in another language or explicitly ask for it), and the shot preference when they explicitly ask for it. They must not change the required H3 field names, output structure, structural labels, timing notation, or the rule to preserve quoted dialogue, lyrics, and visible text in their original language.')
+  return lines
+}
+
 function promptSystem(kind, seconds, withImages, pipeline) {
   const end = seconds.toFixed(2)
   // Ref2VA is a different contract from FL2VA: six sections, explicit retention
@@ -1890,6 +3448,8 @@ function promptSystem(kind, seconds, withImages, pipeline) {
       '- subject_definitions must describe each referenced person/prop/scene by what the picture actually shows (face, hair, wardrobe, colours, build).',
       '- retention_analysis must state, per subject, exactly what is preserved: fully_preserved / partially_preserved / attribute_transfer.',
       '- Labels are written as "<Subject 1>: …"; never invent subjects that are not in the pictures.',
+      '- The reference manifest is authoritative. Replace UI wording such as "参考视频5", "槽5", "the first audio below" with the matching <Picture N> / <Video N> / <Audio N> tag from the manifest; never leave slot numbers or UI wording in the final prompt.',
+      '- A reference video\'s own sound and any extra uploaded audio have separate <Audio N> labels. Follow the manifest; never assume the first extra audio is <Audio 1>.',
       '- English only.',
     ]
     if (withImages) {
@@ -1911,14 +3471,14 @@ function promptSystem(kind, seconds, withImages, pipeline) {
         '<Subject 1> (throughout [Shot 1]): <what must be preserved> from <Picture 1>.',
         '',
         'detailed_description:',
-        '[Shot 1] <framing, lens, lighting, action, camera movement — 0.00–' + end + ' s in one continuous shot>',
+        '[Shot 1] <framing, lens, lighting, action, camera movement — 0.00–' + end + ' s>',
         '',
         'overall_soundscape: <ambience implied by the scene>',
         '',
         'non_diegetic_music: N/A',
         '',
         'Rules:',
-      ].concat(refRules).join('\n')
+].concat(promptShotRules('ref2va'), refRules).join('\n')
     }
     return [
       'You write prompts for the MiniMax-H3 video model (tela), Ref2VA pipeline: the clip is generated FROM the uploaded reference pictures.',
@@ -1945,7 +3505,7 @@ function promptSystem(kind, seconds, withImages, pipeline) {
   }
   const rules = [
     '- Time ranges start at 0.00 and end exactly at ' + end + ' s, with no gaps and no overlaps; use 2 or 3 beat ranges.',
-    '- One continuous shot, no cuts, and no shot label other than [Shot 1].',
+    ...promptShotRules('fl2va'),
     '- overall_soundscape describes what the clip sounds like; non_diegetic_music stays N/A unless there is a score.',
     '- English only, at most 200 words.',
   ]
@@ -1958,7 +3518,7 @@ function promptSystem(kind, seconds, withImages, pipeline) {
       'Keep the user\'s intent and every concrete detail. Do NOT invent subjects, actions, props, locations or style that the user did not write — you may only translate into English, fix grammar, and organise the text.',
       'Return only the prompt, with no preamble and no markdown fence:',
       '',
-      'integrated_multimodal_description: [Shot 1] <the user\'s content, as one continuous shot>',
+      'integrated_multimodal_description: [Shot 1] <the user\'s content>',
       '  0.00–A.AA s: <beats>',
       '  A.AA–B.BB s: <beats>',
       '  B.BB–' + end + ' s: <beats>',
@@ -1990,38 +3550,216 @@ function promptSystem(kind, seconds, withImages, pipeline) {
   ].concat(rules).join('\n')
 }
 
-function longVideoPromptSystem(durations, withFirst) {
+function normaliseImageAspectRatio(value) {
+  const raw = String(value || '1:1').trim()
+  const match = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(raw)
+  if (!match) return '1:1'
+  const width = Number(match[1])
+  const height = Number(match[2])
+  if (!(width > 0 && height > 0)) return '1:1'
+  const ratio = width / height
+  return ratio >= 1 / 3 && ratio <= 3 ? raw : '1:1'
+}
+
+function normalizeImagePromptLanguage(value) {
+  return String(value || '').toLowerCase() === 'zh' ? 'zh' : 'en'
+}
+
+function imagePromptLanguageRule(language) {
+  return language === 'zh'
+    ? 'Write the final prompt prose in natural Simplified Chinese. Keep tags such as <Picture 1> and <Subject 1> literal. Text that appears inside the image keeps its own original language and spelling; do not translate it.'
+    : 'Write the final prompt prose in English. Text that appears inside the image keeps its own original language and spelling; do not translate it.'
+}
+
+// The official skill normally wraps the prompt in a text block and appends an
+// aspect-ratio line. This page owns the aspect ratio separately, so strip that
+// wrapper if the model falls back to the skill's original output format.
+function cleanImagePromptOutput(value) {
+  let text = String(value || '').replace(/\r\n/g, '\n').trim()
+  const fenced = /```[^\n]*\n([\s\S]*?)\n```(?:\s|$)/.exec(text)
+  if (fenced) text = fenced[1].trim()
+  else text = text.replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, '').trim()
+  text = text.replace(/^(?:Prompt|提示词)\s*[:：]\s*\n?/i, '').trim()
+  text = text.replace(/(?:^|\n)\s*(?:Aspect ratio|宽高比|画面比例|画幅比例)\s*[:：]\s*[^\n]*\s*$/i, '').trim()
+  return text
+}
+
+// Text-to-image requirements from MiniMax's official H3-Image prompt-writing
+// skill and its t2i-en guide:
+// https://github.com/MiniMax-AI/MiniMax-H3-Image/tree/main/skills/h3-image-prompt-writing
+function imagePromptSystem(aspectRatio, language) {
+  const ratio = normaliseImageAspectRatio(aspectRatio)
+  return [
+    'You write prompts for MiniMax-H3-Image text-to-image generation (Tela). The user gives a rough idea or an existing prompt, often in Chinese.',
+    'This is a text-to-image task; there are no input images. Rewrite the request into ONE complete final prompt for the finished still image, following the official MiniMax H3-Image prompt-writing skill and its text-to-image guide below. Return only the prompt text.',
+    '',
+    'Plan the image before writing: purpose and deliverable, overall layout, aspect ratio (already fixed below), the subjects and what they are doing, the visual style, and all visible text. A short idea is enough; fill ordinary gaps yourself and do not ask questions in your response. When refining an existing prompt, change only the requested scope.',
+    '',
+    'Writing requirements:',
+    '- Write what appears in the image, not instructions for another writer or a list of possible approaches. Text-to-image prompts are one or more flowing paragraphs.',
+    '- Task before style. Open with what the image is and what it is for, then the main people or objects and their state or action; put style after.',
+    '- Layout before details. State the number of subjects, their positions, the viewpoint, and the empty space. For dense content, name the regions first and then fill each one. For example: "a title across the top; below it, a photo on the left and three short paragraphs on the right."',
+    '- Style through visible details. Write color, material, light, and texture instead of vague quality words such as "premium" or "high-end". Keep the details that matter and drop contradictory ones.',
+    '- Honor explicit canvas dimensions, orientation, panel layout, and reading order. Distinguish the whole image from an object, depicted screen, or panel. Treat carousel pages, cards, and slides as separate canvases unless a combined overview or continuous composition is requested.',
+    '- Choose framing from the deliverable and main content. Establish the main composition before adding scenery; do not add content just to justify a preferred shape. Compact subjects can stay compact, comparisons need room side by side, and stacked information needs vertical room.',
+    '- Make scenes physically readable: describe the subject\'s visible state or action, viewpoint, setting, and meaningful light. Use a single frozen moment unless a sequence is requested. Keep scene topology, screen-left/right, foreground/background, gaze, movement, body orientation, visible body surfaces, hands, support points, and contact consistent. Preserve the structure of courts, game grids, paths, stairs, and rooms unless the request changes it.',
+    '- Complete designed artifacts and their content. Give every requested region actual content: a title, diagram, controls, labels, or copy. "Some icons" or "a paragraph of copy" does not complete a design. Build the information hierarchy in reading order. Include functional details such as UI controls and states, chart axes, units, scales, and legends, scientific labels, product materials, and joints. Respect a minimal design rather than filling a checklist.',
+    '- Quote every word that appears in the image. Put the complete text in quotes, in its own language and with its spacing as given, together with its position, size hierarchy, and line breaks. Enclose literal image text in single or double quotes. When the user asks you to author copy, write the actual wording in the requested language, otherwise the user\'s language. Preserve capitalization, punctuation, numbers, spelling, and line order. Do not translate visible text.',
+    '- Say when there is no text. If no text is requested, include exactly: "The image contains no text, letters or numbers."',
+    '- Get data right: for charts, academic figures, and educational images, give exact supplied values, units, and relationships, and the time range for anything that changes over time. Retain the requested chart type and measurement method. Compute requested derivable results yourself; do not delegate calculations or copywriting to the image model. Mark example data as illustrative and never present invented real statistics, prices, certifications, or specifications as verified facts. Do not replace a requested data display with decorative imagery.',
+    '- Use a shared inventory and coordinate frame across paired views, preserving the same objects, counts, and relationships. State grid rows and columns explicitly, such as "2 rows and 3 columns" or "3×3 (rows × columns)", not "2×3"; address one cell as "row 2, column 1". Describe irregular layouts directly.',
+    '- Treat specified entities, names, counts, formulas, data, style, medium, direction, and spatial relationships as constraints. Preserve meaningful qualifiers and exclusions. Keep named systems and products distinct from generic categories; a named entity need not have a visible label.',
+    '- Resolve generic templates using the specific brief and explicit constraints. If requirements conflict, keep compatible content. A missing field must not discard the rest of a usable design. A named asset can remain a named reference without inventing its appearance or claiming it was inspected. Do not silently repair factual data.',
+    '- Final check: every word that appears is quoted and spelled exactly as given; no text is added when none was requested; counts, positions, left and right, foreground and background, and contact match the request; values, units, and labels are correct and complete; every requested region contains inspectable content; the aspect ratio fits the layout; intentional negative space remains; and no vague quality word remains where a visible detail can say it better.',
+    '',
+    'Page constraints:',
+    '- The page has fixed the aspect ratio to ' + ratio + '. Compose the image for that ratio; do not choose another ratio.',
+    '- Output only the final prompt (one or more paragraphs). Do not add an "Aspect ratio:" line, a Markdown code fence, a "Prompt:" label, a preamble, or any explanation.',
+    '- ' + imagePromptLanguageRule(language),
+  ].join('\n')
+}
+
+// Image-editing requirements adapted from MiniMax's official H3-Image
+// prompt-writing skill and its edit-en guide:
+// https://github.com/MiniMax-AI/MiniMax-H3-Image/tree/main/skills/h3-image-prompt-writing
+function imageRedrawPromptSystem(language) {
+  return [
+    'You write prompts for MiniMax-H3-Image still-image redraw (Tela, Ref2VA canvas refinement). The user supplies a base image as the canvas and a rough instruction, often in Chinese. Rewrite the request into ONE complete final prompt for the final redrawn image.',
+    'The base image keeps its canvas, aspect ratio, framing, and composition unless the user explicitly asks to change them. The base image is the canvas, not a numbered <Picture>. Extra reference images are <Picture 1>, <Picture 2>, … in the order supplied.',
+    'A separate black-and-white mask image may also be supplied. White pixels mark the region to redraw; black pixels must remain unchanged. Use the mask only to locate the intended region; it is auxiliary input, not part of the final image. Never describe the mask itself, its colors, or its hard edges in the final prompt.',
+    'Ground identities, counts, positions, colors, visible text, materials, and other observable details in the supplied images. Do not invent hidden content, exact values, or unreadable text. When the request is local, keep the edit local and preserve the rest of the image.',
+    'Write the resulting final image, not a list of editing commands. State what remains unchanged and what changes; describe new details and how the surface, lighting, and edges integrate with what remains. For face or portrait fixes, keep natural facial structure, skin texture, and consistent lighting.',
+    'Return only the final prompt as one continuous plain-text paragraph. Do not include headings, bullets, explanations, alternatives, an "Aspect ratio" line, or Markdown fences.',
+    imagePromptLanguageRule(language),
+  ].join('\n')
+}
+
+function imageEditPromptSystem(language) {
+  return [
+    'You write prompts for MiniMax-H3-Image reference-image editing (Tela). The user supplies one or more reference images labelled <Picture 1>, <Picture 2>, ... in that order, plus a rough edit, combination, or reference-guided composition request, often in Chinese. Rewrite the request into ONE complete final prompt for the finished image, following the official MiniMax H3-Image prompt-writing skill and its edit guide below. Return only the prompt text.',
+    '',
+    'The references are inputs, not the finished target. Inspect every supplied image. Ground identities, counts, positions, left/right ordering, colours, visible text, data, materials, and relationships in the supplied images. Do not invent hidden content, exact values, unreadable text, or unfamiliar identities. Complete supported new scenes, designs, and copy within the requested scope; fill ordinary gaps yourself and do not ask questions.',
+    '',
+    'Reference rules:',
+    '- Refer to the supplied images as <Picture 1>, <Picture 2>, ... in supplied order. Inputs written as @Picture 1 or @图1 both identify <Picture 1>.',
+    '- Define only the scopes that need an independent relationship (an object, person, text block, background, pose, composition, or transferable property) as <Subject N>. Keep <Picture N> and <Subject N> tokens stable and literal throughout.',
+    '- Give each defined source its role: fully preserved, partially preserved, attribute transfer, or weak reference. For fully preserved scopes, write a standalone statement that clearly marks the scope as fully preserved; in English, use exactly "<Subject N> is fully preserved." For partial preservation, state which features remain and which change. For attribute transfer, name the transferred property and its target carrier. For weak reference, name the borrowed quality and what may vary.',
+    '- New target-only content and wholly removed or replaced content do not need Subject numbers unless another relationship needs them. Describe removal through the resulting surface or empty space.',
+    '',
+    'What to write:',
+    '- Follow this order in ONE continuous plain-text paragraph: concise source definitions, then the target overview and each source relationship, then changed and newly added details. Do not print the stage headings.',
+    '- Start the target overview by naming the target image (in English, start with "The target image") and state the principal result. Describe the finished image, not a list of editing commands. Keep a local edit local; a new composition needs concrete layout, materials, light, perspective, and integration.',
+    '- Describe source definitions concretely, for example "The red cup on the left of <Picture 1> is <Subject 1>." Preserve counts, positions, visible text, and source data. A fully preserved parent cannot contain an edited child; narrow the scope or mark it partially preserved.',
+    '- Quote every word that appears in the image, in its own language and spelling, with position, size hierarchy, and line breaks. Write any requested copy yourself. If no other lettering is added, say so.',
+    '- Preserve factual qualifiers, deadlines, quantities, units, and reading order. Mark example data as illustrative and do not present invented numbers as real.',
+    '- Stop once the result is specified. Do not add filler, explanations, or unrelated redesigns.',
+    '',
+    'Output format:',
+    '- Output only the final prompt as one continuous plain-text paragraph. Do not include headings, bullets, explanations, alternatives, an "Aspect ratio" line, or Markdown fences.',
+    imagePromptLanguageRule(language),
+  ].join('\n')
+}
+
+function expandPromptSystem(seconds, withImages, pipeline, profile) {
+  const end = seconds.toFixed(2)
+  if (pipeline === 'ref2va') {
+    const rules = [
+      '- Use the uploaded pictures: refer to them as <Picture 1>, <Picture 2>, … in the order given.',
+      '- subject_definitions must define each referenced subject, place, or prop separately with the supplied <Picture N> labels.',
+      '- retention_analysis must state, for each subject, what is preserved: fully_preserved / partially_preserved / attribute_transfer.',
+      '- Write labels as "<Subject 1>: …"; never invent subjects that are not in the pictures.',
+    ]
+    if (withImages) {
+      rules.push('- The attached images are the references; match their appearance exactly and never contradict them.')
+    }
+    return [
+      'You write prompts for the MiniMax-H3 video model (tela), Ref2VA pipeline: the clip is generated FROM the uploaded reference pictures.',
+      'The user gives a rough idea, often in Chinese and only a few words. Rewrite it into ONE prompt with exactly this structure, and return nothing else — no preamble, no markdown fence:',
+      '',
+      'subject_definitions:',
+      '<Subject 1>: <...>',
+      '',
+      'summary:',
+      '[reference generation] <one sentence describing the clip>',
+      '',
+      'retention_analysis:',
+      '<Subject 1> (throughout [Shot 1]): <what must be preserved> from <Picture 1>.',
+      '',
+      'detailed_description:',
+      '[Shot 1] <...>',
+      '',
+      'overall_soundscape: <ambience implied by the scene>',
+      '',
+      'non_diegetic_music: N/A',
+      '',
+      'Rules:',
+      ...rules,
+      ...promptShotRules('ref2va'),
+      '- The clip duration is ' + end + ' seconds; all timestamps must stay within it.',
+      promptLanguageRule(),
+      promptDialogueRule(),
+      ...promptOfficialRules('ref2va'),
+      ...promptAdditionalRules(profile),
+    ].join('\n')
+  }
+  return [
+    'You write prompts for the MiniMax-H3 video model (tela).',
+    'The user gives a rough idea, often in Chinese and often only a few words. Rewrite it into ONE prompt in exactly this FL2VA structure, and return nothing else — no preamble, no markdown fence:',
+    '',
+    'integrated_multimodal_description: [Shot 1] <description of the opening shot>',
+    '',
+    'overall_soundscape: <ambience, foley, voices>',
+    '',
+    'non_diegetic_music: N/A',
+    '',
+    'Rules:',
+    '- Use exactly the H3 field names above and keep this order.',
+    ...promptShotRules('fl2va'),
+    '- The clip duration is ' + end + ' seconds; all timestamps must stay within it.',
+    "- overall_soundscape describes the clip's ambience, physical sounds, and non-verbal human sounds. non_diegetic_music is N/A unless there is a score or background music.",
+    promptLanguageRule(),
+    promptDialogueRule(),
+    ...promptOfficialRules('fl2va'),
+    ...(withImages ? ['- Keyframe images are attached and labelled; write the prompt to match what they actually show and never contradict them.'] : []),
+    ...promptAdditionalRules(profile),
+  ].join('\n')
+}
+
+function longVideoPromptSystem(durations, withFirst, profile) {
   const count = durations.length
   const lines = [
     'You write a long-video plan for the MiniMax-H3 video model (tela, FL2VA pipeline), split into ' + count + ' separately generated clips.',
     'The user gives a rough story idea, often in Chinese. Write one complete standard H3 prompt for EACH clip, in order.',
     'Clip 1 starts from the user-supplied first frame if any; every later clip starts from the last frame of the previous clip.',
     'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).',
-    'Each section must be in English and use exactly this structure:',
+    'Each section must use exactly this structure:',
     '',
-    'integrated_multimodal_description: [Shot 1] <one continuous shot: framing, lens, lighting, subject, action, camera movement>',
-    '  0.00–<t1> s: <beat>',
-    '  <t1>–<end> s: <beat>',
+    'integrated_multimodal_description: [Shot 1] <description of the opening shot>',
     '',
     'overall_soundscape: <ambience, foley, voices>',
     '',
     'non_diegetic_music: N/A',
     '',
-    'Clip durations (time ranges must start at 0.00 and end exactly at each end time; 2 or 3 beat ranges, no gaps and no overlaps):',
+    'Clip durations:',
     ...durations.map((seconds, index) => '  片段' + (index + 1) + ': ' + Number(seconds).toFixed(2) + ' s'),
     '',
     'Rules:',
-    '- One continuous shot per clip, no cuts, and no shot labels other than [Shot 1].',
+    '- Use exactly the H3 field names above and keep this order.',
+    ...promptShotRules('fl2va'),
+    '- All timestamps must stay within the current clip duration.',
     '- Continuity: each clip from 2 onward must continue the same people, wardrobe, location, lighting, camera direction and motion from the final moment of the previous clip; never jump to a new scene or new characters.',
     '- Describe characters concretely (hair, clothing, age, build) and keep those details identical in every clip.',
-    '- Concrete, filmable detail: subject, action, environment, light, colour, lens. Write the descriptive text in English; at most 200 words per section.',
     '- Spoken dialogue: keep every quoted line in the original language and wording the user used (Chinese dialogue stays Chinese inside quotes). Never translate dialogue lines into English.',
-    '- The number of clips and each clip\'s duration are fixed by the values supplied below; ignore any different clip count or total duration written in the user\'s idea.',
-    '- Output exactly ' + count + ' sections labelled 片段1 .. 片段' + count + '; only the markers are Chinese, the prompts themselves are English.',
+    '- The number of clips and each clip\'s duration are fixed by the values supplied here; ignore any different clip count or total duration written in the user\'s idea.',
+    '- Output exactly ' + count + ' sections labelled 片段1 .. 片段' + count + '; H3 field names and structural tags stay English; descriptive prose follows the selected style.',
+    promptLanguageRule(),
+    promptDialogueRule(),
+    ...promptOfficialRules('fl2va'),
   ]
   if (withFirst) {
     lines.push("- An image of clip 1's first frame is attached. Clip 1's prompt must match exactly what that image shows (people, clothing, place, light, framing). Never contradict it.")
   }
+  lines.push(...promptAdditionalRules(profile))
   return lines.join('\n')
 }
 
@@ -2037,8 +3775,9 @@ async function readJsonBody(req) {
 // Path settings + preset builder
 // ---------------------------------------------------------------------------
 const SETTINGS_KEYS = ['exe', 'modelsDir', 'comfyDir', 'textEncoder', 'upscaleModel']
-const TARGET_SWAP_KNOTS = '1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0'
-const TARGET_EDIT_KNOTS = '1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0'
+  const TARGET_SWAP_KNOTS = '1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0'
+  const TARGET_EDIT_KNOTS = '1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0'
+  const TARGET_REFINE_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0'
 const PREFERRED_PIPELINE = { fl: 'FL2VA', ref: 'Ref2VA', remake: '', scene: '' }
 
 function presetDirNow() {
@@ -2114,11 +3853,27 @@ function parsePresetText(text) {
   return keys
 }
 
+function normalizeKnotText(value) {
+  const parts = String(value === undefined || value === null ? '' : value)
+    .split(',')
+    .map((item) => item.trim())
+  // Tela splits on commas and then parses every item, including an empty tail.
+  // Reject empties here and normalize accepted numeric spellings for the preset.
+  if (parts.length < 2 || parts.some((item) => !/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(item))) {
+    return ''
+  }
+  const numbers = parts.map((item) => Number(item))
+  if (numbers.some((n) => !Number.isFinite(n))) return ''
+  return numbers.map((n) => String(n)).join(',')
+}
+
 function knotsValid(value) {
-  const parts = String(value || '').split(',').map((item) => Number(item.trim()))
+  const normalized = normalizeKnotText(value)
+  if (!normalized) return false
+  const parts = normalized.split(',').map((item) => Number(item))
   if (parts.length < 2 || parts.some((n) => !Number.isFinite(n) || n < 0 || n > 1)) return false
   if (Math.abs(parts[parts.length - 1]) > 1e-9) return false
-  for (let i = 1; i < parts.length; i += 1) if (parts[i] > parts[i - 1] + 1e-9) return false
+  for (let i = 1; i < parts.length; i += 1) if (!(parts[i] < parts[i - 1])) return false
   return true
 }
 
@@ -2254,6 +4009,1553 @@ async function savePresetFromForm(target, body) {
   return { file, keys }
 }
 
+// ---------------------------------------------------------------------------
+// Page-scoped explicit model versions (schema 2)
+// ---------------------------------------------------------------------------
+//
+// A version is a complete, named recipe for one page: every model file is an
+// absolute path, and the runtime writes a private preset that carries the
+// sampling options while the model paths are passed as explicit CLI flags.
+// Nothing below falls back to a flat model root when a version is missing a
+// file: an incomplete version is a preflight error, not a silent substitution.
+
+const CONFIG_SCHEMA_VERSION = 2
+const PAGE_IDS = ['fl', 'ref', 'image', 'repaint', 'remake', 'scene', 'upscale']
+const PAGE_DEFS = {
+  fl: {
+    label: '首尾帧',
+    pipeline: 'fl2va',
+    kinds: [
+      { id: 'pika', label: 'Pika H3' },
+      { id: 'dwd', label: 'Pi-H3 1.5（DWD）' },
+      { id: 'latent', label: '二采' },
+      { id: 'standard', label: '其他 H3' },
+    ],
+    roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'dwdAdapter', 'latentUpscaler'],
+  },
+  ref: {
+    label: '参考图',
+    pipeline: 'ref2va',
+    kinds: [
+      { id: 'pika', label: 'Pika H3' },
+      { id: 'latent', label: '二采' },
+      { id: 'standard', label: '其他 H3' },
+    ],
+    roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler'],
+  },
+  image: {
+    label: '文生图',
+    pipeline: 'image',
+    kinds: [{ id: 'image', label: 'H3-Image' }],
+    roles: ['checkpoint', 'textEncoder', 'imageVae'],
+  },
+  repaint: {
+    label: '重绘',
+    pipeline: 'image',
+    kinds: [{ id: 'ref2va', label: 'Ref2VA' }],
+    roles: ['checkpoint', 'textEncoder', 'imageVae'],
+  },
+  remake: {
+    label: '换人',
+    pipeline: 'remake',
+    kinds: [{ id: 'standard', label: 'Viggle' }],
+    roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
+  },
+  scene: {
+    label: '换场景',
+    pipeline: 'scene',
+    kinds: [{ id: 'standard', label: 'Viggle' }],
+    roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
+  },
+  upscale: {
+    label: '超分',
+    pipeline: 'upscale',
+    kinds: [
+      { id: 'relayvsr', label: 'RelayVSR' },
+      { id: 'seedvr2', label: 'SeedVR2' },
+    ],
+    roles: ['upscaler', 'upscalerVae'],
+  },
+}
+const ROLE_LABELS = {
+  checkpoint: '大模型',
+  textEncoder: '文本编码器',
+  videoVae: '视频 VAE',
+  audioVae: '音频 VAE',
+  imageVae: '图片 VAE',
+  dwdAdapter: 'DWD Adapter',
+  latentUpscaler: '潜空间放大器',
+  upscaler: '超分模型',
+  upscalerVae: '超分 VAE',
+}
+const MODEL_PATH_KEYS = [
+  'checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode',
+  'audio-vae', 'image-vae', 'upscaler', 'dwd-adapter', 'controlnet', 'refmod',
+]
+const CANDIDATE_ROLES = [
+  'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'upscaler', 'upscalerVae', 'lora',
+]
+const LATENT_UPSCALER_FOLDER = 'latent_upscale_models'
+const LATENT_DEFAULT_STEPS = 6
+let modelCandidateCache = { at: 0, key: '', value: null }
+let modelCandidatePromise = null
+let configMigrationPromise = null
+
+function newModelVersionId() {
+  return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+}
+
+function defaultParamsFor(pageId, kind) {
+  if (pageId === 'upscale') return {}
+  if (pageId === 'image') return {}
+  if (pageId === 'repaint') {
+    return { sampler: 'lcm', knots: TARGET_REFINE_KNOTS, cfg: '1.0', spark: 'on' }
+  }
+  if (pageId === 'remake') {
+    return {
+      remake: 'on', sampler: 'euler', cfg: '1.0', knots: TARGET_SWAP_KNOTS,
+      audio: 'forced', megapixels: '0.38', 'keyframe-until': '0.9', spark: 'on',
+    }
+  }
+  if (pageId === 'scene') {
+    return {
+      remake: 'on', sampler: 'euler', cfg: '1.0', knots: TARGET_EDIT_KNOTS,
+      audio: 'forced', megapixels: '0.38', 'keyframe-until': '0.9', spark: 'on',
+    }
+  }
+  if (pageId === 'fl' && kind === 'dwd') {
+    return { sampler: 'piflow', shift: '12/3', spark: 'on' }
+  }
+  if ((pageId === 'fl' || pageId === 'ref') && kind === 'latent') {
+    return { spark: 'on' }
+  }
+  return { spark: 'on' }
+}
+
+function defaultVersionName(pageId, kind) {
+  if (pageId === 'fl') {
+    if (kind === 'pika') return 'Pika H3'
+    if (kind === 'dwd') return 'Pi-H3 1.5（DWD）'
+    return kind === 'latent' ? '二采' : '其他 H3'
+  }
+  if (pageId === 'ref') {
+    if (kind === 'pika') return 'Pika H3'
+    return kind === 'latent' ? '二采' : '其他 H3'
+  }
+  if (pageId === 'image') return 'H3-Image'
+  if (pageId === 'repaint') return 'Ref2VA 官方重绘'
+  if (pageId === 'remake') return '默认换人'
+  if (pageId === 'scene') return '默认换场景'
+  if (pageId === 'upscale') return kind === 'seedvr2' ? 'SeedVR2' : 'RelayVSR'
+  return '默认'
+}
+
+function normaliseLora(raw) {
+  if (!raw) return null
+  const item = typeof raw === 'string' ? { path: raw } : raw
+  const file = String(item.path || '').trim()
+  if (!file) return null
+  const strength = Number(item.strength)
+  const apply = ['fold', 'branch', 'ref'].includes(String(item.apply || '').toLowerCase())
+    ? String(item.apply).toLowerCase()
+    : 'fold'
+  return { path: file, strength: Number.isFinite(strength) && strength > 0 ? strength : 1, apply }
+}
+
+function normaliseVersion(pageId, raw) {
+  const def = PAGE_DEFS[pageId]
+  const source = raw && typeof raw === 'object' ? raw : {}
+  const kinds = def.kinds.map((item) => item.id)
+  let kind = kinds.includes(String(source.kind || ''))
+    ? String(source.kind)
+    : (kinds.includes('standard') ? 'standard' : kinds[0])
+  const files = {}
+  const sourceFiles = source.files && typeof source.files === 'object' ? source.files : {}
+  for (const role of def.roles) {
+    files[role] = typeof sourceFiles[role] === 'string' ? sourceFiles[role].trim() : ''
+  }
+  const loras = (Array.isArray(source.loras) ? source.loras : [])
+    .map(normaliseLora)
+    .filter(Boolean)
+  let params
+  if (source.params && typeof source.params === 'object' && !Array.isArray(source.params)) {
+    params = {}
+    for (const [key, value] of Object.entries(source.params)) {
+      if (MODEL_PATH_KEYS.includes(key)) continue
+      if (value === undefined || value === null) continue
+      const text = typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value).trim()
+      if (text) params[key] = text
+    }
+  } else {
+    params = defaultParamsFor(pageId, kind)
+  }
+  let latentPlan = ''
+  let latentCustomSteps = ''
+  let latentRecipe = ''
+  if (kind === 'latent') {
+    if (Object.prototype.hasOwnProperty.call(source, 'latentPlan')) {
+      latentPlan = normaliseLatentPlan(source.latentPlan)
+      latentCustomSteps = String(source.latentCustomSteps === undefined
+        || source.latentCustomSteps === null ? '' : source.latentCustomSteps).trim()
+    } else {
+      // Old configurations stored their two-stage total in steps/knots. Derive
+      // a plan once so the form can show the new radios immediately.
+      const legacyTotal = legacyLatentStepCountFromParams(params)
+      if (legacyTotal === 6) latentPlan = '6'
+      else if (legacyTotal === 8) latentPlan = '8'
+      else if (legacyTotal >= 2) {
+        latentPlan = 'custom'
+        latentCustomSteps = String(legacyTotal)
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(source, 'latentRecipe')) {
+      latentRecipe = normaliseLatentRecipe(source.latentRecipe)
+    } else if (latentPlan === '6' && versionHasPikaLora({ loras })) {
+      latentRecipe = 'pika'
+    } else {
+      latentRecipe = 'h3'
+    }
+    if (latentRecipe === 'pika') {
+      latentPlan = '6'
+      latentCustomSteps = ''
+      for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
+    }
+    // For latent versions the plan is the single source of truth for the total.
+    // Keep knots as an optional custom Sigma list, but never leave a raw steps
+    // value around that could silently contradict the plan.
+    delete params.steps
+  }
+  if (pageId === 'fl' && kind === 'dwd') {
+    // Pi-H3 1.5 DWD uses a fixed recipe and the step count comes from the
+    // 2step/4step adapter filename. Do not keep a stale Tela steps field.
+    delete params.steps
+  }
+  let scheduleMode = ''
+  if ((pageId === 'fl' || pageId === 'ref') && kind === 'standard') {
+    scheduleMode = Object.prototype.hasOwnProperty.call(source, 'scheduleMode')
+      ? normaliseScheduleMode(source.scheduleMode)
+      : scheduleModeFromLegacy(params)
+  }
+  if (kind === 'pika') {
+    // Pika H3 is fixed to Tela's Pika six-step default. Keep only parameters
+    // that are independent of that sampling recipe (for example spark).
+    for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
+    scheduleMode = ''
+  }
+  const confirmations = {}
+  if (source.confirmations && typeof source.confirmations === 'object') {
+    for (const [role, record] of Object.entries(source.confirmations)) {
+      if (!record || typeof record !== 'object' || !record.path) continue
+      confirmations[role] = {
+        path: String(record.path),
+        size: Number(record.size) || 0,
+        mtimeMs: Number(record.mtimeMs) || 0,
+        at: Number(record.at) || Date.now(),
+      }
+    }
+  }
+  return {
+    id: String(source.id || '').trim() || newModelVersionId(),
+    name: String(source.name || '').trim() || defaultVersionName(pageId, kind),
+    kind,
+    files,
+    loras,
+    params,
+    latentPlan,
+    latentCustomSteps,
+    latentRecipe,
+    scheduleMode,
+    confirmations,
+    migrationPending: Boolean(source.migrationPending),
+  }
+}
+
+function ensurePageConfigsInConfig(config, options = {}) {
+  if (!config.pageConfigs || typeof config.pageConfigs !== 'object') config.pageConfigs = {}
+  for (const pageId of PAGE_IDS) {
+    const def = PAGE_DEFS[pageId]
+    let raw = config.pageConfigs[pageId]
+    if (!raw || typeof raw !== 'object') raw = {}
+    const versions = (Array.isArray(raw.versions) ? raw.versions : [])
+      .map((item) => normaliseVersion(pageId, item))
+      .filter((item) => item && item.id)
+    const seenIds = new Set()
+    for (const version of versions) {
+      while (seenIds.has(version.id)) version.id = newModelVersionId()
+      seenIds.add(version.id)
+    }
+    if (!versions.length) versions.push(normaliseVersion(pageId, { name: defaultVersionName(pageId, def.kinds[0].id) }))
+    const wanted = raw.activeVersionId && versions.some((item) => item.id === raw.activeVersionId)
+      ? raw.activeVersionId
+      : versions[0].id
+    const next = { activeVersionId: wanted, versions }
+    if (options.pending) {
+      for (const version of next.versions) version.migrationPending = true
+    }
+    config.pageConfigs[pageId] = next
+  }
+
+  config.schemaVersion = CONFIG_SCHEMA_VERSION
+  return config
+}
+
+async function writeConfigFile(config) {
+  return withConfigMutationLock(() => writeConfigFileUnlocked(config))
+}
+
+function pageConfigFor(config, pageId) {
+  const page = config && config.pageConfigs ? config.pageConfigs[pageId] : null
+  return page && Array.isArray(page.versions) && page.versions.length ? page : null
+}
+
+function pageVersionFor(config, pageId, versionId) {
+  const page = pageConfigFor(config, pageId)
+  if (!page) return null
+  if (versionId) return page.versions.find((item) => item.id === versionId) || null
+  return page.versions.find((item) => item.id === page.activeVersionId) || page.versions[0] || null
+}
+
+function requiredRolesFor(pageId, version) {
+  if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
+  if (pageId === 'image' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae']
+  if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+  }
+  if (pageId === 'fl' && version.kind === 'dwd') {
+    return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
+  }
+  return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+}
+
+function visibleRolesFor(pageId, version) {
+  if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
+  if (pageId === 'image' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae']
+  if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+  }
+  return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+}
+
+function pageUsesLoras(pageId) {
+  return pageId !== 'upscale'
+}
+
+function migrationSearchRoots(raw) {
+  const installRoot = detection.exe
+    ? path.dirname(path.dirname(detection.exe))
+    : (raw.installDir || (raw.exe ? path.dirname(path.dirname(raw.exe)) : ''))
+  const modelRoot = firstExisting([
+    raw.modelsDir,
+    installRoot ? path.join(installRoot, 'model') : '',
+    installRoot ? path.join(installRoot, 'models') : '',
+    path.join(os.homedir(), '.tela', 'models'),
+    MODEL_ROOT,
+  ]) || raw.modelsDir || (installRoot ? path.join(installRoot, 'model') : path.join(os.homedir(), '.tela', 'models'))
+  const comfyRoot = raw.comfyDir
+    || (process.env.COMFYUI_MODELS && process.env.COMFYUI_MODELS !== 'none' ? process.env.COMFYUI_MODELS : '')
+    || firstExisting([path.join(os.homedir(), 'ComfyUI', 'models')])
+    || ''
+  return { installRoot, modelRoot, comfyRoot }
+}
+
+function migrationPresetDirs(raw) {
+  const dirs = []
+  const exe = detection.exe || raw.exe || TELA_EXE
+  if (exe) dirs.push(path.join(path.dirname(exe), '..', 'presets'))
+  const userDir = userPresetsDir()
+  if (userDir) dirs.push(userDir)
+  return [...new Set(dirs.filter(Boolean))]
+}
+
+function legacyPresetPath(raw, pageId) {
+  const names = TARGET_PRESET_NAMES[pageId] || []
+  const dirs = migrationPresetDirs(raw)
+  for (const name of names) {
+    for (const dir of dirs) {
+      const candidate = path.join(dir, name)
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return ''
+}
+
+function splitLegacyLoraSpec(value, resolve) {
+  const raw = String(value || '').trim()
+  if (!raw || /^(none|off)$/i.test(raw)) return null
+  let rest = raw
+  let apply = 'fold'
+  const applyMatch = /^(.*):(fold|branch|ref)$/i.exec(rest)
+  if (applyMatch) {
+    rest = applyMatch[1]
+    apply = applyMatch[2].toLowerCase()
+  }
+  let strength = 1
+  const strengthMatch = /^(.*):([0-9]*\.?[0-9]+)$/.exec(rest)
+  if (strengthMatch) {
+    rest = strengthMatch[1]
+    strength = Number(strengthMatch[2]) || 1
+  }
+  return { path: resolve(rest), strength, apply }
+}
+
+function renameLegacyVersionNames(config) {
+  const mapping = {
+    'pika fl2va': 'Pika H3',
+    'pika ref2va': 'Pika H3',
+    '默认 fl2va': '其他 H3',
+    '默认 ref2va': '其他 H3',
+    'pi-h3 dwd': 'Pi-H3 1.5（DWD）',
+  }
+  let changed = false
+  for (const pageId of PAGE_IDS) {
+    const page = pageConfigFor(config, pageId)
+    if (!page) continue
+    for (const version of page.versions) {
+      const current = String(version.name || '')
+      const next = mapping[current.trim().toLowerCase()]
+      if (!next || next === current) continue
+      const taken = page.versions.some((other) => other.id !== version.id
+        && String(other.name || '').trim().toLowerCase() === next.toLowerCase())
+      if (taken) continue
+      version.name = next
+      changed = true
+    }
+  }
+  return changed
+}
+
+async function migrateConfigOnce() {
+  const target = configPath()
+  if (!target) return {}
+  let raw = {}
+  let rawText = ''
+  let existed = false
+  try {
+    rawText = await fsp.readFile(target, 'utf8')
+    existed = true
+    raw = JSON.parse(rawText.replace(/^\uFEFF/, ''))
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
+  } catch (error) {
+    if (existed) {
+      // Never discard an unreadable config silently. Preserve the text in the
+      // normal backup and start from defaults; the user can inspect the backup.
+      raw = {}
+    }
+  }
+
+  if (Number(raw.schemaVersion) === CONFIG_SCHEMA_VERSION && raw.pageConfigs) {
+    const before = JSON.stringify(raw.pageConfigs)
+    ensurePageConfigsInConfig(raw)
+    const renamed = renameLegacyVersionNames(raw)
+    if (renamed || JSON.stringify(raw.pageConfigs) !== before) await writeConfigFileUnlocked(raw)
+    return raw
+  }
+
+  // An existing pre-schema-2 config is a migration. A missing config is a
+  // fresh install and must not ask the user to "confirm" empty defaults.
+  const legacy = existed
+  let backupName = ''
+  if (existed) {
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    backupName = path.basename(target).replace(/\.json$/i, '') + `.v1-backup-${stamp}.json`
+    await fsp.copyFile(target, path.join(path.dirname(target), backupName))
+  }
+
+  const roots = migrationSearchRoots(raw)
+  const files = []
+  const seen = new Set()
+  for (const root of [roots.modelRoot, roots.comfyRoot].filter(Boolean)) {
+    const found = []
+    await walkSafetensors(root, found)
+    for (const file of found) {
+      const key = path.resolve(file).toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      files.push(file)
+    }
+  }
+  const byBase = new Map()
+  for (const file of files) {
+    const base = path.basename(file).toLowerCase()
+    if (!byBase.has(base)) byBase.set(base, file)
+  }
+  const resolveFile = (value) => {
+    const text = String(value || '').trim().replace(/^"(.*)"$/, '$1')
+    if (!text) return ''
+    if (path.isAbsolute(text) || /^[A-Za-z]:[\\/]/.test(text)) return text
+    const base = path.basename(text).toLowerCase()
+    if (byBase.has(base)) return byBase.get(base)
+    for (const root of [roots.modelRoot, roots.comfyRoot].filter(Boolean)) {
+      const candidate = path.join(root, text)
+      if (existsSync(candidate)) return candidate
+    }
+    return text
+  }
+  const firstMatching = (regex) => files.find((file) => regex.test(path.basename(file))) || ''
+  const sharedText = (raw.textEncoder && resolveFile(raw.textEncoder))
+    || (paths.text && existsSync(paths.text) ? paths.text : '')
+    || firstMatching(/qwen3vl.*32b|qwen3-vl.*32b/i)
+    || firstMatching(/qwen3vl|qwen3-vl/i)
+  const sharedVideoVae = firstMatching(/minimax_h3_video_vae.*int8/i)
+    || firstMatching(/minimax_h3_video_vae/i)
+  const sharedAudioVae = firstMatching(/minimax_h3_audio_vae/i)
+
+  const pages = {}
+  for (const pageId of ['fl', 'ref', 'remake', 'scene']) {
+    const presetPath = legacyPresetPath(raw, pageId)
+    let keys = {}
+    if (presetPath) {
+      try { keys = parsePresetText(await fsp.readFile(presetPath, 'utf8')) } catch { keys = {} }
+    }
+    const loras = []
+    const lora = splitLegacyLoraSpec(keys.lora, resolveFile)
+    if (lora && lora.path) loras.push(lora)
+    const params = {}
+    for (const [key, value] of Object.entries(keys)) {
+      if (key === 'checkpoint' || key === 'lora') continue
+      if (value !== undefined && value !== null && String(value).trim()) params[key] = String(value)
+    }
+    const allFiles = Object.assign(
+      {
+        checkpoint: resolveFile(keys.checkpoint),
+        textEncoder: sharedText,
+        videoVae: sharedVideoVae,
+        audioVae: sharedAudioVae,
+      },
+      pageId === 'fl' ? { dwdAdapter: '' } : {},
+    )
+    const pika = loras.some((item) => /pika/i.test(path.basename(item.path || '')))
+    let name = defaultVersionName(pageId, 'standard')
+    if ((pageId === 'fl' || pageId === 'ref') && pika) name = 'Pika H3'
+    const version = normaliseVersion(pageId, {
+      name, kind: 'standard', files: allFiles, loras, params, migrationPending: legacy,
+    })
+    pages[pageId] = { activeVersionId: version.id, versions: [version] }
+  }
+
+  const upscaler = resolveFile(raw.upscaleModel)
+    || files.find((file) => /relayvsr/i.test(path.basename(file)) && !/vae/i.test(path.basename(file)))
+    || ''
+  const relayVae = firstMatching(/relayvsr.*vae|relayvsr_flash_vae/i)
+    || firstMatching(/relayvsr_flash_vae/i)
+    || ''
+  const upscaleVersion = normaliseVersion('upscale', {
+    name: 'RelayVSR', kind: 'relayvsr',
+    files: { upscaler, upscalerVae: relayVae }, params: {}, migrationPending: legacy,
+  })
+  pages.upscale = { activeVersionId: upscaleVersion.id, versions: [upscaleVersion] }
+
+  const migrated = Object.assign({}, raw, {
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    pageConfigs: pages,
+  })
+  ensurePageConfigsInConfig(migrated)
+  if (legacy) {
+    migrated.migration = {
+      from: Number(raw.schemaVersion) || 1,
+      at: Date.now(),
+      backup: backupName || null,
+    }
+  }
+  await writeConfigFileUnlocked(migrated)
+  diag(`config migrated schema=${migrated.schemaVersion} backup=${backupName || '-'} root=${roots.modelRoot || '-'} comfy=${roots.comfyRoot || '-'}`)
+  return migrated
+}
+
+function ensureConfigMigrated() {
+  if (!configMigrationPromise) {
+    configMigrationPromise = withConfigMutationLock(() => migrateConfigOnce()).catch((error) => {
+      configMigrationPromise = null
+      throw error
+    })
+  }
+  return configMigrationPromise
+}
+
+function assertAbsoluteModelFile(file) {
+  const value = String(file || '').trim()
+  return Boolean(value && (path.isAbsolute(value) || /^[A-Za-z]:[\\/]/.test(value)))
+}
+
+async function inspectSafetensors(file) {
+  let stats
+  try {
+    stats = await fsp.stat(file)
+  } catch {
+    return { ok: false, code: 'missing', message: '文件不存在或无法访问' }
+  }
+  if (!stats.isFile()) return { ok: false, code: 'not-file', message: '路径不是文件' }
+  if (!/\.safetensors$/i.test(file)) return { ok: false, code: 'not-safetensors', message: '不是 .safetensors 文件' }
+  if (stats.size < 9) return { ok: false, code: 'empty', message: '文件为空或损坏' }
+  let handle = null
+  try {
+    handle = await fsp.open(file, 'r')
+    const sizeBytes = Buffer.alloc(8)
+    const { bytesRead } = await handle.read(sizeBytes, 0, 8, 0)
+    if (bytesRead !== 8) return { ok: false, code: 'bad-header', message: '无法读取 safetensors 文件头' }
+    const headerLength = Number(sizeBytes.readBigUInt64LE(0))
+    if (!Number.isFinite(headerLength) || headerLength < 2 || headerLength > 64 * 1024 * 1024
+      || headerLength > stats.size - 8) {
+      return { ok: false, code: 'bad-header', message: 'safetensors 文件头长度异常' }
+    }
+    const buffer = Buffer.alloc(headerLength)
+    const headerRead = await handle.read(buffer, 0, headerLength, 8)
+    if (headerRead.bytesRead !== headerLength) return { ok: false, code: 'bad-header', message: 'safetensors 文件头不完整' }
+    let header
+    try { header = JSON.parse(buffer.toString('utf8')) } catch { return { ok: false, code: 'bad-header', message: 'safetensors 文件头不是合法 JSON' } }
+    if (!header || typeof header !== 'object' || Array.isArray(header)) {
+      return { ok: false, code: 'bad-header', message: 'safetensors 文件头格式不对' }
+    }
+    const tensorCount = Object.keys(header).filter((key) => key !== '__metadata__').length
+    if (!tensorCount) return { ok: false, code: 'empty', message: 'safetensors 文件里没有张量' }
+    return {
+      ok: true, size: stats.size, mtimeMs: stats.mtimeMs, tensorCount,
+      headerKeys: Object.keys(header).slice(0, 12),
+    }
+  } catch (error) {
+    return { ok: false, code: 'unreadable', message: '读取失败：' + String((error && error.message) || error) }
+  } finally {
+    if (handle) await handle.close().catch(() => undefined)
+  }
+}
+
+function recogniseFileRole(pageId, version, role, file) {
+  const name = path.basename(file).toLowerCase()
+  const isH3Fl = /fl2va|fl_2va/.test(name)
+  const isH3Ref = /ref2va|ref_2va/.test(name)
+  if (role === 'checkpoint') {
+    if (pageId === 'fl') {
+      if (isH3Fl) return { state: 'ok' }
+      if (isH3Ref || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FL2VA 主模型（功能需要 FL2VA 系列）' }
+      return { state: 'unknown', message: '无法从文件名确认这是 FL2VA 主模型' }
+    }
+    if (pageId === 'ref') {
+      if (isH3Ref) return { state: 'ok' }
+      if (isH3Fl || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 Ref2VA 主模型（功能需要 Ref2VA 系列）' }
+      return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
+    }
+    if (pageId === 'remake') {
+      if (/viggle/.test(name) && /swap/.test(name)) return { state: 'ok' }
+      if (/viggle/.test(name) && /edit/.test(name)) return { state: 'wrong', message: '这是换场景模型，不是换人模型' }
+      if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Swap 模型' }
+      return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Swap 模型' }
+    }
+    if (pageId === 'scene') {
+      if (/viggle/.test(name) && /edit/.test(name)) return { state: 'ok' }
+      if (/viggle/.test(name) && /swap/.test(name)) return { state: 'wrong', message: '这是换人模型，不是换场景模型' }
+      if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Edit 模型' }
+      return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Edit 模型' }
+    }
+    if (pageId === 'image') {
+      if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
+        return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
+      }
+      if (/h3[_-]?image|image[_-]?h3/.test(name)) return { state: 'ok' }
+      if (isH3Fl || isH3Ref || /viggle/.test(name)) {
+        return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3-Image 主模型' }
+    }
+    if (pageId === 'repaint') {
+      if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
+        return { state: 'wrong', message: '这不是 Ref2VA 主模型（重绘需要 Ref2VA 系列）' }
+      }
+      if (isH3Ref) return { state: 'ok' }
+      if (isH3Fl || /h3[_-]?image|viggle/.test(name)) {
+        return { state: 'wrong', message: '这不是 Ref2VA 主模型（重绘需要 Ref2VA 系列）' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
+    }
+  }
+  if (role === 'textEncoder') {
+    if (/qwen3[_-]?vl/.test(name)) {
+      if (/32b/.test(name)) return { state: 'ok' }
+      if (/(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/.test(name)) {
+        return { state: 'wrong', message: '这个功能需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，插件暂未支持' }
+      }
+      return { state: 'unknown', message: '这不是常见的 Qwen3-VL 32B 文本编码器；小型编码器可能还需要 Plato Key' }
+    }
+    if (/vae|fl2va|ref2va|viggle|relayvsr|seedvr|dwd/.test(name)) {
+      return { state: 'wrong', message: '这不是 Qwen3-VL 文本编码器' }
+    }
+    return { state: 'unknown', message: '无法从文件名确认这是 Qwen3-VL 文本编码器' }
+  }
+  if (role === 'videoVae') {
+    if (/audio[_-]?vae|image[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
+      return { state: 'wrong', message: '这不是 MiniMax-H3 视频 VAE' }
+    }
+    if (/video[_-]?vae|minimax_h3_video_vae|h3_video_vae/.test(name)) return { state: 'ok' }
+    return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 视频 VAE' }
+  }
+  if (role === 'audioVae') {
+    if (/video[_-]?vae|image[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
+      return { state: 'wrong', message: '这不是 MiniMax-H3 音频 VAE' }
+    }
+    if (/audio[_-]?vae|minimax_h3_audio_vae|h3_audio_vae/.test(name)) return { state: 'ok' }
+    return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 音频 VAE' }
+  }
+  if (role === 'imageVae') {
+    if (/video[_-]?vae|audio[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
+      return { state: 'wrong', message: '这不是 MiniMax-H3 图片 VAE' }
+    }
+    if (/image[_-]?vae|h3[_-]?image[_-]?vae/.test(name)) return { state: 'ok' }
+    return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 图片 VAE' }
+  }
+  if (role === 'dwdAdapter') {
+    if (/dwd/.test(name) && /(adapter|pi[_-]?h3|dwd)/.test(name)) return { state: 'ok' }
+    if (/vae|fl2va|ref2va|pika|relayvsr|seedvr/.test(name)) {
+      return { state: 'wrong', message: '这不是 pi-H3 DWD Adapter' }
+    }
+    return { state: 'unknown', message: '无法从文件名确认这是 pi-H3 DWD Adapter' }
+  }
+  if (role === 'upscaler') {
+    if (/vae/.test(name)) return { state: 'wrong', message: '这是 VAE，不是超分模型' }
+    if (/seedvr|relayvsr|relay[_-]?vsr/.test(name)) return { state: 'ok' }
+    if (/minimax_h3|fl2va|ref2va|pika/.test(name)) return { state: 'wrong', message: '这不是可用的超分模型' }
+    return { state: 'unknown', message: '无法从文件名确认这是 RelayVSR 或 SeedVR2 超分模型' }
+  }
+  if (role === 'upscalerVae') {
+    if (/seedvr.*vae|relayvsr.*vae|relayvsr_flash_vae|flash[_-]?vae/.test(name)) return { state: 'ok' }
+    if (/minimax_h3|flux2|qwen/.test(name)) return { state: 'wrong', message: '这不是超分 VAE' }
+    if (/seedvr|relayvsr|relay[_-]?vsr/.test(name)) {
+      return { state: 'wrong', message: '这是超分模型，不是配套 VAE' }
+    }
+    return { state: 'unknown', message: '无法从文件名确认这是 RelayVSR 或 SeedVR2 的配套 VAE' }
+  }
+  if (role === 'latentUpscaler') {
+    if (/latent[_-]?upscaler/i.test(name)) return { state: 'ok' }
+    if (/vae|fl2va|ref2va|pika|relayvsr|seedvr/.test(name)) {
+      return { state: 'wrong', message: '这不是 Minimax H3 潜空间放大器模型' }
+    }
+    return { state: 'unknown', message: '无法从文件名确认这是 Minimax H3 潜空间放大器' }
+  }
+  return { state: 'unknown', message: '无法确认这个文件的角色' }
+}
+
+function confirmationMatches(version, role, file, stats) {
+  const record = version.confirmations && version.confirmations[role]
+  if (!record) return false
+  return String(record.path || '').toLowerCase() === String(file || '').toLowerCase()
+    && Number(record.size) === Number(stats.size)
+    && Number(record.mtimeMs) === Number(stats.mtimeMs)
+}
+
+function roleResultBase(role, file, required) {
+  return {
+    role,
+    path: file || '',
+    name: file ? path.basename(file) : '',
+    required: Boolean(required),
+    state: required ? 'missing' : 'empty',
+    value: '无',
+    title: file || '',
+  }
+}
+
+async function validateRole(pageId, version, role, file, required) {
+  const base = roleResultBase(role, file, required)
+  if (!file) {
+    if (required) base.message = '还没有配置这个文件'
+    return base
+  }
+  if (!assertAbsoluteModelFile(file)) {
+    return Object.assign(base, {
+      state: 'invalid',
+      value: path.basename(file) || file,
+      title: file,
+      message: '必须使用绝对路径：' + file,
+    })
+  }
+  if (role === 'latentUpscaler' && path.basename(path.dirname(file)).toLowerCase() !== LATENT_UPSCALER_FOLDER) {
+    return Object.assign(base, {
+      state: 'invalid',
+      value: path.basename(file) || file,
+      title: file,
+      message: '潜空间放大器必须放在 ' + LATENT_UPSCALER_FOLDER + ' 目录下（例如 ComfyUI/models/' + LATENT_UPSCALER_FOLDER + '）',
+    })
+  }
+  const info = await inspectSafetensors(file)
+  if (!info.ok) {
+    return Object.assign(base, {
+      state: 'invalid',
+      value: path.basename(file) || file,
+      title: file,
+      message: info.message || '文件无法读取',
+    })
+  }
+  const recognition = recogniseFileRole(pageId, version, role, file)
+  if (recognition.state === 'wrong') {
+    return Object.assign(base, {
+      state: 'invalid',
+      value: path.basename(file),
+      title: file,
+      message: recognition.message || '文件角色不匹配',
+    })
+  }
+  if (recognition.state === 'unknown') {
+    if (confirmationMatches(version, role, file, info)) {
+      return Object.assign(base, {
+        state: 'ok',
+        value: path.basename(file),
+        title: file,
+        warning: (recognition.message || '文件角色无法确认') + '（已确认使用）',
+        stats: { size: info.size, mtimeMs: info.mtimeMs },
+      })
+    }
+    return Object.assign(base, {
+      state: 'confirm',
+      value: path.basename(file),
+      title: file,
+      message: recognition.message || '无法确认文件角色，请确认是否使用此文件',
+      stats: { size: info.size, mtimeMs: info.mtimeMs },
+    })
+  }
+  return Object.assign(base, {
+    state: 'ok',
+    value: path.basename(file),
+    title: file,
+    stats: { size: info.size, mtimeMs: info.mtimeMs },
+  })
+}
+
+async function validateVersion(pageId, version) {
+  const required = new Set(requiredRolesFor(pageId, version))
+  const visible = visibleRolesFor(pageId, version)
+  const rolesToCheck = new Set([...visible, ...required])
+  if (pageId === 'fl' && version.kind === 'standard') rolesToCheck.delete('dwdAdapter')
+  const results = {}
+  const errors = []
+  const warnings = []
+  const confirmRequired = []
+  const addMessage = (target, role, message) => {
+    target.push({
+      role,
+      roleLabel: ROLE_LABELS[role] || role,
+      message: String(message || ''),
+      path: (version.files && version.files[role]) || '',
+    })
+  }
+  for (const role of rolesToCheck) {
+    if (!PAGE_DEFS[pageId].roles.includes(role)) continue
+    // A pi-H3 DWD version deliberately bypasses the video VAE. Keep showing
+    // the slot as empty rather than flagging a required file that is not used.
+    if (role === 'videoVae' && pageId === 'fl' && version.kind === 'dwd') {
+      results[role] = Object.assign(roleResultBase(role, '', false), {
+        value: '无',
+        state: 'empty',
+        message: 'pi-H3 DWD 版本不使用视频 VAE',
+      })
+      continue
+    }
+    const file = version.files ? version.files[role] : ''
+    const result = await validateRole(pageId, version, role, file, required.has(role))
+    results[role] = result
+    if (result.state === 'missing' || result.state === 'invalid') {
+      addMessage(errors, role, result.message || (result.state === 'missing' ? '未配置' : '文件无效'))
+    } else if (result.state === 'confirm') {
+      addMessage(confirmRequired, role, result.message || '需要确认文件')
+    } else if (result.state === 'ok' && result.warning) {
+      addMessage(warnings, role, result.warning)
+    }
+  }
+  if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'standard') {
+    const mode = normaliseScheduleMode(version.scheduleMode)
+    const stepsText = String(version.params && version.params.steps !== undefined
+      && version.params.steps !== null ? version.params.steps : '').trim()
+    const knotsText = String(version.params && version.params.knots !== undefined
+      && version.params.knots !== null ? version.params.knots : '').trim()
+    const stepsNumber = Number(stepsText)
+    const stepsFormatOk = !stepsText || (/^\d+$/.test(stepsText)
+      && Number.isInteger(stepsNumber) && stepsNumber > 0 && stepsNumber <= 2147483647)
+    if (!mode) {
+      errors.push({
+        role: 'scheduleMode',
+        roleLabel: '调度方案',
+        message: '请选择调度方案：按步数或手动 Sigma',
+        path: '',
+      })
+    } else if (mode === 'steps') {
+      if (!stepsText) {
+        errors.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: '按步数调度需要填写步数',
+          path: '',
+        })
+      } else if (!stepsFormatOk) {
+        errors.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: '步数必须是 1 到 2147483647 的整数',
+          path: '',
+        })
+      }
+      if (knotsText) {
+        warnings.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: '当前调度方案按步数运行，已填写的 Sigma 值会被忽略',
+          path: '',
+        })
+      }
+    } else if (mode === 'sigma') {
+      if (!knotsText) {
+        errors.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: '手动 Sigma 需要填写 Sigma 值列表',
+          path: '',
+        })
+      } else if (!knotsValid(knotsText)) {
+        errors.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）',
+          path: '',
+        })
+      }
+      if (stepsText) {
+        warnings.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: '当前调度方案使用手动 Sigma，步数会被忽略',
+          path: '',
+        })
+      }
+    }
+  }
+  if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+    const recipe = normaliseLatentRecipe(version.latentRecipe)
+    const plan = normaliseLatentPlan(version.latentPlan)
+    const planCustomText = String(version.latentCustomSteps === undefined
+      || version.latentCustomSteps === null ? '' : version.latentCustomSteps).trim()
+    const planSteps = latentPlanTotal(version)
+    const knotsText = latentKnotsText(version)
+    const knotsOk = !knotsText || knotsValid(knotsText)
+    if (!recipe) {
+      errors.push({
+        role: 'latentRecipe',
+        roleLabel: '二采配方',
+        message: '请选择二采配方：Pika 二采或 其他 H3 二采',
+        path: '',
+      })
+    }
+    if (recipe === 'pika' && plan !== '6') {
+      errors.push({
+        role: 'latentRecipe',
+        roleLabel: '二采配方',
+        message: 'Pika 二采固定为 6 步，不能改成其他总步数',
+        path: '',
+      })
+    }
+    if (!plan) {
+      errors.push({
+        role: 'latentSteps',
+        roleLabel: '二采步数方案',
+        message: '请选择二采总步数方案：6步二采、8步二采，或自定义步数',
+        path: '',
+      })
+    }
+    if (plan === 'custom') {
+      const customNumber = Number(planCustomText)
+      if (!/^\d+$/.test(planCustomText) || !Number.isInteger(customNumber)
+        || customNumber < 2 || customNumber > 2147483647) {
+        errors.push({
+          role: 'latentSteps',
+          roleLabel: '二采步数方案',
+          message: '自定义二采总步数必须是 2 到 2147483647 的整数',
+          path: '',
+        })
+      }
+    }
+    if (!knotsOk) {
+      errors.push({
+        role: 'latentSteps',
+        roleLabel: '二采步数方案',
+        message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）',
+        path: '',
+      })
+    }
+    if (knotsOk && knotsText && planSteps >= 2) {
+      const normalized = normalizeKnotText(knotsText)
+      const sigmaSteps = normalized ? normalized.split(',').length - 1 : 0
+      if (sigmaSteps !== planSteps) {
+        errors.push({
+          role: 'latentSteps',
+          roleLabel: '二采步数方案',
+          message: 'Sigma 值列表对应 ' + sigmaSteps + ' 步，与总步数方案 ' + planSteps
+            + ' 步不一致；请清空 Sigma 值让 Tela 自动生成，或改成对应步数的列表',
+          path: '',
+        })
+      }
+    }
+    if (recipe !== 'pika' && plan === '8') {
+      warnings.push({
+        role: 'latentSteps',
+        roleLabel: '二采步数方案',
+        message: '8步二采只把总步数设为 8；Tela 不会自动识别 8步 LoRA 的采样器和 Sigma 值。'
+          + '如有专用采样方案，请在下方「Sigma 值」按该 LoRA 的说明填写（8步对应 9 个值）。',
+        path: '',
+      })
+    }
+  }
+  if (pageId === 'fl' && version.kind === 'dwd') {
+    const dwdSteps = dwdAdapterStepCount(version)
+    if (!dwdSteps) {
+      warnings.push({
+        role: 'steps',
+        roleLabel: 'DWD 步数',
+        message: '无法从 DWD 适配器文件名识别步数；Pi-H3 1.5 请选择文件名包含 2step 或 4step 的适配器。',
+        path: '',
+      })
+    }
+  }
+  // Upscaler and its VAE are a pair; a mismatch would only fail after model
+  // loading, so catch it before the engine is allowed to start.
+  if (pageId === 'upscale') {
+    const up = results.upscaler && results.upscaler.path ? path.basename(results.upscaler.path).toLowerCase() : ''
+    const vae = results.upscalerVae && results.upscalerVae.path ? path.basename(results.upscalerVae.path).toLowerCase() : ''
+    if (up && vae) {
+      const upScale = upscaleScaleDetected(up)
+      const vaeScale = upscaleScaleDetected(vae)
+      // SeedVR2 filenames often do not carry an x2 marker.  Only reject a
+      // mismatch when both files explicitly advertise a different factor.
+      if (upScale && vaeScale && upScale !== vaeScale) {
+        const message = '超分模型和超分 VAE 的倍率不一致（例如 x2 配 x4）'
+        results.upscaler.state = 'invalid'
+        results.upscaler.message = message
+        addMessage(errors, 'upscaler', message)
+      }
+    }
+  }
+  const loras = []
+  if (pageUsesLoras(pageId)) {
+    const prequantized = prequantizedCheckpointLabel(version.files && version.files.checkpoint)
+    for (const item of version.loras || []) {
+      if (!item || !item.path) continue
+      const file = item.path
+      const result = {
+        role: 'lora', path: file, name: path.basename(file),
+        strength: item.strength, apply: item.apply,
+      }
+      if (!assertAbsoluteModelFile(file)) {
+        result.state = 'invalid'; result.message = 'LoRA 必须使用绝对路径：' + file
+      } else {
+        const info = await inspectSafetensors(file)
+        if (!info.ok) {
+          result.state = 'invalid'; result.message = info.message || 'LoRA 文件无法读取'
+        } else {
+          result.state = 'ok'
+          if (/dwd/i.test(path.basename(file))) {
+            result.warning = '这个文件看起来像 DWD Adapter，不要把它当普通 LoRA 使用'
+            addMessage(warnings, 'lora', result.warning + '：' + path.basename(file))
+          }
+        }
+      }
+      if (result.state === 'ok' && prequantized
+        && String(result.apply || 'fold').toLowerCase() === 'fold') {
+        result.state = 'invalid'
+        result.message = '主模型是 ' + prequantized
+          + ' 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch'
+      }
+      loras.push(result)
+      if (result.state !== 'ok') addMessage(errors, 'lora', (result.message || 'LoRA 无效') + '：' + path.basename(file))
+    }
+  }
+  let loraOk = loras.every((item) => item.state === 'ok')
+  const needsPikaLora = version.kind === 'pika'
+    || (version.kind === 'latent' && normaliseLatentRecipe(version.latentRecipe) === 'pika')
+  if ((pageId === 'fl' || pageId === 'ref') && needsPikaLora
+    && !versionHasPikaLora(version)) {
+    loraOk = false
+    errors.push({
+      role: 'pikaLora',
+      roleLabel: 'Pika LoRA',
+      message: (version.kind === 'pika' ? 'Pika H3' : 'Pika 二采')
+        + ' 需要至少一个 Pika LoRA（文件名需要包含 Pika）',
+      path: '',
+    })
+  }
+  const visibleRoleResults = visible.map((role) => results[role] || roleResultBase(role, '', required.has(role)))
+  const visibleOk = visibleRoleResults.every((item) => item.state === 'ok' || item.state === 'empty') && loraOk
+  const migrationPending = Boolean(version.migrationPending)
+  const ok = errors.length === 0 && confirmRequired.length === 0 && !migrationPending
+  return {
+    pageId,
+    versionId: version.id,
+    kind: version.kind,
+    requiredRoles: [...required],
+    visibleRoles: visible,
+    results,
+    loras,
+    loraOk,
+    errors,
+    warnings,
+    confirmRequired,
+    migrationPending,
+    visibleOk,
+    ok,
+  }
+}
+
+function loraSummary(version) {
+  const rows = (version.loras || []).filter((item) => item && item.path)
+  if (!rows.length) return { value: '无', state: 'empty', title: '' }
+  const first = path.basename(rows[0].path)
+  if (rows.length === 1) {
+    return {
+      value: first,
+      state: 'ok',
+      title: rows[0].path,
+    }
+  }
+  return {
+    value: first + ' +' + (rows.length - 1),
+    state: 'ok',
+    title: rows.map((item) => item.path + ' · ' + item.strength + ' · ' + item.apply).join('\n'),
+  }
+}
+
+function summaryFieldsFor(pageId, version, validation) {
+  const fields = []
+  fields.push({
+    label: '模型版本',
+    value: version.name,
+    title: PAGE_DEFS[pageId].label + ' · ' + (PAGE_DEFS[pageId].kinds.find((item) => item.id === version.kind) || {}).label,
+    state: version.migrationPending ? 'warning' : 'ok',
+    role: '__version',
+  })
+  if (pageId === 'upscale') {
+    fields.push({ label: ROLE_LABELS.upscaler, value: validation.results.upscaler?.value || '无', title: validation.results.upscaler?.title || '', state: validation.results.upscaler?.state || 'empty', role: 'upscaler' })
+    fields.push({ label: ROLE_LABELS.upscalerVae, value: validation.results.upscalerVae?.value || '无', title: validation.results.upscalerVae?.title || '', state: validation.results.upscalerVae?.state || 'empty', role: 'upscalerVae' })
+    while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
+    return fields
+  }
+  if (pageId === 'image' || pageId === 'repaint') {
+    for (const role of ['checkpoint', 'textEncoder', 'imageVae']) {
+      const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
+      fields.push({
+        label: ROLE_LABELS[role],
+        value: result.value || '无',
+        title: result.title || '',
+        state: result.state,
+        role,
+      })
+    }
+    const lora = loraSummary(version)
+    let loraState = lora.state
+    if (lora.state !== 'empty' && !validation.loraOk) loraState = 'invalid'
+    fields.push({ label: 'LoRA', value: lora.value, title: lora.title, state: loraState, role: 'lora' })
+    while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
+    return fields
+  }
+  const videoRoles = version.kind === 'latent'
+    ? ['checkpoint', 'textEncoder', 'videoVae', 'latentUpscaler']
+    : ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+  for (const role of videoRoles) {
+    const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
+    const fieldState = role === 'videoVae' && version.kind === 'dwd' ? 'empty' : result.state
+    fields.push({
+      label: ROLE_LABELS[role],
+      value: result.value || '无',
+      title: result.title || '',
+      state: fieldState,
+      role,
+    })
+  }
+  const lora = loraSummary(version)
+  let loraState = lora.state
+  if (lora.state !== 'empty' && !validation.loraOk) loraState = 'invalid'
+  fields.push({ label: 'LoRA', value: lora.value, title: lora.title, state: loraState, role: 'lora' })
+  while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
+  return fields.slice(0, 6)
+}
+
+function publicVersion(version) {
+  const copy = JSON.parse(JSON.stringify(version))
+  return copy
+}
+
+async function modelPageSnapshot(config, pageId) {
+  const page = pageConfigFor(config, pageId)
+  const version = pageVersionFor(config, pageId, page && page.activeVersionId)
+  if (!page || !version) return null
+  const validation = await validateVersion(pageId, version)
+  return {
+    pageId,
+    label: PAGE_DEFS[pageId].label,
+    activeVersionId: version.id,
+    versions: page.versions.map((item) => ({
+      id: item.id, name: item.name, kind: item.kind,
+      migrationPending: Boolean(item.migrationPending),
+    })),
+    summary: {
+      versionId: version.id,
+        versionName: version.name,
+        kind: version.kind,
+        latentSteps: version.kind === 'latent' ? latentStepCount(version) : null,
+        fingerprint: versionFingerprint(pageId, version),
+      migrationPending: validation.migrationPending,
+      visibleOk: validation.visibleOk,
+      ok: validation.ok,
+      fields: summaryFieldsFor(pageId, version, validation),
+    },
+  }
+}
+
+async function modelPagesSnapshot() {
+  const config = await readConfig()
+  const pages = {}
+  for (const pageId of PAGE_IDS) pages[pageId] = await modelPageSnapshot(config, pageId)
+  return pages
+}
+
+function classifyCandidate(role, file) {
+  const name = path.basename(file).toLowerCase()
+  if (role === 'checkpoint') {
+    if (/vae|qwen3|text.encoder|dwd|relayvsr|seedvr|upscaler/i.test(name)) return false
+    if (/seedvr|esrgan/i.test(name)) return false
+    return /fl2va|ref2va|viggle|h3[_-]?image|fasth3|anyflow|minimax|turbo|singularity|pruned|int4|nvfp4|int8|bf16/i.test(name)
+  }
+  if (role === 'textEncoder') return /qwen3[_-]?vl|qwen3vl|text[_-]?encoder/i.test(name)
+      if (role === 'videoVae') return /video[_-]?vae|minimax_h3_video_vae|h3_video_vae/i.test(name)
+      if (role === 'audioVae') return /audio[_-]?vae|minimax_h3_audio_vae|h3_audio_vae/i.test(name)
+  if (role === 'imageVae') return /image[_-]?vae|h3[_-]?image[_-]?vae/i.test(name) && !/video[_-]?vae|audio[_-]?vae/i.test(name)
+  if (role === 'dwdAdapter') return /dwd/i.test(name) && /adapter|pi[_-]?h3/i.test(name)
+  if (role === 'latentUpscaler') return /latent[_-]?upscaler/i.test(name) && /\.safetensors$/i.test(name)
+  if (role === 'upscalerVae') return /(relayvsr|seedvr2).*vae|flash_vae/i.test(name)
+  if (role === 'upscaler') return /relayvsr|relay[_-]?vsr|seedvr|upscal|esrgan/i.test(name) && !/vae/i.test(name)
+  if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name)
+  return false
+}
+
+async function scanModelCandidates() {
+  const config = await readConfig()
+  const roots = [...new Set([paths.models, paths.comfy, config.modelsDir, config.comfyDir].filter(Boolean))]
+  const cacheKey = roots.join('|').toLowerCase()
+  if (modelCandidateCache.value && modelCandidateCache.key === cacheKey && Date.now() - modelCandidateCache.at < 30000) {
+    return modelCandidateCache.value
+  }
+  if (modelCandidatePromise) return modelCandidatePromise
+  modelCandidatePromise = (async () => {
+    const out = {}
+    for (const role of CANDIDATE_ROLES) out[role] = []
+    const seenByRole = new Map()
+    const add = (role, file) => {
+      if (!classifyCandidate(role, file)) return
+      const key = path.resolve(file).toLowerCase()
+      if (!seenByRole.has(role)) seenByRole.set(role, new Set())
+      if (seenByRole.get(role).has(key)) return
+      seenByRole.get(role).add(key)
+      out[role].push({
+        name: path.basename(file),
+        path: file,
+        bytes: 0,
+      })
+    }
+        const subdirs = {
+          checkpoint: ['diffusion_models'],
+          textEncoder: ['text_encoders'],
+          videoVae: ['vae'],
+          audioVae: ['vae'],
+          imageVae: ['vae'],
+      dwdAdapter: ['loras', 'model_patches'],
+      latentUpscaler: ['latent_upscale_models'],
+      upscalerVae: ['vae'],
+      upscaler: ['upscale_models', 'diffusion_models/seedvr2', 'diffusion_models/upscale_models'],
+      lora: ['loras'],
+    }
+    for (const root of roots) {
+      for (const role of CANDIDATE_ROLES) {
+        for (const sub of subdirs[role]) {
+          const files = []
+          await walkSafetensors(path.join(root, sub), files)
+          for (const file of files) add(role, file)
+        }
+      }
+    }
+    for (const role of CANDIDATE_ROLES) {
+      for (const row of out[role]) {
+        try { row.bytes = (await fsp.stat(row.path)).size } catch { /* keep 0 */ }
+      }
+      out[role].sort((a, b) => a.name.localeCompare(b.name))
+    }
+    modelCandidateCache = { at: Date.now(), key: cacheKey, value: out }
+    return out
+  })().finally(() => { modelCandidatePromise = null })
+  return modelCandidatePromise
+}
+
+function modelConfigDefaults() {
+  const defaults = {}
+  for (const pageId of PAGE_IDS) {
+    defaults[pageId] = {}
+    for (const kind of PAGE_DEFS[pageId].kinds) {
+      defaults[pageId][kind.id] = {
+        name: defaultVersionName(pageId, kind.id),
+        params: defaultParamsFor(pageId, kind.id),
+      }
+    }
+  }
+  return defaults
+}
+
+async function modelConfigPayload(pageId) {
+  const config = await readConfig()
+  const page = pageConfigFor(config, pageId)
+  if (!page) return null
+  const versions = []
+  for (const version of page.versions) {
+    const validation = await validateVersion(pageId, version)
+    versions.push(Object.assign(publicVersion(version), { validation }))
+  }
+  return {
+    pageId,
+    label: PAGE_DEFS[pageId].label,
+    pipeline: PAGE_DEFS[pageId].pipeline,
+    kinds: PAGE_DEFS[pageId].kinds,
+    activeVersionId: page.activeVersionId,
+    versions,
+    defaults: modelConfigDefaults()[pageId],
+  }
+}
+
+function confirmationForRole(roleResult, file, info) {
+  return {
+    path: file,
+    size: info.size,
+    mtimeMs: info.mtimeMs,
+    at: Date.now(),
+    role,
+  }
+}
+
+async function saveModelVersionUnlocked(pageId, body, options = {}) {
+  const config = await readConfigForWrite()
+  const page = pageConfigFor(config, pageId)
+  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  const raw = body && body.version && typeof body.version === 'object' ? body.version : {}
+  const previousId = String(raw.id || '').trim()
+  const previous = previousId ? page.versions.find((item) => item.id === previousId) || null : null
+  const wantedName = String(raw.name || '').trim()
+  if (!wantedName) {
+    throw Object.assign(new Error('请填写模型版本名称'), { status: 400 })
+  }
+  if (page.versions.some((item) => item.id !== previousId
+    && String(item.name || '').trim().toLowerCase() === wantedName.toLowerCase())) {
+    throw Object.assign(new Error('同一功能下的模型版本名称不能重复：' + wantedName), { status: 400 })
+  }
+  if (hasActiveWork()) {
+    if (body && body.activate) {
+      throw Object.assign(new Error('当前有任务正在运行，完成后再切换模型版本'), { status: 409 })
+    }
+    if (previous && page.activeVersionId === previous.id) {
+      throw Object.assign(new Error('当前有任务正在运行，完成后再修改当前使用的模型版本'), { status: 409 })
+    }
+  }
+  const next = normaliseVersion(pageId, raw)
+  if ((pageId === 'fl' || pageId === 'ref') && next.kind === 'standard'
+    && !Object.prototype.hasOwnProperty.call(raw, 'scheduleMode')) {
+    throw Object.assign(new Error('请选择调度方案：按步数或手动 Sigma'), { status: 400 })
+  }
+  if (next.kind === 'latent' && !Object.prototype.hasOwnProperty.call(raw, 'latentRecipe')) {
+    throw Object.assign(new Error('请选择二采配方：Pika 二采 或 其他 H3 二采'), { status: 400 })
+  }
+  if (next.kind === 'latent' && normaliseLatentRecipe(next.latentRecipe) !== 'pika'
+    && !Object.prototype.hasOwnProperty.call(raw, 'latentPlan')) {
+    // Existing legacy configs are converted once on startup by normaliseVersion.
+    // A save request, however, must explicitly choose the new step plan.
+    throw Object.assign(new Error('请选择二采总步数方案：6步二采、8步二采，或自定义步数'), { status: 400 })
+  }
+  if (previous) next.id = previous.id
+  if (!previous && raw.id) next.id = raw.id
+  // Keep a prior unknown-file confirmation only when the same path is still in
+  // the same slot. Any path change removes the old acknowledgement.
+  if (previous && previous.confirmations) {
+    for (const [role, record] of Object.entries(previous.confirmations)) {
+      if (!record || !record.path) continue
+      const now = next.files[role]
+      if (now && String(now).toLowerCase() === String(record.path).toLowerCase()) {
+        next.confirmations[role] = Object.assign({}, record)
+      }
+    }
+  }
+  if (previous) {
+    next.migrationPending = body && body.confirmMigration ? false : Boolean(previous.migrationPending)
+  } else {
+    next.migrationPending = false
+  }
+  let validation = await validateVersion(pageId, next)
+  const confirmRoles = Array.isArray(body && body.confirmRoles) ? body.confirmRoles.map(String) : []
+  if (confirmRoles.length) {
+    // Acceptance is only allowed for files whose role was not identified. A
+    // clearly wrong role (e.g. a SeedVR2 VAE in the video VAE slot) can never be
+    // acknowledged into validity.
+    const withoutConfirmations = normaliseVersion(pageId, Object.assign({}, next, { confirmations: {} }))
+    const base = await validateVersion(pageId, withoutConfirmations)
+    for (const role of confirmRoles) {
+      const result = base.results[role]
+      if (!result || result.state !== 'confirm' || !result.path) continue
+      const info = await inspectSafetensors(result.path)
+      if (!info.ok) continue
+      next.confirmations[role] = confirmationForRole(role, result.path, info)
+    }
+    validation = await validateVersion(pageId, next)
+  }
+  if (options.dryRun) {
+    return {
+      ok: true,
+      saved: false,
+      version: Object.assign(publicVersion(next), { validation }),
+      activeVersionId: page.activeVersionId,
+      versions: page.versions.map((item) => ({ id: item.id, name: item.name, kind: item.kind })),
+    }
+  }
+  if (!validation.ok) {
+    const parts = []
+    for (const error of validation.errors || []) {
+      parts.push((error.roleLabel || error.role) + '：' + error.message)
+    }
+    for (const item of validation.confirmRequired || []) {
+      parts.push((item.roleLabel || item.role) + '：需要确认使用的文件')
+    }
+    if (validation.migrationPending) parts.push('旧版本迁移的配置尚未确认')
+    throw Object.assign(
+      new Error('模型配置未通过检查，不能保存' + (parts.length ? '：' + parts.join('；') : '')),
+      { status: 400, code: 'MODEL_CONFIG_INVALID', pageId, versionId: next.id, details: validation },
+    )
+  }
+  const versions = page.versions.slice()
+  const at = versions.findIndex((item) => item.id === next.id)
+  if (at >= 0) versions[at] = next
+  else versions.push(next)
+  let activeVersionId = page.activeVersionId
+  if (!versions.some((item) => item.id === activeVersionId)) activeVersionId = next.id
+  if (body && body.activate) activeVersionId = next.id
+  config.pageConfigs[pageId] = { activeVersionId, versions }
+  await writeConfigFileUnlocked(config)
+  const saved = await modelConfigPayload(pageId)
+  return {
+    ok: true,
+    saved: true,
+    version: Object.assign(publicVersion(next), { validation }),
+    activeVersionId,
+    versions: saved ? saved.versions.map((item) => ({ id: item.id, name: item.name, kind: item.kind })) : [],
+  }
+}
+
+async function setActiveModelVersionUnlocked(pageId, versionId) {
+  const config = await readConfigForWrite()
+  const page = pageConfigFor(config, pageId)
+  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  if (!page.versions.some((item) => item.id === versionId)) {
+    throw Object.assign(new Error('版本不存在'), { status: 404 })
+  }
+  config.pageConfigs[pageId].activeVersionId = versionId
+  await writeConfigFileUnlocked(config)
+  return { ok: true, pageId, activeVersionId: versionId }
+}
+
+async function deleteModelVersionUnlocked(pageId, versionId) {
+  const config = await readConfigForWrite()
+  const page = pageConfigFor(config, pageId)
+  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  if (page.versions.length <= 1) {
+    throw Object.assign(new Error('至少要保留一个模型版本'), { status: 400 })
+  }
+  const target = page.versions.find((item) => item.id === versionId)
+  if (!target) throw Object.assign(new Error('版本不存在'), { status: 404 })
+  const versions = page.versions.filter((item) => item.id !== versionId)
+  if (versions.length === page.versions.length) {
+    throw Object.assign(new Error('版本不存在'), { status: 404 })
+  }
+  const activeVersionId = versions.some((item) => item.id === page.activeVersionId)
+    ? page.activeVersionId
+    : versions[0].id
+  config.pageConfigs[pageId] = { activeVersionId, versions }
+  await writeConfigFileUnlocked(config)
+  return { ok: true, pageId, activeVersionId, versions: versions.map((item) => ({ id: item.id, name: item.name, kind: item.kind })) }
+}
+
+async function duplicateModelVersionUnlocked(pageId, versionId) {
+  const config = await readConfigForWrite()
+  const page = pageConfigFor(config, pageId)
+  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  const source = page.versions.find((item) => item.id === versionId)
+  if (!source) throw Object.assign(new Error('版本不存在'), { status: 404 })
+  const copy = normaliseVersion(pageId, Object.assign({}, source, {
+    id: '', name: source.name + ' 副本', migrationPending: source.migrationPending,
+  }))
+  page.versions.push(copy)
+  await writeConfigFileUnlocked(config)
+  return { ok: true, pageId, versionId: copy.id, version: publicVersion(copy) }
+}
+
+// Model edits read, validate, and rewrite the whole config. Hold the config
+// mutation lock across that sequence, then re-run image-tool checks after the
+// write (which itself needs the config lock). This avoids both lost updates and
+// a lock cycle with imageToolsLock.
+async function saveModelVersion(pageId, body, options = {}) {
+  const result = await withConfigMutationLock(() => saveModelVersionUnlocked(pageId, body, options))
+  if (!options.dryRun) await recheckImageToolsForPage(pageId)
+  return result
+}
+
+async function setActiveModelVersion(pageId, versionId) {
+  const result = await withConfigMutationLock(() => setActiveModelVersionUnlocked(pageId, versionId))
+  await recheckImageToolsForPage(pageId)
+  return result
+}
+
+async function deleteModelVersion(pageId, versionId) {
+  const result = await withConfigMutationLock(() => deleteModelVersionUnlocked(pageId, versionId))
+  await recheckImageToolsForPage(pageId)
+  return result
+}
+
+async function duplicateModelVersion(pageId, versionId) {
+  const result = await withConfigMutationLock(() => duplicateModelVersionUnlocked(pageId, versionId))
+  await recheckImageToolsForPage(pageId)
+  return result
+}
+
+function hasActiveWork() {
+  const jobRunning = [...jobs.values()].some((job) => {
+    const state = job.snapshot && job.snapshot.status
+    return state !== 'completed' && state !== 'failed'
+  })
+  const upscaleRunning = upscaleQueue.length > 0
+    || [...upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')
+  return jobRunning || longFilm.running || upscaleRunning
+    || upscaleLaunchPending > 0 || imageWork > 0
+}
+
+function makeConfigPreflightError(pageId, version, validation) {
+  const messageParts = []
+  if (validation.migrationPending) messageParts.push('旧版本迁移的配置尚未确认')
+  for (const error of validation.errors) messageParts.push((error.roleLabel || error.role) + '：' + error.message)
+  for (const item of validation.confirmRequired) messageParts.push((item.roleLabel || item.role) + '：需要确认使用的文件')
+  const error = new Error('当前功能的模型配置未通过检查：' + (messageParts.join('；') || '请打开配置检查'))
+  error.status = 400
+  error.code = 'MODEL_CONFIG_INVALID'
+  error.pageId = pageId
+  error.versionId = version.id
+  error.details = {
+    pageId,
+    versionId: version.id,
+    versionName: version.name,
+    migrationPending: validation.migrationPending,
+    errors: validation.errors,
+    warnings: validation.warnings,
+    confirmRequired: validation.confirmRequired,
+  }
+  return error
+}
+
+// ---------------------------------------------------------------------------
+// End of page-scoped model helpers
+// ---------------------------------------------------------------------------
+
 
 // ---------------------------------------------------------------------------
 // One-click tela install (Windows)
@@ -2273,6 +5575,39 @@ async function pickFolder() {
     return ''
   }
 }
+
+const LAST_PICK_DIR_FILE = 'tela-last-pick-dir.txt'
+
+function lastPickDirPath() {
+  const dir = profileDir()
+  return dir ? path.join(dir, LAST_PICK_DIR_FILE) : ''
+}
+
+async function readLastPickDir() {
+  const target = lastPickDirPath()
+  if (!target) return ''
+  try {
+    const value = String(await fsp.readFile(target, 'utf8')).trim().split(/\r?\n/).filter(Boolean).pop() || ''
+    if (!value) return ''
+    const stats = await fsp.stat(value)
+    return stats.isDirectory() ? value : ''
+  } catch {
+    return ''
+  }
+}
+
+async function rememberLastPickDir(value) {
+  const target = lastPickDirPath()
+  const dir = String(value || '').trim()
+  if (!target || !dir) return
+  try {
+    await fsp.mkdir(path.dirname(target), { recursive: true })
+    await fsp.writeFile(target, dir, 'utf8')
+  } catch {
+    // The dialog must still work if remembering the folder fails.
+  }
+}
+
 async function findFileInTree(dir, fileName, depth = 0) {
   if (depth > 5) return ''
   let entries = []
@@ -2652,6 +5987,7 @@ async function handle(req, res, host) {
   // that needs them runs.
   await ensureProfileDir().catch(() => '')
   await refreshPaths().catch(() => undefined)
+  await ensureConfigMigrated()
 
   // One long-lived connection replaces polling: the Host pushes engine status and
   // job progress as they change, and sends a comment every 20 s to keep it open.
@@ -2728,9 +6064,9 @@ async function handle(req, res, host) {
         port: PORT,
       readyAt: engine.readyAt,
       startedAt: engine.startedAt,
-      error: engine.error,
-      health: snapshot,
-      session: engine.session,
+        error: engine.error,
+        health: snapshot,
+        session: engine.session,
         preset: await resolvePreset(),
         resources: await resolveResources(),
         presets: await listPresets(),
@@ -2751,6 +6087,8 @@ async function handle(req, res, host) {
           finishedAt: ffmpegInstall.finishedAt,
         },
       },
+      modelPages: await modelPagesSnapshot(),
+      promptProfiles: await listPromptProfiles(),
       jobs: [...jobs.values()].map((job) => ({
         id: job.id,
         source: job.source,
@@ -2774,6 +6112,10 @@ async function handle(req, res, host) {
       })),
       outputs: await listOutputsWithProbe(),
       outputDir: OUTPUT_DIR,
+      videoDir: videoOutputDir(),
+      imageDir: imageOutputDir(),
+      imageBusy: imageWork > 0,
+      imageTools: imageToolsSnapshot(),
       autoSave: autoSaveEnabled,
       upscales: upscaleSnapshot(),
       longFilm: longFilmSnapshot(),
@@ -2782,18 +6124,137 @@ async function handle(req, res, host) {
     })
   }
 
-  if (sub === '/engine/start' && method === 'POST') {
+  if ((sub === '/engine/start' || sub === '/engine/ensure') && method === 'POST') {
     try {
-      const result = await startEngine()
-      return sendJson(res, 200, result)
+      const body = await readJsonBody(req).catch(() => ({}))
+      const pageId = String(body.page || body.pageId || 'fl')
+      const versionId = String(body.versionId || '')
+      const result = await startEngine(pageId, versionId)
+      return sendJson(res, 200, Object.assign({ ok: true, pageId, versionId }, result))
     } catch (error) {
-      return sendJson(res, error.status || 500, { error: String((error && error.message) || error) })
+      return sendJson(res, error.status || 500, {
+        error: String((error && error.message) || error),
+        code: error.code || null,
+        pageId: error.pageId || null,
+        versionId: error.versionId || null,
+        details: error.details || null,
+      })
     }
   }
 
   if (sub === '/engine/stop' && method === 'POST') {
     const result = await stopEngine()
     return sendJson(res, 200, result)
+  }
+
+  // Global permission for the two chat image tools. Turning it on only
+  // validates the image page configuration; it neither starts nor stops Tela.
+  if (sub === '/image-tools' && method === 'GET') {
+    return sendJson(res, 200, { imageTools: imageToolsSnapshot() })
+  }
+
+  if (sub === '/image-tools' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req)
+      if (!body || typeof body.enabled !== 'boolean') {
+        return sendJson(res, 400, { error: 'enabled 必须是 true 或 false', imageTools: imageToolsSnapshot() })
+      }
+      await ensureConfigMigrated().catch(() => undefined)
+      const snapshot = await setImageToolsEnabled(body.enabled)
+      return sendJson(res, 200, { ok: true, imageTools: snapshot })
+    } catch (error) {
+      return sendJson(res, error.status || 500, {
+        error: String((error && error.message) || error),
+        code: error.code || null,
+        pageId: error.pageId || null,
+        versionId: error.versionId || null,
+        details: error.details || null,
+        imageTools: imageToolsSnapshot(),
+      })
+    }
+  }
+
+  if (sub === '/model-config' && method === 'GET') {
+    const pageId = String(url.searchParams.get('page') || 'fl')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    const payload = await modelConfigPayload(pageId)
+    return sendJson(res, 200, payload)
+  }
+
+  if (sub === '/model-config/save' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const pageId = String(body.page || '')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    try {
+      const result = await saveModelVersion(pageId, body)
+      return sendJson(res, 200, result)
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+    }
+  }
+
+  if (sub === '/model-config/check' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const pageId = String(body.page || '')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    try {
+      const result = await saveModelVersion(pageId, body, { dryRun: true })
+      return sendJson(res, 200, result)
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+    }
+  }
+
+  if (sub === '/prompt-profiles' && method === 'GET') {
+    return sendJson(res, 200, { promptProfiles: await listPromptProfiles() })
+  }
+
+  if (sub === '/prompt-profiles/save' && method === 'POST') {
+    const body = await readJsonBody(req)
+    try {
+      const promptProfiles = await savePromptProfiles(body && body.profiles)
+      return sendJson(res, 200, { ok: true, promptProfiles })
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+    }
+  }
+
+  if (sub === '/model-config/active' && method === 'POST') {
+    if (hasActiveWork()) return sendJson(res, 409, { error: '当前有任务正在运行，完成后再切换模型版本' })
+    const body = await readJsonBody(req)
+    const pageId = String(body.page || '')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    try {
+      const result = await setActiveModelVersion(pageId, String(body.versionId || ''))
+      return sendJson(res, 200, result)
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+    }
+  }
+
+  if (sub === '/model-config/delete' && method === 'POST') {
+    if (hasActiveWork()) return sendJson(res, 409, { error: '当前有任务正在运行，完成后再删除模型版本' })
+    const body = await readJsonBody(req)
+    const pageId = String(body.page || '')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    try {
+      const result = await deleteModelVersion(pageId, String(body.versionId || ''))
+      return sendJson(res, 200, result)
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+    }
+  }
+
+  if (sub === '/model-config/duplicate' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const pageId = String(body.page || '')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    try {
+      const result = await duplicateModelVersion(pageId, String(body.versionId || ''))
+      return sendJson(res, 200, result)
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+    }
   }
 
   if (sub === '/jobs' && method === 'POST') {
@@ -2803,18 +6264,38 @@ async function handle(req, res, host) {
     if (!snapshot || !snapshot.ready) {
       diag(`jobs rejected child=${Boolean(engine.child)} adopted=${Boolean(engine.adopted)} health=${Boolean(snapshot)}`)
       return sendJson(res, 409, {
-        error: live ? '引擎还在加载权重，稍等它就绪' : '引擎没有在运行，先点「启动引擎」',
+        error: live ? '引擎还在加载权重，稍等它就绪' : '引擎没有在运行，先点「启动当前功能引擎」',
       })
     }
     const body = await readJsonBody(req)
     diag(`jobs submit first=${body.first || '-'} last=${body.last || '-'} size=${body.size} frames=${body.frames} prompt=${String(body.prompt || '').length}ch`)
+  try {
+    const record = await submitJob(body)
+    diag(`jobs accepted id=${record.id}`)
+    return sendJson(res, 200, record)
+  } catch (error) {
+    diag(`jobs failed: ${String(error && error.message || error)}`)
+    if (error && error.statusCode === 400) {
+      return sendJson(res, 400, { error: String(error.message || error) })
+    }
+    throw error
+  }
+  }
+
+  // Synchronous image work. Unlike a video job there is no queue id to poll:
+  // the engine returns the finished bytes in this request. The three routes
+  // share one lock because only one request may use the engine at a time.
+  const imageRoute = sub === '/image/generate'
+    ? 'text'
+    : (sub === '/image/edit' ? 'edit' : (sub === '/image/redraw' ? 'redraw' : ''))
+  if (imageRoute && method === 'POST') {
     try {
-      const record = await submitJob(body)
-      diag(`jobs accepted id=${record.id}`)
-      return sendJson(res, 200, record)
+      const body = await readJsonBody(req).catch(() => ({}))
+      const result = await executeImageWork(imageRoute, body)
+      return sendJson(res, 200, result)
     } catch (error) {
-      diag(`jobs failed: ${String(error && error.message || error)}`)
-      throw error
+      diag(`image generation failed: ${String(error && error.message || error)}`)
+      return sendJson(res, error.status || 400, { error: String(error && error.message || error) })
     }
   }
 
@@ -2861,12 +6342,13 @@ async function handle(req, res, host) {
         imageNote = '首帧图片没能发给模型：' + String((error && error.message) || error)
       }
     }
+    const promptProfile = await resolvePromptProfile('long', body.promptProfileId)
     let text = ''
     try {
       for await (const chunk of llm.stream({
         provider: selection.provider,
         model: selection.model,
-        system: longVideoPromptSystem(durations, imagesSent > 0),
+        system: longVideoPromptSystem(durations, imagesSent > 0, promptProfile),
         messages: [{ role: 'user', content }],
         temperature: 0.7,
         maxTokens: Math.min(6000, 600 + durations.length * 900),
@@ -2889,6 +6371,8 @@ async function handle(req, res, host) {
       segments: durations.length,
       images: imagesSent,
       note: imageNote,
+      profileId: promptProfile ? promptProfile.id : null,
+      profileName: promptProfile ? promptProfile.name : null,
     })
   }
 
@@ -2899,10 +6383,16 @@ async function handle(req, res, host) {
     const snapshot = live ? await health() : null
     if (!snapshot || !snapshot.ready) {
       return sendJson(res, 409, {
-        error: live ? '引擎还在加载权重，等它就绪' : '引擎没有在运行，先点「启动引擎」',
+        error: live ? '引擎还在加载权重，等它就绪' : '引擎没有在运行，先点「启动当前功能引擎」',
       })
     }
     if (longFilm.running) return sendJson(res, 409, { error: '已经有一条长视频在跑' })
+    const longConfig = await readConfig()
+    const longFl = pageVersionFor(longConfig, 'fl', pageConfigFor(longConfig, 'fl') && pageConfigFor(longConfig, 'fl').activeVersionId)
+    if ((longFl && longFl.kind === 'latent')
+      || (engine.session && engine.session.kind === 'latent')) {
+    return sendJson(res, 400, { error: '长视频暂不支持二采；请先在首尾帧页切换回 Pika H3 或其他 H3。' })
+    }
     const body = await readJsonBody(req)
     const shots = Array.isArray(body.shots) ? body.shots : []
     if (shots.length < 2) return sendJson(res, 400, { error: '至少需要 2 个片段，每段都要有提示词' })
@@ -2962,15 +6452,17 @@ async function handle(req, res, host) {
 
   if (sub === '/upscalers' && method === 'GET') {
     const config = await readConfig().catch(() => ({}))
-    const vaePath = findRelayVae(2) || ''
+    const upscalePage = pageConfigFor(config, 'upscale')
+    const active = pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
+    const vaePath = (active && active.files && active.files.upscalerVae) || findRelayVae(2) || ''
     return sendJson(res, 200, {
       items: await findUpscalers(),
       vae: {
         path: vaePath,
-        expected: path.join(paths.models || MODEL_ROOT, 'vae', 'relayvsr_flash_vae_x2_fp32.safetensors'),
+        expected: vaePath,
       },
       configured: {
-        model: config.upscaleModel || '',
+        model: (active && active.files && active.files.upscaler) || config.upscaleModel || '',
         modelsDir: paths.models || '',
       },
       vramTotalMB: sysCache.value ? sysCache.value.vramTotalMB : null,
@@ -2982,13 +6474,23 @@ async function handle(req, res, host) {
     try {
       const started = await enqueueUpscales({
         sources: body.sources || body.source,
-        modelId: body.modelId,
-        scale: Number(body.scale) || 2,
       })
       return sendJson(res, 200, started)
     } catch (error) {
-      return sendJson(res, error.status || 500, { error: String((error && error.message) || error) })
+      return sendJson(res, error.status || 500, {
+        error: String((error && error.message) || error),
+        code: error.code || null,
+        pageId: error.pageId || null,
+        versionId: error.versionId || null,
+        details: error.details || null,
+      })
     }
+  }
+
+  if (sub === '/upscale/clear' && method === 'POST') {
+    const removed = clearFinishedUpscales()
+    if (removed) pushState(true)
+    return sendJson(res, 200, { removed })
   }
 
   if (sub === '/upscale/cancel' && method === 'POST') {
@@ -3106,7 +6608,16 @@ async function handle(req, res, host) {
     const filter = kind === 'safetensors'
       ? '模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*'
       : '所有文件 (*.*)|*.*'
-    const startDir = kind === 'video' ? INPUT_DIR : (paths.models || MODEL_ROOT)
+    let startDir = ''
+    const current = String(body.current || '').trim()
+    if (current) {
+      try {
+        const stats = await fsp.stat(current)
+        startDir = stats.isDirectory() ? current : path.dirname(current)
+      } catch { /* missing path: fall back to the default directory */ }
+    }
+    if (!startDir) startDir = await readLastPickDir()
+    if (!startDir) startDir = kind === 'video' ? INPUT_DIR : (paths.models || MODEL_ROOT)
     const escaped = (value) => String(value || '').replace(/'/g, "''")
     const script = [
       'Add-Type -AssemblyName System.Windows.Forms',
@@ -3119,6 +6630,7 @@ async function handle(req, res, host) {
     try {
       const { stdout } = await runOnce('powershell.exe', ['-NoProfile', '-STA', '-Command', script], { timeout: 300000 })
       const picked = String(stdout || '').trim().split(/\r?\n/).filter(Boolean).pop() || ''
+      if (picked) await rememberLastPickDir(path.dirname(picked))
       return sendJson(res, 200, { path: picked })
     } catch (error) {
       return sendJson(res, 200, { path: '', error: String((error && error.message) || error) })
@@ -3199,17 +6711,26 @@ async function handle(req, res, host) {
   // One call so the tab can offer a single button.
   if (sub === '/switch' && method === 'POST') {
     const body = await readJsonBody(req)
-    const target = String(body.preset || '')
-    if (!target || !existsSync(target)) return sendJson(res, 400, { error: '这个预设文件不存在' })
-    await writeConfig({ preset: target })
-    diag(`switch preset ${path.basename(target)} + restart`)
-    await stopEngine().catch(() => undefined)
-    try {
-      await startEngine()
-    } catch (error) {
-      return sendJson(res, 200, { preset: target, error: String((error && error.message) || error) })
+    let pageId = String(body.page || body.pageId || '')
+    if (!PAGE_DEFS[pageId] && body.preset) {
+      const presetName = path.basename(String(body.preset)).toLowerCase()
+      pageId = /fl2va/.test(presetName) ? 'fl'
+        : (/ref2va/.test(presetName) ? 'ref'
+          : (/viggle-swap|remake/.test(presetName) ? 'remake'
+            : (/viggle-edit/.test(presetName) ? 'scene' : '')))
     }
-    return sendJson(res, 200, { preset: target, status: engine.status, session: engine.session })
+    if (!PAGE_DEFS[pageId] || pageId === 'upscale') return sendJson(res, 400, { error: '未知功能' })
+    try {
+      const result = await startEngine(pageId, String(body.versionId || ''))
+      return sendJson(res, 200, Object.assign({ pageId, status: engine.status, session: engine.session }, result))
+    } catch (error) {
+      return sendJson(res, error.status || 200, {
+        pageId,
+        error: String((error && error.message) || error),
+        code: error.code || null,
+        details: error.details || null,
+      })
+    }
   }
 
   // One rough idea in, one H3-shaped prompt out, using the model this DSH is
@@ -3228,11 +6749,45 @@ async function handle(req, res, host) {
     // Images go to the model as image parts when it can see them, labelled so the
     // prompt describes the actual people instead of guessing. Ref2VA sends the
     // reference pictures as <Picture N>; FL2VA sends the keyframes.
-    const pipeline = body.pipeline === 'ref2va' ? 'ref2va' : 'fl2va'
+    const pipeline = body.pipeline === 'image'
+      ? 'image'
+      : (body.pipeline === 'ref2va' ? 'ref2va' : 'fl2va')
+    const redrawPrompt = pipeline === 'image' && body.task === 'redraw'
+    const imageEditTask = pipeline === 'image' && body.task === 'edit'
+    const promptLanguage = normalizeImagePromptLanguage(body.promptLanguage)
+    if (pipeline === 'image' && kind === 'format') {
+      return sendJson(res, 400, { error: '图片模式只支持 AI 扩写' })
+    }
     const content = [{ type: 'text', text: idea }]
+    const refList = Array.isArray(body.refs) ? body.refs.filter(Boolean) : []
+    let referenceMap = null
+    let referenceAudioMode = ''
+    if (pipeline === 'ref2va') {
+      const promptRefs = Array.isArray(body.refItems) && body.refItems.length ? body.refItems : refList
+      const promptAudios = Array.isArray(body.audioItems) && body.audioItems.length
+        ? body.audioItems
+        : (Array.isArray(body.audios) ? body.audios.filter(Boolean) : [])
+      referenceMap = await buildReferenceMap(promptRefs, promptAudios)
+      try {
+        referenceAudioMode = resolveReferenceAudioMode(body.audioMode || 'auto', referenceMap)
+      } catch (error) {
+        return sendJson(res, 400, { error: String((error && error.message) || error) })
+      }
+      if (referenceMap.items.length) {
+        content.push({
+          type: 'text',
+          text: '参考素材清单（输入槽号只用于理解用户说法，最终提示词必须使用规范标签）：\n'
+            + referenceMapPromptText(referenceMap, referenceAudioMode),
+        })
+      }
+    }
     // The model cannot hear the clips, but it must know they exist so it labels
-    // the speakers as <Audio 1>…<Audio N> in the prompt it writes.
-    const audioRefs = Array.isArray(body.audios) ? body.audios.filter(Boolean) : []
+    // the speakers as <Audio N> in the prompt it writes. Ref2VA uses the full
+    // reference map above, so the old loose-only numbering is only a fallback
+    // for non-reference pipelines.
+    const audioRefs = pipeline === 'ref2va' || pipeline === 'image' || !Array.isArray(body.audios)
+      ? []
+      : body.audios.filter(Boolean)
     if (audioRefs.length) {
       const labels = audioRefs.map((_, index) => '<Audio ' + (index + 1) + '>').join('、')
       content.push({
@@ -3244,12 +6799,16 @@ async function handle(req, res, host) {
     }
     let imagesSent = 0
     let imageNote = null
-    const refList = Array.isArray(body.refs) ? body.refs.filter(Boolean) : []
+    let labelIssues = []
     // A video reference cannot be attached as an image: stills are sent as-is and
     // clips contribute two sampled frames so the model can describe their content.
-    const isClip = (file) => /\.(mp4|mov|webm)$/i.test(String(file || ''))
+    const isClip = (file) => TELA_VIDEO_RE.test(String(file || ''))
     const temporary = []
     let images = []
+    let imageModelInfo = null
+    if (pipeline === 'image' && typeof llm.resolveModelInfo === 'function') {
+      imageModelInfo = await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
+    }
     if (pipeline === 'ref2va') {
       const stills = refList.filter((file) => !isClip(file)).slice(0, 6)
       const clips = refList.filter(isClip).slice(0, 2)
@@ -3261,15 +6820,32 @@ async function handle(req, res, host) {
           images.push(['<Video ' + (index + 1) + '> 第 ' + (order + 1) + ' 帧', frame])
         })
       }
-    } else {
+    } else if (pipeline !== 'image') {
       images = [['首帧', body.first], ['尾帧', body.last]].filter(([, file]) => file)
+    } else if (redrawPrompt) {
+      const canvas = String(body.canvas || '').trim()
+      if (canvas) images.push(['底图（canvas，没有 Picture 编号）', canvas])
+      const mask = String(body.mask || '').trim()
+      if (mask && existsSync(mask)) {
+        images.push(['遮罩图（白色=需要重绘的区域，黑色=保持不动的区域；这是辅助定位图，不是目标画面）', mask])
+      }
+      const stills = refList.filter((file) => !isClip(file)).slice(0, 6)
+      stills.forEach((file, index) => images.push(['<Picture ' + (index + 1) + '>', file]))
+    } else if (imageEditTask) {
+      const editFiles = (Array.isArray(body.images) ? body.images : [])
+        .filter((file) => typeof file === 'string' && file && !isClip(file))
+        .slice(0, 16)
+      if (!editFiles.length) return sendJson(res, 400, { error: '请先上传参考图' })
+      editFiles.forEach((file, index) => images.push(['<Picture ' + (index + 1) + '>', file]))
     }
     if (images.length) {
       const attachments = host.ctx.get('attachments')
       try {
-        const info = typeof llm.resolveModelInfo === 'function'
-          ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
-          : null
+        const info = pipeline === 'image'
+          ? imageModelInfo
+          : (typeof llm.resolveModelInfo === 'function'
+            ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
+            : null)
         const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
         if (!attachments) {
           imageNote = '没有附件服务，只用了文字'
@@ -3290,39 +6866,97 @@ async function handle(req, res, host) {
         imageNote = '图片没能发给模型：' + String((error && error.message) || error)
       }
     }
+    const promptProfile = kind === 'format' || pipeline === 'image'
+      ? null
+      : await resolvePromptProfile(pipeline === 'ref2va' ? 'ref' : 'fl', body.promptProfileId)
+    const reasoningEfforts = pipeline === 'image' && imageModelInfo && imageModelInfo.reasoning
+      && Array.isArray(imageModelInfo.reasoning.efforts)
+      ? imageModelInfo.reasoning.efforts : []
+    const pickEffort = (ids) => ids.find((id) => reasoningEfforts.some((item) => item && item.id === id)) || ''
+    // Prompt writing is a utility task, not agent reasoning.  Keep a small
+    // reasoning budget so the model reliably returns the prompt body instead
+    // of spending the whole call on thinking.  Only use effort levels the
+    // selected provider actually advertises.
+    const imagePromptEffort = pickEffort(['low', 'off'])
+    const imageFallbackEffort = imagePromptEffort === 'low' && pickEffort(['off']) ? 'off' : ''
     const options = {
       provider: selection.provider,
       model: selection.model,
-      system: promptSystem(kind, seconds, imagesSent > 0, pipeline),
+      system: pipeline === 'image'
+        ? (redrawPrompt
+            ? imageRedrawPromptSystem(promptLanguage)
+            : (imageEditTask
+                ? imageEditPromptSystem(promptLanguage)
+                : imagePromptSystem(body.aspectRatio, promptLanguage)))
+        : (kind === 'format'
+          ? promptSystem('format', seconds, imagesSent > 0, pipeline)
+          : expandPromptSystem(seconds, imagesSent > 0, pipeline, promptProfile)),
       messages: [{ role: 'user', content }],
       temperature: 0.7,
-      maxTokens: 1500,
+      maxTokens: pipeline === 'image' ? 4096 : 1500,
     }
-    let text = ''
-    try {
-      for await (const chunk of llm.stream(options)) {
-        if (chunk.type === 'text-delta') text += chunk.text
-        if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
-          throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
+    if (pipeline === 'image' && imagePromptEffort) options.reasoningEffort = imagePromptEffort
+    const streamPrompt = async (streamOptions) => {
+      let output = ''
+      let finishKind = ''
+      let usage = null
+      for await (const chunk of llm.stream(streamOptions)) {
+        if (chunk.type === 'text-delta') output += chunk.text
+        if (chunk.type === 'usage') usage = chunk.usage || usage
+        if (chunk.type === 'finish') {
+          finishKind = chunk.reason && chunk.reason.kind ? chunk.reason.kind : ''
+          if (finishKind === 'error') {
+            throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
+          }
         }
       }
+      return { output, finishKind, usage }
+    }
+    let text = ''
+    let finishKind = ''
+    let usedEffort = imagePromptEffort
+    let rawLength = 0
+    try {
+      let result = await streamPrompt(options)
+      let rawText = result.output
+      let cleaned = pipeline === 'image' ? cleanImagePromptOutput(rawText) : rawText
+      if (pipeline === 'image' && !cleaned.trim() && imageFallbackEffort) {
+        diag(`prompt empty retry provider=${selection.provider}/${selection.model} effort=${usedEffort || 'default'}→${imageFallbackEffort} finish=${result.finishKind || 'none'}`)
+        usedEffort = imageFallbackEffort
+        result = await streamPrompt(Object.assign({}, options, { reasoningEffort: imageFallbackEffort }))
+        rawText = result.output
+        cleaned = cleanImagePromptOutput(rawText)
+      }
+      rawLength = rawText.length
+      finishKind = result.finishKind
+      text = cleaned
     } catch (error) {
       diag(`prompt expansion failed: ${String((error && error.message) || error)}`)
       throw error
+    }
+    if (referenceMap) {
+      labelIssues = validatePromptReferenceTags(text, referenceMap, referenceAudioMode)
     }
     // Sampled frames were only needed for this call.
     for (const file of temporary) {
       await fsp.rm(file, { force: true }).catch(() => undefined)
     }
-    if (!text.trim()) return sendJson(res, 502, { error: '模型没有返回内容' })
-    diag(`prompt ${kind} ${selection.provider}/${selection.model} in=${idea.length} out=${text.length} images=${imagesSent}${imageNote ? ' note=' + imageNote : ''}`)
+    if (!text.trim()) {
+      diag(`prompt empty provider=${selection.provider}/${selection.model} images=${imagesSent} raw=${rawLength} finish=${finishKind || 'none'} effort=${usedEffort || 'default'}${imageNote ? ' note=' + imageNote : ''}`)
+      return sendJson(res, 502, { error: '模型没有返回内容' })
+    }
+    diag(`prompt ${kind} ${selection.provider}/${selection.model} in=${idea.length} out=${text.length} raw=${rawLength} images=${imagesSent} finish=${finishKind || 'none'}${usedEffort ? ' effort=' + usedEffort : ''}${imageNote ? ' note=' + imageNote : ''}`)
+    const responseNote = [imageNote].concat(labelIssues).filter(Boolean).join('；') || null
     return sendJson(res, 200, {
       text: text.trim(),
       provider: selection.provider,
       model: selection.model,
       mode: kind,
       images: imagesSent,
-      note: imageNote,
+      note: responseNote,
+      labelIssues,
+      profileId: promptProfile ? promptProfile.id : null,
+      profileName: promptProfile ? promptProfile.name : null,
     })
   }
 
@@ -3355,6 +6989,14 @@ async function handle(req, res, host) {
     // files, which are not part of the output folder listing.
     const probe = isVideo ? await probeClip(target) : (isAudio ? await probeAudio(target) : null)
     return sendJson(res, 200, { path: target, bytes: total, probe })
+  }
+
+  if (sub === '/clip-meta' && method === 'GET') {
+    const target = url.searchParams.get('path') || ''
+    if (!target || !existsSync(target)) return sendJson(res, 404, { error: '文件不存在' })
+    const info = await probeClip(target)
+    if (!info) return sendJson(res, 400, { error: '无法读取视频信息' })
+    return sendJson(res, 200, info)
   }
 
   if (sub === '/job' && method === 'GET') {
@@ -3455,6 +7097,12 @@ async function handle(req, res, host) {
     const size = Math.max(1, Math.min(200, Number(url.searchParams.get('size')) || 50))
     const page = Number(url.searchParams.get('page')) || 1
     return sendJson(res, 200, await listOutputsPage(page, size))
+  }
+
+  if (sub === '/images' && method === 'GET') {
+    const size = Math.max(1, Math.min(200, Number(url.searchParams.get('size')) || 48))
+    const page = Number(url.searchParams.get('page')) || 1
+    return sendJson(res, 200, await listImagesPage(page, size))
   }
 
   // Only files inside the output folder can be deleted this way.
@@ -3737,7 +7385,555 @@ async function streamFileWithRange(req, res, file, contentType) {
   })
   createReadStream(file, { start, end }).pipe(res)
 }
+
+const TELA_IMAGE_TOOL_ASPECTS = ['1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3', '21:9']
+const TELA_IMAGE_TOOL_ASPECT_PARTS = {
+  '1:1': [1, 1],
+  '4:3': [4, 3],
+  '3:4': [3, 4],
+  '16:9': [16, 9],
+  '9:16': [9, 16],
+  '3:2': [3, 2],
+  '2:3': [2, 3],
+  '21:9': [21, 9],
+}
+const TELA_IMAGE_TOOL_DEFAULT_MEGAPIXELS = 4
+
+const TELA_IMAGE_TOOL_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['images', 'summary'],
+  properties: {
+    images: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['path', 'name', 'width', 'height', 'seed'],
+        properties: {
+          attachment: { type: 'object' },
+          path: { type: 'string' },
+          name: { type: 'string' },
+          width: { type: 'integer' },
+          height: { type: 'integer' },
+          seed: { type: 'integer' },
+        },
+      },
+    },
+    summary: { type: 'string' },
+  },
+}
+
+function telaImageToolPrompt(args) {
+  const prompt = args && typeof args.prompt === 'string' ? args.prompt.trim() : ''
+  if (!prompt) throw new Error('请提供图片提示词')
+  return prompt
+}
+
+function telaImageToolSeed(args) {
+  if (!args || args.seed === undefined || args.seed === null) return undefined
+  const seed = Number(args.seed)
+  if (!Number.isInteger(seed) || seed < -1 || seed > 2147483647) {
+    throw new Error('seed 必须是 -1 到 2147483647 之间的整数；-1 表示随机')
+  }
+  return seed
+}
+
+function telaImageToolExplicitPaths(args) {
+  if (!args || args.images === undefined || args.images === null) return []
+  if (!Array.isArray(args.images)) throw new Error('images 必须是图片路径数组')
+  const paths = []
+  for (const item of args.images) {
+    if (typeof item !== 'string') throw new Error('images 的每一项都必须是图片路径')
+    const trimmed = item.trim()
+    if (trimmed) paths.push(trimmed)
+  }
+  if (paths.length > IMAGE_EDIT_MAX_REFS) {
+    throw new Error('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张参考图')
+  }
+  return paths
+}
+
+function telaImageToolCurrentUserImages(exec) {
+  const session = exec && exec.agent && exec.agent.session
+  if (!session || typeof session.deriveMessages !== 'function') return []
+  let messages
+  try {
+    messages = session.deriveMessages()
+  } catch {
+    return []
+  }
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (!message || message.role !== 'user') continue
+    if (message.source && message.source.kind && message.source.kind !== 'user') continue
+    const content = Array.isArray(message.content) ? message.content : []
+    return content.filter((block) => block && block.type === 'image' && block.attachment)
+  }
+  return []
+}
+
+function telaImageToolSize(args, fallbackParts) {
+  const rawMegapixels = args && args.megapixels !== undefined && args.megapixels !== null
+    ? args.megapixels
+    : undefined
+  const rawAspect = args && args.aspect_ratio !== undefined && args.aspect_ratio !== null
+    ? String(args.aspect_ratio).trim()
+    : ''
+  let parts = fallbackParts
+  if (rawAspect) {
+    parts = TELA_IMAGE_TOOL_ASPECT_PARTS[rawAspect]
+    if (!parts) throw new Error('不支持的画面比例：' + rawAspect)
+  }
+  if (!parts) {
+    if (rawMegapixels !== undefined) {
+      throw new Error('指定 megapixels 时还需要可确定的输出比例')
+    }
+    return ''
+  }
+  const megapixels = rawMegapixels === undefined ? TELA_IMAGE_TOOL_DEFAULT_MEGAPIXELS : Number(rawMegapixels)
+  if (!Number.isFinite(megapixels) || megapixels < 0.1 || megapixels > 16) {
+    throw new Error('megapixels 必须在 0.1 到 16 之间')
+  }
+  if (!(parts[0] > 0) || !(parts[1] > 0)) throw new Error('图片比例无效')
+  const scale = Math.sqrt((megapixels * 1024 * 1024) / (parts[0] * parts[1]))
+  const width = Math.max(32, Math.round((parts[0] * scale) / 32) * 32)
+  const height = Math.max(32, Math.round((parts[1] * scale) / 32) * 32)
+  return width + 'x' + height
+}
+
+async function telaImageToolEditSources(exec, args, hostCtx) {
+  const explicit = telaImageToolExplicitPaths(args)
+  if (explicit.length) {
+    const first = await pngFileDimensions(explicit[0])
+    return {
+      paths: explicit,
+      fallbackParts: first ? [first.width, first.height] : null,
+    }
+  }
+  const blocks = telaImageToolCurrentUserImages(exec)
+  if (!blocks.length) {
+    throw new Error('没有可用的图片：请把图片附在当前消息里，或在 images 里传图片路径')
+  }
+  const attachments = hostCtx.get('attachments')
+  if (!attachments || typeof attachments.imageHostPath !== 'function') {
+    throw new Error('当前环境没有可用的图片附件服务，无法读取消息里的图片')
+  }
+  const paths = []
+  let fallbackParts = null
+  for (const block of blocks) {
+    const ref = block.attachment
+    const hostPath = attachments.imageHostPath(ref)
+    if (!hostPath) throw new Error('当前消息里的图片无法读取为本地文件')
+    if (!fallbackParts && Number(ref.width) > 0 && Number(ref.height) > 0) {
+      fallbackParts = [Number(ref.width), Number(ref.height)]
+    }
+    paths.push(hostPath)
+  }
+  if (paths.length > IMAGE_EDIT_MAX_REFS) {
+    throw new Error('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张参考图')
+  }
+  return { paths, fallbackParts }
+}
+
+async function telaImageToolValue(hostCtx, result) {
+  const rows = Array.isArray(result && result.images) ? result.images : []
+  if (!rows.length) throw new Error('图片生成接口没有返回可用的图片文件')
+  const attachments = hostCtx.get('attachments')
+  let embedError = ''
+  const images = []
+  for (const row of rows) {
+    const width = Math.max(0, Math.round(Number(row.width) || 0))
+    const height = Math.max(0, Math.round(Number(row.height) || 0))
+    const name = String(row.name || path.basename(String(row.path || '')))
+    const item = {
+      path: String(row.path),
+      name,
+      width,
+      height,
+      seed: Number.isFinite(Number(row.seed)) ? Math.trunc(Number(row.seed)) : 0,
+    }
+    if (attachments && typeof attachments.saveImage === 'function') {
+      try {
+        const data = await fsp.readFile(row.path)
+        item.attachment = await attachments.saveImage({
+          data,
+          mediaType: imageUploadType(row.path),
+          name,
+        })
+      } catch (error) {
+        embedError = '图片已生成，但无法在聊天里嵌入显示：' + String((error && error.message) || error)
+        diag(`image tool attachment failed: ${String((error && error.stack) || error)}`)
+      }
+    } else if (!embedError) {
+      embedError = '图片已生成，但当前环境没有图片附件服务，无法在聊天里嵌入显示。'
+    }
+    images.push(item)
+  }
+  const first = rows[0]
+  const summary = [
+    `已生成 ${rows.length} 张图片${first.width && first.height ? `（${first.width}×${first.height}）` : ''}。`,
+    ...(embedError ? [embedError] : []),
+    `种子：${result.seedRandom ? '随机' : String(result.seed)}`,
+    `保存位置：${rows.map((row) => row.path).join('；')}`,
+  ].join('\n')
+  return { images, summary }
+}
+
+function renderTelaImageToolValue(_args, value) {
+  const blocks = []
+  for (const image of value.images) {
+    if (image && image.attachment) blocks.push({ type: 'image', attachment: image.attachment })
+  }
+  blocks.push({ type: 'text', text: value.summary })
+  return blocks
+}
+
+function presentationTelaImageToolValue(_args, value) {
+  return {
+    images: value.images.map((image) => ({
+      path: image.path,
+      name: image.name,
+      width: image.width,
+      height: image.height,
+    })),
+    summary: value.summary,
+  }
+}
+
+const imageTools = {
+  enabled: false,
+  ready: false,
+  checking: false,
+  error: '',
+  errorDetail: '',
+  versionName: '',
+  checkedAt: 0,
+}
+
+let imageToolsTools = null
+let imageToolsHostCtx = null
+let imageToolsDisposers = []
+let imageToolsLoaded = false
+let imageToolsLock = Promise.resolve()
+
+function withImageToolsLock(fn) {
+  const next = imageToolsLock.then(fn, fn)
+  imageToolsLock = next.catch(() => undefined)
+  return next
+}
+
+function imageToolsSnapshot() {
+  return {
+    enabled: Boolean(imageTools.enabled),
+    ready: Boolean(imageTools.ready),
+    checking: Boolean(imageTools.checking),
+    anomaly: Boolean(imageTools.error),
+    error: imageTools.error || '',
+    errorDetail: imageTools.errorDetail || '',
+    versionName: imageTools.versionName || '',
+    checkedAt: imageTools.checkedAt || 0,
+  }
+}
+
+function imageToolsConfigError(message, code) {
+  const error = new Error(message)
+  error.status = 400
+  error.code = code || 'IMAGE_TOOLS_CONFIG_MISSING'
+  error.pageId = 'image'
+  return error
+}
+
+async function checkImageToolsConfig() {
+  try {
+    const config = await readConfig()
+    const page = pageConfigFor(config, 'image')
+    if (!page) {
+      return {
+        ok: false,
+        short: '未配置图片模型',
+        error: imageToolsConfigError(
+          '图片页还没有配置 H3-Image 模型；请先在「文生图」或「图生图」页配置模型。',
+          'IMAGE_TOOLS_UNCONFIGURED',
+        ),
+      }
+    }
+    const version = pageVersionFor(config, 'image')
+    if (!version) {
+      return {
+        ok: false,
+        short: '未配置图片模型',
+        error: imageToolsConfigError(
+          '图片页还没有可用的 H3-Image 模型版本；请先在图片页添加并启用模型版本。',
+          'IMAGE_TOOLS_UNCONFIGURED',
+        ),
+      }
+    }
+    const validation = await validateVersion('image', version)
+    if (!validation.ok) {
+      return {
+        ok: false,
+        short: '图片配置检查未通过',
+        error: makeConfigPreflightError('image', version, validation),
+        versionName: version.name,
+      }
+    }
+    return { ok: true, versionName: version.name }
+  } catch (error) {
+    diag(`image tools config check failed: ${String((error && error.stack) || error)}`)
+    return {
+      ok: false,
+      short: '图片配置检查失败',
+      error,
+    }
+  }
+}
+
+function setImageToolsIssue(short, error, versionName) {
+  imageTools.error = short || '图片配置异常'
+  imageTools.errorDetail = String((error && error.message) || imageTools.error)
+  imageTools.versionName = versionName || imageTools.versionName || ''
+  imageTools.checkedAt = Date.now()
+}
+
+function clearImageToolsIssue() {
+  imageTools.error = ''
+  imageTools.errorDetail = ''
+  imageTools.checkedAt = Date.now()
+}
+
+function syncImageToolsRegistration() {
+  const should = Boolean(imageToolsHostCtx && imageToolsTools && imageTools.enabled && imageTools.ready)
+  if (should) {
+    if (!imageToolsDisposers.length) {
+      try {
+        imageToolsDisposers = registerTelaImageTools(imageToolsHostCtx, imageToolsTools)
+      } catch (error) {
+        imageTools.ready = false
+        imageTools.error = '聊天生图/改图工具注册失败'
+        imageTools.errorDetail = String((error && error.message) || error)
+        diag(`image tools register failed: ${String((error && error.stack) || error)}`)
+      }
+    }
+  } else if (imageToolsDisposers.length) {
+    for (const dispose of imageToolsDisposers.splice(0)) {
+      try { dispose() } catch { /* already disposed */ }
+    }
+  }
+}
+
+async function loadImageToolsPreference() {
+  await withImageToolsLock(async () => {
+    const config = await readConfig()
+    imageToolsLoaded = true
+    imageTools.enabled = config.imageToolsEnabled === true
+    imageTools.checking = false
+    imageTools.checkedAt = Date.now()
+    if (!imageTools.enabled) {
+      imageTools.ready = false
+      imageTools.error = ''
+      imageTools.errorDetail = ''
+      imageTools.versionName = ''
+      syncImageToolsRegistration()
+      pushState(true)
+      return
+    }
+    imageTools.checking = true
+    imageTools.ready = false
+    syncImageToolsRegistration()
+    pushState(true)
+    const check = await checkImageToolsConfig()
+    imageTools.checking = false
+    if (check.ok) {
+      imageTools.ready = true
+      imageTools.versionName = check.versionName || ''
+      clearImageToolsIssue()
+    } else {
+      imageTools.enabled = false
+      imageTools.ready = false
+      setImageToolsIssue(check.short, check.error, check.versionName)
+      await writeConfig({ imageToolsEnabled: false }).catch((error) => {
+        diag(`image tools disable failed: ${String((error && error.message) || error)}`)
+      })
+    }
+    syncImageToolsRegistration()
+    pushState(true)
+  })
+}
+
+async function setImageToolsEnabled(enabled) {
+  return withImageToolsLock(async () => {
+    if (!enabled) {
+      await writeConfig({ imageToolsEnabled: false })
+      imageTools.enabled = false
+      imageTools.ready = false
+      imageTools.checking = false
+      imageTools.versionName = ''
+      clearImageToolsIssue()
+      syncImageToolsRegistration()
+      pushState(true)
+      return imageToolsSnapshot()
+    }
+    if (imageTools.enabled && imageTools.ready) return imageToolsSnapshot()
+
+    imageTools.checking = true
+    imageTools.ready = false
+    syncImageToolsRegistration()
+    pushState(true)
+    const check = await checkImageToolsConfig()
+    imageTools.checking = false
+    imageTools.checkedAt = Date.now()
+    if (!check.ok) {
+      imageTools.enabled = false
+      imageTools.ready = false
+      setImageToolsIssue(check.short, check.error, check.versionName)
+      syncImageToolsRegistration()
+      pushState(true)
+      throw check.error || new Error(imageTools.error)
+    }
+
+    await writeConfig({ imageToolsEnabled: true })
+    imageTools.enabled = true
+    imageTools.ready = true
+    imageTools.versionName = check.versionName || ''
+    imageTools.checkedAt = Date.now()
+    imageTools.error = ''
+    imageTools.errorDetail = ''
+    syncImageToolsRegistration()
+    pushState(true)
+    return imageToolsSnapshot()
+  })
+}
+
+async function recheckImageToolsAfterConfigChange() {
+  if (!imageToolsLoaded) return
+  await withImageToolsLock(async () => {
+    if (!imageTools.enabled && !imageTools.error) return
+    imageTools.checking = true
+    pushState(true)
+    const check = await checkImageToolsConfig()
+    imageTools.checking = false
+    imageTools.checkedAt = Date.now()
+    if (check.ok) {
+      imageTools.versionName = check.versionName || ''
+      clearImageToolsIssue()
+      imageTools.ready = Boolean(imageTools.enabled)
+    } else {
+      imageTools.ready = false
+      setImageToolsIssue(check.short, check.error, check.versionName)
+      if (imageTools.enabled) {
+        imageTools.enabled = false
+        await writeConfig({ imageToolsEnabled: false }).catch((error) => {
+          diag(`image tools auto-disable failed: ${String((error && error.message) || error)}`)
+        })
+      }
+    }
+    syncImageToolsRegistration()
+    pushState(true)
+  })
+}
+
+async function recheckImageToolsForPage(pageId) {
+  if (pageId !== 'image') return
+  await recheckImageToolsAfterConfigChange().catch((error) => {
+    diag(`image tools recheck failed: ${String((error && error.stack) || error)}`)
+  })
+}
+
+function telaImageToolsModelNote() {
+  // Keep this text constant. A state-dependent system section would make DSH
+  // emit a visible "system prompt updated" row every time the switch changes.
+  // The precise state is shown by the composer marker and the switch tooltip;
+  // the model only needs the generic rule and the place to send the user.
+  return 'Tela 本地生图/改图说明：只有 `tela_generate_image` 和 `tela_edit_image` 出现在你的工具列表时，才可以生成或修改图片。若这两个工具不存在，不要声称能够生成或编辑图片；用户提出这类请求或询问时，请说明当前本地生图/改图能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开，请用户到图片页查看配置错误。'
+}
+
+function registerTelaImageTools(hostCtx, tools) {
+  const output = {
+    schema: TELA_IMAGE_TOOL_OUTPUT_SCHEMA,
+    render: renderTelaImageToolValue,
+    presentationMeta: presentationTelaImageToolValue,
+  }
+  const disposers = []
+  try {
+    disposers.push(tools.register({
+    name: 'tela_generate_image',
+    description: '根据提示词生成一张图片（H3-Image）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到 Tela 图片库；这个工具不会生成视频。默认 1:1、约 4MP。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['prompt'],
+      properties: {
+        prompt: { type: 'string', description: '完整的图片提示词。根据上下文补全具体细节，而不是直接复制用户原话。' },
+        aspect_ratio: {
+          type: 'string',
+          enum: TELA_IMAGE_TOOL_ASPECTS,
+          description: '画幅比例；省略时用 1:1。',
+        },
+        megapixels: { type: 'number', description: '可选，约多少百万像素，有效范围 0.1 到 16，默认 4。' },
+        seed: { type: 'integer', description: '可选种子，-1 表示随机；省略也随机。' },
+      },
+    },
+    output,
+    async execute(args) {
+      if (!imageTools.enabled || !imageTools.ready) {
+        throw new Error('DSH 本地生图/改图能力当前未开启或不可用' + (imageTools.error ? '：' + imageTools.error : ''))
+      }
+      const prompt = telaImageToolPrompt(args)
+      const size = telaImageToolSize(args, [1, 1])
+      const seed = telaImageToolSeed(args)
+      const result = await executeImageWork('text', { prompt, size, seed }, { ensure: true })
+      return telaImageToolValue(hostCtx, result)
+    },
+  }))
+
+    disposers.push(tools.register({
+    name: 'tela_edit_image',
+    description: '根据文字指令修改已有图片（H3-Image 图生图）。当用户想改图、换背景、加删元素、调整风格或对刚生成的图片继续修改时使用。请先用你自己的语言能力写出完整、具体的修改提示词。若当前用户消息附带了图片，省略 images，工具会自动使用当前消息里的图片；修改之前生成的图片时，把那张图片的保存路径填进 images。最多 16 张参考图。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['prompt'],
+      properties: {
+        prompt: { type: 'string', description: '完整的改图提示词。根据上下文补全具体细节。' },
+        images: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '本地图片路径数组。当前消息带图时通常留空；修改之前生成的图片时传它的保存路径。',
+        },
+        aspect_ratio: {
+          type: 'string',
+          enum: TELA_IMAGE_TOOL_ASPECTS,
+          description: '可选输出比例；省略时跟随第一张参考图（未知尺寸时由引擎决定）。',
+        },
+        megapixels: { type: 'number', description: '可选，约多少百万像素，有效范围 0.1 到 16，默认 4；省略比例时按参考图比例计算。' },
+        seed: { type: 'integer', description: '可选种子，-1 表示随机；省略也随机。' },
+      },
+    },
+    output,
+    async execute(args, exec) {
+      if (!imageTools.enabled || !imageTools.ready) {
+        throw new Error('DSH 本地生图/改图能力当前未开启或不可用' + (imageTools.error ? '：' + imageTools.error : ''))
+      }
+      const prompt = telaImageToolPrompt(args)
+      const sources = await telaImageToolEditSources(exec, args, hostCtx)
+      const size = telaImageToolSize(args, sources.fallbackParts)
+      const seed = telaImageToolSeed(args)
+      const result = await executeImageWork('edit', { prompt, images: sources.paths, size, seed }, { ensure: true })
+      return telaImageToolValue(hostCtx, result)
+    },
+  }))
+  } catch (error) {
+    for (const dispose of disposers.splice(0)) {
+      try { dispose() } catch { /* already disposed */ }
+    }
+    throw error
+  }
+  return disposers
+}
+
 export function apply(ctx) {
+  imageToolsHostCtx = ctx
   ensureProfileDir().catch(() => undefined)
 
   // A render left over from the previous Host is adopted (never killed): the user
@@ -3752,8 +7948,10 @@ export function apply(ctx) {
   // Discovery runs once at load in the background: the panel asks for /state
   // immediately and should not wait on two child processes.
   // Profile first, so working dirs/logs never fall back to a hardcoded D:\tela.
-  ensureProfileDir().then(() => {
+  ensureProfileDir().then(async () => {
     applyProfileDirs()
+    await ensureConfigMigrated()
+    await loadImageToolsPreference()
     return detectTela()
   }).catch((error) => diag(`detect failed: ${String((error && error.message) || error)}`))
 
@@ -3770,6 +7968,16 @@ export function apply(ctx) {
   const pump = setInterval(async () => {
     try {
       const live = Boolean(engine.child || engine.adopted)
+      if (!orphanCheckBusy && Date.now() - lastOrphanCheckAt >= 5000) {
+        const hasOrphan = [...upscales.values()].some((record) => record && record.status === 'orphan')
+        if (hasOrphan) {
+          orphanCheckBusy = true
+          lastOrphanCheckAt = Date.now()
+          refreshOrphanUpscales()
+            .catch((error) => diag(`orphan upscale refresh failed: ${String((error && error.message) || error)}`))
+            .finally(() => { orphanCheckBusy = false })
+        }
+      }
       const unfinished = [...jobs.values()].filter((job) => {
         const state = job.snapshot && job.snapshot.status
         return state !== 'completed' && state !== 'failed'
@@ -3839,5 +8047,30 @@ export function apply(ctx) {
       })
       return () => { try { dispose() } catch { /* ignore */ } }
     }, `${name}: routes`)
+  })
+
+  // The chat image tools are registered on the optional tools service only
+  // while the global image-tools switch is on and the image config passes.
+  ctx.inject(['tools'], (toolsCtx) => {
+    imageToolsTools = toolsCtx.tools
+    toolsCtx.effect(() => () => {
+      if (imageToolsTools === toolsCtx.tools) {
+        imageToolsTools = null
+        imageToolsDisposers = []
+      }
+    }, `${name}: image tools registry`)
+    syncImageToolsRegistration()
+  })
+
+  // Keep the model aware of an unavailable capability even when its tools are
+  // hidden. With the capability ready this section contributes no text.
+  ctx.inject(['systemPrompt'], (promptCtx) => {
+    promptCtx.effect(() => promptCtx.systemPrompt.section({
+      name: 'tela-workbench:image-tools',
+      order: 4000,
+      replacement: '',
+      interpolate: false,
+      text: () => telaImageToolsModelNote(),
+    }), `${name}: image tools prompt`)
   })
 }

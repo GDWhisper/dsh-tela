@@ -1,7 +1,9 @@
 # 安装与快速开始（Tela 工作台）
 
-Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 的本地视频生成引擎）接进 DSH。
-装好后可以在面板里点鼠标完成安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。
+Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 / H3-Image 的本地视频和图片生成引擎）接进 DSH。
+装好后可以在面板里点鼠标完成安装引擎、配置模型、生成视频和图片、超分、保存和管理成片与图片，不用敲命令。
+
+模型的完整下载地址单独放在 [MODELS.md](MODELS.md)，面板顶栏「说明文档」旁边也有 **模型下载** 按钮。
 
 > 名字说明：界面显示名是 **Tela 工作台**，npm 包名为 `dsh-tela`。面板 ID、API 路由、配置文件名和草稿 key 仍沿用 `dsh-tela-workbench`，不要修改这些内部标识，以免丢配置或草稿。
 
@@ -10,7 +12,7 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 - 左侧边栏点「Tela」图标 → 在主区域打开完整面板
 - 对话顶部点「Tela 工作台」按钮 → 在右侧边栏打开同一个工作台（可一边看对话一边生成）
 - 右侧边栏的引导页里也有「Tela 工作台」卡片；页签关掉后可以重新打开
-- 顶栏最左边的 `English / 中文` 按钮可以切换插件界面的语言（只影响插件面板，不改 DSH 语言设置）；选择会自动记住
+- 顶栏的 `English / 中文` 按钮可以切换插件界面的语言（只影响插件面板，不改 DSH 语言设置）；选择会自动记住
 
 ---
 
@@ -24,7 +26,7 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 2. 解压到所选目录（`<安装目录>\bin\tela.exe`）
 3. 自动下载 `ffmpeg.exe` 和 `ffprobe.exe` 到 `<安装目录>\bin`
 
-> tela 的发行包不自带 ffmpeg/ffprobe，插件会自动安装。也可以在「路径设置」里手动选择已有的 `tela.exe`。
+> tela 的发行包不自带 ffmpeg/ffprobe，插件会自动安装。也可以在「引擎设置」里手动选择已有的 `tela.exe`。
 >
 > 显卡要求：NVIDIA RTX 30 / 40 / 50 系（20 系及更老不支持）。
 >
@@ -34,106 +36,121 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 
 ## 第 2 步：下载模型
 
-默认模型目录是 **`<tela 安装目录>\model`**（例如 `D:\Tela\model`），插件会自动建好 `vae`、`text_encoders`、`upscale_models` 等子文件夹。
+完整文件清单见 **[MODELS.md](MODELS.md)**：按功能分组，每个文件同时给两个直链：
 
-直接下载地址（右键另存或用浏览器打开都可以）。**文件名不要改**，tela 按名字匹配。
+- **国内地址**：`hf-mirror.com`（Hugging Face 镜像）
+- **国外地址**：`huggingface.co`
 
-### A 套：INT8（画质最好）
+面板顶栏「说明文档」旁边的 **模型下载** 按钮打开同一份地址。模型文件不随插件或仓库分发。
 
-24G 显存最舒服；16G 也能跑。
+### 先选一套
 
-**主模型 · 首尾帧** → `model\diffusion_models\`
+| 显卡 / 显存 | 推荐档位 | 说明 |
+|---|---|---|
+| RTX 30 / 40 / 50，24GB 左右 | INT8 | 画质最好；主模型约 21 GB，文本编码器 27.14 GB |
+| RTX 30 / 40 / 50，16GB 或更低 | INT4（W4A8） | 省显存；主模型约 11.8 GB，文本编码器 14.73 GB |
+| RTX 50 系 Blackwell / RTX PRO 6000 / GB10 | NVFP4 | 只能使用 Sfumato 为 Tela 校准的 NVFP4 主模型；RTX 30/40 不能运行 |
 
-https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors
+同一套里主模型和文本编码器要配套：
 
-**主模型 · 参考图** → `model\diffusion_models\`
+- INT8 主模型 + `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`
+- INT4 主模型 + `qwen3vl_32b_minimax_h3_int4.safetensors`
+- NVFP4 主模型 + `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`（仅 Blackwell）
+- 视频/音频 VAE 和图片 VAE 三套通用；LoRA 可选。
 
-https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/resolve/main/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors
+### 每个功能要哪些模型
 
-**文本编码器** → `model\text_encoders\`
+| 功能 | 主模型 | 还需要的文件 |
+|---|---|---|
+| 首尾帧 / 长视频 | FL2VA | Qwen3-VL 32B 文本编码器、视频 VAE、音频 VAE；可选 FL2VA LoRA |
+| 参考图 | Ref2VA | 文本编码器、视频 VAE、音频 VAE；可选 Ref2VA LoRA |
+| 重绘 | Ref2VA | 文本编码器、图片 VAE（2D） |
+| 文生图 / 图生图 | H3-Image | 文本编码器、图片 VAE（2D） |
+| 换人 | Viggle Remake Swap | 文本编码器、视频 VAE、音频 VAE |
+| 换场景 | Viggle Remake Edit | 文本编码器、视频 VAE、音频 VAE |
+| 超分 | RelayVSR 2x | 匹配的 RelayVSR 2x VAE |
 
-https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors
+### ⚠ 生图（H3-Image）特别说明
 
-**视频 VAE** → `model\vae\`
+**普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。** 例如 `Comfy-Org/MiniMax-H3-Image` 的 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`，以及社区里各种 ComfyUI NVFP4 生图权重，都不能填进 Tela 的 H3-Image 主模型位置。
 
-https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors
+请使用 [MODELS.md](MODELS.md) 里列出的 Tela 支持版本：
 
-**音频 VAE** → `model\vae\`
+- `Comfy-Org/MiniMax-H3-Image` 的 INT8 convrot 主模型；
+- `sfumato-ai/MiniMax-H3-INT4` 的 `minimax-h3-image-int4.safetensors`；
+- `sfumato-ai/MiniMax-H3-NVFP4` 的 `minimax-h3-image-nvfp4.safetensors`（仅 Blackwell）。
 
-https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors
+文生图 / 图生图还需要 Qwen3-VL 32B 文本编码器和 2D 图片 VAE（推荐 `ostris_h3_image_vae_fp16.safetensors`，官方备用 `minimax_h3_image_vae_fp16.safetensors`）。重绘使用 Ref2VA 主模型 + 图片 VAE，不要选成 H3-Image。
 
-**加速 LoRA · 首尾帧** → `model\loras\`
+### 放哪里和文件放置
 
-https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors
+默认模型目录是 **`<tela 安装目录>\model`**（例如 `D:\Tela\model`），插件会自动建好 `vae`、`text_encoders`、`upscale_models` 等子文件夹。下表是建议位置；插件**不再扫描目录**，每个功能版本都可以直接选择任意位置的绝对路径，ComfyUI 里已经有的兼容文件也可以直接复用。
 
-**加速 LoRA · 参考图** → `model\loras\`
+| 类型 | 建议位置 |
+|---|---|
+| 主模型（FL2VA / Ref2VA / H3-Image / Viggle） | `model\diffusion_models\` |
+| 文本编码器 | `model\text_encoders\` |
+| 视频 / 音频 / 图片 VAE | `model\vae\` |
+| 可选 LoRA、DWD 适配器 | `model\loras\` |
+| 超分模型 | `model\upscale_models\` |
 
-https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors
+**文件名不要改**。插件和 Tela 都会用文件名判断模型角色和量化类型。
 
-### B 套：INT4（16G 显存首选）
+### 仓库入口（文件直链见 MODELS.md）
 
-**主模型 · 首尾帧** → `model\diffusion_models\`
+| 模型仓库 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|
+| Comfy-Org/MiniMax-H3（INT8 视频、文本编码器、VAE、LoRA） | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3) |
+| Comfy-Org/MiniMax-H3-Image（H3-Image INT8、图片 VAE 备用） | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) |
+| sfumato-ai/MiniMax-H3-INT4（INT4 视频/生图、INT4 文本编码器） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4) |
+| sfumato-ai/MiniMax-H3-NVFP4（NVFP4 视频/生图，仅 Blackwell） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4) |
+| ostris/ostris_h3_image_vae（推荐图片 VAE） | [国内](https://hf-mirror.com/ostris/ostris_h3_image_vae) | [国外](https://huggingface.co/ostris/ostris_h3_image_vae) |
+| Viggle/Viggle-Remake（换人 / 换场景） | [国内](https://hf-mirror.com/Viggle/Viggle-Remake) | [国外](https://huggingface.co/Viggle/Viggle-Remake) |
+| Comfy-Org/RelayVSR（超分） | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR) | [国外](https://huggingface.co/Comfy-Org/RelayVSR) |
 
-https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors
-
-**主模型 · 参考图** → `model\diffusion_models\`
-
-https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-ref2va-int4.safetensors
-
-**文本编码器** → `model\text_encoders\`
-
-https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors
-
-**VAE 和 LoRA**：和 A 套完全相同，照上面 4 个链接下载即可。
-
-### 超分权重（可选）
-
-放在 `<模型目录>\upscale_models\`；配套 VAE 平铺放到 `<模型目录>\vae\`：
-
-- [relayvsr_x2_lightx2v_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/RelayVSR/blob/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors)
-- [relayvsr_flash_vae_x2_fp32.safetensors](https://huggingface.co/Comfy-Org/RelayVSR/blob/main/vae/relayvsr_flash_vae_x2_fp32.safetensors)
-
-### 国内下载慢
+用命令行下载时，国内镜像可以先设：
 
 ```powershell
 $env:HF_ENDPOINT = "https://hf-mirror.com"
 ```
 
-模型也可以手动下载，不要求命令行；使用 `hf` 命令批量下载见下方「命令行批量下」。
+---
+
+## 第 3 步：配置每个功能的模型版本
+
+主界面包含「首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 换人 / 换场景 / 超分 / 图片库 / 视频库 / 引擎日志」等页签。在「首尾帧 / 参考图 / 文生图 / 重绘 / 换人 / 换场景 / 超分」任一功能：
+
+1. 点当前页签右侧的模型版本（例如 **首尾帧 | Pika H3**）打开版本下拉，或点页签栏右侧的 **「修改配置」**
+2. 配置窗口按三级操作：
+   - **第一级：功能** — 首尾帧 / 参考图 / 文生图 / 重绘 / 换人 / 换场景 / 超分；图生图共用文生图的 H3-Image 版本，长视频共用首尾帧版本
+   - **第二级：模型版本** — 例如 `Pika H3`、`Pi H3`，以及 `＋ 新增模型版本`。新版本名称由你填写，不再自动生成技术性名字
+   - **第三级：文件与参数** — 版本名称、模型类型、模型文件、LoRA 和采样参数
+3. 每个模型文件只有一行地址输入框和「选择文件」按钮；直接粘贴绝对路径或点按钮选择文件即可。插件**不再扫描模型目录，也不提供候选列表**
+4. 首尾帧功能的版本类型是「标准」或「Pi H3（DWD）」。DWD 版本不使用视频 VAE，但需要 DWD Adapter；标准版本使用视频 / 音频 VAE。文生图 / 图生图选择 H3-Image 主模型 + 文本编码器 + 图片 VAE；重绘选择 Ref2VA 主模型 + 文本编码器 + 图片 VAE，**不要选反**
+5. 点「保存并检查」。保存前会先检查：通过后保存并自动关闭窗口；新版本检查通过后会自动设为当前版本。发现问题会弹窗，可「返回修改」，或「保存为草稿并关闭」；如果改的是当前正在使用的版本，保存前会额外提醒。已有版本保存后如需设为当前，可在页签旁的版本下拉里切换，或重新打开配置点「设为当前」
+
+引擎会使用每个功能当前选中的版本。**不需要先手动启动引擎**：生成任务、长视频和手动「启动当前功能引擎」都会使用当前功能的版本，并在需要时自动启动或重启引擎。
+
+「引擎设置」里现在只保留 **tela.exe**：模型目录、ComfyUI 模型目录和候选扫描字段已移除。模型文件在每个功能版本的「修改配置」里逐个填写。
 
 ---
 
-## 第 3 步：配置模型与文本编码器
+## 第 4 步：生成
 
-点引擎区的 **「配置模型」**：
+在功能里直接提交即可。如果引擎没有启动、功能版本和引擎当前版本不一致，或者模型内容有变化，插件会自动启动 / 切换并重启引擎（约 30 秒）。有任务运行时会阻止切换。
 
-1. 选「首尾帧」或「参考图」页签，选择主模型（checkpoint）
-2. 需要的话选 LoRA 和强度，其他采样参数一般保持默认
-3. 底部「文本编码器」可以留空让插件自动查找，也可以点「选择文件…」指定
-   - 文本编码器是整个工作台共用的；路径设置里的「文本编码器文件」也是同一项
-   - 保存后会自动重新扫描；**启动/重启引擎后生效**
-4. 点「保存」
+AI 扩写旁边的**「提示词风格」按钮**用来选择当前功能使用的提示词风格；菜单底部「管理提示词风格…」按功能列出风格，可新建、复制、删除并进入详情编辑。标准 H3 按官方视频 skill `h3-prompt-writing`，标准风格不预置额外的可选要求，自定义风格可以追加自己的要求，并可显式覆盖正文语言和镜头偏好。H3 字段、结构、标签和原文保留规则固定；自定义风格里的 skill 要求可以粘贴在「额外要求」中。「规范提示词」不套用这些风格。
 
-也可以打开「路径设置」：
-
-- **模型目录**：只有模型不在 `<安装目录>\model` 时才需要填
-- **ComfyUI 模型目录**：ComfyUI 用户填 ComfyUI 的 `models` 文件夹
-- **tela.exe**：更换已有 tela 安装时选它
-
----
-
-## 第 4 步：启动引擎并生成
-
-点 **「启动引擎」**，看到「就绪」后：
-
-- **首尾帧**：填提示词，可给首帧/尾帧或纯文字；可点「转 H3 格式」整理提示词，提交任务
+- **首尾帧**：填提示词，可给首帧/尾帧或纯文字；可点「规范提示词」整理提示词，提交任务
 - **参考图**：放参考图/视频/音频，写六段式提示词，提交任务
+- **文生图 / 图生图**：用 H3-Image 主模型生成或修改图片；**必须使用 Tela 支持的 H3-Image 模型，不能用普通 ComfyUI NVFP4 生图权重**
+- **重绘**：用 Ref2VA 主模型 + 图片 VAE 对底图重绘；它与文生图 / 图生图使用不同的主模型
 - **长视频**：自己管理片段，支持 AI 写分段长文、拆分、自动串行生成、自动合并
-- **换人 / 换场景**：上传引导视频，按页面 4 步填参考帧/底图/提示词后提交
-- **超分**：在超分页选择视频库里的源文件 → 选模型 → 开始（需要先停主引擎）
+- **换人 / 换场景**：换人用引导视频 + 参考图（常见做法：图 1 放脸、图 2 放身体/服装）+ 提示词，钉帧可选；换场景用源视频 + 目标帧 + 提示词，目标帧建议钉到它取自的源帧号，尤其是有切镜或需要锁定构图时；不钉帧时参考图只作为外观参考，位置由模型决定。两页的参考图框都支持拖动、粘贴、上传/更换、放大和清除；下方结果与首尾帧一样显示为任务列表
+- **超分**：在超分功能里选择视频库里的源文件 → 选模型 → 开始（需要先停主引擎）
 - **视频库**：播放、打开文件夹、删除、合并所选；每行可「续首尾帧」「续参考图」把最后一帧接到新镜头
 
-任务完成后默认自动保存到 `<安装目录>\output`，并在视频库里出现。
+任务完成后默认自动保存到 `<安装目录>\output`，视频在视频库里出现，图片在图片库里出现（文件在 `output\image`）。
 
 ---
 
@@ -144,23 +161,24 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 ```
 Tela 工作台 → 一键下载并安装（选 D:\Tela 之类的目录）
 → 按第 2 步下载模型放到 D:\Tela\model
-→ 配置模型（选模型 / 文本编码器）
-→ 启动引擎 → 首尾帧页生成第一条视频
+→ 在首尾帧页签旁点版本或点「修改配置」，选择模型文件并保存
+→ 直接提交第一条视频（引擎会自动启动）
 ```
 
 ### 2. ComfyUI 用户
 
-1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 `models` 文件夹，保存后自动扫描
-2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的，不需要复制
-3. **VAE 需要复制**到 `<tela 安装目录>\model\vae`，平铺不要放子文件夹；超分 VAE 也一样
-4. 配置模型 → 启动引擎
+1. 打开页签旁的版本下拉或「修改配置」，直接填写 / 选择 ComfyUI 里的模型文件路径
+2. 主模型、LoRA、文本编码器和 VAE 都可以留在 ComfyUI 原来的目录里，不需要复制；VAE 可以直接选择嵌套子目录里的文件
+3. 文件选择器会从当前路径所在目录附近开始，方便连续选择同一个模型文件夹里的文件
+4. 保存并检查（检查通过后自动关闭）；生成时引擎会自动启动或切换
+5. **只复用 Tela 支持的权重**：Comfy-Org / ComfyUI 的普通 NVFP4 H3-Image 生图主模型不能用于 Tela，详见 [MODELS.md](MODELS.md) 的生图说明
 
 ### 3. 原来就用 tela 的用户
 
-1. 在「路径设置」的 `tela.exe` 一格直接选择你现有的 `tela.exe`
-2. 如果模型不在安装目录下的 `model`，填正确的「模型目录」
-3. 在「配置模型」里选首尾帧/参考图/换人/换场景的模型配置，启动引擎即可
-4. 缓存、输出、输入、日志都会集中到当前安装目录下，不会再占 C 盘用户目录
+1. 在「引擎设置」的 `tela.exe` 一格选择你现有的 `tela.exe`
+2. 升级插件并重新加载后，首次使用新版本时会自动把旧预设迁移成各功能的模型版本，并备份旧配置为 `tela-workbench.v1-backup-*.json`
+3. 迁移出的版本带「请确认」标记；打开各功能的「修改配置」，核对文件并勾选迁移确认后再使用
+4. 同一功能可以保存多个版本（例如 `Pika H3` 和 `Pi H3`），在页签旁的下拉框切换；旧的固定预设文件不会被改写
 
 ---
 
@@ -193,7 +211,7 @@ D:\Tela\
 └── tela-workbench.log
 ```
 
-**VAE 必须平铺在 `model\vae\` 下面**，不能放进子文件夹（tela 不递归子目录）。文本编码器、主模型、LoRA 可以嵌套在子目录里。
+VAE 可以放在任意目录（包括 ComfyUI 的嵌套 `vae` 子目录）；在功能版本配置里直接选择/填写文件路径即可。
 
 ---
 
@@ -203,18 +221,27 @@ D:\Tela\
 $root = "D:\Tela\model"
 mkdir "$root\diffusion_models", "$root\text_encoders", "$root\vae", "$root\loras" -Force
 
-# A 套 INT8
+# 视频 INT8（首尾帧 + 参考图共用文本编码器和 VAE）
 hf download Comfy-Org/MiniMax-H3 `
   diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors `
+  diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors `
   text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors `
   vae/minimax_h3_video_vae_int8_convrot.safetensors `
   vae/minimax_h3_audio_vae_fp32.safetensors `
   loras/pika_h3_flex_fl2va_v1_bf16.safetensors `
   loras/pika_h3_flex_ref2va_v1_bf16.safetensors `
   --local-dir "$root"
+
+# H3-Image 生图 INT8 主模型 + 推荐 2D 图片 VAE
+hf download Comfy-Org/MiniMax-H3-Image `
+  diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors `
+  --local-dir "$root"
+hf download ostris/ostris_h3_image_vae `
+  ostris_h3_image_vae_fp16.safetensors `
+  --local-dir "$root\vae"
 ```
 
-没装 `hf` 命令：`pip install -U "huggingface_hub[cli]"`。
+没装 `hf` 命令：`pip install -U "huggingface_hub[cli]"`。这里只演示 INT8 视频和 H3-Image；其余 INT4、NVFP4、参考图、换人/换场景、超分和文件直链见 [MODELS.md](MODELS.md)。
 
 ---
 
@@ -222,14 +249,17 @@ hf download Comfy-Org/MiniMax-H3 `
 
 | 问题 | 处理 |
 |---|---|
-| 找不到 tela / 按钮灰 | 先一键安装，或在路径设置里选 `tela.exe` |
+| 找不到 tela / 按钮灰 | 先一键安装，或在「引擎设置」里选 `tela.exe` |
 | 缺 ffmpeg / 播放没时长 | 引擎区点自动安装 ffmpeg，或从 https://www.gyan.dev/ffmpeg/builds/ 手动下载后放到 `<安装目录>\bin` |
-| 缺文本编码器 | 下载文本编码器放到 `model\text_encoders`，或在「配置模型」/「路径设置」手填文件；保存后重新扫描 |
-| 缺 VAE | 把 VAE 平铺放到 `model\vae`（不能放子文件夹） |
+| 缺文本编码器 | 在对应功能版本里点「修改配置」，选择文本编码器文件（需要 Qwen3-VL 32B；小型编码器需要 Plato Key，当前不替代） |
+| 缺 VAE | 在对应功能版本里点「修改配置」，直接选择 VAE 文件；不需要平铺复制 |
+| 生图报错 / 模型加载失败 | 如果是普通 ComfyUI NVFP4 H3-Image 主模型，Tela 不支持；改用 [MODELS.md](MODELS.md) 列出的 Tela 支持版本（INT8 / INT4 / NVFP4） |
+| NVFP4 无法启动 | NVFP4 只支持 Blackwell（RTX 50 系 / RTX PRO 6000 / GB10）；RTX 30/40 请用 INT8 或 INT4，并确认主模型和文本编码器配套 |
 | 引擎启动慢 | 首次加载权重需要 30–120 秒，看「引擎日志」确认进度 |
-| 长视频提示引擎未启动 | 点横幅的「切换并重启」或先启动引擎；长视频需要首尾帧（FL2VA）预设 |
-| 改了引擎/模型/文本编码器不生效 | 重新扫描并启动或重启引擎 |
-| 想清理填写的内容 | 顶栏「清空草稿…」只清页面表单，不动配置和文件 |
+| 长视频提示引擎未启动 | 长视频复用首尾帧功能当前选中的版本；直接点开始即可，插件会自动启动 / 切换 |
+| 旧配置迁移后不能启动 | 打开功能「修改配置」，核对文件并勾选迁移确认，保存后再试 |
+| 改了引擎/模型不生效 | 在功能里选择/保存版本；生成前会自动切换，也可点摘要里的「切换并重启」 |
+| 想清理填写的内容 | 顶栏「清空草稿…」只清功能表单，不动配置和文件 |
 | 想释放 C 盘空间 | 模型、缓存、输出已经都在安装目录下；如以前留过 `C:\Users\<你>\.cache\tela` 可自行删除 |
 
-更多实现细节见 `DETAIL.md`，排错手册见 `AGENT.md`；面板顶栏的「说明文档」「致谢」也能看到简介和项目链接。
+模型地址完整见 [MODELS.md](MODELS.md)；更多实现细节见 `DETAIL.md`，排错手册见 `AGENT.md`。面板顶栏的「说明文档」「模型下载」「致谢」也能看到说明、下载地址和项目链接。
