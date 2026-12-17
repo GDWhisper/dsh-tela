@@ -6,7 +6,7 @@ Unofficial Windows plugin for [DeepSeek Harness](https://github.com/deepseek-ai/
 
 English | [中文](#中文)
 
-Repository: <https://github.com/gjunyoung/dsh-tela>
+Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.0.1](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.0.1) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ## Features
 
@@ -28,6 +28,13 @@ Repository: <https://github.com/gjunyoung/dsh-tela>
 - Model-config saves check before writing; passing checks save and close, while failures let you return to editing or save a draft and close
 - English / 中文 interface; new generated files use default names in the selected language
 - Monitor engine logs, VRAM/RAM usage, running jobs, and progress from the panel
+
+## Changelog
+
+The complete v1.0.1/v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
+
+- **v1.0.1** — npm publication (`dsh-tela`), complete changelog and release notes, README install updates; runtime code is unchanged from v1.0.0.
+- **v1.0.0** — per-function model versions and migration; H3-Image text-to-image, image-to-image and redraw plus the image library; reference-audio labels and extra audio; prompt normalization and per-function prompt styles; model download guide with the H3-Image NVFP4 warning; UI and documentation updates.
 
 ## Screenshots
 
@@ -51,7 +58,7 @@ Chinese UI:
 - DSH `^0.3.0-rc.2` (tested with DSH 0.3.0-rc.2)
 - A supported NVIDIA GPU and driver; see tela's hardware requirements
 - tela (tested with 0.5.21), ffmpeg/ffprobe, and model files
-- Enough disk space for tela and the MiniMax-H3 model files
+- Enough disk space for tela and the MiniMax-H3 / H3-Image model files
 
 ## Model downloads
 
@@ -65,15 +72,18 @@ Open the **模型下载** button beside **说明文档** in the panel top bar, o
 2. Install the plugin with one of these methods:
 
    ```bash
-   # Prebuilt GitHub Release package (recommended)
-   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.0.0/dsh-tela-1.0.0.tgz
+   # npm package
+   dsh plugin add dsh-tela
+
+   # Or prebuilt GitHub Release package
+   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.0.1/dsh-tela-1.0.1.tgz
 
    # Or install directly from the GitHub repository
    dsh plugin add github:gjunyoung/dsh-tela
    ```
 
-   You can also paste either the Release tarball URL or the repository URL into **Plugins → Add plugin**.
-   The npm package name is prepared as `dsh-tela`, but it is not published on npm yet; once it is, `dsh plugin add dsh-tela` will work too.
+   You can also paste `dsh-tela`, the Release tarball URL, or the repository URL into **Plugins → Add plugin**.
+   The npm package is [`dsh-tela`](https://www.npmjs.com/package/dsh-tela); `dsh plugin add dsh-tela` installs the latest npm release.
 3. Enable the plugin if it is not enabled yet. Open the **Tela** entry in the left sidebar.
 4. Use **Install engine / 一键下载并安装** in the engine card to install tela and ffmpeg, or point **Engine settings / 引擎设置** at an existing `tela.exe`.
 5. Open **模型下载** beside **说明文档** (or [docs/MODELS.md](docs/MODELS.md)) and download the required models. You can place them anywhere you prefer; an existing ComfyUI folder is fine for compatible files.
@@ -108,7 +118,7 @@ The plugin exposes local routes under `/api/tela-workbench` on the DSH Web serve
 - Only RelayVSR upscaling is currently integrated
 - tela and model licenses are separate from this plugin's license
 - Switching functions, versions, or model-content changes requires an engine restart (about 30 seconds); the panel shows when the running engine differs from the current function and switches automatically before the next generation when no job is running
-- Some operations (model scans, upscaling, engine start) can take a long time and depend on the local GPU and files
+- Some operations (model validation, upscaling, engine start) can take a long time and depend on the local GPU and files
 
 ## License and upstream notices
 
@@ -125,6 +135,8 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 > 本项目是社区作品，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重。
 
+最新发布：[v1.0.1](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.0.1) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
+
 ### 功能
 
 - 一键安装/更新 tela 和 ffmpeg，或指定已有的 `tela.exe`
@@ -140,6 +152,13 @@ This is an unofficial community integration. If you are unsure whether your use 
 - 主提示词区和长视频区都从提示词风格菜单底部进入“管理提示词风格…”；按功能列出提示词风格，可以新建、复制、删除并进入详情编辑。H3 字段、结构、标签和原文保留规则固定，其余要求由用户添加
 - 模型配置保存先检查再决定是否写盘；检查通过后保存并关闭，发现问题可返回修改，或保存为草稿并关闭
 - 中英文界面切换；新生成文件的默认文件名跟随当前界面语言
+
+### 更新记录
+
+完整列表见 [CHANGELOG.md](CHANGELOG.md)。
+
+- **v1.0.1** — npm 发布（`dsh-tela`），补齐完整更新记录、README 和 Release 说明；运行时代码与 v1.0.0 相同。
+- **v1.0.0** — 按功能保存模型版本与迁移；H3-Image 文生图/图生图/重绘和图片库；参考音频标签与额外音频；规范提示词和提示词风格；带 H3-Image NVFP4 警告的模型下载页；界面与文档更新。
 
 ### 要求
 
@@ -158,10 +177,16 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 1. 在 Windows 上安装 DSH。
 2. 任选一种方式安装：
-   - 推荐：GitHub Release 安装包：
+   - npm 包：
 
      ```powershell
-     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.0.0/dsh-tela-1.0.0.tgz
+     dsh plugin add dsh-tela
+     ```
+
+   - GitHub Release 安装包：
+
+     ```powershell
+     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.0.1/dsh-tela-1.0.1.tgz
      ```
 
    - 或直接安装 GitHub 仓库：
@@ -170,8 +195,8 @@ This is an unofficial community integration. If you are unsure whether your use 
      dsh plugin add github:gjunyoung/dsh-tela
      ```
 
-   - 也可以在 DSH 的 **插件 → 添加插件**里粘贴上面任一地址。
-   - npm 包名已准备为 `dsh-tela`，但尚未发布；发布后也可以直接填 `dsh-tela`。
+   - 也可以在 DSH 的 **插件 → 添加插件**里粘贴 `dsh-tela`、Release 包地址或仓库地址。
+   - npm 包是 [`dsh-tela`](https://www.npmjs.com/package/dsh-tela)，`dsh plugin add dsh-tela` 会安装 npm 上的最新版本。
 3. 启用插件，点击左侧边栏的 **Tela**。
 4. 用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。
 5. 点顶栏 **说明文档旁边的“模型下载”**（或看 [docs/MODELS.md](docs/MODELS.md)），按自己的显存档位下载模型，放到任意目录；已经在 ComfyUI 里且 Tela 兼容的文件也可以直接用。
@@ -179,11 +204,11 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 升级说明：旧版本的模型预设会在插件首次加载时迁移为每个功能的版本，并自动备份为 `tela-workbench.v1-backup-*.json`。迁移出的版本带「请确认」标记，需要打开「修改配置」，核对文件并勾选迁移确认后才能启动引擎。所有模型都按绝对路径使用；VAE 可以留在 ComfyUI 的嵌套子文件夹里，不再需要复制到平铺目录。
 
-完整的安装、模型目录和排错说明见 [docs/INSTALL.md](docs/INSTALL.md)、[docs/MODELS.md](docs/MODELS.md) 与 [docs/DETAIL.md](docs/DETAIL.md)。
+完整的安装、模型目录和排错说明见 [docs/INSTALL.md](docs/INSTALL.md)、[docs/MODELS.md](docs/MODELS.md) 与 [docs/DETAIL.md](docs/DETAIL.md)；版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 模型文件不随仓库分发；tela 和模型权重分别遵守它们自己的许可证。tela 当前使用 Business Source License 1.1，使用前请阅读[上游许可证](https://github.com/sfumato-ai/tela/blob/main/LICENSE)。
 
-GitHub 仓库是 `gjunyoung/dsh-tela`，npm 包名已准备为 `dsh-tela`（暂未发布）。
+GitHub 仓库是 `gjunyoung/dsh-tela`，npm 包是 [`dsh-tela`](https://www.npmjs.com/package/dsh-tela)。
 
 ## Development
 

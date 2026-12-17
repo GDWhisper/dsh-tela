@@ -5,7 +5,9 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 
 模型的完整下载地址单独放在 [MODELS.md](MODELS.md)，面板顶栏「说明文档」旁边也有 **模型下载** 按钮。
 
-> 名字说明：界面显示名是 **Tela 工作台**，npm 包名为 `dsh-tela`。面板 ID、API 路由、配置文件名和草稿 key 仍沿用 `dsh-tela-workbench`，不要修改这些内部标识，以免丢配置或草稿。
+> 名字说明：界面显示名是 **Tela 工作台**，npm 包为 `dsh-tela`。面板 ID、API 路由、配置文件名和草稿 key 仍沿用 `dsh-tela-workbench`，不要修改这些内部标识，以免丢配置或草稿。
+>
+> 安装插件：运行 `dsh plugin add dsh-tela`（npm），或使用 GitHub Release 安装包 / 仓库地址；版本变化见 [CHANGELOG.md](../CHANGELOG.md)。
 
 **打开面板**：
 
