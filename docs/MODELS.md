@@ -61,6 +61,7 @@
 | 图片 VAE（官方备用，2D） | `Comfy-Org/MiniMax-H3-Image` → `vae/minimax_h3_image_vae_fp16.safetensors` | `model\vae\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) |
 
 - 视频、音频 VAE 用于视频生成（首尾帧、参考图、长视频、换人/换场景）。
+- 普通视频功能会把选中的视频 VAE 同时传给 Tela 的编码器和解码器；解码精度按文件名选择（int8 / int4 / fp16）。文件可以留在 ComfyUI 的嵌套目录里，插件会传绝对路径。
 - 图片 VAE 用于文生图、图生图、重绘。Ostris 版是 Tela 推荐项，官方版是自动回退项；两个二选一即可。
 
 ## 主模型：首尾帧 / 长视频
@@ -117,7 +118,7 @@
 
 **不要使用：** `Comfy-Org/MiniMax-H3-Image` 的 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`（普通 ComfyUI NVFP4）或任何社区 ComfyUI NVFP4 生图权重。它们不在 Tela 支持清单中。NVFP4 H3-Image 请只用上表的 `sfumato-ai/MiniMax-H3-NVFP4` 文件，并且只能用于 Blackwell 显卡。
 
-文生图 / 图生图还需要 [文本编码器](#公共模型文本编码器) 和 [图片 VAE](#公共模型vae)。
+文生图和图生图是两个独立的模型配置页，两者都需要 [文本编码器](#公共模型文本编码器) 和 [图片 VAE](#公共模型vae)，并可以分别设置 LoRA。**图生图（带参考图）还需要一个 H3 视频 VAE** 来编码输入图片；请在图生图版本的「视频 VAE」一栏选择它（`minimax_h3_video_vae_int8_convrot.safetensors` 或 fp16 版都可以，若文件在 ComfyUI 的嵌套子文件夹里也能选）。文生图版本不需要视频 VAE；图生图缺视频 VAE 时 Tela 的 latent 参考图编辑会报 video VAE encoder not found。
 
 ## 超分：RelayVSR 2x（可选）
 

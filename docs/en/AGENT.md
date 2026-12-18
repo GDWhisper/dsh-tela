@@ -1,0 +1,353 @@
+# Configuration and troubleshooting manual for AI (Tela Workbench)
+
+> English | [中文](../AGENT.md)
+
+The reader is an **agent acting on behalf of the user**. Only verifiable facts, commands, and decision criteria are written here.
+For human-oriented steps, see `INSTALL.md`; for model download links, see `MODELS.md`; for the panel API and implementation, see `DETAIL.md`.
+
+The UI display name is **Tela Workbench**; the npm package name and client module ID are `dsh-tela`. The panel ID, right-side tab ID, API route, profile configuration filename, and draft localStorage key still use `dsh-tela-workbench`; do not change these internal identifiers, or profile configuration or draft data will be lost.
+
+The UI uniformly calls model configuration pages "features"; internal code, configuration fields, and API parameters still use `page` / `pageId`.
+
+---
+
+## 1. What this plugin does
+
+Brings local `tela` (the C++/CUDA inference engine for MiniMax-H3 / H3-Image) into DSH:
+install/detect the engine, manage model versions per feature (explicit absolute paths + LoRA + parameters), start the engine, submit First/Last frame / Reference / Long video / Text to image / Image edit / Redraw / Person swap / Scene change / Upscale jobs, save finished clips and images, and manage the Video library and Image library.
+
+UI entry points: the "Tela" icon in the left sidebar opens the main panel; the "Tela Workbench" button at the top of the conversation opens the same workbench in the right sidebar through `sidebarRight.openTab('tela-workbench')`. Registering the right-side tab type depends on the client plugin injecting `sidebarRightTabs` and `sidebarRight` (see "UI entry points and the right sidebar" in `DETAIL.md`).
+
+The UI supports switching between Chinese and English: the top bar button toggles between `English` / `中文` and affects only the plugin panel, not DSH's language setting (do not call `locale.setLocale`); the left sidebar name is fixed to `Tela`. The language choice is stored in `localStorage['tela-workbench.lang.v1']`, and the English copy dictionary is embedded in `client.js` as `EN_DICT`; Chinese errors/status returned by the Host also go through the same translation pipeline (exact match + dynamic rules + fragment fallback), while filenames and paths are protected from rewriting.
+
+In the English UI, new jobs' default filenames use English prefixes (`first-last-frame-`, `reference-`, `person-swap-`, `scene-change-`, `long-video-`, `last-frame-`), while the Chinese UI keeps the Chinese prefixes; grouping/identifying jobs by name supports both prefixes. Relevant requests pass the current `lang` or default `name` to the Host, and the Host also names intermediate frames/merged files according to that language.
+
+**Can already be done automatically**: downloading and installing tela, automatically installing ffmpeg/ffprobe, downloading cache directories, extracting the last frame, and merging videos.
+**Still requires manual user action**: downloading model weights (the top bar's "Model downloads" and `MODELS.md` provide domestic/international links), and selecting model files for a new version in the feature's "Modify configuration".
+
+Side effects for the user (consent must be obtained first):
+- Starting the engine uses VRAM and 10–20 GB of RAM and keeps the GPU fully loaded for several minutes
+- One-click installation downloads and writes to the chosen installation folder (an archive of about 500 MB, about 1.5 GB after extraction; ffmpeg is an archive of about 35 MB)
+- Writes the profile configuration `%DSH_PROFILE_DIR%\tela-workbench.json`
+- Deleting finished clips really deletes files from disk
+- Long video submits multiple generation jobs serially and may run for a long time
+
+---
+
+## 2. Environment facts
+
+Based on the user-selected **`<tela installation folder>`** (default example `D:\Tela`):
+
+| Item | Value |
+|---|---|
+| Plugin configuration | `%DSH_PROFILE_DIR%\tela-workbench.json` |
+| Engine binary | `<installation folder>\bin\tela.exe` (`TELA_WORKBENCH_EXE` overrides) |
+| Model directory | `<installation folder>\model` (displays "Not set" when tela is not detected; does not automatically create a C: drive directory) |
+| Output / input | `<installation folder>\output` / `<installation folder>\input` |
+| Cache | `<installation folder>\cache`; spill is `<installation folder>\cache\spill` |
+| Log / index | `<installation folder>\tela-workbench.log` / `library.json` |
+| Model version configuration | `%DSH_PROFILE_DIR%\tela-workbench.json` → `schemaVersion: 2`, `pageConfigs` |
+| Prompt styles | `%DSH_PROFILE_DIR%\tela-prompt-profiles.json` (the full style array after saving) |
+| Legacy fixed presets | `<installation folder>\presets\dsh-{fl2va,ref2va,viggle-swap,viggle-edit}.txt` (migration source only) |
+| ffmpeg / ffprobe | `<installation folder>\bin\ffmpeg.exe` / `ffprobe.exe` |
+| Service port | `127.0.0.1:8765` (`TELA_WORKBENCH_PORT` overrides) |
+| Panel API prefix | `/api/tela-workbench` |
+
+The plugin injects the child process environment: `TELA_MODELS=<model directory>`, `COMFYUI_MODELS=<comfyDir>` when a ComfyUI directory is set, `TELA_CACHE=<cache directory>`, and `TELA_SPILL_DIR=<spill directory>`, and prepends `<installation folder>\bin` to `PATH` (tela on Windows finds ffmpeg/ffprobe through PATH; currently tested against 0.5.24).
+
+Without tela, the working directory falls back to `tela-workbench` under the profile; once tela is detected, it automatically switches to the installation folder.
+
+---
+
+## 3. Detection flow
+
+### 3.1 Find tela
+
+Order: `exe` in the profile configuration → the `TELA_WORKBENCH_EXE` environment variable → `where tela` (PATH) → common directories (`<installation folder>\bin`, `D:\tela\bin`, `%LOCALAPPDATA%\tela\bin`, `~\tela\bin`, etc.).
+Run `tela --version` on the candidates; the first successful one is selected and written back to the configuration; `POST /scan` can trigger this manually.
+
+### 3.2 Model version checks (replacing the old doctor model determination)
+
+Environment detection is only responsible for finding tela / ffmpeg and reading their versions. Model availability is determined by explicit file validation for each feature version (`GET /model-config?page=<id>` or `modelPages` in `/state`):
+
+- Each version must have the required roles (checkpoint, text encoder, video VAE, audio VAE; DWD versions use DWD Adapter instead of video VAE; the Upscale feature uses upscaler + upscalerVae)
+- Files must use absolute paths, exist, and have readable safetensors headers
+- Clearly wrong roles cannot be bypassed through confirmation; files with unrecognizable roles can be confirmed with a checkbox
+- Migrated versions also carry `migrationPending` and require the user to check a confirmation
+- Currently tested against tela 0.5.24; below 0.5.20 → parameters may not match, so upgrade first
+
+### 3.3 Verify the service
+
+- `GET /api/tela-workbench/model-config?page=fl` to see the current version, default parameters, and per-version validation
+- `GET /api/tela-workbench/state` to see `engine.status`, `engine.session`, `modelPages`, `longFilm`
+- `POST /api/tela-workbench/engine/ensure { page: "fl" }`, then wait for `engine.status === "ready"`; failed configuration returns `code: "MODEL_CONFIG_INVALID"`
+
+---
+
+## 4. Model list (exact filenames)
+
+Models can remain in their original directories (including nested ComfyUI directories), but their absolute paths must be explicitly selected in the feature's version configuration. Filenames affect role detection, so renaming them arbitrarily is not recommended; files that cannot be recognized can be confirmed by the user.
+
+For complete domestic (`hf-mirror.com`) / international (`huggingface.co`) direct file links, see `docs/MODELS.md`.
+
+### Main models
+
+| Purpose | File | Size | Source |
+|---|---|---|---|
+| First/Last frame INT8 | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` | 21 GB | `Comfy-Org/MiniMax-H3` → `diffusion_models/` |
+| Reference INT8 (official base version) | `minimax_h3_ref2va_pruned_int8_convrot.safetensors` | 21 GB | `Comfy-Org/MiniMax-H3` → `diffusion_models/` |
+| Reference INT8 (Singularity community version, choose either) | `Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors` | 21 GB | `WarmBloodAban/Minimax-h3_Singularity` |
+| First/Last frame INT4 | `minimax-h3-fl2va-int4.safetensors` | 11.78 GB | `sfumato-ai/MiniMax-H3-INT4` → `dit/` |
+| Reference INT4 | `minimax-h3-ref2va-int4.safetensors` | 11.77 GB | `sfumato-ai/MiniMax-H3-INT4` → `dit/` |
+| First/Last frame NVFP4 (Blackwell only) | `minimax-h3-fl2va-nvfp4.safetensors` | 12.83 GB | `sfumato-ai/MiniMax-H3-NVFP4` → `dit/` |
+| Reference NVFP4 (Blackwell only) | `minimax-h3-ref2va-nvfp4.safetensors` | 12.83 GB | `sfumato-ai/MiniMax-H3-NVFP4` → `dit/` |
+| Text to image/Image edit INT8 (H3-Image) | `minimax_h3_image_pruned_int8_convrot.safetensors` | 21 GB | `Comfy-Org/MiniMax-H3-Image` → `diffusion_models/` |
+| Text to image/Image edit INT4 (H3-Image) | `minimax-h3-image-int4.safetensors` | 11.78 GB | `sfumato-ai/MiniMax-H3-INT4` → `dit/` |
+| Text to image/Image edit NVFP4 (H3-Image, Blackwell only) | `minimax-h3-image-nvfp4.safetensors` | 12.83 GB | `sfumato-ai/MiniMax-H3-NVFP4` → `dit/` |
+
+### H3-Image compatibility
+
+- H3-Image main models supported by Tela are defined by `docs/MODELS.md` and Tela's official list: INT8 convrot from `Comfy-Org/MiniMax-H3-Image`, INT4/W4A8 from `sfumato-ai/MiniMax-H3-INT4`, and NVFP4 from `sfumato-ai/MiniMax-H3-NVFP4` (Blackwell only).
+- **Ordinary ComfyUI / Comfy-Org NVFP4 H3-Image main models (such as `Comfy-Org/MiniMax-H3-Image` → `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`, or community ComfyUI NVFP4 image-generation packs) cannot be used with Tela.**
+- Tela quantization compatibility cannot be judged by filename role checks alone: the plugin may only confirm the "main model" role, while actual Tela loading still requires matching Tela weights.
+- "Redraw" uses the Ref2VA main model + 2D Image VAE; "Text to image" and "Image edit" are now two independent `image` / `imgedit` model configuration pages, both using the H3-Image main model + 2D Image VAE, with LoRA configured separately; an Image edit version can additionally set a Video VAE to encode reference images. The two cannot be mixed with Redraw.
+
+### Viggle Remake main models
+
+| Purpose | File | Source |
+|---|---|---|
+| Person swap INT8 (recommended) | `viggle_remake_swap_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
+| Scene change INT8 (recommended) | `viggle_remake_edit_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
+| Person swap / Scene change INT4 (optional) | `viggle-remake-swap-int4.safetensors` / `viggle-remake-edit-int4.safetensors` | `sfumato-ai/Viggle-Remake-INT4` → `dit/` |
+| Person swap / Scene change NVFP4 (optional, Blackwell only) | `viggle-remake-swap-nvfp4.safetensors` / `viggle-remake-edit-nvfp4.safetensors` | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/` |
+
+### Text encoders
+
+| Paired with | File | Size | Source |
+|---|---|---|---|
+| INT8 main model | `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` | 27.14 GB | `Comfy-Org/MiniMax-H3` → `text_encoders/` |
+| INT4 main model | `qwen3vl_32b_minimax_h3_int4.safetensors` | 14.73 GB | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/` |
+| NVFP4 main model (Blackwell only) | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | 15.69 GB | `Comfy-Org/MiniMax-H3` → `text_encoders/` |
+
+Each feature version stores its text encoder path separately. H3 video features need Qwen3-VL 32B; smaller encoders need a Plato Key, which the plugin currently does not support; such encoders should be reported as an error during version validation.
+
+### VAE
+
+| Purpose | File | Source |
+|---|---|---|
+| Video | `minimax_h3_video_vae_int8_convrot.safetensors` | `Comfy-Org/MiniMax-H3` → `vae/` |
+| Audio | `minimax_h3_audio_vae_fp32.safetensors` | Same as above |
+| Image (needed only for still frames, recommended) | `ostris_h3_image_vae_fp16.safetensors` | `ostris/ostris_h3_image_vae` |
+| Image (official fallback, 2D) | `minimax_h3_image_vae_fp16.safetensors` | `Comfy-Org/MiniMax-H3-Image` → `vae/` |
+
+### Upscale weights (RelayVSR 2x)
+
+- Model weights can be placed in any directory; upscale files can be entered directly as paths or selected from scanned model-directory candidates
+- An Upscale version stores the absolute paths of `upscaler` and `upscalerVae` separately; submission validates that their scales match
+- RelayVSR's scale is stored in the checkpoint: 2x weights can only be paired with a 2x VAE; currently only RelayVSR is integrated
+
+### Acceleration LoRA (optional)
+
+| Pipeline | File | Source |
+|---|---|---|
+| First/Last frame 6-step | `pika_h3_flex_fl2va_v1_bf16.safetensors` | `Comfy-Org/MiniMax-H3` → `loras/` |
+| Reference 6-step | `pika_h3_flex_ref2va_v1_bf16.safetensors` | Same as above |
+| First/Last frame comfy version | `pika_h3_flex_fl2va_comfy_bf16.safetensors` | `comfy/loras/` in `Pika-Labs/Pika-H3-Flex` |
+| Reference comfy version | `pika_h3_flex_ref2va_comfy_bf16.safetensors` | Same as above |
+
+LoRA paths in versions must be absolute. Without LoRA it is the original 25-step version, with the best quality but 3–4× slower.
+
+Pi-H3 1.5 (DWD) also requires a DWD Adapter: `Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` (or the 2-step version); only `kind=dwd` versions need it.
+
+---
+
+## 5. File placement and validation rules
+
+- **Runtime no longer relies on flat directories**: tela's flat VAE auto-discovery limitation does not affect this plugin, because the plugin passes each version's selected `--video-vae`, `--video-vae-decode`, `--audio-vae`, `--text-encoder`, etc. as explicit parameters to `tela serve` (or to `tela render` for Upscale)
+- VAEs can be placed in any nested ComfyUI directory; the user only needs to select the corresponding file from the options in the version configuration
+- The top of the model configuration page can scan the Tela model directory and, after adding a ComfyUI model directory, "Rescan"; every model file has a candidate dropdown, a "path input + Choose file" button, and also supports pasting an absolute path directly. Scanning does not exclude ordinary NVFP4 H3-Image main models, and the image-generation main model field displays a compatibility warning
+- When migrating legacy presets, the finder recursively scans the tela and ComfyUI model roots and selects common files for each feature; files that cannot be found remain in the corresponding version and trigger errors until the user corrects them
+- Legacy preset files themselves are not modified; they are migration sources, not runtime configuration
+- In Tela 0.5.22+, multipart requests to `/v1/videos` prioritize the form fields `audio` / `audios` as audio reference assets. All of the plugin's video entry points share `submitJob`; the audio mode is sent through the `options` field (such as `audio=generate`) and audio assets are uploaded through `ref`; do not change the audio mode back to the `audio` field
+
+---
+
+## 6. Model version configuration (schema 2)
+
+The configuration lives in `%DSH_PROFILE_DIR%\tela-workbench.json`; each feature has an `activeVersionId` and `versions[]`. Version fields:
+
+```json
+{
+  "id": "v...",
+  "name": "Pika H3",
+  "kind": "standard",
+  "files": { "checkpoint": "", "textEncoder": "", "videoVae": "", "audioVae": "", "imageVae": "", "dwdAdapter": "", "upscaler": "", "upscalerVae": "" },
+  "loras": [{ "path": "", "strength": 1, "apply": "fold" }],
+  "params": { "sampler": "euler", "steps": "", "cfg": "", "knots": "", "shift": "", "spark": "on" },
+  "confirmations": {},
+  "migrationPending": false
+}
+```
+
+Related APIs:
+
+- `GET /model-config?page=<fl|ref|image|imgedit|repaint|remake|scene|upscale>`: returns versions, default parameters, per-version validation, scan candidates (`candidates`), and scan directories (`scanDirs`)
+- `GET /model-candidates` / `POST /model-candidates`: return / force a rescan of model candidates; the ComfyUI model directory is saved through `POST /settings { comfyDir }`
+- `POST /model-config/check`: same request body as save, only checks and does not write to disk; returns `version.validation`
+- `POST /model-config/save`: saves the version; drafts/unvalidated versions are allowed and validation is returned. `confirmMigration`, `confirmRoles`, and `activate` are optional controls
+- `POST /model-config/active`, `/model-config/delete`, `/model-config/duplicate`: version management; active/delete return 409 while jobs are running
+- `/engine/start` or `/engine/ensure`: `{ page, versionId? }`; uses the feature's active version; model configuration errors return `MODEL_CONFIG_INVALID` and structured details
+- `GET /image-tools` / `POST /image-tools { enabled }`: read / set the DSH local image generation and editing switch; enabling checks both `image` and `imgedit`
+
+Legacy `presets\*.txt` can still be read by the legacy `/preset-config` / `/preset-save` compatibility endpoints, but the new UI does not call them; the legacy global `textEncoder` field is used only for migration. The current UI is: a version dropdown next to the tab + a three-level "Modify configuration" dialog (feature → version → files/parameters); the DWD Adapter is shown in configuration and checked during engine preflight. Model version names are required and must be unique on the same page.
+
+Version renaming rules: `Pika FL2VA` / `Pika Ref2VA` automatically become `Pika H3`, `pi-H3 DWD` becomes `Pi H3`, and user-defined version names are kept.
+
+A fresh installation writes an empty configuration directly (`schemaVersion: 2`, each feature's `versions` is empty) without pre-creating placeholder model versions; only legacy configurations need migration.
+
+### Text to image / Image edit split and local image tools
+
+- Legacy configurations have only one combined `image` page; on first load it is split automatically once. The original `image` page remains for Text to image; `imgedit` (Image edit) gets a copy of the current version, preserving the name and type and copying `checkpoint`, `textEncoder`, `imageVae`, the `videoVae` selected by the old version, parameters, `migrationPending`, and the corresponding confirmations, while clearing `loras` and generating a new version id. It is marked at the top level as `imageEditSplitDone: true`; if `imgedit` already has versions or the old image page is empty, nothing is copied, but the marker is still written. There is no "Copy from Text to image" button
+- `image` (Text to image) no longer has a `videoVae` field; `videoVae` on `imgedit` (Image edit) and `repaint` remains an optional field for encoding reference images/base images
+- The DSH local image generation / editing switch corresponds to the top-level configuration `imageToolsEnabled` and the `GET/POST /image-tools` endpoints. When enabling, `checkImageToolsConfig` checks the current versions of both `image` and `imgedit`; only when both pass are `tela_generate_image` (Text to image) and `tela_edit_image` (Image edit) registered. Changing configuration on either page triggers a recheck, and on failure the `pageId` in the error points to the corresponding page
+
+### Prompt styles (AI expand)
+
+- `promptProfiles` are feature-level "prompt styles" and are no longer called "presets". They are split into three groups: `fl` / `ref` / `long`; users can create, modify, copy, and delete styles; they are saved to `tela-prompt-profiles.json` in the profile directory. When the file does not exist, an editable initial "Standard H3 prompt expansion" (IDs `default-{fl,ref,long}-standard`) is provided and written on the first save. Each group keeps at least one style.
+- Standard H3 aligns with the official video skill [h3-prompt-writing](https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/SKILL.md): field names/order, `[Shot N]`/time notation, reference tags, original-text retention, official English body rules, and so on. FL2VA usually prefers a single shot; switch to multiple shots and write `[Shot N]` when the user explicitly requests it or the story/overall idea explicitly describes shot cuts or shot changes. The standard style does not preset plugin-defined optional requirements; old plugin default requirements (such as `fl-time-beats`) are cleaned up when the default style is read, while custom styles are preserved.
+- Requirement items/extra requirements in custom styles can explicitly override the body language and shot preference; H3 field names, structure, tags, time notation, and original-text retention cannot be overridden. When reading, old default optional requirements inside the default style are cleaned up and written back on the next save.
+- The long video's `片段1：` markers and automatic frame continuation are fixed plugin workflow conventions and do not masquerade as official H3 requirements; they are shown separately in the prompt management details.
+- `GET /state` returns `promptProfiles`; `GET /prompt-profiles` can also read them; `POST /prompt-profiles/save { profiles[] }` saves the full style list. Both the main prompt area and the long video area open "Manage prompt styles…" from the bottom of the Prompt style menu; the manager structure is "feature tabs → style list → style details".
+- The current selection is still switched with the prompt style button next to AI expand, and only each group's `profileId` is stored in `localStorage['tela-workbench.prompt-prefs.v1']`. The body language no longer has a separate switch or stored value: the Host defaults to official English, and if the selected style's optional/extra requirements are written in another language or explicitly specify a language, the body follows that language; `mode=format` does not apply a style.
+
+---
+
+## 7. Submission parameters
+
+`POST /api/tela-workbench/jobs`
+
+| Field | Description |
+|---|---|
+| `prompt` | Prompt. H3 uses the three-part / six-part format; Viggle Person swap can also use natural language, and six-part is not mandatory |
+| `first` / `last` | Local absolute paths to first-frame / last-frame images (uploaded by the plugin as multipart) |
+| `refs` | Array of reference assets, up to 9; images or videos, each uploaded as multipart `ref` |
+| `pins` | Optional, comma-separated frame numbers (corresponding to the order of filled reference images); if all are left blank, the entire field is omitted; Person swap usually doesn't pin frames, while Scene change is recommended to pin frames (see 7.1) |
+| `audios` | Array of reference audio files (wav/mp3/flac/ogg/m4a); no longer unconditionally changed to `generate`, but resolved by the Reference page audio rules below |
+| `size` | Width x height, or `WxH` / `0.92mp` calculated by the panel |
+| `frames` | Must be `17n+5`: 5, 22, 39, …, 124≈5s, 362≈15s (24 fps) |
+| `audio` | `auto` / `generate` / `forced` / `none`; `auto` is resolved by the Host before being submitted to the engine |
+| `page` | Required for the main panel as `fl` / `ref`; the Reference page uses it to validate the audio mode, while other callers may omit it |
+| `seed` | Empty or `-1` → the plugin picks a concrete seed and records it; other values are submitted as-is |
+| `name` | Saved filename; invalid characters are replaced, and a name collision automatically adds `_2` |
+| `source` | ID used by the panel to attribute a job to a specific shot/clip |
+
+Audio rules for the Reference page (`page=ref`): when there is exactly one reference video, that video has sound, and there is no extra audio, `auto` submits `forced`; otherwise it submits `generate`. If an explicit `forced` does not meet these conditions, the request returns 400 with an explanation. `none` and `generate` are submitted as-is.
+
+Current UI audio defaults: First/Last frame and Long video offer only `generate` / `none`, with `generate` as the default (an `auto` in old First/Last frame drafts loads as `generate`); Reference defaults to `auto`; Person swap / Scene change always submit `forced`. The Host still accepts `auto` from legacy callers: the Reference page resolves it by the rules above, while non-Reference pages treat it as `generate` (including when extra audio is present). All Host submissions for video entry points send the audio mode through `options` and never send a multipart `audio` field.
+
+Reference numbering and the prompt manifest: Tela numbers images, videos, and extra audio separately starting from 1; audio built into reference videos occupies `<Audio N>` first, and extra audio follows. UI input slot numbers are not Tela tags; each filled slot displays "Slot N → reference tag". The extra audio section is collapsed by default and is not shown when there is no extra audio; it expands only after clicking "Add extra audio". Once expanded, it states which numbers the reference videos already occupy and the tag of the first extra audio below. Audio built into reference videos and extra audio use different tags, and the transcription rules explicitly require not defaulting the first extra audio below to `<Audio 1>`. `/prompt` accepts `refItems` / `audioItems` (including `slot`, `slotIndex`) and `audioMode`, passes the manifest to the model, and before returning validates nonexistent tags, leftover UI wording, and new dialogue tags misused in `forced` mode; these checks occur only in "Format prompt" / AI expand actions, and prompt syntax is not checked when submitting a job. `/clip-meta` returns the video's `hasAudio`.
+
+`POST /long-film/start` additionally accepts `shots[]` (each with `prompt`, `first`, `last`, `size`, `frames`, `seed`, `audio`, `source`) and an optional `name` (filename prefix for the long video and clips).
+
+### 7.1 Person swap / Scene change (Viggle Remake)
+
+- Reference slots reuse First/Last frame's `ImageSlot` / `ImageBox`: click to select and paste, drag in, upload/replace, enlarge, and clear; Person swap has a fixed set of 4 slots and Scene change a fixed set of 2 slots, filled out when old drafts are loaded; empty slots are neither numbered nor submitted; filled slots are displayed in order and submitted as `<Picture N>`.
+- The root node's `onPaste` / `onDrop` prefers the currently selected slot, then the next empty slot, and the last slot when full; both the guide video drop zone and `ImageBox` drops stop event bubbling to avoid duplicate handling.
+- Person swap can use the natural-language template or the six-part format; the natural-language template references `<Picture 1>` for the face and `<Picture 2>` for the body/clothing when at least 2 images are filled, and references only `<Picture 1>` when there is 1. Scene change still uses the six-part template.
+- Pin frames are passed per reference image through the API's `pins`, which is optional. The official [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) explains that without a pin the reference image is only an appearance reference and the model decides placement; pin frames when there is a shot cut or composition matters. Person swap therefore usually doesn't need pin frames, while Scene change target frames are recommended to be pinned to their source frame; Tela's [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) is likewise optional, and current submission validation does not yet require at least one pin for Scene change. In the UI, Person swap pin frames are inside the "Advanced: lock to frame" collapsible section, while Scene change pin frames are shown directly below the target frame.
+- The results area reuses `renderTaskPanel` / `JobRow` and offers the same job actions as First/Last frame; Person swap jobs are filtered by the `换人|person-swap-` name prefix and Scene change jobs by `换场景|scene-change-`, while First/Last frame still attributes results to clips by `source`.
+
+---
+
+## 8. Long video (current implementation)
+
+- Independent feature, not dependent on the First/Last frame queue; the form is stored in `localStorage['tela-workbench.long.v1']`
+- 2–12 clips, 0.2–60 seconds per clip (5–15 seconds recommended); frame counts follow `17n+5`
+- Prompt generation:
+  - `POST /long-video/prompt { idea, durations[], first?, promptProfileId? }`
+  - Generates a standard three-part long script from text only, with `片段1：` / `片段2：` markers; when `first` exists and the current DSH model supports image input, the first frame of clip 1 is attached
+- Rules: clip count and per-clip duration follow the feature fields; different clip counts/total durations written in the overall idea are ignored; **dialogue keeps the user's original language and is not translated**; the descriptive body text for the standard style uses official English, and if a custom style's requirements are in Chinese or explicitly specify a language, the body follows that language
+  - The front end's `parseLongSegments` supports `片段1：`, `片段 1`, `第1段`, Markdown headings, `**片段 1：**`, and similar forms
+- Background execution:
+  - Clip 1 uses the shot's first frame (optional); later clips use the previous clip's real last frame as their first frame
+  - Last-frame extraction: `ffmpeg -y -sseof -0.5 -i <source> -vf reverse -frames:v 1 <png>`; on failure it falls back to `-sseof -0.12`
+  - **Do not use `-sseof -0.12` as the first choice**: at 24 fps it usually captures the second-to-last frame, causing jumps and stutters at the seam
+  - Each clip is saved by the long video flow itself after completion to avoid duplication with auto-save; merging happens after all clips finish
+  - Merging: first `ffmpeg -f concat -safe 0 -i list -c copy`; on failure it automatically re-encodes with `libx264 crf16 + aac`
+  - Results are recorded in `library.json` with `source: 'long-video'`
+  - Cancel: stops after the current clip finishes and keeps completed clips
+- Section 4 of the Long video feature shows only the current/most recent long video
+
+---
+
+## 9. Continuation, merging, and playback
+
+- `POST /extract-last-frame { path }`: extracts the real last frame to `input\尾帧-<time>-<original name>.png`
+- "Continue from last frame" / "Continue reference" in the Video library/saved jobs: creates a new shot at the **top** of the corresponding queue (with the first frame or reference image 1), switches pages, and scrolls to the top
+- `POST /concat { paths[] }`: only allows files in the output directory; merges in the given order; the result is `长视频-MMDD-HHmm.mp4`, with copy first and re-encode on failure; returns `{ path, name, mode }`
+- Unified player: all playback goes through `/clip?path=...` (unsaved temporary results use `/preview?id=...`); `/file` and `/open-presets` have been removed
+- The Video library pagination endpoint `/outputs` includes `probe` and `meta` (the index record)
+
+---
+
+## 10. Upscale
+
+- A separate `tela render` process, not inside `tela serve`
+
+```
+tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<version VAE path> -o <output> [--vram-budget ...]
+```
+
+- While the main engine is running, `POST /upscale` returns 409; a leftover render also returns 409
+- The model and VAE come from the current version of the "Upscale" feature and are selected in the Upscale feature's "Modify configuration". Scales must match (RelayVSR x2 with Flash VAE x2, etc.)
+- The version is validated before submission; unconfirmed migration/missing files return a preflight error instead of being queued first
+- Output is `<source name>_upscale<N>x.mp4`; the UI truncates overly long source names to 28 characters; name collisions get `_2`
+- Failure/cancellation deletes the partial output; state is stored in `<installation folder>\tela-upscale-run.json`, so leftover processes are recognized after the plugin reloads
+
+---
+
+## 11. Error reference table
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `spawn ENOENT` | tela.exe not found | One-click install or select the exe in "Engine settings"; if needed, call `POST /scan` |
+| `MODEL_CONFIG_INVALID` | The feature version is missing files, a file role is wrong, or migration is unconfirmed | Open the feature's "Modify configuration" and fix/confirm according to the returned `details` |
+| Cannot see the model file you want to choose | The directory to scan has not been added, or the file is not in the subdirectory for its role | Add the ComfyUI directory at the top of Model configuration and click "Rescan", or paste the path directly in the version configuration and click "Choose file" |
+| Stays in `starting` for a long time after launch | First-time weight loading | Wait 30–120 seconds; check Engine logs |
+| Rendering is extremely slow | Insufficient VRAM / model too large | Switch to INT4, or set the VRAM/GPU limits (restart to apply) |
+| Submission returns 409 | The engine is not started/loading, or switching is not allowed while a job is running | The client calls ensure automatically; wait for the current job to finish before switching; do not change the active version while jobs are running |
+| Missing text encoder warning | The current version has no text encoder configured or has a disallowed one | Select a Qwen3-VL 32B file in the version configuration; smaller encoders require a Plato Key |
+| Long video says "The engine hasn't started yet" | The First/Last frame version configuration is invalid/unconfirmed | Open the First/Last frame feature's "Modify configuration"; Long video reuses the current FL2VA version |
+| Long video stutters at the seam | The wrong last frame was extracted | Make sure `-sseof -0.5 -vf reverse` is used (new code); previously finished clips must be regenerated |
+| No visible change after Continue from last frame / Continue reference | The new shot is at the top of the list, and the view was scrolled down | The new version scrolls to the top automatically; look for the notice at the top |
+| Prompt AI did not read images | The current DSH model does not support image input, or there were no images yet | Check the `note`/`images` returned by the endpoint; if unsupported, describe manually or switch to a model that supports images |
+| Editing the text encoder has no effect | You edited a version other than the current feature version, or the engine is running a job | Save the correct version; when idle, the next generation/start restarts automatically; switching is not possible during jobs |
+| `local file paths are not allowed over HTTP for 'audio'` | Tela 0.5.22+ treats the multipart `audio` field as audio material | Use the fixed plugin version; video jobs should pass the audio mode via `options`, not the `audio` form field |
+| `video VAE decoder not found: ...\minimax_h3_video_vae_int8_convrot.safetensors` | The engine did not receive an explicit `--video-vae-decode` and fell back to Tela's own flat model directory | Update the plugin; a video version needs a valid `videoVae`, which the plugin passes to both the encoder and decoder |
+| Image edit reports `video VAE encoder not found` | The `imgedit` version has not selected a video VAE | Select an H3 video VAE in the model version under "Image edit"; the Image VAE cannot replace it |
+
+---
+
+## 12. Known limitations (tested on 0.5.24)
+
+- `tela serve` does not provide upscaling; Upscale must use a separate render
+- `/v1/videos` does not accept local paths; assets must be uploaded as multipart
+- `DELETE /v1/videos/{id}` supports only queued/completed/failed; **in_progress cannot be canceled**
+- In serve mode, finished clips are in the engine temporary directory with an `expires_at` (about 70 minutes) and are not automatically written to disk
+- The Reference and First/Last frame features each use their own current version; the old notice that determined the pipeline by preset name has been removed, and the feature summary shows whether the engine is currently using the same configuration
+- Long video supports only First/Last frame (FL2VA); automatic reference-image long video is not supported
+- External audio tracks (specifying a piece of music as the video's audio track) are not supported by the HTTP API; reference audio is only used as a voice-timbre reference
+- Upscale currently enables only RelayVSR; model and VAE scales must match; SeedVR2 does not enter the new UI
+
+---
+
+## 13. Verification checklist (do in order after changing configuration)
+
+1. `GET /api/tela-workbench/model-config?page=fl` → the current version has `validation.ok === true` (after migration, save with `confirmMigration` first)
+2. `GET /api/tela-workbench/state` → `modelPages.fl` has the version list and current version; `engine.session` records the current version and fingerprint
+3. While idle, submit a minimal job directly (`size=320x576`, `frames=5`, no images) → the client calls `/engine/ensure` first, and after the job finishes, wait for `engine.status === 'ready'`
+4. `POST /save` → the file appears in `output` and is visible in the Video library `/outputs`
+5. Click "Continue from last frame" in the Video library → a new shot with a first frame appears at the top of the First/Last frame feature
+6. For Long video, choose a 2-clip long script → split → generate → merge into `长视频-*` (or a custom name)
+7. Try switching the feature version/deleting while a job is running → returns 409 and the job is unaffected
+8. `POST /engine/stop` → VRAM is released

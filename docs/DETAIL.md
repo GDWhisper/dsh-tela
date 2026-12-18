@@ -20,7 +20,7 @@
 
 ## 它做什么
 
-- **安装与发现**：用户选一个安装目录后，插件下载 tela 最新版 zip（缓存在安装目录旁边的 `tela-install`）、解压，并自动安装 `ffmpeg.exe` / `ffprobe.exe` 到 `<安装目录>\bin`。也支持手动选择已有 `tela.exe`
+- **安装与发现**：用户选一个安装目录后，插件下载 tela 最新版 zip（缓存在安装目录旁边的 `tela-install`）、解压，并自动安装 `ffmpeg.exe` / `ffprobe.exe` 到 `<安装目录>\bin`。官方 GitHub 下载失败时会依次尝试 `gh-proxy.com` / `ghproxy.net` 镜像，并用 GitHub API 返回的 SHA-256 摘要校验文件。也支持手动选择已有 `tela.exe`
 - **环境自检**：发现 tela / ffmpeg 并读取版本；模型是否可用改由每个功能版本的显式文件检查负责
 - **启动 / 停止 / 接管**：拉起 `tela serve`，DSH 重启后若端口上已有健康引擎则接管；停止时必要时按端口查 PID 后结束
 - **路径与缓存**：
@@ -29,11 +29,12 @@
   - 缓存目录 `<tela 安装目录>\cache`，spill 在 `<tela 安装目录>\cache\spill`；启动 tela 时传入 `TELA_CACHE` / `TELA_SPILL_DIR`
   - 自动创建 `model\vae`、`model\text_encoders`、`model\upscale_models`
 - **主生成管线**：
-  - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给
+  - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
   - 参考图（Ref2VA）：最多 9 个参考图/视频 + 4 个额外音频；新镜头音频默认“自动”，只有一个带声音的参考视频且没有额外音频时沿用原声，否则生成音频；参考图、参考视频画面、参考原声、额外音频都显示引用标签；额外音频区默认收起，需要时点“添加额外音频”；参考视频自带的声音和额外音频按 Tela 顺序显示标签并明确提示编号关系
-  - 图片（H3-Image）：文生图、图生图（参考图改图）；重绘固定使用 Ref2VA 主模型 + 图片 VAE 生成静帧；结果进入图片库
-- **长视频**：独立功能管理片段列表，支持「整体想法 → AI 写分段长文 → 拆分到片段 → 自动串行生成 → 自动合并」
-- **换人 / 换场景（Viggle Remake）**：引导视频 + 参考图 + 提示词；换人支持自然语言提示词或六段式模板，钉帧可选；换场景目标帧建议钉到来源帧（不钉时只作为外观参考、构图由模型决定）。参考图槽和下方任务结果分别复用首尾帧的图片槽与任务列表交互；最多换人 4 张参考图、换场景 2 张目标帧。带 ffmpeg 小工具（帧率、裁剪、转码、帧数、normalize）
+  - 图片（H3-Image）：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；图生图可另选视频 VAE 编码参考图。重绘固定使用 Ref2VA 主模型 + 图片 VAE 生成静帧；结果进入图片库
+- **本地生图 / 改图（DSH 工具）**：顶部硬件状态行有「DSH 本地生图 / 改图能力」开关；开启后 DSH 对话提供 `tela_generate_image`（使用文生图当前版本）和 `tela_edit_image`（使用图生图当前版本）。两个图片模型页的当前版本都必须通过检查才会注册工具；任一图片模型页改动后会重新检查。配置错误会指出对应页面
+- **长视频**：独立功能管理片段列表，支持「整体想法 → AI 写分段长文 → 拆分到片段 → 自动串行生成 → 自动合并」；音频只提供「生成音频 / 无音频」，默认生成音频
+- **换人 / 换场景（Viggle Remake）**：引导视频 + 参考图 + 提示词；换人支持自然语言提示词或六段式模板，钉帧可选；换场景目标帧建议钉到来源帧（不钉时只作为外观参考、构图由模型决定）。参考图槽和下方任务结果分别复用首尾帧的图片槽与任务列表交互；最多换人 4 张参考图、换场景 2 张目标帧；音频固定沿用引导视频原声。带 ffmpeg 小工具（帧率、裁剪、转码、帧数、normalize）
 - **超分**：独立 `tela render` 进程，源文件来自视频库；模型和配套 VAE 都来自「超分」页当前版本
 - **视频库**：统一播放器（原生 `<video controls>`，视频走 `/clip` Range）、打开文件夹、单条/批量删除、分页
 - **续拍与合并**：视频库/已保存任务可「续首尾帧」「续参考图」；勾选多条可「合并所选」并调整顺序（先 `-c copy`，失败自动重编码）
@@ -71,10 +72,10 @@
 
 ### Profile 配置
 
-`%DSH_PROFILE_DIR%\tela-workbench.json` 现在包含 `schemaVersion: 2` 和 `pageConfigs`；旧字段（`exe`、`modelsDir`、`comfyDir`、`textEncoder`、`preset`、`upscaleModel`、`vramBudget`、`gpuLimit`、`autoSave`、`installDir` 等）会保留。
+`%DSH_PROFILE_DIR%\tela-workbench.json` 现在包含 `schemaVersion: 2`、`pageConfigs`、`imageToolsEnabled`（DSH 本地生图 / 改图开关）和 `imageEditSplitDone`（图片配置拆分迁移标记）；旧字段（`exe`、`modelsDir`、`comfyDir`、`textEncoder`、`preset`、`upscaleModel`、`vramBudget`、`gpuLimit`、`autoSave`、`installDir` 等）会保留。
 提示词风格单独保存在 `%DSH_PROFILE_DIR%\tela-prompt-profiles.json`，不写入模型配置文件；文件不存在时先由 Host 生成可编辑的初始标准风格，首次保存后写入。每个分组至少保留一个风格。标准风格不再自带插件旧默认要求；旧的默认风格内的历史默认要求会在读取时被清理，自定义风格保留。
 
-`pageConfigs` 的键是内部功能 ID：`fl`、`ref`、`image`、`repaint`、`remake`、`scene`、`upscale`。每个功能有 `activeVersionId` 和 `versions[]`。一个版本包含：
+`pageConfigs` 的键是内部功能 ID：`fl`、`ref`、`image`、`imgedit`、`repaint`、`remake`、`scene`、`upscale`。每个功能有 `activeVersionId` 和 `versions[]`。一个版本包含：
 
 - `id`、`name`、`kind`（`standard` / `dwd` / `relayvsr`）
 - `files`：`checkpoint`、`textEncoder`、`videoVae`、`audioVae`、`imageVae`、`dwdAdapter`、`upscaler`、`upscalerVae`（按功能取用）
@@ -89,18 +90,19 @@
 
 - `fl`：普通版本需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；`kind=dwd` 的版本跳过 `videoVae`，增加 `dwdAdapter`。LoRA 可选
 - `ref` / `remake` / `scene`：需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；LoRA 仅参考图功能可编辑
-- `image`（文生图/图生图）：需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`
-- `repaint`（重绘）：需要 `checkpoint`（Ref2VA 主模型）、`textEncoder`、`imageVae`
+- `image`（文生图）：需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`；LoRA 单独配置
+- `imgedit`（图生图）：需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`；`videoVae` 可选（编码参考图时需要），LoRA 单独配置
+- `repaint`（重绘）：需要 `checkpoint`（Ref2VA 主模型）、`textEncoder`、`imageVae`；编码底图时还需要 `videoVae`
 - `upscale`：需要 `upscaler` 与 `upscalerVae`，两者必须匹配倍率；没有文本编码器、主模型或音频 VAE
 - DWD Adapter 只在 pi-H3 DWD 版本中必需；它显示在配置弹窗里，不显示在主界面的版本下拉中，但保存、启动引擎、切换引擎和生成前的完整预检都会检查它
 
 ### 主界面与三级配置窗口
 
-- 主界面页签包含：首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 换人 / 换场景 / 超分 / 图片库 / 视频库 / 引擎日志；长视频复用首尾帧当前版本，图生图复用文生图的 H3-Image 版本
+- 主界面页签包含：首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 换人 / 换场景 / 超分 / 图片库 / 视频库 / 引擎日志；长视频复用首尾帧当前版本；文生图和图生图各有独立的模型版本配置（主模型同为 H3-Image）
 - 当前激活的模型页签把功能名和当前版本合成一个控件，例如 `首尾帧 | Pika H3 ▾`；点击版本打开下拉，可切换当前版本、打开「修改配置」或「＋ 新增模型版本」
 - 页签栏右侧有固定的「修改配置」入口。引擎区只保留一条紧凑的“当前模型 + 引擎状态”提示，不再显示六格文件摘要
-- 「修改配置」是三级弹窗：第一级选择功能（首尾帧、参考图、换人、换场景、超分），第二级选择/新增模型版本，第三级填写版本名称、类型、文件、LoRA 和参数
-- 模型文件不再有候选下拉；每个角色只有一行绝对路径输入框和「选择文件」按钮。文件选择器会用当前路径的目录作为起始目录
+- 「修改配置」是三级弹窗：第一级选择功能（首尾帧、参考图、文生图、图生图、重绘、换人、换场景、超分），第二级选择/新增模型版本，第三级填写版本名称、类型、文件、LoRA 和参数
+- 「模型配置」页顶部有扫描栏：自动显示 Tela 模型目录，可添加 ComfyUI 模型目录，并用右侧「重新扫描」刷新候选。每个模型文件有候选下拉、绝对路径输入框和「选择文件」按钮；文件选择器会用当前路径的目录作为起始目录
 - 新版本名称由用户填写；同一功能的版本名称不能重复。新版本保存并通过检查后会自动设为当前版本，已有版本保存后可在弹窗里点「设为当前」或在页签下拉切换
 - 引擎区有一行紧凑状态条：显示当前功能的模型版本、引擎是否已加载此模型，以及引擎正在使用的模型；不一致时提供「切换并重启」
 
@@ -110,17 +112,29 @@
 
 1. 先将旧 `tela-workbench.json` 备份为 `tela-workbench.v1-backup-<UTC 时间>.json`
 2. 从固定预设及旧配置的 preset 指向迁移主模型、LoRA 和固定参数
-3. 迁移时一次性在旧配置的模型根中查找文本编码器、VAE 和超分模型（这只是旧配置补全逻辑，日常配置不扫描）
+3. 迁移时一次性在旧配置的模型根中查找文本编码器、VAE 和超分模型（旧配置补全逻辑；日常扫描由模型配置页顶部的扫描栏负责）
 4. 生成五个功能的初始版本，全部标记 `migrationPending: true`
 5. 写入 `schemaVersion: 2`，配置里记录 `migration.from`、`at`、`backup`
 
-用户必须在功能的「修改配置」里勾选迁移确认并保存，才能通过引擎预检。旧预设文件本身不被修改。首次运行（没有旧配置）时创建空白 schema 2 配置和默认版本，不标迁移待确认。
+用户必须在功能的「修改配置」里勾选迁移确认并保存，才能通过引擎预检。旧预设文件本身不被修改。首次运行（没有旧配置）时只创建空的 schema 2 配置，不创建模型版本；需要在「修改配置」里点「＋ 新增版本」配置第一个版本。
 
 已迁移的旧默认名称会做一次友好化：`Pika FL2VA` / `Pika Ref2VA` → `Pika H3`，`pi-H3 DWD` → `Pi H3`；用户自己填写的版本名保持不变。之后新增版本必须填写名称。
 
+### 文生图 / 图生图拆分迁移
+
+旧配置只有一个合并的 `image` 页面。首次升级时会做一次自动迁移（标记为 `imageEditSplitDone`）：
+
+1. 原 `image` 页面及其当前版本保持不变，作为「文生图」。
+2. 为 `imgedit`（图生图）创建当前版本副本：保留名称和类型，复制 `checkpoint`、`textEncoder`、`imageVae`、旧版本已选的 `videoVae`（如有）、参数、`migrationPending` 及相关角色确认；`loras` 清空，生成新的版本 id。
+3. 如果 `imgedit` 已有版本，或旧 `image` 页面为空，则不复制；迁移标记仍会写入，避免之后重复。
+
+没有「从文生图复制配置」按钮；之后两个页面的 LoRA 和文件分别维护。
+
 ## 功能模型配置 API 与引擎行为
 
-- `GET /model-config?page=<id>` 返回功能、所有版本、版本默认参数和校验结果（已不再返回候选文件）
+- `GET /model-config?page=<id>` 返回功能、所有版本、版本默认参数、校验结果、扫描候选和扫描目录（`candidates`、`scanDirs`）
+- `GET /model-candidates` 返回当前候选和扫描目录；`POST /model-candidates` 清除 30 秒缓存后强制重新扫描。ComfyUI 模型目录通过 `POST /settings { comfyDir }` 保存
+- `GET /image-tools` 返回本地生图 / 改图开关状态和错误；`POST /image-tools { enabled }` 请求开启或关闭。开启时会同时检查 `image` 和 `imgedit` 页面的当前版本
 - `POST /model-config/check` 只检查、不写盘，请求体与 save 相同；返回 `version.validation`
 - `POST /model-config/save` 保存版本；可以保存未通过校验的版本；版本名称必填且同页不能重复。`confirmMigration` 清除迁移标记，`confirmRoles` 记录用户对未知角色的确认，新建版本可用 `activate`
 - `POST /model-config/active` 切换当前版本；任务运行中会返回 409
@@ -138,7 +152,8 @@
 
 ```
 tela serve --preset <运行时预设> --quant text=auto
-           --quant vae-video-dec=int8 --video-vae <版本视频 VAE>
+           --quant vae-video-dec=<int8|int4|fp16>
+           --video-vae <版本视频 VAE> --video-vae-decode <版本视频 VAE>
            --audio-vae <版本音频 VAE> --text-encoder <版本文本编码器>
            --listen 127.0.0.1:8765
            [--dwd-adapter <版本 DWD Adapter>]
@@ -146,9 +161,11 @@ tela serve --preset <运行时预设> --quant text=auto
            [--vram-budget <x>gb] [--gpu-limit <n>%]
 ```
 
-`kind=dwd` 的版本不传 `--video-vae`，也不传视频解码量化。当前 tela 只支持 `vae-video-dec=int8|int8:bf16|int4`，所以插件只使用 int8 / int4。
+`kind=dwd` 的版本不传 `--video-vae`，也不传视频解码量化。普通视频版本会把同一个版本视频 VAE 同时传给编码器和解码器；解码精度按文件名选择 int8 / int4 / fp16（Tela 0.5.24 支持 fp16 解码）。
 
 子进程环境包括 `TELA_MODELS`、`COMFYUI_MODELS`（填了 ComfyUI 目录时）、`TELA_CACHE`、`TELA_SPILL_DIR`；`PATH` 前插入 tela 的 `bin` 目录，确保 tela 能找到 ffmpeg/ffprobe。**不传 `--quant dit=`**，由 tela 按 checkpoint 自动判断精度。
+
+Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会被优先当作音频参考素材。插件的所有视频任务（首尾帧、参考图、长视频、换人、换场景）共用 `submitJob`，音频模式通过 `options` 字段发送（例如 `options=["audio=generate"]`），不再直接发送 `audio` 字段；音频素材仍通过 `ref` 上传。显式传 `--video-vae-decode` 则是为了避免 Tela 退回它自己模型根目录下的平铺 VAE 文件名。
 
 ## 长视频实现
 
@@ -211,6 +228,7 @@ tela serve --preset <运行时预设> --quant text=auto
 | GET | `/events` | SSE 长连接，推送引擎/任务/超分/长视频进度 |
 | GET | `/settings` / POST `/settings` | 读取或保存引擎设置；新界面只展示 `exe`，旧字段仅兼容/迁移使用 |
 | GET | `/model-config?page=` | 读取功能版本、默认值和校验结果 |
+| GET / POST | `/image-tools` | 读取或切换 DSH 本地生图 / 改图能力开关 |
 | POST | `/model-config/check`、`/model-config/save`、`/model-config/active`、`/model-config/delete`、`/model-config/duplicate` | 保存前检查、保存、切换、删除、复制模型版本 |
 | GET | `/preset-config` / POST `/preset-save` | 旧版固定预设配置兼容接口（新界面不使用） |
 | POST | `/scan` | 重新发现 tela 并跑 doctor |
@@ -240,7 +258,7 @@ tela serve --preset <运行时预设> --quant text=auto
 
 ## 已知限制
 
-- tela 0.5.20：`/v1/videos` 不接受本地路径，图片/视频/音频必须 multipart 上传
+- tela 0.5.24：`/v1/videos` 不接受本地路径，图片/视频/音频必须 multipart 上传；multipart 的 `audio` / `audios` 字段保留给音频素材
 - `DELETE /v1/videos/{id}` 只支持 `queued/completed/failed`，**in_progress 无法取消**；长视频「停止」会在当前段完成后停止
 - 已移除 `/file`、`/open-presets` 等旧路由
 - 「AI 扩写/根据首帧写长文」是否能读图取决于当前 DSH 模型是否支持图片输入；不支持时会显示「只用了文字」

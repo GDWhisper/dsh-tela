@@ -2,6 +2,54 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.1.0 — 2026-12-18
+
+### English
+
+#### Model configuration and discovery
+
+- **Tela download fallback:** when the official archive download fails, the installer tries the `gh-proxy.com` / `ghproxy.net` mirrors and verifies the archive against the SHA-256 digest from the GitHub API before extraction.
+- **Model-folder scanning is back:** the model-config page scans the Tela model folder and an optional ComfyUI `models` folder, with candidate dropdowns and a rescan button. Candidates are suggestions only and are never selected or saved automatically.
+- **Fresh installs start clean:** new configurations no longer pre-create empty placeholder model versions.
+- **Separate image model pages:** **文生图** (`image`) and **图生图** (`imgedit`) have independent version lists, active versions, and LoRAs. The old combined image configuration migrates automatically once: the existing version remains **文生图**, while **图生图** receives a copy of the base files, parameters, and the old video VAE selection (if any); LoRAs are not copied, and no copy button is added. **文生图** no longer exposes a video VAE field.
+- **DSH image tools:** both image pages must now validate before the local image switch can register `tela_generate_image` and `tela_edit_image`; the switch rechecks after edits to either page, and error details identify the relevant page. Image-to-image now passes the selected video VAE to Tela.
+- **Tela version tested:** the documented tested version is now 0.5.24.
+
+#### Audio and Tela compatibility
+
+- **First/last-frame audio defaults:** removed the redundant **自动（生成音频）** choice. First/last-frame shots expose only **生成音频 / 无音频**, defaulting to generated audio; old drafts using `auto` migrate to the explicit value.
+- **Long video audio:** long-video shots also use **生成音频 / 无音频** with generated audio as the default, and saved drafts with unexpected values fall back to it. Reference-image jobs keep **自动（按素材）** (which preserves a single guide video's audio when available); person-swap and scene-change jobs keep the guide video's original audio.
+- **Tela `/v1/videos` multipart compatibility:** all plugin video jobs (first/last frame, reference, long video, person swap, scene change) now send the audio mode through Tela's `options` field instead of the multipart `audio` field. Tela 0.5.22+ treats `audio` / `audios` form fields as media references, which caused `local file paths are not allowed over HTTP for 'audio'`.
+- **Explicit video VAE decoder:** video engine launch now passes `--video-vae-decode` with the same configured video VAE and picks int8 / int4 / fp16 decode precision from the file name. This avoids Tela falling back to a bare filename in its own model root and fixes nested ComfyUI model folders.
+
+#### English UI and documentation
+
+- **Complete English panel localization:** added the missing English translations for 986 static panel and Host messages, including older model-configuration, overlay-mask, prompt-style, and help-dialog copy, plus common labels; intentional markers such as `片段1：` remain.
+- **English documentation and screenshots:** added `docs/en/INSTALL.md`, `docs/en/MODELS.md`, `docs/en/DETAIL.md`, and `docs/en/AGENT.md`; linked both documentation languages from the README; refreshed the README screenshots for the current UI, including model configuration and text-to-image.
+
+### 中文
+
+#### 模型配置与发现
+
+- **Tela 下载回退：** 官方安装包下载失败时会尝试 `gh-proxy.com` / `ghproxy.net` 镜像，并在解压前用 GitHub API 返回的 SHA-256 摘要校验文件。
+- **恢复模型目录扫描：** 模型配置页可扫描 Tela 模型目录和可选的 ComfyUI `models` 目录，提供候选下拉和「重新扫描」；扫描结果只作为候选，不会自动选中或保存。
+- **全新安装不再预建空版本：** 新配置不再生成占位的空模型版本。
+- **文生图 / 图生图拆分：** `image`（文生图）和 `imgedit`（图生图）使用独立的版本列表、当前版本和 LoRA。旧合并图片配置首次加载时自动一次性拆分：原版本保留给文生图，图生图得到基础文件、参数和旧版本已选的视频 VAE（如有）副本；LoRA 不复制，也不提供复制按钮；文生图页不再有视频 VAE 字段。
+- **DSH 生图工具：** 顶部「DSH 本地生图 / 改图能力」开关现在要求文生图和图生图两个页面的当前版本都通过配置检查，才能注册 `tela_generate_image` 和 `tela_edit_image`；任一页面修改后会重新检查，错误会指出对应的页面。图生图现在会把已选视频 VAE 传给 Tela。
+- **测试版本：** 文档中的测试版本更新为 Tela 0.5.24。
+
+#### 音频与 Tela 兼容
+
+- **首尾帧音频默认值：** 去掉多余的「自动（生成音频）」选项；首尾帧只保留「生成音频 / 无音频」，默认生成音频；旧草稿中的 `auto` 会迁移为显式值。
+- **长视频音频：** 长视频同样使用「生成音频 / 无音频」并默认生成音频，旧草稿中的非法值会回退到生成音频。参考图保留「自动（按素材）」（只有一个带原声的参考视频且没有额外音频时沿用原声）；换人 / 换场景固定沿用引导视频原声。
+- **Tela `/v1/videos` multipart 兼容：** 首尾帧、参考图、长视频、换人、换场景等所有插件视频任务改为通过 Tela 的 `options` 字段传音频模式，不再发送 multipart `audio` 字段。Tela 0.5.22 起会把 `audio` / `audios` 表单字段当作媒体参考，导致 `local file paths are not allowed over HTTP for 'audio'`。
+- **显式视频 VAE 解码器：** 视频引擎启动时会把已配置的视频 VAE 同时传给 `--video-vae` 和 `--video-vae-decode`，并按文件名选择 int8 / int4 / fp16 解码精度；避免 Tela 回退到它自己模型根目录下的平铺文件名，支持 ComfyUI 嵌套目录。
+
+#### 英文界面与文档
+
+- **补全英文界面：** 补齐 986 条此前缺少的英文界面和 Host 文案翻译，包括旧的模型配置、遮罩编辑、提示词风格和帮助弹窗，以及常用标签；`片段1：` 等有意使用的格式标记保留。
+- **英文文档与截图：** 新增 `docs/en/INSTALL.md`、`docs/en/MODELS.md`、`docs/en/DETAIL.md` 和 `docs/en/AGENT.md` 四份英文文档；README 同时链接中英文文档；更新 README 截图以匹配当前界面，并加入模型配置页和文生图页截图。
+
 ## v1.0.1 — 2026-12-18
 
 ### English

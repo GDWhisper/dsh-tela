@@ -6,20 +6,24 @@ Unofficial Windows plugin for [DeepSeek Harness](https://github.com/deepseek-ai/
 
 English | [中文](#中文)
 
-Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.0.1](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.0.1) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
+Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.1.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.1.0) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ## Features
 
 - Install or update tela and ffmpeg into a folder you choose, and detect an existing tela installation
 - Configure the engine and per-function model versions with explicit absolute paths, saved LoRAs, and sampling parameters
+- Scan the Tela model folder and an optional ComfyUI models folder; candidate dropdowns and **重新扫描** refresh suggestions without selecting or saving paths automatically, while every path can still be pasted or picked directly
 - Choose the model version beside the active function tab; **修改配置** opens a three-level dialog: function → model version → files and parameters
+- **文生图** and **图生图** use separate model-version lists (both H3-Image) with independent LoRAs; **图生图** can add a video VAE for reference-image encoding. Existing combined image configs migrate automatically without copying LoRAs, and a fresh install starts with no placeholder model versions
 - Generate clips with:
   - first/last-frame conditioning
   - reference images, videos, and audio
   - segmented long videos with automatic segment-to-segment chaining and merging
   - person swap (Viggle Remake): natural-language or six-section prompts; identity reference images work without pinned frames
   - scene change (Viggle Edit): pin target frames to their source frames when composition must be locked; unpinned images are references only, and the model chooses where they land
+- Audio controls: first/last-frame and long-video jobs choose between generating audio and no audio and default to generating audio; reference jobs keep **自动** (reuse the guide video's audio when possible), forced original audio, generate, and no audio; person-swap and scene-change jobs keep the guide video's original audio
 - Text-to-image, reference-image editing, and canvas redraw with MiniMax-H3-Image / Ref2VA; results are saved in the image library
+- Enable the **DSH local image generation/editing** switch in the top hardware-status row to expose `tela_generate_image` (using **文生图**) and `tela_edit_image` (using **图生图**); both image pages must pass model validation
 - Viggle reference slots and result task lists use the same image-slot and job-row behavior as the first/last-frame page
 - Upscale existing clips with RelayVSR; the model version includes the upscaler and its matched VAE
 - Video library: playback, reveal, delete, merge selected clips, continue from the last frame, auto-save, thumbnails, and run metadata
@@ -31,8 +35,9 @@ Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.0.1](
 
 ## Changelog
 
-The complete v1.0.1/v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
+The complete v1.1.0, v1.0.1 and v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
 
+- **v1.1.0** — model scanning and candidate pickers; placeholder-free fresh configs; separate **文生图** / **图生图** model versions with automatic migration; DSH image-tool validation across both image pages; first/last-frame audio-default cleanup; Tela 0.5.22+ multipart `audio` workaround and explicit video-VAE decoder paths; completed English panel localization, English editions of all four detailed docs, and refreshed README screenshots.
 - **v1.0.1** — npm publication (`dsh-tela`), complete changelog and release notes, README install updates; runtime code is unchanged from v1.0.0.
 - **v1.0.0** — per-function model versions and migration; H3-Image text-to-image, image-to-image and redraw plus the image library; reference-audio labels and extra audio; prompt normalization and per-function prompt styles; model download guide with the H3-Image NVFP4 warning; UI and documentation updates.
 
@@ -44,20 +49,24 @@ English UI:
 
 ![Tela Workbench long-video panel in English](assets/screenshots/02-long-video-en.png)
 
+![Tela Workbench model configuration in English](assets/screenshots/03-model-settings-en.png)
+
 ![Tela Workbench video library in English](assets/screenshots/04-video-library-en.png)
+
+![Tela Workbench text-to-image panel in English](assets/screenshots/06-text-to-image-en.png)
 
 Chinese UI:
 
 ![Tela Workbench first/last-frame panel in Chinese](assets/screenshots/05-first-last-frame-zh.png)
 
-> The video-library screenshot includes files created during development. Existing files keep their names; new files generated in the current UI language use its default name prefix.
+> The model-configuration and video-library screenshots include paths and files created during development. Existing files keep their names; new files generated in the current UI language use its default name prefix.
 
 ## Requirements
 
 - **Windows only** at the moment. The plugin uses Windows PowerShell and built-in Windows commands.
 - DSH `^0.3.0-rc.2` (tested with DSH 0.3.0-rc.2)
 - A supported NVIDIA GPU and driver; see tela's hardware requirements
-- tela (tested with 0.5.21), ffmpeg/ffprobe, and model files
+- tela (tested with 0.5.24), ffmpeg/ffprobe, and model files
 - Enough disk space for tela and the MiniMax-H3 / H3-Image model files
 
 ## Model downloads
@@ -76,7 +85,7 @@ Open the **模型下载** button beside **说明文档** in the panel top bar, o
    dsh plugin add dsh-tela
 
    # Or prebuilt GitHub Release package
-   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.0.1/dsh-tela-1.0.1.tgz
+   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.1.0/dsh-tela-1.1.0.tgz
 
    # Or install directly from the GitHub repository
    dsh plugin add github:gjunyoung/dsh-tela
@@ -85,16 +94,18 @@ Open the **模型下载** button beside **说明文档** in the panel top bar, o
    You can also paste `dsh-tela`, the Release tarball URL, or the repository URL into **Plugins → Add plugin**.
    The npm package is [`dsh-tela`](https://www.npmjs.com/package/dsh-tela); `dsh plugin add dsh-tela` installs the latest npm release.
 3. Enable the plugin if it is not enabled yet. Open the **Tela** entry in the left sidebar.
-4. Use **Install engine / 一键下载并安装** in the engine card to install tela and ffmpeg, or point **Engine settings / 引擎设置** at an existing `tela.exe`.
+4. Use **Install engine / 一键下载并安装** in the engine card to install tela and ffmpeg, or point **Engine settings / 引擎设置** at an existing `tela.exe`. If the official tela download fails, the plugin tries the `gh-proxy.com` / `ghproxy.net` mirrors and verifies the archive against the GitHub API's SHA-256 before extraction.
 5. Open **模型下载** beside **说明文档** (or [docs/MODELS.md](docs/MODELS.md)) and download the required models. You can place them anywhere you prefer; an existing ComfyUI folder is fine for compatible files.
-6. In a model function, click the version beside the tab (for example **首尾帧 | Pika H3**) or **修改配置**. The dialog walks through **function → model version → files and parameters**. Each model file has one path input and one **Choose file / 选择文件** button; choose any file manually. Version names are yours to choose, for example Pika H3 / Pi H3.
+6. In a model function, click the version beside the tab (for example **首尾帧 | Pika H3**) or **修改配置**. A fresh installation starts with no model versions: open **修改配置**, click **＋ 新增版本**, and enter its name, type and file paths. At the top of **模型配置**, use **添加 ComfyUI 目录** to add an existing ComfyUI `models` folder and **重新扫描** to refresh candidates from the Tela model folder and that ComfyUI folder. The dialog walks through **function → model version → files and parameters**. Each model file has a path input, a file picker and a candidate dropdown; any path can still be entered manually. Version names are yours to choose, for example Pika H3 / Pi H3. **文生图** and **图生图** now have separate model-version lists (both use H3-Image), so they can have different LoRAs; the **图生图** version can also set a video VAE for reference-image encoding. Existing combined configurations migrate automatically: the **文生图** version is kept and **图生图** receives a copy of its base model files plus the old video VAE selection (if one was set), without any LoRA; no copy button is added.
 
-Detailed Chinese documentation is in [docs/INSTALL.md](docs/INSTALL.md), [docs/MODELS.md](docs/MODELS.md), [docs/DETAIL.md](docs/DETAIL.md), and [docs/AGENT.md](docs/AGENT.md).
+Detailed documentation is available in English ([INSTALL](docs/en/INSTALL.md), [MODELS](docs/en/MODELS.md), [DETAIL](docs/en/DETAIL.md), [AGENT](docs/en/AGENT.md)) and Chinese ([INSTALL](docs/INSTALL.md), [MODELS](docs/MODELS.md), [DETAIL](docs/DETAIL.md), [AGENT](docs/AGENT.md)).
 
 ## First-run notes
 
 - Runtime model selection is explicit: every version stores absolute paths for its checkpoint, text encoder, VAEs, LoRA files, and optional extra files. VAE files may stay in nested ComfyUI folders; they do not need to be copied into a flat `vae` folder.
-- No model folders are scanned. Paths can be pasted directly into the input or selected with the file picker. The dialog has no candidate-file list.
+- The **模型配置** page scans the Tela model folder and an optional user-added ComfyUI models folder. Candidates are suggestions only: they are never selected or saved automatically, and paths can still be pasted directly or picked with the file picker. Ordinary ComfyUI / Comfy-Org NVFP4 H3-Image main models remain visible as candidates and trigger a compatibility warning instead of being filtered out.
+- A fresh installation does not pre-create placeholder model versions. Add the first version from **修改配置 → ＋ 新增版本**. Existing old presets still migrate automatically.
+- The old combined image configuration also splits once automatically: the existing image version stays **文生图**; **图生图** gets the base files and the old video VAE selection (if any), while LoRAs are not copied. **文生图** no longer exposes a video VAE field.
 - The active model function tab displays its current version beside it (for example **首尾帧 | Pika H3**); the dropdown switches versions or opens the config dialog. The rest of the tabs are unchanged.
 - Upgrading from the previous schema migrates the old presets into per-function versions and saves a backup (`tela-workbench.v1-backup-*.json`). Migrated versions are marked for confirmation; review them, tick the migration confirmation, and save before they can start the engine.
 - Model files are not bundled. The **模型下载** page links to the official and mirror model files, and the plugin can reuse compatible files already available under a ComfyUI installation (H3-Image NVFP4 compatibility is limited as described above).
@@ -104,6 +115,7 @@ Detailed Chinese documentation is in [docs/INSTALL.md](docs/INSTALL.md), [docs/M
 The plugin itself runs on your machine and starts tela/ffmpeg locally. It uses the network for:
 
 - loading tela release information from the GitHub API and downloading tela archives from GitHub Releases when you request an install/update
+- if the official tela archive download fails, trying download mirrors (`gh-proxy.com`, `ghproxy.net`) and verifying the archive against the SHA-256 digest returned by the GitHub API before extraction
 - downloading ffmpeg/ffprobe from their upstream download sources when you request the ffmpeg install
 - opening the model download links you choose (Hugging Face and other upstream pages)
 - prompt expansion and long-video script drafting through the chat model configured in DSH; the selected prompt text and any attached reference frames/images may be sent to that model provider
@@ -135,16 +147,20 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 > 本项目是社区作品，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重。
 
-最新发布：[v1.0.1](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.0.1) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
+最新发布：[v1.1.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.1.0) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ### 功能
 
 - 一键安装/更新 tela 和 ffmpeg，或指定已有的 `tela.exe`
 - 配置引擎；每个功能可保存多个模型版本，版本里明确记录所有文件绝对路径、LoRA 和采样参数
 - 在页签旁直接选择和切换模型版本；配置窗口分三级：功能 → 模型版本 → 文件与参数
+- 模型配置页顶部可扫描 Tela 模型目录，并可添加 ComfyUI 的 `models` 目录后「重新扫描」；每个模型文件有候选下拉、路径输入框和「选择文件」按钮，扫描只提供候选，不会自动选中或保存
+- 「文生图」和「图生图」使用各自独立的模型版本页（主模型都是 H3-Image），LoRA 分开配置；图生图可以另配视频 VAE 来编码参考图。旧的合并图片配置会自动一次性拆分，不提供「从文生图复制」按钮；全新安装不会预建空的模型版本
 - 生成首尾帧、参考图、长视频（自动逐段串行并合并）、换人和换场景视频；换人参考图可不钉帧，换场景目标帧建议钉帧
 - 文生图、参考图改图和底图重绘：结果保存到图片库；参考图改图最多支持 16 张参考图
+- 顶部硬件状态行的「DSH 本地生图 / 改图能力」开关打开后，DSH 对话中提供 `tela_generate_image`（使用文生图）和 `tela_edit_image`（使用图生图）；两个图片模型页都必须通过配置检查
 - 参考图页音频可选“自动 / 沿用参考视频原声 / 生成 / 无音频”；自动在只有一个带原声的参考视频且没有额外音频时沿用原声。参考图、参考视频画面、参考原声、额外音频都会显示引用标签；额外音频区默认收起，需要时再点“添加额外音频”。参考视频自带的声音和额外音频的编号关系会明确显示；写完提示词后可用“规范提示词”把口语化的素材引用改成正确标签，AI 扩写也使用同一份标签清单
+- 首尾帧的音频只有“生成音频 / 无音频”两个显式选项，默认生成音频（不再提供“自动”）；长视频也只提供“生成音频 / 无音频”，换人 / 换场景固定沿用引导视频原声
 - 换人 / 换场景的参考图槽与首尾帧共用拖动、粘贴、上传、更换和放大逻辑；下方任务结果也与首尾帧使用同一套任务行
 - 超分：目前接入 **RelayVSR**，超分模型和配套 VAE 都保存在超分功能的模型版本里
 - 视频库：播放、打开文件夹、删除、合并所选、续首帧/续参考图、自动保存、缩略图和运行信息
@@ -157,6 +173,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 完整列表见 [CHANGELOG.md](CHANGELOG.md)。
 
+- **v1.1.0** — 模型扫描和候选选择、全新安装不建空版本、文生图 / 图生图拆分与一次性迁移、DSH 生图工具双页检查、首尾帧音频默认值整理、Tela 0.5.22+ 的 multipart `audio` 字段兼容与显式视频 VAE 解码路径修复；补全英文界面、新增四份英文详细文档并更新 README 截图。
 - **v1.0.1** — npm 发布（`dsh-tela`），补齐完整更新记录、README 和 Release 说明；运行时代码与 v1.0.0 相同。
 - **v1.0.0** — 按功能保存模型版本与迁移；H3-Image 文生图/图生图/重绘和图片库；参考音频标签与额外音频；规范提示词和提示词风格；带 H3-Image NVFP4 警告的模型下载页；界面与文档更新。
 
@@ -165,7 +182,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 - 目前**仅支持 Windows**
 - DSH `^0.3.0-rc.2`（已在 DSH 0.3.0-rc.2 上测试）
 - 支持 tela 的 NVIDIA 显卡和驱动
-- tela（测试版本 0.5.21）、ffmpeg/ffprobe 和 MiniMax-H3 / H3-Image 模型文件
+- tela（测试版本 0.5.24）、ffmpeg/ffprobe 和 MiniMax-H3 / H3-Image 模型文件
 
 ### 模型下载
 
@@ -186,7 +203,7 @@ This is an unofficial community integration. If you are unsure whether your use 
    - GitHub Release 安装包：
 
      ```powershell
-     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.0.1/dsh-tela-1.0.1.tgz
+     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.1.0/dsh-tela-1.1.0.tgz
      ```
 
    - 或直接安装 GitHub 仓库：
@@ -198,13 +215,15 @@ This is an unofficial community integration. If you are unsure whether your use 
    - 也可以在 DSH 的 **插件 → 添加插件**里粘贴 `dsh-tela`、Release 包地址或仓库地址。
    - npm 包是 [`dsh-tela`](https://www.npmjs.com/package/dsh-tela)，`dsh plugin add dsh-tela` 会安装 npm 上的最新版本。
 3. 启用插件，点击左侧边栏的 **Tela**。
-4. 用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。
+4. 用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。官方下载失败时会尝试 `gh-proxy.com` / `ghproxy.net` 镜像，并用 GitHub API 提供的 SHA-256 校验安装包。
 5. 点顶栏 **说明文档旁边的“模型下载”**（或看 [docs/MODELS.md](docs/MODELS.md)），按自己的显存档位下载模型，放到任意目录；已经在 ComfyUI 里且 Tela 兼容的文件也可以直接用。
-6. 在模型功能里，点页签旁的模型版本（如「首尾帧 | Pika H3」），或点「修改配置」。配置窗口按「功能 → 模型版本 → 文件与参数」三级操作：每个模型文件都有一个地址输入框和「选择文件」按钮，直接填写路径或选择文件；不再扫描模型目录。版本名称自己填写，例如 Pika H3、Pi H3。
+6. 在模型功能里，点页签旁的模型版本（如「首尾帧 | Pika H3」），或点「修改配置」。全新安装还没有模型版本：打开「修改配置」，点「＋ 新增版本」，填写名称、类型和文件路径。模型配置顶部会自动扫出 Tela 模型目录；如果模型在 ComfyUI 里，先点「添加 ComfyUI 目录」选择 ComfyUI 的 `models` 文件夹，再点「重新扫描」。配置窗口按「功能 → 模型版本 → 文件与参数」三级操作：每个模型文件有地址输入框、「选择文件」按钮和候选下拉，可以从扫描结果里选，也可以直接填写或选择任意路径。版本名称自己填写，例如 Pika H3、Pi H3。「文生图」和「图生图」现在是两个独立的模型版本页（主模型都是 H3-Image），可以分别设置 LoRA；图生图版本还可以单独选择视频 VAE 来编码参考图。旧的合并配置会自动迁移：原图片版本保留给文生图，图生图自动获得一份基础模型文件副本和旧版本选过的视频 VAE（如有），但不会复制 LoRA，也不提供「从文生图复制」按钮。
 
-升级说明：旧版本的模型预设会在插件首次加载时迁移为每个功能的版本，并自动备份为 `tela-workbench.v1-backup-*.json`。迁移出的版本带「请确认」标记，需要打开「修改配置」，核对文件并勾选迁移确认后才能启动引擎。所有模型都按绝对路径使用；VAE 可以留在 ComfyUI 的嵌套子文件夹里，不再需要复制到平铺目录。
+升级说明：旧版本的模型预设会在插件首次加载时迁移为每个功能的版本，并自动备份为 `tela-workbench.v1-backup-*.json`。迁移出的版本带「请确认」标记，需要打开「修改配置」，核对文件并勾选迁移确认后才能启动引擎。所有模型都按绝对路径使用；VAE 可以留在 ComfyUI 的嵌套子文件夹里，不再需要复制到平铺目录。文生图 / 图生图拆分配置是自动的一次性迁移：原图片版本留给文生图，图生图得到基础文件副本和旧版本选过的视频 VAE（如有）；LoRA 不会复制，也没有复制按钮。
 
-完整的安装、模型目录和排错说明见 [docs/INSTALL.md](docs/INSTALL.md)、[docs/MODELS.md](docs/MODELS.md) 与 [docs/DETAIL.md](docs/DETAIL.md)；版本历史见 [CHANGELOG.md](CHANGELOG.md)。
+全新安装不会预建空的模型版本：先打开「修改配置」，点「＋ 新增版本」，再填写名称、类型和文件路径。
+
+完整的安装、模型目录和排错说明提供英文版（[docs/en/INSTALL.md](docs/en/INSTALL.md)、[docs/en/MODELS.md](docs/en/MODELS.md)、[docs/en/DETAIL.md](docs/en/DETAIL.md)、[docs/en/AGENT.md](docs/en/AGENT.md)）和中文版（[docs/INSTALL.md](docs/INSTALL.md)、[docs/MODELS.md](docs/MODELS.md)、[docs/DETAIL.md](docs/DETAIL.md)）；版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 模型文件不随仓库分发；tela 和模型权重分别遵守它们自己的许可证。tela 当前使用 Business Source License 1.1，使用前请阅读[上游许可证](https://github.com/sfumato-ai/tela/blob/main/LICENSE)。
 
@@ -217,7 +236,7 @@ The plugin source is plain JavaScript for the DSH Host and Client:
 - `index.js` — Host plugin (engine setup, local HTTP routes, jobs, files, tela integration)
 - `client.js` — Client plugin (DSH panel, slots, forms, video library)
 - `locale/` — DSH plugin-manager metadata
-- `docs/` — detailed Chinese documentation
+- `docs/` — detailed documentation (English in `docs/en/`, Chinese in `docs/`)
 
 The plugin has no npm runtime dependencies and no install-time build scripts. Check syntax with:
 

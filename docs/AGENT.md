@@ -51,7 +51,7 @@
 | 服务端口 | `127.0.0.1:8765`（`TELA_WORKBENCH_PORT` 覆盖） |
 | 面板 API 前缀 | `/api/tela-workbench` |
 
-子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（tela 0.5.20 在 Windows 上只从 PATH 找 ffmpeg/ffprobe）。
+子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（Windows 上的 tela 通过 PATH 找 ffmpeg/ffprobe；当前按 0.5.24 测试）。
 
 没有 tela 时工作目录回退到 profile 下的 `tela-workbench`；检测到 tela 后自动切到安装目录。
 
@@ -72,7 +72,7 @@
 - 文件必须是绝对路径、存在且可读取 safetensors 头
 - 角色明显错误不能通过确认；无法识别角色的文件可勾选确认
 - 迁移出来的版本还带 `migrationPending`，需要用户勾选确认
-- 版本低于 0.5.20 → 参数可能对不上，先升级
+- 当前按 tela 0.5.24 测试；低于 0.5.20 → 参数可能对不上，先升级
 
 ### 3.3 验证服务
 
@@ -108,7 +108,7 @@
 - Tela 支持的 H3-Image 主模型以 `docs/MODELS.md` 和 Tela 官方清单为准：`Comfy-Org/MiniMax-H3-Image` 的 INT8 convrot、`sfumato-ai/MiniMax-H3-INT4` 的 INT4/W4A8、`sfumato-ai/MiniMax-H3-NVFP4` 的 NVFP4（仅 Blackwell）。
 - **普通 ComfyUI / Comfy-Org 的 NVFP4 H3-Image 主模型（如 `Comfy-Org/MiniMax-H3-Image` → `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`，或社区 ComfyUI NVFP4 生图包）不能用于 Tela。**
 - 不能只根据文件名的角色检查判断 Tela 量化兼容性：插件可能只确认“主模型”角色，真正的 Tela 加载仍需要匹配的 Tela 权重。
-- “重绘”使用 Ref2VA 主模型 + 2D 图片 VAE；“文生图 / 图生图”使用 H3-Image 主模型 + 2D 图片 VAE，不能混用。
+- “重绘”使用 Ref2VA 主模型 + 2D 图片 VAE；“文生图”和“图生图”现在是两个独立的 `image` / `imgedit` 模型配置页，均使用 H3-Image 主模型 + 2D 图片 VAE，但 LoRA 分别配置；图生图版本可另外设置视频 VAE 来编码参考图。两者不能与重绘混用。
 
 ### Viggle Remake 主模型
 
@@ -140,7 +140,7 @@
 
 ### 超分权重（RelayVSR 2x）
 
-- 模型权重放任意目录；界面不会扫描模型目录，直接在超分功能版本的「修改配置」里填写路径
+- 模型权重放任意目录；超分文件可以直接填写路径，或从已扫描出的模型目录候选里选择
 - 超分版本分别保存 `upscaler` 和 `upscalerVae` 的绝对路径；提交前校验两者倍率一致
 - RelayVSR 的倍率写在 checkpoint 里：2x 权重只能配 2x VAE；当前只接入 RelayVSR
 
@@ -161,11 +161,12 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 ## 5. 文件放置与检查规则
 
-- **运行时不再依赖平铺目录**：tela 的扁平 VAE 自动发现限制不影响本插件，因为插件将每个版本选中的 `--video-vae`、`--audio-vae`、`--text-encoder` 等作为显式参数传给 `tela serve`（或超分时传给 `tela render`）
+- **运行时不再依赖平铺目录**：tela 的扁平 VAE 自动发现限制不影响本插件，因为插件将每个版本选中的 `--video-vae`、`--video-vae-decode`、`--audio-vae`、`--text-encoder` 等作为显式参数传给 `tela serve`（或超分时传给 `tela render`）
 - VAE 可以放在 ComfyUI 的任意嵌套目录；用户只需在版本配置里选项中选中对应文件
-- 界面已移除扫描候选；每个模型文件都是“一个路径输入框 + 选择文件”按钮，支持直接粘贴绝对路径
+- 模型配置页顶部可扫描 Tela 模型目录，并可添加 ComfyUI 模型目录后「重新扫描」；每个模型文件都有候选下拉、“路径输入框 + 选择文件”按钮，也支持直接粘贴绝对路径。扫描不排除普通 NVFP4 H3-Image 主模型，生图主模型字段会显示兼容性提醒
 - 迁移旧预设时，查找器会递归扫描 tela 与 ComfyUI 模型根，并为各功能选择常见文件；找不到的文件会留在对应版本里并触发错误，等用户修正
 - 旧预设文件本身不会被修改；它们是迁移来源，不是运行时配置
+- Tela 0.5.22+ 的 `/v1/videos` multipart 会把表单字段 `audio` / `audios` 优先当成音频参考素材。插件的所有视频入口共用 `submitJob`，音频模式通过 `options` 字段发（如 `audio=generate`），音频素材通过 `ref` 上传；不要把音频模式改回 `audio` 字段
 
 ---
 
@@ -188,15 +189,25 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 相关 API：
 
-- `GET /model-config?page=<fl|ref|image|repaint|remake|scene|upscale>`：返回版本、默认参数与每版本校验
+- `GET /model-config?page=<fl|ref|image|imgedit|repaint|remake|scene|upscale>`：返回版本、默认参数、每版本校验、扫描候选（`candidates`）与扫描目录（`scanDirs`）
+- `GET /model-candidates` / `POST /model-candidates`：返回 / 强制重新扫描模型候选；ComfyUI 模型目录通过 `POST /settings { comfyDir }` 保存
 - `POST /model-config/check`：与 save 相同的请求体，只做检查、不写盘；返回 `version.validation`
 - `POST /model-config/save`：保存版本；允许存草稿/未通过版本，返回校验。`confirmMigration`、`confirmRoles`、`activate` 为可选控制
 - `POST /model-config/active`、`/model-config/delete`、`/model-config/duplicate`：版本管理；有任务运行时 active/delete 返回 409
 - `/engine/start` 或 `/engine/ensure`：`{ page, versionId? }`；会使用该功能的激活版本；模型配置错误返回 `MODEL_CONFIG_INVALID` 和结构化详情
+- `GET /image-tools` / `POST /image-tools { enabled }`：读取 / 设置 DSH 本地生图与改图开关；开启时会同时检查 `image` 和 `imgedit`
 
 旧 `presets\*.txt` 仍可由旧 `/preset-config` / `/preset-save` 兼容接口读取，但新界面不调用；旧 `textEncoder` 全局字段只用于迁移。当前界面是：页签旁版本下拉 + 三级「修改配置」弹窗（功能 → 版本 → 文件/参数），DWD Adapter 在配置里显示并在引擎预检时检查。模型版本名必填且同页不能重复。
 
 版本改名规则：`Pika FL2VA` / `Pika Ref2VA` 自动变为 `Pika H3`，`pi-H3 DWD` 变为 `Pi H3`，用户自定义的版本名保留。
+
+全新安装直接写入空配置（`schemaVersion: 2`，各功能的 `versions` 为空），不预建占位模型版本；只有旧配置才需要迁移。
+
+### 文生图 / 图生图拆分与本地生图工具
+
+- 旧配置只有一个合并的 `image` 页面；首次加载时自动一次性拆分。原 `image` 页面保留给文生图；`imgedit`（图生图）得到当前版本副本，保留名称和类型，复制 `checkpoint`、`textEncoder`、`imageVae`、旧版本已选的 `videoVae`、参数、`migrationPending` 和对应确认，清空 `loras`，生成新版本 id。标记为顶层 `imageEditSplitDone: true`；`imgedit` 已有版本或旧 image 为空时不复制，但仍写标记。没有「从文生图复制」按钮
+- `image`（文生图）不再有 `videoVae` 字段；`imgedit`（图生图）和 `repaint` 的 `videoVae` 仍是编码参考图/底图时的可选字段
+- DSH 本地生图 / 改图开关对应顶层配置 `imageToolsEnabled` 和接口 `GET/POST /image-tools`。开启时 `checkImageToolsConfig` 同时检查 `image` 与 `imgedit` 当前版本，两个都通过才注册 `tela_generate_image`（文生图）和 `tela_edit_image`（图生图）；任一页面配置改动后会重新检查，失败时错误里的 `pageId` 指向对应页面
 
 ### 提示词风格（AI 扩写）
 
@@ -228,7 +239,9 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 | `name` | 保存文件名；非法字符替换，重名自动加 `_2` |
 | `source` | 面板用来把任务归属到某个镜头/片段的 id |
 
-参考页（`page=ref`）的音频规则：恰好一个参考视频、该视频有声音、且没有额外音频时，`auto` 提交 `forced`；否则提交 `generate`。显式 `forced` 不满足这些条件时返回 400 并说明原因。`none` 和 `generate` 原样提交。非参考页保留历史行为（有额外音频时 `generate`）。
+参考页（`page=ref`）的音频规则：恰好一个参考视频、该视频有声音、且没有额外音频时，`auto` 提交 `forced`；否则提交 `generate`。显式 `forced` 不满足这些条件时返回 400 并说明原因。`none` 和 `generate` 原样提交。
+
+当前界面的音频默认值：首尾帧和长视频只有 `generate` / `none`，默认 `generate`（首尾帧旧草稿里的 `auto` 会加载为 `generate`）；参考图默认 `auto`；换人 / 换场景固定提交 `forced`。Host 仍接受旧调用方发来的 `auto`：参考页按上面的规则解析，非参考页按 `generate` 处理（有额外音频时也是 `generate`）。所有视频入口的 Host 提交都通过 `options` 传音频模式，不发送 multipart `audio` 字段。
 
 参考编号与提示词清单：Tela 按图片、视频、额外音频分别从 1 编号；参考视频自带的声音先占用 `<Audio N>`，额外音频接在其后。界面输入槽号不是 Tela 标签，每个已填槽位显示“槽 N → 引用标签”。额外音频区默认收起，没有额外音频时不显示，点“添加额外音频”才展开；展开后写明参考视频已占用哪些编号以及下面第一个额外音频的标签。参考视频的声音和额外音频使用不同的标签，转写规则会明确要求不要把下面第一个额外音频默认写成 `<Audio 1>`。`/prompt` 接收 `refItems` / `audioItems`（含 `slot`、`slotIndex`）和 `audioMode`，把清单传给模型，并在返回前校验不存在的标签、残留的界面说法，以及 `forced` 模式下误用的新对白标签；这些检查只发生在“规范提示词”/AI 扩写动作里，提交任务时不检查提示词语法。`/clip-meta` 返回视频 `hasAudio`。
 
@@ -297,7 +310,7 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 |---|---|---|
 | `spawn ENOENT` | 找不到 tela.exe | 一键安装或在「引擎设置」选 exe，必要时 `POST /scan` |
 | `MODEL_CONFIG_INVALID` | 功能版本缺文件、文件角色错误或迁移未确认 | 打开该功能「修改配置」，按返回的 `details` 修正/确认 |
-| 看不到想选的模型文件 | 界面不再扫描模型目录 | 直接在版本配置里粘贴路径，或点「选择文件」 |
+| 看不到想选的模型文件 | 要扫描的目录没有添加，或文件不在对应角色子目录里 | 在模型配置顶部添加 ComfyUI 目录并点「重新扫描」，或直接在版本配置里粘贴路径、点「选择文件」 |
 | 启动后长时间 `starting` | 首次加载权重 | 等 30–120 秒；看引擎日志 |
 | 出片极慢 | 显存不足/模型太大 | 换 INT4，或设置显存/GPU 上限（重启生效） |
 | 提交 409 | 引擎没启动/加载中，或任务运行中不能切换 | 客户端会自动 ensure；等当前任务结束后再切换；不要在有任务时改当前激活版本 |
@@ -307,10 +320,13 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 | 续首尾帧/续参考图没看到变化 | 新镜头在列表最上面，之前滚动在下方 | 新版本会自动滚到顶部；看顶部提示 |
 | 提示词 AI 没读图 | 当前 DSH 模型不支持读图，或当时还没有图 | 检查接口返回 `note`/`images`；不支持就手写描述或换支持图片的模型 |
 | 改文本编码器不生效 | 改的不是当前功能版本，或引擎正在任务中 | 保存正确版本；空闲时下次生成/启动会自动重启，任务中不能切换 |
+| `local file paths are not allowed over HTTP for 'audio'` | Tela 0.5.22+ 把 multipart `audio` 字段当成音频素材 | 使用已修复的插件版本；视频任务应通过 `options` 传音频模式，不要传 `audio` 表单字段 |
+| `video VAE decoder not found: ...\minimax_h3_video_vae_int8_convrot.safetensors` | 引擎没收到显式 `--video-vae-decode`，退回 Tela 自己的平铺模型目录 | 更新插件；视频版本需要有效的 `videoVae`，插件会把它同时传给编码器和解码器 |
+| 图生图报 `video VAE encoder not found` | `imgedit` 版本没选视频 VAE | 在「图生图」的模型版本里选择 H3 视频 VAE；图片 VAE 不能替代它 |
 
 ---
 
-## 12. 已知限制（0.5.20 实测）
+## 12. 已知限制（0.5.24 实测）
 
 - `tela serve` 不提供放大能力，超分必须走独立 render
 - `/v1/videos` 不接受本地路径，素材必须 multipart 上传

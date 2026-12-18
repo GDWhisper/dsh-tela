@@ -1,0 +1,268 @@
+# Tela Workbench
+
+> English | [中文](../DETAIL.md)
+
+Brings local [tela](https://github.com/sfumato-ai/tela) (the C++/CUDA inference engine for MiniMax-H3) into DSH as a panel: install and configure the engine, generate First/Last frame / Reference / Long video / Person swap / Scene change / Upscale, and manage finished clips and prompts.
+
+For human-oriented installation steps, see `INSTALL.md`; for AI-oriented configuration and troubleshooting, see `AGENT.md`. This document describes the **implementation and current behavior**.
+
+The UI uniformly calls model configuration pages "features"; internal code, configuration fields, and API parameters still use `page` / `pageId`.
+
+## UI entry points and the right sidebar
+
+- **Left sidebar icon**: registered in `sidebar.panellist` with `label` fixed to `Tela`; clicking it shows the full panel in the main area
+- **Conversation header button**: registered in `conversation.session.header.utilities`; clicking it calls `ctx.sidebarRight.openTab('tela-workbench')` and opens the same workbench in the right sidebar, so you can watch the conversation and generate at the same time
+- **Right sidebar tab**: the type is registered through `ctx.sidebarRightTabs.register({ id: 'dsh-tela-workbench/workbench', kind: 'tela-workbench', title, guide, keepMounted: true })`; the body is registered in `sidebar.right.pane.tab` (the key must equal the definition's `id`)
+- The client plugin must declare injection of `['slots', 'sidebarRight', 'sidebarRightTabs']`; without `sidebarRightTabs`, neither the tab type nor the body is registered, and without `sidebarRight`, the header button cannot open
+- The right-side guide card uses the current API's `guide` structure: `{ order, title(), description() }`
+- The npm package name and client module ID are `dsh-tela`; legacy data/internal identifiers (panel ID, right-side tab ID, API route, configuration file, and draft keys) remain `dsh-tela-workbench`, and the UI display name is uniformly "Tela Workbench"
+- **English/Chinese switching**: the top bar button switches between `English` / `中文`; it only switches the plugin panel's own UI language and does not modify DSH's language setting. The choice is saved in `localStorage['tela-workbench.lang.v1']`. All UI copy is translated through the embedded `EN_DICT` (836 source translations + manual corrections) and dynamic message rules; in English mode, documentation/dialogs switch accordingly. The left sidebar name is fixed to `Tela`
+- **Default filenames follow the UI language**: in the English UI, new jobs use the `first-last-frame-` / `reference-` / `person-swap-` / `scene-change-` / `long-video-` / `last-frame-` prefixes; the Chinese UI still uses `首尾帧-` / `参考图-` / `换人-` / `换场景-` / `长视频-` / `尾帧-`. The job list and long video detection support both prefixes
+
+## What it does
+
+- **Installation and discovery**: after the user chooses an installation folder, the plugin downloads the latest tela zip (cached in `tela-install` next to the installation folder), extracts it, and automatically installs `ffmpeg.exe` / `ffprobe.exe` to `<installation folder>\bin`. If the official GitHub download fails, it tries the `gh-proxy.com` / `ghproxy.net` mirrors in order and verifies the file against the SHA-256 digest returned by the GitHub API. It also supports manually selecting an existing `tela.exe`
+- **Environment self-check**: discovers tela / ffmpeg and reads their versions; whether models are usable is now determined by the explicit per-version file checks for each feature
+- **Start / stop / adopt**: launches `tela serve`; after a DSH restart, it adopts an existing healthy engine on the port; when stopping, it looks up the PID by port if necessary and ends it
+- **Paths and caches**:
+  - The model directory defaults to `<tela installation folder>\model`; when tela is not detected, it displays "Not set"
+  - Output / input / logs / index are placed in `<tela installation folder>\output`, `input`, `tela-workbench.log`, and `library.json`
+  - Cache directory `<tela installation folder>\cache`, with spill in `<tela installation folder>\cache\spill`; `TELA_CACHE` / `TELA_SPILL_DIR` are passed when starting tela
+  - Automatically creates `model\vae`, `model\text_encoders`, and `model\upscale_models`
+- **Main generation pipelines**:
+  - First/Last frame (FL2VA): text only / first frame only / last frame only / both; audio offers only "Generate audio / No audio", with Generate audio as the default (the "Auto" option is no longer offered)
+  - Reference (Ref2VA): up to 9 reference images/videos + 4 extra audio tracks; audio for new shots defaults to "Auto": when there is exactly one reference video with sound and no extra audio, it keeps the original audio; otherwise it generates audio. Reference images, reference video frames, reference original audio, and extra audio all display reference tags; the extra audio section is collapsed by default, and you click "Add extra audio" when needed. Audio built into reference videos and extra audio are tagged in Tela order, with an explicit note about the numbering relationship
+  - Image (H3-Image): Text to image and Image edit (reference image editing) each have an independent model version page, with LoRA configured separately; Image edit can additionally select a Video VAE to encode reference images. Redraw always uses the Ref2VA main model + Image VAE to generate a still frame; results go into the Image library
+- **Local image generation / editing (DSH tools)**: the top hardware status row has a "DSH local image generation/editing" switch; when enabled, DSH conversations provide `tela_generate_image` (using the current Text to image version) and `tela_edit_image` (using the current Image edit version). Both image model pages' current versions must pass checks before the tools are registered; changing either image model page triggers a recheck. Configuration errors point to the corresponding page
+- **Long video**: an independent feature that manages a clip list and supports "overall idea → AI writes a segmented long script → split into clips → automatic serial generation → automatic merge"; audio offers only "Generate audio / No audio", with Generate audio as the default
+- **Person swap / Scene change (Viggle Remake)**: guide video + reference images + prompt; Person swap supports natural-language prompts or the six-part template, with optional pin frames; for Scene change, the target frame is recommended to be pinned to a source frame (without a pin it only serves as an appearance reference and the model decides the composition). The reference slots and the job results below reuse the First/Last frame image-slot and task-list interactions respectively; up to 4 reference images for Person swap and 2 target frames for Scene change; audio is always the guide video's original audio. Includes ffmpeg utilities (frame rate, trim, transcode, frame count, normalize)
+- **Upscale**: a separate `tela render` process, with source files from the Video library; both the model and its matching VAE come from the current version of the Upscale page
+- **Video library**: unified player (native `<video controls>`, videos served through `/clip` with Range), open folder, single/batch delete, and pagination
+- **Continuation and merging**: the Video library and saved jobs can "Continue from last frame" / "Continue reference"; selecting multiple entries enables "Merge selected" with reordering (first `-c copy`, falling back to automatic re-encoding on failure)
+- **Prompt tools**: FL2VA three-part / Ref2VA six-part; "Format prompt" organizes the text and converts colloquial asset references into reference tags; "AI expand" reads images according to the current DSH model's capabilities. The selector next to AI expand is "Prompt style"; standard H3 follows the official h3-prompt-writing, and the standard style does not preset additional optional requirements; custom styles can add optional/extra requirements and explicitly override the body language and shot preference. H3 fields, structure, tags, time notation, and original-text retention cannot be changed; official FL2VA rules usually prefer a single shot, while Ref2VA can still use multiple shots. The prompt management entry is at the bottom of the Prompt style menu and is consistent in the main prompt area and the long video area; extra requirements can be used to paste skill text
+- **Long video prompts**: `/long-video/prompt` writes the overall idea in one pass as a standard three-part long script with `片段1：`, `片段2：`, … markers; dialogue keeps the user's original language and is not translated; AI long-script writing also uses the prompt style; the long video clip markers and frame continuation are plugin conventions
+- **Live status**: one long-lived SSE connection pushes engine, job, upscale, and long video progress; the client reads the full `/state` only when needed
+- **Top bar**: Documentation / Model downloads / Credits dialogs, Refresh (soft-refreshes data without navigating), Clear draft (clears only the form, leaving configuration and files untouched)
+
+## What it does not do
+
+- Does not schedule the GPU itself: `tela serve` already serializes rendering
+- Does not parse rendering progress from engine logs: it reads the HTTP `progress` field
+- Does not download models automatically; download links are in the top bar's "Model downloads", the installation guide, and `docs/MODELS.md`
+- Does not implement automatic long video in reference mode: long video currently uses only the First/Last frame (FL2VA) pipeline
+- Does not terminate a tela job that is rendering: stopping long video waits for the current clip to finish before stopping
+
+## Default paths and environment variables
+
+| Item | Default | Override |
+|---|---|---|
+| Engine binary | `<tela installation folder>\bin\tela.exe` (user-saved configuration takes precedence) | `TELA_WORKBENCH_EXE` |
+| Model directory | `<tela installation folder>\model` | `modelsDir` in settings or `TELA_WORKBENCH_MODELS` |
+| ComfyUI model directory | auto-detected as `~/ComfyUI/models` when unset | `comfyDir` in settings or `COMFYUI_MODELS` |
+| Text encoder | saved explicitly per model version | `files.textEncoder` of the feature version (the legacy configuration's `textEncoder` is only used for migration) |
+| Output / input | `<tela installation folder>\output` / `input` | `TELA_WORKBENCH_OUTPUT` / `INPUT` |
+| Cache | `<tela installation folder>\cache` | `TELA_WORKBENCH_CACHE` / `TELA_CACHE` |
+| spill | `<tela installation folder>\cache\spill` | `TELA_WORKBENCH_SPILL` / `TELA_SPILL_DIR` |
+| Port | `8765` | `TELA_WORKBENCH_PORT` |
+| Finished-clip index | `<tela installation folder>\library.json` | `TELA_WORKBENCH_INDEX` |
+| Diagnostic log | `<tela installation folder>\tela-workbench.log` | `TELA_WORKBENCH_LOG` |
+| Idle policy | free after 10 minutes / stop after 60 minutes | `TELA_WORKBENCH_IDLE_FREE_MIN` / `_STOP_MIN` |
+| ffmpeg / ffprobe | `<tela installation folder>\bin\x` | `TELA_FFMPEG` / `TELA_FFPROBE` |
+
+When tela is not detected, the working directory temporarily resides in `tela-workbench` under the DSH profile, the model directory displays "Not set", and it does not create `~/.tela/models` on the C: drive.
+
+### Profile configuration
+
+`%DSH_PROFILE_DIR%\tela-workbench.json` now contains `schemaVersion: 2`, `pageConfigs`, `imageToolsEnabled` (the DSH local image generation/editing switch), and `imageEditSplitDone` (the image configuration split migration marker); legacy fields (`exe`, `modelsDir`, `comfyDir`, `textEncoder`, `preset`, `upscaleModel`, `vramBudget`, `gpuLimit`, `autoSave`, `installDir`, etc.) are retained.
+Prompt styles are stored separately in `%DSH_PROFILE_DIR%\tela-prompt-profiles.json`, not in the model configuration file; when the file does not exist, the Host first generates an editable initial standard style, which is written on the first save. Each group keeps at least one style. The standard style no longer carries the plugin's old default requirements; historical default requirements inside the old default style are cleaned up on read, while custom styles are kept.
+
+The keys of `pageConfigs` are internal feature IDs: `fl`, `ref`, `image`, `imgedit`, `repaint`, `remake`, `scene`, `upscale`. Each feature has an `activeVersionId` and `versions[]`. A version contains:
+
+- `id`, `name`, `kind` (`standard` / `dwd` / `relayvsr`)
+- `files`: `checkpoint`, `textEncoder`, `videoVae`, `audioVae`, `imageVae`, `dwdAdapter`, `upscaler`, `upscalerVae` (used as needed per feature)
+- `loras[]`: `path`, `strength`, `apply`
+- `params`: version-level sampling parameters such as sampler, steps, cfg, knots, shift, and spark
+- `confirmations`: user-confirmation records for files whose role cannot be inferred from the filename (path + size + modification time)
+- `migrationPending`: waiting for confirmation after migration from a legacy preset
+
+### Model version configuration (schema 2)
+
+All model paths must be explicit absolute paths. `/model-config` validates paths, safetensors headers, roles, and file existence; files whose role cannot be determined require user confirmation, while clearly wrong roles (for example, using a VAE as the main model) cannot be bypassed through confirmation.
+
+- `fl`: normal versions require `checkpoint`, `textEncoder`, `videoVae`, `audioVae`; `kind=dwd` versions skip `videoVae` and add `dwdAdapter`. LoRA is optional
+- `ref` / `remake` / `scene`: require `checkpoint`, `textEncoder`, `videoVae`, `audioVae`; LoRA is editable only for the Reference feature
+- `image` (Text to image): requires `checkpoint` (H3-Image main model), `textEncoder`, `imageVae`; LoRA is configured separately
+- `imgedit` (Image edit): requires `checkpoint` (H3-Image main model), `textEncoder`, `imageVae`; `videoVae` is optional (needed when encoding reference images), and LoRA is configured separately
+- `repaint` (Redraw): requires `checkpoint` (Ref2VA main model), `textEncoder`, `imageVae`; encoding a base image also requires `videoVae`
+- `upscale`: requires `upscaler` and `upscalerVae`, whose scales must match; it has no text encoder, main model, or audio VAE
+- The DWD Adapter is required only for pi-H3 DWD versions; it appears in the configuration dialog but not in the main UI's version dropdown, yet it is still checked by full preflight on save, engine start, engine switch, and before generation
+
+### Main UI and three-level configuration dialog
+
+- Main UI tabs: First/Last frame / Reference / Text to image / Image edit / Redraw / Long video / Person swap / Scene change / Upscale / Image library / Video library / Engine logs; Long video reuses the current First/Last frame version; Text to image and Image edit each have an independent model version configuration (both use H3-Image as the main model)
+- The currently active model tab combines the feature name and current version into one control, for example `First/Last frame | Pika H3 ▾`; clicking the version opens a dropdown where you can switch the current version, open "Modify configuration", or choose "＋ Add model version"
+- A fixed "Modify configuration" entry is on the right side of the tab bar. The engine area keeps only a compact "current model + engine status" notice and no longer shows the six-cell file summary
+- "Modify configuration" is a three-level dialog: level 1 selects the feature (First/Last frame, Reference, Text to image, Image edit, Redraw, Person swap, Scene change, Upscale), level 2 selects/adds a model version, and level 3 fills in the version name, type, files, LoRA, and parameters
+- The "Model configuration" page has a scan bar at the top: it automatically shows the Tela model directory, allows adding a ComfyUI model directory, and refreshes candidates with "Rescan" on the right. Each model file has a candidate dropdown, an absolute-path input, and a "Choose file" button; the file picker starts in the directory of the current path
+- The user enters new version names; version names cannot repeat within the same feature. A new version is automatically set as the active version after it is saved and passes checks; for an existing version, after saving you can click "Set as active" in the dialog or switch in the tab dropdown
+- The engine area has a compact status row showing the current feature's model version, whether the engine has loaded this model, and the model the engine is actually using; when they differ, it offers "Switch and restart"
+
+### Migration from legacy presets
+
+Older versions used tela's fixed preset files (`presets\dsh-{fl2va,ref2va,viggle-swap,viggle-edit}.txt`). On first load of the new version:
+
+1. First back up the old `tela-workbench.json` to `tela-workbench.v1-backup-<UTC time>.json`
+2. Migrate the main model, LoRA, and fixed parameters from the fixed presets and the legacy configuration's `preset` target
+3. During migration, search the legacy configuration's model root once for text encoders, VAEs, and upscale models (legacy configuration completion logic; routine scanning is handled by the scan bar at the top of the model configuration page)
+4. Generate initial versions for five features, all marked `migrationPending: true`
+5. Write `schemaVersion: 2`, and record `migration.from`, `at`, and `backup` in the configuration
+
+The user must check the migration confirmation in the feature's "Modify configuration" and save before the engine preflight passes. Legacy preset files themselves are not modified. On first run (no legacy configuration), only an empty schema 2 configuration is created without model versions; you must click "＋ Add version" in "Modify configuration" to configure the first version.
+
+Migrated legacy default names receive a one-time friendlier naming: `Pika FL2VA` / `Pika Ref2VA` → `Pika H3`, and `pi-H3 DWD` → `Pi H3`; version names entered by users are left unchanged. Afterwards, new versions must have a name.
+
+### Text to image / Image edit split migration
+
+Legacy configurations have only one combined `image` page. The first upgrade performs an automatic one-time migration (marked as `imageEditSplitDone`):
+
+1. The original `image` page and its current version remain unchanged as "Text to image".
+2. Create a copy of the current version for `imgedit` (Image edit): keep the name and type; copy `checkpoint`, `textEncoder`, `imageVae`, the `videoVae` selected by the old version (if any), parameters, `migrationPending`, and related role confirmations; clear `loras` and generate a new version id.
+3. If `imgedit` already has versions or the old `image` page is empty, nothing is copied; the migration marker is still written to prevent repeats later.
+
+There is no "Copy configuration from Text to image" button; afterwards, LoRA and files are maintained separately for the two pages.
+
+## Feature model configuration API and engine behavior
+
+- `GET /model-config?page=<id>` returns the feature, all versions, version default parameters, validation results, scan candidates, and scan directories (`candidates`, `scanDirs`)
+- `GET /model-candidates` returns the current candidates and scan directories; `POST /model-candidates` clears the 30-second cache and forces a rescan. The ComfyUI model directory is saved through `POST /settings { comfyDir }`
+- `GET /image-tools` returns the local image generation / editing switch state and errors; `POST /image-tools { enabled }` requests enabling or disabling. Enabling checks the current versions of both the `image` and `imgedit` pages
+- `POST /model-config/check` only checks and does not write to disk, with the same request body as save; it returns `version.validation`
+- `POST /model-config/save` saves a version; versions that fail validation can still be saved; the version name is required and must be unique on the page. `confirmMigration` clears the migration marker, `confirmRoles` records user confirmation of unknown roles, and `activate` can be used for new versions
+- `POST /model-config/active` switches the current version; returns 409 while a job is in progress
+- `POST /model-config/delete` / `duplicate` manage versions; the last version cannot be deleted
+- `/state` adds `modelPages` and `promptProfiles` at the top level; the former contains every feature's version list, current version, summary, and configuration fingerprint; the latter is the full prompt style list grouped by feature, including the initial standard style
+- `/engine/start` and `/engine/ensure` accept `{ page, versionId? }`; before generation, the client calls `/engine/ensure` first. When the engine is idle and the target differs, or the configuration of the same version has changed, it stops the old engine and starts a new one; switching is refused while jobs are running
+- The engine session stores `pageId`, `versionId`, `kind`, and `fingerprint`; requests strictly use the current configuration
+- Pre-generation checks include the feature's visible roles, hidden additional roles such as DWD Adapter, LoRA files, and migration confirmation; any failed check returns a structured `MODEL_CONFIG_INVALID` preflight error, and the client opens a configuration check dialog
+
+The legacy `/preset-config`, `/preset-save`, and `/switch` routes are temporarily kept for compatibility/migration, but the new UI no longer calls them.
+
+## Launch command
+
+The plugin generates a runtime preset inside the profile for the current version (`tela-runtime\<page>-<versionId>.txt`) containing only non-model-path parameters and `checkpoint=...`, then passes the model files explicitly:
+
+```
+tela serve --preset <runtime preset> --quant text=auto
+           --quant vae-video-dec=<int8|int4|fp16>
+           --video-vae <version video VAE> --video-vae-decode <version video VAE>
+           --audio-vae <version audio VAE> --text-encoder <version text encoder>
+           --listen 127.0.0.1:8765
+           [--dwd-adapter <version DWD Adapter>]
+           [--lora <path:strength:fold|branch|ref> ...]
+           [--vram-budget <x>gb] [--gpu-limit <n>%]
+```
+
+Versions with `kind=dwd` do not pass `--video-vae` and do not pass video decode quantization. Normal video versions pass the same version's video VAE to both the encoder and decoder; decode precision is chosen by filename as int8 / int4 / fp16 (Tela 0.5.24 supports fp16 decoding).
+
+The child process environment includes `TELA_MODELS`, `COMFYUI_MODELS` (when a ComfyUI directory is set), `TELA_CACHE`, and `TELA_SPILL_DIR`; tela's `bin` directory is prepended to `PATH` so tela can find ffmpeg/ffprobe. **`--quant dit=` is not passed**; tela determines the precision automatically from the checkpoint.
+
+Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` are preferentially treated as audio reference assets. All of the plugin's video jobs (First/Last frame, Reference, Long video, Person swap, Scene change) share `submitJob`, and the audio mode is sent through the `options` field (for example, `options=["audio=generate"]`) instead of sending an `audio` field directly; audio assets are still uploaded through `ref`. Passing `--video-vae-decode` explicitly avoids Tela falling back to the flat VAE filenames in its own model root.
+
+## Long video implementation
+
+- Front-end state is stored in `localStorage['tela-workbench.long.v1']`: name, clip 1 first frame, overall idea, segmented long script, clip list (prompt + duration per clip), aspect ratio/resolution/audio
+- Each clip uses the FL2VA standard three-part prompt; the UI shows 2–12 clips and 0.2–60 seconds per clip (5–15 seconds recommended), and the actual frame count is rounded to `17n+5`
+- `POST /long-video/prompt`: generates a segmented long script from text only (optionally with the first-frame image of clip 1); the model returns `片段1：` / `片段2：` … markers; the front end splits them and fills the clip boxes
+- Long video reuses the currently active version of the "First/Last frame" feature; starting requires at least 2 clips with a prompt each, and the client first ensures the engine is using that FL2VA version
+- The background job `longFilm` runs serially:
+  1. Clip 1 uses the user's first frame (optional); each subsequent clip uses the previous clip's last frame as its first frame
+  2. Last-frame extraction uses `ffmpeg -sseof -0.5 -i <source> -vf reverse -frames:v 1` to guarantee the real final frame (avoiding jumps and stutters at the seam); on failure it falls back to the old method
+  3. After each clip completes, the long video flow saves it (to avoid duplication with auto-save), then submits the next clip
+  4. After all clips finish, merges them with `concatVideos`: first `-f concat -c copy`, falling back to `libx264 crf16 + aac` on failure
+  5. Output is named `<name>` or `长视频-MMDD-HHmm`, with clips named `<name>-01` and so on; merged results are marked `source: 'long-video'` in the index
+- Supports `POST /long-film/cancel`: stops after the current clip finishes, keeping completed clips; state is in `/state` and the SSE `longFilm` field
+- Section 4 of the Long video feature shows only the generating status and the **most recent** finished long video
+
+## Viggle Remake (Person swap / Scene change)
+
+- Pages: Person swap (`remake`) uses the Viggle Remake swap LoRA, with up to 4 reference images; Scene change (`scene`) uses the edit LoRA, with up to 2 target frames. The guide video must be 24 fps and have `17n+5` frames; the UI recommends 3–12 seconds.
+- The reference slots share `ImageSlot` / `ImageBox` interactions with First/Last frame: click to focus and set the paste target, drag in to replace, upload/replace, hover to enlarge, and clear; images received by the Person swap / Scene change root node go into the currently selected slot, otherwise the next empty slot, and into the last slot when all are full; the guide video drop zone stops event bubbling.
+- Reference images are numbered `<Picture 1>`… by the actual order of filled slots; empty slots are neither numbered nor submitted; `refs` and `pins` include only filled slots when submitting. Person swap and Scene change states have fixed 4 / 2 slots respectively and load old drafts; invalid paths clear the corresponding slot.
+- Person swap has a "natural-language template" and a "six-part template": the natural-language version references `<Picture 1>` for the face and `<Picture 2>` for the body/clothing when there are at least two reference images, and references only `<Picture 1>` when there is one; Scene change still uses the six-part template.
+- Pin frames: the API's `--pins` is optional; the official [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) explains that without a pin the reference image is only "set the look" and the model decides placement, so pin frames when there is a shot cut or composition matters. Person swap reference images therefore usually don't need pin frames; for Scene change, setting the target frame's pin to its source frame number is recommended. Tela CLI's [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) is also optional, and current submission validation does not require a pin for Scene change. In the UI, Person swap pin frames are inside the "Advanced: lock to frame" section, while Scene change pin frames are shown directly below the target frame.
+- Generation results share `renderTaskPanel` / `JobRow` with First/Last frame: the job panel filters by name prefix (`换人|person-swap-` for Person swap, `换场景|scene-change-` for Scene change) and offers the same set of actions: preview, save, discard, open folder, Continue from last frame, Continue reference, and so on; First/Last frame still attributes results to clips by `source`.
+
+## Video library, continuation, and merging
+
+- The Video library lists mp4 files in the output directory and supports playback, locating in folder, deletion, pagination, and selection
+- "Continue from last frame" / "Continue reference": calls `POST /extract-last-frame` to extract the real last frame into `input`, creates a new shot at the **top of the list** on the First/Last frame / Reference page (filling the frame into the first frame or reference image 1), and scrolls to the top
+- "Merge selected": the dialog allows moving up/down/removing entries and calls `POST /concat` in order; only files in the output directory are allowed; the resulting filename is `长视频-MMDD-HHmm` and it is written to the index
+- Unified player: all features share `VideoModal`; playback always goes through `/clip?path=<full path>` (unsaved temporary results use `/preview?id=`); the `/file` route has been removed
+
+## Upscale
+
+- A separate `tela render -i <source> --upscaler <absolute version weight path>:x<scale>:vae=<version VAE path> -o <output>` process, not inside `tela serve`
+- Submission requires the main engine to be stopped and returns 409 if a leftover render process already exists
+- The model and VAE come from the currently active version of the "Upscale" page; validation requires matching scales (for example, RelayVSR x2 with Flash VAE x2). Currently only RelayVSR is integrated
+- The upscale version is validated before queueing; if migration is unconfirmed or files are invalid, it returns a preflight error instead of queueing first and failing later
+- Output naming: `<source filename>_upscale<N>x.mp4`, with `_2` added on name collisions; the UI truncates overly long source names to 28 characters
+- Upscale results automatically enter the Video library; start/cancel/failure states are written to `<installation folder>\tela-upscale-run.json`, so leftover processes can be identified after the plugin reloads
+
+## Prompts
+
+- Prompt styles are grouped by `fl` / `ref` / `long`; users can create, modify, copy, and delete styles. They are saved to `%DSH_PROFILE_DIR%\tela-prompt-profiles.json`; when the file does not exist, `/state` returns an editable initial "Standard H3 prompt expansion" (default IDs `default-{fl,ref,long}-standard`). `GET /prompt-profiles` reads them, and `POST /prompt-profiles/save { profiles[] }` saves the full list, with at least one style per group. The dropdown next to AI expand selects the current style; the manager is reachable from "Prompt management" at the top right of the prompt area or "Manage prompt styles…" in that dropdown, with the structure feature tabs → style list → style details. The current `profileId` is stored in `localStorage['tela-workbench.prompt-prefs.v1']` (the body language is no longer saved).
+- `/prompt`: `mode=expand` expands / `mode=format` formats into the standard format; `pipeline=fl2va` uses three parts and `ref2va` uses six parts; when the current DSH model can read images, reference images / first/last frame images are attached; otherwise the `note` says "only text was used". `expand` receives `promptProfileId`; `format` does not apply a style. The body language follows the selected style's requirement text or explicit language: official English by default, Chinese requirements can produce a Chinese body, while H3 fields and tags stay unchanged.
+- `/long-video/prompt`: handles only long-video segmented long scripts; accepts `promptProfileId` and optionally attaches the first-frame image of clip 1; outputs markers such as `片段1：`; dialogue keeps the user's original language; clip count and per-clip duration follow the feature fields
+- FL2VA three-part format:
+  - `integrated_multimodal_description: [Shot 1] ...`; one or more shots are allowed, and subsequent shots use `[Shot 2] At MM:SS.mmm, ...`
+  - `overall_soundscape:` and `non_diegetic_music: N/A`
+- Ref2VA six-part format: `subject_definitions` / `summary` / `retention_analysis` / `detailed_description` / `overall_soundscape` / `non_diegetic_music`
+- Official H3 requirements (from `h3-prompt-writing`): field names and order, shot labels and time notation, reference tags, official English body text, retaining the original text of dialogue/lyrics/on-screen text, and describing per shot while avoiding plot summaries and duration mismatches. The official FL2VA guide usually prefers a single shot; use multiple shots when the user explicitly requests it or the story/overall idea explicitly describes shot cuts or shot changes; Ref2VA can use multiple shots. Long video clip markers and frame continuation are plugin conventions and are shown separately.
+- Safety boundaries for prompt styles: custom style requirements can change content, style, body language, and shot preference, but cannot change H3 field names, output structure, structure tags, time notation, or original-text retention rules. The standard style no longer presets the plugin's old default requirements.
+- Save flow: the client first calls `/model-config/check`; nothing is written to disk before that. When checks pass, it saves and closes; on failure, a custom confirmation dialog appears where you can go back to edit or save it as a draft and close; if the version currently in use fails, an additional warning is shown (`POST /model-config/save` itself still writes to disk directly)
+
+## Panel API (prefix `/api/tela-workbench`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/state` | Full snapshot: engine, jobs, finished clips (with probe/meta), `modelPages`, `promptProfiles`, logs, telemetry, `longFilm` |
+| GET | `/events` | SSE long connection that pushes engine/job/upscale/long video progress |
+| GET | `/settings` / POST `/settings` | Read or save engine settings; the new UI shows only `exe`, while legacy fields are kept for compatibility/migration only |
+| GET | `/model-config?page=` | Read feature versions, defaults, and validation results |
+| GET / POST | `/image-tools` | Read or toggle the DSH local image generation / editing switch |
+| POST | `/model-config/check`, `/model-config/save`, `/model-config/active`, `/model-config/delete`, `/model-config/duplicate` | Pre-save check, save, switch, delete, and duplicate model versions |
+| GET | `/preset-config` / POST `/preset-save` | Legacy fixed-preset configuration compatibility endpoints (not used by the new UI) |
+| POST | `/scan` | Rediscover tela and run doctor |
+| POST | `/engine/start`, `/engine/ensure`, `/engine/stop`, `/free` | Start (optionally specifying feature/version), ensure the target configuration is running, stop, release VRAM |
+| GET | `/update` | Read-only check for a new tela version |
+| POST | `/switch` | Legacy preset-switch compatibility endpoint (not used by the new UI) |
+| POST | `/install-tela`, `/install-tela/cancel` | One-click tela installation (requires `dir`) and cancellation |
+| POST | `/install-ffmpeg`, `/install-ffmpeg/cancel` | Automatic ffmpeg/ffprobe installation and cancellation |
+| POST | `/resources` | VRAM / GPU limits |
+| POST | `/autosave` | Auto-save switch |
+| POST | `/jobs`, GET `/job`, POST `/save`, `/discard` | Job submission, lookup, save, and discard |
+| GET | `/outputs` | Finished-clip pagination (with probe, meta) |
+| POST | `/delete-file`, `/delete-files`, `/reveal` | Delete finished clips and reveal them in Explorer |
+| POST | `/upload` | Upload images/videos/audio to the input directory |
+| GET | `/image`, `/clip`, `/preview` | Read images, stream local videos (Range), and preview temporary results |
+| GET | `/frame-count`, `/audio-meta`, `/clip-meta` | Actual frame count, reference audio duration, and whether a video has an audio track |
+| POST | `/extract-frame`, `/extract-last-frame` | Extract a base image by frame number and extract the last frame (for continuation) |
+| POST | `/video-tool` | ffmpeg tools: `fps \| trim \| transcode \| frames \| normalize` |
+| POST | `/concat` | Merge videos in the output directory (copy → reencode) |
+| GET | `/upscalers`, POST `/upscale`, `/upscale/cancel` | Legacy upscale model discovery compatibility endpoint, submit (using the current Upscale feature version), cancel |
+| POST | `/prompt` | Prompt expansion/formatting |
+| POST | `/long-video/prompt` | Write the overall idea as a standard long prompt with `片段N：` markers |
+| GET / POST | `/prompt-profiles` / `/prompt-profiles/save` | Read or save prompt styles |
+| POST | `/long-film/start`, `/long-film/cancel` | Start / request stopping long video generation (`{ shots, name }`) |
+| POST | `/check-paths` | Clean up references to files that no longer exist from browser drafts |
+| POST | `/diag` | Client writes errors into the Host log |
+
+## Known limitations
+
+- tela 0.5.24: `/v1/videos` does not accept local paths; images/videos/audio must be uploaded as multipart; the multipart `audio` / `audios` fields are reserved for audio assets
+- `DELETE /v1/videos/{id}` supports only `queued/completed/failed`; **in_progress cannot be canceled**; Long video "Stop" stops after the current clip completes
+- Legacy routes such as `/file` and `/open-presets` have been removed
+- Whether "AI expand / write long script from first frame" can read images depends on whether the current DSH model supports image input; when it does not, it displays "only text was used"
+- Long video supports only FL2VA (First/Last frame) versions; to use the reference flow, manually use "Continue reference" clip by clip and then merge
+- After modifying a feature version's files/parameters, if the engine is idle, it restarts automatically on the next generation or manual start; while jobs are running, wait for them to finish before switching the current version
+- Actually switching models in the engine still requires a restart and weight loading (usually about 30 seconds); the plugin does not interrupt running jobs

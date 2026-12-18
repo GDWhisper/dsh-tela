@@ -1,0 +1,148 @@
+# Model download links (Tela Workbench)
+
+> English | [中文](../MODELS.md)
+
+This page lists the model files used by each Tela Workbench feature. Model files are published upstream and are not distributed with this plugin; follow their respective licenses.
+
+- **Mirror link**: `hf-mirror.com` (Hugging Face mirror)
+- **Hugging Face link**: `huggingface.co`
+- The two links on the same row are mirrors of the same file; download either one.
+- You can also download from ModelScope yourself, but some repositories there are only the original or community-quantized ones, and third-party ComfyUI quantized packages are not guaranteed to be Tela-compatible; use the publishers and file names listed on this page as the reference.
+- **Do not rename the files.** The plugin's file role checks and Tela both depend on these file names.
+- The `model\...` paths below are suggested directories (the default is `<tela installation folder>\model\`); the plugin does not require a scanned directory, and compatible files from ComfyUI or any other location can also be selected directly in the feature version's "Edit model configuration".
+
+> In this document, "Tela-supported" is defined by the [official Tela model documentation](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md). Model links point to the official repositories and their `hf-mirror.com` mirrors.
+
+## Choose a VRAM tier first
+
+| GPU / VRAM | Recommended tier | Notes |
+|---|---|---|
+| RTX 30 / 40 / 50, around 24 GB | **INT8** | Best image quality and largest files; 16 GB can also run some jobs |
+| RTX 30 / 40 / 50, 16 GB or lower | **INT4 (W4A8)** | Sfumato 4-bit weights with lower VRAM use |
+| RTX 50-series Blackwell / RTX PRO 6000 / GB10 | **NVFP4** available | You must use the Sfumato Tela-calibrated versions listed on this page; RTX 30/40 cannot run NVFP4 |
+
+Within a set, the main model and text encoder must match:
+
+- INT8 main model + `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`
+- INT4 (W4A8) main model + `qwen3vl_32b_minimax_h3_int4.safetensors`
+- NVFP4 main model + `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (Blackwell only)
+- The VAEs are shared across all three sets; LoRA is optional.
+
+## ⚠ Special notes on "Text to image / Image edit" image models
+
+**Ordinary ComfyUI / Comfy-Org NVFP4 H3-Image main models cannot be used with Tela.**
+
+- For example, `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors` in `Comfy-Org/MiniMax-H3-Image`, as well as various community ComfyUI image-generation packages with NVFP4 in their names, are intended for ComfyUI and are not Tela-supported weights.
+- Do not use a file just because its name also contains `nvfp4`; Tela's NVFP4 supports only the H3-Image NVFP4 models **calibrated by Sfumato for Tela** listed below, and they can run only on Blackwell GPUs.
+- The Comfy-Org H3-Image **INT8 convrot** main model is on the Tela-supported list and can be used; do not confuse it with Comfy-Org's NVFP4 package.
+- Text to image / Image edit must select an **H3-Image** main model; Redraw uses a **Ref2VA** main model + Image VAE.
+- The image VAE must be a 2D image VAE; you cannot use a video VAE or an audio VAE.
+- The plugin's file-name role check when editing a configuration can only tell that a file is not an obviously wrong type; it cannot determine whether a Tela quantization format is compatible. Rely on the files listed on this page and the official Tela list.
+
+## Shared models: Text encoder
+
+Put these models in `model\text_encoders\` (or select an existing path directly in the version).
+
+| Purpose | Source → file | Directory | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|---|
+| Text encoder · INT8 (default) | `Comfy-Org/MiniMax-H3` → `text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors` (27.14 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors) |
+| Text encoder · INT4 (low memory) | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors` (14.73 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) |
+| Text encoder · NVFP4-AWQ (Blackwell only) | `Comfy-Org/MiniMax-H3` → `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (15.69 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) |
+
+> First/Last frame, Reference, Redraw, Person swap, Scene change, and Text to image/Image edit all need a Qwen3-VL 32B text encoder; smaller encoders also need a Plato Key, which the plugin does not currently substitute.
+
+## Shared models: VAE
+
+Put these models in `model\vae\`.
+
+| Purpose | Source → file | Directory | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|---|
+| Video VAE | `Comfy-Org/MiniMax-H3` → `vae/minimax_h3_video_vae_int8_convrot.safetensors` | `model\vae\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |
+| Audio VAE | `Comfy-Org/MiniMax-H3` → `vae/minimax_h3_audio_vae_fp32.safetensors` | `model\vae\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors) |
+| Image VAE (recommended, 2D) | `ostris/ostris_h3_image_vae` → `ostris_h3_image_vae_fp16.safetensors` | `model\vae\` | [Mirror](https://hf-mirror.com/ostris/ostris_h3_image_vae/resolve/main/ostris_h3_image_vae_fp16.safetensors) | [Hugging Face](https://huggingface.co/ostris/ostris_h3_image_vae/resolve/main/ostris_h3_image_vae_fp16.safetensors) |
+| Image VAE (official fallback, 2D) | `Comfy-Org/MiniMax-H3-Image` → `vae/minimax_h3_image_vae_fp16.safetensors` | `model\vae\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) |
+
+- Video and audio VAEs are used for video generation (First/Last frame, Reference, Long video, Person swap/Scene change).
+- Regular video features pass the selected Video VAE to Tela as both encoder and decoder; decode precision is chosen by file name (int8 / int4 / fp16). Files can stay in nested ComfyUI directories; the plugin passes absolute paths.
+- Image VAEs are used for Text to image, Image edit, and Redraw. The Ostris version is Tela's recommended option, and the official version is the automatic fallback; choose either one.
+
+## Main models: First/Last frame / Long video
+
+Put these models in `model\diffusion_models\`. This is the FL2VA series.
+
+| Tier / Source | File | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|
+| INT8 · `Comfy-Org/MiniMax-H3` | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` (21 GB) | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) |
+| INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-fl2va-int4.safetensors` (11.78 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) |
+| NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4` (Blackwell only) | `minimax-h3-fl2va-nvfp4.safetensors` (12.83 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) |
+
+Optional LoRA (in `model\loras\`): `pika_h3_flex_fl2va_v1_bf16.safetensors`. You can run without LoRA. When using a LoRA with an INT4/NVFP4 main model, use the corresponding application method described by Tela; if you are not familiar with it, run without LoRA first.
+
+## Main models: Reference / Redraw
+
+Put these models in `model\diffusion_models\`. This is the Ref2VA series.
+
+| Tier / Source | File | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|
+| INT8 · Tela official base · `Comfy-Org/MiniMax-H3` | `minimax_h3_ref2va_pruned_int8_convrot.safetensors` (21 GB) | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors) |
+| INT8 · Singularity community edition · `WarmBloodAban/Minimax-h3_Singularity` | `Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors` (21 GB) | [Mirror](https://hf-mirror.com/WarmBloodAban/Minimax-h3_Singularity/resolve/main/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors) | [Hugging Face](https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/resolve/main/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors) |
+| INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-ref2va-int4.safetensors` (11.77 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-ref2va-int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-ref2va-int4.safetensors) |
+| NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4` (Blackwell only) | `minimax-h3-ref2va-nvfp4.safetensors` (12.83 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-ref2va-nvfp4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-ref2va-nvfp4.safetensors) |
+
+- **Reference**: select one Ref2VA main model; for INT8, choose either the official base version or the Singularity version.
+- **Redraw**: use a Ref2VA main model + Image VAE; it does not use an H3-Image main model.
+- Optional LoRA (in `model\loras\`): `pika_h3_flex_ref2va_v1_bf16.safetensors`.
+
+## Main models: Person swap / Scene change
+
+Put these models in `model\diffusion_models\`.
+
+| Feature / Tier | Source → file | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|
+| Person swap · INT8 (recommended) | `Viggle/Viggle-Remake` → `int8/viggle_remake_swap_pruned_int8_convrot.safetensors` | [Mirror](https://hf-mirror.com/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_swap_pruned_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_swap_pruned_int8_convrot.safetensors) |
+| Scene change · INT8 (recommended) | `Viggle/Viggle-Remake` → `int8/viggle_remake_edit_pruned_int8_convrot.safetensors` | [Mirror](https://hf-mirror.com/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_edit_pruned_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_edit_pruned_int8_convrot.safetensors) |
+| Person swap · INT4/W4A8 | `sfumato-ai/Viggle-Remake-INT4` → `dit/viggle-remake-swap-int4.safetensors` | [Mirror](https://hf-mirror.com/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-swap-int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-swap-int4.safetensors) |
+| Scene change · INT4/W4A8 | `sfumato-ai/Viggle-Remake-INT4` → `dit/viggle-remake-edit-int4.safetensors` | [Mirror](https://hf-mirror.com/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-edit-int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/Viggle-Remake-INT4/resolve/main/dit/viggle-remake-edit-int4.safetensors) |
+| Person swap · NVFP4 (Blackwell only) | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/viggle-remake-swap-nvfp4.safetensors` | [Mirror](https://hf-mirror.com/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-swap-nvfp4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-swap-nvfp4.safetensors) |
+| Scene change · NVFP4 (Blackwell only) | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/viggle-remake-edit-nvfp4.safetensors` | [Mirror](https://hf-mirror.com/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-edit-nvfp4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/Viggle-Remake-NVFP4/resolve/main/dit/viggle-remake-edit-nvfp4.safetensors) |
+
+Person swap/Scene change also need a text encoder, a video VAE, and an audio VAE; for the first setup, just choose the INT8 row. If a Hugging Face page requires accepting a license, log in on the page and accept it first.
+
+## Main models: Text to image / Image edit (H3-Image)
+
+Put these models in `model\diffusion_models\`. The three below are the H3-Image main models supported by Tela. **The NVFP4 option applies only to Blackwell.**
+
+| Tier / Source | File | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|
+| INT8 · `Comfy-Org/MiniMax-H3-Image` | `minimax_h3_image_pruned_int8_convrot.safetensors` (21 GB) | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors) |
+| INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-image-int4.safetensors` (11.78 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-image-int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-image-int4.safetensors) |
+| NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4` (Blackwell only) | `minimax-h3-image-nvfp4.safetensors` (12.83 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-image-nvfp4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-image-nvfp4.safetensors) |
+
+**Do not use:** `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors` from `Comfy-Org/MiniMax-H3-Image` (ordinary ComfyUI NVFP4) or any community ComfyUI NVFP4 image-generation weights. They are not on the Tela-supported list. For NVFP4 H3-Image, use only the `sfumato-ai/MiniMax-H3-NVFP4` file in the table above, and only on Blackwell GPUs.
+
+Text to image and Image edit are two independent model configuration pages. Both need a [text encoder](#shared-models-text-encoder) and an [Image VAE](#shared-models-vae), and LoRA can be set separately. **Image edit (with reference images) also needs an H3 video VAE** to encode input images; select it in the "Video VAE" field of the Image edit version (`minimax_h3_video_vae_int8_convrot.safetensors` or the fp16 version both work, and files in nested ComfyUI subfolders can also be selected). The Text to image version does not need a Video VAE; if Image edit is missing a Video VAE, Tela's latent reference-image editing reports `video VAE encoder not found`.
+
+## Upscale: RelayVSR 2x (optional)
+
+Put models in `model\upscale_models\` and the VAE in `model\vae\`. The model version in the Upscale feature needs both a model and a matching VAE (2x with 2x).
+
+| Purpose | Source → file | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|
+| Upscale model | `Comfy-Org/RelayVSR` → `diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors` | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) |
+| Upscale VAE | `Comfy-Org/RelayVSR` → `vae/relayvsr_flash_vae_x2_fp32.safetensors` | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) |
+
+## Optional: LoRA and DWD adapter
+
+You can skip downloading these for your first successful run.
+
+- First/Last frame / Long video 6-step LoRA: `Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_fl2va_v1_bf16.safetensors` ([Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors) / [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors))
+- Reference 6-step LoRA: `Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_ref2va_v1_bf16.safetensors` ([Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) / [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors))
+- Pi-H3 1.5 DWD adapter (needed when the First/Last frame configuration selects the DWD type): `Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` or `pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors` ([4-step Mirror](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) / [4-step Hugging Face](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors); [2-step Mirror](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors) / [2-step Hugging Face](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors))
+
+## Quick usage reference
+
+1. First choose a VRAM tier and download the corresponding set of main model, text encoder, and VAE; when you need a particular feature, download its dedicated main model as well.
+2. Put the files in the suggested directories above; they can also stay in their original ComfyUI directories. **Do not rename the files.**
+3. Select the files one by one in the model version configuration beside the feature tab. **Do not select an H3-Image main model as Ref2VA, or a Ref2VA model as H3-Image.**
+4. If downloads are slow, use the "Mirror" links in the tables; when using the `hf` command, you can also set `$env:HF_ENDPOINT = "https://hf-mirror.com"` first.
+5. When using tela's native commands, see the [Tela CLI documentation](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) for the model list source.

@@ -9,6 +9,7 @@
  * Node builtins only. The panel talks to these routes under /api/tela-workbench.
  */
 import { execFile, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { appendFile, createReadStream, createWriteStream, existsSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -34,6 +35,14 @@ const ROUTE = '/api/tela-workbench'
 const LOG_LIMIT = 600
 let DIAG_FILE = process.env.TELA_WORKBENCH_LOG || ''
 const RELEASE_API = 'https://api.github.com/repos/sfumato-ai/tela/releases/latest'
+// Used only as fallbacks when the official GitHub asset cannot be reached.
+// The official SHA-256 from the GitHub release API is verified before unpacking.
+const TELA_DOWNLOAD_MIRRORS = [
+  'https://gh-proxy.com/',
+  'https://ghproxy.net/',
+]
+const TELA_DOWNLOAD_CONNECT_TIMEOUT_MS = 20000
+const TELA_DOWNLOAD_BODY_TIMEOUT_MS = 30 * 60 * 1000
 let FFPROBE = process.env.TELA_FFPROBE || 'ffprobe.exe'
 let FFMPEG = process.env.TELA_FFMPEG || 'ffmpeg.exe'
 let INDEX_FILE = process.env.TELA_WORKBENCH_INDEX || ''
@@ -703,8 +712,7 @@ function loraSpecValue(item) {
 
 function videoDecodeQuant(version) {
   const name = path.basename(String(version.files.videoVae || '')).toLowerCase()
-  // Current tela accepts int8 / int8:bf16 / int4 for vae-video-dec; there is no
-  // pure fp16 decode mode. Int8 convrot VAEs are the supported path.
+  if (/fp16|f16|float16/.test(name)) return 'fp16'
   return /int4|w4a4/.test(name) ? 'int4' : 'int8'
 }
 
@@ -909,10 +917,17 @@ function buildServeArgs(pageId, version, runtimePreset, resources) {
   if (imagePage) {
     // H3-Image uses the 2D image VAE instead of the video/audio pair.
     args.push('--image-vae', version.files.imageVae)
+    // Reference images (image-to-image / redraw) are still encoded through the
+    // H3 video VAE encoder. Pass it explicitly so nested ComfyUI folders work.
+    if (version.files.videoVae) args.push('--video-vae', version.files.videoVae)
   } else {
     if (version.kind !== 'dwd') {
       args.push('--quant', 'vae-video-dec=' + videoDecodeQuant(version))
       args.push('--video-vae', version.files.videoVae)
+      // The decoder is a separate path inside Tela. Passing the selected VAE
+      // explicitly avoids Tela falling back to a bare filename under its own
+      // model root, which fails for models kept in nested ComfyUI folders.
+      args.push('--video-vae-decode', version.files.videoVae)
     }
     args.push('--audio-vae', version.files.audioVae)
   }
@@ -930,7 +945,13 @@ function buildServeArgs(pageId, version, runtimePreset, resources) {
 async function resolveEngineTarget(pageId, versionId) {
   const config = await readConfig()
   const page = pageConfigFor(config, pageId)
-  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  if (!page) {
+    const pageWithoutVersions = config && config.pageConfigs && config.pageConfigs[pageId]
+    const message = pageWithoutVersions && Array.isArray(pageWithoutVersions.versions)
+      ? '这个功能还没有模型版本，请先在「修改模型配置」中新增版本'
+      : '未知功能：' + pageId
+    throw Object.assign(new Error(message), { status: 400 })
+  }
   const version = pageVersionFor(config, pageId, versionId)
   if (!version) throw Object.assign(new Error('这个功能还没有模型版本'), { status: 400 })
   if (pageId === 'upscale') {
@@ -1196,7 +1217,9 @@ async function submitJob(input) {
     if (audios.length) audioMode = 'generate'
   }
   if (!['forced', 'generate', 'none'].includes(audioMode)) audioMode = 'generate'
-  form.set('audio', audioMode)
+  // Tela's multipart parser treats a form field named "audio" as an audio ref
+  // file, not as the audio mode. Pass the mode through its options list instead.
+  form.set('options', JSON.stringify(['audio=' + audioMode]))
   // `pins` pins each reference image to an output frame; one entry per image,
   // `none` leaves that image unpinned (tela rejects a mismatch).
   const pinsValue = String(input.pins || '').trim()
@@ -1633,11 +1656,17 @@ async function generateImage(input) {
   return { images: saved, seed: Number(seed), seedRandom: randomSeed, size: resultSize, n: saved.length, format: outputFormat, mode }
 }
 
+function imagePageIdForMode(mode) {
+  if (mode === 'redraw') return 'repaint'
+  if (mode === 'edit') return 'imgedit'
+  return 'image'
+}
+
 // One image operation shared by the image page routes and the chat tools. The
 // page route requires the engine to be ready already; the tools ask for it to
 // be started/switched first, but only when there is no other active work.
 async function executeImageWork(mode, input, options = {}) {
-  const pageId = mode === 'redraw' ? 'repaint' : 'image'
+  const pageId = imagePageIdForMode(mode)
   if (options.ensure) {
     if (hasActiveWork()) {
       throw Object.assign(new Error('当前有生成任务正在运行，完成后再生成图片'), { status: 409 })
@@ -3151,7 +3180,10 @@ async function latestRelease() {
     publishedAt: data.published_at || null,
     url: data.html_url || null,
     assets: Array.isArray(data.assets)
-      ? data.assets.map((item) => ({ name: String(item.name || ''), url: String(item.browser_download_url || ''), size: Number(item.size) || 0 }))
+      ? data.assets.map((item) => ({
+        name: String(item.name || ''), url: String(item.browser_download_url || ''),
+        size: Number(item.size) || 0, digest: String(item.digest || ''),
+      }))
       : [],
   }
 }
@@ -4020,7 +4052,7 @@ async function savePresetFromForm(target, body) {
 // file: an incomplete version is a preflight error, not a silent substitution.
 
 const CONFIG_SCHEMA_VERSION = 2
-const PAGE_IDS = ['fl', 'ref', 'image', 'repaint', 'remake', 'scene', 'upscale']
+const PAGE_IDS = ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']
 const PAGE_DEFS = {
   fl: {
     label: '首尾帧',
@@ -4049,11 +4081,17 @@ const PAGE_DEFS = {
     kinds: [{ id: 'image', label: 'H3-Image' }],
     roles: ['checkpoint', 'textEncoder', 'imageVae'],
   },
+  imgedit: {
+    label: '图生图',
+    pipeline: 'image',
+    kinds: [{ id: 'image', label: 'H3-Image' }],
+    roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
+  },
   repaint: {
     label: '重绘',
     pipeline: 'image',
     kinds: [{ id: 'ref2va', label: 'Ref2VA' }],
-    roles: ['checkpoint', 'textEncoder', 'imageVae'],
+    roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
   },
   remake: {
     label: '换人',
@@ -4107,7 +4145,7 @@ function newModelVersionId() {
 
 function defaultParamsFor(pageId, kind) {
   if (pageId === 'upscale') return {}
-  if (pageId === 'image') return {}
+  if (pageId === 'image' || pageId === 'imgedit') return {}
   if (pageId === 'repaint') {
     return { sampler: 'lcm', knots: TARGET_REFINE_KNOTS, cfg: '1.0', spark: 'on' }
   }
@@ -4142,7 +4180,7 @@ function defaultVersionName(pageId, kind) {
     if (kind === 'pika') return 'Pika H3'
     return kind === 'latent' ? '二采' : '其他 H3'
   }
-  if (pageId === 'image') return 'H3-Image'
+  if (pageId === 'image' || pageId === 'imgedit') return 'H3-Image'
   if (pageId === 'repaint') return 'Ref2VA 官方重绘'
   if (pageId === 'remake') return '默认换人'
   if (pageId === 'scene') return '默认换场景'
@@ -4273,7 +4311,6 @@ function normaliseVersion(pageId, raw) {
 function ensurePageConfigsInConfig(config, options = {}) {
   if (!config.pageConfigs || typeof config.pageConfigs !== 'object') config.pageConfigs = {}
   for (const pageId of PAGE_IDS) {
-    const def = PAGE_DEFS[pageId]
     let raw = config.pageConfigs[pageId]
     if (!raw || typeof raw !== 'object') raw = {}
     const versions = (Array.isArray(raw.versions) ? raw.versions : [])
@@ -4284,10 +4321,9 @@ function ensurePageConfigsInConfig(config, options = {}) {
       while (seenIds.has(version.id)) version.id = newModelVersionId()
       seenIds.add(version.id)
     }
-    if (!versions.length) versions.push(normaliseVersion(pageId, { name: defaultVersionName(pageId, def.kinds[0].id) }))
     const wanted = raw.activeVersionId && versions.some((item) => item.id === raw.activeVersionId)
       ? raw.activeVersionId
-      : versions[0].id
+      : (versions[0] ? versions[0].id : '')
     const next = { activeVersionId: wanted, versions }
     if (options.pending) {
       for (const version of next.versions) version.migrationPending = true
@@ -4317,7 +4353,9 @@ function pageVersionFor(config, pageId, versionId) {
 
 function requiredRolesFor(pageId, version) {
   if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
-  if (pageId === 'image' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae']
+  if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
+    return ['checkpoint', 'textEncoder', 'imageVae']
+  }
   if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
     return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
   }
@@ -4329,7 +4367,8 @@ function requiredRolesFor(pageId, version) {
 
 function visibleRolesFor(pageId, version) {
   if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
-  if (pageId === 'image' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae']
+  if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
+  if (pageId === 'imgedit' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
   if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
     return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
   }
@@ -4424,6 +4463,49 @@ function renameLegacyVersionNames(config) {
   return changed
 }
 
+// The old single image page served both text-to-image and image-to-image.
+// Keep it as 文生图 and give 图生图 one editable copy of its base files so an
+// existing setup keeps working without a copy button.
+function seedImageEditConfigFromImage(config) {
+  if (!config || !config.pageConfigs) return false
+  const image = config.pageConfigs.image
+  if (!image || !Array.isArray(image.versions) || !image.versions.length) return false
+  const existing = config.pageConfigs.imgedit
+  if (existing && Array.isArray(existing.versions) && existing.versions.length) return false
+  const sourceRaw = image.versions.find((item) => item && item.id === image.activeVersionId)
+    || image.versions.find(Boolean)
+  if (!sourceRaw) return false
+  const sourceFiles = sourceRaw.files && typeof sourceRaw.files === 'object' ? sourceRaw.files : {}
+  const files = {}
+  for (const role of ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']) {
+    if (typeof sourceFiles[role] === 'string' && sourceFiles[role].trim()) {
+      files[role] = sourceFiles[role].trim()
+    }
+  }
+  const confirmations = {}
+  if (sourceRaw.confirmations && typeof sourceRaw.confirmations === 'object') {
+    for (const role of ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']) {
+      const record = sourceRaw.confirmations[role]
+      if (record && record.path) confirmations[role] = record
+    }
+  }
+  const version = normaliseVersion('imgedit', {
+    id: newModelVersionId(),
+    name: sourceRaw.name || '',
+    kind: sourceRaw.kind || 'image',
+    files,
+    loras: [],
+    params: sourceRaw.params,
+    migrationPending: Boolean(sourceRaw.migrationPending),
+    confirmations,
+  })
+  if (!config.pageConfigs.imgedit || typeof config.pageConfigs.imgedit !== 'object') {
+    config.pageConfigs.imgedit = {}
+  }
+  config.pageConfigs.imgedit = { activeVersionId: version.id, versions: [version] }
+  return true
+}
+
 async function migrateConfigOnce() {
   const target = configPath()
   if (!target) return {}
@@ -4445,15 +4527,28 @@ async function migrateConfigOnce() {
 
   if (Number(raw.schemaVersion) === CONFIG_SCHEMA_VERSION && raw.pageConfigs) {
     const before = JSON.stringify(raw.pageConfigs)
+    const splitPending = !raw.imageEditSplitDone
+    if (splitPending) seedImageEditConfigFromImage(raw)
     ensurePageConfigsInConfig(raw)
+    if (splitPending) raw.imageEditSplitDone = true
     const renamed = renameLegacyVersionNames(raw)
-    if (renamed || JSON.stringify(raw.pageConfigs) !== before) await writeConfigFileUnlocked(raw)
+    if (renamed || splitPending || JSON.stringify(raw.pageConfigs) !== before) {
+      await writeConfigFileUnlocked(raw)
+    }
     return raw
   }
 
   // An existing pre-schema-2 config is a migration. A missing config is a
   // fresh install and must not ask the user to "confirm" empty defaults.
   const legacy = existed
+  if (!legacy) {
+    const pageConfigs = {}
+    for (const pageId of PAGE_IDS) pageConfigs[pageId] = { activeVersionId: '', versions: [] }
+    const fresh = { schemaVersion: CONFIG_SCHEMA_VERSION, imageEditSplitDone: true, pageConfigs }
+    await writeConfigFileUnlocked(fresh)
+    diag('config initialized without model versions')
+    return fresh
+  }
   let backupName = ''
   if (existed) {
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
@@ -4547,6 +4642,7 @@ async function migrateConfigOnce() {
 
   const migrated = Object.assign({}, raw, {
     schemaVersion: CONFIG_SCHEMA_VERSION,
+    imageEditSplitDone: true,
     pageConfigs: pages,
   })
   ensurePageConfigsInConfig(migrated)
@@ -4646,7 +4742,7 @@ function recogniseFileRole(pageId, version, role, file) {
       if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Edit 模型' }
       return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Edit 模型' }
     }
-    if (pageId === 'image') {
+    if (pageId === 'image' || pageId === 'imgedit') {
       if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
         return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
       }
@@ -5131,7 +5227,7 @@ function summaryFieldsFor(pageId, version, validation) {
     while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
     return fields
   }
-  if (pageId === 'image' || pageId === 'repaint') {
+  if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
     for (const role of ['checkpoint', 'textEncoder', 'imageVae']) {
       const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
       fields.push({
@@ -5179,7 +5275,28 @@ function publicVersion(version) {
 async function modelPageSnapshot(config, pageId) {
   const page = pageConfigFor(config, pageId)
   const version = pageVersionFor(config, pageId, page && page.activeVersionId)
-  if (!page || !version) return null
+  if (!page || !version) {
+    return {
+      pageId,
+      label: PAGE_DEFS[pageId].label,
+      activeVersionId: '',
+      versions: page ? page.versions.map((item) => ({
+        id: item.id, name: item.name, kind: item.kind,
+        migrationPending: Boolean(item.migrationPending),
+      })) : [],
+      summary: {
+        versionId: '',
+        versionName: '',
+        kind: '',
+        latentSteps: null,
+        fingerprint: '',
+        migrationPending: false,
+        visibleOk: false,
+        ok: false,
+        fields: [],
+      },
+    }
+  }
   const validation = await validateVersion(pageId, version)
   return {
     pageId,
@@ -5286,6 +5403,12 @@ async function scanModelCandidates() {
   return modelCandidatePromise
 }
 
+async function rescanModelCandidates() {
+  if (modelCandidatePromise) await modelCandidatePromise.catch(() => undefined)
+  modelCandidateCache = { at: 0, key: '', value: null }
+  return scanModelCandidates()
+}
+
 function modelConfigDefaults() {
   const defaults = {}
   for (const pageId of PAGE_IDS) {
@@ -5302,10 +5425,10 @@ function modelConfigDefaults() {
 
 async function modelConfigPayload(pageId) {
   const config = await readConfig()
-  const page = pageConfigFor(config, pageId)
-  if (!page) return null
+  const rawPage = config && config.pageConfigs ? config.pageConfigs[pageId] : null
+  const page = rawPage && Array.isArray(rawPage.versions) ? rawPage : null
   const versions = []
-  for (const version of page.versions) {
+  for (const version of (page ? page.versions : [])) {
     const validation = await validateVersion(pageId, version)
     versions.push(Object.assign(publicVersion(version), { validation }))
   }
@@ -5314,9 +5437,11 @@ async function modelConfigPayload(pageId) {
     label: PAGE_DEFS[pageId].label,
     pipeline: PAGE_DEFS[pageId].pipeline,
     kinds: PAGE_DEFS[pageId].kinds,
-    activeVersionId: page.activeVersionId,
+    activeVersionId: page && page.activeVersionId || '',
     versions,
     defaults: modelConfigDefaults()[pageId],
+    candidates: await scanModelCandidates(),
+    scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
   }
 }
 
@@ -5332,8 +5457,10 @@ function confirmationForRole(roleResult, file, info) {
 
 async function saveModelVersionUnlocked(pageId, body, options = {}) {
   const config = await readConfigForWrite()
-  const page = pageConfigFor(config, pageId)
-  if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  const page = config && config.pageConfigs ? config.pageConfigs[pageId] : null
+  if (!page || !Array.isArray(page.versions)) {
+    throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+  }
   const raw = body && body.version && typeof body.version === 'object' ? body.version : {}
   const previousId = String(raw.id || '').trim()
   const previous = previousId ? page.versions.find((item) => item.id === previousId) || null : null
@@ -5561,11 +5688,12 @@ function makeConfigPreflightError(pageId, version, validation) {
 // One-click tela install (Windows)
 // ---------------------------------------------------------------------------
 
-async function pickFolder() {
+async function pickFolder(description = '选择文件夹') {
+  const safeDescription = String(description || '选择文件夹').replace(/'/g, "''")
   const script = [
     'Add-Type -AssemblyName System.Windows.Forms',
     '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
-    "$d.Description = '选择安装文件夹'",
+    "$d.Description = '" + safeDescription + "'",
     "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }",
   ].join('; ')
   try {
@@ -5866,6 +5994,22 @@ async function installFfmpeg() {
     pushState(true)
   }
 }
+// Mirrors are only tried when the official GitHub asset cannot be reached, and
+// only when GitHub's API supplied a SHA-256 digest for the file. A mirror can
+// never make a different archive eligible for extraction.
+function telaDownloadSources(asset) {
+  const url = String((asset && asset.url) || '')
+  const match = /^sha256:([0-9a-f]{64})$/i.exec(String((asset && asset.digest) || '').trim())
+  const sha256 = match ? match[1].toLowerCase() : ''
+  const sources = [{ label: 'GitHub', url }]
+  if (sha256 && /^https:\/\/github\.com\//i.test(url)) {
+    for (const prefix of TELA_DOWNLOAD_MIRRORS) {
+      sources.push({ label: new URL(prefix).hostname, url: prefix + url })
+    }
+  }
+  return { sources, sha256 }
+}
+
 async function installTela(requestedDir) {
   if (telaInstall.running) throw Object.assign(new Error('已经在安装了，请稍等'), { status: 409 })
   const release = await latestRelease()
@@ -5897,33 +6041,94 @@ async function installTela(requestedDir) {
   let file = null
   try {
     await fsp.mkdir(installRoot, { recursive: true })
-    const response = await fetch(asset.url, {
-      headers: { 'User-Agent': 'dsh-tela' },
-      signal: AbortSignal.timeout(30 * 60 * 1000),
-    })
-    if (!response.ok || !response.body) throw new Error('下载失败：HTTP ' + response.status)
-    const total = Number(response.headers.get('content-length')) || asset.size || 0
-    telaInstall.total = total
-    const reader = response.body.getReader()
-    file = createWriteStream(zipPath)
-    const writeChunk = (chunk) => new Promise((resolve, reject) => {
-      file.write(chunk, (error) => (error ? reject(error) : resolve()))
-    })
-    let lastPush = 0
-    for (;;) {
-      if (telaInstall.cancel) throw new Error('已取消')
-      const { done, value } = await reader.read()
-      if (done) break
-      await writeChunk(value)
-      telaInstall.received += value.length
-      telaInstall.percent = total ? Math.min(100, Math.round(telaInstall.received * 100 / total)) : 0
-      const now = Date.now()
-      if (now - lastPush > 800) { lastPush = now; pushState() }
+    const { sources, sha256 } = telaDownloadSources(asset)
+    const failures = []
+    let downloaded = false
+    for (let attempt = 0; attempt < sources.length; attempt++) {
+      const source = sources[attempt]
+      if (attempt > 0) {
+        telaInstall.stage = '下载中（备用镜像）'
+        pushState(true)
+      }
+      pushLog('[tela] source: ' + source.label + ' ' + source.url)
+      let controller = null
+      let connectTimer = null
+      let bodyTimer = null
+      try {
+        controller = new AbortController()
+        connectTimer = setTimeout(
+          () => controller.abort(new Error('连接超时')),
+          TELA_DOWNLOAD_CONNECT_TIMEOUT_MS,
+        )
+        const response = await fetch(source.url, {
+          headers: { 'User-Agent': 'dsh-tela' },
+          signal: controller.signal,
+        })
+        clearTimeout(connectTimer)
+        connectTimer = null
+        if (!response.ok || !response.body) throw new Error('下载失败：HTTP ' + response.status)
+        telaInstall.received = 0
+        telaInstall.percent = 0
+        const total = Number(response.headers.get('content-length')) || asset.size || 0
+        telaInstall.total = total
+        const reader = response.body.getReader()
+        file = createWriteStream(zipPath)
+        const writeChunk = (chunk) => new Promise((resolve, reject) => {
+          file.write(chunk, (error) => (error ? reject(error) : resolve()))
+        })
+        const hash = sha256 ? createHash('sha256') : null
+        bodyTimer = setTimeout(
+          () => controller.abort(new Error('下载超时')),
+          TELA_DOWNLOAD_BODY_TIMEOUT_MS,
+        )
+        let lastPush = 0
+        for (;;) {
+          if (telaInstall.cancel) throw new Error('已取消')
+          const { done, value } = await reader.read()
+          if (done) break
+          await writeChunk(value)
+          if (hash) hash.update(value)
+          telaInstall.received += value.length
+          telaInstall.percent = total ? Math.min(100, Math.round(telaInstall.received * 100 / total)) : 0
+          const now = Date.now()
+          if (now - lastPush > 800) { lastPush = now; pushState() }
+        }
+        await new Promise((resolve, reject) => file.end((error) => (error ? reject(error) : resolve())))
+        file = null
+        clearTimeout(bodyTimer)
+        bodyTimer = null
+        if (telaInstall.cancel) throw new Error('已取消')
+        if (hash) {
+          const actual = hash.digest('hex')
+          if (actual !== sha256) throw new Error('SHA-256 校验失败')
+        }
+        pushLog('[tela] downloaded from ' + source.label + ' -> ' + zipPath)
+        downloaded = true
+        break
+      } catch (error) {
+        clearTimeout(connectTimer)
+        clearTimeout(bodyTimer)
+        if (telaInstall.cancel) throw new Error('已取消')
+        if (file) {
+          const stream = file
+          file = null
+          await new Promise((resolve) => {
+            if (stream.closed) return resolve()
+            stream.once('close', resolve)
+            stream.once('error', resolve)
+            stream.destroy()
+          })
+        }
+        await fsp.rm(zipPath, { force: true }).catch(() => undefined)
+        const message = String((error && error.message) || error)
+        failures.push(source.label + '：' + message)
+        pushLog('[tela] source failed (' + source.label + '): ' + message)
+        if (attempt === sources.length - 1) {
+          throw new Error('下载 tela 安装包失败（已尝试 ' + sources.length + ' 个源）：' + failures.join('；'))
+        }
+      }
     }
-    await new Promise((resolve, reject) => file.end((error) => (error ? reject(error) : resolve())))
-    file = null
-    if (telaInstall.cancel) throw new Error('已取消')
-    pushLog('[tela] downloaded -> ' + zipPath)
+    if (!downloaded) throw new Error('下载 tela 安装包失败')
     telaInstall.stage = '解压中'
     telaInstall.percent = 100
     pushState(true)
@@ -6174,14 +6379,24 @@ async function handle(req, res, host) {
     }
   }
 
-  if (sub === '/model-config' && method === 'GET') {
+if (sub === '/model-config' && method === 'GET') {
     const pageId = String(url.searchParams.get('page') || 'fl')
     if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
-    const payload = await modelConfigPayload(pageId)
-    return sendJson(res, 200, payload)
-  }
+  const payload = await modelConfigPayload(pageId)
+  return sendJson(res, 200, payload)
+}
 
-  if (sub === '/model-config/save' && method === 'POST') {
+if (sub === '/model-candidates' && (method === 'GET' || method === 'POST')) {
+  const candidates = method === 'POST'
+    ? await rescanModelCandidates()
+    : await scanModelCandidates()
+  return sendJson(res, 200, {
+    candidates,
+    scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
+  })
+}
+
+if (sub === '/model-config/save' && method === 'POST') {
     const body = await readJsonBody(req)
     const pageId = String(body.page || '')
     if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
@@ -6294,8 +6509,12 @@ async function handle(req, res, host) {
       const result = await executeImageWork(imageRoute, body)
       return sendJson(res, 200, result)
     } catch (error) {
-      diag(`image generation failed: ${String(error && error.message || error)}`)
-      return sendJson(res, error.status || 400, { error: String(error && error.message || error) })
+      const message = String(error && error.message || error)
+      diag(`image generation failed: ${message}`)
+      const videoVaeHint = imageRoute !== 'text' && /video VAE encoder not found/i.test(message)
+        ? '。图生图/改图需要视频 VAE：请在对应的图片模型版本里选择「视频 VAE」'
+        : ''
+      return sendJson(res, error.status || 400, { error: message + videoVaeHint })
     }
   }
 
@@ -6603,7 +6822,7 @@ async function handle(req, res, host) {
     const body = await readJsonBody(req)
     const kind = String(body.kind || 'model')
     if (kind === 'folder') {
-      return sendJson(res, 200, { path: await pickFolder() })
+      return sendJson(res, 200, { path: await pickFolder(body.description) })
     }
     const filter = kind === 'safetensors'
       ? '模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*'
@@ -7636,49 +7855,57 @@ function imageToolsSnapshot() {
   }
 }
 
-function imageToolsConfigError(message, code) {
+function imageToolsConfigError(message, code, pageId = 'image') {
   const error = new Error(message)
   error.status = 400
   error.code = code || 'IMAGE_TOOLS_CONFIG_MISSING'
-  error.pageId = 'image'
+  error.pageId = pageId
   return error
 }
 
 async function checkImageToolsConfig() {
   try {
     const config = await readConfig()
-    const page = pageConfigFor(config, 'image')
-    if (!page) {
-      return {
-        ok: false,
-        short: '未配置图片模型',
-        error: imageToolsConfigError(
-          '图片页还没有配置 H3-Image 模型；请先在「文生图」或「图生图」页配置模型。',
-          'IMAGE_TOOLS_UNCONFIGURED',
-        ),
+    const versions = []
+    for (const pageId of ['image', 'imgedit']) {
+      const label = PAGE_DEFS[pageId].label
+      const page = pageConfigFor(config, pageId)
+      if (!page) {
+        return {
+          ok: false,
+          short: '未配置' + label + '模型',
+          error: imageToolsConfigError(
+            '「' + label + '」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。',
+            'IMAGE_TOOLS_UNCONFIGURED',
+            pageId,
+          ),
+        }
       }
-    }
-    const version = pageVersionFor(config, 'image')
-    if (!version) {
-      return {
-        ok: false,
-        short: '未配置图片模型',
-        error: imageToolsConfigError(
-          '图片页还没有可用的 H3-Image 模型版本；请先在图片页添加并启用模型版本。',
-          'IMAGE_TOOLS_UNCONFIGURED',
-        ),
+      const version = pageVersionFor(config, pageId)
+      if (!version) {
+        return {
+          ok: false,
+          short: '未配置' + label + '模型',
+          error: imageToolsConfigError(
+            '「' + label + '」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。',
+            'IMAGE_TOOLS_UNCONFIGURED',
+            pageId,
+          ),
+        }
       }
-    }
-    const validation = await validateVersion('image', version)
-    if (!validation.ok) {
-      return {
-        ok: false,
-        short: '图片配置检查未通过',
-        error: makeConfigPreflightError('image', version, validation),
-        versionName: version.name,
+      const validation = await validateVersion(pageId, version)
+      if (!validation.ok) {
+        return {
+          ok: false,
+          short: label + '配置检查未通过',
+          error: makeConfigPreflightError(pageId, version, validation),
+          versionName: version.name,
+        }
       }
+      versions.push(version)
     }
-    return { ok: true, versionName: version.name }
+    const names = [...new Set(versions.map((version) => version.name).filter(Boolean))]
+    return { ok: true, versionName: names.join(' / ') }
   } catch (error) {
     diag(`image tools config check failed: ${String((error && error.stack) || error)}`)
     return {
@@ -7834,7 +8061,7 @@ async function recheckImageToolsAfterConfigChange() {
 }
 
 async function recheckImageToolsForPage(pageId) {
-  if (pageId !== 'image') return
+  if (pageId !== 'image' && pageId !== 'imgedit') return
   await recheckImageToolsAfterConfigChange().catch((error) => {
     diag(`image tools recheck failed: ${String((error && error.stack) || error)}`)
   })
