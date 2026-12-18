@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Tela 工作台",
-    "description": "非官方 Windows 面板，用于本地 tela（MiniMax-H3 / H3-Image）引擎：安装并配置 tela 与 ffmpeg，生成首尾帧、参考图、长视频、换人、换场景视频，支持文生图、图生图、重绘、RelayVSR 2x 超分与成片/图片管理。需要 NVIDIA GPU；tela 与模型权重需遵守各自的许可。"
+    "description": "非官方 Windows 面板，用于本地 tela（MiniMax-H3 / H3-Image）引擎：安装并配置 tela 与 ffmpeg；生成首尾帧、参考图、长视频、换人、换场景视频；换人支持 DSH 模型读参考图和引导帧生成提示词；支持文生图、图生图、重绘、RelayVSR 2x 超分与成片/图片管理。需要 NVIDIA GPU；tela 与模型权重需遵守各自的许可。"
   }
 }

@@ -2,6 +2,42 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.2.0 — 2026-12-18
+
+### English
+
+#### Person-swap prompt generation
+
+- **AI prompts in the official six-section format:** the Person swap page's **AI image prompt** action now uses the current vision-capable DSH chat model to read the reference images and guide-video frames, and writes an editable official MiniMax-H3 prompt with `subject_definitions`, `summary`, `retention_analysis`, `detailed_description`, `overall_soundscape`, and `non_diegetic_music`. Write the target instruction in the prompt box first; the generated text replaces the box content. The prompt content follows the UI language (Chinese or English).
+- **Preserve other people:** every other clearly visible person in the guide frames is extracted as a separate `<Subject N>` entry and marked `fully_preserved` in `retention_analysis`; the replaced target is `<Subject 1>`. The guide-video duration is passed through for the `[Shot 1]` time window. A vision-capable DSH chat model is required.
+- **Template buttons removed:** the standalone **Natural language template** and **Six-part template** buttons were removed from the Person swap page. Manual prompt editing remains available, while the AI read-image action is now the only built-in prompt generator.
+- **Documentation and API:** added `POST /remake/prompt` to the documented panel API and updated the Chinese and English detail docs, agent reference, package metadata, and in-panel help for the new flow.
+
+#### Upscale
+
+- **Newest-first task list:** upscale tasks are now sorted by creation time in descending order, matching the other completed task lists. Running, queued, completed, failed, and recovered tasks share this ordering.
+
+#### Packaging
+
+- **Storefront icon:** finalized the 512-pixel reduced-depth "T" icon used for the plugin listing.
+
+### 中文
+
+#### 换人提示词生成
+
+- **AI 读图生成官方六段式：** 换人页的「AI 读图生成」现在使用当前 DSH 读图模型读取参考图和引导视频抽帧，生成可编辑的官方 MiniMax-H3 六段式提示词（`subject_definitions`、`summary`、`retention_analysis`、`detailed_description`、`overall_soundscape`、`non_diegetic_music`）。需要先在提示词框写目标说明；生成结果会替换提示词框内容，提示词语言跟随界面语言（中文或英文）。
+- **保留其他人物：** 引导帧中其他清晰可见人物会提取为单独的 `<Subject N>`，并在 `retention_analysis` 中标记为 `fully_preserved`；被替换目标是 `<Subject 1>`。引导视频时长会填入 `[Shot 1]` 的时间范围。需要支持读图的 DSH 对话模型。
+- **移除模板按钮：** 换人页移除了「自然语言模板」和「六段式模板」两个手动按钮；仍可手写提示词，AI 读图生成成为内置的提示词生成入口。
+- **文档与 API：** 面板 API 文档新增 `POST /remake/prompt`；中英文详细文档、AGENT 参考、包元数据和面板帮助都更新了这套流程。
+
+#### 超分
+
+- **任务列表倒序：** 超分任务按创建时间倒序显示，新的在上，与其他已完成任务一致；运行中、排队中、完成、失败和恢复的任务都使用同一顺序。
+
+#### 打包
+
+- **商店图标：** 最终确定插件列表使用的 512px 浅深度 T 图标。
+
 ## v1.1.0 — 2026-12-18
 
 ### English

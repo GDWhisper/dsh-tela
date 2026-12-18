@@ -241,7 +241,7 @@ window.__ModuleLoader__.load({
       " 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch": " quantized model; LoRA on this type of main model cannot use fold; change the apply method to branch",
       " 目录下": " directory",
       " 目录下（例如 ComfyUI/models/": " directory (for example, ComfyUI/models/",
-      " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video or source video, then add reference images/target frames and prompts step by step; for Person swap, the base image and frame pins are both optional. The ffmpeg tool next to it can change frame rate, crop, and transcode.",
+      " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选，可在提示词框写目标后点「AI 读图生成」自动写官方六段式提示词。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video or source video, then add reference images/target frames and prompts step by step; for Person swap, the base image and frame pins are both optional. Write a target in the prompt box and click AI image prompt to generate the official six-section prompt. The ffmpeg tool next to it can change frame rate, crop, and transcode.",
       " 是当前参考视频自带的声音": " from the current reference video.",
       " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。": " Enter a prompt: you can provide only a start frame, only an end frame, both, or text only; click \"Format prompt\" to tidy up the prompt; submissions are saved automatically and can be played in the video library.",
       " 条超分任务记录）": " upscale job records)",
@@ -4790,7 +4790,7 @@ const normalizeRefSlots = (refs, limit) => {
         ' 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。'
         + '它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。',
         h('b', { style: { color: c.text } }, '换人 / 换场景：'),
-        ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
+        ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选，可在提示词框写目标后点「AI 读图生成」自动写官方六段式提示词。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
         h('b', { style: { color: c.text } }, '超分：'),
         ' 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（当前接入 RelayVSR），在「修改模型配置」里设置。',
         h('b', { style: { color: c.text } }, '视频库：'),
@@ -8440,6 +8440,7 @@ const normalizeRefSlots = (refs, limit) => {
       const [remakePrompt, setRemakePrompt] = React.useState(() => readRemakeDraft().prompt || '')
       const [remakePinsOpen, setRemakePinsOpen] = React.useState(false)
       const [remakeActiveRef, setRemakeActiveRef] = React.useState(null)
+      const [remakePromptBusy, setRemakePromptBusy] = React.useState(false)
       // Output = aspect × megapixels; the concrete WxH is computed from both.
       const [remakeAspect, setRemakeAspect] = React.useState(() => readRemakeDraft().aspect || 'auto')
       const [remakeMP, setRemakeMP] = React.useState(() => readRemakeDraft().mp || '0.38')
@@ -11299,7 +11300,7 @@ const normalizeRefSlots = (refs, limit) => {
         const sourceIsImage = upscaleSourceKind === 'image'
         const files = sourceIsImage ? images : videos
         const picked = pickedSources()
-        const runs = upscaleRuns()
+        const runs = upscaleRuns().slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
         const videoSelected = videos.filter((file) => upscaleSel[file.path]).length
         const imageSelected = images.filter((file) => upscaleSel[file.path]).length
         const chosenVideos = videos.filter((file) => upscaleSel[file.path])
@@ -12775,45 +12776,49 @@ const normalizeRefSlots = (refs, limit) => {
           setRemakeBaseFrame(out.frame || 0)
           flash('底图已生成（第 ' + (out.frame || 0) + ' 帧）：' + out.name)
         })
-        const templateNatural = () => {
-          const two = remakeFilled.length >= 2
-          const refs = two
-            ? [
-                '<Picture 1> 提供目标角色的脸部、发型、发色、肤色、眼睛和妆容。',
-                '<Picture 2> 提供目标角色的身材比例、轮廓、整套服装和鞋子。',
-              ]
-            : [
-                '<Picture 1> 提供目标角色的脸部、发型、发色、肤色、身体比例、服装和妆容。',
-              ]
-          setRemakePrompt([
-            '主体替换：完全替换 <Video 1> 整个视频中的人物，全程是同一位〔目标角色：性别、年龄段、体型和身份特征〕。',
-            ...refs,
-            '',
-            '运动与框架锁定：替代人物严格遵循 <Video 1> 的全身动作、姿势转换、头部转动、朝向、面部表情、时机和镜头构图，按原始速度播放；绝不恢复原人物的面部、头发或服装。',
-            '',
-            '灯光与场景融合：保留 <Video 1> 的原始背景、环境和摄像机运动；让新人物的面部、皮肤、头发和服装的光线、高光、阴影和色调与场景自然匹配；替换应无缝覆盖全片。',
-          ].join('\n'))
-        }
-        const templateSix = () => {
-          setRemakePrompt([
-            'subject_definitions:',
-            '<Subject 1>: 参考 <Picture 1> 的目标角色 —— 描述发型、脸、服装、体型。',
-            '',
-            'summary:',
-            '[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。',
-            '',
-            'retention_analysis:',
-            '<Subject 1> (throughout [Shot 1]): 外观完全来自 <Picture 1>。',
-            '<Video 1> (throughout [Shot 1]): 动作、构图与运镜逐帧保留。',
-            '',
-            'detailed_description:',
-            '[Shot 1] One continuous shot, 0.00–' + seconds + ' s: 逐帧跟随 <Video 1> 的动作，把人物替换为 <Subject 1>。',
-            '',
-            'overall_soundscape:',
-            '沿用 <Video 1> 的原声。',
-            '',
-            'non_diegetic_music: N/A',
-          ].join('\n'))
+        const aiRemakePrompt = () => {
+          const en = uiLang === 'en'
+          if (!remakeGuide) {
+            flash(en ? 'Select a guide video first.' : '先选引导视频', c.warn)
+            return
+          }
+          if (!remakeFilled.length) {
+            flash(en ? 'Add at least one reference image first.' : '至少放一张参考图', c.warn)
+            return
+          }
+          const idea = remakePrompt.trim()
+          if (!idea) {
+            flash(en
+              ? 'Write a target in the prompt box first, e.g. "replace the person on the left with reference image 1", then click AI image prompt.'
+              : '先在提示词框写替换目标（如：用参考图1替换视频左边的人），再点「AI 读图生成」。', c.warn)
+            return
+          }
+          return run(async () => {
+            setRemakePromptBusy(true)
+            try {
+              const out = await call('POST', '/remake/prompt', {
+                idea,
+                guide: remakeGuide,
+                refs: remakeFilled.map((item) => item.row.path),
+                language: en ? 'en' : 'zh',
+                seconds: Number(seconds) || 0,
+              })
+              if (!out || !out.text) throw new Error(en ? 'The model returned no prompt.' : '模型没有返回提示词')
+              setRemakePrompt(out.text)
+              const parts = [en ? 'Generated official six-section person-swap prompt' : '已生成官方六段式换人提示词']
+              if (out.target) parts.push((en ? 'target: ' : '目标：') + String(out.target).slice(0, 80))
+              if (Number.isFinite(Number(out.others))) {
+                parts.push((en ? 'other people kept: ' : '保留其他人物：') + Number(out.others) + (en ? '' : ' 位'))
+              }
+              if (Number(out.images) > 0) {
+                parts.push((en ? 'read ' : '读取 ') + out.images + (en ? ' images/frames' : ' 张图/帧'))
+              }
+              if (out.note) parts.push(out.note)
+              flash(parts.join(' · '), out.note ? c.warn : c.ok)
+            } finally {
+              setRemakePromptBusy(false)
+            }
+          })
         }
         const submit = () => run(async () => {
           if (!remakeGuide) throw new Error('先选引导视频')
@@ -13090,7 +13095,10 @@ const normalizeRefSlots = (refs, limit) => {
           remakePinsOpen ? h('div', { style: { fontSize: 10.5, color: c.text2 } },
             '钉帧把参考图锁定到指定帧；全部留空时，参考图仍会作为全片人物参考。') : null)
         const stepFour = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 10 } },
-          stepHead(4, '提示词与提交', Boolean(promptDone && ready), '自然语言或六段式均可；引用 <Picture N> / <Video 1>'),
+          stepHead(4, '提示词与提交', Boolean(promptDone && ready),
+            uiLang === 'en'
+              ? 'AI image prompt (official six-section) or write your own; reference <Picture N> / <Video 1>'
+              : 'AI 读图生成官方六段式或手写；引用 <Picture N> / <Video 1>'),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
             h('span', { style: { color: c.text2 } }, '比例'),
             h('select', {
@@ -13121,13 +13129,23 @@ const normalizeRefSlots = (refs, limit) => {
             h('span', { style: { color: c.text2, fontFamily: mono } },
               guideFrames ? guideFrames + ' 帧 · ' + seconds + ' 秒（跟随引导视频）' : '帧数跟随引导视频'),
             h('div', { style: { flex: 1 } }),
-            smallBtn('自然语言模板', templateNatural),
-            smallBtn('六段式模板', templateSix)),
+            smallBtn(uiLang === 'en'
+              ? (remakePromptBusy ? 'Reading images…' : 'AI image prompt')
+              : (remakePromptBusy ? '读图中…' : 'AI 读图生成'),
+              aiRemakePrompt,
+              {
+                disabled: remakePromptBusy,
+                title: uiLang === 'en'
+                  ? 'Reads the reference images and a few guide-video frames with the current DSH chat model and writes an official MiniMax-H3 six-section swap prompt. It also records other visible people as Subject entries to preserve. This replaces the prompt text. A vision-capable DSH model is required.'
+                  : '用当前 DSH 对话模型读取参考图和引导视频抽帧，把上面提示词框里的目标说明写成官方 MiniMax-H3 六段式换人提示词；同时把其他可见人物记为要保留的 Subject。会替换当前提示词。需要支持读图的 DSH 对话模型。',
+              })),
           h('textarea', {
             value: remakePrompt,
             onChange: (event) => setRemakePrompt(event.target.value),
             spellCheck: false,
-            placeholder: '点「自然语言模板」或「六段式模板」，然后按你的角色改一下描述',
+            placeholder: uiLang === 'en'
+              ? 'Write a target (e.g. replace the person on the left with reference image 1), then click AI image prompt to generate the official six-section prompt. You can also write the complete prompt yourself.'
+              : '先写替换目标（如：用参考图1替换视频左边的人），再点「AI 读图生成」生成官方六段式。也可以直接手写完整提示词。',
             style: {
               width: '100%', flex: '1 1 auto', minHeight: 200, padding: '10px 12px', borderRadius: 10, outline: 'none',
               fontSize: 12.5, lineHeight: 1.7, color: c.text,

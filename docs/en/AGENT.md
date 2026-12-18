@@ -228,7 +228,7 @@ A fresh installation writes an empty configuration directly (`schemaVersion: 2`,
 
 | Field | Description |
 |---|---|
-| `prompt` | Prompt. H3 uses the three-part / six-part format; Viggle Person swap can also use natural language, and six-part is not mandatory |
+| `prompt` | Prompt. H3 uses the three-part / six-part format; Viggle Person swap's AI read-image generation writes the official H3 six-section format, while manual writing is also allowed |
 | `first` / `last` | Local absolute paths to first-frame / last-frame images (uploaded by the plugin as multipart) |
 | `refs` | Array of reference assets, up to 9; images or videos, each uploaded as multipart `ref` |
 | `pins` | Optional, comma-separated frame numbers (corresponding to the order of filled reference images); if all are left blank, the entire field is omitted; Person swap usually doesn't pin frames, while Scene change is recommended to pin frames (see 7.1) |
@@ -253,7 +253,7 @@ Reference numbering and the prompt manifest: Tela numbers images, videos, and ex
 
 - Reference slots reuse First/Last frame's `ImageSlot` / `ImageBox`: click to select and paste, drag in, upload/replace, enlarge, and clear; Person swap has a fixed set of 4 slots and Scene change a fixed set of 2 slots, filled out when old drafts are loaded; empty slots are neither numbered nor submitted; filled slots are displayed in order and submitted as `<Picture N>`.
 - The root node's `onPaste` / `onDrop` prefers the currently selected slot, then the next empty slot, and the last slot when full; both the guide video drop zone and `ImageBox` drops stop event bubbling to avoid duplicate handling.
-- Person swap can use the natural-language template or the six-part format; the natural-language template references `<Picture 1>` for the face and `<Picture 2>` for the body/clothing when at least 2 images are filled, and references only `<Picture 1>` when there is 1. Scene change still uses the six-part template.
+- Person swap uses “AI image prompt”: write a target instruction in the prompt box, then call `POST /remake/prompt` (`idea`, `guide`, `refs[]`, `language`, `seconds`). The current DSH model reads the reference images and guide-video frames and returns structured facts about the target, reference roles, appearance, clothing, held objects, and other visible people; the host renders the official MiniMax-H3 six-section prompt. The target is `<Subject 1>`; other visible people are `<Subject N>` and marked `fully_preserved` in `retention_analysis`. It requires a vision-capable model. Reference images keep their `<Picture N>` upload order, and Scene change still uses the six-part template.
 - Pin frames are passed per reference image through the API's `pins`, which is optional. The official [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) explains that without a pin the reference image is only an appearance reference and the model decides placement; pin frames when there is a shot cut or composition matters. Person swap therefore usually doesn't need pin frames, while Scene change target frames are recommended to be pinned to their source frame; Tela's [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) is likewise optional, and current submission validation does not yet require at least one pin for Scene change. In the UI, Person swap pin frames are inside the "Advanced: lock to frame" collapsible section, while Scene change pin frames are shown directly below the target frame.
 - The results area reuses `renderTaskPanel` / `JobRow` and offers the same job actions as First/Last frame; Person swap jobs are filtered by the `换人|person-swap-` name prefix and Scene change jobs by `换场景|scene-change-`, while First/Last frame still attributes results to clips by `source`.
 
@@ -303,6 +303,7 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 - The version is validated before submission; unconfirmed migration/missing files return a preflight error instead of being queued first
 - Output is `<source name>_upscale<N>x.mp4`; the UI truncates overly long source names to 28 characters; name collisions get `_2`
 - Failure/cancellation deletes the partial output; state is stored in `<installation folder>\tela-upscale-run.json`, so leftover processes are recognized after the plugin reloads
+- The task list is ordered newest first by creation time; running, queued, completed, failed, and recovered tasks share this order
 
 ---
 
