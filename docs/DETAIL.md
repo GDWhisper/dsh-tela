@@ -20,7 +20,7 @@
 
 ## 它做什么
 
-- **安装与发现**：用户选一个安装目录后，插件下载 tela 最新版 zip（缓存在安装目录旁边的 `tela-install`）、解压，并自动安装 `ffmpeg.exe` / `ffprobe.exe` 到 `<安装目录>\bin`。官方 GitHub 下载失败时会依次尝试 `gh-proxy.com` / `ghproxy.net` 镜像，并用 GitHub API 返回的 SHA-256 摘要校验文件。也支持手动选择已有 `tela.exe`
+- **安装与发现**：用户选一个安装目录后，插件下载 tela 最新版 zip：当 GitHub API 提供 SHA-256 摘要时优先走 `gh-proxy.com` / `ghproxy.net` 镜像，GitHub 作为回退；tela 按 24 段并发下载，卡住的分段会自动终止并重试，已校验通过的缓存 zip 会复用。随后解压并自动安装 `ffmpeg.exe` / `ffprobe.exe` 到 `<安装目录>\bin`。取消会中止下载，也覆盖解压后自动安装 ffmpeg 的阶段。也支持手动选择已有 `tela.exe`。
 - **环境自检**：发现 tela / ffmpeg 并读取版本；模型是否可用改由每个功能版本的显式文件检查负责
 - **启动 / 停止 / 接管**：拉起 `tela serve`，DSH 重启后若端口上已有健康引擎则接管；停止时必要时按端口查 PID 后结束
 - **路径与缓存**：
@@ -236,7 +236,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | POST | `/engine/start`、`/engine/ensure`、`/engine/stop`、`/free` | 启动（可指定功能/版本）、确保目标配置在运行、停止、释放显存 |
 | GET | `/update` | 只读检查 tela 是否有新版本 |
 | POST | `/switch` | 旧版预设切换兼容接口（新界面不使用） |
-| POST | `/install-tela`、`/install-tela/cancel` | 一键安装 tela（需传 `dir`）及取消 |
+| POST | `/install-tela`、`/install-tela/cancel` | 一键安装 tela（需传 `dir`）及取消；自动安装 ffmpeg 的阶段也会被同一取消请求中止 |
 | POST | `/install-ffmpeg`、`/install-ffmpeg/cancel` | 自动安装 ffmpeg/ffprobe 及取消 |
 | POST | `/resources` | 显存 / GPU 上限 |
 | POST | `/autosave` | 自动保存开关 |

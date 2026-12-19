@@ -6,7 +6,7 @@ Unofficial Windows plugin for [DeepSeek Harness](https://github.com/deepseek-ai/
 
 English | [中文](#中文)
 
-Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.3.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.3.0) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
+Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.3.1](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.3.1) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ## Features
 
@@ -35,8 +35,9 @@ Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.3.0](
 
 ## Changelog
 
-The complete v1.3.0, v1.2.0, v1.1.0, v1.0.1 and v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
+The complete v1.3.1, v1.3.0, v1.2.0, v1.1.0, v1.0.1 and v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
 
+- **v1.3.1** — installer downloads are more reliable: SHA-256-verified mirrors are tried first, tela is fetched in parallel chunks, stalled chunks retry automatically, verified cached archives are reused, and cancellation now stops both the tela download and the automatic ffmpeg step.
 - **v1.3.0** — video playback now uses a self-drawn seekable timeline in the shared DSH player; video-mode prompt prose is fixed to English while native-language spoken/on-screen text stays verbatim; Person swap AI prompts record the original target's visible traits and remove that target; SeedVR2 upscaling is documented alongside RelayVSR.
 - **v1.2.0** — AI read-image generation of the official MiniMax-H3 six-section person-swap prompt, with other visible people preserved as `<Subject N>`; standalone person-swap template buttons removed; upscale task list sorted newest first; English/Chinese docs, panel help, and package metadata updated.
 - **v1.1.0** — model scanning and candidate pickers; placeholder-free fresh configs; separate **文生图** / **图生图** model versions with automatic migration; DSH image-tool validation across both image pages; first/last-frame audio-default cleanup; Tela 0.5.22+ multipart `audio` workaround and explicit video-VAE decoder paths; completed English panel localization, English editions of all four detailed docs, and refreshed README screenshots.
@@ -87,7 +88,7 @@ Open the **模型下载** button beside **说明文档** in the panel top bar, o
    dsh plugin add dsh-tela
 
    # Or prebuilt GitHub Release package
-   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.3.0/dsh-tela-1.3.0.tgz
+   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.3.1/dsh-tela-1.3.1.tgz
 
    # Or install directly from the GitHub repository
    dsh plugin add github:gjunyoung/dsh-tela
@@ -96,7 +97,7 @@ Open the **模型下载** button beside **说明文档** in the panel top bar, o
    You can also paste `dsh-tela`, the Release tarball URL, or the repository URL into **Plugins → Add plugin**.
    The npm package is [`dsh-tela`](https://www.npmjs.com/package/dsh-tela); `dsh plugin add dsh-tela` installs the latest npm release.
 3. Enable the plugin if it is not enabled yet. Open the **Tela** entry in the left sidebar.
-4. Use **Install engine / 一键下载并安装** in the engine card to install tela and ffmpeg, or point **Engine settings / 引擎设置** at an existing `tela.exe`. If the official tela download fails, the plugin tries the `gh-proxy.com` / `ghproxy.net` mirrors and verifies the archive against the GitHub API's SHA-256 before extraction.
+4. Use **Install engine / 一键下载并安装** in the engine card to install tela and ffmpeg, or point **Engine settings / 引擎设置** at an existing `tela.exe`. The installer downloads tela in parallel chunks, prefers the SHA-256-verified `gh-proxy.com` / `ghproxy.net` mirrors (GitHub is the fallback), retries stalled chunks, reuses a verified cached archive, and can be cancelled during both the tela download and the automatic ffmpeg stage.
 5. Open **模型下载** beside **说明文档** (or [docs/MODELS.md](docs/MODELS.md)) and download the required models. You can place them anywhere you prefer; an existing ComfyUI folder is fine for compatible files.
 6. In a model function, click the version beside the tab (for example **首尾帧 | Pika H3**) or **修改配置**. A fresh installation starts with no model versions: open **修改配置**, click **＋ 新增版本**, and enter its name, type and file paths. At the top of **模型配置**, use **添加 ComfyUI 目录** to add an existing ComfyUI `models` folder and **重新扫描** to refresh candidates from the Tela model folder and that ComfyUI folder. The dialog walks through **function → model version → files and parameters**. Each model file has a path input, a file picker and a candidate dropdown; any path can still be entered manually. Version names are yours to choose, for example Pika H3 / Pi H3. **文生图** and **图生图** now have separate model-version lists (both use H3-Image), so they can have different LoRAs; the **图生图** version can also set a video VAE for reference-image encoding. Existing combined configurations migrate automatically: the **文生图** version is kept and **图生图** receives a copy of its base model files plus the old video VAE selection (if one was set), without any LoRA; no copy button is added.
 
@@ -116,8 +117,7 @@ Detailed documentation is available in English ([INSTALL](docs/en/INSTALL.md), [
 
 The plugin itself runs on your machine and starts tela/ffmpeg locally. It uses the network for:
 
-- loading tela release information from the GitHub API and downloading tela archives from GitHub Releases when you request an install/update
-- if the official tela archive download fails, trying download mirrors (`gh-proxy.com`, `ghproxy.net`) and verifying the archive against the SHA-256 digest returned by the GitHub API before extraction
+- loading tela release information from the GitHub API and downloading tela archives from the `gh-proxy.com` / `ghproxy.net` mirrors or GitHub Releases when you request an install/update; every archive is checked against the SHA-256 digest returned by the GitHub API, stalled chunks are retried, and a verified cached archive is reused
 - downloading ffmpeg/ffprobe from their upstream download sources when you request the ffmpeg install
 - opening the model download links you choose (Hugging Face and other upstream pages)
 - prompt expansion and long-video script drafting through the chat model configured in DSH; the selected prompt text and any attached reference frames/images may be sent to that model provider
@@ -148,7 +148,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 > 本项目是社区作品，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重。
 
-最新发布：[v1.3.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.3.0) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
+最新发布：[v1.3.1](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.3.1) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ### 功能
 
@@ -174,6 +174,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 完整列表见 [CHANGELOG.md](CHANGELOG.md)。
 
+- **v1.3.1** — 安装器下载更稳定：优先使用经 SHA-256 校验的镜像，tela 安装包按 24 段并发下载并在分块卡住时自动重试，校验通过的缓存安装包会复用；取消安装会中止当前 tela 下载以及自动安装 ffmpeg 的阶段。
 - **v1.3.0** — 共用播放器改用自绘时间轴，支持在 DSH 面板内拖动和点击跳转；视频模式扩写正文固定为英文并保留旁白/画面文字原文；换人 AI 提示词会记录原目标外观并明确移除原目标；SeedVR2 超分与 RelayVSR 一并更新到文档。
 - **v1.2.0** — 换人新增 AI 读图生成官方 MiniMax-H3 六段式提示词，并把其他可见人物写为保留主体；移除换人页独立的自然语言/六段式模板按钮；超分任务列表改为按创建时间倒序；同步中英文文档、面板帮助和包元数据。
 - **v1.1.0** — 模型扫描和候选选择、全新安装不建空版本、文生图 / 图生图拆分与一次性迁移、DSH 生图工具双页检查、首尾帧音频默认值整理、Tela 0.5.22+ 的 multipart `audio` 字段兼容与显式视频 VAE 解码路径修复；补全英文界面、新增四份英文详细文档并更新 README 截图。
@@ -206,7 +207,7 @@ This is an unofficial community integration. If you are unsure whether your use 
    - GitHub Release 安装包：
 
      ```powershell
-     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.3.0/dsh-tela-1.3.0.tgz
+     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.3.1/dsh-tela-1.3.1.tgz
      ```
 
    - 或直接安装 GitHub 仓库：
@@ -218,7 +219,7 @@ This is an unofficial community integration. If you are unsure whether your use 
    - 也可以在 DSH 的 **插件 → 添加插件**里粘贴 `dsh-tela`、Release 包地址或仓库地址。
    - npm 包是 [`dsh-tela`](https://www.npmjs.com/package/dsh-tela)，`dsh plugin add dsh-tela` 会安装 npm 上的最新版本。
 3. 启用插件，点击左侧边栏的 **Tela**。
-4. 用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。官方下载失败时会尝试 `gh-proxy.com` / `ghproxy.net` 镜像，并用 GitHub API 提供的 SHA-256 校验安装包。
+4. 用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。安装器会分 24 段并发下载 tela，优先走经 SHA-256 校验的 `gh-proxy.com` / `ghproxy.net` 镜像（GitHub 作为回退），卡住的分块会自动重试，校验通过的缓存包会复用；在下载 tela 或自动安装 ffmpeg 的阶段都可以点击「取消安装」中止。
 5. 点顶栏 **说明文档旁边的“模型下载”**（或看 [docs/MODELS.md](docs/MODELS.md)），按自己的显存档位下载模型，放到任意目录；已经在 ComfyUI 里且 Tela 兼容的文件也可以直接用。
 6. 在模型功能里，点页签旁的模型版本（如「首尾帧 | Pika H3」），或点「修改配置」。全新安装还没有模型版本：打开「修改配置」，点「＋ 新增版本」，填写名称、类型和文件路径。模型配置顶部会自动扫出 Tela 模型目录；如果模型在 ComfyUI 里，先点「添加 ComfyUI 目录」选择 ComfyUI 的 `models` 文件夹，再点「重新扫描」。配置窗口按「功能 → 模型版本 → 文件与参数」三级操作：每个模型文件有地址输入框、「选择文件」按钮和候选下拉，可以从扫描结果里选，也可以直接填写或选择任意路径。版本名称自己填写，例如 Pika H3、Pi H3。「文生图」和「图生图」现在是两个独立的模型版本页（主模型都是 H3-Image），可以分别设置 LoRA；图生图版本还可以单独选择视频 VAE 来编码参考图。旧的合并配置会自动迁移：原图片版本保留给文生图，图生图自动获得一份基础模型文件副本和旧版本选过的视频 VAE（如有），但不会复制 LoRA，也不提供「从文生图复制」按钮。
 

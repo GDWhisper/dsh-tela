@@ -24,13 +24,13 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 
 插件会：
 
-1. 下载最新版 tela zip，缓存在安装目录旁边的 `tela-install` 文件夹里
+1. 下载最新版 tela zip（镜像优先，GitHub 回退；分块并发下载，卡住的分块自动重试），通过 GitHub API 返回的 SHA-256 校验后，缓存在安装目录旁边的 `tela-install` 文件夹里；已有校验通过的缓存包时直接复用
 2. 解压到所选目录（`<安装目录>\bin\tela.exe`）
 3. 自动下载 `ffmpeg.exe` 和 `ffprobe.exe` 到 `<安装目录>\bin`
 
 > tela 的发行包不自带 ffmpeg/ffprobe，插件会自动安装。也可以在「引擎设置」里手动选择已有的 `tela.exe`。
 >
-> 国内网络直连 GitHub 不稳定时，插件会在官方下载失败后自动尝试第三方镜像 `gh-proxy.com`、`ghproxy.net`；镜像只用来下载安装包，下载后必须通过 GitHub API 返回的 SHA-256 校验，校验不通过不会解压。
+> 安装器优先尝试第三方镜像 `gh-proxy.com`、`ghproxy.net`，GitHub 官方包作为回退；无论哪个来源，安装包都必须通过 GitHub API 返回的 SHA-256 校验，校验不通过不会解压。在下载 tela 或自动安装 ffmpeg 的阶段都可以点击「取消安装」中止。
 >
 > 当前按 tela 0.5.24 测试。
 >

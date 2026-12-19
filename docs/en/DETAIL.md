@@ -21,7 +21,7 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 
 ## What it does
 
-- **Installation and discovery**: after the user chooses an installation folder, the plugin downloads the latest tela zip (cached in `tela-install` next to the installation folder), extracts it, and automatically installs `ffmpeg.exe` / `ffprobe.exe` to `<installation folder>\bin`. If the official GitHub download fails, it tries the `gh-proxy.com` / `ghproxy.net` mirrors in order and verifies the file against the SHA-256 digest returned by the GitHub API. It also supports manually selecting an existing `tela.exe`
+- **Installation and discovery**: after the user chooses an installation folder, the plugin downloads the latest tela zip, preferring the `gh-proxy.com` / `ghproxy.net` mirrors when the GitHub API supplies a SHA-256 digest and falling back to GitHub. Tela is fetched in 24 parallel chunks; chunks that stall or fail are retried, and a verified cached archive is reused. The archive is then extracted and `ffmpeg.exe` / `ffprobe.exe` are installed automatically to `<installation folder>\bin`. Cancelling stops the download, including its automatic ffmpeg stage. It also supports manually selecting an existing `tela.exe`.
 - **Environment self-check**: discovers tela / ffmpeg and reads their versions; whether models are usable is now determined by the explicit per-version file checks for each feature
 - **Start / stop / adopt**: launches `tela serve`; after a DSH restart, it adopts an existing healthy engine on the port; when stopping, it looks up the PID by port if necessary and ends it
 - **Paths and caches**:
@@ -237,7 +237,7 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 | POST | `/engine/start`, `/engine/ensure`, `/engine/stop`, `/free` | Start (optionally specifying feature/version), ensure the target configuration is running, stop, release VRAM |
 | GET | `/update` | Read-only check for a new tela version |
 | POST | `/switch` | Legacy preset-switch compatibility endpoint (not used by the new UI) |
-| POST | `/install-tela`, `/install-tela/cancel` | One-click tela installation (requires `dir`) and cancellation |
+| POST | `/install-tela`, `/install-tela/cancel` | One-click tela installation (requires `dir`) and cancellation; the automatic ffmpeg stage is aborted by the same cancel request |
 | POST | `/install-ffmpeg`, `/install-ffmpeg/cancel` | Automatic ffmpeg/ffprobe installation and cancellation |
 | POST | `/resources` | VRAM / GPU limits |
 | POST | `/autosave` | Auto-save switch |

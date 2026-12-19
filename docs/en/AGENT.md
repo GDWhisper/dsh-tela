@@ -22,12 +22,12 @@ The UI supports switching between Chinese and English: the top bar button toggle
 
 In the English UI, new jobs' default filenames use English prefixes (`first-last-frame-`, `reference-`, `person-swap-`, `scene-change-`, `long-video-`, `last-frame-`), while the Chinese UI keeps the Chinese prefixes; grouping/identifying jobs by name supports both prefixes. Relevant requests pass the current `lang` or default `name` to the Host, and the Host also names intermediate frames/merged files according to that language.
 
-**Can already be done automatically**: downloading and installing tela, automatically installing ffmpeg/ffprobe, downloading cache directories, extracting the last frame, and merging videos.
+**Can already be done automatically**: downloading and installing tela (mirror-first, automatic retries for stalled chunks, reuse of verified cached archives), automatically installing ffmpeg/ffprobe, downloading cache directories, extracting the last frame, and merging videos.
 **Still requires manual user action**: downloading model weights (the top bar's "Model downloads" and `MODELS.md` provide domestic/international links), and selecting model files for a new version in the feature's "Modify configuration".
 
 Side effects for the user (consent must be obtained first):
 - Starting the engine uses VRAM and 10–20 GB of RAM and keeps the GPU fully loaded for several minutes
-- One-click installation downloads and writes to the chosen installation folder (an archive of about 500 MB, about 1.5 GB after extraction; ffmpeg is an archive of about 35 MB)
+- One-click installation downloads and writes to the chosen installation folder (an archive of about 500 MB, about 1.5 GB after extraction; ffmpeg is an archive of about 35 MB); both the tela download and the automatic ffmpeg install can be cancelled
 - Writes the profile configuration `%DSH_PROFILE_DIR%\tela-workbench.json`
 - Deleting finished clips really deletes files from disk
 - Long video submits multiple generation jobs serially and may run for a long time

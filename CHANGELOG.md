@@ -2,6 +2,24 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.3.1 — 2026-12-19
+
+### English
+
+#### Reliable installer downloads
+
+- Installer downloads now prefer the `gh-proxy.com` / `ghproxy.net` mirrors when the GitHub API supplies a SHA-256 digest, falling back to GitHub. Tela is downloaded in 24 parallel chunks, stalled chunks are killed and retried automatically, and a verified cached archive is reused.
+- Cancelling the one-click install now aborts the active download promptly, including the automatic ffmpeg step after tela is extracted.
+- Updated README and installation/reference docs for the new download and cancellation behavior.
+
+### 中文
+
+#### 安装器下载更可靠
+
+- 当 GitHub API 提供 SHA-256 摘要时，安装器优先走 `gh-proxy.com` / `ghproxy.net` 镜像，再回退到 GitHub；tela 安装包按 24 段并行下载，卡住的分块会自动终止并重试，校验通过的缓存安装包会复用。
+- 取消一键安装现在会快速中止当前下载，包括 tela 解压完成后自动安装 ffmpeg 的阶段。
+- README 和安装/参考文档同步更新了下载和取消说明。
+
 ## v1.3.0 — 2026-12-19
 
 ### English

@@ -1,6 +1,6 @@
 {
   "name": "dsh-tela",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "type": "module",
   "description": "Unofficial Windows plugin for DeepSeek Harness (DSH) that installs, configures, and drives the local tela (MiniMax-H3 / H3-Image) engine, with first/last-frame, reference, long-video, text-to-image, image-edit, redraw, AI-read person-swap prompts (official H3 six-section), scene-change, RelayVSR / SeedVR2 upscaling, and library workflows.",
   "author": "gjunyoung",

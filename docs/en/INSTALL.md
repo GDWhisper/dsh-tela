@@ -26,13 +26,13 @@ Open Tela Workbench, click **"Download and install in one click"** in the engine
 
 The plugin will:
 
-1. Download the latest tela zip and cache it in the `tela-install` folder next to the installation folder
+1. Download the latest tela zip (mirrors first, GitHub as fallback; parallel chunks with automatic retries for stalled chunks), verify it against the SHA-256 digest from the GitHub API, and cache it in the `tela-install` folder next to the installation folder; a verified cached archive is reused
 2. Extract it into the selected folder (`<installation folder>\bin\tela.exe`)
 3. Automatically download `ffmpeg.exe` and `ffprobe.exe` to `<installation folder>\bin`
 
 > tela release packages do not include ffmpeg/ffprobe, so the plugin installs them automatically. You can also manually select an existing `tela.exe` in "Engine settings".
 >
-> When a direct connection to GitHub is unstable on networks in China, the plugin automatically tries the third-party mirrors `gh-proxy.com` and `ghproxy.net` after the official download fails; the mirrors are used only to download the installation package, and the downloaded archive must pass the SHA-256 verification returned by the GitHub API before extraction. If verification fails, it is not extracted.
+> The installer tries the third-party mirrors `gh-proxy.com` and `ghproxy.net` first and falls back to the official GitHub asset; every archive must still pass the SHA-256 verification returned by the GitHub API before extraction. You can cancel during both the tela download and the automatic ffmpeg install.
 >
 > Currently tested with tela 0.5.24.
 >

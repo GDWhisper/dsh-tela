@@ -35,14 +35,14 @@ const ROUTE = '/api/tela-workbench'
 const LOG_LIMIT = 600
 let DIAG_FILE = process.env.TELA_WORKBENCH_LOG || ''
 const RELEASE_API = 'https://api.github.com/repos/sfumato-ai/tela/releases/latest'
-// Used only as fallbacks when the official GitHub asset cannot be reached.
-// The official SHA-256 from the GitHub release API is verified before unpacking.
+// Tried before the official GitHub asset when the release API supplies a
+// SHA-256 digest. Some networks get only a few KB/s from GitHub's asset CDN;
+// every mirror still has to match the official digest before unpacking.
 const TELA_DOWNLOAD_MIRRORS = [
   'https://gh-proxy.com/',
   'https://ghproxy.net/',
 ]
-const TELA_DOWNLOAD_CONNECT_TIMEOUT_MS = 20000
-const TELA_DOWNLOAD_BODY_TIMEOUT_MS = 30 * 60 * 1000
+const TELA_DOWNLOAD_CHUNKS = 24
 let FFPROBE = process.env.TELA_FFPROBE || 'ffprobe.exe'
 let FFMPEG = process.env.TELA_FFMPEG || 'ffmpeg.exe'
 let INDEX_FILE = process.env.TELA_WORKBENCH_INDEX || ''
@@ -6106,49 +6106,130 @@ async function archiveSize(url) {
   }
 }
 
+const CHUNK_STALL_MS = 30000
+const CHUNK_ATTEMPTS = 3
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 function spawnCurlPart(url, start, end, out) {
   return spawn('curl.exe', [
     '-sS', '-L', '--fail', '--retry', '3', '--retry-delay', '2',
-    '--speed-limit', '1000', '--speed-time', '60', '--max-time', '1800',
+    '--connect-timeout', '15', '--speed-limit', '1000', '--speed-time', '60',
+    '--max-time', '600',
     '-r', start + '-' + end, '-o', out, url,
   ], { windowsHide: true, stdio: 'ignore' })
 }
 
-async function downloadChunks(url, target, total, cancelCheck, onProgress) {
-  const count = 6
+async function runCurlChunkOnce(url, start, end, out, need, cancelCheck) {
+  await fsp.rm(out, { force: true }).catch(() => undefined)
+  return await new Promise((resolve, reject) => {
+    const child = spawnCurlPart(url, start, end, out)
+    let settled = false
+    let lastSize = 0
+    let lastChange = Date.now()
+    const settle = (error) => {
+      if (settled) return
+      settled = true
+      if (!error) return resolve()
+      try { child.kill() } catch { /* ignore */ }
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        reject(error)
+      }
+      child.once('exit', finish)
+      setTimeout(finish, 2000)
+    }
+    child.on('error', (error) => settle(error))
+    child.on('exit', async (code) => {
+      if (settled) return
+      let size = 0
+      try { size = (await fsp.stat(out)).size } catch { /* ignore */ }
+      if (code === 0 && size === need) {
+        settled = true
+        resolve()
+      } else {
+        settled = true
+        reject(new Error('分块下载失败'))
+      }
+    })
+    ;(async () => {
+      while (!settled) {
+        await delay(1000)
+        if (settled) break
+        if (cancelCheck()) {
+          settle(new Error('已取消'))
+          break
+        }
+        let size = 0
+        try { size = (await fsp.stat(out)).size } catch { /* not created yet */ }
+        if (size !== lastSize) {
+          lastSize = size
+          lastChange = Date.now()
+        } else if (Date.now() - lastChange > CHUNK_STALL_MS) {
+          settle(new Error('分块下载超时'))
+          break
+        }
+      }
+    })()
+  })
+}
+
+async function downloadChunkWithRetry(url, start, end, out, need, cancelCheck) {
+  let lastError = null
+  for (let attempt = 0; attempt < CHUNK_ATTEMPTS; attempt += 1) {
+    if (cancelCheck()) throw new Error('已取消')
+    try {
+      await runCurlChunkOnce(url, start, end, out, need, cancelCheck)
+      return
+    } catch (error) {
+      lastError = error
+      const message = String((error && error.message) || '')
+      if (cancelCheck() || message === '已取消') throw new Error('已取消')
+      await delay(800)
+    }
+  }
+  throw lastError || new Error('分块下载失败')
+}
+
+async function downloadChunks(url, target, total, cancelCheck, onProgress, requestedCount = 6) {
+  const count = Math.max(1, Math.min(24, Math.floor(Number(requestedCount) || 6)))
   const size = Math.ceil(total / count)
   const partsDir = target + '.parts'
   await fsp.rm(partsDir, { recursive: true, force: true })
   await fsp.mkdir(partsDir, { recursive: true })
-  const children = []
   const parts = []
+  const tasks = []
   try {
     for (let i = 0; i < count; i += 1) {
       const start = i * size
       const end = Math.min(total - 1, (i + 1) * size - 1)
       const out = path.join(partsDir, 'part-' + i)
       parts.push(out)
-      children.push(spawnCurlPart(url, start, end, out))
+      tasks.push(downloadChunkWithRetry(url, start, end, out, end - start + 1, cancelCheck))
     }
-    const results = children.map((child) => new Promise((resolve) => {
-      child.on('error', () => resolve(1))
-      child.on('exit', (code) => resolve(code === null ? 1 : code))
-    }))
-    let codes = null
-    const all = Promise.all(results).then((value) => { codes = value; return value })
-    while (codes === null) {
-      if (cancelCheck()) {
-        for (const child of children) { try { child.kill() } catch { /* ignore */ } }
-        throw new Error('已取消')
-      }
+    let settled = false
+    const all = Promise.allSettled(tasks).then((results) => {
+      settled = true
+      return results
+    })
+    while (!settled) {
       let got = 0
       for (const part of parts) {
         try { got += (await fsp.stat(part)).size } catch { /* not created yet */ }
       }
       onProgress(total ? Math.min(100, Math.round(got * 100 / total)) : 0, got)
-      await Promise.race([all, new Promise((resolve) => setTimeout(resolve, 500))])
+      await Promise.race([all, delay(500)])
     }
-    if (codes.some((code) => code !== 0)) throw new Error('分块下载失败')
+    const results = await all
+    if (cancelCheck()) throw new Error('已取消')
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) {
+      throw new Error(String((failed.reason && failed.reason.message) || '分块下载失败'))
+    }
     const sink = createWriteStream(target)
     try {
       for (const part of parts) {
@@ -6193,6 +6274,17 @@ async function downloadStream(url, target, cancelCheck, onProgress) {
   } finally {
     await new Promise((resolve) => file.end(() => resolve()))
   }
+}
+
+async function sha256File(file) {
+  const hash = createHash('sha256')
+  await new Promise((resolve, reject) => {
+    const source = createReadStream(file)
+    source.on('error', reject)
+    source.on('data', (chunk) => hash.update(chunk))
+    source.on('end', resolve)
+  })
+  return hash.digest('hex')
 }
 
 async function installFfmpeg() {
@@ -6308,19 +6400,20 @@ async function installFfmpeg() {
     pushState(true)
   }
 }
-// Mirrors are only tried when the official GitHub asset cannot be reached, and
-// only when GitHub's API supplied a SHA-256 digest for the file. A mirror can
-// never make a different archive eligible for extraction.
+// Mirrors are tried first when GitHub's API supplied a SHA-256 digest for the
+// file; GitHub remains the fallback. A mirror can never make a different
+// archive eligible for extraction.
 function telaDownloadSources(asset) {
   const url = String((asset && asset.url) || '')
   const match = /^sha256:([0-9a-f]{64})$/i.exec(String((asset && asset.digest) || '').trim())
   const sha256 = match ? match[1].toLowerCase() : ''
-  const sources = [{ label: 'GitHub', url }]
+  const sources = []
   if (sha256 && /^https:\/\/github\.com\//i.test(url)) {
     for (const prefix of TELA_DOWNLOAD_MIRRORS) {
       sources.push({ label: new URL(prefix).hostname, url: prefix + url })
     }
   }
+  sources.push({ label: 'GitHub', url })
   return { sources, sha256 }
 }
 
@@ -6352,88 +6445,61 @@ async function installTela(requestedDir) {
   telaInstall.finishedAt = 0
   pushLog('[tela] downloading ' + asset.name + ' (' + Math.round((asset.size || 0) / 1048576) + ' MB)')
   pushState(true)
-  let file = null
   try {
     await fsp.mkdir(installRoot, { recursive: true })
     const { sources, sha256 } = telaDownloadSources(asset)
     const failures = []
     let downloaded = false
-    for (let attempt = 0; attempt < sources.length; attempt++) {
-      const source = sources[attempt]
-      if (attempt > 0) {
-        telaInstall.stage = '下载中（备用镜像）'
-        pushState(true)
+    const cached = await fsp.stat(zipPath).catch(() => null)
+    if (cached) {
+      let cachedOk = false
+      if (cached.size === (asset.size || 0) && sha256) {
+        const cachedHash = await sha256File(zipPath).catch(() => '')
+        cachedOk = cachedHash === sha256
       }
+      if (cachedOk) {
+        downloaded = true
+        telaInstall.percent = 100
+        telaInstall.received = asset.size || cached.size
+        telaInstall.total = asset.size || cached.size
+        pushLog('[tela] using verified cached archive -> ' + zipPath)
+        pushState(true)
+      } else {
+        await fsp.rm(zipPath, { force: true }).catch(() => undefined)
+      }
+    }
+    let lastPush = 0
+    const onProgress = (percent, received) => {
+      telaInstall.percent = percent
+      telaInstall.received = received
+      const now = Date.now()
+      if (now - lastPush > 800) { lastPush = now; pushState() }
+    }
+    for (let attempt = 0; !downloaded && attempt < sources.length; attempt++) {
+      const source = sources[attempt]
+      telaInstall.stage = attempt > 0 ? '下载中（备用镜像）' : '下载中'
+      pushState(true)
       pushLog('[tela] source: ' + source.label + ' ' + source.url)
-      let controller = null
-      let connectTimer = null
-      let bodyTimer = null
+      telaInstall.received = 0
+      telaInstall.percent = 0
       try {
-        controller = new AbortController()
-        connectTimer = setTimeout(
-          () => controller.abort(new Error('连接超时')),
-          TELA_DOWNLOAD_CONNECT_TIMEOUT_MS,
+        await downloadChunks(
+          source.url, zipPath, asset.size || 0, () => telaInstall.cancel,
+          onProgress, TELA_DOWNLOAD_CHUNKS,
         )
-        const response = await fetch(source.url, {
-          headers: { 'User-Agent': 'dsh-tela' },
-          signal: controller.signal,
-        })
-        clearTimeout(connectTimer)
-        connectTimer = null
-        if (!response.ok || !response.body) throw new Error('下载失败：HTTP ' + response.status)
-        telaInstall.received = 0
-        telaInstall.percent = 0
-        const total = Number(response.headers.get('content-length')) || asset.size || 0
-        telaInstall.total = total
-        const reader = response.body.getReader()
-        file = createWriteStream(zipPath)
-        const writeChunk = (chunk) => new Promise((resolve, reject) => {
-          file.write(chunk, (error) => (error ? reject(error) : resolve()))
-        })
-        const hash = sha256 ? createHash('sha256') : null
-        bodyTimer = setTimeout(
-          () => controller.abort(new Error('下载超时')),
-          TELA_DOWNLOAD_BODY_TIMEOUT_MS,
-        )
-        let lastPush = 0
-        for (;;) {
-          if (telaInstall.cancel) throw new Error('已取消')
-          const { done, value } = await reader.read()
-          if (done) break
-          await writeChunk(value)
-          if (hash) hash.update(value)
-          telaInstall.received += value.length
-          telaInstall.percent = total ? Math.min(100, Math.round(telaInstall.received * 100 / total)) : 0
-          const now = Date.now()
-          if (now - lastPush > 800) { lastPush = now; pushState() }
-        }
-        await new Promise((resolve, reject) => file.end((error) => (error ? reject(error) : resolve())))
-        file = null
-        clearTimeout(bodyTimer)
-        bodyTimer = null
         if (telaInstall.cancel) throw new Error('已取消')
-        if (hash) {
-          const actual = hash.digest('hex')
+        if (sha256) {
+          const actual = await sha256File(zipPath)
           if (actual !== sha256) throw new Error('SHA-256 校验失败')
         }
+        telaInstall.percent = 100
+        telaInstall.received = asset.size || 0
+        pushState(true)
         pushLog('[tela] downloaded from ' + source.label + ' -> ' + zipPath)
         downloaded = true
-        break
       } catch (error) {
-        clearTimeout(connectTimer)
-        clearTimeout(bodyTimer)
-        if (telaInstall.cancel) throw new Error('已取消')
-        if (file) {
-          const stream = file
-          file = null
-          await new Promise((resolve) => {
-            if (stream.closed) return resolve()
-            stream.once('close', resolve)
-            stream.once('error', resolve)
-            stream.destroy()
-          })
-        }
         await fsp.rm(zipPath, { force: true }).catch(() => undefined)
+        if (telaInstall.cancel) throw new Error('已取消')
         const message = String((error && error.message) || error)
         failures.push(source.label + '：' + message)
         pushLog('[tela] source failed (' + source.label + '): ' + message)
@@ -6473,9 +6539,11 @@ async function installTela(requestedDir) {
         probeCache.clear()
         realFrameCache.clear()
       } catch (ffmpegError) {
+        if (telaInstall.cancel) throw new Error('已取消')
         pushLog('[tela] ffmpeg install failed: ' + String((ffmpegError && ffmpegError.message) || ffmpegError))
       }
     }
+    if (telaInstall.cancel) throw new Error('已取消')
     telaInstall.stage = '完成'
     telaInstall.version = version
     telaInstall.percent = 100
@@ -6493,7 +6561,6 @@ async function installTela(requestedDir) {
     }
     throw error
   } finally {
-    if (file) { try { file.destroy() } catch { /* ignore */ } }
     telaInstall.running = false
     pushState(true)
   }
@@ -7180,6 +7247,7 @@ if (sub === '/model-config/save' && method === 'POST') {
   }
   if (sub === '/install-tela/cancel' && method === 'POST') {
     if (telaInstall.running) telaInstall.cancel = true
+    if (telaInstall.running && ffmpegInstall.running) ffmpegInstall.cancel = true
     return sendJson(res, 200, { canceling: telaInstall.running })
   }
   if (sub === '/install-ffmpeg' && method === 'POST') {
