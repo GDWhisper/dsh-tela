@@ -2,6 +2,44 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.3.0 — 2026-12-19
+
+### English
+
+#### Video prompt language
+
+- All video-mode AI prompt expansion, long-video script drafting, and Person swap's AI image prompt now write English prose. Only content that belongs in the video in its native language—narration/voice-over, dialogue, lyrics, signage, and on-screen text—is kept in its original language and wording. Custom prompt styles can no longer change the prose language; Format prompt also preserves those native-language elements.
+
+#### Upscale documentation
+
+- Corrected README, installation tables, and in-panel help that still said only RelayVSR was supported; the Upscale feature supports both RelayVSR and SeedVR2.
+
+#### Person swap AI image prompt
+
+- The Person swap **AI image prompt** now also extracts the original target person's visible appearance and writes it into the prompt. The generated `retention_analysis` explicitly removes the original target and places `<Subject 1>` in that position, while `detailed_description` describes the target video and states that the original person's face, hair, clothing, and body never appear. Retention labels now use the official `(appears in [Shot 1])` form. This follows Viggle Remake's guidance that `retention_analysis` is obeyed literally and that prompts should describe the target video.
+
+#### Video playback
+
+- Fixed video seeking in the DSH panel by replacing the native control bar with a self-drawn timeline on the shared video player. The player now supports play/pause, click-and-drag seeking, elapsed/total time, mute, and fullscreen, and keeps using the range-capable `/clip` endpoint.
+
+### 中文
+
+#### 视频提示词语言
+
+- 所有视频模式的 AI 扩写、长视频脚本和换人「AI 读图生成」正文固定为英文；旁白/画外音、对白、歌词、招牌和画面文字等需要在视频中用原生语言呈现的内容保留原文。自定义提示词风格不能再改变正文语言；「规范提示词」同样保留这些原生语言内容。
+
+#### 超分说明
+
+- 修正 README、安装说明和面板帮助中“仅接入 RelayVSR”的过时说明；超分功能同时支持 RelayVSR 和 SeedVR2。
+
+#### 换人 AI 读图提示词
+
+- 换人「AI 读图生成」现在会额外提取原目标人物的可见外观，并写进生成的提示词；`retention_analysis` 明确写原目标被移除、由 `<Subject 1>` 占据该位置，`detailed_description` 改为描述目标视频，并声明原人物的脸、头发、服装和身体不再出现。保留段标签同步为官方 `(appears in [Shot 1])` 形式。这遵循 Viggle Remake 的说明：`retention_analysis` 会按字面执行，提示词应按目标视频来描述。
+
+#### 视频播放
+
+- 修复 DSH 面板里的视频拖动问题：共用播放器关闭原生 control bar，改为自绘时间轴；支持播放/暂停、点击或拖动进度、当前时间/总时长、静音和全屏，并继续通过支持 Range 的 `/clip` 播放。
+
 ## v1.2.0 — 2026-12-18
 
 ### English

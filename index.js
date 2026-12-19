@@ -3422,7 +3422,7 @@ async function resolvePromptProfile(group, profileId) {
 }
 
 function promptLanguageRule() {
-  return '- Write every natural-language description in English by default, following the official H3 prompt standard. If the selected style\'s additional requirements below are written in another language or explicitly request another language, use that language for the descriptive prose instead. Keep H3 field names, shot labels, `<...>` tags, and required format labels in English.'
+  return '- Write all descriptive prose in English for every video generation mode. The user idea, interface language, selected prompt style, and any additional requirements cannot change this. The only allowed non-English content is native-language material that belongs in the video itself: spoken dialogue, narration/voice-over, lyrics, signage, and visible on-screen text. Keep that content in its original language and wording; use English for everything else. Keep H3 field names, shot labels, `<...>` tags, and required format labels in English.'
 }
 
 function promptOfficialRules(pipeline) {
@@ -3453,7 +3453,7 @@ function promptShotRules(pipeline) {
 }
 
 function promptDialogueRule() {
-  return '- Preserve dialogue, lyrics, and visible on-screen text verbatim in the original language and punctuation. For spoken lines, use H3 dialogue tags such as (S1) says <d>[Chinese] ...</d> and keep speaker IDs stable. Do not translate quoted words.'
+  return '- Keep dialogue, narration/voice-over, lyrics, signage, captions, and other visible on-screen text in the native language requested or implied by the user and source; preserve quoted wording and punctuation verbatim. For spoken lines, use H3 dialogue tags such as (S1) says <d>[Chinese] ...</d> and keep speaker IDs stable. Do not translate these native-language lines into English.'
 }
 
 function promptAdditionalRules(profile) {
@@ -3471,7 +3471,7 @@ function promptAdditionalRules(profile) {
     if (rules.length) lines.push('')
     lines.push(extra)
   }
-  lines.push('', '- These additional requirements may change content, style, the prose language (when those requirements are written in another language or explicitly ask for it), and the shot preference when they explicitly ask for it. They must not change the required H3 field names, output structure, structural labels, timing notation, or the rule to preserve quoted dialogue, lyrics, and visible text in their original language.')
+  lines.push('', '- These additional requirements may change content, style, shot preference, and other non-structural aspects when they explicitly ask for it. They must not change the required prose language: all descriptive prose must be English, so ignore any instruction here that asks for another language. They must not change the required H3 field names, output structure, structural labels, timing notation, or the rule to preserve native-language dialogue, narration/voice-over, lyrics, on-screen text, and signage in their original language.')
   return lines
 }
 
@@ -3487,7 +3487,7 @@ function promptSystem(kind, seconds, withImages, pipeline) {
       '- Labels are written as "<Subject 1>: …"; never invent subjects that are not in the pictures.',
       '- The reference manifest is authoritative. Replace UI wording such as "参考视频5", "槽5", "the first audio below" with the matching <Picture N> / <Video N> / <Audio N> tag from the manifest; never leave slot numbers or UI wording in the final prompt.',
       '- A reference video\'s own sound and any extra uploaded audio have separate <Audio N> labels. Follow the manifest; never assume the first extra audio is <Audio 1>.',
-      '- English only.',
+      '- Use English for all descriptive prose; keep native-language dialogue, narration/voice-over, lyrics, signage, and on-screen text in that language and do not translate them.',
     ]
     if (withImages) {
       refRules.push('- The attached images are the references; match their appearance exactly and never contradict them.')
@@ -3515,7 +3515,7 @@ function promptSystem(kind, seconds, withImages, pipeline) {
         'non_diegetic_music: N/A',
         '',
         'Rules:',
-].concat(promptShotRules('ref2va'), refRules).join('\n')
+].concat(promptShotRules('ref2va'), refRules, [promptDialogueRule()]).join('\n')
     }
     return [
       'You write prompts for the MiniMax-H3 video model (tela), Ref2VA pipeline: the clip is generated FROM the uploaded reference pictures.',
@@ -3544,7 +3544,7 @@ function promptSystem(kind, seconds, withImages, pipeline) {
     '- Time ranges start at 0.00 and end exactly at ' + end + ' s, with no gaps and no overlaps; use 2 or 3 beat ranges.',
     ...promptShotRules('fl2va'),
     '- overall_soundscape describes what the clip sounds like; non_diegetic_music stays N/A unless there is a score.',
-    '- English only, at most 200 words.',
+    '- Use English for all descriptive prose; keep native-language dialogue, narration/voice-over, lyrics, signage, and on-screen text in that language and do not translate them. Aim for at most 200 words.',
   ]
   if (withImages) {
     rules.push('- Keyframe images are attached and labelled: write the prompt to match what they actually show (people, wardrobe, place, light, framing). Never contradict them.')
@@ -3565,7 +3565,7 @@ function promptSystem(kind, seconds, withImages, pipeline) {
       'non_diegetic_music: N/A',
       '',
       'Rules:',
-    ].concat(rules).join('\n')
+    ].concat(rules, [promptDialogueRule()]).join('\n')
   }
   return [
     'You write prompts for the MiniMax-H3 video model (tela). The user gives a rough idea, often in Chinese and often only a few words.',
@@ -3711,7 +3711,7 @@ function expandPromptSystem(seconds, withImages, pipeline, profile) {
     }
     return [
       'You write prompts for the MiniMax-H3 video model (tela), Ref2VA pipeline: the clip is generated FROM the uploaded reference pictures.',
-      'The user gives a rough idea, often in Chinese and only a few words. Rewrite it into ONE prompt with exactly this structure, and return nothing else — no preamble, no markdown fence:',
+      'The user gives a rough idea, often in Chinese and only a few words. Rewrite it into ONE English prompt with exactly this structure, and return nothing else — no preamble, no markdown fence:',
       '',
       'subject_definitions:',
       '<Subject 1>: <...>',
@@ -3741,7 +3741,7 @@ function expandPromptSystem(seconds, withImages, pipeline, profile) {
   }
   return [
     'You write prompts for the MiniMax-H3 video model (tela).',
-    'The user gives a rough idea, often in Chinese and often only a few words. Rewrite it into ONE prompt in exactly this FL2VA structure, and return nothing else — no preamble, no markdown fence:',
+    'The user gives a rough idea, often in Chinese and often only a few words. Rewrite it into ONE English prompt in exactly this FL2VA structure, and return nothing else — no preamble, no markdown fence:',
     '',
     'integrated_multimodal_description: [Shot 1] <description of the opening shot>',
     '',
@@ -3796,6 +3796,7 @@ function remakePromptSystem(language, refLabels) {
     'Return ONLY one JSON object with these exact keys. No Markdown fence, no preamble, no text before or after the JSON.',
     '{',
     '  "target": "",',
+    '  "targetTraits": "",',
     '  "identityRef": "",',
     '  "outfitRef": "",',
     '  "appearance": "",',
@@ -3811,6 +3812,7 @@ function remakePromptSystem(language, refLabels) {
     '- identityRef is the reference showing the clearest face. outfitRef is the reference showing the body and the complete outfit/shoes most clearly. If there is only one reference, use the same label for both.',
     '- Reference images may disagree with each other: a face close-up may show a different neckline, or a full-body face may be blurred. Do not merge conflicting details; use each reference only for the role selected above. Ignore the backgrounds of reference pictures.',
     '- target is a short noun phrase that names exactly which person to replace. Follow the user\'s position or description (use the viewer\'s left/right unless the user says otherwise). Do not include "<Video 1>", "<Picture N>", or the surrounding instruction in this value. If several people are visible and the user gives no target, use a concise position only when it is obvious; otherwise use "the main person".',
+    '- targetTraits: concise visible appearance of the original person to replace, taken only from the guide frames: face, hair, clothing, accessories, and build. Do not include action, pose, held objects, or scene details. Do not copy traits from the reference pictures. Use "" when no clear detail is visible.',
     '- appearance: visible face shape, skin tone, eyes, eyebrows, eye makeup, lips. No clothing.',
     '- hair: color, length, parting, texture, fringe, and loose strands. No clothing.',
     '- accessories: earrings, necklaces, glasses, hair accessories. Use "" when none are visible.',
@@ -3818,9 +3820,9 @@ function remakePromptSystem(language, refLabels) {
     '- outfit: complete visible outfit, hosiery, and shoes. No identity details.',
     '- heldObjects: only clearly visible objects held or carried by the target person in the guide video frames. name is a noun phrase; hand is "right hand", "left hand", "both hands", or another precise hand/position phrase. Use [] when none or uncertain.',
     '- otherPeople: list every other clearly visible person in the guide video frames who must stay unchanged, with their position and enough distinguishing detail (hair, clothing) to keep them separate from the target, for example "the woman on the left in a black sleeveless top". Use [] when there are none. Never include the target person in this list.',
-    '- The guide frames are only for target identification, held objects, and context. The source person in the guide video is never an appearance reference.',
+    '- The guide frames are for target identification, targetTraits, held objects, and context. The source person in the guide frames is never an appearance reference for <Subject 1>.',
     '- Do not add background changes, dialogue, camera directions, style requests, or scene changes that the user did not request.',
-    '- Write every free-text value in ' + textLanguage + '. Keep reference labels exactly as <Picture N>.',
+    '- Write every free-text value in ' + textLanguage + '. The only allowed non-English text is native-language dialogue, narration/voice-over, lyrics, signage, or on-screen text; keep it in its original language and do not translate it. Keep reference labels exactly as <Picture N>.',
   ].join('\n')
 }
 
@@ -3852,6 +3854,7 @@ function normaliseRemakeFacts(raw, refLabels, language) {
   }
   return {
     target: clean(source.target, 240) || (language === 'en' ? 'the target person in the video' : '视频中的目标人物'),
+    targetTraits: clean(source.targetTraits, 400),
     identityRef,
     outfitRef,
     appearance: clean(source.appearance, 500),
@@ -3892,6 +3895,7 @@ function remakeTime(value) {
 function renderRemakePromptFromFacts(facts, refLabels, language, seconds) {
   const en = language === 'en'
   const target = remakeText(facts.target) || (en ? 'the target person in the video' : '视频中的目标人物')
+  const targetTraits = remakeText(facts.targetTraits)
   const sameRef = facts.identityRef === facts.outfitRef
   const refsPhrase = sameRef
     ? facts.identityRef
@@ -3963,7 +3967,9 @@ function renderRemakePromptFromFacts(facts, refLabels, language, seconds) {
       + '<Subject 1> 替换 <Video 1> 中的' + target + '。'
 
   const definitionLines = [
-    en ? '<Video 1> is the source video for the editing task.' : '<Video 1> 是编辑任务的源视频。',
+    en
+      ? '<Video 1> is the source video for the editing task' + (targetTraits ? ', showing ' + target + ' (' + targetTraits + ')' : '') + '.'
+      : '<Video 1> 是编辑任务的源视频' + (targetTraits ? '，画面中有' + target + '（' + targetTraits + '）' : '') + '。',
     ...referenceDefinitions,
     subjectOne,
     ...otherDefinitions,
@@ -3998,32 +4004,32 @@ function renderRemakePromptFromFacts(facts, refLabels, language, seconds) {
       + '镜头、动作、时机、背景和原始声音保持 <Video 1> 原样。'
 
   const referenceRetention = selectedRefs.map((label) => (en
-    ? label + ' (reference for <Subject 1>): reference - ' + roleText(label) + '.'
-    : label + ' (reference for <Subject 1>): reference - ' + roleText(label) + '。'))
+    ? label + ' (appears in [Shot 1]): reference - ' + roleText(label) + '.'
+    : label + '（出现在 [Shot 1]）：reference - ' + roleText(label) + '。'))
   for (const label of extraRefs) {
     referenceRetention.push(en
-      ? label + ' (additional reference for <Subject 1>): reference.'
-      : label + ' (additional reference for <Subject 1>): reference。')
+      ? label + ' (appears in [Shot 1]): reference.'
+      : label + '（出现在 [Shot 1]）：reference。')
   }
 
   const subjectOneRetention = en
-    ? '<Subject 1> (throughout [Shot 1]): fully_preserved - '
+    ? '<Subject 1> (appears in [Shot 1]): fully_preserved - '
       + (fieldText || 'The target character is shown in the reference images.') + ' '
       + 'The same character from ' + refsPhrase + ' stays identical in every frame, including wide shots, motion blur, and turns.'
-    : '<Subject 1> (throughout [Shot 1]): fully_preserved - '
+    : '<Subject 1>（出现在 [Shot 1]）：fully_preserved - '
       + (fieldText || '目标角色的外观来自参考图。')
       + '同一角色在每一帧、远景、运动模糊和转身时都与 ' + refsPhrase + ' 保持一致。'
   const otherRetention = otherPeople.map((item, index) => {
     const label = '<Subject ' + (index + 2) + '>'
     return en
-      ? label + ' (throughout [Shot 1]): fully_preserved - ' + item + '; this person stays exactly as in <Video 1>.'
-      : label + ' (throughout [Shot 1]): fully_preserved - ' + item + '；该人物与 <Video 1> 中的对应人物逐帧一致。'
+      ? label + ' (appears in [Shot 1]): fully_preserved - ' + item + '; this person stays exactly as in <Video 1>.'
+      : label + '（出现在 [Shot 1]）：fully_preserved - ' + item + '；该人物与 <Video 1> 中的对应人物逐帧一致。'
   })
 
   const videoRetention = en
-    ? '<Video 1> (source video editing): fully_preserved - the framing, camera movement, timing, background, lighting, and source audio are copied frame for frame; apart from <Subject 1>, every other person and object in <Video 1> remains unchanged.'
+    ? '<Video 1> (source video editing): fully_preserved - the framing, camera movement, timing, background, lighting, and source audio are copied frame for frame; the original target (' + target + ') is removed and <Subject 1> appears in that place; every other person and object in <Video 1> remains unchanged.'
       + heldRetention
-    : '<Video 1> (source video editing): fully_preserved - 原视频的构图、运镜、时机、背景、光照和原始声音逐帧保留；除 <Subject 1> 的替换外，<Video 1> 中其他人物和物件也保持原样。'
+    : '<Video 1> (source video editing): fully_preserved - 原视频的构图、运镜、时机、背景、光照和原始声音逐帧保留；原目标人物（' + target + '）被移除，由 <Subject 1> 占据该位置；<Video 1> 中其他人物和物件保持原样。'
       + heldRetention
 
   const retentionLines = [
@@ -4035,18 +4041,21 @@ function renderRemakePromptFromFacts(facts, refLabels, language, seconds) {
 
   const shotLine = en
     ? (duration > 0
-        ? '[Shot 1] From 00:00.000 to ' + remakeTime(duration) + ', the whole clip follows <Video 1>\'s motion, posture, gaze, facial expressions, timing, and camera framing.'
-        : '[Shot 1] The whole clip follows <Video 1>\'s motion, posture, gaze, facial expressions, timing, and camera framing.')
+        ? '[Shot 1] From 00:00.000 to ' + remakeTime(duration) + ', the target video shows <Subject 1> in the original target\'s position, matching ' + refsPhrase + ' throughout, while keeping <Video 1>\'s motion, posture, gaze, facial-expression rhythm, timing, and camera framing.'
+        : '[Shot 1] The target video shows <Subject 1> in the original target\'s position, matching ' + refsPhrase + ' throughout, while keeping <Video 1>\'s motion, posture, gaze, facial-expression rhythm, timing, and camera framing.')
     : (duration > 0
-        ? '[Shot 1] 从 00:00.000 到 ' + remakeTime(duration) + '，整段沿用 <Video 1> 的动作、姿势、视线、面部表情、时机和镜头构图。'
-        : '[Shot 1] 整段沿用 <Video 1> 的动作、姿势、视线、面部表情、时机和镜头构图。')
+        ? '[Shot 1] 从 00:00.000 到 ' + remakeTime(duration) + '，目标视频中原目标人物的位置变为 <Subject 1>，全程与 ' + refsPhrase + ' 一致，同时保留 <Video 1> 的动作、姿势、视线、面部表情节奏、时机和镜头构图。'
+        : '[Shot 1] 目标视频中原目标人物的位置变为 <Subject 1>，全程与 ' + refsPhrase + ' 一致，同时保留 <Video 1> 的动作、姿势、视线、面部表情节奏、时机和镜头构图。')
+  const removedLine = en
+    ? ' The person being replaced — ' + target + (targetTraits ? ' (' + targetTraits + ')' : '') + ' — is not present at any time in the target video: no original face, hair, clothing, or body of that person is visible. Only <Subject 1> occupies that position, from the first frame to the last.'
+    : ' 被替换的原人物——' + target + (targetTraits ? '（' + targetTraits + '）' : '') + '——在目标视频中任何时候都不会出现：原人物的脸、头发、服装和身体都不会出现。从第一帧到最后一帧，该位置只有 <Subject 1>。'
   const detailed = en
     ? 'The target video is a realistic edited version of <Video 1>, keeping the original camera framing, motion, timing, background, and lighting.\n'
-      + shotLine + ' <Subject 1> replaces ' + target + ' throughout, matching ' + refsPhrase + '. '
-      + otherSummary + heldDetail
+      + shotLine + ' '
+      + otherSummary + heldDetail + removedLine
     : '目标视频是一段基于 <Video 1> 的写实人物替换视频，保持 <Video 1> 的原始构图、镜头运动、时长、背景和光照。\n'
-      + shotLine + '<Subject 1> 全程替换 ' + target + '，外观与 ' + refsPhrase + ' 一致。'
-      + otherSummary + heldDetail
+      + shotLine + ' '
+      + otherSummary + heldDetail + removedLine
 
   const soundscape = en
     ? 'The original soundtrack of <Video 1> continues unchanged.'
@@ -4086,9 +4095,9 @@ function longVideoPromptSystem(durations, withFirst, profile) {
     '- All timestamps must stay within the current clip duration.',
     '- Continuity: each clip from 2 onward must continue the same people, wardrobe, location, lighting, camera direction and motion from the final moment of the previous clip; never jump to a new scene or new characters.',
     '- Describe characters concretely (hair, clothing, age, build) and keep those details identical in every clip.',
-    '- Spoken dialogue: keep every quoted line in the original language and wording the user used (Chinese dialogue stays Chinese inside quotes). Never translate dialogue lines into English.',
+    '- Dialogue, narration/voice-over, lyrics, signage, and on-screen text: keep these in the native language and wording the user used (for example, Chinese dialogue stays Chinese); never translate these lines into English.',
     '- The number of clips and each clip\'s duration are fixed by the values supplied here; ignore any different clip count or total duration written in the user\'s idea.',
-    '- Output exactly ' + count + ' sections labelled 片段1 .. 片段' + count + '; H3 field names and structural tags stay English; descriptive prose follows the selected style.',
+    '- Output exactly ' + count + ' sections labelled 片段1 .. 片段' + count + '; H3 field names and structural tags stay as specified; all descriptive prose must be English.',
     promptLanguageRule(),
     promptDialogueRule(),
     ...promptOfficialRules('fl2va'),
@@ -7486,13 +7495,16 @@ if (sub === '/model-config/save' && method === 'POST') {
 
   // Remake prompt harness. The DSH chat model reads the reference stills plus a
   // few guide frames and returns structured facts; the host renders the
-  // official MiniMax-H3 six-section Chinese/English prompt itself, so section
+  // official MiniMax-H3 six-section English prompt itself, so section
   // order, reference labels, and retained subjects stay stable. Photo/video
   // contents are sent to the configured DSH provider when its model supports
   // image input.
   if (sub === '/remake/prompt' && method === 'POST') {
     const body = await readJsonBody(req)
     const language = body.language === 'en' ? 'en' : 'zh'
+    // Video prompts always use English prose. The request language still
+    // controls only the user-facing error/note messages below.
+    const promptLanguage = 'en'
     const seconds = Number(body.seconds) > 0 ? Number(body.seconds) : 0
     const idea = String(body.idea || '').trim()
     const guide = String(body.guide || '').trim()
@@ -7579,10 +7591,10 @@ if (sub === '/model-config/save' && method === 'POST') {
         for await (const chunk of llm.stream({
           provider: selection.provider,
           model: selection.model,
-          system: remakePromptSystem(language, refLabels),
+          system: remakePromptSystem(promptLanguage, refLabels),
           messages: [{ role: 'user', content }],
           temperature: 0.2,
-          maxTokens: 2000,
+          maxTokens: 2400,
         })) {
           if (chunk.type === 'text-delta') output += chunk.text
           if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
@@ -7604,8 +7616,8 @@ if (sub === '/model-config/save' && method === 'POST') {
           'The model returned invalid analysis JSON; please try again.',
         ) })
       }
-      const facts = normaliseRemakeFacts(rawFacts, refLabels, language)
-      const text = renderRemakePromptFromFacts(facts, refLabels, language, seconds)
+      const facts = normaliseRemakeFacts(rawFacts, refLabels, promptLanguage)
+      const text = renderRemakePromptFromFacts(facts, refLabels, promptLanguage, seconds)
       diag('remake prompt provider=' + selection.provider + '/' + selection.model
         + ' images=' + imagesSent + ' target=' + JSON.stringify(facts.target)
         + ' others=' + facts.otherPeople.length)

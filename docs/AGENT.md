@@ -138,11 +138,11 @@
 | 图像（静帧才需要，推荐） | `ostris_h3_image_vae_fp16.safetensors` | `ostris/ostris_h3_image_vae` |
 | 图像（官方备用，2D） | `minimax_h3_image_vae_fp16.safetensors` | `Comfy-Org/MiniMax-H3-Image` → `vae/` |
 
-### 超分权重（RelayVSR 2x）
+### 超分权重
 
 - 模型权重放任意目录；超分文件可以直接填写路径，或从已扫描出的模型目录候选里选择
 - 超分版本分别保存 `upscaler` 和 `upscalerVae` 的绝对路径；提交前校验两者倍率一致
-- RelayVSR 的倍率写在 checkpoint 里：2x 权重只能配 2x VAE；当前只接入 RelayVSR
+- RelayVSR 的倍率写在 checkpoint 里：2x 权重只能配 2x VAE；超分功能可配置 RelayVSR 或 SeedVR2
 
 ### 加速 LoRA（可选）
 
@@ -213,10 +213,10 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 - `promptProfiles` 是功能级“提示词风格”，不再叫“预设”。分 `fl` / `ref` / `long` 三组；风格可由用户新建、修改、复制、删除；保存后在 profile 目录的 `tela-prompt-profiles.json`。文件不存在时提供可编辑的初始「标准 H3 提示词扩写」（ID 为 `default-{fl,ref,long}-standard`）并首次保存写入。每个分组至少保留一个风格。
 - 标准 H3 与官方视频 skill [h3-prompt-writing](https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/SKILL.md) 对齐：字段名/顺序、`[Shot N]`/时间记法、参考标签、原文保留、英文官方正文规则等。FL2VA 通常偏好单镜头；用户明确要求，或故事/整体想法中明确描述切镜头/镜头切换时，改用多镜头并写 `[Shot N]`。标准风格不预置插件自定的可选要求；旧的插件默认要求（`fl-time-beats` 等）在读取默认风格时被清理，自定义风格保留。
-- 自定义风格的要求条目/额外要求可显式覆盖正文语言和镜头偏好；H3 字段名、结构、标签、时间记法和原文保留不可覆盖。读取时默认风格内的旧默认可选要求会被清理，下一次保存写回。
+- 所有视频模式的扩写正文固定为英文（旁白、对白、招牌、画面文字等原文保留）；自定义风格的要求条目/额外要求可调整内容、风格和镜头偏好，但不能覆盖正文语言、H3 字段名、结构、标签、时间记法和原文保留。读取时默认风格内的旧默认可选要求会被清理，下一次保存写回。
 - 长视频的 `片段1：` 标记和自动续帧属于插件工作流固定约定，不冒充 H3 官方要求；提示词管理详情中单独显示。
 - `GET /state` 返回 `promptProfiles`；`GET /prompt-profiles` 也可读取；`POST /prompt-profiles/save { profiles[] }` 保存完整风格列表。主提示词区和长视频区都从提示词风格菜单底部进入「管理提示词风格…」；管理器结构是「功能页签 → 风格列表 → 风格详情」。
-- 当前选择仍在 AI 扩写旁的提示词风格按钮里切换，只存 `localStorage['tela-workbench.prompt-prefs.v1']` 中每组 `profileId`。正文语言不再有独立开关或预存：Host 默认按官方英文，若所选风格的可选/额外要求以其他语言书写或明确指定语言，则正文跟随该语言；`mode=format` 不套用风格。
+- 当前选择仍在 AI 扩写旁的提示词风格按钮里切换，只存 `localStorage['tela-workbench.prompt-prefs.v1']` 中每组 `profileId`。视频模式扩写的正文语言固定为官方英文，不再跟随界面或所选风格的语言要求；旁白、对白、招牌、画面文字等原文仍原样保留；`mode=format` 不套用风格。
 
 ---
 
@@ -251,7 +251,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 - 参考图槽复用首尾帧的 `ImageSlot` / `ImageBox`：点击选中后粘贴、拖入、上传/更换、放大、清除；换人固定 4 个槽、换场景固定 2 个槽，读取旧草稿时补齐，空槽不参与编号也不提交；已填槽按顺序显示并提交为 `<Picture N>`。
 - 根节点 `onPaste` / `onDrop` 优先当前选中槽，其次下一个空槽，槽满时最后一个槽；引导视频拖放和 `ImageBox` 拖放都会阻止冒泡，避免重复处理。
-- 换人页使用「AI 读图生成」：先在提示词框写目标说明，再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`）。当前 DSH 模型读取参考图和引导视频抽帧，返回目标、参考图分工、外观、服装、手持物和其他可见人物等结构化事实；Host 渲染官方 MiniMax-H3 六段式：目标为 `<Subject 1>`，其他可见人物为 `<Subject N>`，并在 `retention_analysis` 中 `fully_preserved`。需要支持图片输入的模型；参考图顺序仍对应 `<Picture 1>`…，换场景当前仍用六段式模板。
+- 换人页使用「AI 读图生成」：先在提示词框写目标说明，再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`）。当前 DSH 模型读取参考图和引导视频抽帧，返回目标、原目标原貌（`targetTraits`）、参考图分工、外观、服装、手持物和其他可见人物等结构化事实；Host 渲染官方 MiniMax-H3 六段式：原目标外貌写入 `<Video 1>`，`retention_analysis` 明确写原目标被移除、由 `<Subject 1>` 取代，`detailed_description` 写出原人物不再出现的排除句；其他可见人物为 `<Subject N>` 并 `fully_preserved`。生成内容固定为英文（`language` 只影响界面提示/错误消息语言）。需要支持图片输入的模型；参考图顺序仍对应 `<Picture 1>`…，换场景当前仍用六段式模板。
 - 钉帧由 API 的 `pins` 逐个参考图传递，API 可省略。官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明：无 pin 时参考图只是外观参考，模型自行决定位置；有切镜或构图重要时应钉帧。因此换人通常不必钉帧，换场景目标帧建议钉到来源帧；Tela 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验尚未强制换场景至少一个 pin。界面中换人钉帧在“高级：按帧锁定”折叠内，换场景钉帧直接显示在目标帧下方。
 - 结果区复用 `renderTaskPanel` / `JobRow`，提供与首尾帧相同的任务操作；换人任务按 `换人|person-swap-`、换场景任务按 `换场景|scene-change-` 名称前缀筛选，首尾帧仍按 `source` 归属片段。
 
@@ -264,7 +264,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - 提示词生成：
   - `POST /long-video/prompt { idea, durations[], first?, promptProfileId? }`
   - 纯文字生成带 `片段1：` / `片段2：` 标记的标准三段式长文；`first` 存在且当前 DSH 模型支持读图时会附上第 1 段首帧
-- 规则：段数和每段时长以功能字段为准，忽略整体想法中写的不同段数/总时长；**台词保留用户原文语言，不翻译**；标准风格描写正文用官方英文，自定义风格的要求若使用中文或明确指定语言，则正文跟随该语言
+- 规则：段数和每段时长以功能字段为准，忽略整体想法中写的不同段数/总时长；**台词、旁白/画外音、歌词、招牌和画面文字保留用户原文语言，不翻译**；所有视频模式的扩写正文固定为官方英文，自定义风格不能改变正文语言
   - 前端 `parseLongSegments` 兼容 `片段1：`、`片段 1`、`第1段`、markdown 标题、`**片段 1：**` 等写法
 - 后台执行：
   - 第 1 段使用镜头首帧（可选）；后续段首帧为上一段真实最后一帧
@@ -283,7 +283,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - `POST /extract-last-frame { path }`：抽真正最后一帧到 `input\尾帧-<时间>-<原名>.png`
 - 视频库/已保存任务的「续首尾帧」「续参考图」：新建镜头放到对应队列**最上面**（有首帧或参考图 1），切页并滚到顶部
 - `POST /concat { paths[] }`：只允许输出目录内的文件；按传入顺序合并；结果 `长视频-MMDD-HHmm.mp4`，先 copy 后 reencode；返回 `{ path, name, mode }`
-- 统一播放器：所有播放都走 `/clip?path=...`（未保存临时结果用 `/preview?id=...`）；`/file`、`/open-presets` 已移除
+- 统一播放器：所有播放都走 `/clip?path=...`（未保存临时结果用 `/preview?id=...`）；`/file`、`/open-presets` 已移除；原生 `<video controls>` 已关闭，进度条为自绘控件（点击/拖动直接设置 `currentTime`）
 - 视频库分页接口 `/outputs` 会附带 `probe` 与 `meta`（index 记录）
 
 ---
@@ -336,7 +336,7 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 - 参考图与首尾帧功能各自使用自己的当前版本；旧“按预设名称判断管线”的提示条已移除，功能摘要会显示引擎当前是否使用同一配置
 - 长视频只支持首尾帧（FL2VA），不支持自动参考图长视频
 - 外部音频轨（指定一段音乐当作片子音轨）HTTP 接口不支持；参考音频只做音色参考
-- 超分目前只启用 RelayVSR；模型和 VAE 的倍率必须匹配，SeedVR2 不进入新界面
+- 超分可配置 RelayVSR 或 SeedVR2；模型和 VAE 的倍率必须匹配
 
 ---
 

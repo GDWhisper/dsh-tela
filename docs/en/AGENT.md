@@ -140,11 +140,11 @@ Each feature version stores its text encoder path separately. H3 video features 
 | Image (needed only for still frames, recommended) | `ostris_h3_image_vae_fp16.safetensors` | `ostris/ostris_h3_image_vae` |
 | Image (official fallback, 2D) | `minimax_h3_image_vae_fp16.safetensors` | `Comfy-Org/MiniMax-H3-Image` → `vae/` |
 
-### Upscale weights (RelayVSR 2x)
+### Upscale weights
 
 - Model weights can be placed in any directory; upscale files can be entered directly as paths or selected from scanned model-directory candidates
 - An Upscale version stores the absolute paths of `upscaler` and `upscalerVae` separately; submission validates that their scales match
-- RelayVSR's scale is stored in the checkpoint: 2x weights can only be paired with a 2x VAE; currently only RelayVSR is integrated
+- RelayVSR's scale is stored in the checkpoint: 2x weights can only be paired with a 2x VAE; RelayVSR or SeedVR2 can be configured for Upscale
 
 ### Acceleration LoRA (optional)
 
@@ -215,10 +215,10 @@ A fresh installation writes an empty configuration directly (`schemaVersion: 2`,
 
 - `promptProfiles` are feature-level "prompt styles" and are no longer called "presets". They are split into three groups: `fl` / `ref` / `long`; users can create, modify, copy, and delete styles; they are saved to `tela-prompt-profiles.json` in the profile directory. When the file does not exist, an editable initial "Standard H3 prompt expansion" (IDs `default-{fl,ref,long}-standard`) is provided and written on the first save. Each group keeps at least one style.
 - Standard H3 aligns with the official video skill [h3-prompt-writing](https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/SKILL.md): field names/order, `[Shot N]`/time notation, reference tags, original-text retention, official English body rules, and so on. FL2VA usually prefers a single shot; switch to multiple shots and write `[Shot N]` when the user explicitly requests it or the story/overall idea explicitly describes shot cuts or shot changes. The standard style does not preset plugin-defined optional requirements; old plugin default requirements (such as `fl-time-beats`) are cleaned up when the default style is read, while custom styles are preserved.
-- Requirement items/extra requirements in custom styles can explicitly override the body language and shot preference; H3 field names, structure, tags, time notation, and original-text retention cannot be overridden. When reading, old default optional requirements inside the default style are cleaned up and written back on the next save.
+- For every video mode, expanded prompt prose is fixed to English (quoted narration, dialogue, signage, and on-screen text stay verbatim); requirement items/extra requirements in custom styles can adjust content, style, and shot preference, but cannot override the prose language, H3 field names, structure, tags, time notation, or original-text retention. When reading, old default optional requirements inside the default style are cleaned up and written back on the next save.
 - The long video's `片段1：` markers and automatic frame continuation are fixed plugin workflow conventions and do not masquerade as official H3 requirements; they are shown separately in the prompt management details.
 - `GET /state` returns `promptProfiles`; `GET /prompt-profiles` can also read them; `POST /prompt-profiles/save { profiles[] }` saves the full style list. Both the main prompt area and the long video area open "Manage prompt styles…" from the bottom of the Prompt style menu; the manager structure is "feature tabs → style list → style details".
-- The current selection is still switched with the prompt style button next to AI expand, and only each group's `profileId` is stored in `localStorage['tela-workbench.prompt-prefs.v1']`. The body language no longer has a separate switch or stored value: the Host defaults to official English, and if the selected style's optional/extra requirements are written in another language or explicitly specify a language, the body follows that language; `mode=format` does not apply a style.
+- The current selection is still switched with the prompt style button next to AI expand, and only each group's `profileId` is stored in `localStorage['tela-workbench.prompt-prefs.v1']`. Video-mode expansion prose is fixed to official English and no longer follows the UI language or language requirements in the selected style; quoted narration, dialogue, signage, and on-screen text remain verbatim in their original language; `mode=format` does not apply a style.
 
 ---
 
@@ -253,7 +253,7 @@ Reference numbering and the prompt manifest: Tela numbers images, videos, and ex
 
 - Reference slots reuse First/Last frame's `ImageSlot` / `ImageBox`: click to select and paste, drag in, upload/replace, enlarge, and clear; Person swap has a fixed set of 4 slots and Scene change a fixed set of 2 slots, filled out when old drafts are loaded; empty slots are neither numbered nor submitted; filled slots are displayed in order and submitted as `<Picture N>`.
 - The root node's `onPaste` / `onDrop` prefers the currently selected slot, then the next empty slot, and the last slot when full; both the guide video drop zone and `ImageBox` drops stop event bubbling to avoid duplicate handling.
-- Person swap uses “AI image prompt”: write a target instruction in the prompt box, then call `POST /remake/prompt` (`idea`, `guide`, `refs[]`, `language`, `seconds`). The current DSH model reads the reference images and guide-video frames and returns structured facts about the target, reference roles, appearance, clothing, held objects, and other visible people; the host renders the official MiniMax-H3 six-section prompt. The target is `<Subject 1>`; other visible people are `<Subject N>` and marked `fully_preserved` in `retention_analysis`. It requires a vision-capable model. Reference images keep their `<Picture N>` upload order, and Scene change still uses the six-part template.
+- Person swap uses “AI image prompt”: write a target instruction in the prompt box, then call `POST /remake/prompt` (`idea`, `guide`, `refs[]`, `language`, `seconds`). The current DSH model reads the reference images and guide-video frames and returns structured facts about the target, the original target's appearance (`targetTraits`), reference roles, appearance, clothing, held objects, and other visible people; the host renders the official MiniMax-H3 six-section prompt. The original target's appearance is written into `<Video 1>`, `retention_analysis` explicitly removes the original target and places `<Subject 1>` in that position, and `detailed_description` states that the original person's face, hair, clothing, and body never appear. The replacement is `<Subject 1>`; other visible people are `<Subject N>` and marked `fully_preserved` in `retention_analysis`. The generated prompt text is always English (`language` only affects user-facing messages). It requires a vision-capable model. Reference images keep their `<Picture N>` upload order, and Scene change still uses the six-part template.
 - Pin frames are passed per reference image through the API's `pins`, which is optional. The official [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) explains that without a pin the reference image is only an appearance reference and the model decides placement; pin frames when there is a shot cut or composition matters. Person swap therefore usually doesn't need pin frames, while Scene change target frames are recommended to be pinned to their source frame; Tela's [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) is likewise optional, and current submission validation does not yet require at least one pin for Scene change. In the UI, Person swap pin frames are inside the "Advanced: lock to frame" collapsible section, while Scene change pin frames are shown directly below the target frame.
 - The results area reuses `renderTaskPanel` / `JobRow` and offers the same job actions as First/Last frame; Person swap jobs are filtered by the `换人|person-swap-` name prefix and Scene change jobs by `换场景|scene-change-`, while First/Last frame still attributes results to clips by `source`.
 
@@ -266,7 +266,7 @@ Reference numbering and the prompt manifest: Tela numbers images, videos, and ex
 - Prompt generation:
   - `POST /long-video/prompt { idea, durations[], first?, promptProfileId? }`
   - Generates a standard three-part long script from text only, with `片段1：` / `片段2：` markers; when `first` exists and the current DSH model supports image input, the first frame of clip 1 is attached
-- Rules: clip count and per-clip duration follow the feature fields; different clip counts/total durations written in the overall idea are ignored; **dialogue keeps the user's original language and is not translated**; the descriptive body text for the standard style uses official English, and if a custom style's requirements are in Chinese or explicitly specify a language, the body follows that language
+- Rules: clip count and per-clip duration follow the feature fields; different clip counts/total durations written in the overall idea are ignored; **dialogue, narration/voice-over, lyrics, signage, and on-screen text keep the user's original language and are not translated**; expanded prose for every video mode is fixed to official English, and custom styles cannot change the prose language
   - The front end's `parseLongSegments` supports `片段1：`, `片段 1`, `第1段`, Markdown headings, `**片段 1：**`, and similar forms
 - Background execution:
   - Clip 1 uses the shot's first frame (optional); later clips use the previous clip's real last frame as their first frame
@@ -285,7 +285,7 @@ Reference numbering and the prompt manifest: Tela numbers images, videos, and ex
 - `POST /extract-last-frame { path }`: extracts the real last frame to `input\尾帧-<time>-<original name>.png`
 - "Continue from last frame" / "Continue reference" in the Video library/saved jobs: creates a new shot at the **top** of the corresponding queue (with the first frame or reference image 1), switches pages, and scrolls to the top
 - `POST /concat { paths[] }`: only allows files in the output directory; merges in the given order; the result is `长视频-MMDD-HHmm.mp4`, with copy first and re-encode on failure; returns `{ path, name, mode }`
-- Unified player: all playback goes through `/clip?path=...` (unsaved temporary results use `/preview?id=...`); `/file` and `/open-presets` have been removed
+- Unified player: all playback goes through `/clip?path=...` (unsaved temporary results use `/preview?id=...`); `/file` and `/open-presets` have been removed. Native `<video controls>` are disabled, and the timeline is self-drawn (click or drag to set `currentTime` directly)
 - The Video library pagination endpoint `/outputs` includes `probe` and `meta` (the index record)
 
 ---
@@ -338,7 +338,7 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 - The Reference and First/Last frame features each use their own current version; the old notice that determined the pipeline by preset name has been removed, and the feature summary shows whether the engine is currently using the same configuration
 - Long video supports only First/Last frame (FL2VA); automatic reference-image long video is not supported
 - External audio tracks (specifying a piece of music as the video's audio track) are not supported by the HTTP API; reference audio is only used as a voice-timbre reference
-- Upscale currently enables only RelayVSR; model and VAE scales must match; SeedVR2 does not enter the new UI
+- Upscale can be configured with RelayVSR or SeedVR2; model and VAE scales must match
 
 ---
 

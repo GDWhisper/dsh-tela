@@ -6,7 +6,7 @@ Unofficial Windows plugin for [DeepSeek Harness](https://github.com/deepseek-ai/
 
 English | [中文](#中文)
 
-Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.2.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.2.0) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
+Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.3.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.3.0) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ## Features
 
@@ -19,15 +19,15 @@ Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.2.0](
   - first/last-frame conditioning
   - reference images, videos, and audio
   - segmented long videos with automatic segment-to-segment chaining and merging
-  - person swap (Viggle Remake): AI read-image generation of the official MiniMax-H3 six-section prompt from the reference images and guide-video frames, with other visible people recorded as preserved subjects; the generated prompt stays editable; requires a vision-capable DSH chat model; identity reference images work without pinned frames
+  - person swap (Viggle Remake): AI read-image generation of the official MiniMax-H3 six-section prompt from the reference images and guide-video frames, recording the original target's visible traits for removal and recording other visible people as preserved subjects; the generated prompt stays editable; requires a vision-capable DSH chat model; identity reference images work without pinned frames
   - scene change (Viggle Edit): pin target frames to their source frames when composition must be locked; unpinned images are references only, and the model chooses where they land
 - Audio controls: first/last-frame and long-video jobs choose between generating audio and no audio and default to generating audio; reference jobs keep **自动** (reuse the guide video's audio when possible), forced original audio, generate, and no audio; person-swap and scene-change jobs keep the guide video's original audio
 - Text-to-image, reference-image editing, and canvas redraw with MiniMax-H3-Image / Ref2VA; results are saved in the image library
 - Enable the **DSH local image generation/editing** switch in the top hardware-status row to expose `tela_generate_image` (using **文生图**) and `tela_edit_image` (using **图生图**); both image pages must pass model validation
 - Viggle reference slots and result task lists use the same image-slot and job-row behavior as the first/last-frame page
-- Upscale existing clips with RelayVSR; the model version includes the upscaler and its matched VAE, and the task list shows newest jobs first
-- Video library: playback, reveal, delete, merge selected clips, continue from the last frame, auto-save, thumbnails, and run metadata
-- AI prompt expansion and long-video script drafting through your configured DSH chat model, with per-function prompt styles; the standard H3 style follows the official h3-prompt-writing rules, while custom styles can add their own requirements, including explicit prose-language and shot preferences; format conversion does not apply prompt styles
+- Upscale existing clips with RelayVSR or SeedVR2; the model version includes the upscaler and its matched VAE, and the task list shows newest jobs first
+- Video library: playback with a seekable self-drawn timeline, reveal, delete, merge selected clips, continue from the last frame, auto-save, thumbnails, and run metadata
+- AI prompt expansion and long-video script drafting through your configured DSH chat model, with per-function prompt styles; for every video mode the expanded prompt prose is fixed to English (quoted narration, dialogue, signage, and on-screen text stay verbatim in their original language); the standard H3 style follows the official h3-prompt-writing rules, while custom styles can add their own requirements and shot preferences; format conversion does not apply prompt styles
 - Prompt styles are selected from the prompt-style button beside AI expand; the style menu bottom opens the manager for creating, editing, copying, and deleting per-function styles. H3 structure, labels and original-language preservation are read-only, and no extra optional requirements are preloaded into the standard style
 - Model-config saves check before writing; passing checks save and close, while failures let you return to editing or save a draft and close
 - English / 中文 interface; new generated files use default names in the selected language
@@ -35,8 +35,9 @@ Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.2.0](
 
 ## Changelog
 
-The complete v1.2.0, v1.1.0, v1.0.1 and v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
+The complete v1.3.0, v1.2.0, v1.1.0, v1.0.1 and v1.0.0 change list is in [CHANGELOG.md](CHANGELOG.md).
 
+- **v1.3.0** — video playback now uses a self-drawn seekable timeline in the shared DSH player; video-mode prompt prose is fixed to English while native-language spoken/on-screen text stays verbatim; Person swap AI prompts record the original target's visible traits and remove that target; SeedVR2 upscaling is documented alongside RelayVSR.
 - **v1.2.0** — AI read-image generation of the official MiniMax-H3 six-section person-swap prompt, with other visible people preserved as `<Subject N>`; standalone person-swap template buttons removed; upscale task list sorted newest first; English/Chinese docs, panel help, and package metadata updated.
 - **v1.1.0** — model scanning and candidate pickers; placeholder-free fresh configs; separate **文生图** / **图生图** model versions with automatic migration; DSH image-tool validation across both image pages; first/last-frame audio-default cleanup; Tela 0.5.22+ multipart `audio` workaround and explicit video-VAE decoder paths; completed English panel localization, English editions of all four detailed docs, and refreshed README screenshots.
 - **v1.0.1** — npm publication (`dsh-tela`), complete changelog and release notes, README install updates; runtime code is unchanged from v1.0.0.
@@ -86,7 +87,7 @@ Open the **模型下载** button beside **说明文档** in the panel top bar, o
    dsh plugin add dsh-tela
 
    # Or prebuilt GitHub Release package
-   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.2.0/dsh-tela-1.2.0.tgz
+   dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.3.0/dsh-tela-1.3.0.tgz
 
    # Or install directly from the GitHub repository
    dsh plugin add github:gjunyoung/dsh-tela
@@ -128,7 +129,6 @@ The plugin exposes local routes under `/api/tela-workbench` on the DSH Web serve
 ## Limitations
 
 - Windows only (see above)
-- Only RelayVSR upscaling is currently integrated
 - tela and model licenses are separate from this plugin's license
 - Switching functions, versions, or model-content changes requires an engine restart (about 30 seconds); the panel shows when the running engine differs from the current function and switches automatically before the next generation when no job is running
 - Some operations (model validation, upscaling, engine start) can take a long time and depend on the local GPU and files
@@ -148,7 +148,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 > 本项目是社区作品，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重。
 
-最新发布：[v1.2.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.2.0) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
+最新发布：[v1.3.0](https://github.com/gjunyoung/dsh-tela/releases/tag/v1.3.0) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela)
 
 ### 功能
 
@@ -157,15 +157,15 @@ This is an unofficial community integration. If you are unsure whether your use 
 - 在页签旁直接选择和切换模型版本；配置窗口分三级：功能 → 模型版本 → 文件与参数
 - 模型配置页顶部可扫描 Tela 模型目录，并可添加 ComfyUI 的 `models` 目录后「重新扫描」；每个模型文件有候选下拉、路径输入框和「选择文件」按钮，扫描只提供候选，不会自动选中或保存
 - 「文生图」和「图生图」使用各自独立的模型版本页（主模型都是 H3-Image），LoRA 分开配置；图生图可以另配视频 VAE 来编码参考图。旧的合并图片配置会自动一次性拆分，不提供「从文生图复制」按钮；全新安装不会预建空的模型版本
-- 生成首尾帧、参考图、长视频（自动逐段串行并合并）、换人和换场景视频；换人支持用 DSH 当前对话模型读取参考图和引导视频帧，生成可编辑的官方 MiniMax-H3 六段式提示词，并把其他可见人物作为保留主体写入（需要支持图片输入的模型）；换人参考图可不钉帧，换场景目标帧建议钉帧
+- 生成首尾帧、参考图、长视频（自动逐段串行并合并）、换人和换场景视频；换人支持用 DSH 当前对话模型读取参考图和引导视频帧，生成可编辑的官方 MiniMax-H3 六段式提示词，明确写入原目标人物的可见特征及其被移除、由新角色取代，并把其他可见人物作为保留主体写入（需要支持图片输入的模型）；换人参考图可不钉帧，换场景目标帧建议钉帧
 - 文生图、参考图改图和底图重绘：结果保存到图片库；参考图改图最多支持 16 张参考图
 - 顶部硬件状态行的「DSH 本地生图 / 改图能力」开关打开后，DSH 对话中提供 `tela_generate_image`（使用文生图）和 `tela_edit_image`（使用图生图）；两个图片模型页都必须通过配置检查
 - 参考图页音频可选“自动 / 沿用参考视频原声 / 生成 / 无音频”；自动在只有一个带原声的参考视频且没有额外音频时沿用原声。参考图、参考视频画面、参考原声、额外音频都会显示引用标签；额外音频区默认收起，需要时再点“添加额外音频”。参考视频自带的声音和额外音频的编号关系会明确显示；写完提示词后可用“规范提示词”把口语化的素材引用改成正确标签，AI 扩写也使用同一份标签清单
 - 首尾帧的音频只有“生成音频 / 无音频”两个显式选项，默认生成音频（不再提供“自动”）；长视频也只提供“生成音频 / 无音频”，换人 / 换场景固定沿用引导视频原声
 - 换人 / 换场景的参考图槽与首尾帧共用拖动、粘贴、上传、更换和放大逻辑；下方任务结果也与首尾帧使用同一套任务行
-- 超分：目前接入 **RelayVSR**，超分模型和配套 VAE 都保存在超分功能的模型版本里；超分任务列表按创建时间倒序显示，新任务在上
-- 视频库：播放、打开文件夹、删除、合并所选、续首帧/续参考图、自动保存、缩略图和运行信息
-- 用 DSH 已配置的对话模型做 AI 扩写和整段长视频脚本：按功能选择提示词风格；标准 H3 按官方 h3-prompt-writing，标准风格不预置额外的可选要求，自定义风格可以追加自己的要求并显式覆盖正文语言和镜头偏好；「规范提示词」不套用风格
+- 超分：支持 **RelayVSR** 和 **SeedVR2**，超分模型和配套 VAE 都保存在超分功能的模型版本里；超分任务列表按创建时间倒序显示，新任务在上
+- 视频库：播放（自绘可拖动时间轴）、打开文件夹、删除、合并所选、续首帧/续参考图、自动保存、缩略图和运行信息
+- 用 DSH 已配置的对话模型做 AI 扩写和整段长视频脚本：按功能选择提示词风格；所有视频模式的扩写正文固定为英文（旁白、对白、招牌、画面文字等原文保留），自定义风格可以追加自己的要求并调整内容、风格和镜头偏好，但不能改变正文语言；标准 H3 按官方 h3-prompt-writing，标准风格不预置额外的可选要求；「规范提示词」不套用风格
 - 主提示词区和长视频区都从提示词风格菜单底部进入“管理提示词风格…”；按功能列出提示词风格，可以新建、复制、删除并进入详情编辑。H3 字段、结构、标签和原文保留规则固定，其余要求由用户添加
 - 模型配置保存先检查再决定是否写盘；检查通过后保存并关闭，发现问题可返回修改，或保存为草稿并关闭
 - 中英文界面切换；新生成文件的默认文件名跟随当前界面语言
@@ -174,6 +174,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 
 完整列表见 [CHANGELOG.md](CHANGELOG.md)。
 
+- **v1.3.0** — 共用播放器改用自绘时间轴，支持在 DSH 面板内拖动和点击跳转；视频模式扩写正文固定为英文并保留旁白/画面文字原文；换人 AI 提示词会记录原目标外观并明确移除原目标；SeedVR2 超分与 RelayVSR 一并更新到文档。
 - **v1.2.0** — 换人新增 AI 读图生成官方 MiniMax-H3 六段式提示词，并把其他可见人物写为保留主体；移除换人页独立的自然语言/六段式模板按钮；超分任务列表改为按创建时间倒序；同步中英文文档、面板帮助和包元数据。
 - **v1.1.0** — 模型扫描和候选选择、全新安装不建空版本、文生图 / 图生图拆分与一次性迁移、DSH 生图工具双页检查、首尾帧音频默认值整理、Tela 0.5.22+ 的 multipart `audio` 字段兼容与显式视频 VAE 解码路径修复；补全英文界面、新增四份英文详细文档并更新 README 截图。
 - **v1.0.1** — npm 发布（`dsh-tela`），补齐完整更新记录、README 和 Release 说明；运行时代码与 v1.0.0 相同。
@@ -205,7 +206,7 @@ This is an unofficial community integration. If you are unsure whether your use 
    - GitHub Release 安装包：
 
      ```powershell
-     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.2.0/dsh-tela-1.2.0.tgz
+     dsh plugin add https://github.com/gjunyoung/dsh-tela/releases/download/v1.3.0/dsh-tela-1.3.0.tgz
      ```
 
    - 或直接安装 GitHub 仓库：

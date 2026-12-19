@@ -77,7 +77,7 @@ Within a set, the main model and text encoder must match:
 | Image edit | H3-Image | Text encoder, Image VAE (2D); optionally add a Video VAE to encode reference images |
 | Person swap | Viggle Remake Swap | Text encoder, Video VAE, Audio VAE |
 | Scene change | Viggle Remake Edit | Text encoder, Video VAE, Audio VAE |
-| Upscale | RelayVSR 2x | Matching RelayVSR 2x VAE |
+| Upscale | RelayVSR 2x / SeedVR2 | VAE matching the selected upscaler (RelayVSR 2x or SeedVR2) |
 
 ### ⚠ Special notes on image generation (H3-Image)
 
@@ -150,7 +150,7 @@ The engine uses the version currently selected for each feature. **You do not ne
 
 Just submit from the feature. If the engine is not running, the feature version differs from the engine's current version, or model content has changed, the plugin automatically starts / switches and restarts the engine (about 30 seconds). Switching is blocked while a job is running.
 
-The **"Prompt style" button** beside AI expand selects the prompt style used by the current feature; "Manage prompt styles…" at the bottom of the menu lists styles by feature, where you can create, copy, and delete styles and open a style for detailed editing. Standard H3 follows the official video skill `h3-prompt-writing`; the standard style does not preload extra optional requirements, while custom styles can add their own requirements and explicitly override the prose language and shot preferences. H3 fields, structure, labels, and original-text preservation rules are fixed; skill requirements in custom styles can be pasted into "Extra requirements". "Format prompt" does not apply these styles.
+The **"Prompt style" button** beside AI expand selects the prompt style used by the current feature; "Manage prompt styles…" at the bottom of the menu lists styles by feature, where you can create, copy, and delete styles and open a style for detailed editing. Standard H3 follows the official video skill `h3-prompt-writing`; the standard style does not preload extra optional requirements. For every video mode, expanded prompt prose is fixed to English (quoted narration, dialogue, signage, and on-screen text stay verbatim in their original language); custom styles can add their own requirements and adjust content, style, and shot preferences, but cannot change the prose language. H3 fields, structure, labels, and original-text preservation rules are fixed; skill requirements in custom styles can be pasted into "Extra requirements". "Format prompt" does not apply these styles.
 
 - **First/Last frame**: Enter a prompt; you can provide a first/last frame or text only; click "Format prompt" to tidy the prompt, then submit the job
 - **Reference**: Add reference images/videos/audio, write a six-part prompt, and submit the job
