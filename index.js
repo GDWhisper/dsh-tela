@@ -16,6 +16,16 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import {
+  parseRemakeJson,
+  readRemakeSkills,
+  remakePlanSystem,
+  validateRemakePlan,
+  remakeWriterSystem,
+  remakeWriterTaskText,
+  validateRemakeSections,
+  renderRemakeSections,
+} from './remake-harness.js'
 
 const runOnce = promisify(execFile)
 
@@ -272,7 +282,7 @@ function quickState() {
       },
       detected: detectionSummary(),
     },
-    jobs: [...jobs.values()].map((job) => ({
+    jobs: [...jobs.values()].filter((job) => !job.hidden).map((job) => ({
       id: job.id,
       status: (job.snapshot && job.snapshot.status) || 'queued',
       progress: (job.snapshot && job.snapshot.progress) ?? 0,
@@ -3762,315 +3772,6 @@ function expandPromptSystem(seconds, withImages, pipeline, profile) {
   ].join('\n')
 }
 
-// The Remake prompt harness: the DSH chat model only extracts visible facts
-// from the reference stills and a few guide frames; the host renders the
-// official MiniMax-H3 six-section prompt. This keeps the prompt generic (no
-// character-specific copy baked into a template) while giving Viggle Remake
-// explicit <Subject N> entries for the target and for people to preserve.
-function parseRemakeFactsJson(raw) {
-  const source = String(raw || '').trim()
-  if (!source) return null
-  const candidates = []
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(source)
-  if (fenced) candidates.push(fenced[1].trim())
-  candidates.push(source)
-  const start = source.indexOf('{')
-  const end = source.lastIndexOf('}')
-  if (start >= 0 && end > start) candidates.push(source.slice(start, end + 1))
-  for (const candidate of candidates) {
-    try {
-      const value = JSON.parse(candidate)
-      if (value && typeof value === 'object' && !Array.isArray(value)) return value
-    } catch { /* try the next possible JSON boundary */ }
-  }
-  return null
-}
-
-function remakePromptSystem(language, refLabels) {
-  const textLanguage = language === 'en' ? 'English' : 'Simplified Chinese'
-  return [
-    'You are a careful visual analyst preparing a structured description for a video person-replacement prompt.',
-    'The user wants to replace one specific person in a guide video with the character shown in the reference pictures.',
-    'Available reference labels, in upload order: ' + refLabels.join(', ') + '.',
-    'The user instruction is authoritative for which person to replace and for any explicit requirement. If the user refers to "参考图1" or "reference image 1", map it to <Picture 1>.',
-    'Return ONLY one JSON object with these exact keys. No Markdown fence, no preamble, no text before or after the JSON.',
-    '{',
-    '  "target": "",',
-    '  "targetTraits": "",',
-    '  "identityRef": "",',
-    '  "outfitRef": "",',
-    '  "appearance": "",',
-    '  "hair": "",',
-    '  "accessories": "",',
-    '  "body": "",',
-    '  "outfit": "",',
-    '  "heldObjects": [{"name": "", "hand": ""}],',
-    '  "otherPeople": [""]',
-    '}',
-    'Rules:',
-    '- Use only details clearly visible in the supplied images. Never invent. Use "" for missing hair or accessories; use [] when no held object is clearly visible.',
-    '- identityRef is the reference showing the clearest face. outfitRef is the reference showing the body and the complete outfit/shoes most clearly. If there is only one reference, use the same label for both.',
-    '- Reference images may disagree with each other: a face close-up may show a different neckline, or a full-body face may be blurred. Do not merge conflicting details; use each reference only for the role selected above. Ignore the backgrounds of reference pictures.',
-    '- target is a short noun phrase that names exactly which person to replace. Follow the user\'s position or description (use the viewer\'s left/right unless the user says otherwise). Do not include "<Video 1>", "<Picture N>", or the surrounding instruction in this value. If several people are visible and the user gives no target, use a concise position only when it is obvious; otherwise use "the main person".',
-    '- targetTraits: concise visible appearance of the original person to replace, taken only from the guide frames: face, hair, clothing, accessories, and build. Do not include action, pose, held objects, or scene details. Do not copy traits from the reference pictures. Use "" when no clear detail is visible.',
-    '- appearance: visible face shape, skin tone, eyes, eyebrows, eye makeup, lips. No clothing.',
-    '- hair: color, length, parting, texture, fringe, and loose strands. No clothing.',
-    '- accessories: earrings, necklaces, glasses, hair accessories. Use "" when none are visible.',
-    '- body: build, proportions, apparent height, posture. No clothing.',
-    '- outfit: complete visible outfit, hosiery, and shoes. No identity details.',
-    '- heldObjects: only clearly visible objects held or carried by the target person in the guide video frames. name is a noun phrase; hand is "right hand", "left hand", "both hands", or another precise hand/position phrase. Use [] when none or uncertain.',
-    '- otherPeople: list every other clearly visible person in the guide video frames who must stay unchanged, with their position and enough distinguishing detail (hair, clothing) to keep them separate from the target, for example "the woman on the left in a black sleeveless top". Use [] when there are none. Never include the target person in this list.',
-    '- The guide frames are for target identification, targetTraits, held objects, and context. The source person in the guide frames is never an appearance reference for <Subject 1>.',
-    '- Do not add background changes, dialogue, camera directions, style requests, or scene changes that the user did not request.',
-    '- Write every free-text value in ' + textLanguage + '. The only allowed non-English text is native-language dialogue, narration/voice-over, lyrics, signage, or on-screen text; keep it in its original language and do not translate it. Keep reference labels exactly as <Picture N>.',
-  ].join('\n')
-}
-
-function normaliseRemakeFacts(raw, refLabels, language) {
-  const source = raw && typeof raw === 'object' ? raw : {}
-  const clean = (value, limit) => String(value === undefined || value === null ? '' : value)
-    .replace(/\s+/g, ' ').trim().slice(0, limit)
-  const validRef = (value, fallback) => {
-    const label = clean(value, 80)
-    return refLabels.includes(label) ? label : fallback
-  }
-  const identityRef = validRef(source.identityRef, refLabels[0])
-  const outfitRef = validRef(source.outfitRef, refLabels[1] || refLabels[0])
-  const heldObjects = []
-  for (const item of (Array.isArray(source.heldObjects) ? source.heldObjects : []).slice(0, 4)) {
-    const name = clean(item && typeof item === 'object' ? item.name : item, 200)
-    if (!name) continue
-    heldObjects.push({
-      name,
-      hand: clean(item && typeof item === 'object' ? item.hand : '', 60),
-    })
-  }
-  const otherPeople = []
-  for (const item of (Array.isArray(source.otherPeople) ? source.otherPeople : []).slice(0, 8)) {
-    const text = clean(item && typeof item === 'object'
-      ? (item.description || item.name || '')
-      : item, 300)
-    if (text) otherPeople.push(text)
-  }
-  return {
-    target: clean(source.target, 240) || (language === 'en' ? 'the target person in the video' : '视频中的目标人物'),
-    targetTraits: clean(source.targetTraits, 400),
-    identityRef,
-    outfitRef,
-    appearance: clean(source.appearance, 500),
-    hair: clean(source.hair, 300),
-    accessories: clean(source.accessories, 300),
-    body: clean(source.body, 300),
-    outfit: clean(source.outfit, 500),
-    heldObjects,
-    otherPeople,
-  }
-}
-
-function remakeText(value) {
-  return String(value === undefined || value === null ? '' : value)
-    .replace(/\s+/g, ' ').trim().replace(/[。.!！；;]+$/g, '')
-}
-
-function remakeHeldPhrase(item, en) {
-  const name = remakeText(item && item.name)
-  if (!name) return ''
-  const hand = remakeText(item && item.hand)
-  if (!en) return (hand || '手里') + '拿着的' + name
-  if (!hand) return name
-  if (/\bboth\b/i.test(hand)) return name + ' held with both hands'
-  return name + ' held in the ' + (/^(?:the\s+)?(?:left|right)\b/i.test(hand) ? hand.replace(/^(?:the\s+)/i, '') : hand)
-}
-
-function remakeTime(value) {
-  const total = Math.max(0, Number(value) || 0)
-  const minutes = Math.floor(total / 60)
-  return String(minutes).padStart(2, '0') + ':' + (total - minutes * 60).toFixed(3).padStart(6, '0')
-}
-
-// Viggle Remake reads MiniMax-H3's six-section prompt. The official guide
-// states that retention_analysis is obeyed literally, so the host renders it
-// with explicit <Subject N> entries for the target and for every other visible
-// person that must remain unchanged.
-function renderRemakePromptFromFacts(facts, refLabels, language, seconds) {
-  const en = language === 'en'
-  const target = remakeText(facts.target) || (en ? 'the target person in the video' : '视频中的目标人物')
-  const targetTraits = remakeText(facts.targetTraits)
-  const sameRef = facts.identityRef === facts.outfitRef
-  const refsPhrase = sameRef
-    ? facts.identityRef
-    : facts.identityRef + (en ? ' and ' : ' 和 ') + facts.outfitRef
-  const otherPeople = (Array.isArray(facts.otherPeople) ? facts.otherPeople : [])
-    .map((item) => remakeText(item))
-    .filter(Boolean)
-  const otherLabels = otherPeople.map((_, index) => '<Subject ' + (index + 2) + '>')
-  const duration = Number(seconds) > 0 ? Number(seconds) : 0
-
-  const fields = []
-  const appearance = remakeText(facts.appearance)
-  const hair = remakeText(facts.hair)
-  const accessories = remakeText(facts.accessories)
-  const body = remakeText(facts.body)
-  const outfit = remakeText(facts.outfit)
-  if (appearance) fields.push(en ? 'Appearance: ' + appearance + '.' : '外观：' + appearance + '。')
-  if (hair) fields.push(en ? 'Hair: ' + hair + '.' : '头发：' + hair + '。')
-  if (accessories) fields.push(en ? 'Accessories: ' + accessories + '.' : '配饰：' + accessories + '。')
-  if (body) fields.push(en ? 'Body: ' + body + '.' : '体型：' + body + '。')
-  if (outfit) fields.push(en ? 'Outfit: ' + outfit + '.' : '服装：' + outfit + '。')
-  const fieldText = fields.join(en ? ' ' : '')
-
-  const roleText = (label) => {
-    const identity = label === facts.identityRef
-    const outfitRef = label === facts.outfitRef
-    if (identity && outfitRef) {
-      return en
-        ? 'facial identity, hairstyle, makeup, accessories, body proportions, outfit, and shoes'
-        : '脸部身份、发型、妆容、配饰、身体比例、服装和鞋'
-    }
-    if (identity) {
-      return en
-        ? 'facial identity, hairstyle, makeup, and accessories'
-        : '脸部身份、发型、妆容和配饰'
-    }
-    if (outfitRef) {
-      return en
-        ? 'body proportions, outfit, and shoes; any unclear face in this picture is not an identity reference'
-        : '身体比例、服装和鞋；其中不清晰的脸不作为身份参考'
-    }
-    return en ? 'additional character reference' : '附加角色参考'
-  }
-  const selectedRefs = sameRef ? [facts.identityRef] : [facts.identityRef, facts.outfitRef]
-  const extraRefs = refLabels.filter((label) => !selectedRefs.includes(label))
-
-  const referenceDefinitions = selectedRefs.map((label) => (en
-    ? label + ' is a reference for <Subject 1>: ' + roleText(label) + '.'
-    : label + ' 是 <Subject 1> 的参考图：' + roleText(label) + '。'))
-  for (const label of extraRefs) {
-    referenceDefinitions.push(en
-      ? label + ' is an additional character reference for <Subject 1>.'
-      : label + ' 是 <Subject 1> 的附加角色参考图。')
-  }
-
-  const otherDefinitions = otherPeople.map((item, index) => {
-    const label = '<Subject ' + (index + 2) + '>'
-    return en
-      ? label + ' is ' + item + ' in <Video 1>. This person stays exactly as in <Video 1> and is not replaced.'
-      : label + ' 是 <Video 1> 中的' + item + '。该人物保持 <Video 1> 原样，不参与替换。'
-  })
-
-  const subjectOne = en
-    ? '<Subject 1> is the target character in ' + refsPhrase + '. '
-      + (fieldText || 'The target character is shown in the reference images.') + ' '
-      + '<Subject 1> replaces ' + target + ' in <Video 1>.'
-    : '<Subject 1> 是 ' + refsPhrase + ' 中的目标角色。'
-      + (fieldText || '目标角色的外观来自参考图。')
-      + '<Subject 1> 替换 <Video 1> 中的' + target + '。'
-
-  const definitionLines = [
-    en
-      ? '<Video 1> is the source video for the editing task' + (targetTraits ? ', showing ' + target + ' (' + targetTraits + ')' : '') + '.'
-      : '<Video 1> 是编辑任务的源视频' + (targetTraits ? '，画面中有' + target + '（' + targetTraits + '）' : '') + '。',
-    ...referenceDefinitions,
-    subjectOne,
-    ...otherDefinitions,
-  ]
-
-  const otherSummary = otherPeople.length
-    ? (en
-        ? 'Every other person (' + otherLabels.join(', ') + ') stays as in <Video 1>.'
-        : '其他人物（' + otherLabels.join('、') + '）保持 <Video 1> 原样。')
-    : (en
-        ? 'Everyone else stays as in <Video 1>.'
-        : '其他人物保持 <Video 1> 原样。')
-
-  const held = (facts.heldObjects || []).map((item) => remakeHeldPhrase(item, en)).filter(Boolean)
-  const heldRetention = held.length
-    ? (en
-        ? ' The following held objects in <Video 1> remain exactly as in <Video 1>: ' + held.join('; ') + '.'
-        : '视频中' + held.join('、') + '保持 <Video 1> 原样。')
-    : ''
-  const heldDetail = held.length
-    ? (en
-        ? ' The following held objects remain exactly as in <Video 1>: ' + held.join('; ') + '.'
-        : '视频中' + held.join('、') + '保持 <Video 1> 原样。')
-    : ''
-
-  const summary = en
-    ? '[video editing + character replacement] The target video is an edited version of <Video 1> in which '
-      + target + ' becomes <Subject 1>, matching ' + refsPhrase + ' exactly. ' + otherSummary
-      + ' The camera, motion, timing, background, and source sound stay as in <Video 1>.'
-    : '[video editing + character replacement] 目标视频是 <Video 1> 的编辑版本：'
-      + target + '变成 <Subject 1>，外观与 ' + refsPhrase + ' 完全一致。' + otherSummary
-      + '镜头、动作、时机、背景和原始声音保持 <Video 1> 原样。'
-
-  const referenceRetention = selectedRefs.map((label) => (en
-    ? label + ' (appears in [Shot 1]): reference - ' + roleText(label) + '.'
-    : label + '（出现在 [Shot 1]）：reference - ' + roleText(label) + '。'))
-  for (const label of extraRefs) {
-    referenceRetention.push(en
-      ? label + ' (appears in [Shot 1]): reference.'
-      : label + '（出现在 [Shot 1]）：reference。')
-  }
-
-  const subjectOneRetention = en
-    ? '<Subject 1> (appears in [Shot 1]): fully_preserved - '
-      + (fieldText || 'The target character is shown in the reference images.') + ' '
-      + 'The same character from ' + refsPhrase + ' stays identical in every frame, including wide shots, motion blur, and turns.'
-    : '<Subject 1>（出现在 [Shot 1]）：fully_preserved - '
-      + (fieldText || '目标角色的外观来自参考图。')
-      + '同一角色在每一帧、远景、运动模糊和转身时都与 ' + refsPhrase + ' 保持一致。'
-  const otherRetention = otherPeople.map((item, index) => {
-    const label = '<Subject ' + (index + 2) + '>'
-    return en
-      ? label + ' (appears in [Shot 1]): fully_preserved - ' + item + '; this person stays exactly as in <Video 1>.'
-      : label + '（出现在 [Shot 1]）：fully_preserved - ' + item + '；该人物与 <Video 1> 中的对应人物逐帧一致。'
-  })
-
-  const videoRetention = en
-    ? '<Video 1> (source video editing): fully_preserved - the framing, camera movement, timing, background, lighting, and source audio are copied frame for frame; the original target (' + target + ') is removed and <Subject 1> appears in that place; every other person and object in <Video 1> remains unchanged.'
-      + heldRetention
-    : '<Video 1> (source video editing): fully_preserved - 原视频的构图、运镜、时机、背景、光照和原始声音逐帧保留；原目标人物（' + target + '）被移除，由 <Subject 1> 占据该位置；<Video 1> 中其他人物和物件保持原样。'
-      + heldRetention
-
-  const retentionLines = [
-    videoRetention,
-    ...referenceRetention,
-    subjectOneRetention,
-    ...otherRetention,
-  ]
-
-  const shotLine = en
-    ? (duration > 0
-        ? '[Shot 1] From 00:00.000 to ' + remakeTime(duration) + ', the target video shows <Subject 1> in the original target\'s position, matching ' + refsPhrase + ' throughout, while keeping <Video 1>\'s motion, posture, gaze, facial-expression rhythm, timing, and camera framing.'
-        : '[Shot 1] The target video shows <Subject 1> in the original target\'s position, matching ' + refsPhrase + ' throughout, while keeping <Video 1>\'s motion, posture, gaze, facial-expression rhythm, timing, and camera framing.')
-    : (duration > 0
-        ? '[Shot 1] 从 00:00.000 到 ' + remakeTime(duration) + '，目标视频中原目标人物的位置变为 <Subject 1>，全程与 ' + refsPhrase + ' 一致，同时保留 <Video 1> 的动作、姿势、视线、面部表情节奏、时机和镜头构图。'
-        : '[Shot 1] 目标视频中原目标人物的位置变为 <Subject 1>，全程与 ' + refsPhrase + ' 一致，同时保留 <Video 1> 的动作、姿势、视线、面部表情节奏、时机和镜头构图。')
-  const removedLine = en
-    ? ' The person being replaced — ' + target + (targetTraits ? ' (' + targetTraits + ')' : '') + ' — is not present at any time in the target video: no original face, hair, clothing, or body of that person is visible. Only <Subject 1> occupies that position, from the first frame to the last.'
-    : ' 被替换的原人物——' + target + (targetTraits ? '（' + targetTraits + '）' : '') + '——在目标视频中任何时候都不会出现：原人物的脸、头发、服装和身体都不会出现。从第一帧到最后一帧，该位置只有 <Subject 1>。'
-  const detailed = en
-    ? 'The target video is a realistic edited version of <Video 1>, keeping the original camera framing, motion, timing, background, and lighting.\n'
-      + shotLine + ' '
-      + otherSummary + heldDetail + removedLine
-    : '目标视频是一段基于 <Video 1> 的写实人物替换视频，保持 <Video 1> 的原始构图、镜头运动、时长、背景和光照。\n'
-      + shotLine + ' '
-      + otherSummary + heldDetail + removedLine
-
-  const soundscape = en
-    ? 'The original soundtrack of <Video 1> continues unchanged.'
-    : '沿用 <Video 1> 的原始声音、音轨和时序。'
-
-  return [
-    'subject_definitions:\n' + definitionLines.join('\n'),
-    'summary:\n' + summary,
-    'retention_analysis:\n' + retentionLines.join('\n'),
-    'detailed_description:\n' + detailed,
-    'overall_soundscape:\n' + soundscape,
-    'non_diegetic_music:\nN/A',
-  ].join('\n\n')
-}
-
 function longVideoPromptSystem(durations, withFirst, profile) {
   const count = durations.length
   const lines = [
@@ -6675,7 +6376,7 @@ async function handle(req, res, host) {
       },
       modelPages: await modelPagesSnapshot(),
       promptProfiles: await listPromptProfiles(),
-      jobs: [...jobs.values()].map((job) => ({
+      jobs: [...jobs.values()].filter((job) => !job.hidden).map((job) => ({
         id: job.id,
         source: job.source,
         name: job.name,
@@ -7091,6 +6792,28 @@ if (sub === '/model-config/save' && method === 'POST') {
     const removed = clearFinishedUpscales()
     if (removed) pushState(true)
     return sendJson(res, 200, { removed })
+  }
+
+  // "Clear draft" clears finished Person swap results. Active/queued jobs are
+  // left alone: the engine cannot interrupt them, and they have their own list
+  // in the panel. Hidden completed/failed jobs stay in memory for auto-save but
+  // are omitted from the state lists.
+  if (sub === '/jobs/clear' && method === 'POST') {
+    const body = await readJsonBody(req)
+    if (String(body.kind || '') !== 'remake') {
+      return sendJson(res, 400, { error: 'Unsupported result kind.' })
+    }
+    let cleared = 0
+    for (const job of jobs.values()) {
+      if (job.hidden) continue
+      if (!/^(?:换人|person-swap-)/i.test(job.name || '')) continue
+      const status = (job.snapshot && job.snapshot.status) || 'queued'
+      if (status !== 'completed' && status !== 'failed') continue
+      job.hidden = true
+      cleared += 1
+    }
+    if (cleared) pushState(true)
+    return sendJson(res, 200, { kind: 'remake', cleared })
   }
 
   if (sub === '/upscale/cancel' && method === 'POST') {
@@ -7561,37 +7284,43 @@ if (sub === '/model-config/save' && method === 'POST') {
     })
   }
 
-  // Remake prompt harness. The DSH chat model reads the reference stills plus a
-  // few guide frames and returns structured facts; the host renders the
-  // official MiniMax-H3 six-section English prompt itself, so section
-  // order, reference labels, and retained subjects stay stable. Photo/video
-  // contents are sent to the configured DSH provider when its model supports
-  // image input.
+  // Person-swap prompt harness. The harness first validates the explicit
+  // reference-to-target mapping with the current DSH vision model, loads the
+  // matching fixed skills, lets the model write the six MiniMax-H3 section
+  // bodies itself, then validates the result and allows at most one repair.
+  // No tools are exposed to the model; photo/video contents are sent to the
+  // configured DSH provider only when its model supports image input.
   if (sub === '/remake/prompt' && method === 'POST') {
     const body = await readJsonBody(req)
     const language = body.language === 'en' ? 'en' : 'zh'
-    // Video prompts always use English prose. The request language still
-    // controls only the user-facing error/note messages below.
-    const promptLanguage = 'en'
     const seconds = Number(body.seconds) > 0 ? Number(body.seconds) : 0
     const idea = String(body.idea || '').trim()
+    const customSkill = String(body.skillNotes || '').trim()
     const guide = String(body.guide || '').trim()
     const refs = (Array.isArray(body.refs) ? body.refs : [])
       .map((file) => String(file || '').trim())
       .filter(Boolean)
-      .slice(0, 4)
     const tr = (zh, en) => (language === 'en' ? en : zh)
     if (!idea) {
       return sendJson(res, 400, { error: tr(
-        '先在提示词框里写替换目标，例如“用参考图1的人物替换视频左边的人”',
-        'Write a short replacement target in the prompt box first, for example "replace the person on the left with reference image 1".',
+        '先在「目标与参考图映射」里写清哪个参考人物替换视频中的哪个人',
+        'Write the target/reference mapping first, for example "images 1/2 (reference A) replace the person on the right".',
+      ) })
+    }
+    if (customSkill.length > 4000) {
+      return sendJson(res, 400, { error: tr(
+        '可编辑经验最多 4000 字',
+        'Editable experience is limited to 4000 characters.',
       ) })
     }
     if (!guide || !existsSync(guide)) {
       return sendJson(res, 400, { error: tr('先上传引导视频', 'Upload the guide video first.') })
     }
-    if (!refs.length) {
-      return sendJson(res, 400, { error: tr('至少放一张参考图', 'Add at least one reference image first.') })
+    if (refs.length !== 2 && refs.length !== 4) {
+      return sendJson(res, 400, { error: tr(
+        '换人需要 2 张或 4 张参考图：每组两张，依次为脸部特写、三视图',
+        'Person swap needs 2 or 4 reference images: each pair is a face close-up followed by a three-view.',
+      ) })
     }
     const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp'])
     for (const file of refs) {
@@ -7624,85 +7353,159 @@ if (sub === '/model-config/save' && method === 'POST') {
     const refLabels = refs.map((_, index) => '<Picture ' + (index + 1) + '>')
     const guideFrames = await extractFrames(guide)
     const temporary = guideFrames.slice()
-    const content = [{
-      type: 'text',
-      text: '用户指令（用于确定替换目标和补充要求）：\n' + idea
-        + '\n\n参考图标签：' + refLabels.join('、')
-        + '。引导视频的画面来自 <Video 1>；这些引导帧只用于判断目标人物、物件和场景，不是参考图。',
-    }]
-    const notes = []
     let imagesSent = 0
     try {
+      if (!guideFrames.length) {
+        return sendJson(res, 400, { error: tr(
+          '引导视频没有抽到可用帧，无法判断视频人物',
+          'No usable guide-video frames could be sampled, so the video people cannot be identified.',
+        ) })
+      }
+      const mediaParts = []
       for (let index = 0; index < refs.length; index += 1) {
         const file = refs[index]
         const bytes = await fsp.readFile(file)
         const ext = path.extname(file).toLowerCase()
         const mediaType = ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')
         const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(file) })
-        content.push({ type: 'text', text: refLabels[index] + '：' })
-        content.push({ type: 'image', attachment: ref })
+        const group = String.fromCharCode(65 + Math.floor(index / 2))
+        mediaParts.push({
+          type: 'text',
+          text: '参考人物 ' + group + ' · ' + (index % 2 === 0 ? '脸部特写' : '三视图') + ' ' + refLabels[index] + '：',
+        })
+        mediaParts.push({ type: 'image', attachment: ref })
         imagesSent += 1
-      }
-      if (!guideFrames.length) {
-        notes.push(tr('引导视频没有抽到帧，只使用了参考图', 'No guide frames could be sampled; only the reference images were used.'))
       }
       for (let index = 0; index < guideFrames.length; index += 1) {
         const file = guideFrames[index]
         const bytes = await fsp.readFile(file)
         const ref = await attachments.saveImage({ data: bytes, mediaType: 'image/png', name: path.basename(file) })
-        content.push({ type: 'text', text: '<Video 1> 引导帧 ' + (index + 1) + '/' + guideFrames.length + '：' })
-        content.push({ type: 'image', attachment: ref })
+        mediaParts.push({
+          type: 'text',
+          text: '<Video 1> 引导帧 ' + (index + 1) + '/' + guideFrames.length + '：',
+        })
+        mediaParts.push({ type: 'image', attachment: ref })
         imagesSent += 1
       }
-      let output = ''
-      try {
-        for await (const chunk of llm.stream({
-          provider: selection.provider,
-          model: selection.model,
-          system: remakePromptSystem(promptLanguage, refLabels),
-          messages: [{ role: 'user', content }],
-          temperature: 0.2,
-          maxTokens: 2400,
-        })) {
-          if (chunk.type === 'text-delta') output += chunk.text
-          if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
-            throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
+      const withTask = (text) => [{ type: 'text', text }, ...mediaParts]
+      const runModel = async (system, content, maxTokens) => {
+        let output = ''
+        try {
+          for await (const chunk of llm.stream({
+            provider: selection.provider,
+            model: selection.model,
+            system,
+            messages: [{ role: 'user', content }],
+            temperature: 0.2,
+            maxTokens,
+          })) {
+            if (chunk.type === 'text-delta') output += chunk.text
+            if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
+              throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
+            }
           }
+        } catch (error) {
+          const failure = new Error(String((error && error.message) || error))
+          failure.status = 502
+          throw failure
         }
-      } catch (error) {
-        diag('remake prompt model failed: ' + String((error && error.message) || error))
+        return output
+      }
+      const groupText = refs.length === 2
+        ? 'A = <Picture 1> 脸部特写，<Picture 2> 三视图'
+        : 'A = <Picture 1> 脸部特写，<Picture 2> 三视图；B = <Picture 3> 脸部特写，<Picture 4> 三视图'
+      const planPrompt = [
+        '用户的目标与参考图映射说明（最高优先级）：',
+        idea,
+        '',
+        '根据引导帧、参考图和上面的说明，识别视频主人物，并只按用户明确写出的映射生成规划 JSON。',
+        '参考图分组：' + groupText,
+        '只返回规划 JSON，不要写最终提示词。',
+      ].join('\n')
+      const planOutput = await runModel(remakePlanSystem(refs.length), withTask(planPrompt), 2200)
+      const planObject = parseRemakeJson(planOutput)
+      if (!planObject) {
+        diag('remake plan invalid JSON provider=' + selection.provider + '/' + selection.model + ' out=' + planOutput.length)
         return sendJson(res, 502, { error: tr(
-          'DSH 模型调用失败：' + String((error && error.message) || error),
-          'DSH model call failed: ' + String((error && error.message) || error),
+          '模型返回的规划不是有效 JSON，请重试',
+          'The model returned invalid planning JSON; please try again.',
         ) })
       }
-      const rawFacts = parseRemakeFactsJson(output)
-      if (!rawFacts) {
-        diag('remake prompt invalid JSON provider=' + selection.provider + '/' + selection.model + ' out=' + output.length)
-        return sendJson(res, 502, { error: tr(
-          '模型返回的识别结果不是有效的 JSON，请重试',
-          'The model returned invalid analysis JSON; please try again.',
-        ) })
+      const planResult = validateRemakePlan(planObject, refs.length)
+      if (!planResult.ok) {
+        diag('remake plan rejected: ' + planResult.issues.join(' | '))
+        const mappingIssue = planResult.reason === 'mapping'
+        return sendJson(res, 400, {
+          error: mappingIssue ? tr(
+            '替换关系还不明确。请写清每组参考图替换视频中的哪个人；例如“图1/图2（参考人物 A）→ 右边的人，图3/图4（参考人物 B）→ 左边的人”。没有明确对应时不会自动猜。',
+            'The replacement mapping is not explicit. State which target each reference group replaces, e.g. "images 1/2 (reference A) -> the person on the right; images 3/4 (reference B) -> the person on the left". The harness will not guess.',
+          ) : tr(
+            '无法确认视频中的主人物或参考图对应关系。请检查素材；当前只支持一个或两个主人物，且每位目标一组参考图。',
+            'The video principal people or reference mapping could not be confirmed. Check the inputs; this version supports one or two principal people and one reference pair per target.',
+          ),
+          details: planResult.issues,
+        })
       }
-      const facts = normaliseRemakeFacts(rawFacts, refLabels, promptLanguage)
-      const text = renderRemakePromptFromFacts(facts, refLabels, promptLanguage, seconds)
+      const plan = planResult.plan
+      const skillText = await readRemakeSkills(plan.scenario)
+      const writerSystem = remakeWriterSystem({ plan, refCount: refs.length, skillText, customSkill })
+      const writerTask = remakeWriterTaskText(idea, seconds)
+      const parseWriter = (raw) => {
+        const value = parseRemakeJson(raw)
+        return value
+          ? validateRemakeSections(value, plan, refs.length)
+          : { ok: false, issues: ['Output is not valid JSON'], sections: null }
+      }
+      let writerOutput = await runModel(writerSystem, withTask(writerTask), 6000)
+      let checked = parseWriter(writerOutput)
+      let retries = 0
+      if (!checked.ok) {
+        retries = 1
+        const repairPrompt = [
+          writerTask,
+          '',
+          '上一次输出没有通过 harness 校验，错误：',
+          ...checked.issues.map((issue) => '- ' + issue),
+          '',
+          '上一次输出：',
+          String(writerOutput).trim().slice(0, 8000),
+          '',
+          '请修正后重新输出六段正文 JSON；只返回 JSON。',
+        ].join('\n')
+        writerOutput = await runModel(writerSystem, withTask(repairPrompt), 6000)
+        checked = parseWriter(writerOutput)
+        if (!checked.ok) {
+          diag('remake prompt rejected after repair: ' + checked.issues.join(' | '))
+          return sendJson(res, 502, {
+            error: tr(
+              'AI 生成的提示词没有通过校验，请重试或检查目标对应关系',
+              'The generated prompt failed validation; retry or check the target mapping.',
+            ),
+            details: checked.issues,
+          })
+        }
+      }
+      const text = renderRemakeSections(checked.sections)
       diag('remake prompt provider=' + selection.provider + '/' + selection.model
-        + ' images=' + imagesSent + ' target=' + JSON.stringify(facts.target)
-        + ' others=' + facts.otherPeople.length)
+        + ' images=' + imagesSent + ' targets=' + plan.targets.length
+        + ' preservedMain=' + plan.preservedMain.length + ' retries=' + retries
+        + ' scenario=' + plan.scenario)
       return sendJson(res, 200, {
         text,
-        target: facts.target,
-        others: facts.otherPeople.length,
+        targets: plan.targets.length,
+        preservedMain: plan.preservedMain.length,
+        retries,
         provider: selection.provider,
         model: selection.model,
         images: imagesSent,
-        note: notes.join('；') || null,
+        note: null,
       })
     } catch (error) {
-      diag('remake prompt failed: ' + String((error && error.message) || error))
-      return sendJson(res, 500, { error: tr(
-        '生成提示词失败：' + String((error && error.message) || error),
-        'Failed to generate the prompt: ' + String((error && error.message) || error),
+      const message = String((error && error.message) || error)
+      diag('remake prompt failed: ' + message)
+      return sendJson(res, error && error.status ? error.status : 500, { error: tr(
+        '生成提示词失败：' + message,
+        'Failed to generate the prompt: ' + message,
       ) })
     } finally {
       for (const file of temporary) {

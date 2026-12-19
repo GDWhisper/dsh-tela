@@ -241,7 +241,7 @@ window.__ModuleLoader__.load({
       " 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch": " quantized model; LoRA on this type of main model cannot use fold; change the apply method to branch",
       " 目录下": " directory",
       " 目录下（例如 ComfyUI/models/": " directory (for example, ComfyUI/models/",
-      " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选，可在提示词框写目标后点「AI 读图生成」自动写官方六段式提示词。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video or source video, then add reference images/target frames and prompts step by step; for Person swap, the base image and frame pins are both optional. Write a target in the prompt box and click AI image prompt to generate the official six-section prompt. The ffmpeg tool next to it can change frame rate, crop, and transcode.",
+      " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选。每个被替换人物按顺序放两张参考图（脸部特写、三视图），在「目标与参考图映射」里写清谁换谁，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video or source video, then add reference images/target frames and prompts step by step; for Person swap, the base image and frame pins are both optional. For each replaced person, upload two reference images in order (face close-up, then three-view), write the explicit mapping under Target and reference mapping, and click AI image prompt: the model loads the matching skill and writes the official six-section prompt, which the harness validates and repairs at most once. The ffmpeg tool next to it can change frame rate, crop, and transcode.",
       " 是当前参考视频自带的声音": " from the current reference video.",
       " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。": " Enter a prompt: you can provide only a start frame, only an end frame, both, or text only; click \"Format prompt\" to tidy up the prompt; submissions are saved automatically and can be played in the video library.",
       " 条超分任务记录）": " upscale job records)",
@@ -499,7 +499,6 @@ window.__ModuleLoader__.load({
       "灯光与场景融合：保留 <Video 1> 的原始背景、环境和摄像机运动；让新人物的面部、皮肤、头发和服装的光线、高光、阴影和色调与场景自然匹配；替换应无缝覆盖全片。": "Lighting and scene integration: keep the original background, environment, and camera movement of <Video 1>; make the lighting, highlights, shadows, and color tone of the new character's face, skin, hair, and clothing match the scene naturally; the replacement should seamlessly cover the whole video.",
       "底图（canvas，没有 Picture 编号）": "Base image (canvas, no Picture number)",
       "底图尺寸无效": "Invalid base image dimensions",
-      "底图只是辅助：画好后上传到第 ③ 步；需要把它锁到这一帧时，再到「高级：按帧锁定」里填 ": "The base image is only a helper: upload it in step ③ after drawing; if you need to lock it to this frame, enter ",
       "点「自然语言模板」或「六段式模板」，然后按你的角色改一下描述": "Click \"Natural language template\" or \"Six-part template\", then adjust the description for your character",
       "点击打开 Tela 工作台；开关在顶部显存 / GPU 状态行右侧。": "Click to open Tela Workbench; the switch is on the right side of the top VRAM / GPU status row.",
       "点击画遮罩": "Click to draw a mask",
@@ -507,7 +506,6 @@ window.__ModuleLoader__.load({
       "调度方案": "Schedule",
       "调度方案（必选）": "Schedule (required)",
       "调整遮罩叠加的显示透明度；不影响保存的遮罩": "Adjust the overlay opacity of the mask; does not affect the saved mask",
-      "钉帧把参考图锁定到指定帧；全部留空时，参考图仍会作为全片人物参考。": "Frame pins lock a reference image to a specific frame; if all are left blank, the reference image still serves as a character reference for the whole video.",
       "读取参考图尺寸…": "Reading reference image dimensions…",
       "读取模型配置失败：": "Failed to read model configuration: ",
       "读取失败：": "Read failed: ",
@@ -553,7 +551,6 @@ window.__ModuleLoader__.load({
       "风格名称": "Style name",
       "风格名称不能为空": "Style name cannot be empty",
       "改用自动": "Switch to Auto",
-      "高级：按帧锁定（可选）": "Advanced: frame pinning (optional)",
       "各功能和各功能下的模型版本；可以在这里新增、修改、删除或切换当前版本。": "Each feature and its model versions; add, edit, delete, or switch the current version here.",
       "根据提示词生成一张图片（H3-Image）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到 Tela 图片库；这个工具不会生成视频。默认 1:1、约 4MP。": "Generate one image (H3-Image) from a prompt. Use when the user wants to draw, generate photos, posters, illustrations, stickers, or other static images. First use your own language ability to turn the user's request into a complete, specific prompt (subject, action, scene, composition, lighting, style, aspect ratio, etc.); do not just repeat the user's words. The generated image is shown directly in the chat and saved to the Tela image library; this tool does not generate video. Default 1:1, about 4MP.",
       "根据文字指令修改已有图片（H3-Image 图生图）。当用户想改图、换背景、加删元素、调整风格或对刚生成的图片继续修改时使用。请先用你自己的语言能力写出完整、具体的修改提示词。若当前用户消息附带了图片，省略 images，工具会自动使用当前消息里的图片；修改之前生成的图片时，把那张图片的保存路径填进 images。最多 16 张参考图。": "Modify an existing image from text instructions (H3-Image image editing). Use when the user wants to edit an image, replace the background, add or remove elements, change the style, or keep editing a just-generated image. First use your own language ability to write a complete, specific edit prompt. If the current user message includes images, omit images and the tool will automatically use the images in the current message; when editing a previously generated image, put that image's saved path in images. Up to 16 reference images.",
@@ -1322,7 +1319,13 @@ window.__ModuleLoader__.load({
     const DRAFT_KEY = 'tela-workbench.draft.v1'
 const REMAKE_KEY = 'tela-workbench.remake.v1'
 const readRemakeDraft = () => {
-  try { return JSON.parse(window.localStorage.getItem(REMAKE_KEY)) || {} } catch { return {} }
+  try {
+    const draft = JSON.parse(window.localStorage.getItem(REMAKE_KEY)) || {}
+    if (!draft.refSemantics) {
+      draft.refs = []
+    }
+    return draft
+  } catch { return {} }
 }
 const SCENE_KEY = 'tela-workbench.scene.v1'
 const LONG_KEY = 'tela-workbench.long.v1'
@@ -2491,64 +2494,76 @@ const normalizeRefSlots = (refs, limit) => {
       }, name))
     }
 
-    // The one player used by every page: native seeking is replaced by an
-    // explicit timeline so dragging always works, plus audio and folder access.
+    // The one player used by every page. Load the complete file into a Blob
+    // before playback so seeking never depends on whether Chromium considers
+    // the streamed clip seekable. Once loaded, use the browser's native controls.
     function VideoModal({ playing, onClose, onReveal }) {
-      const videoRef = React.useRef(null)
-      const draggingRef = React.useRef(false)
-      const [current, setCurrent] = React.useState(0)
-      const [duration, setDuration] = React.useState(0)
-      const [running, setRunning] = React.useState(false)
-      const [muted, setMuted] = React.useState(false)
+      useUiLang()
+      const [blobUrl, setBlobUrl] = React.useState('')
+      const [loading, setLoading] = React.useState(true)
+      const [loadError, setLoadError] = React.useState('')
+      const [attempt, setAttempt] = React.useState(0)
+
       React.useEffect(() => {
-        setCurrent(0)
-        setDuration(0)
-        setRunning(false)
-        setMuted(false)
-        draggingRef.current = false
-      }, [playing.url])
-      React.useEffect(() => {
-        const endDrag = () => { draggingRef.current = false }
-        window.addEventListener('pointerup', endDrag)
-        window.addEventListener('pointercancel', endDrag)
-        window.addEventListener('mouseup', endDrag)
-        window.addEventListener('touchend', endDrag)
-        window.addEventListener('blur', endDrag)
+        let cancelled = false
+        let objectUrl = ''
+        const controller = new AbortController()
+        setBlobUrl('')
+        setLoading(true)
+        setLoadError('')
+        ;(async () => {
+          try {
+            const response = await fetch(playing.url, { signal: controller.signal })
+            if (!response.ok) {
+              let detail = 'HTTP ' + response.status
+              try {
+                const payload = await response.json()
+                if (payload && typeof payload.error === 'string') detail = payload.error
+              } catch { /* non-JSON error body */ }
+              throw new Error(detail)
+            }
+            const blob = await response.blob()
+            if (cancelled) return
+            if (!blob.size) throw new Error('empty file')
+            objectUrl = URL.createObjectURL(blob)
+            setBlobUrl(objectUrl)
+            setLoading(false)
+          } catch (error) {
+            if (cancelled || (error && error.name === 'AbortError')) return
+            setLoadError(String((error && error.message) || error))
+            setLoading(false)
+          }
+        })()
         return () => {
-          window.removeEventListener('pointerup', endDrag)
-          window.removeEventListener('pointercancel', endDrag)
-          window.removeEventListener('mouseup', endDrag)
-          window.removeEventListener('touchend', endDrag)
-          window.removeEventListener('blur', endDrag)
+          cancelled = true
+          controller.abort()
+          if (objectUrl) URL.revokeObjectURL(objectUrl)
         }
-      }, [])
-      const toggle = () => {
-        const v = videoRef.current
-        if (!v) return
-        if (v.paused) v.play().catch(() => undefined)
-        else v.pause()
-      }
-      const seek = (value) => {
-        const v = videoRef.current
-        if (!v) return
-        const limit = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : duration
-        const next = Math.max(0, Math.min(Number(value) || 0, limit || 0))
-        try { v.currentTime = next } catch { /* keep the UI responsive */ }
-        setCurrent(next)
-      }
-      const fmt = (value) => {
-        if (!Number.isFinite(value) || value < 0) return '0:00'
-        const total = Math.floor(value)
-        const hours = Math.floor(total / 3600)
-        const minutes = Math.floor((total % 3600) / 60)
-        const seconds = total % 60
-        return (hours ? hours + ':' + String(minutes).padStart(2, '0') : String(minutes))
-          + ':' + String(seconds).padStart(2, '0')
-      }
+      }, [playing.url, playing.audio, attempt])
+
       const toneButton = {
         padding: '4px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
         border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
       }
+      const loadingText = uiLang === 'en' ? 'Loading media…' : '正在加载媒体…'
+      const errorText = uiLang === 'en' ? 'Media failed to load' : '媒体加载失败'
+      const retryText = uiLang === 'en' ? 'Retry' : '重试'
+      const playbackErrorText = uiLang === 'en'
+        ? 'The browser cannot play this file.'
+        : '浏览器无法播放这个文件。'
+      const handleMediaError = () => setLoadError(playbackErrorText)
+      const mediaStyle = {
+        width: '100%', marginTop: 10, borderRadius: 8, background: '#000',
+        display: 'block',
+        maxHeight: 'min(52vh, max(120px, calc(var(--tw-panel-height, 100vh) - 190px)))',
+      }
+      const audioStyle = { width: '100%', marginTop: 10, display: 'block' }
+      const messageStyle = {
+        minHeight: 180, marginTop: 10, padding: 24, borderRadius: 8,
+        display: 'grid', placeItems: 'center', gap: 10, textAlign: 'center',
+        background: c.layer2, border: '1px solid ' + c.border, color: c.text,
+      }
+      const errorStyle = Object.assign({}, messageStyle, { border: '1px solid ' + c.error })
       return h('div', {
         style: {
           position: 'fixed',
@@ -2578,72 +2593,30 @@ const normalizeRefSlots = (refs, limit) => {
           style: { fontSize: 12, color: c.brand, whiteSpace: 'nowrap' },
         }, '下载') : h('span', { style: { fontSize: 11.5, color: c.text2 } }, '临时预览（未保存）'),
         h('button', { type: 'button', onClick: onClose, style: toneButton }, '关闭')),
-      playing.audio
-        ? h('audio', {
-            key: playing.url, src: playing.url, controls: true, autoPlay: true, preload: 'metadata',
-            style: { width: '100%', marginTop: 10, display: 'block' },
-          })
-        : h('div', null,
-            h('video', {
-              key: playing.url, ref: videoRef, src: playing.url,
-              controls: false, autoPlay: true, preload: 'metadata', playsInline: true,
-              onTimeUpdate: (event) => {
-                if (!draggingRef.current) setCurrent(event.currentTarget.currentTime)
-              },
-              onLoadedMetadata: (event) => setDuration(event.currentTarget.duration || 0),
-              onDurationChange: (event) => setDuration(event.currentTarget.duration || 0),
-              onPlay: () => setRunning(true),
-              onPause: () => setRunning(false),
-              onEnded: () => setRunning(false),
-              onVolumeChange: (event) => setMuted(event.currentTarget.muted),
-              onClick: toggle,
-              style: {
-                width: '100%', marginTop: 10, borderRadius: 8, background: '#000',
-                display: 'block',
-                maxHeight: 'min(52vh, max(120px, calc(var(--tw-panel-height, 100vh) - 190px)))',
-                cursor: 'pointer',
-              },
-            }),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' } },
-              h('button', { type: 'button', onClick: toggle, style: toneButton }, running ? '⏸ 暂停' : '▶ 播放'),
-              h('span', {
-                style: {
-                  fontFamily: mono, fontSize: 11.5, color: c.text2, minWidth: 82,
-                  fontVariantNumeric: 'tabular-nums',
-                },
-              }, fmt(current) + ' / ' + fmt(duration)),
-              h('input', {
-                type: 'range', min: 0, max: duration || 0, step: 0.05,
-                value: Math.min(current, duration || 0), disabled: !duration,
-                'aria-label': '播放进度',
-                onPointerDown: () => { draggingRef.current = true },
-                onPointerUp: () => { draggingRef.current = false },
-                onPointerCancel: () => { draggingRef.current = false },
-                onChange: (event) => seek(event.target.value),
-                style: { flex: '1 1 220px', minWidth: 120, cursor: 'pointer', accentColor: c.brand },
-              }),
+      loading
+        ? h('div', { style: messageStyle, role: 'status', 'aria-live': 'polite' },
+            h('div', { className: 'tw-indet', style: { width: 160, height: 5 } }),
+            h('div', null, loadingText))
+        : loadError
+          ? h('div', { style: errorStyle, role: 'alert' },
+              h('div', { style: { fontSize: 13, fontWeight: 600, color: c.error } }, errorText),
+              h('div', { style: { fontSize: 11.5, color: c.text2, wordBreak: 'break-word' } }, loadError),
               h('button', {
                 type: 'button',
-                onClick: () => {
-                  const v = videoRef.current
-                  if (!v) return
-                  v.muted = !v.muted
-                  setMuted(v.muted)
-                },
+                onClick: () => setAttempt((value) => value + 1),
                 style: toneButton,
-              }, muted ? '取消静音' : '静音'),
-              h('button', {
-                type: 'button',
-                onClick: () => {
-                  const v = videoRef.current
-                  if (!v) return
-                  if (v.requestFullscreen) v.requestFullscreen().catch(() => undefined)
-                  else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen()
-                },
-                style: toneButton,
-              }, '全屏'),
-            ),
-          ))
+              }, retryText))
+          : playing.audio
+            ? h('audio', {
+                key: blobUrl, src: blobUrl, controls: true, autoPlay: true,
+                preload: 'auto', onError: handleMediaError, style: audioStyle,
+              })
+            : h('video', {
+                key: blobUrl, src: blobUrl, controls: true, autoPlay: true,
+                preload: 'auto', playsInline: true, controlsList: 'nodownload',
+                onError: handleMediaError, style: mediaStyle,
+              })
+      )
     }
     function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
       const inputRef = React.useRef(null)
@@ -4894,13 +4867,15 @@ const normalizeRefSlots = (refs, limit) => {
         ' 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。'
         + '它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。',
         h('b', { style: { color: c.text } }, '换人 / 换场景：'),
-        ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选，可在提示词框写目标后点「AI 读图生成」自动写官方六段式提示词。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
+        ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选。每个被替换人物按顺序放两张参考图（脸部特写、三视图），在「目标与参考图映射」里写清谁换谁，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
         h('b', { style: { color: c.text } }, '超分：'),
         ' 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（支持 RelayVSR 与 SeedVR2），在「修改模型配置」里设置。',
         h('b', { style: { color: c.text } }, '视频库：'),
         ' 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。',
         h('b', { style: { color: c.text } }, '顶栏：'),
-        ' 顶栏有 English / 中文、说明文档、模型下载、致谢、刷新和清空草稿。刷新只重新读取数据，不会离开当前页签；清空草稿只清掉工作台里填的内容及已完成的超分任务记录，不会动配置、模型和已生成的文件。',
+        uiLang === 'en'
+          ? ' The top bar has English / 中文, Documentation, Model downloads, Credits, Refresh, and Clear draft. Refresh only reloads data and does not leave the current tab; Clear draft removes what was filled in the workbench, completed upscale records, and Person swap results, and does not touch configurations, models, or generated files.'
+          : ' 顶栏有 English / 中文、说明文档、模型下载、致谢、刷新和清空草稿。刷新只重新读取数据，不会离开当前页签；清空草稿只清掉工作台里填的内容、已完成的超分任务记录和换人页的生成结果，不会动配置、模型和已生成的文件。',
       ]),
       docHeading('下载地址'),
       docLinkTable([
@@ -8542,6 +8517,8 @@ const normalizeRefSlots = (refs, limit) => {
       const [remakeGuideH, setRemakeGuideH] = React.useState(() => readRemakeDraft().height || 0)
       const [remakeRefs, setRemakeRefs] = React.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4))
       const [remakePrompt, setRemakePrompt] = React.useState(() => readRemakeDraft().prompt || '')
+      const [remakeIdea, setRemakeIdea] = React.useState(() => readRemakeDraft().idea || '')
+      const [remakeSkillNotes, setRemakeSkillNotes] = React.useState(() => readRemakeDraft().skillNotes || '')
       const [remakePinsOpen, setRemakePinsOpen] = React.useState(false)
       const [remakeActiveRef, setRemakeActiveRef] = React.useState(null)
       const [remakePromptBusy, setRemakePromptBusy] = React.useState(false)
@@ -8579,14 +8556,17 @@ const normalizeRefSlots = (refs, limit) => {
             width: remakeGuideW,
             height: remakeGuideH,
             refs: remakeRefs,
+            refSemantics: 'face-threeview-pairs',
             prompt: remakePrompt,
+            idea: remakeIdea,
+            skillNotes: remakeSkillNotes,
             aspect: remakeAspect,
             mp: remakeMP,
             base: remakeBase,
             baseFrame: remakeBaseFrame,
           }))
         } catch { /* storage blocked */ }
-      }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeAspect, remakeMP, remakeBase, remakeBaseFrame])
+      }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame])
       // Viggle Edit (换场景): same engine family, edit LoRA checkpoint.
       const [sceneGuide, setSceneGuide] = React.useState(() => readSceneDraft().guide || '')
       const [sceneFrames, setSceneFrames] = React.useState(() => readSceneDraft().frames || 0)
@@ -9588,6 +9568,8 @@ const normalizeRefSlots = (refs, limit) => {
         setRemakeActiveRef(null)
         setRemakePinsOpen(false)
         setRemakePrompt('')
+        setRemakeIdea('')
+        setRemakeSkillNotes('')
         setRemakeAspect('auto')
         setRemakeMP('0.38')
         setRemakeBase('')
@@ -9653,18 +9635,29 @@ const normalizeRefSlots = (refs, limit) => {
         setLongForm(freshLongForm())
         setZoom(null)
         setClearOpen(false)
-        call('POST', '/upscale/clear')
-          .then((cleared) => {
-            const removed = Number(cleared && cleared.removed) || 0
-            flash('草稿已清空，配置和文件没动'
-              + (removed ? '（已清除 ' + removed + ' 条超分任务记录）' : ''), c.ok)
-            refresh()
-          })
-          .catch((error) => {
-            flash('草稿已清空，但超分任务记录没清掉：'
-              + String((error && error.message) || error), c.warn)
-            refresh()
-          })
+        const en = uiLang === 'en'
+        const clearRecords = (endpoint, payload) => call('POST', endpoint, payload || {})
+          .catch((error) => ({ error: String((error && error.message) || error) }))
+        Promise.all([
+          clearRecords('/upscale/clear'),
+          clearRecords('/jobs/clear', { kind: 'remake' }),
+        ]).then(([upscale, remake]) => {
+          const removed = Number(upscale && upscale.removed) || 0
+          const cleared = Number(remake && remake.cleared) || 0
+          const parts = [en ? 'Draft cleared; configuration and files untouched' : '草稿已清空，配置和文件没动']
+          if (removed) parts.push(en ? 'cleared ' + removed + ' upscale record(s)' : '已清除 ' + removed + ' 条超分任务记录')
+          if (cleared) parts.push(en ? 'cleared ' + cleared + ' Person swap result(s)' : '已清空 ' + cleared + ' 条换人结果')
+          const failures = []
+          if (upscale && upscale.error) failures.push((en ? 'upscale records: ' : '超分任务记录：') + upscale.error)
+          if (remake && remake.error) failures.push((en ? 'Person swap results: ' : '换人结果：') + remake.error)
+          if (failures.length) {
+            flash((en ? 'Draft cleared, but not cleared: ' : '草稿已清空，但没清掉：')
+              + failures.join(en ? '; ' : '；'), c.error)
+          } else {
+            flash(parts.join(en ? ' · ' : '；'), c.ok)
+          }
+          refresh()
+        })
       }
 
       const softRefresh = () => run(async () => {
@@ -9718,7 +9711,7 @@ const normalizeRefSlots = (refs, limit) => {
       // The same task rows are used by every page: keyframe shots, Viggle
       // remake and scene changes all get the same preview/save/discard/continue
       // actions instead of page-specific result cards.
-      const renderTaskPanel = (rows, title, saveName) => {
+      const renderTaskPanel = (rows, title, saveName, showEngineNote = true) => {
         if (!rows || !rows.length) return null
         const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
         return h('div', {
@@ -9729,7 +9722,9 @@ const normalizeRefSlots = (refs, limit) => {
         },
         h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: '8px 0 2px' } },
           title,
-          h('span', { style: { fontWeight: 400, marginLeft: 6 } }, '（引擎不支持中断渲染）')),
+          showEngineNote
+            ? h('span', { style: { fontWeight: 400, marginLeft: 6 } }, '（引擎不支持中断渲染）')
+            : null),
         ordered.map((job) => h(JobRow, {
           key: job.id, job,
           onContinue: (source, target) => continueFromFrame(source, target),
@@ -12756,13 +12751,17 @@ const normalizeRefSlots = (refs, limit) => {
         })()
         const fpsOk = guideFps > 0 && Math.abs(guideFps - 24) < 0.02
         const durationOk = guideSeconds > 0 && guideSeconds >= 3 && guideSeconds <= 12
-        const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : []).filter((job) => /^(?:换人|person-swap-)/i.test(job.name || ''))
+        const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : [])
+          .filter((job) => /^(?:换人|person-swap-)/i.test(job.name || ''))
+        const remakeRunningJobs = remakeJobs.filter((job) => job.status !== 'completed' && job.status !== 'failed')
+        const remakeResultJobs = remakeJobs.filter((job) => job.status === 'completed' || job.status === 'failed')
         const remakeRows = normalizeRefSlots(remakeRefs, 4)
         const remakeFilled = remakeRows
           .map((row, index) => ({ row, index }))
           .filter((item) => item.row.path)
-        const remakeOrder = new Map(remakeFilled.map((item, order) => [item.index, order + 1]))
-        const refsDone = remakeFilled.length > 0
+        const remakeFilledOrder = remakeFilled.map((item) => item.index).join(',')
+        const refsPaired = remakeFilledOrder === '0,1' || remakeFilledOrder === '0,1,2,3'
+        const refsDone = refsPaired
         const pinnedRefs = remakeFilled.filter((item) => String(item.row.pin || '').trim()).length
         const promptDone = Boolean(remakePrompt.trim())
         // Viggle only accepts 17n+5 frame counts and wants the guide to match exactly.
@@ -12770,16 +12769,21 @@ const normalizeRefSlots = (refs, limit) => {
         const framesLegal = Boolean(guideFrames && legalFrames(guideFrames) === guideFrames)
         const ready = Boolean(remakeGuide && fpsOk && framesLegal && refsDone && promptDone)
         const blockReason = ready
-          ? '可以提交了'
+          ? (uiLang === 'en' ? 'Ready to submit' : '可以提交了')
           : (!remakeGuide
-            ? '先做第 ① 步'
+            ? (uiLang === 'en' ? 'Start with step ①' : '先做第 ① 步')
             : (!fpsOk
-              ? '引导视频必须是 24 fps，去第 ② 步转成 24fps'
+              ? (uiLang === 'en' ? 'The guide video must be 24 fps; convert it in step ②' : '引导视频必须是 24 fps，去第 ② 步转成 24fps')
               : (!framesLegal
-                ? '帧数必须是 17n+5，去第 ② 步裁一下'
+                ? (uiLang === 'en' ? 'The frame count must be 17n+5; crop it in step ②' : '帧数必须是 17n+5，去第 ② 步裁一下')
                 : (!refsDone
-                  ? '先做第 ③ 步'
-                  : '先做第 ④ 步的提示词'))))
+                  ? (uiLang === 'en'
+                    ? 'Add reference images in order: 2 or 4 total, face close-up then three-view per person'
+                    : '参考图要从第 1 格起连续放 2 张或 4 张：每组依次为脸部特写、三视图')
+                  : (uiLang === 'en' ? 'Write or generate the prompt in step ④' : '先做第 ④ 步的提示词')))))
+        const submitHint = remakePromptBusy
+          ? (uiLang === 'en' ? 'AI is reading and writing the prompt; wait for it to finish' : 'AI 正在读图写提示词，请等它完成')
+          : blockReason
         const upload = (file, done) => run(async () => {
           if (!file) throw new Error('没有读到文件')
           setRemakeUpload({ name: file.name, pct: 0 })
@@ -12886,15 +12890,17 @@ const normalizeRefSlots = (refs, limit) => {
             flash(en ? 'Select a guide video first.' : '先选引导视频', c.warn)
             return
           }
-          if (!remakeFilled.length) {
-            flash(en ? 'Add at least one reference image first.' : '至少放一张参考图', c.warn)
+          if (!refsDone) {
+            flash(en
+              ? 'Add reference images in order: 2 or 4 total, each pair is a face close-up then a three-view.'
+              : '参考图要从第 1 格起连续放 2 张或 4 张：每组依次为脸部特写、三视图。', c.warn)
             return
           }
-          const idea = remakePrompt.trim()
+          const idea = remakeIdea.trim()
           if (!idea) {
             flash(en
-              ? 'Write a target in the prompt box first, e.g. "replace the person on the left with reference image 1", then click AI image prompt.'
-              : '先在提示词框写替换目标（如：用参考图1替换视频左边的人），再点「AI 读图生成」。', c.warn)
+              ? 'Write the target/reference mapping first (e.g. "images 1/2 (reference A) -> the person on the right"), then click AI image prompt.'
+              : '先在「目标与参考图映射」里写清谁换谁（如：图1/图2（参考人物 A）→ 右边的人），再点「AI 读图生成」。', c.warn)
             return
           }
           return run(async () => {
@@ -12906,28 +12912,35 @@ const normalizeRefSlots = (refs, limit) => {
                 refs: remakeFilled.map((item) => item.row.path),
                 language: en ? 'en' : 'zh',
                 seconds: Number(seconds) || 0,
+                skillNotes: remakeSkillNotes.trim(),
               })
               if (!out || !out.text) throw new Error(en ? 'The model returned no prompt.' : '模型没有返回提示词')
               setRemakePrompt(out.text)
               const parts = [en ? 'Generated official six-section person-swap prompt' : '已生成官方六段式换人提示词']
-              if (out.target) parts.push((en ? 'target: ' : '目标：') + String(out.target).slice(0, 80))
-              if (Number.isFinite(Number(out.others))) {
-                parts.push((en ? 'other people kept: ' : '保留其他人物：') + Number(out.others) + (en ? '' : ' 位'))
+              if (Number(out.targets) > 0) {
+                parts.push((en ? 'targets: ' : '替换目标：') + Number(out.targets) + (en ? '' : ' 人'))
+              }
+              if (Number(out.preservedMain) > 0) {
+                parts.push((en ? 'main people preserved: ' : '保留主人物：') + Number(out.preservedMain) + (en ? '' : ' 人'))
+              }
+              if (Number(out.retries) > 0) {
+                parts.push(en ? 'auto-repaired once' : '自动修复 1 次')
               }
               if (Number(out.images) > 0) {
                 parts.push((en ? 'read ' : '读取 ') + out.images + (en ? ' images/frames' : ' 张图/帧'))
               }
               if (out.note) parts.push(out.note)
-              flash(parts.join(' · '), out.note ? c.warn : c.ok)
+              flash(parts.join(' · '), out.note || Number(out.retries) > 0 ? c.warn : c.ok)
             } finally {
               setRemakePromptBusy(false)
             }
           })
         }
         const submit = () => run(async () => {
+          if (remakePromptBusy) throw new Error('AI 正在生成提示词，请等它完成后再提交')
           if (!remakeGuide) throw new Error('先选引导视频')
           if (!fpsOk) throw new Error('引导视频必须是 24 fps，请先在第 ② 步点「转成 24fps」')
-          if (!remakeFilled.length) throw new Error('至少放一张参考图')
+          if (!refsDone) throw new Error('参考图要从第 1 格起连续放 2 张或 4 张：每组依次为脸部特写、三视图')
           if (!remakePrompt.trim()) throw new Error('提示词是空的')
           if (!guideFrames) throw new Error('读不到引导视频的帧数')
           // Re-read the decoded frame count right before submitting: the engine
@@ -12987,13 +13000,18 @@ const normalizeRefSlots = (refs, limit) => {
         hint ? h('span', { style: { fontSize: 11, color: c.text2 } }, hint) : null)
         const remakeRefSlot = (index) => {
           const row = remakeRows[index]
-          const order = remakeOrder.get(index)
+          const group = index < 2 ? 'A' : 'B'
+          const part = index % 2 === 0
+            ? (uiLang === 'en' ? 'face close-up' : '脸部特写')
+            : (uiLang === 'en' ? 'three-view' : '三视图')
           const label = row.path
             ? h(React.Fragment, null,
-                '参考图 ' + order,
+                (uiLang === 'en' ? 'Reference ' + group + ' · ' : '参考人物 ' + group + ' · ') + part,
                 h('span', { style: { fontFamily: mono, fontSize: 11, opacity: 0.75 } },
-                  ' <Picture ' + order + '>'))
-            : '添加参考图'
+                  ' <Picture ' + (index + 1) + '>'))
+            : (uiLang === 'en'
+              ? 'Add reference ' + group + ' · ' + part
+              : '添加参考人物 ' + group + ' · ' + part)
           const pin = row.path && remakePinsOpen
             ? h('div', {
                 style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: c.text2, marginTop: 2 },
@@ -13183,26 +13201,85 @@ const normalizeRefSlots = (refs, limit) => {
             : null,
           remakeBase
             ? h('div', { style: { fontSize: 10.5, color: c.warn } },
-                '底图只是辅助：画好后上传到第 ③ 步；需要把它锁到这一帧时，再到「高级：按帧锁定」里填 ' + remakeBaseFrame + '（可选）。')
+                uiLang === 'en'
+                  ? 'The base image is only a helper; upload it in step ③ after drawing.'
+                  : '底图只是辅助：画好后上传到第 ③ 步。')
             : null)
         const stepThree = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 14 } },
-          stepHead(3, '放参考图（1–4 张）', refsDone, refsDone ? '已放 ' + remakeFilled.length + ' 张' : '至少 1 张，最多 4 张'),
+          stepHead(3,
+            uiLang === 'en' ? 'Reference images (2 per person: face close-up + three-view)' : '放参考图（每组 2 张：脸部特写 + 三视图）',
+            refsDone,
+            refsDone
+              ? (uiLang === 'en' ? remakeFilled.length + ' images uploaded' : '已放 ' + remakeFilled.length + ' 张')
+              : (uiLang === 'en'
+                ? 'Upload 2 or 4 images in order; each pair is face close-up then three-view'
+                : '从第 1 格起连续放 2 张或 4 张；每组依次为脸部特写、三视图')),
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 } },
             [0, 1, 2, 3].map(remakeRefSlot)),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: c.text2 } },
-            h('span', null, '参考图应是目标角色（照片、生成图或画过的帧均可），不要放原视频截图；按上传顺序对应 <Picture 1>…，常见做法是图 1 放脸、图 2 放身体/服装。'),
+            h('span', null, uiLang === 'en'
+              ? 'Each replaced person needs exactly two images: <Picture 1> face close-up, <Picture 2> three-view; the second person uses <Picture 3> face close-up and <Picture 4> three-view. Upload in this order; other people are not reference images.'
+              : '每个被替换人物固定两张：<Picture 1> 脸部特写、<Picture 2> 三视图；第二个人物为 <Picture 3> 脸部特写、<Picture 4> 三视图。请按此顺序上传；其他人物不要放进参考图。'),
             h('button', {
               type: 'button', className: 'tw-prompt-quiet',
               'aria-expanded': remakePinsOpen,
               onClick: () => setRemakePinsOpen((open) => !open),
-            }, (remakePinsOpen ? '收起' : '展开') + '高级：按帧锁定（可选）' + (pinnedRefs ? ' · 已设置 ' + pinnedRefs + ' 个' : ''))),
-          remakePinsOpen ? h('div', { style: { fontSize: 10.5, color: c.text2 } },
-            '钉帧把参考图锁定到指定帧；全部留空时，参考图仍会作为全片人物参考。') : null)
+            }, uiLang === 'en'
+              ? (remakePinsOpen ? 'Hide frame lock' : 'Frame lock') + (pinnedRefs ? ' · ' + pinnedRefs + ' set' : '')
+              : (remakePinsOpen ? '收起帧锁定' : '帧锁定') + (pinnedRefs ? ' · 已设置 ' + pinnedRefs + ' 个' : ''))),
+          )
         const stepFour = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 10 } },
-          stepHead(4, '提示词与提交', Boolean(promptDone && ready),
-            uiLang === 'en'
-              ? 'AI image prompt (official six-section) or write your own; reference <Picture N> / <Video 1>'
-              : 'AI 读图生成官方六段式或手写；引用 <Picture N> / <Video 1>'),
+          stepHead(4, '提示词与提交', Boolean(promptDone && ready)),
+          h('div', { style: { display: 'grid', gap: 6 } },
+            h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+              uiLang === 'en' ? 'Target and reference mapping (required for AI)' : '目标与参考图映射（AI 读图必填）'),
+            h('textarea', {
+              value: remakeIdea,
+              onChange: (event) => setRemakeIdea(event.target.value),
+              spellCheck: false,
+              'aria-required': 'true',
+              disabled: remakePromptBusy,
+              placeholder: uiLang === 'en'
+                ? 'e.g. "Images 1/2 (reference A) -> the person on the right; images 3/4 (reference B) -> the person on the left."'
+                : '例如：图1/图2（参考人物 A）→ 换视频右边的人；图3/图4（参考人物 B）→ 换视频左边的人。',
+              style: {
+                width: '100%', minHeight: 88, padding: '10px 12px', borderRadius: 10, outline: 'none',
+                fontSize: 12.5, lineHeight: 1.7, color: c.text,
+                background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border,
+                boxSizing: 'border-box', resize: 'vertical',
+              },
+            })),
+          h('details', {
+            key: 'remake-skill-details',
+            style: {
+              border: '1px solid ' + c.border, borderRadius: 10, padding: '8px 10px',
+              background: 'var(--dsw-alias-bg-base)',
+            },
+          },
+          h('summary', { style: { cursor: 'pointer', fontSize: 11.5, color: c.text2 } },
+            uiLang === 'en' ? 'Editable experience (optional)' : '可编辑经验（可选）'),
+          h('div', { style: { display: 'grid', gap: 6, marginTop: 8 } },
+            h('textarea', {
+              value: remakeSkillNotes,
+              onChange: (event) => setRemakeSkillNotes(event.target.value),
+              spellCheck: false,
+              maxLength: 4000,
+              disabled: remakePromptBusy,
+              placeholder: uiLang === 'en'
+                ? 'Extra preferences or domain notes for this replacement, e.g. "keep the author-like wording", "mention the outfit texture in detail".'
+                : '补充你的偏好或场景经验，例如“保留作者的措辞风格”“多写服装纹理”。',
+              style: {
+                width: '100%', minHeight: 80, padding: '10px 12px', borderRadius: 10, outline: 'none',
+                fontSize: 12.5, lineHeight: 1.7, color: c.text,
+                background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border,
+                boxSizing: 'border-box', resize: 'vertical',
+              },
+            }),
+            h('div', { style: { display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 10.5, color: c.text2 } },
+              h('span', { style: { flex: '1 1 auto' } }, uiLang === 'en'
+                ? 'Loaded after the fixed skills. It cannot override the MiniMax format, reference pairing, or target mapping.'
+                : '会在固定 skill 之后加载，不能覆盖 MiniMax 格式、参考图配对和目标映射。'),
+              h('span', { style: { flex: '0 0 auto', fontFamily: mono } }, remakeSkillNotes.length + '/4000')))),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
             h('span', { style: { color: c.text2 } }, '比例'),
             h('select', {
@@ -13234,22 +13311,25 @@ const normalizeRefSlots = (refs, limit) => {
               guideFrames ? guideFrames + ' 帧 · ' + seconds + ' 秒（跟随引导视频）' : '帧数跟随引导视频'),
             h('div', { style: { flex: 1 } }),
             smallBtn(uiLang === 'en'
-              ? (remakePromptBusy ? 'Reading images…' : 'AI image prompt')
-              : (remakePromptBusy ? '读图中…' : 'AI 读图生成'),
+              ? (remakePromptBusy ? 'Analyzing and writing…' : 'AI image prompt')
+              : (remakePromptBusy ? '分析生成中…' : 'AI 读图生成'),
               aiRemakePrompt,
               {
                 disabled: remakePromptBusy,
                 title: uiLang === 'en'
-                  ? 'Reads the reference images and a few guide-video frames with the current DSH chat model and writes an official MiniMax-H3 six-section swap prompt. It also records other visible people as Subject entries to preserve. This replaces the prompt text. A vision-capable DSH model is required.'
-                  : '用当前 DSH 对话模型读取参考图和引导视频抽帧，把上面提示词框里的目标说明写成官方 MiniMax-H3 六段式换人提示词；同时把其他可见人物记为要保留的 Subject。会替换当前提示词。需要支持读图的 DSH 对话模型。',
+                  ? 'The harness validates the two-image reference pairs and your explicit mapping, has the current DSH chat model load the selected person-swap skill and write the six MiniMax-H3 sections, validates them, and repairs at most once. This replaces the prompt below. No tools are used; a vision-capable DSH model is required.'
+                  : 'harness 先检查每组两张参考图和你的明确对应关系，再让当前 DSH 对话模型读取对应换人 skill 写官方 MiniMax-H3 六段式，然后校验，必要时最多自动修复一次。会覆盖下方提示词，不调用工具；需要支持读图的 DSH 对话模型。',
               })),
+          h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+            uiLang === 'en' ? 'Person-swap prompt (editable)' : '换人提示词（生成后可编辑）'),
           h('textarea', {
             value: remakePrompt,
             onChange: (event) => setRemakePrompt(event.target.value),
             spellCheck: false,
+            disabled: remakePromptBusy,
             placeholder: uiLang === 'en'
-              ? 'Write a target (e.g. replace the person on the left with reference image 1), then click AI image prompt to generate the official six-section prompt. You can also write the complete prompt yourself.'
-              : '先写替换目标（如：用参考图1替换视频左边的人），再点「AI 读图生成」生成官方六段式。也可以直接手写完整提示词。',
+              ? 'The model-written six-section prompt appears here and can be edited. For manual use, write the complete prompt yourself.'
+              : 'AI 按 skill 写好的六段式会出现在这里，可继续修改；也可以直接手写完整提示词。',
             style: {
               width: '100%', flex: '1 1 auto', minHeight: 200, padding: '10px 12px', borderRadius: 10, outline: 'none',
               fontSize: 12.5, lineHeight: 1.7, color: c.text,
@@ -13258,10 +13338,10 @@ const normalizeRefSlots = (refs, limit) => {
             },
           }),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
-            smallBtn('提交换人任务', submit, { primary: true, disabled: !ready }),
+            smallBtn('提交换人任务', submit, { primary: true, disabled: !ready || remakePromptBusy }),
             h('span', {
-              style: { fontSize: 11.5, color: ready ? c.ok : c.text2 },
-            }, blockReason),
+              style: { fontSize: 11.5, color: ready && !remakePromptBusy ? c.ok : c.text2 },
+            }, submitHint),
             h('div', { style: { flex: 1 } }),
             autoSaveToggle()),
           h(SubmitEngineHint, {
@@ -13335,7 +13415,8 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', {
             style: { display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'stretch' },
           }, stepOne, stepTwo, stepThree, stepFour),
-          renderTaskPanel(remakeJobs, '生成结果'))
+          renderTaskPanel(remakeRunningJobs, uiLang === 'en' ? 'Running' : '正在执行'),
+          renderTaskPanel(remakeResultJobs, '生成结果', undefined, false))
         return toolModal ? [main, toolModal] : main
       }
       // --- Viggle Edit tab (场景/背景替换) ------------------------------------
@@ -13906,6 +13987,7 @@ const normalizeRefSlots = (refs, limit) => {
         ) : null,
         // The player floats above the page so scrolling the queue never hides it.
         playing ? h(VideoModal, {
+          key: playing.url,
           playing,
           onClose: () => setPlaying(null),
           onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
@@ -13962,7 +14044,9 @@ const normalizeRefSlots = (refs, limit) => {
             }, '刷新'),
             h('button', {
               type: 'button',
-              title: '清空工作台里填写的草稿（不会动配置和已生成的文件）',
+              title: uiLang === 'en'
+                ? 'Clear the workbench drafts, Person swap results, and completed/failed upscale records; configuration and generated files are untouched'
+                : '清空工作台里填写的草稿、换人结果和已完成/已失败的超分记录（不会动配置和已生成的文件）',
               onClick: () => setClearOpen(true),
               style: {
                 padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
@@ -14783,7 +14867,9 @@ const normalizeRefSlots = (refs, limit) => {
           title: '清空工作台里的草稿？',
           detail: '会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n'
             + '· 文生图 / 图生图 / 重绘：名称、提示词、参考图/底图、比例/MP、种子、张数\n'
-            + '· 换人：引导视频、参考图、可选底图/钉帧、提示词\n'
+            + (uiLang === 'en'
+              ? '· Person swap: guide video, reference images, optional base image/frame pins, prompt, completed/failed results\n'
+              : '· 换人：引导视频、参考图、可选底图/钉帧、提示词、已完成/已失败的生成结果\n')
             + '· 换场景：源视频、目标帧、提示词\n'
             + '· 长视频：整体想法、分段长文、片段提示词\n'
             + '· 超分：勾选和拖入的源文件、已完成/已失败的任务记录\n'
@@ -14793,6 +14879,9 @@ const normalizeRefSlots = (refs, limit) => {
             + '· 图片提示词模板库、固定底稿、AI 扩写语言\n'
             + '· 已经生成的视频、图片和上传到 input 的素材\n'
             + '· 正在运行或排队中的超分任务\n'
+            + (uiLang === 'en'
+              ? '· Person swap jobs that are running or queued\n'
+              : '· 正在运行或排队中的换人任务\n')
             + '· 已安装的 tela 和模型',
           confirmLabel: '清空草稿',
           onConfirm: clearDraftsNow,

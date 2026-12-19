@@ -279,7 +279,7 @@ If the `hf` command is not installed: `pip install -U "huggingface_hub[cli]"`. T
 | `local file paths are not allowed over HTTP for 'audio'` | This is a change in how Tela 0.5.22+ handles the multipart `audio` field; after updating the plugin, video jobs pass the audio mode through `options` |
 | The DSH local image generation/editing switch cannot be turned on | Text to image and Image edit must each have a current version that passes validation; open "Modify configuration" on both pages to view the specific errors |
 | Changes to the engine/model do not take effect | Select or save the version in the feature; it switches automatically before generation, or you can click "Switch and restart" in the summary |
-| You want to clear what you entered | "Clear draft…" in the top bar clears only the feature forms and leaves configurations and files untouched |
+| You want to clear what you entered | "Clear draft…" in the top bar clears the feature forms, Person swap results, and completed/failed upscale task records; running or queued Person swap jobs stay, while configurations and generated files are untouched |
 | You want to free space on the C: drive | Models, caches, and outputs are already under the installation folder; if `C:\Users\<you>\.cache\tela` was left over from earlier, you can delete it yourself |
 
 See [MODELS.md](MODELS.md) for the complete model links; see `DETAIL.md` for more implementation details and `AGENT.md` for the troubleshooting manual. The panel top bar also provides "Documentation", "Model downloads", and "Credits" for documentation, download addresses, and project links.

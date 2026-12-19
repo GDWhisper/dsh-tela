@@ -2,6 +2,42 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.4.0 — 2026-12-20
+
+### English
+
+#### Reliable shared media player
+
+- The shared Tela player now fetches the complete video or audio file into a local Blob before playback and then uses the browser's native `<video controls>` / `<audio controls>`. Seeking no longer depends on whether a streamed file is considered seekable; the v1.3.0 self-drawn timeline is removed. The modal shows loading, media-error, and retry states, and opening another item remounts the player.
+- Full-file loading uses temporary memory proportional to file size. Saved clips, temporary results, guide videos, and the video library still share this one player.
+- README and player/playback documentation were updated to describe the new loading path.
+
+#### Skill-driven person-swap prompt harness
+
+- Person swap now requires each replaced character's reference pair in upload order: a face close-up followed by a three-view. One target uses 2 images; two targets use 4, filled consecutively from slot 1. The Person swap panel enforces this for both AI image prompt and submission, and `POST /remake/prompt` rejects other reference counts.
+- The new **Target and reference mapping** field is authoritative. There is no automatic left/right or upload-order default; AI image prompt stops and asks for an explicit mapping instead of guessing.
+- AI image prompt now runs as a bounded harness: a vision preflight identifies the video principal people and validates the mapping, the model loads the fixed base and scenario skills under `skills/person-swap` plus the editable experience field and writes the six MiniMax-H3 section bodies itself, and the harness validates the result and repairs at most once. No tools are exposed to the model.
+- The old `targetTraits` fact-extraction and host-rendered prompt path was removed. `POST /remake/prompt` adds `skillNotes`; the generated prompt remains editable. In-panel help and the English/Chinese docs were updated.
+- Editable experience is capped at 4000 characters; the UI shows a counter and the server rejects overlong input instead of truncating it silently.
+- Running and queued Person swap jobs now appear in their own section, separate from completed/failed results. Clear draft clears only finished Person swap results and leaves running/queued jobs alone; the engine cannot interrupt them, and already generated files are not deleted.
+
+### 中文
+
+#### 共用媒体播放器修复
+
+- 共用播放器现在会先把完整视频或音频取回为本地 Blob 再播放，并使用浏览器原生 `<video controls>` / `<audio controls>`；拖动和点击跳转不再依赖流式视频是否被浏览器视为可 seek，v1.3.0 的自绘时间轴已移除。弹窗中加入加载中、媒体错误和重试状态，切换播放项时会重建播放器。
+- 完整载入会占用与文件大小成正比的临时内存；已保存成片、临时结果、引导视频和视频库仍共用这一个播放器。
+- 同步更新 README 及播放器/播放路径文档。
+
+#### skill 驱动的换人提示词 harness
+
+- 换人现在要求每个被替换角色按上传顺序放一组参考图：脸部特写在前、三视图在后。一个目标用 2 张，两个目标用 4 张，且从第 1 槽起连续填。换人面板在 AI 读图和提交时都检查；`POST /remake/prompt` 会拒绝其他参考图数量。
+- 新增的「目标与参考图映射」字段是唯一替换依据。不按左/右或上传顺序自动默认；对应关系不明确时，AI 读图会停下并要求写清，不会猜。
+- AI 读图改为有边界的 harness：先用视觉模型做场景规划并校验映射，再加载 `skills/person-swap` 的固定基础 / 场景 skill 和可编辑补充经验，由模型自己写官方 MiniMax-H3 六段式正文，harness 校验后最多自动修复一次。模型不使用工具。
+- 移除了旧的 `targetTraits` 抽取与 Host 拼提示词链路。`POST /remake/prompt` 新增 `skillNotes`；生成结果仍可在提示词框编辑。面板帮助和中英文文档同步更新。
+- 可编辑经验限制为 4000 字；界面显示字数，服务端会拒绝超长输入，不再静默截断。
+- 换人页现在把正在执行或排队的任务与已完成/已失败的生成结果分开展示。清空草稿只清空已完成/已失败的换人结果，正在执行或排队的任务保留；引擎不支持中断渲染，已经生成的文件也不会被删除。
+
 ## v1.3.1 — 2026-12-19
 
 ### English

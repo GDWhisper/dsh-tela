@@ -226,7 +226,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 | 字段 | 说明 |
 |---|---|
-| `prompt` | 提示词。H3 用三段式 / 六段式；Viggle 换人的 AI 读图生成官方 H3 六段式，也可手写 |
+| `prompt` | 提示词。H3 用三段式 / 六段式；Viggle 换人的 AI 读图由 harness 和模型读取 skill 写出官方 H3 六段式，也可手写 |
 | `first` / `last` | 首帧 / 尾帧图片的本地绝对路径（插件 multipart 上传） |
 | `refs` | 参考素材数组，最多 9 个；图片或视频，逐个 multipart `ref` 上传 |
 | `pins` | 可选，逗号分隔的帧号（与已填参考图顺序对应），全部留空则整个字段省略；换人通常不钉，换场景建议钉帧（见 7.1） |
@@ -249,11 +249,12 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 ### 7.1 换人 / 换场景（Viggle Remake）
 
-- 参考图槽复用首尾帧的 `ImageSlot` / `ImageBox`：点击选中后粘贴、拖入、上传/更换、放大、清除；换人固定 4 个槽、换场景固定 2 个槽，读取旧草稿时补齐，空槽不参与编号也不提交；已填槽按顺序显示并提交为 `<Picture N>`。
+- 参考图槽复用首尾帧的 `ImageSlot` / `ImageBox`：点击选中后粘贴、拖入、上传/更换、放大、清除；换人固定 4 个槽、换场景固定 2 个槽，读取旧草稿时补齐，空槽不参与编号也不提交；已填槽按顺序显示并提交为 `<Picture N>`。换人界面要求从第 1 槽起连续填 2 张或 4 张，每组依次为脸部特写、三视图；AI 读图和提交都会检查这个规则。
 - 根节点 `onPaste` / `onDrop` 优先当前选中槽，其次下一个空槽，槽满时最后一个槽；引导视频拖放和 `ImageBox` 拖放都会阻止冒泡，避免重复处理。
-- 换人页使用「AI 读图生成」：先在提示词框写目标说明，再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`）。当前 DSH 模型读取参考图和引导视频抽帧，返回目标、原目标原貌（`targetTraits`）、参考图分工、外观、服装、手持物和其他可见人物等结构化事实；Host 渲染官方 MiniMax-H3 六段式：原目标外貌写入 `<Video 1>`，`retention_analysis` 明确写原目标被移除、由 `<Subject 1>` 取代，`detailed_description` 写出原人物不再出现的排除句；其他可见人物为 `<Subject N>` 并 `fully_preserved`。生成内容固定为英文（`language` 只影响界面提示/错误消息语言）。需要支持图片输入的模型；参考图顺序仍对应 `<Picture 1>`…，换场景当前仍用六段式模板。
-- 钉帧由 API 的 `pins` 逐个参考图传递，API 可省略。官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明：无 pin 时参考图只是外观参考，模型自行决定位置；有切镜或构图重要时应钉帧。因此换人通常不必钉帧，换场景目标帧建议钉到来源帧；Tela 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验尚未强制换场景至少一个 pin。界面中换人钉帧在“高级：按帧锁定”折叠内，换场景钉帧直接显示在目标帧下方。
+- 换人页使用「AI 读图生成」：在「目标与参考图映射」里写清每组参考图替换视频中的哪个人（不会按左/右或上传顺序猜），再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`、`skillNotes`，其中 `skillNotes` 最多 4000 字）。Harness 先用当前 DSH 视觉模型做场景规划，识别视频主人物并确认映射；再加载 `skills/person-swap` 中固定的基础 / 场景 skill 和用户补充经验；由模型自己写官方 MiniMax-H3 六段式正文；随后校验字段、标签、参考图角色、目标 / 保留主体和禁止项，失败时最多自动修复一次。模型不调用工具。生成正文固定为英文（`language` 只影响界面提示/错误消息语言）。不再提取或注入原目标的 `targetTraits`。需要支持图片输入的模型；参考图顺序对应 `<Picture 1>`…，换场景当前仍用六段式模板。
+- 钉帧由 API 的 `pins` 逐个参考图传递，API 可省略。官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明：无 pin 时参考图只是外观参考，模型自行决定位置；有切镜或构图重要时应钉帧。因此换人通常不必钉帧，换场景目标帧建议钉到来源帧；Tela 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验尚未强制换场景至少一个 pin。界面中换人钉帧在「帧锁定」折叠内，换场景钉帧直接显示在目标帧下方。
 - 结果区复用 `renderTaskPanel` / `JobRow`，提供与首尾帧相同的任务操作；换人任务按 `换人|person-swap-`、换场景任务按 `换场景|scene-change-` 名称前缀筛选，首尾帧仍按 `source` 归属片段。
+- 换人页把正在执行或排队的任务与已完成/已失败的生成结果分开展示；清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已完成/已失败的换人结果，正在执行或排队的任务保留。引擎不能中断渲染，但保留的任务不受影响；已经生成的文件不会被删除。
 
 ---
 
@@ -283,7 +284,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - `POST /extract-last-frame { path }`：抽真正最后一帧到 `input\尾帧-<时间>-<原名>.png`
 - 视频库/已保存任务的「续首尾帧」「续参考图」：新建镜头放到对应队列**最上面**（有首帧或参考图 1），切页并滚到顶部
 - `POST /concat { paths[] }`：只允许输出目录内的文件；按传入顺序合并；结果 `长视频-MMDD-HHmm.mp4`，先 copy 后 reencode；返回 `{ path, name, mode }`
-- 统一播放器：所有播放都走 `/clip?path=...`（未保存临时结果用 `/preview?id=...`）；`/file`、`/open-presets` 已移除；原生 `<video controls>` 已关闭，进度条为自绘控件（点击/拖动直接设置 `currentTime`）
+- 统一播放器：所有播放都走 `/clip?path=...`（未保存临时结果用 `/preview?id=...`）；`/file`、`/open-presets` 已移除；播放器先用 `fetch` 把完整视频/音频取回为 Blob，再用浏览器原生 `<video controls>` / `<audio controls>` 播放，拖动和点击跳转不再依赖流式 Range 缓存状态。加载中、媒体错误和重试都在 `VideoModal` 中处理，切换播放项会重建播放器
 - 视频库分页接口 `/outputs` 会附带 `probe` 与 `meta`（index 记录）
 
 ---
