@@ -2,6 +2,34 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.5.0 — 2026-12-21
+
+### English
+
+#### AI-planned long videos with per-segment prompt writing
+
+- Long video now defaults to **AI dynamic** mode. A planning stage loads the fixed plan skills under `skills/long-video`, chooses 2–12 clips and each clip's frame count (5–362 frames at 24 fps, `17n+5`; 362 frames ≈ 15.08 s), and returns a validated JSON plan containing characters, setting, lighting, camera, audio, anchors, and each clip's start/beat/end. Validation gets at most one repair.
+- Every clip prompt is now written immediately before that clip is generated, using the current plan and the actual start frame: the uploaded first frame for clip 1 in first-frame mode, or the real last frame of the previous clip for later clips. The model records a short start observation and writes the three H3 FL2VA fields. Text-only mode uses no starting image for clip 1. Actual frames take precedence when they differ from planned start states.
+- The new `longfilm-harness.js` validates plan and segment output, including H3 field structure, `[Shot 1]` and later `[Shot N] At MM:SS.mmm` timestamps, forbidden `<Picture N>/<Video N>/<Audio N>` tags, and continuity anchors across the H3 fields (visual anchors in the visual field, audible anchors in the sound fields). Each call gets at most one repair. Per-call `maxTokens` budgets are 6000 for both planning and segment writing; the old aggregated single-call limit is gone. Repair after invalid JSON does not echo the malformed output and runs at a lower temperature.
+- First-frame mode requires and uses the uploaded first frame for clip 1. The panel keeps the planning button clickable and warns when the frame is missing instead of disabling it or silently downgrading. Text-only mode ignores the uploaded first frame for planning and clip 1. Long-video planning and prompt writing do not check whether the model can read images; failures are reported instead of downgrading.
+- The panel shows a read-only AI plan, allows expanding the actual prompts for the run, and displays long-video progress labels in the selected interface language. Manual storyboard mode remains for hand-edited clip workflows; per-clip manual duration inputs are capped at 15 seconds.
+- The selected long-video prompt style is applied only while writing segment prompts, not during planning. For that writer context, Markdown sections of the style extra whose headings prescribe output modes/formats or bilingual duplicate delivery (for example Mode A–J) are omitted in memory; the stored style file is unchanged.
+- **Breaking:** the legacy single-pass `POST /long-video/prompt` route and the old AI long-text buttons were removed. Use `/long-video/plan` followed by `/long-film/start` with a `dynamic` object. Manual storyboard remains for hand-edited clips.
+- Added `test/longfilm-harness.test.mjs` (9 Node tests) and the `npm test` script. Updated Chinese/English user documentation, developer reference documentation, and package metadata.
+
+### 中文
+
+#### AI 规划、逐段写提示词的长视频
+
+- 长视频默认改为「AI 动态」模式。规划阶段加载 `skills/long-video` 的固定规划 skill，决定 2–12 段和每段帧数（24fps、5–362 帧、必须符合 `17n+5`；362 帧约 15.08 秒），输出并校验包含 characters/setting/lighting/camera/audio/anchors 和每段 start/beat/end 的 JSON 计划；校验失败最多修复一次。
+- 每段提示词改为在该段生成前才写：使用当前计划和真实起始帧（首帧模式第 1 段使用上传首帧；后续段使用上一段真实末帧）。模型先记录简短起始观察，再写 H3 FL2VA 三段式字段；纯文字模式第 1 段不带起始图。实际画面与计划起始状态冲突时以实际画面为准。
+- 新增 `longfilm-harness.js` 校验计划和分段输出，包括 H3 字段结构、`[Shot 1]` 与后续 `[Shot N] At MM:SS.mmm` 时间戳、禁止 `<Picture N>/<Video N>/<Audio N>` 引用标签，以及三个 H3 字段中的计划锚点连续性（视觉锚点写画面字段，声音锚点写声音字段）。每次调用最多修复一次；规划与每段写作的单次 `maxTokens` 都是 6000，旧的聚合单次上限已移除。无效 JSON 的修复不回显坏输出，并降低修复温度。
+- 首帧模式要求并让第 1 段使用上传首帧。没有上传首帧时，面板规划按钮仍可点击并提示先上传，不会静默禁用或降级；纯文字模式的规划与第 1 段都忽略上传的首帧。长视频规划和逐段提示词写作不检查模型是否能读图，调用失败时直接报错，不降级为纯文字。
+- 面板显示只读 AI 计划，可展开本轮实际提示词；长视频生成阶段和错误提示跟随中英文界面语言。保留「手动分镜」用于手动拆分/编辑；每段手动时长输入上限为 15 秒。
+- 所选长视频提示词风格只在逐段写提示词时生效，规划阶段不使用。写入前会把风格 extra 中标题为输出模式/输出格式/双语交付（例如 Mode A–J）的 Markdown 章节从该次上下文剔除；原风格文件不改。
+- **破坏性变更：** 旧单次 `POST /long-video/prompt` 路由和旧的 AI 写长文按钮已移除。请使用 `/long-video/plan`，再用带 `dynamic` 对象的 `/long-film/start`。手动分镜仍可用于手动编辑片段。
+- 新增 `test/longfilm-harness.test.mjs`（9 个 Node 测试）和 `npm test` 脚本；同步更新中英文用户文档、开发参考文档和包元数据。
+
 ## v1.4.0 — 2026-12-20
 
 ### English

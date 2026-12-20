@@ -2092,6 +2092,7 @@ const normalizeRefSlots = (refs, limit) => {
     const freshLongForm = () => ({
       name: '', idea: '', master: '', first: '', ratio: '9:16', mp: 1, audio: 'generate',
       segments: [newLongSegment(5), newLongSegment(5)],
+      mode: 'auto', plan: null, planMode: '',
     })
     // Split "片段1：... 片段2：..." (also tolerates 片段 1 / 第1段 / markdown
     // headings and bold labels) into individual H3 prompts.
@@ -4812,7 +4813,9 @@ const normalizeRefSlots = (refs, limit) => {
         ' 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成'
         + '安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。'),
       docList([
-        '· 本地运行：视频和提示词不离开本机。',
+        uiLang === 'en'
+          ? '· Local generation: videos are rendered by the local tela engine; long-video AI planning, AI prompt writing, person-swap and similar chat-model features send the necessary text and first/last-frame images to the configured DSH model provider.'
+          : '· 本地生成：视频由本机 tela 引擎生成；长视频 AI 规划、AI 写提示词、换人等对话模型功能会把必要的文字、首帧/尾帧图片发给当前 DSH 模型提供方。',
         '· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。',
         '· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。',
         '· 功能齐全：首尾帧、参考图、文生图、图生图、重绘、长视频、换人、换场景、超分、图片库、视频库。',
@@ -4864,8 +4867,9 @@ const normalizeRefSlots = (refs, limit) => {
         h('b', { style: { color: c.text } }, '文生图 / 图生图 / 重绘：'),
         ' 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；图生图版本可再选一个视频 VAE（用来编码参考图），LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。',
         h('b', { style: { color: c.text } }, '长视频：'),
-        ' 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。'
-        + '它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。',
+        uiLang === 'en'
+          ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining."
+          : ' 默认是 AI 动态模式：选第 1 段首帧（可不选）→ 写整体想法 → 点「纯文字 AI 规划」或「AI 根据首帧规划」→ 检查 AI 决定的段数和每段帧数 → 点「开始生成长视频」。每段提示词会在生成时按上一段真实最后一帧（首帧模式的首段用首帧）逐段写出。切到「手动分镜」可以自己写片段提示词；手动模式仍然使用选中的 FL2VA 引擎和同样的尾帧续接。',
         h('b', { style: { color: c.text } }, '换人 / 换场景：'),
         ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；换人时底图和钉帧都可选。每个被替换人物按顺序放两张参考图（脸部特写、三视图），在「目标与参考图映射」里写清谁换谁，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
         h('b', { style: { color: c.text } }, '超分：'),
@@ -8670,6 +8674,11 @@ const normalizeRefSlots = (refs, limit) => {
             mp: saved.mp === undefined || saved.mp === '' ? fallback.mp : saved.mp,
             audio: ['generate', 'none'].includes(saved.audio) ? saved.audio : fallback.audio,
             segments,
+            mode: saved.mode === 'manual' ? 'manual' : 'auto',
+            plan: saved.plan && Array.isArray(saved.plan.segments) ? saved.plan : null,
+            planMode: saved.plan && Array.isArray(saved.plan.segments)
+              ? (saved.planMode === 'firstframe' ? 'firstframe' : 'text')
+              : '',
           }
         } catch { return fallback }
       })
@@ -8680,6 +8689,7 @@ const normalizeRefSlots = (refs, limit) => {
             name: longForm.name, idea: longForm.idea, master: longForm.master, first: longForm.first,
             ratio: longForm.ratio, mp: longForm.mp, audio: longForm.audio,
             segments: longForm.segments,
+            mode: longForm.mode, plan: longForm.plan, planMode: longForm.planMode,
           }))
         } catch { /* storage blocked */ }
       }, [longForm])
@@ -9780,6 +9790,48 @@ const normalizeRefSlots = (refs, limit) => {
       }
 
       const startLongFilm = () => run(async () => {
+        if (longForm.mode !== 'manual') {
+          const plan = longForm.plan
+          if (!plan || !Array.isArray(plan.segments)) {
+            throw new Error(uiLang === 'en' ? 'Generate an AI plan first' : '先生成 AI 动态计划')
+          }
+          if (longForm.planMode === 'firstframe' && !String(longForm.first || '').trim()) {
+            throw new Error(uiLang === 'en'
+              ? 'Upload the first frame for clip 1 first, or regenerate the plan with text-only mode'
+              : '先上传「第 1 段首帧」，或改用纯文字规划重新生成计划')
+          }
+          await ensureEngineForPage('fl')
+          const shots = plan.segments.map((segment, index) => {
+            const settingShot = longShotOf({ seconds: Number(segment.frames) / 24, frames: segment.frames })
+            return {
+              source: 'long-film-plan-' + index,
+              name: '',
+              prompt: '',
+              first: index === 0 && longForm.planMode === 'firstframe' ? String(longForm.first || '') : '',
+              last: '',
+              size: sizeFor(settingShot),
+              frames: segment.frames,
+              seed: '-1',
+              audio: longForm.audio || 'generate',
+            }
+          })
+          const dynamic = {
+            plan,
+            mode: longForm.planMode === 'firstframe' ? 'firstframe' : 'text',
+            idea: String(longForm.idea || ''),
+            promptProfileId: activePromptProfile('long').id,
+          }
+          await call('POST', '/long-film/start', {
+            shots,
+            name: longForm.name || (uiLang === 'en' ? defaultNamePrefix('long') + shortStamp() : ''),
+            lang: uiLang,
+            dynamic,
+          })
+          flash(uiLang === 'en'
+            ? 'Dynamic long-video generation started'
+            : '长视频开始动态生成', c.ok)
+          return
+        }
         const segments = longForm.segments || []
         if (segments.length < 2) throw new Error('长视频至少需要 2 个片段')
         for (let i = 0; i < segments.length; i += 1) {
@@ -9821,23 +9873,37 @@ const normalizeRefSlots = (refs, limit) => {
 
       const longWriteSegments = (withFirst) => run(async () => {
         const idea = String(longForm.idea || '').trim()
-          || (withFirst ? '根据第 1 段首帧画面，写 ' + longForm.segments.length + ' 个连续片段的故事。' : '')
-        if (!idea) throw new Error('先在「整体想法」里写一句或一段故事')
-        if (withFirst && !longForm.first) throw new Error('先上传「第 1 段首帧」')
-        if (longForm.segments.length < 2) throw new Error('至少要有 2 个片段')
+        if (!withFirst && !idea) {
+          flash(uiLang === 'en'
+            ? 'Write the overall story idea first.'
+            : '先在「整体想法」里写一句或一段故事', c.warn)
+          return
+        }
+        if (withFirst && !String(longForm.first || '').trim()) {
+          flash(uiLang === 'en'
+            ? 'Upload the first frame for clip 1 first, or use the text-only plan.'
+            : '先上传「第 1 段首帧」，或者改用纯文字规划', c.warn)
+          return
+        }
         setLongPromptBusy(true)
         try {
-          const longProfile = activePromptProfile('long')
-          const out = await call('POST', '/long-video/prompt', {
+          const out = await call('POST', '/long-video/plan', {
+            mode: withFirst ? 'firstframe' : 'text',
             idea,
-            durations: longForm.segments.map((seg) => Number(seg.seconds) || 5),
             first: withFirst ? longForm.first : '',
-            promptProfileId: longProfile.id,
+            language: uiLang === 'en' ? 'en' : 'zh',
           })
-          setLongForm((prev) => Object.assign({}, prev, { master: out.text || '' }))
-          flash('已写好分段长文'
-            + (out.note ? '（' + out.note + '）' : (withFirst && out.images ? '（已读取首帧图片）' : ''))
-            + '，检查后点下面的「拆分到片段」', out.note ? c.warn : c.ok)
+          const plan = out.plan
+          const planSegments = plan && Array.isArray(plan.segments) ? plan.segments : []
+          const totalFrames = planSegments.reduce((sum, segment) => sum + (Number(segment.frames) || 0), 0)
+          setLongForm((prev) => Object.assign({}, prev, {
+            plan,
+            planMode: out.mode === 'firstframe' ? 'firstframe' : 'text',
+          }))
+          flash(uiLang === 'en'
+            ? 'AI plan ready: ' + planSegments.length + ' clips · ' + (totalFrames / 24).toFixed(2) + ' s total; review it, then start generation.'
+            : 'AI 计划已生成：' + planSegments.length + ' 段 · 总时长约 ' + (totalFrames / 24).toFixed(2) + ' 秒；检查后开始生成',
+          c.ok)
         } finally {
           setLongPromptBusy(false)
         }
@@ -10346,19 +10412,72 @@ const normalizeRefSlots = (refs, limit) => {
         ratio: longForm.ratio, mp: longForm.mp, audio: longForm.audio,
         manual: false, sizeText: '', framesText: '',
       })
+      const longMode = longForm.mode === 'manual' ? 'manual' : 'auto'
+      const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null
+      const longPlanSummaryText = () => {
+        if (!longPlan) return ''
+        const en = uiLang === 'en'
+        const plan = longPlan
+        const lines = []
+        lines.push((en ? 'Plan mode: ' : '规划模式：')
+          + (longForm.planMode === 'firstframe'
+            ? (en ? 'first frame' : '首帧')
+            : (en ? 'text only' : '纯文字')))
+        const totalFrames = plan.segments.reduce((sum, segment) => sum + (Number(segment.frames) || 0), 0)
+        lines.push((en ? 'Clips: ' : '片段数：') + plan.segments.length
+          + (en ? ' · ' : ' · 总时长约 ') + (totalFrames / 24).toFixed(2) + (en ? ' s' : ' 秒'))
+        if (Array.isArray(plan.characters) && plan.characters.length) {
+          lines.push('', en ? 'Characters:' : '角色：')
+          plan.characters.forEach((item) => lines.push('- ' + item))
+        }
+        if (plan.setting) lines.push('', (en ? 'Setting: ' : '场景：') + plan.setting)
+        if (plan.lighting) lines.push((en ? 'Lighting: ' : '光线：') + plan.lighting)
+        if (plan.camera) lines.push((en ? 'Camera: ' : '镜头：') + plan.camera)
+        if (plan.audio) lines.push((en ? 'Audio: ' : '声音：') + plan.audio)
+        if (Array.isArray(plan.anchors) && plan.anchors.length) {
+          lines.push((en ? 'Anchors: ' : '锚点：') + plan.anchors.join(', '))
+        }
+        plan.segments.forEach((segment, index) => {
+          lines.push('', (en ? 'Clip ' : '片段 ') + (index + 1)
+            + ' · ' + segment.frames + (en ? ' frames' : ' 帧')
+            + ' / ' + (Number(segment.frames) / 24).toFixed(2) + (en ? ' s' : ' 秒'))
+          lines.push((en ? 'Start: ' : '起始：') + segment.start)
+          lines.push((en ? 'Beat: ' : '动作：') + segment.beat)
+          lines.push((en ? 'End: ' : '结束：') + segment.end)
+        })
+        return lines.join('\n')
+      }
       const longPromptMissing = longForm.segments.findIndex((seg) => !String(seg.prompt || '').trim())
       const imageBusyNow = Boolean(state && state.imageBusy)
       const upscalesActiveNow = Boolean(state && Array.isArray(state.upscales)
         && state.upscales.some((row) => row.status === 'running' || row.status === 'queued' || row.status === 'orphan'))
       const longProblems = []
-      if (longForm.segments.length < 2) longProblems.push('至少需要 2 个片段')
-      if (longPromptMissing >= 0) longProblems.push('第 ' + (longPromptMissing + 1) + ' 段还没有提示词')
+      if (longMode === 'auto') {
+        if (!longPlan) {
+          longProblems.push(uiLang === 'en' ? 'Generate the AI plan first' : '先生成 AI 动态计划')
+        } else {
+          if (longPlan.segments.length < 2) {
+            longProblems.push(uiLang === 'en' ? 'The plan needs at least 2 clips' : '计划至少需要 2 个片段')
+          }
+          if (longPlan.segments.length > 12) {
+            longProblems.push(uiLang === 'en' ? 'The plan has too many clips (max 12)' : '计划片段太多（最多 12 段）')
+          }
+          if (longForm.planMode === 'firstframe' && !String(longForm.first || '').trim()) {
+            longProblems.push(uiLang === 'en'
+              ? 'Upload the first frame for clip 1, or regenerate the plan with text-only mode'
+              : '先上传「第 1 段首帧」，或改用纯文字规划重新生成计划')
+          }
+        }
+      } else {
+        if (longForm.segments.length < 2) longProblems.push('至少需要 2 个片段')
+        if (longPromptMissing >= 0) longProblems.push('第 ' + (longPromptMissing + 1) + ' 段还没有提示词')
+      }
       if ((((modelPages.fl || {}).summary || {}).kind) === 'latent') {
       longProblems.push('长视频暂不支持二采，请先在首尾帧页切回 Pika H3 或其他 H3')
       }
       if (imageBusyNow) longProblems.push('图片生成还在占用引擎，等它完成后再开始长视频')
       if (upscalesActiveNow) longProblems.push('超分还在使用显卡，等它完成后再开始长视频')
-      const longStartBlocked = Boolean(longFilmInfo.running) || longProblems.length > 0
+      const longStartBlocked = Boolean(longFilmInfo.running) || Boolean(longPromptBusy) || longProblems.length > 0
       const workInProgress = Boolean(longFilmInfo.running
         || jobs.some((job) => job.status !== 'completed' && job.status !== 'failed')
         || imageBusyNow
@@ -10405,6 +10524,28 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', { style: { fontSize: 11.5, color: c.text2 } }, '多段自动串行生成，最后拼成一条；使用首尾帧功能当前选中的 FL2VA 模型版本')),
         h('section', { style: longSectionStyle },
           longSectionTitle(1, '首帧图与整体想法', '第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧'),
+          h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+            h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+              uiLang === 'en' ? 'Generation mode' : '生成方式'),
+            h('select', {
+              value: longMode,
+              disabled: longPromptBusy || longFilmInfo.running,
+              onChange: (event) => setLongForm((prev) => Object.assign({}, prev, {
+                mode: event.target.value === 'manual' ? 'manual' : 'auto',
+              })),
+              style: {
+                padding: '6px 10px', borderRadius: 8, fontSize: 12.5, color: c.text,
+                background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
+              },
+            },
+            h('option', { value: 'auto' }, uiLang === 'en' ? 'AI dynamic (default)' : 'AI 动态（默认）'),
+            h('option', { value: 'manual' }, uiLang === 'en' ? 'Manual storyboard' : '手动分镜')),
+            longMode === 'auto'
+              ? h('span', { style: { fontSize: 11.5, color: c.text2 } },
+                uiLang === 'en'
+                  ? 'The AI chooses clip count and clip frames; prompts are written one by one from the real tail frame during generation.'
+                  : 'AI 自行决定段数和每段帧数；生成时按实际尾帧逐段写提示词')
+              : null),
           h('div', { style: { display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' } },
             h('div', { style: { flex: '0 0 auto', display: 'grid', gap: 6 } },
               h(ImageSlot, {
@@ -10418,7 +10559,9 @@ const normalizeRefSlots = (refs, limit) => {
                 onClear: () => setLongForm((prev) => Object.assign({}, prev, { first: '' })),
               }),
               h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7, maxWidth: 190 } },
-                '可选：不传图就是纯文字生成。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。')),
+                uiLang === 'en'
+                  ? "Used by the first-frame plan and manual storyboard for clip 1; the text-only plan ignores it. Drag in, click, or press Ctrl+V to paste; later clips continue from the previous clip's last frame."
+                  : '用于「AI 根据首帧规划」和手动分镜的第 1 段；纯文字规划不使用这张图。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。')),
             h('div', { style: { flex: '1 1 340px', minWidth: 280, display: 'grid', gap: 8 } },
               field('名称（可选）', input({
                 value: longForm.name,
@@ -10433,60 +10576,109 @@ const normalizeRefSlots = (refs, limit) => {
                   onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { idea: event.target.value })),
                   style: Object.assign({}, longTextArea, { minHeight: 76 }),
                 })),
-              h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 } },
-                field('片段数量（2–12）', h(NumberBox, {
-                  min: 2, max: 12, step: 1, value: longForm.segments.length, onCommit: setLongSegmentCount,
-                })),
-                field('每段时长（秒）', h(NumberBox, {
-                  min: 0.2, max: 60, step: 0.1, value: longUniformSeconds,
-                  placeholder: longUniformSeconds === '' ? '各段不同' : '',
-                  onCommit: setAllLongSeconds,
-                }))),
-              h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-                '共 ' + longForm.segments.length + ' 段 · 总时长约 ' + longTotalSeconds.toFixed(2)
-                  + ' 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长'),
-              h('div', { style: { display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' } },
-                h('button', {
-                  type: 'button',
-                  disabled: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2,
-                  onClick: () => longWriteSegments(false),
-                  style: Object.assign({}, longPrimary, {
-                    opacity: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2 ? 0.55 : 1,
-                    cursor: longPromptBusy || !String(longForm.idea || '').trim() || longForm.segments.length < 2 ? 'default' : 'pointer',
+              longMode === 'manual'
+                ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 } },
+                  field('片段数量（2–12）', h(NumberBox, {
+                    min: 2, max: 12, step: 1, value: longForm.segments.length, onCommit: setLongSegmentCount,
+                  })),
+                  field('每段时长（秒）', h(NumberBox, {
+                    min: 0.2, max: 15, step: 0.1, value: longUniformSeconds,
+                    placeholder: longUniformSeconds === '' ? '各段不同' : '',
+                    onCommit: setAllLongSeconds,
+                  })))
+                : null,
+              longMode === 'manual'
+                ? h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
+                  uiLang === 'en'
+                    ? 'Clips: ' + longForm.segments.length + ' · total about ' + longTotalSeconds.toFixed(2)
+                      + ' s; each clip 0.2–15 s (5–15 s recommended); edit the prompts directly in manual mode.'
+                    : '共 ' + longForm.segments.length + ' 段 · 总时长约 ' + longTotalSeconds.toFixed(2)
+                      + ' 秒；每段 0.2–15 秒（建议 5–15 秒）；手动模式请直接编辑下方提示词')
+                : null,
+              longMode === 'auto'
+                ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' } },
+                  h('button', {
+                    type: 'button',
+                    disabled: longPromptBusy || longFilmInfo.running,
+                    onClick: () => longWriteSegments(false),
+                    title: uiLang === 'en'
+                      ? 'Plan without using the first frame; clip 1 is generated from the plan only'
+                      : '纯文字规划不使用首帧，第 1 段只按计划生成',
+                    style: Object.assign({}, longPrimary, {
+                      opacity: longPromptBusy || longFilmInfo.running ? 0.55 : 1,
+                      cursor: longPromptBusy || longFilmInfo.running ? 'default' : 'pointer',
+                    }),
+                  }, longPromptBusy
+                    ? (uiLang === 'en' ? 'AI is planning…' : 'AI 正在规划…')
+                    : (longPlan
+                      ? (uiLang === 'en' ? 'Re-plan (text)' : '重新规划（纯文字）')
+                      : (uiLang === 'en' ? 'Text-only AI plan' : '纯文字 AI 规划'))),
+                  h('button', {
+                    type: 'button',
+                    disabled: longPromptBusy || longFilmInfo.running,
+                    onClick: () => longWriteSegments(true),
+                    title: longForm.first
+                      ? (uiLang === 'en'
+                        ? 'Send the first frame to the AI so the plan starts from it'
+                        : '把第 1 段首帧发给 AI，让计划从这张图开始')
+                      : (uiLang === 'en'
+                        ? 'No first frame yet; click to get a reminder'
+                        : '还没有上传首帧，点击后会提示先上传'),
+                    style: Object.assign({}, longPrimary, {
+                      opacity: longPromptBusy || longFilmInfo.running ? 0.55 : 1,
+                      cursor: longPromptBusy || longFilmInfo.running ? 'default' : 'pointer',
+                    }),
+                  }, longPromptBusy
+                    ? (uiLang === 'en' ? 'AI is planning…' : 'AI 正在规划…')
+                    : (longPlan
+                      ? (uiLang === 'en' ? 'Re-plan (first frame)' : '重新规划（根据首帧）')
+                      : (uiLang === 'en' ? 'AI plan from first frame' : 'AI 根据首帧规划'))),
+                  h(PromptProfileMenuButton, {
+                    group: 'long',
+                    profile: activePromptProfile('long'),
+                    profiles: promptProfilesForGroup('long'),
+                    unified: true,
+                    onSelectProfile: (id) => changePromptProfile('long', id),
+                    onManage: () => openPromptManager('long'),
+                    panelRef: panelRootRef,
                   }),
-              }, longPromptBusy ? 'AI 正在写…' : '纯文字 AI 写长文'),
-                h('button', {
-                  type: 'button',
-                  disabled: longPromptBusy || !longForm.first || longForm.segments.length < 2,
-                  onClick: () => longWriteSegments(true),
-                  title: longForm.first ? '把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致' : '先上传第 1 段首帧',
-                  style: Object.assign({}, longPrimary, {
-                    opacity: longPromptBusy || !longForm.first || longForm.segments.length < 2 ? 0.55 : 1,
-                    cursor: longPromptBusy || !longForm.first || longForm.segments.length < 2 ? 'default' : 'pointer',
-                  }),
-                }, longPromptBusy ? 'AI 正在写…' : 'AI 根据首帧写长文'),
-                h(PromptProfileMenuButton, {
-                  group: 'long',
-                  profile: activePromptProfile('long'),
-                  profiles: promptProfilesForGroup('long'),
-                  unified: true,
-                  onSelectProfile: (id) => changePromptProfile('long', id),
-                  onManage: () => openPromptManager('long'),
-                  panelRef: panelRootRef,
-                }),
-                h('span', { style: { fontSize: 11.5, color: c.text2 } },
-                  '台词保留原文语言，不翻译'))),
+                  h('span', { style: { fontSize: 11.5, color: c.text2 } },
+                    '台词保留原文语言，不翻译'))
+                : null),
             )),
         h('section', { style: longSectionStyle },
-          longSectionTitle(2, '分段长文与画面设置', '先检查或手动修改长文，再设置全片共用的画面参数'),
-          h('div', { style: { display: 'grid', gap: 6 } },
-            h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '分段长文（每段以「片段1：」「片段2：」开头）'),
-            h('textarea', {
-              value: longForm.master,
-              placeholder: 'AI 写完后会出现在这里，也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...',
-              onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { master: event.target.value })),
-              style: Object.assign({}, longTextArea, { minHeight: 190 }),
-            })),
+          longMode === 'auto'
+            ? longSectionTitle(2,
+              uiLang === 'en' ? 'AI dynamic plan and picture settings' : 'AI 动态计划与画面设置',
+              longPlan
+                ? (uiLang === 'en'
+                  ? 'Review the AI-chosen clip count and lengths; each prompt is written from the real tail frame during generation.'
+                  : '先检查 AI 决定的段数和时长；生成时每段提示词会按实际尾帧写出。')
+                : (uiLang === 'en'
+                  ? 'Generate an AI plan with the buttons above.'
+                  : '先用上面的 AI 规划按钮生成计划。'))
+            : longSectionTitle(2, '分段长文与画面设置', '先检查或手动修改长文，再设置全片共用的画面参数'),
+          longMode === 'manual'
+            ? h('div', { style: { display: 'grid', gap: 6 } },
+              h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '分段长文（每段以「片段1：」「片段2：」开头）'),
+              h('textarea', {
+                value: longForm.master,
+                placeholder: uiLang === 'en'
+                  ? 'You can write or edit it yourself:\nClip 1:\nintegrated_multimodal_description: ...\n\nClip 2:\n...'
+                  : '也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...',
+                onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { master: event.target.value })),
+                style: Object.assign({}, longTextArea, { minHeight: 190 }),
+              }))
+            : longPlan
+              ? h('div', { style: { display: 'grid', gap: 6 } },
+                h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+                  uiLang === 'en' ? 'AI dynamic plan (read-only)' : 'AI 动态计划（只读）'),
+                h('textarea', {
+                  value: longPlanSummaryText(),
+                  readOnly: true,
+                  style: Object.assign({}, longTextArea, { minHeight: 190 }),
+                }))
+              : null,
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, alignItems: 'end' } },
             field('画面比例', h('select', {
               value: longForm.ratio,
@@ -10509,8 +10701,12 @@ const normalizeRefSlots = (refs, limit) => {
               },
             }, [['generate', '生成音频'], ['none', '无音频']].map(([value, label]) => h('option', { key: value, value }, label))))),
           h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-            '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。')),
-        h('section', { style: longSectionStyle },
+            longMode === 'auto'
+              ? (uiLang === 'en'
+                ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length."
+                : '画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。')
+              : '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。')),
+        longMode === 'manual' ? h('section', { style: longSectionStyle },
           longSectionTitle(3, '拆分并编辑片段', '把长文拆成片段，检查后一次性生成整条长视频'),
           h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
             h('button', {
@@ -10562,7 +10758,7 @@ const normalizeRefSlots = (refs, limit) => {
                 h('button', { type: 'button', onClick: () => removeLongSegment(segment.id), style: segmentAction }, '删除')),
               h('div', { style: { display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' } },
                 field('时长（秒）', h(NumberBox, {
-                  min: 0.2, max: 60, step: 0.1, value: segment.seconds,
+                  min: 0.2, max: 15, step: 0.1, value: segment.seconds,
                   onCommit: (number) => patchLongSegment(segment.id, { seconds: number }),
                 })),
                 h('span', { style: { fontSize: 11.5, color: c.text2, paddingBottom: 8 } },
@@ -10570,13 +10766,15 @@ const normalizeRefSlots = (refs, limit) => {
                     + (frames / 24).toFixed(2) + ' s')),
               h('textarea', {
                 value: segment.prompt,
-                placeholder: '标准 H3 三段式提示词；可用上面的 AI 写成长文再拆分，也可以直接粘贴',
+                placeholder: uiLang === 'en'
+                  ? 'Standard H3 three-part prompt; paste it directly, or write above and split'
+                  : '标准 H3 三段式提示词；可以直接粘贴，或在上面手动编写后拆分',
                 onChange: (event) => patchLongSegment(segment.id, { prompt: event.target.value }),
                 style: Object.assign({}, longTextArea, { minHeight: 140 }),
               }))
             })),
           h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-            '顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。')),
+            '顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。')) : null,
         h('section', { style: longSectionStyle },
           longSectionTitle(4, '正在生成 / 已完成的视频', '下面的列表会随生成进度自动更新'),
           !longFilmInfo.running ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
@@ -10645,6 +10843,30 @@ const normalizeRefSlots = (refs, limit) => {
                 onClick: () => run(async () => { await call('POST', '/reveal', { path: longFilmInfo.output }) }),
                 style: smallAction,
               }, '在文件夹中查看')) : null) : null,
+          longFilmInfo.dynamic && Array.isArray(longFilmInfo.prompts)
+            && longFilmInfo.prompts.some((text) => String(text || '').trim())
+            ? h('details', {
+              style: {
+                border: '1px solid ' + c.border, borderRadius: 10, padding: '8px 10px', background: c.layer2,
+              },
+            },
+            h('summary', { style: { cursor: 'pointer', fontSize: 12, fontWeight: 600, color: c.text } },
+              uiLang === 'en' ? 'Actual prompts for this run' : '本轮实际提示词'),
+            h('div', { style: { display: 'grid', gap: 8, marginTop: 8 } },
+              longFilmInfo.prompts.map((text, index) => String(text || '').trim()
+                ? h('div', { key: 'long-actual-prompt-' + index, style: { display: 'grid', gap: 4 } },
+                  h('div', { style: { fontSize: 11.5, color: c.text2 } },
+                    (uiLang === 'en' ? 'Clip ' : '片段 ') + (index + 1)),
+                  h('pre', {
+                    style: {
+                      margin: 0, padding: '8px 10px', borderRadius: 8, background: c.layer1,
+                      border: '1px solid ' + c.border, fontSize: 11.5, lineHeight: 1.6,
+                      whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 240, overflow: 'auto',
+                      fontFamily: mono, color: c.text,
+                    },
+                  }, text))
+                : null)))
+            : null,
           h('div', { style: { display: 'grid', gap: 6 } },
             h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '已完成的长视频'),
             finishedLongVideos.length
@@ -14871,7 +15093,9 @@ const normalizeRefSlots = (refs, limit) => {
               ? '· Person swap: guide video, reference images, optional base image/frame pins, prompt, completed/failed results\n'
               : '· 换人：引导视频、参考图、可选底图/钉帧、提示词、已完成/已失败的生成结果\n')
             + '· 换场景：源视频、目标帧、提示词\n'
-            + '· 长视频：整体想法、分段长文、片段提示词\n'
+            + (uiLang === 'en'
+              ? '· Long video: overall idea, AI dynamic plan, manual segmented script, segment prompts\n'
+              : '· 长视频：整体想法、AI 动态计划、手动分段长文、片段提示词\n')
             + '· 超分：勾选和拖入的源文件、已完成/已失败的任务记录\n'
             + '· 视频库：勾选状态\n\n'
             + '不会动：\n· 模型配置 / 路径设置\n'

@@ -262,21 +262,27 @@ Reference numbering and the prompt manifest: Tela numbers images, videos, and ex
 
 ## 8. Long video (current implementation)
 
-- Independent feature, not dependent on the First/Last frame queue; the form is stored in `localStorage['tela-workbench.long.v1']`
-- 2–12 clips, 0.2–60 seconds per clip (5–15 seconds recommended); frame counts follow `17n+5`
-- Prompt generation:
-  - `POST /long-video/prompt { idea, durations[], first?, promptProfileId? }`
-  - Generates a standard three-part long script from text only, with `片段1：` / `片段2：` markers; when `first` exists and the current DSH model supports image input, the first frame of clip 1 is attached
-- Rules: clip count and per-clip duration follow the feature fields; different clip counts/total durations written in the overall idea are ignored; **dialogue, narration/voice-over, lyrics, signage, and on-screen text keep the user's original language and are not translated**; expanded prose for every video mode is fixed to official English, and custom styles cannot change the prose language
-  - The front end's `parseLongSegments` supports `片段1：`, `片段 1`, `第1段`, Markdown headings, `**片段 1：**`, and similar forms
-- Background execution:
-  - Clip 1 uses the shot's first frame (optional); later clips use the previous clip's real last frame as their first frame
-  - Last-frame extraction: `ffmpeg -y -sseof -0.5 -i <source> -vf reverse -frames:v 1 <png>`; on failure it falls back to `-sseof -0.12`
-  - **Do not use `-sseof -0.12` as the first choice**: at 24 fps it usually captures the second-to-last frame, causing jumps and stutters at the seam
-  - Each clip is saved by the long video flow itself after completion to avoid duplication with auto-save; merging happens after all clips finish
-  - Merging: first `ffmpeg -f concat -safe 0 -i list -c copy`; on failure it automatically re-encodes with `libx264 crf16 + aac`
-  - Results are recorded in `library.json` with `source: 'long-video'`
-  - Cancel: stops after the current clip finishes and keeps completed clips
+- Independent feature, not dependent on the First/Last frame queue; the form is stored in `localStorage['tela-workbench.long.v1']` with fields including `mode` (`auto` by default / `manual`), `plan`, `planMode` (`text` / `firstframe`), and manual `segments`. Switching modes does not delete the other mode's content.
+- Fixed harness: `longfilm-harness.js`; fixed skills: `skills/long-video/{plan.md,text-plan.md,first-frame-plan.md,base.md,segment.md}`. The planning and segment-writing stages expose no tools.
+- Planning stage (AI dynamic mode):
+  - `POST /long-video/plan { mode: 'text'|'firstframe', idea, first?, language? }`. `text` sends no first frame; `firstframe` must send an existing image first frame. Uses the current DSH chat model; it does not check whether the model supports image input.
+  - The planner chooses 2–12 clips and each clip's frame count. `frames` must be `5 + 17n` in the 5–362 range (24 fps; 362 frames ≈ 15.08 s). Output JSON `{ characters, setting, lighting, camera, audio, anchors, segments[] }`; each segment has `frames/start/beat/end`, and `anchors` has at least 3 items. Validation failures get at most one automatic repair; if it still fails, the endpoint returns an error.
+  - The planning stage does not use the `long` prompt style; the prompt style applies only when writing segment prompts.
+- Segment writing (runs before each clip is submitted):
+  - Before submitting each clip, `runLongFilm` calls `writeLongVideoSegmentPrompt` with `base.md`, `segment.md`, the global plan and current segment, the original user idea, fixed H3 rules (`promptOfficialRules` / `promptShotRules` / `promptDialogueRule` / `promptSpatialRelationshipRules`), and the current `long` prompt style. Before writing, Markdown sections of the style extra whose headings name output modes, output formats, bilingual delivery, and similar delivery instructions are removed from the long-video writing context only; the user's style file is not modified.
+  - If the current segment has an actual first-frame image (clip 1 in first-frame mode, or the real last frame for later clips), it is sent as authoritative starting-state context. Text-only mode clip 1 sends no image and follows the plan. The plan's clip count and frame counts cannot be changed.
+  - Output JSON: `start_observation` + `integrated_multimodal_description` + `overall_soundscape` + `non_diegetic_music`. The harness validates the fields, `[Shot 1]` and later `[Shot N] At MM:SS.mmm` timestamps, timestamps remaining within the clip duration, absence of `片段N：` markers, absence of `<Picture N>/<Video N>/<Audio N>` references, and continuity anchors. Anchors are checked across the three H3 fields: visual anchors belong in `integrated_multimodal_description`, and audible anchors may be in `overall_soundscape` or `non_diegetic_music`. With an actual image, only anchors that appear in `start_observation` are required; the text-only first segment must keep all anchors. At most one automatic repair; if it still fails, the long video stops and completed clips are kept.
+  - There is no single long-script 6000-token cap: planning calls use `maxTokens: 6000` and segment calls use `maxTokens: 6000`; one call writes only the plan or one segment. `finish` reasons and usage are logged; a repair after invalid JSON does not echo the malformed output and runs at a lower temperature.
+- Modes and the first clip:
+  - `firstframe`: both planning and segment writing send the user's first frame; clip 1 uses it. If it is missing, the front-end button remains clickable and reminds the user; `/long-video/plan` returns 400; starting is also blocked.
+  - `text`: text-only planning does not read the first frame; a dynamic start forcibly clears the clip-1 first frame sent to the server, so clip 1 is written from the plan with no image. Manual mode can still use an uploaded first frame.
+  - The dynamic long-video flow does not check model vision capability; if the model cannot read images, the call fails and no silent downgrade to text-only happens.
+- Dynamic start and background execution:
+  - `POST /long-film/start { shots[], name, lang, dynamic? }`. When `dynamic: { plan, mode, idea, promptProfileId }` is present, the server re-validates the plan and sets each `shot.frames` to the plan's frame count; `shots` length must match the plan. Each shot's `size` is still supplied by the front end.
+  - `longFilm` state adds `prompts`, `currentPrompt`, and boolean `dynamic`; the front end shows the current stage and lets the user expand "Actual prompts for this run".
+  - Execution: first clip uses the user's first frame only in `firstframe` mode; after each clip is saved, `extractLastFrameFile` extracts the true last frame, which is both the next clip's first frame and the image supplied to the next prompt writer. As before, everything is merged with `concatVideos` at the end. Cancel semantics and frame extraction/merge commands are unchanged.
+- Manual storyboard keeps the old script-splitting / segment-editing / optional first-frame flow; the UI clamps per-clip seconds to 0.2–15 (actual frames are rounded to `17n+5`).
+- The legacy single-pass `POST /long-video/prompt` endpoint has been removed; auto mode now plans via `/long-video/plan` and writes each prompt during `/long-film/start`. Manual storyboard keeps only manual editing, splitting, and per-clip prompt generation.
 - Section 4 of the Long video feature shows only the current/most recent long video
 
 ---
@@ -350,6 +356,12 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 3. While idle, submit a minimal job directly (`size=320x576`, `frames=5`, no images) → the client calls `/engine/ensure` first, and after the job finishes, wait for `engine.status === 'ready'`
 4. `POST /save` → the file appears in `output` and is visible in the Video library `/outputs`
 5. Click "Continue from last frame" in the Video library → a new shot with a first frame appears at the top of the First/Last frame feature
-6. For Long video, choose a 2-clip long script → split → generate → merge into `长视频-*` (or a custom name)
+6. Run the default AI dynamic long-video flow once: write the overall idea → plan from text or the first frame → review the plan → start generation → expand the actual prompts and confirm the merged movie; then switch to Manual storyboard, write or paste a 2-clip long script → split → generate → merge into `长视频-*`
 7. Try switching the feature version/deleting while a job is running → returns 409 and the job is unaffected
 8. `POST /engine/stop` → VRAM is released
+
+## 14. Local testing and release
+
+- Automated tests: `npm test` (equivalent to `node --test test/longfilm-harness.test.mjs`). They cover the long-video frame grid, plan schema, segment fields, shot timestamps, reference tags, anchors (including sound-field anchors), JSON extraction, style output-format section filtering, and fixed-skill / system-prompt assembly.
+- After any code change run at least `node --check index.js client.js longfilm-harness.js` and `npm test`; before a release use `npm pack --dry-run` to confirm `files` includes `longfilm-harness.js`, `skills/long-video`, and `docs`.
+- Release flow: update the version in `package.json`, `CHANGELOG.md`, and the README Latest release / Release package URLs; commit and tag (for example `Release v1.5.0` / `v1.5.0`); push to GitHub; run `npm publish`; run `npm pack` and create the GitHub Release with `gh release create <tag> --title "v1.5.0 — dsh-tela" --notes-file <notes> --attach dsh-tela-<version>.tgz`. Release notes must list breaking changes and removed APIs.

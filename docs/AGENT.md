@@ -260,22 +260,27 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 ## 8. 长视频（当前实现）
 
-- 独立功能，不依赖首尾帧队列；表单存 `localStorage['tela-workbench.long.v1']`
-- 片段 2–12 个，每段 0.2–60 秒（建议 5–15 秒）；帧数按 `17n+5`
-- 提示词生成：
-  - `POST /long-video/prompt { idea, durations[], first?, promptProfileId? }`
-  - 纯文字生成带 `片段1：` / `片段2：` 标记的标准三段式长文；`first` 存在且当前 DSH 模型支持读图时会附上第 1 段首帧
-- 规则：段数和每段时长以功能字段为准，忽略整体想法中写的不同段数/总时长；**台词、旁白/画外音、歌词、招牌和画面文字保留用户原文语言，不翻译**；所有视频模式的扩写正文固定为官方英文，自定义风格不能改变正文语言
-  - 前端 `parseLongSegments` 兼容 `片段1：`、`片段 1`、`第1段`、markdown 标题、`**片段 1：**` 等写法
-- 后台执行：
-  - 第 1 段使用镜头首帧（可选）；后续段首帧为上一段真实最后一帧
-  - 尾帧提取：`ffmpeg -y -sseof -0.5 -i 源 -vf reverse -frames:v 1 <png>`；失败回退 `-sseof -0.12`
-  - **不要用 `-sseof -0.12` 作为首选**：24fps 下它通常取到倒数第 2 帧，接缝会回跳、卡顿
-  - 每段完成后由长视频流程自行保存，避免与自动保存重复；全部完成后合并
-  - 合并：先 `ffmpeg -f concat -safe 0 -i list -c copy`；失败自动重编码 `libx264 crf16 + aac`
-  - 结果在 `library.json` 里记 `source: 'long-video'`
-  - 取消：当前段跑完后停止，已完成段落保留
-- 长视频功能第 4 区只显示当前/最新一条长视频
+- 独立功能，不依赖首尾帧队列；表单存 `localStorage['tela-workbench.long.v1']`，字段包括 `mode`（`auto` 默认 / `manual`）、`plan`、`planMode`（`text` / `firstframe`）、手动 `segments` 等。切换模式不会删除另一模式的内容。
+- 固定 harness：`longfilm-harness.js`；固定 skill：`skills/long-video/{plan.md,text-plan.md,first-frame-plan.md,base.md,segment.md}`。规划与逐段写作不给模型任何 tools。
+- 规划阶段（AI 动态模式）：
+  - `POST /long-video/plan { mode: 'text'|'firstframe', idea, first?, language? }`。`text` 不发送首帧；`firstframe` 必须发送已存在的图片首帧。使用当前 DSH 对话模型；不检查模型是否支持图片输入。
+  - 规划模型自行决定 2–12 段和每段帧数。`frames` 必须为 `5 + 17n`，范围 5–362（24fps，362 帧约 15.08 秒）。输出 JSON `{ characters, setting, lighting, camera, audio, anchors, segments[] }`；每段包含 `frames/start/beat/end`，`anchors` 至少 3 个。校验失败最多自动修复一次；仍失败则接口报错。
+  - 规划阶段不使用 `long` 提示词风格；提示词风格只在逐段写作阶段生效。
+- 逐段写作（每段提交生成前执行）：
+  - `runLongFilm` 在每段提交前调用 `writeLongVideoSegmentPrompt`。输入包括 `base.md`、`segment.md`、`plan` 全局设定与当前段、用户原始想法、固定 H3 规则（`promptOfficialRules` / `promptShotRules` / `promptDialogueRule` / `promptSpatialRelationshipRules`）以及当前 `long` 提示词风格。写入前会从风格 extra 中剔除标题含输出模式/输出格式/双语交付等标记的 Markdown 章节；只在这个长视频写作上下文中生效，不改用户风格文件。
+  - 若当前段有实际首帧图（首帧模式第 1 段，或后续段的真实尾帧），发送图片；图片是权威起始状态。纯文字模式第 1 段不发送图，按计划写。计划段数和帧数不可改。
+  - 输出 JSON：`start_observation` + `integrated_multimodal_description` + `overall_soundscape` + `non_diegetic_music`。harness 校验字段、`[Shot 1]`、后续 `[Shot N] At MM:SS.mmm` 时间戳、时间不超出片段时长、无 `片段N：` 标记、无 `<Picture N>/<Video N>/<Audio N>` 引用标签、以及计划锚点的连续性。锚点在三个 H3 字段合并检查：视觉锚点应落在 `integrated_multimodal_description`，声音锚点可落在 `overall_soundscape` 或 `non_diegetic_music`。有实际图片时，只把 `start_observation` 中确实出现的锚点当必须保留项；纯文字首段校验全部锚点。最多自动修复一次；仍失败则长视频失败，已完成片段保留。
+  - 没有单次输出全篇长文的 6000 token 限制：规划每次 `maxTokens: 6000`，每段写作 `maxTokens: 6000`；一次调用只写计划或一个片段。写作会记录 `finish` 原因和 usage；JSON 解析失败时修复不会把坏输出原样回显，并降低修复温度。
+- 模式与首段：
+  - `firstframe`：规划时和逐段写作时都发送用户首帧；第 1 段使用该首帧。首帧缺失时前端按钮仍可点击并提示先上传；`/long-video/plan` 会返回 400；开始前也会阻止。
+  - `text`：纯文字规划不读取首帧；动态开始时会强制清空传给服务器的第 1 段首帧，第 1 段写作没有图，按计划写。手动模式仍可在第 1 段使用已上传的首帧。
+  - 长视频动态流程不检查模型视觉能力；模型不能读图时调用会失败，不降级为纯文字。
+- 动态开始和后台执行：
+  - `POST /long-film/start { shots[], name, lang, dynamic? }`。有 `dynamic: { plan, mode, idea, promptProfileId }` 时，服务端重新校验计划，把每段 `shot.frames` 设为计划帧数；`shots` 数量必须和计划一致。每段 `size` 仍需由前端给出。
+  - `longFilm` 状态新增 `prompts`、`currentPrompt` 和布尔 `dynamic`；前端生成中显示阶段，完成后可展开「本轮实际提示词」。
+  - 执行：动态首段首帧只在 `firstframe` 模式使用用户首帧；每段完成后保存并 `extractLastFrameFile` 取真实最后帧，作为下一段首帧，同时送入下一段提示词写作。全部完成后 `concatVideos` 合并。取消语义、取帧/合并命令与旧版一致。
+- 手动分镜保留原有从长文拆分/逐段编辑/首帧可选流程；UI 每段秒数输入限制 0.2–15（实际帧数按 `17n+5` 取整）。
+- 旧 `POST /long-video/prompt` 单次长文端点已移除；自动模式通过 `/long-video/plan` 先规划，再在 `/long-film/start` 的运行过程里逐段写提示词。手动分镜只保留手动编辑、拆分和片段提示词生成。
 
 ---
 
@@ -348,6 +353,12 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 3. 空闲时直接提交最小任务（`size=320x576`、`frames=5`、无图片）→ 客户端先 `/engine/ensure`，任务完成后等 `engine.status === 'ready'`
 4. `POST /save` → 文件出现在 `output`，视频库 `/outputs` 能看到
 5. 视频库点「续首尾帧」→ 首尾帧功能最上面出现带首帧的新镜头
-6. 长视频选 2 段长文 → 拆分 → 生成 → 合并成 `长视频-*`（或自定义名称）
+6. 长视频默认 AI 动态模式走一遍：写整体想法 → 纯文字或根据首帧规划 → 检查计划 → 开始生成 → 展开实际提示词并确认合并成片；再切到手动分镜，「写或粘贴 2 段长文 → 拆分 → 生成 → 合并成 `长视频-*`」
 7. 有任务运行中尝试切换功能版本/删除 → 返回 409，任务不受影响
 8. `POST /engine/stop` → 显存释放
+
+## 14. 本地测试与发布
+
+- 自动化测试：`npm test`（等价于 `node --test test/longfilm-harness.test.mjs`）。当前覆盖长视频帧数规则、计划 schema、分段字段、镜头时间戳、引用标签、锚点（含声音字段）、JSON 提取、风格输出格式章节过滤，以及固定 skill / 系统提示组装。
+- 任何代码改动后至少运行 `node --check index.js client.js longfilm-harness.js` 和 `npm test`；发布前用 `npm pack --dry-run` 确认 `files` 包含 `longfilm-harness.js`、`skills/long-video` 和 `docs`。
+- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> --title "v1.5.0 — dsh-tela" --notes-file <notes> --attach dsh-tela-<version>.tgz` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。

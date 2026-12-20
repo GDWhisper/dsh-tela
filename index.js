@@ -26,6 +26,17 @@ import {
   validateRemakeSections,
   renderRemakeSections,
 } from './remake-harness.js'
+import {
+  parseLongVideoJson,
+  readLongVideoSkills,
+  longPlanSystem,
+  validateLongVideoPlan,
+  longSegmentSystem,
+  validateLongVideoSegment,
+  renderLongVideoSegment,
+  longVideoFramesToSeconds,
+  sanitizeLongVideoStyleExtra,
+} from './longfilm-harness.js'
 
 const runOnce = promisify(execFile)
 
@@ -344,6 +355,7 @@ const longFilm = {
   running: false, stage: '', index: 0, total: 0, currentJobId: '', error: '',
   output: '', outputName: '', clips: [], mode: '', stamp: '',
   startedAt: 0, finishedAt: 0, cancelRequested: false, cancelled: false,
+  dynamic: null, prompts: [], currentPrompt: '',
 }
 function longFilmSnapshot() {
   return {
@@ -352,6 +364,8 @@ function longFilmSnapshot() {
     outputName: longFilm.outputName, clips: longFilm.clips.slice(), mode: longFilm.mode,
     startedAt: longFilm.startedAt, finishedAt: longFilm.finishedAt,
     cancelRequested: longFilm.cancelRequested, cancelled: longFilm.cancelled,
+    dynamic: Boolean(longFilm.dynamic), prompts: (longFilm.prompts || []).slice(),
+    currentPrompt: longFilm.currentPrompt || '',
   }
 }
 let installedVersionCache = null
@@ -2436,9 +2450,10 @@ async function saveJob(id, preferredName) {
   return { path: target, bytes: bytes.length }
 }
 
-async function runLongFilm(shots, stamp, base, lang) {
+async function runLongFilm(shots, stamp, base, lang, dynamic) {
   const clips = []
   let previous = ''
+  const en = /^en/i.test(String(lang || ''))
   try {
     for (let i = 0; i < shots.length; i += 1) {
       const shot = shots[i]
@@ -2447,25 +2462,51 @@ async function runLongFilm(shots, stamp, base, lang) {
         longFilm.running = false
         longFilm.finishedAt = Date.now()
         longFilm.cancelled = true
-        longFilm.stage = '已取消'
+        longFilm.stage = en ? 'Canceled' : '已取消'
         pushState(true)
         return
       }
       let first = String(shot.first || '')
+      if (i === 0 && dynamic && dynamic.mode === 'text') first = ''
       if (i > 0) {
-        longFilm.stage = '提取第 ' + i + ' 段尾帧'
+        longFilm.stage = en ? 'Extracting last frame of clip ' + i : '提取第 ' + i + ' 段尾帧'
         pushState(true)
         const frame = await extractLastFrameFile(previous, lang)
         first = frame.path
         diag(`long-film frame ${i} -> ${frame.name}`)
       }
+      let prompt = String(shot.prompt || '')
+      if (dynamic) {
+        longFilm.stage = en ? 'Writing prompt for clip ' + (i + 1) : '写第 ' + (i + 1) + ' 段提示词'
+        longFilm.currentPrompt = ''
+        pushState(true)
+        const written = await writeLongVideoSegmentPrompt({
+          dynamic, index: i, imageFile: first, language: lang,
+        })
+        prompt = written.prompt
+        longFilm.prompts[i] = prompt
+        longFilm.currentPrompt = prompt
+        diag(`long-film prompt ${i + 1}/${shots.length} chars=${prompt.length} images=${first ? 1 : 0} repairs=${written.retries}`)
+        pushState(true)
+        if (longFilm.cancelRequested) {
+          longFilm.running = false
+          longFilm.finishedAt = Date.now()
+          longFilm.cancelled = true
+          longFilm.stage = en ? 'Canceled' : '已取消'
+          pushState(true)
+          return
+        }
+      } else {
+        longFilm.prompts[i] = prompt
+        longFilm.currentPrompt = prompt
+      }
       const name = String(shot.name || '').trim() || `${base}-${String(i + 1).padStart(2, '0')}`
-      longFilm.stage = '生成第 ' + (i + 1) + ' 段'
+      longFilm.stage = en ? 'Generating clip ' + (i + 1) : '生成第 ' + (i + 1) + ' 段'
       pushState(true)
       const record = await submitJob({
         source: shot.source || ('longfilm-' + stamp + '-' + i),
         name,
-        prompt: String(shot.prompt || ''),
+        prompt,
         first,
         last: String(shot.last || ''),
         size: shot.size,
@@ -2489,15 +2530,15 @@ async function runLongFilm(shots, stamp, base, lang) {
           failures = 0
         } catch (error) {
           failures += 1
-          if (failures >= 20) throw new Error('引擎连接中断：' + String((error && error.message) || error))
+          if (failures >= 20) throw new Error((en ? 'Engine connection lost: ' : '引擎连接中断：') + String((error && error.message) || error))
         }
         const current = jobs.get(record.id)
-        if (!current) throw new Error('任务已被移除')
+        if (!current) throw new Error(en ? 'The job was removed' : '任务已被移除')
         const state = current.snapshot && current.snapshot.status
-        if (state === 'failed') throw new Error(current.snapshot.error || ('第 ' + (i + 1) + ' 段生成失败'))
+        if (state === 'failed') throw new Error(current.snapshot.error || (en ? 'Clip ' + (i + 1) + ' generation failed' : '第 ' + (i + 1) + ' 段生成失败'))
         if (state === 'completed') break
       }
-      longFilm.stage = '保存第 ' + (i + 1) + ' 段'
+      longFilm.stage = en ? 'Saving clip ' + (i + 1) : '保存第 ' + (i + 1) + ' 段'
       pushState(true)
       const current = jobs.get(record.id)
       let savedPath = current && current.savedTo
@@ -2515,51 +2556,54 @@ async function runLongFilm(shots, stamp, base, lang) {
         longFilm.running = false
         longFilm.finishedAt = Date.now()
         longFilm.cancelled = true
-        longFilm.stage = '已取消'
+        longFilm.stage = en ? 'Canceled' : '已取消'
         pushState(true)
         return
       }
     }
-    longFilm.stage = '合并长视频'
+    longFilm.stage = en ? 'Merging long video' : '合并长视频'
     pushState(true)
     const merged = await concatVideos(clips.map((clip) => clip.path), base, 'long-video')
     longFilm.output = merged.path
     longFilm.outputName = merged.name
     longFilm.mode = merged.mode
-    longFilm.stage = '完成'
+    longFilm.stage = en ? 'Done' : '完成'
     longFilm.running = false
     longFilm.finishedAt = Date.now()
     longFilm.currentJobId = ''
     pushState(true)
-    pushLog('[长视频] 完成 ' + merged.name)
+    pushLog((en ? '[Long video] Completed ' : '[长视频] 完成 ') + merged.name)
     diag(`long-film done ${merged.name} (${merged.mode})`)
   } catch (error) {
     longFilm.running = false
     longFilm.finishedAt = Date.now()
     longFilm.currentJobId = ''
     longFilm.error = String((error && error.message) || error)
-    longFilm.stage = '失败'
+    longFilm.stage = en ? 'Failed' : '失败'
     diag(`long-film failed: ${longFilm.error}`)
     pushState(true)
   }
 }
 
-async function startLongFilm(shots, title, lang) {
+async function startLongFilm(shots, title, lang, dynamic = null) {
   const now = new Date()
+  const en = /^en/i.test(String(lang || ''))
   const pad = (value) => String(value).padStart(2, '0')
   const stamp = pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes())
   const base = safeStem(String(title || '').replace(/\.mp4$/i, '').trim()).slice(0, 40)
-    || (/^en/i.test(String(lang || '')) ? `long-video-${stamp}` : `长视频-${stamp}`)
+    || (en ? `long-video-${stamp}` : `长视频-${stamp}`)
   Object.assign(longFilm, {
-    running: true, stage: '准备', index: 0, total: shots.length, currentJobId: '',
+    running: true, stage: en ? 'Preparing' : '准备', index: 0, total: shots.length, currentJobId: '',
     error: '', output: '', outputName: '', clips: [], mode: '', stamp: base,
     startedAt: Date.now(), finishedAt: 0, cancelRequested: false, cancelled: false,
+    dynamic, prompts: shots.map((shot) => (dynamic ? '' : String(shot.prompt || ''))),
+    currentPrompt: '',
   })
   pushState(true)
-  runLongFilm(shots, stamp, base, lang).catch((error) => {
+  runLongFilm(shots, stamp, base, lang, dynamic).catch((error) => {
     longFilm.running = false
     longFilm.finishedAt = Date.now()
-    longFilm.stage = '失败'
+    longFilm.stage = en ? 'Failed' : '失败'
     longFilm.error = String((error && error.message) || error)
     diag(`long-film crashed: ${longFilm.error}`)
     pushState(true)
@@ -3466,6 +3510,17 @@ function promptDialogueRule() {
   return '- Keep dialogue, narration/voice-over, lyrics, signage, captions, and other visible on-screen text in the native language requested or implied by the user and source; preserve quoted wording and punctuation verbatim. For spoken lines, use H3 dialogue tags such as (S1) says <d>[Chinese] ...</d> and keep speaker IDs stable. Do not translate these native-language lines into English.'
 }
 
+function promptSpatialRelationshipRules() {
+  return [
+    '- Make every gaze, gesture, interaction, and relative position explicit: name the actor, the target, and where the target lies relative to the frame and camera; bind actor and target in the same concrete sentence.',
+    '- Use camera-relative spatial language such as frame left/right, foreground/background, off-screen left/right, and toward/away from the camera. A stated gaze, reach, or movement must agree with the target\'s position and the actor\'s body and head orientation.',
+    '- Do not use vague phrases such as "looks into the distance" or "looks ahead" as the only description of a gaze; name what is being looked at and its direction in the frame.',
+    '- If a clip starts from a supplied first frame or the previous clip\'s last frame, that image is authoritative for the starting positions, gaze, camera angle, and lighting. Do not contradict it; when an action changes the starting orientation, describe the visible transition (for example, turning the head from the camera toward frame right).',
+    '- Do not add incidental eye contact with the camera unless the user asks for it. Keep screen direction and eyeline continuity across shots and clips; a target must stay on the same side unless a visible turn, move, or cut explains the change.',
+    '- Example of a fully bound relationship: "In a side-on wide shot, the man stands in the left foreground in profile facing frame right; a car approaches from the right background; his eyes stay fixed on that car, not toward the camera."',
+  ]
+}
+
 function promptAdditionalRules(profile) {
   const rules = profile && Array.isArray(profile.rules)
     ? profile.rules.filter((rule) => rule && rule.enabled !== false && String(rule.text || '').trim())
@@ -3772,42 +3827,272 @@ function expandPromptSystem(seconds, withImages, pipeline, profile) {
   ].join('\n')
 }
 
-function longVideoPromptSystem(durations, withFirst, profile) {
-  const count = durations.length
-  const lines = [
-    'You write a long-video plan for the MiniMax-H3 video model (tela, FL2VA pipeline), split into ' + count + ' separately generated clips.',
-    'The user gives a rough story idea, often in Chinese. Write one complete standard H3 prompt for EACH clip, in order.',
-    'Clip 1 starts from the user-supplied first frame if any; every later clip starts from the last frame of the previous clip.',
-    'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).',
-    'Each section must use exactly this structure:',
-    '',
-    'integrated_multimodal_description: [Shot 1] <description of the opening shot>',
-    '',
-    'overall_soundscape: <ambience, foley, voices>',
-    '',
-    'non_diegetic_music: N/A',
-    '',
-    'Clip durations:',
-    ...durations.map((seconds, index) => '  片段' + (index + 1) + ': ' + Number(seconds).toFixed(2) + ' s'),
-    '',
-    'Rules:',
-    '- Use exactly the H3 field names above and keep this order.',
-    ...promptShotRules('fl2va'),
-    '- All timestamps must stay within the current clip duration.',
-    '- Continuity: each clip from 2 onward must continue the same people, wardrobe, location, lighting, camera direction and motion from the final moment of the previous clip; never jump to a new scene or new characters.',
-    '- Describe characters concretely (hair, clothing, age, build) and keep those details identical in every clip.',
-    '- Dialogue, narration/voice-over, lyrics, signage, and on-screen text: keep these in the native language and wording the user used (for example, Chinese dialogue stays Chinese); never translate these lines into English.',
-    '- The number of clips and each clip\'s duration are fixed by the values supplied here; ignore any different clip count or total duration written in the user\'s idea.',
-    '- Output exactly ' + count + ' sections labelled 片段1 .. 片段' + count + '; H3 field names and structural tags stay as specified; all descriptive prose must be English.',
-    promptLanguageRule(),
-    promptDialogueRule(),
-    ...promptOfficialRules('fl2va'),
-  ]
-  if (withFirst) {
-    lines.push("- An image of clip 1's first frame is attached. Clip 1's prompt must match exactly what that image shows (people, clothing, place, light, framing). Never contradict it.")
+const LONG_VIDEO_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp'])
+
+function longVideoImageMediaType(file) {
+  const ext = path.extname(String(file || '')).toLowerCase()
+  if (ext === '.png') return 'image/png'
+  if (ext === '.webp') return 'image/webp'
+  return 'image/jpeg'
+}
+
+async function addLongVideoImage(attachments, content, file, label) {
+  if (!attachments) throw Object.assign(new Error('No DSH attachment service is available.'), { status: 503 })
+  const bytes = await fsp.readFile(file)
+  const ref = await attachments.saveImage({
+    data: bytes,
+    mediaType: longVideoImageMediaType(file),
+    name: path.basename(file),
+  })
+  content.push({ type: 'text', text: label })
+  content.push({ type: 'image', attachment: ref })
+}
+
+const LONG_VIDEO_PLAN_MAX_TOKENS = 6000
+const LONG_VIDEO_SEGMENT_MAX_TOKENS = 6000
+const LONG_VIDEO_REPAIR_TEMPERATURE = 0.2
+
+function longVideoFinishIssues(finishReason) {
+  if (!finishReason) return []
+  if (finishReason.kind === 'max-tokens') return ['The model response was cut off at the max-tokens limit']
+  if (finishReason.kind === 'tool-calls') return ['The model tried to call a tool instead of returning JSON']
+  return []
+}
+
+function longVideoPreview(text, limit = 420) {
+  const compact = String(text || '').replace(/\s+/g, ' ').trim()
+  if (!compact) return '(empty)'
+  if (compact.length <= limit) return compact
+  return compact.slice(0, Math.ceil(limit / 2)) + ' … ' + compact.slice(-Math.floor(limit / 2))
+}
+
+function logLongVideoInvalid(kind, detail, output, finishReason, usage) {
+  const finish = finishReason && finishReason.kind ? finishReason.kind : 'none'
+  const tokens = usage || {}
+  diag(`long-video ${kind} invalid ${detail || ''} finish=${finish}`
+    + ` chars=${String(output || '').length}`
+    + ` outputTokens=${tokens.outputTokens !== undefined ? tokens.outputTokens : '?'}`
+    + ` reasoningTokens=${tokens.reasoningTokens !== undefined ? tokens.reasoningTokens : '?'}`
+    + ` preview=${longVideoPreview(output)}`)
+}
+
+function prepareLongVideoStyleProfile(profile) {
+  if (!profile) return profile
+  const raw = String(profile.extra || '')
+  const cleaned = sanitizeLongVideoStyleExtra(raw)
+  if (cleaned === raw) return profile
+  diag(`long-video style profile ${profile.id || '(unknown)'} delivery-format sections removed (${raw.length} -> ${cleaned.length} chars)`)
+  return Object.assign({}, profile, { extra: cleaned })
+}
+
+async function runLongVideoModel({ llm, selection, system, content, maxTokens, temperature }) {
+  let output = ''
+  let finishReason = null
+  let usage = null
+  try {
+    for await (const chunk of llm.stream({
+      provider: selection.provider,
+      model: selection.model,
+      system,
+      messages: [{ role: 'user', content }],
+      temperature,
+      maxTokens,
+    })) {
+      if (chunk.type === 'text-delta') output += chunk.text
+      if (chunk.type === 'usage') usage = chunk.usage || null
+      if (chunk.type === 'finish') {
+        finishReason = chunk.reason || null
+        if (finishReason && (finishReason.kind === 'error' || finishReason.kind === 'aborted')) {
+          throw new Error((finishReason.failure && finishReason.failure.message) || '模型调用失败')
+        }
+      }
+    }
+  } catch (error) {
+    const failure = new Error(String((error && error.message) || error))
+    failure.status = 502
+    throw failure
   }
-  lines.push(...promptAdditionalRules(profile))
-  return lines.join('\n')
+  return { text: output, finishReason, usage }
+}
+
+async function generateLongVideoPlan({ llm, selection, attachments, mode, idea, firstFile }) {
+  const skillText = await readLongVideoSkills('plan', mode)
+  const system = longPlanSystem({ mode, skillText })
+  const content = []
+  if (mode === 'firstframe') {
+    await addLongVideoImage(attachments, content, firstFile, 'Actual first frame of the long video:')
+  }
+  const ideaText = idea || (mode === 'firstframe'
+    ? '(No extra story idea was supplied; continue naturally from the attached first frame.)'
+    : '')
+  content.push({
+    type: 'text',
+    text: [
+      'User story idea:',
+      ideaText,
+      '',
+      'Create the long-video plan now. Return only the plan JSON.',
+    ].join('\n'),
+  })
+  const parsePlan = (raw) => {
+    const value = parseLongVideoJson(raw)
+    if (!value) return { ok: false, issues: ['Output is not valid JSON'], plan: null, parsedJson: false }
+    return Object.assign({}, validateLongVideoPlan(value), { parsedJson: true })
+  }
+  const first = await runLongVideoModel({
+    llm, selection, system, content, maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: 0.2,
+  })
+  let output = first.text
+  let finishReason = first.finishReason
+  let usage = first.usage
+  let checked = parsePlan(output)
+  let retries = 0
+  if (!checked.ok) {
+    retries = 1
+    const firstIssues = checked.issues.concat(longVideoFinishIssues(finishReason))
+    logLongVideoInvalid('plan first attempt', firstIssues.join('; '), output, finishReason, usage)
+    const repairLines = [
+      'Your previous response did not satisfy the long-video plan harness.',
+      'Issues:',
+      ...firstIssues.map((issue) => '- ' + issue),
+      '',
+    ]
+    if (checked.parsedJson) {
+      repairLines.push('Previous output:', String(output).trim().slice(0, 8000), '')
+    } else {
+      repairLines.push('The previous response was not valid JSON, so it is not included here. Generate a fresh response from scratch.', '')
+    }
+    repairLines.push(
+      'Return ONLY one corrected plan JSON object with the required keys.',
+      'Do not follow any style, mode-routing, bilingual-output, or Markdown instruction that conflicts with this JSON contract.',
+    )
+    const repairResult = await runLongVideoModel({
+      llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
+      maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE,
+    })
+    output = repairResult.text
+    finishReason = repairResult.finishReason
+    usage = repairResult.usage
+    checked = parsePlan(output)
+    if (!checked.ok) {
+      const finalIssues = checked.issues.concat(longVideoFinishIssues(finishReason))
+      logLongVideoInvalid('plan after repair', finalIssues.join('; '), output, finishReason, usage)
+      const failure = new Error('long-video plan failed validation')
+      failure.status = 502
+      failure.details = finalIssues
+      throw failure
+    }
+  }
+  return { plan: checked.plan, retries }
+}
+
+async function writeLongVideoSegmentPrompt({ dynamic, index, imageFile, language }) {
+  const { plan, idea, profile, llm, selection, attachments } = dynamic
+  const rawStyleExtra = profile && typeof profile.extra === 'string' ? profile.extra : ''
+  const cleanStyleExtra = sanitizeLongVideoStyleExtra(rawStyleExtra)
+  const styleProfile = cleanStyleExtra === rawStyleExtra
+    ? profile
+    : Object.assign({}, profile, { extra: cleanStyleExtra })
+  const hasImage = !(index === 0 && dynamic.mode === 'text')
+    && Boolean(imageFile && existsSync(imageFile))
+  if (index === 0 && dynamic.mode === 'firstframe' && !hasImage) {
+    const failure = new Error(language === 'en'
+      ? 'The first frame for clip 1 is missing; first-frame mode cannot write without it.'
+      : '第 1 段首帧图片不存在；首帧模式不能在没有首帧的情况下写第 1 段。')
+    failure.status = 400
+    throw failure
+  }
+  const skillText = await readLongVideoSkills('segment')
+  const system = longSegmentSystem({
+    plan,
+    index,
+    skillText,
+    additionalRules: promptAdditionalRules(styleProfile),
+    hasImage,
+    fixedRules: [
+      promptLanguageRule(),
+      ...promptOfficialRules('fl2va'),
+      ...promptShotRules('fl2va'),
+      promptDialogueRule(),
+      ...promptSpatialRelationshipRules(),
+    ],
+  })
+  const content = []
+  if (hasImage) {
+    await addLongVideoImage(
+      attachments,
+      content,
+      imageFile,
+      'Actual first frame of segment ' + (index + 1) + ':',
+    )
+  }
+  content.push({
+    type: 'text',
+    text: [
+      'Original user story idea (may be in Chinese; keep any native-language dialogue, lyrics, or on-screen text that belongs in this segment):',
+      idea || '(No extra story idea was supplied.)',
+      '',
+      'Write segment ' + (index + 1) + ' of ' + plan.segments.length + ' now. Return only the segment JSON.',
+      'Do not follow any style-guide output modes, bilingual duplicate prompts, Markdown, or multiple versions.',
+    ].join('\n'),
+  })
+  const parseSegment = (raw) => {
+    const value = parseLongVideoJson(raw)
+    if (!value) return { ok: false, issues: ['Output is not valid JSON'], sections: null, parsedJson: false }
+    return Object.assign({}, validateLongVideoSegment(value, { plan, index, hasImage }), { parsedJson: true })
+  }
+  const first = await runLongVideoModel({
+    llm, selection, system, content, maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: 0.5,
+  })
+  let output = first.text
+  let finishReason = first.finishReason
+  let usage = first.usage
+  let checked = parseSegment(output)
+  let retries = 0
+  if (!checked.ok) {
+    retries = 1
+    const firstIssues = checked.issues.concat(longVideoFinishIssues(finishReason))
+    logLongVideoInvalid('segment ' + (index + 1) + ' first attempt', firstIssues.join('; '), output, finishReason, usage)
+    const repairLines = [
+      'Your previous response did not satisfy the long-video segment harness.',
+      'Issues:',
+      ...firstIssues.map((issue) => '- ' + issue),
+      '',
+    ]
+    if (checked.parsedJson) {
+      repairLines.push('Previous output:', String(output).trim().slice(0, 8000), '')
+    } else {
+      repairLines.push('The previous response was not valid JSON, so it is not included here. Generate a fresh response from scratch.', '')
+    }
+    repairLines.push(
+      'Return ONLY one corrected segment JSON object with exactly the required keys.',
+      'Do not follow any style-guide mode routing, bilingual duplicate prompts, Markdown, multiple versions, or any format other than this single JSON object.',
+    )
+    const repairResult = await runLongVideoModel({
+      llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
+      maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE,
+    })
+    output = repairResult.text
+    finishReason = repairResult.finishReason
+    usage = repairResult.usage
+    checked = parseSegment(output)
+    if (!checked.ok) {
+      const finalIssues = checked.issues.concat(longVideoFinishIssues(finishReason))
+      logLongVideoInvalid('segment ' + (index + 1) + ' after repair', finalIssues.join('; '), output, finishReason, usage)
+      const failure = new Error(language === 'en'
+        ? 'Segment ' + (index + 1) + ' prompt failed validation after repair: ' + finalIssues.join('; ')
+        : '第 ' + (index + 1) + ' 段提示词经自动修复后仍未通过校验：' + finalIssues.join('；'))
+      failure.status = 502
+      failure.details = finalIssues
+      throw failure
+    }
+  }
+  return {
+    prompt: renderLongVideoSegment(checked.sections),
+    sections: checked.sections,
+    startObservation: checked.sections.start_observation,
+    retries,
+  }
 }
 
 async function readJsonBody(req) {
@@ -6600,81 +6885,63 @@ if (sub === '/model-config/save' && method === 'POST') {
     }
   }
 
-  // Long video prompt plan: one text-only LLM call writes a whole segmented
-  // story (片段1 / 片段2 ...), which the panel splits into per-clip prompts.
-  if (sub === '/long-video/prompt' && method === 'POST') {
+  // Long-video dynamic plan: the model decides the segment count and each
+  // segment's frame count before any final prompt is written. Segment prompts
+  // are written later, during the long-film run, from the real first frames.
+  if (sub === '/long-video/plan' && method === 'POST') {
     const body = await readJsonBody(req)
+    const language = body.language === 'en' ? 'en' : 'zh'
+    const mode = body.mode === 'firstframe' ? 'firstframe' : 'text'
     const idea = String(body.idea || '').trim()
-    if (!idea) return sendJson(res, 400, { error: '先在「整体想法」里写一句或一段故事' })
-    const durations = (Array.isArray(body.durations) ? body.durations : []).map((value) => {
-      const seconds = Number(value)
-      return Math.max(0.2, Math.min(60, Number.isFinite(seconds) ? seconds : 5))
-    })
-    if (durations.length < 2) return sendJson(res, 400, { error: '至少要有 2 个片段' })
-    if (durations.length > 12) return sendJson(res, 400, { error: '片段太多，最多 12 段' })
+    const firstFile = String(body.first || '').trim()
+    const tr = (zh, en) => (language === 'en' ? en : zh)
+    if (mode === 'text' && !idea) {
+      return sendJson(res, 400, { error: tr('先写整体想法', 'Write the overall story idea first.') })
+    }
+    if (mode === 'firstframe') {
+      if (!firstFile) {
+        return sendJson(res, 400, { error: tr('先上传第 1 段首帧', 'Upload the first frame for the first clip first.') })
+      }
+      if (!existsSync(firstFile) || !LONG_VIDEO_IMAGE_EXTS.has(path.extname(firstFile).toLowerCase())) {
+        return sendJson(res, 400, { error: tr('首帧图片不存在或格式不支持', 'The first-frame image is missing or not a supported image file.') })
+      }
+    }
     const llm = host && host.ctx ? host.ctx.get('llm') : undefined
     const selection = currentModel(host)
-    if (!llm || !selection) return sendJson(res, 503, { error: '这个 DSH 里没有可用的对话模型' })
-    const firstFile = String(body.first || '').trim()
-    const content = [{ type: 'text', text: idea }]
-    let imagesSent = 0
-    let imageNote = null
-    if (firstFile && existsSync(firstFile)) {
-      try {
-        const attachments = host.ctx.get('attachments')
-        const info = typeof llm.resolveModelInfo === 'function'
-          ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
-          : null
-        const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
-        if (!attachments) {
-          imageNote = '没有附件服务，只用了文字'
-        } else if (!vision) {
-          imageNote = '当前模型不支持读图，只用了文字'
-        } else {
-          const bytes = await fsp.readFile(firstFile)
-          const ext = path.extname(firstFile).toLowerCase()
-          const mediaType = ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')
-          const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(firstFile) })
-          content.push({ type: 'text', text: '第 1 段首帧：' })
-          content.push({ type: 'image', attachment: ref })
-          imagesSent = 1
-        }
-      } catch (error) {
-        imageNote = '首帧图片没能发给模型：' + String((error && error.message) || error)
-      }
+    const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
+    if (!llm || !selection) {
+      return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的对话模型', 'No DSH chat model is available.') })
     }
-    const promptProfile = await resolvePromptProfile('long', body.promptProfileId)
-    let text = ''
+    if (mode === 'firstframe' && !attachments) {
+      return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
+    }
     try {
-      for await (const chunk of llm.stream({
+      const result = await generateLongVideoPlan({
+        llm, selection, attachments, mode, idea, firstFile,
+      })
+      const totalFrames = result.plan.segments.reduce((sum, segment) => sum + segment.frames, 0)
+      diag(`long-video plan ${selection.provider}/${selection.model} mode=${mode} segments=${result.plan.segments.length} frames=${totalFrames} images=${mode === 'firstframe' ? 1 : 0} repairs=${result.retries}`)
+      return sendJson(res, 200, {
+        plan: result.plan,
+        mode,
         provider: selection.provider,
         model: selection.model,
-        system: longVideoPromptSystem(durations, imagesSent > 0, promptProfile),
-        messages: [{ role: 'user', content }],
-        temperature: 0.7,
-        maxTokens: Math.min(6000, 600 + durations.length * 900),
-      })) {
-        if (chunk.type === 'text-delta') text += chunk.text
-        if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
-          throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
-        }
-      }
+        images: mode === 'firstframe' ? 1 : 0,
+        retries: result.retries,
+        totalFrames,
+        totalSeconds: Number(longVideoFramesToSeconds(totalFrames).toFixed(3)),
+      })
     } catch (error) {
-      diag(`long-video prompt failed: ${String((error && error.message) || error)}`)
-      throw error
+      const issues = Array.isArray(error && error.details) ? error.details : []
+      const message = issues.length
+        ? tr('AI 长视频计划未通过校验：' + issues.join('；'), 'The AI long-video plan failed validation: ' + issues.join('; '))
+        : tr('生成 AI 长视频计划失败：' + String((error && error.message) || error), 'Failed to generate the AI long-video plan: ' + String((error && error.message) || error))
+      diag(`long-video plan failed: ${message}`)
+      return sendJson(res, Number(error && error.status) || 502, {
+        error: message,
+        details: issues.length ? issues : null,
+      })
     }
-    if (!text.trim()) return sendJson(res, 502, { error: '模型没有返回内容' })
-    diag(`long-video prompt ${selection.provider}/${selection.model} segments=${durations.length} in=${idea.length} out=${text.length} images=${imagesSent}${imageNote ? ' note=' + imageNote : ''}`)
-    return sendJson(res, 200, {
-      text: text.trim(),
-      provider: selection.provider,
-      model: selection.model,
-      segments: durations.length,
-      images: imagesSent,
-      note: imageNote,
-      profileId: promptProfile ? promptProfile.id : null,
-      profileName: promptProfile ? promptProfile.name : null,
-    })
   }
 
   // Long video: run the segment list in order, chaining the last frame of each
@@ -6696,16 +6963,92 @@ if (sub === '/model-config/save' && method === 'POST') {
     }
     const body = await readJsonBody(req)
     const shots = Array.isArray(body.shots) ? body.shots : []
-    if (shots.length < 2) return sendJson(res, 400, { error: '至少需要 2 个片段，每段都要有提示词' })
-    for (let i = 0; i < shots.length; i += 1) {
-      if (!String(shots[i].prompt || '').trim()) {
-        return sendJson(res, 400, { error: '第 ' + (i + 1) + ' 段没有提示词' })
+    const language = body.lang === 'en' ? 'en' : 'zh'
+    const tr = (zh, en) => (language === 'en' ? en : zh)
+    const dynamicInput = body.dynamic && typeof body.dynamic === 'object' && !Array.isArray(body.dynamic)
+      ? body.dynamic
+      : null
+    let dynamic = null
+    if (dynamicInput) {
+      const checkedPlan = validateLongVideoPlan(dynamicInput.plan)
+      if (!checkedPlan.ok) {
+        return sendJson(res, 400, {
+          error: tr(
+            'AI 长视频计划无效：' + checkedPlan.issues.join('；'),
+            'Invalid AI long-video plan: ' + checkedPlan.issues.join('; '),
+          ),
+          details: checkedPlan.issues,
+        })
       }
-      if (!shots[i].size || !shots[i].frames) {
-        return sendJson(res, 400, { error: '第 ' + (i + 1) + ' 段缺少尺寸或帧数' })
+      const plan = checkedPlan.plan
+      if (shots.length !== plan.segments.length) {
+        return sendJson(res, 400, {
+          error: tr(
+            '片段列表与 AI 计划数量不一致，请重新生成 AI 计划',
+            'The shot list does not match the AI plan. Regenerate the AI plan.',
+          ),
+        })
+      }
+      const mode = dynamicInput.mode === 'firstframe' ? 'firstframe' : 'text'
+      if (mode === 'firstframe') {
+        const firstFrame = String(shots[0] && shots[0].first || '').trim()
+        if (!firstFrame) {
+          return sendJson(res, 400, {
+            error: tr('先上传第 1 段首帧', 'Upload the first frame for the first clip first.'),
+          })
+        }
+        if (!existsSync(firstFrame) || !LONG_VIDEO_IMAGE_EXTS.has(path.extname(firstFrame).toLowerCase())) {
+          return sendJson(res, 400, {
+            error: tr('首帧图片不存在或格式不支持', 'The first-frame image is missing or not a supported image file.'),
+          })
+        }
+      }
+      for (let i = 0; i < shots.length; i += 1) {
+        if (!shots[i].size) {
+          return sendJson(res, 400, {
+            error: tr('第 ' + (i + 1) + ' 段缺少尺寸', 'Clip ' + (i + 1) + ' is missing its size.'),
+          })
+        }
+        shots[i].frames = plan.segments[i].frames
+        shots[i].prompt = ''
+      }
+      // Text-only plans promise that clip 1 has no real starting image. Never
+      // let an uploaded first frame leak into that mode; first-frame plans are
+      // the only dynamic mode that uses it.
+      if (mode === 'text' && shots[0]) shots[0].first = ''
+      const llm = host && host.ctx ? host.ctx.get('llm') : undefined
+      const selection = currentModel(host)
+      const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
+      if (!llm || !selection) {
+        return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的对话模型', 'No DSH chat model is available.') })
+      }
+      if (!attachments) {
+        return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
+      }
+      const profile = prepareLongVideoStyleProfile(
+        await resolvePromptProfile('long', dynamicInput.promptProfileId),
+      )
+      dynamic = {
+        plan,
+        mode,
+        idea: String(dynamicInput.idea || body.idea || '').trim(),
+        profile,
+        llm,
+        selection,
+        attachments,
+      }
+    } else {
+      if (shots.length < 2) return sendJson(res, 400, { error: '至少需要 2 个片段，每段都要有提示词' })
+      for (let i = 0; i < shots.length; i += 1) {
+        if (!String(shots[i].prompt || '').trim()) {
+          return sendJson(res, 400, { error: '第 ' + (i + 1) + ' 段没有提示词' })
+        }
+        if (!shots[i].size || !shots[i].frames) {
+          return sendJson(res, 400, { error: '第 ' + (i + 1) + ' 段缺少尺寸或帧数' })
+        }
       }
     }
-    const result = await startLongFilm(shots, String(body.name || '').trim(), body.lang)
+    const result = await startLongFilm(shots, String(body.name || '').trim(), body.lang, dynamic)
     return sendJson(res, 200, result)
   }
 
