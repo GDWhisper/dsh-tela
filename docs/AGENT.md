@@ -361,4 +361,4 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 - 自动化测试：`npm test`（等价于 `node --test test/longfilm-harness.test.mjs`）。当前覆盖长视频帧数规则、计划 schema、分段字段、镜头时间戳、引用标签、锚点（含声音字段）、JSON 提取、风格输出格式章节过滤，以及固定 skill / 系统提示组装。
 - 任何代码改动后至少运行 `node --check index.js client.js longfilm-harness.js` 和 `npm test`；发布前用 `npm pack --dry-run` 确认 `files` 包含 `longfilm-harness.js`、`skills/long-video` 和 `docs`。
-- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> --title "v1.5.0 — dsh-tela" --notes-file <notes> --attach dsh-tela-<version>.tgz` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。
+- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> dsh-tela-<version>.tgz --title "vX.Y.Z — dsh-tela" --notes-file <notes> --verify-tag --latest` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。
