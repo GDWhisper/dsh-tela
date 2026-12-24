@@ -14,13 +14,13 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 ## 1. What this plugin does
 
 Brings local `tela` (the C++/CUDA inference engine for MiniMax-H3 / H3-Image) into DSH:
-install/detect the engine, manage model versions per feature (explicit absolute paths + LoRA + parameters), start the engine, submit First/Last frame / Reference / Long video / Text to image / Image edit / Redraw / Person swap / Scene change / Upscale jobs, save finished clips and images, and manage the Video library and Image library.
+install/detect the engine, manage model versions per feature (explicit absolute paths + LoRA + parameters), start the engine, submit First/Last frame / Reference / Long video / Text to image / Image edit / Redraw / Person replacement / Scene replacement / Upscale jobs, save finished clips and images, and manage the Video library and Image library.
 
 UI entry points: the "Tela" icon in the left sidebar opens the main panel; the "Tela Workbench" button at the top of the conversation opens the same workbench in the right sidebar through `sidebarRight.openTab('tela-workbench')`. Registering the right-side tab type depends on the client plugin injecting `sidebarRightTabs` and `sidebarRight` (see "UI entry points and the right sidebar" in `DETAIL.md`).
 
 The UI supports switching between Chinese and English: the top bar button toggles between `English` / `中文` and affects only the plugin panel, not DSH's language setting (do not call `locale.setLocale`); the left sidebar name is fixed to `Tela`. The language choice is stored in `localStorage['tela-workbench.lang.v1']`, and the English copy dictionary is embedded in `client.js` as `EN_DICT`; Chinese errors/status returned by the Host also go through the same translation pipeline (exact match + dynamic rules + fragment fallback), while filenames and paths are protected from rewriting.
 
-In the English UI, new jobs' default filenames use English prefixes (`first-last-frame-`, `reference-`, `person-swap-`, `scene-change-`, `long-video-`, `last-frame-`), while the Chinese UI keeps the Chinese prefixes; grouping/identifying jobs by name supports both prefixes. Relevant requests pass the current `lang` or default `name` to the Host, and the Host also names intermediate frames/merged files according to that language.
+In the English UI, new jobs' default filenames use English prefixes (`first-last-frame-`, `reference-`, `person-replacement-`, `scene-replacement-`, `long-video-`, `last-frame-`), while the Chinese UI uses `首尾帧-` / `参考图-` / `人物替换-` / `场景替换-` / `长视频-` / `尾帧-`; grouping/identifying jobs by name also recognizes the legacy prefixes `person-swap-` / `scene-change-` / `换人-` / `换场景-`. Relevant requests pass the current `lang` or default `name` to the Host, and the Host also names intermediate frames/merged files according to that language.
 
 **Can already be done automatically**: downloading and installing tela (mirror-first, automatic retries for stalled chunks, reuse of verified cached archives), automatically installing ffmpeg/ffprobe, downloading cache directories, extracting the last frame, and merging videos.
 **Still requires manual user action**: downloading model weights (the top bar's "Model downloads" and `MODELS.md` provide domestic/international links), and selecting model files for a new version in the feature's "Modify configuration".
@@ -53,7 +53,7 @@ Based on the user-selected **`<tela installation folder>`** (default example `D:
 | Service port | `127.0.0.1:8765` (`TELA_WORKBENCH_PORT` overrides) |
 | Panel API prefix | `/api/tela-workbench` |
 
-The plugin injects the child process environment: `TELA_MODELS=<model directory>`, `COMFYUI_MODELS=<comfyDir>` when a ComfyUI directory is set, `TELA_CACHE=<cache directory>`, and `TELA_SPILL_DIR=<spill directory>`, and prepends `<installation folder>\bin` to `PATH` (tela on Windows finds ffmpeg/ffprobe through PATH; currently tested against 0.5.24).
+The plugin injects the child process environment: `TELA_MODELS=<model directory>`, `COMFYUI_MODELS=<comfyDir>` when a ComfyUI directory is set, `TELA_CACHE=<cache directory>`, and `TELA_SPILL_DIR=<spill directory>`, and prepends `<installation folder>\bin` to `PATH` (tela on Windows finds ffmpeg/ffprobe through PATH; currently tested against 0.5.26).
 
 Without tela, the working directory falls back to `tela-workbench` under the profile; once tela is detected, it automatically switches to the installation folder.
 
@@ -74,7 +74,7 @@ Environment detection is only responsible for finding tela / ffmpeg and reading 
 - Files must use absolute paths, exist, and have readable safetensors headers
 - Clearly wrong roles cannot be bypassed through confirmation; files with unrecognizable roles can be confirmed with a checkbox
 - Migrated versions also carry `migrationPending` and require the user to check a confirmation
-- Currently tested against tela 0.5.24; below 0.5.20 → parameters may not match, so upgrade first
+- Currently tested against tela 0.5.26; below 0.5.20 → parameters may not match, so upgrade first
 
 ### 3.3 Verify the service
 
@@ -116,10 +116,10 @@ For complete domestic (`hf-mirror.com`) / international (`huggingface.co`) direc
 
 | Purpose | File | Source |
 |---|---|---|
-| Person swap INT8 (recommended) | `viggle_remake_swap_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
-| Scene change INT8 (recommended) | `viggle_remake_edit_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
-| Person swap / Scene change INT4 (optional) | `viggle-remake-swap-int4.safetensors` / `viggle-remake-edit-int4.safetensors` | `sfumato-ai/Viggle-Remake-INT4` → `dit/` |
-| Person swap / Scene change NVFP4 (optional, Blackwell only) | `viggle-remake-swap-nvfp4.safetensors` / `viggle-remake-edit-nvfp4.safetensors` | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/` |
+| Person replacement INT8 (recommended) | `viggle_remake_swap_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
+| Scene replacement INT8 (recommended) | `viggle_remake_edit_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
+| Person replacement / Scene replacement INT4 (optional) | `viggle-remake-swap-int4.safetensors` / `viggle-remake-edit-int4.safetensors` | `sfumato-ai/Viggle-Remake-INT4` → `dit/` |
+| Person replacement / Scene replacement NVFP4 (optional, Blackwell only) | `viggle-remake-swap-nvfp4.safetensors` / `viggle-remake-edit-nvfp4.safetensors` | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/` |
 
 ### Text encoders
 
@@ -228,10 +228,10 @@ A fresh installation writes an empty configuration directly (`schemaVersion: 2`,
 
 | Field | Description |
 |---|---|
-| `prompt` | Prompt. H3 uses the three-part / six-part format; Viggle Person swap's AI image prompt has the harness and model read a skill and write the official H3 six-section format, while manual writing is also allowed |
+| `prompt` | Prompt. H3 uses the three-part / six-part format; the Person replacement AI image prompt has the harness and model read a skill and write the official H3 six-section format, while manual writing is also allowed |
 | `first` / `last` | Local absolute paths to first-frame / last-frame images (uploaded by the plugin as multipart) |
 | `refs` | Array of reference assets, up to 9; images or videos, each uploaded as multipart `ref` |
-| `pins` | Optional, comma-separated frame numbers (corresponding to the order of filled reference images); if all are left blank, the entire field is omitted; Person swap usually doesn't pin frames, while Scene change is recommended to pin frames (see 7.1) |
+| `pins` | Optional, comma-separated frame numbers (corresponding to the order of filled reference images); if all are left blank, the entire field is omitted; Person replacement usually doesn't pin frames, while Scene replacement is recommended to pin frames (see 7.1) |
 | `audios` | Array of reference audio files (wav/mp3/flac/ogg/m4a); no longer unconditionally changed to `generate`, but resolved by the Reference page audio rules below |
 | `size` | Width x height, or `WxH` / `0.92mp` calculated by the panel |
 | `frames` | Must be `17n+5`: 5, 22, 39, …, 124≈5s, 362≈15s (24 fps) |
@@ -243,20 +243,20 @@ A fresh installation writes an empty configuration directly (`schemaVersion: 2`,
 
 Audio rules for the Reference page (`page=ref`): when there is exactly one reference video, that video has sound, and there is no extra audio, `auto` submits `forced`; otherwise it submits `generate`. If an explicit `forced` does not meet these conditions, the request returns 400 with an explanation. `none` and `generate` are submitted as-is.
 
-Current UI audio defaults: First/Last frame and Long video offer only `generate` / `none`, with `generate` as the default (an `auto` in old First/Last frame drafts loads as `generate`); Reference defaults to `auto`; Person swap / Scene change always submit `forced`. The Host still accepts `auto` from legacy callers: the Reference page resolves it by the rules above, while non-Reference pages treat it as `generate` (including when extra audio is present). All Host submissions for video entry points send the audio mode through `options` and never send a multipart `audio` field.
+Current UI audio defaults: First/Last frame and Long video offer only `generate` / `none`, with `generate` as the default (an `auto` in old First/Last frame drafts loads as `generate`); Reference defaults to `auto`; Person replacement / Scene replacement always submit `forced`. The Host still accepts `auto` from legacy callers: the Reference page resolves it by the rules above, while non-Reference pages treat it as `generate` (including when extra audio is present). All Host submissions for video entry points send the audio mode through `options` and never send a multipart `audio` field.
 
 Reference numbering and the prompt manifest: Tela numbers images, videos, and extra audio separately starting from 1; audio built into reference videos occupies `<Audio N>` first, and extra audio follows. UI input slot numbers are not Tela tags; each filled slot displays "Slot N → reference tag". The extra audio section is collapsed by default and is not shown when there is no extra audio; it expands only after clicking "Add extra audio". Once expanded, it states which numbers the reference videos already occupy and the tag of the first extra audio below. Audio built into reference videos and extra audio use different tags, and the transcription rules explicitly require not defaulting the first extra audio below to `<Audio 1>`. `/prompt` accepts `refItems` / `audioItems` (including `slot`, `slotIndex`) and `audioMode`, passes the manifest to the model, and before returning validates nonexistent tags, leftover UI wording, and new dialogue tags misused in `forced` mode; these checks occur only in "Format prompt" / AI expand actions, and prompt syntax is not checked when submitting a job. `/clip-meta` returns the video's `hasAudio`.
 
 `POST /long-film/start` additionally accepts `shots[]` (each with `prompt`, `first`, `last`, `size`, `frames`, `seed`, `audio`, `source`) and an optional `name` (filename prefix for the long video and clips).
 
-### 7.1 Person swap / Scene change (Viggle Remake)
+### 7.1 Person replacement / Scene replacement (Viggle Remake)
 
-- Reference slots reuse First/Last frame's `ImageSlot` / `ImageBox`: click to select and paste, drag in, upload/replace, enlarge, and clear; Person swap has a fixed set of 4 slots and Scene change a fixed set of 2 slots, filled out when old drafts are loaded; empty slots are neither numbered nor submitted; filled slots are displayed in order and submitted as `<Picture N>`. Person swap requires 2 or 4 images filled consecutively from slot 1, each pair being a face close-up followed by a three-view; both AI image prompt and submission enforce this.
+- Reference slots reuse First/Last frame's `ImageSlot` / `ImageBox`: click to select and paste, drag in, upload/replace, enlarge, and clear; Person replacement has a fixed set of 4 slots and Scene replacement a fixed set of 2 slots, filled out when old drafts are loaded; empty slots are neither numbered nor submitted; filled slots are displayed in filled order and submitted as `<Picture N>`. Person replacement accepts 1–4 reference images with no fixed pairing or fixed roles; both AI image prompt and submission require at least one image.
 - The root node's `onPaste` / `onDrop` prefers the currently selected slot, then the next empty slot, and the last slot when full; both the guide video drop zone and `ImageBox` drops stop event bubbling to avoid duplicate handling.
-- Person swap uses “AI image prompt”: state which target each reference group replaces under Target and reference mapping (left/right or upload order is never used as a default), then call `POST /remake/prompt` (`idea`, `guide`, `refs[]`, `language`, `seconds`, `skillNotes`; `skillNotes` is capped at 4000 characters). The harness first asks the current DSH vision model to plan, identify the video principal people, and confirm the mapping; it then loads the fixed base / scenario skills under `skills/person-swap` plus the user's editable notes, and the model writes the official MiniMax-H3 six-section bodies itself. The harness validates sections, tags, reference roles, target / preserved subjects, and prohibited instructions, with at most one automatic repair. The model is not given tools. The generated prose is always English (`language` only affects user-facing messages). The original target's `targetTraits` are no longer extracted or injected. A vision-capable model is required. Reference images keep their `<Picture N>` upload order, and Scene change still uses the six-part template.
-- Pin frames are passed per reference image through the API's `pins`, which is optional. The official [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) explains that without a pin the reference image is only an appearance reference and the model decides placement; pin frames when there is a shot cut or composition matters. Person swap therefore usually doesn't need pin frames, while Scene change target frames are recommended to be pinned to their source frame; Tela's [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) is likewise optional, and current submission validation does not yet require at least one pin for Scene change. In the UI, Person swap pin frames are inside the "Frame lock" collapsible section, while Scene change pin frames are shown directly below the target frame.
-- The results area reuses `renderTaskPanel` / `JobRow` and offers the same job actions as First/Last frame; Person swap jobs are filtered by the `换人|person-swap-` name prefix and Scene change jobs by `换场景|scene-change-`, while First/Last frame still attributes results to clips by `source`.
-- The Person swap page shows running or queued jobs separately from completed/failed results. Clear draft calls `POST /jobs/clear` (`kind: 'remake'`) to hide only completed/failed Person swap results; running or queued jobs stay. The engine cannot interrupt rendering, but retained jobs are unaffected; already generated files are not deleted.
+- Person replacement uses “AI image prompt”: state which person each reference image replaces under Target and reference mapping (left/right or upload order is never used as a default), then call `POST /remake/prompt` (`idea`, `guide`, `refs[]`, `language`, `seconds`, `skillNotes`; `skillNotes` is capped at 4000 characters). The harness first asks the current DSH vision model to plan, identify the video principal people, map each reference image to a target, and label each reference role (face / body / outfit / general); it then loads the fixed base / scenario skills under `skills/person-swap` plus the user's editable notes, and the model writes the official MiniMax-H3 six-section bodies itself. The harness validates sections, tags, reference roles, target / preserved subjects, and prohibited instructions, with at most one automatic repair. The model is not given tools. The generated prose is always English (`language` only affects user-facing messages). The original target's `targetTraits` are no longer extracted or injected. A vision-capable model is required. Reference images keep their `<Picture N>` upload order, and Scene replacement still uses the six-part template.
+- Pin frames are passed per reference image through the API's `pins`, which is optional. The official [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) explains that without a pin the reference image is only an appearance reference and the model decides placement; pin frames when there is a shot cut or composition matters. Person replacement therefore usually doesn't need pin frames, while Scene replacement target frames are recommended to be pinned to their source frame; Tela's [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) is likewise optional, and current submission validation does not yet require at least one pin for Scene replacement. In the UI, Person replacement pin frames are inside the "Frame lock" collapsible section, while Scene replacement pin frames are shown directly below the target frame.
+- The results area reuses `renderTaskPanel` / `JobRow` and offers the same job actions as First/Last frame; Person replacement jobs are filtered by the `人物替换|换人|person-replacement-|person-swap-` name prefix and Scene replacement jobs by `场景替换|换场景|scene-replacement-|scene-change-`, while First/Last frame still attributes results to clips by `source`.
+- The Person replacement page shows running or queued jobs separately from completed/failed results. Clear draft calls `POST /jobs/clear` (`kind: 'remake'`) to hide only completed/failed Person replacement results; running or queued jobs stay. The engine cannot interrupt rendering, but retained jobs are unaffected; already generated files are not deleted.
 
 ---
 
@@ -336,7 +336,7 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 
 ---
 
-## 12. Known limitations (tested on 0.5.24)
+## 12. Known limitations (tested on 0.5.26)
 
 - `tela serve` does not provide upscaling; Upscale must use a separate render
 - `/v1/videos` does not accept local paths; assets must be uploaded as multipart

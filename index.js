@@ -589,7 +589,7 @@ const TARGET_PRESET_NAMES = {
   remake: ['dsh-viggle-swap.txt'],
   scene: ['dsh-viggle-edit.txt'],
 }
-const TARGET_LABELS = { fl: '首尾帧', ref: '参考图', remake: '换人', scene: '换场景' }
+const TARGET_LABELS = { fl: '首尾帧', ref: '参考图', remake: '人物替换', scene: '场景替换' }
 
 function telaPresetsDir() {
   const exe = detection.exe || TELA_EXE
@@ -4394,13 +4394,13 @@ const PAGE_DEFS = {
     roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
   },
   remake: {
-    label: '换人',
+    label: '人物替换',
     pipeline: 'remake',
     kinds: [{ id: 'standard', label: 'Viggle' }],
     roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
   },
   scene: {
-    label: '换场景',
+    label: '场景替换',
     pipeline: 'scene',
     kinds: [{ id: 'standard', label: 'Viggle' }],
     roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
@@ -4482,8 +4482,8 @@ function defaultVersionName(pageId, kind) {
   }
   if (pageId === 'image' || pageId === 'imgedit') return 'H3-Image'
   if (pageId === 'repaint') return 'Ref2VA 官方重绘'
-  if (pageId === 'remake') return '默认换人'
-  if (pageId === 'scene') return '默认换场景'
+  if (pageId === 'remake') return '默认人物替换'
+  if (pageId === 'scene') return '默认场景替换'
   if (pageId === 'upscale') return kind === 'seedvr2' ? 'SeedVR2' : 'RelayVSR'
   return '默认'
 }
@@ -5032,13 +5032,13 @@ function recogniseFileRole(pageId, version, role, file) {
     }
     if (pageId === 'remake') {
       if (/viggle/.test(name) && /swap/.test(name)) return { state: 'ok' }
-      if (/viggle/.test(name) && /edit/.test(name)) return { state: 'wrong', message: '这是换场景模型，不是换人模型' }
+      if (/viggle/.test(name) && /edit/.test(name)) return { state: 'wrong', message: '这是场景替换模型，不是人物替换模型' }
       if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Swap 模型' }
       return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Swap 模型' }
     }
     if (pageId === 'scene') {
       if (/viggle/.test(name) && /edit/.test(name)) return { state: 'ok' }
-      if (/viggle/.test(name) && /swap/.test(name)) return { state: 'wrong', message: '这是换人模型，不是换场景模型' }
+      if (/viggle/.test(name) && /swap/.test(name)) return { state: 'wrong', message: '这是人物替换模型，不是场景替换模型' }
       if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Edit 模型' }
       return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Edit 模型' }
     }
@@ -7137,7 +7137,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     return sendJson(res, 200, { removed })
   }
 
-  // "Clear draft" clears finished Person swap results. Active/queued jobs are
+  // "Clear draft" clears finished Person replacement results. Active/queued jobs are
   // left alone: the engine cannot interrupt them, and they have their own list
   // in the panel. Hidden completed/failed jobs stay in memory for auto-save but
   // are omitted from the state lists.
@@ -7149,7 +7149,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     let cleared = 0
     for (const job of jobs.values()) {
       if (job.hidden) continue
-      if (!/^(?:换人|person-swap-)/i.test(job.name || '')) continue
+      if (!/^(?:人物替换|换人|person-replacement-|person-swap-)/i.test(job.name || '')) continue
       const status = (job.snapshot && job.snapshot.status) || 'queued'
       if (status !== 'completed' && status !== 'failed') continue
       job.hidden = true
@@ -7627,7 +7627,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     })
   }
 
-  // Person-swap prompt harness. The harness first validates the explicit
+  // Person-replacement prompt harness. The harness first validates the explicit
   // reference-to-target mapping with the current DSH vision model, loads the
   // matching fixed skills, lets the model write the six MiniMax-H3 section
   // bodies itself, then validates the result and allows at most one repair.
@@ -7646,8 +7646,8 @@ if (sub === '/model-config/save' && method === 'POST') {
     const tr = (zh, en) => (language === 'en' ? en : zh)
     if (!idea) {
       return sendJson(res, 400, { error: tr(
-        '先在「目标与参考图映射」里写清哪个参考人物替换视频中的哪个人',
-        'Write the target/reference mapping first, for example "images 1/2 (reference A) replace the person on the right".',
+        '先在「目标与参考图映射」里写清哪张参考图替换视频中的哪个人',
+        'Write the target/reference mapping first, for example "picture 1 replaces the person on the right".',
       ) })
     }
     if (customSkill.length > 4000) {
@@ -7659,10 +7659,10 @@ if (sub === '/model-config/save' && method === 'POST') {
     if (!guide || !existsSync(guide)) {
       return sendJson(res, 400, { error: tr('先上传引导视频', 'Upload the guide video first.') })
     }
-    if (refs.length !== 2 && refs.length !== 4) {
+    if (refs.length < 1 || refs.length > 4) {
       return sendJson(res, 400, { error: tr(
-        '换人需要 2 张或 4 张参考图：每组两张，依次为脸部特写、三视图',
-        'Person swap needs 2 or 4 reference images: each pair is a face close-up followed by a three-view.',
+        '人物替换需要 1–4 张参考图',
+        'Person replacement needs 1–4 reference images.',
       ) })
     }
     const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp'])
@@ -7711,10 +7711,9 @@ if (sub === '/model-config/save' && method === 'POST') {
         const ext = path.extname(file).toLowerCase()
         const mediaType = ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')
         const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(file) })
-        const group = String.fromCharCode(65 + Math.floor(index / 2))
         mediaParts.push({
           type: 'text',
-          text: '参考人物 ' + group + ' · ' + (index % 2 === 0 ? '脸部特写' : '三视图') + ' ' + refLabels[index] + '：',
+          text: '参考图 ' + refLabels[index] + '：',
         })
         mediaParts.push({ type: 'image', attachment: ref })
         imagesSent += 1
@@ -7754,15 +7753,13 @@ if (sub === '/model-config/save' && method === 'POST') {
         }
         return output
       }
-      const groupText = refs.length === 2
-        ? 'A = <Picture 1> 脸部特写，<Picture 2> 三视图'
-        : 'A = <Picture 1> 脸部特写，<Picture 2> 三视图；B = <Picture 3> 脸部特写，<Picture 4> 三视图'
+      const referenceList = refLabels.join('、')
       const planPrompt = [
         '用户的目标与参考图映射说明（最高优先级）：',
         idea,
         '',
-        '根据引导帧、参考图和上面的说明，识别视频主人物，并只按用户明确写出的映射生成规划 JSON。',
-        '参考图分组：' + groupText,
+        '根据引导帧、参考图和上面的说明，识别视频主人物，把每张参考图映射到目标，并只按用户明确写出的映射生成规划 JSON。',
+        '可用参考图：' + referenceList + '（按上传顺序；每张图独立，没有预设配对或固定角色）。',
         '只返回规划 JSON，不要写最终提示词。',
       ].join('\n')
       const planOutput = await runModel(remakePlanSystem(refs.length), withTask(planPrompt), 2200)
@@ -7780,11 +7777,11 @@ if (sub === '/model-config/save' && method === 'POST') {
         const mappingIssue = planResult.reason === 'mapping'
         return sendJson(res, 400, {
           error: mappingIssue ? tr(
-            '替换关系还不明确。请写清每组参考图替换视频中的哪个人；例如“图1/图2（参考人物 A）→ 右边的人，图3/图4（参考人物 B）→ 左边的人”。没有明确对应时不会自动猜。',
-            'The replacement mapping is not explicit. State which target each reference group replaces, e.g. "images 1/2 (reference A) -> the person on the right; images 3/4 (reference B) -> the person on the left". The harness will not guess.',
+            '替换关系还不明确。请写清每张参考图替换视频中的哪个人；例如“图1 → 右边的人，图2 → 左边的人”。没有明确对应时不会自动猜。',
+            'The replacement mapping is not explicit. State which person each reference picture replaces, e.g. "picture 1 -> the person on the right; picture 2 -> the person on the left". The harness will not guess.',
           ) : tr(
-            '无法确认视频中的主人物或参考图对应关系。请检查素材；当前只支持一个或两个主人物，且每位目标一组参考图。',
-            'The video principal people or reference mapping could not be confirmed. Check the inputs; this version supports one or two principal people and one reference pair per target.',
+            '无法确认视频中的主人物或参考图对应关系。请检查素材；当前只支持一个或两个主人物，且每位目标至少一张参考图。',
+            'The video principal people or reference mapping could not be confirmed. Check the inputs; this version supports one or two principal people and at least one reference picture per target.',
           ),
           details: planResult.issues,
         })

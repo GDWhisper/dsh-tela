@@ -12,13 +12,13 @@
 ## 1. 这个插件做什么
 
 把本地 `tela`（MiniMax-H3 / H3-Image 的 C++/CUDA 推理引擎）接进 DSH：
-安装/探测引擎、按功能管理模型版本（显式绝对路径 + LoRA + 参数）、启动引擎、提交首尾帧 / 参考图 / 长视频 / 文生图 / 图生图 / 重绘 / 换人 / 换场景 / 超分任务、保存成片和图片、管理视频库和图片库。
+安装/探测引擎、按功能管理模型版本（显式绝对路径 + LoRA + 参数）、启动引擎、提交首尾帧 / 参考图 / 长视频 / 文生图 / 图生图 / 重绘 / 人物替换 / 场景替换 / 超分任务、保存成片和图片、管理视频库和图片库。
 
 界面入口：左侧边栏「Tela」图标打开主面板；对话顶部「Tela 工作台」按钮通过 `sidebarRight.openTab('tela-workbench')` 在右侧边栏打开同一个工作台。右侧页签类型注册依赖客户端插件注入 `sidebarRightTabs` 与 `sidebarRight`（详见 `DETAIL.md` 的「界面入口与右侧边栏」）。
 
 界面支持中英文切换：顶栏按钮在 `English` / `中文` 间切换，只影响插件面板，不修改 DSH 的语言设置（不要调用 `locale.setLocale`）；左侧边栏名称固定为 `Tela`。语言选择存 `localStorage['tela-workbench.lang.v1']`，英文文案字典内嵌在 `client.js` 的 `EN_DICT`；宿主返回的中文错误/状态也会经过同一套翻译（精确匹配 + 动态规则 + 片段回退），文件名和路径受保护不改写。
 
-英文界面下新建任务的默认文件名用英文前缀（`first-last-frame-`、`reference-`、`person-swap-`、`scene-change-`、`long-video-`、`last-frame-`），中文界面保持中文前缀；按名称分组/识别任务时兼容两种前缀。相关请求会把当前 `lang` 或默认 `name` 传给宿主，宿主生成中间帧/合并文件时也按该语言命名。
+英文界面下新建任务的默认文件名用英文前缀（`first-last-frame-`、`reference-`、`person-replacement-`、`scene-replacement-`、`long-video-`、`last-frame-`），中文界面使用 `首尾帧-` / `参考图-` / `人物替换-` / `场景替换-` / `长视频-` / `尾帧-`；按名称分组/识别任务时还兼容旧前缀 `person-swap-` / `scene-change-` / `换人-` / `换场景-`。相关请求会把当前 `lang` 或默认 `name` 传给宿主，宿主生成中间帧/合并文件时也按该语言命名。
 
 **已经可以自动完成**：下载安装 tela（镜像优先、分块卡住自动重试、已验证缓存复用）、自动安装 ffmpeg/ffprobe、下载缓存目录、抽尾帧、合并视频。
 **仍需用户手动**：下载模型权重（顶栏「模型下载」和 `MODELS.md` 提供国内/国外链接）、在功能的「修改配置」里为新版本选择模型文件。
@@ -51,7 +51,7 @@
 | 服务端口 | `127.0.0.1:8765`（`TELA_WORKBENCH_PORT` 覆盖） |
 | 面板 API 前缀 | `/api/tela-workbench` |
 
-子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（Windows 上的 tela 通过 PATH 找 ffmpeg/ffprobe；当前按 0.5.24 测试）。
+子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（Windows 上的 tela 通过 PATH 找 ffmpeg/ffprobe；当前按 0.5.26 测试）。
 
 没有 tela 时工作目录回退到 profile 下的 `tela-workbench`；检测到 tela 后自动切到安装目录。
 
@@ -72,7 +72,7 @@
 - 文件必须是绝对路径、存在且可读取 safetensors 头
 - 角色明显错误不能通过确认；无法识别角色的文件可勾选确认
 - 迁移出来的版本还带 `migrationPending`，需要用户勾选确认
-- 当前按 tela 0.5.24 测试；低于 0.5.20 → 参数可能对不上，先升级
+- 当前按 tela 0.5.26 测试；低于 0.5.20 → 参数可能对不上，先升级
 
 ### 3.3 验证服务
 
@@ -114,10 +114,10 @@
 
 | 用途 | 文件 | 来源 |
 |---|---|---|
-| 换人 INT8（推荐） | `viggle_remake_swap_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
-| 换场景 INT8（推荐） | `viggle_remake_edit_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
-| 换人 / 换场景 INT4（可选） | `viggle-remake-swap-int4.safetensors` / `viggle-remake-edit-int4.safetensors` | `sfumato-ai/Viggle-Remake-INT4` → `dit/` |
-| 换人 / 换场景 NVFP4（可选，仅 Blackwell） | `viggle-remake-swap-nvfp4.safetensors` / `viggle-remake-edit-nvfp4.safetensors` | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/` |
+| 人物替换 INT8（推荐） | `viggle_remake_swap_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
+| 场景替换 INT8（推荐） | `viggle_remake_edit_pruned_int8_convrot.safetensors` | `Viggle/Viggle-Remake` → `int8/` |
+| 人物替换 / 场景替换 INT4（可选） | `viggle-remake-swap-int4.safetensors` / `viggle-remake-edit-int4.safetensors` | `sfumato-ai/Viggle-Remake-INT4` → `dit/` |
+| 人物替换 / 场景替换 NVFP4（可选，仅 Blackwell） | `viggle-remake-swap-nvfp4.safetensors` / `viggle-remake-edit-nvfp4.safetensors` | `sfumato-ai/Viggle-Remake-NVFP4` → `dit/` |
 
 ### 文本编码器
 
@@ -226,10 +226,10 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 | 字段 | 说明 |
 |---|---|
-| `prompt` | 提示词。H3 用三段式 / 六段式；Viggle 换人的 AI 读图由 harness 和模型读取 skill 写出官方 H3 六段式，也可手写 |
+| `prompt` | 提示词。H3 用三段式 / 六段式；人物替换的 AI 读图由 harness 和模型读取 skill 写出官方 H3 六段式，也可手写 |
 | `first` / `last` | 首帧 / 尾帧图片的本地绝对路径（插件 multipart 上传） |
 | `refs` | 参考素材数组，最多 9 个；图片或视频，逐个 multipart `ref` 上传 |
-| `pins` | 可选，逗号分隔的帧号（与已填参考图顺序对应），全部留空则整个字段省略；换人通常不钉，换场景建议钉帧（见 7.1） |
+| `pins` | 可选，逗号分隔的帧号（与已填参考图顺序对应），全部留空则整个字段省略；人物替换通常不钉，场景替换建议钉帧（见 7.1） |
 | `audios` | 参考音频数组（wav/mp3/flac/ogg/m4a）；不再无条件改成 `generate`，由下面的参考页音频规则解析 |
 | `size` | 宽x高，或面板算出的 `WxH` / `0.92mp` |
 | `frames` | 必须是 `17n+5`：5、22、39、…、124≈5s、362≈15s（24 fps） |
@@ -241,20 +241,20 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 参考页（`page=ref`）的音频规则：恰好一个参考视频、该视频有声音、且没有额外音频时，`auto` 提交 `forced`；否则提交 `generate`。显式 `forced` 不满足这些条件时返回 400 并说明原因。`none` 和 `generate` 原样提交。
 
-当前界面的音频默认值：首尾帧和长视频只有 `generate` / `none`，默认 `generate`（首尾帧旧草稿里的 `auto` 会加载为 `generate`）；参考图默认 `auto`；换人 / 换场景固定提交 `forced`。Host 仍接受旧调用方发来的 `auto`：参考页按上面的规则解析，非参考页按 `generate` 处理（有额外音频时也是 `generate`）。所有视频入口的 Host 提交都通过 `options` 传音频模式，不发送 multipart `audio` 字段。
+当前界面的音频默认值：首尾帧和长视频只有 `generate` / `none`，默认 `generate`（首尾帧旧草稿里的 `auto` 会加载为 `generate`）；参考图默认 `auto`；人物替换 / 场景替换固定提交 `forced`。Host 仍接受旧调用方发来的 `auto`：参考页按上面的规则解析，非参考页按 `generate` 处理（有额外音频时也是 `generate`）。所有视频入口的 Host 提交都通过 `options` 传音频模式，不发送 multipart `audio` 字段。
 
 参考编号与提示词清单：Tela 按图片、视频、额外音频分别从 1 编号；参考视频自带的声音先占用 `<Audio N>`，额外音频接在其后。界面输入槽号不是 Tela 标签，每个已填槽位显示“槽 N → 引用标签”。额外音频区默认收起，没有额外音频时不显示，点“添加额外音频”才展开；展开后写明参考视频已占用哪些编号以及下面第一个额外音频的标签。参考视频的声音和额外音频使用不同的标签，转写规则会明确要求不要把下面第一个额外音频默认写成 `<Audio 1>`。`/prompt` 接收 `refItems` / `audioItems`（含 `slot`、`slotIndex`）和 `audioMode`，把清单传给模型，并在返回前校验不存在的标签、残留的界面说法，以及 `forced` 模式下误用的新对白标签；这些检查只发生在“规范提示词”/AI 扩写动作里，提交任务时不检查提示词语法。`/clip-meta` 返回视频 `hasAudio`。
 
 `POST /long-film/start` 额外接收 `shots[]`（每项含 `prompt`、`first`、`last`、`size`、`frames`、`seed`、`audio`、`source`）和可选 `name`（长视频/分段文件名前缀）。
 
-### 7.1 换人 / 换场景（Viggle Remake）
+### 7.1 人物替换 / 场景替换（Viggle Remake）
 
-- 参考图槽复用首尾帧的 `ImageSlot` / `ImageBox`：点击选中后粘贴、拖入、上传/更换、放大、清除；换人固定 4 个槽、换场景固定 2 个槽，读取旧草稿时补齐，空槽不参与编号也不提交；已填槽按顺序显示并提交为 `<Picture N>`。换人界面要求从第 1 槽起连续填 2 张或 4 张，每组依次为脸部特写、三视图；AI 读图和提交都会检查这个规则。
+- 参考图槽复用首尾帧的 `ImageSlot` / `ImageBox`：点击选中后粘贴、拖入、上传/更换、放大、清除；人物替换固定 4 个槽、场景替换固定 2 个槽，读取旧草稿时补齐，空槽不参与编号也不提交；已填槽按已填顺序显示并提交为 `<Picture N>`。人物替换可放 1–4 张参考图，不要求成对或固定角色；AI 读图和提交都会检查至少有 1 张参考图。
 - 根节点 `onPaste` / `onDrop` 优先当前选中槽，其次下一个空槽，槽满时最后一个槽；引导视频拖放和 `ImageBox` 拖放都会阻止冒泡，避免重复处理。
-- 换人页使用「AI 读图生成」：在「目标与参考图映射」里写清每组参考图替换视频中的哪个人（不会按左/右或上传顺序猜），再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`、`skillNotes`，其中 `skillNotes` 最多 4000 字）。Harness 先用当前 DSH 视觉模型做场景规划，识别视频主人物并确认映射；再加载 `skills/person-swap` 中固定的基础 / 场景 skill 和用户补充经验；由模型自己写官方 MiniMax-H3 六段式正文；随后校验字段、标签、参考图角色、目标 / 保留主体和禁止项，失败时最多自动修复一次。模型不调用工具。生成正文固定为英文（`language` 只影响界面提示/错误消息语言）。不再提取或注入原目标的 `targetTraits`。需要支持图片输入的模型；参考图顺序对应 `<Picture 1>`…，换场景当前仍用六段式模板。
-- 钉帧由 API 的 `pins` 逐个参考图传递，API 可省略。官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明：无 pin 时参考图只是外观参考，模型自行决定位置；有切镜或构图重要时应钉帧。因此换人通常不必钉帧，换场景目标帧建议钉到来源帧；Tela 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验尚未强制换场景至少一个 pin。界面中换人钉帧在「帧锁定」折叠内，换场景钉帧直接显示在目标帧下方。
-- 结果区复用 `renderTaskPanel` / `JobRow`，提供与首尾帧相同的任务操作；换人任务按 `换人|person-swap-`、换场景任务按 `换场景|scene-change-` 名称前缀筛选，首尾帧仍按 `source` 归属片段。
-- 换人页把正在执行或排队的任务与已完成/已失败的生成结果分开展示；清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已完成/已失败的换人结果，正在执行或排队的任务保留。引擎不能中断渲染，但保留的任务不受影响；已经生成的文件不会被删除。
+- 人物替换页使用「AI 读图生成」：在「目标与参考图映射」里写清每张参考图替换视频中的哪个人（不会按左/右或上传顺序猜），再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`、`skillNotes`，其中 `skillNotes` 最多 4000 字）。Harness 先用当前 DSH 视觉模型做场景规划，识别视频主人物、把每张参考图映射到目标并标注参考角色（face / body / outfit / general）；再加载 `skills/person-swap` 中固定的基础 / 场景 skill 和用户补充经验；由模型自己写官方 MiniMax-H3 六段式正文；随后校验字段、标签、参考图角色、目标 / 保留主体和禁止项，失败时最多自动修复一次。模型不调用工具。生成正文固定为英文（`language` 只影响界面提示/错误消息语言）。不再提取或注入原目标的 `targetTraits`。需要支持图片输入的模型；参考图顺序对应 `<Picture 1>`…，场景替换当前仍用六段式模板。
+- 钉帧由 API 的 `pins` 逐个参考图传递，API 可省略。官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明：无 pin 时参考图只是外观参考，模型自行决定位置；有切镜或构图重要时应钉帧。因此人物替换通常不必钉帧，场景替换目标帧建议钉到来源帧；Tela 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验尚未强制场景替换至少一个 pin。界面中人物替换钉帧在「帧锁定」折叠内，场景替换钉帧直接显示在目标帧下方。
+- 结果区复用 `renderTaskPanel` / `JobRow`，提供与首尾帧相同的任务操作；人物替换任务按 `人物替换|换人|person-replacement-|person-swap-`、场景替换任务按 `场景替换|换场景|scene-replacement-|scene-change-` 名称前缀筛选，首尾帧仍按 `source` 归属片段。
+- 人物替换页把正在执行或排队的任务与已完成/已失败的生成结果分开展示；清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已完成/已失败的人物替换结果，正在执行或排队的任务保留。引擎不能中断渲染，但保留的任务不受影响；已经生成的文件不会被删除。
 
 ---
 
@@ -333,7 +333,7 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 ---
 
-## 12. 已知限制（0.5.24 实测）
+## 12. 已知限制（0.5.26 实测）
 
 - `tela serve` 不提供放大能力，超分必须走独立 render
 - `/v1/videos` 不接受本地路径，素材必须 multipart 上传

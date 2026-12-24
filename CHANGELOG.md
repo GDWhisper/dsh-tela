@@ -2,6 +2,38 @@
 
 Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
 
+## v1.6.0 — 2026-12-24
+
+### English
+
+#### Feature labels renamed
+
+- Renamed the **Person swap** and **Scene change** features to **Person replacement** and **Scene replacement** across the panel, help text, model-download lists, package metadata, and documentation.
+- New default job prefixes are `person-replacement-` / `scene-replacement-` (Chinese: `人物替换-` / `场景替换-`). Existing `person-swap-`, `scene-change-`, `换人-`, and `换场景-` prefixes remain recognized for saved jobs. Internal page IDs (`remake` / `scene`), API routes, and the `skills/person-swap` directory are unchanged.
+- Documentation tested versions now reference DSH 0.3.0-rc.5 and Tela 0.5.26.
+
+#### Flexible Person replacement reference images
+
+- Person replacement no longer requires reference images in fixed two-image pairs. Upload 1–4 reference images in any combination; each filled image is an independent `<Picture N>`. Slot labels and help text no longer force "face close-up / three-view" roles or "Reference A/B" groups.
+- The AI image prompt harness now maps individual reference pictures to targets. The planning stage assigns each picture a role (face, body, outfit, or general) from its visible content, and `POST /remake/prompt` accepts 1–4 images instead of only 2 or 4.
+- Person replacement still supports one or two principal target people and requires an explicit target mapping when multiple principal people are involved.
+- The target/reference mapping label now recommends one image for close-ups and two for medium/long shots.
+
+### 中文
+
+#### 功能名称更新
+
+- 将「换人」「换场景」功能统一改名为「人物替换」「场景替换」，覆盖面板、帮助文案、模型下载列表、包元数据和文档。
+- 新任务的默认文件名前缀为 `person-replacement-` / `scene-replacement-`（中文 `人物替换-` / `场景替换-`）；旧前缀 `person-swap-`、`scene-change-`、`换人-`、`换场景-` 仍被识别。内部页面 ID（`remake` / `scene`）、API 路由和 `skills/person-swap` 目录保持不变。
+- 文档测试版本同步为 DSH 0.3.0-rc.5 / Tela 0.5.26。
+
+#### 人物替换参考图不再固定成对
+
+- 人物替换不再要求参考图按固定两张一组上传。可以任意组合放 1–4 张；每张已填图片都是独立的 `<Picture N>`。参考图槽标签和帮助文案不再强制「脸部特写 / 三视图」角色或「参考人物 A/B」分组。
+- AI 读图 harness 改为把每张参考图单独映射到目标。规划阶段根据图片内容给每张图标注角色（face、body、outfit 或 general），`POST /remake/prompt` 接受 1–4 张参考图，不再只接受 2 张或 4 张。
+- 人物替换仍支持一个或两个主要替换目标；存在多个主要人物时仍需明确写出目标映射。
+- 「目标与参考图映射」标签补充建议：近景用一张，中远景用两张。
+
 ## v1.5.0 — 2026-12-21
 
 ### English
@@ -40,14 +72,14 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 - Full-file loading uses temporary memory proportional to file size. Saved clips, temporary results, guide videos, and the video library still share this one player.
 - README and player/playback documentation were updated to describe the new loading path.
 
-#### Skill-driven person-swap prompt harness
+#### Skill-driven person-replacement prompt harness
 
-- Person swap now requires each replaced character's reference pair in upload order: a face close-up followed by a three-view. One target uses 2 images; two targets use 4, filled consecutively from slot 1. The Person swap panel enforces this for both AI image prompt and submission, and `POST /remake/prompt` rejects other reference counts.
+- Person replacement now requires each replaced character's reference pair in upload order: a face close-up followed by a three-view. One target uses 2 images; two targets use 4, filled consecutively from slot 1. The Person replacement panel enforces this for both AI image prompt and submission, and `POST /remake/prompt` rejects other reference counts.
 - The new **Target and reference mapping** field is authoritative. There is no automatic left/right or upload-order default; AI image prompt stops and asks for an explicit mapping instead of guessing.
 - AI image prompt now runs as a bounded harness: a vision preflight identifies the video principal people and validates the mapping, the model loads the fixed base and scenario skills under `skills/person-swap` plus the editable experience field and writes the six MiniMax-H3 section bodies itself, and the harness validates the result and repairs at most once. No tools are exposed to the model.
 - The old `targetTraits` fact-extraction and host-rendered prompt path was removed. `POST /remake/prompt` adds `skillNotes`; the generated prompt remains editable. In-panel help and the English/Chinese docs were updated.
 - Editable experience is capped at 4000 characters; the UI shows a counter and the server rejects overlong input instead of truncating it silently.
-- Running and queued Person swap jobs now appear in their own section, separate from completed/failed results. Clear draft clears only finished Person swap results and leaves running/queued jobs alone; the engine cannot interrupt them, and already generated files are not deleted.
+- Running and queued Person replacement jobs now appear in their own section, separate from completed/failed results. Clear draft clears only finished Person replacement results and leaves running/queued jobs alone; the engine cannot interrupt them, and already generated files are not deleted.
 
 ### 中文
 
@@ -57,14 +89,14 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 - 完整载入会占用与文件大小成正比的临时内存；已保存成片、临时结果、引导视频和视频库仍共用这一个播放器。
 - 同步更新 README 及播放器/播放路径文档。
 
-#### skill 驱动的换人提示词 harness
+#### skill 驱动的人物替换提示词 harness
 
-- 换人现在要求每个被替换角色按上传顺序放一组参考图：脸部特写在前、三视图在后。一个目标用 2 张，两个目标用 4 张，且从第 1 槽起连续填。换人面板在 AI 读图和提交时都检查；`POST /remake/prompt` 会拒绝其他参考图数量。
+- 人物替换现在要求每个被替换角色按上传顺序放一组参考图：脸部特写在前、三视图在后。一个目标用 2 张，两个目标用 4 张，且从第 1 槽起连续填。人物替换面板在 AI 读图和提交时都检查；`POST /remake/prompt` 会拒绝其他参考图数量。
 - 新增的「目标与参考图映射」字段是唯一替换依据。不按左/右或上传顺序自动默认；对应关系不明确时，AI 读图会停下并要求写清，不会猜。
 - AI 读图改为有边界的 harness：先用视觉模型做场景规划并校验映射，再加载 `skills/person-swap` 的固定基础 / 场景 skill 和可编辑补充经验，由模型自己写官方 MiniMax-H3 六段式正文，harness 校验后最多自动修复一次。模型不使用工具。
 - 移除了旧的 `targetTraits` 抽取与 Host 拼提示词链路。`POST /remake/prompt` 新增 `skillNotes`；生成结果仍可在提示词框编辑。面板帮助和中英文文档同步更新。
 - 可编辑经验限制为 4000 字；界面显示字数，服务端会拒绝超长输入，不再静默截断。
-- 换人页现在把正在执行或排队的任务与已完成/已失败的生成结果分开展示。清空草稿只清空已完成/已失败的换人结果，正在执行或排队的任务保留；引擎不支持中断渲染，已经生成的文件也不会被删除。
+- 人物替换页现在把正在执行或排队的任务与已完成/已失败的生成结果分开展示。清空草稿只清空已完成/已失败的人物替换结果，正在执行或排队的任务保留；引擎不支持中断渲染，已经生成的文件也不会被删除。
 
 ## v1.3.1 — 2026-12-19
 
@@ -90,15 +122,15 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 
 #### Video prompt language
 
-- All video-mode AI prompt expansion, long-video script drafting, and Person swap's AI image prompt now write English prose. Only content that belongs in the video in its native language—narration/voice-over, dialogue, lyrics, signage, and on-screen text—is kept in its original language and wording. Custom prompt styles can no longer change the prose language; Format prompt also preserves those native-language elements.
+- All video-mode AI prompt expansion, long-video script drafting, and Person replacement's AI image prompt now write English prose. Only content that belongs in the video in its native language—narration/voice-over, dialogue, lyrics, signage, and on-screen text—is kept in its original language and wording. Custom prompt styles can no longer change the prose language; Format prompt also preserves those native-language elements.
 
 #### Upscale documentation
 
 - Corrected README, installation tables, and in-panel help that still said only RelayVSR was supported; the Upscale feature supports both RelayVSR and SeedVR2.
 
-#### Person swap AI image prompt
+#### Person replacement AI image prompt
 
-- The Person swap **AI image prompt** now also extracts the original target person's visible appearance and writes it into the prompt. The generated `retention_analysis` explicitly removes the original target and places `<Subject 1>` in that position, while `detailed_description` describes the target video and states that the original person's face, hair, clothing, and body never appear. Retention labels now use the official `(appears in [Shot 1])` form. This follows Viggle Remake's guidance that `retention_analysis` is obeyed literally and that prompts should describe the target video.
+- The Person replacement **AI image prompt** now also extracts the original target person's visible appearance and writes it into the prompt. The generated `retention_analysis` explicitly removes the original target and places `<Subject 1>` in that position, while `detailed_description` describes the target video and states that the original person's face, hair, clothing, and body never appear. Retention labels now use the official `(appears in [Shot 1])` form. This follows Viggle Remake's guidance that `retention_analysis` is obeyed literally and that prompts should describe the target video.
 
 #### Video playback
 
@@ -108,15 +140,15 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 
 #### 视频提示词语言
 
-- 所有视频模式的 AI 扩写、长视频脚本和换人「AI 读图生成」正文固定为英文；旁白/画外音、对白、歌词、招牌和画面文字等需要在视频中用原生语言呈现的内容保留原文。自定义提示词风格不能再改变正文语言；「规范提示词」同样保留这些原生语言内容。
+- 所有视频模式的 AI 扩写、长视频脚本和人物替换「AI 读图生成」正文固定为英文；旁白/画外音、对白、歌词、招牌和画面文字等需要在视频中用原生语言呈现的内容保留原文。自定义提示词风格不能再改变正文语言；「规范提示词」同样保留这些原生语言内容。
 
 #### 超分说明
 
 - 修正 README、安装说明和面板帮助中“仅接入 RelayVSR”的过时说明；超分功能同时支持 RelayVSR 和 SeedVR2。
 
-#### 换人 AI 读图提示词
+#### 人物替换 AI 读图提示词
 
-- 换人「AI 读图生成」现在会额外提取原目标人物的可见外观，并写进生成的提示词；`retention_analysis` 明确写原目标被移除、由 `<Subject 1>` 占据该位置，`detailed_description` 改为描述目标视频，并声明原人物的脸、头发、服装和身体不再出现。保留段标签同步为官方 `(appears in [Shot 1])` 形式。这遵循 Viggle Remake 的说明：`retention_analysis` 会按字面执行，提示词应按目标视频来描述。
+- 人物替换「AI 读图生成」现在会额外提取原目标人物的可见外观，并写进生成的提示词；`retention_analysis` 明确写原目标被移除、由 `<Subject 1>` 占据该位置，`detailed_description` 改为描述目标视频，并声明原人物的脸、头发、服装和身体不再出现。保留段标签同步为官方 `(appears in [Shot 1])` 形式。这遵循 Viggle Remake 的说明：`retention_analysis` 会按字面执行，提示词应按目标视频来描述。
 
 #### 视频播放
 
@@ -126,11 +158,11 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 
 ### English
 
-#### Person-swap prompt generation
+#### Person-replacement prompt generation
 
-- **AI prompts in the official six-section format:** the Person swap page's **AI image prompt** action now uses the current vision-capable DSH chat model to read the reference images and guide-video frames, and writes an editable official MiniMax-H3 prompt with `subject_definitions`, `summary`, `retention_analysis`, `detailed_description`, `overall_soundscape`, and `non_diegetic_music`. Write the target instruction in the prompt box first; the generated text replaces the box content. The prompt content follows the UI language (Chinese or English).
+- **AI prompts in the official six-section format:** the Person replacement page's **AI image prompt** action now uses the current vision-capable DSH chat model to read the reference images and guide-video frames, and writes an editable official MiniMax-H3 prompt with `subject_definitions`, `summary`, `retention_analysis`, `detailed_description`, `overall_soundscape`, and `non_diegetic_music`. Write the target instruction in the prompt box first; the generated text replaces the box content. The prompt content follows the UI language (Chinese or English).
 - **Preserve other people:** every other clearly visible person in the guide frames is extracted as a separate `<Subject N>` entry and marked `fully_preserved` in `retention_analysis`; the replaced target is `<Subject 1>`. The guide-video duration is passed through for the `[Shot 1]` time window. A vision-capable DSH chat model is required.
-- **Template buttons removed:** the standalone **Natural language template** and **Six-part template** buttons were removed from the Person swap page. Manual prompt editing remains available, while the AI read-image action is now the only built-in prompt generator.
+- **Template buttons removed:** the standalone **Natural language template** and **Six-part template** buttons were removed from the Person replacement page. Manual prompt editing remains available, while the AI read-image action is now the only built-in prompt generator.
 - **Documentation and API:** added `POST /remake/prompt` to the documented panel API and updated the Chinese and English detail docs, agent reference, package metadata, and in-panel help for the new flow.
 
 #### Upscale
@@ -143,11 +175,11 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 
 ### 中文
 
-#### 换人提示词生成
+#### 人物替换提示词生成
 
-- **AI 读图生成官方六段式：** 换人页的「AI 读图生成」现在使用当前 DSH 读图模型读取参考图和引导视频抽帧，生成可编辑的官方 MiniMax-H3 六段式提示词（`subject_definitions`、`summary`、`retention_analysis`、`detailed_description`、`overall_soundscape`、`non_diegetic_music`）。需要先在提示词框写目标说明；生成结果会替换提示词框内容，提示词语言跟随界面语言（中文或英文）。
+- **AI 读图生成官方六段式：** 人物替换页的「AI 读图生成」现在使用当前 DSH 读图模型读取参考图和引导视频抽帧，生成可编辑的官方 MiniMax-H3 六段式提示词（`subject_definitions`、`summary`、`retention_analysis`、`detailed_description`、`overall_soundscape`、`non_diegetic_music`）。需要先在提示词框写目标说明；生成结果会替换提示词框内容，提示词语言跟随界面语言（中文或英文）。
 - **保留其他人物：** 引导帧中其他清晰可见人物会提取为单独的 `<Subject N>`，并在 `retention_analysis` 中标记为 `fully_preserved`；被替换目标是 `<Subject 1>`。引导视频时长会填入 `[Shot 1]` 的时间范围。需要支持读图的 DSH 对话模型。
-- **移除模板按钮：** 换人页移除了「自然语言模板」和「六段式模板」两个手动按钮；仍可手写提示词，AI 读图生成成为内置的提示词生成入口。
+- **移除模板按钮：** 人物替换页移除了「自然语言模板」和「六段式模板」两个手动按钮；仍可手写提示词，AI 读图生成成为内置的提示词生成入口。
 - **文档与 API：** 面板 API 文档新增 `POST /remake/prompt`；中英文详细文档、AGENT 参考、包元数据和面板帮助都更新了这套流程。
 
 #### 超分
@@ -174,8 +206,8 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 #### Audio and Tela compatibility
 
 - **First/last-frame audio defaults:** removed the redundant **自动（生成音频）** choice. First/last-frame shots expose only **生成音频 / 无音频**, defaulting to generated audio; old drafts using `auto` migrate to the explicit value.
-- **Long video audio:** long-video shots also use **生成音频 / 无音频** with generated audio as the default, and saved drafts with unexpected values fall back to it. Reference-image jobs keep **自动（按素材）** (which preserves a single guide video's audio when available); person-swap and scene-change jobs keep the guide video's original audio.
-- **Tela `/v1/videos` multipart compatibility:** all plugin video jobs (first/last frame, reference, long video, person swap, scene change) now send the audio mode through Tela's `options` field instead of the multipart `audio` field. Tela 0.5.22+ treats `audio` / `audios` form fields as media references, which caused `local file paths are not allowed over HTTP for 'audio'`.
+- **Long video audio:** long-video shots also use **生成音频 / 无音频** with generated audio as the default, and saved drafts with unexpected values fall back to it. Reference-image jobs keep **自动（按素材）** (which preserves a single guide video's audio when available); person-replacement and scene-replacement jobs keep the guide video's original audio.
+- **Tela `/v1/videos` multipart compatibility:** all plugin video jobs (first/last frame, reference, long video, person replacement, scene replacement) now send the audio mode through Tela's `options` field instead of the multipart `audio` field. Tela 0.5.22+ treats `audio` / `audios` form fields as media references, which caused `local file paths are not allowed over HTTP for 'audio'`.
 - **Explicit video VAE decoder:** video engine launch now passes `--video-vae-decode` with the same configured video VAE and picks int8 / int4 / fp16 decode precision from the file name. This avoids Tela falling back to a bare filename in its own model root and fixes nested ComfyUI model folders.
 
 #### English UI and documentation
@@ -197,8 +229,8 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 #### 音频与 Tela 兼容
 
 - **首尾帧音频默认值：** 去掉多余的「自动（生成音频）」选项；首尾帧只保留「生成音频 / 无音频」，默认生成音频；旧草稿中的 `auto` 会迁移为显式值。
-- **长视频音频：** 长视频同样使用「生成音频 / 无音频」并默认生成音频，旧草稿中的非法值会回退到生成音频。参考图保留「自动（按素材）」（只有一个带原声的参考视频且没有额外音频时沿用原声）；换人 / 换场景固定沿用引导视频原声。
-- **Tela `/v1/videos` multipart 兼容：** 首尾帧、参考图、长视频、换人、换场景等所有插件视频任务改为通过 Tela 的 `options` 字段传音频模式，不再发送 multipart `audio` 字段。Tela 0.5.22 起会把 `audio` / `audios` 表单字段当作媒体参考，导致 `local file paths are not allowed over HTTP for 'audio'`。
+- **长视频音频：** 长视频同样使用「生成音频 / 无音频」并默认生成音频，旧草稿中的非法值会回退到生成音频。参考图保留「自动（按素材）」（只有一个带原声的参考视频且没有额外音频时沿用原声）；人物替换 / 场景替换固定沿用引导视频原声。
+- **Tela `/v1/videos` multipart 兼容：** 首尾帧、参考图、长视频、人物替换、场景替换等所有插件视频任务改为通过 Tela 的 `options` 字段传音频模式，不再发送 multipart `audio` 字段。Tela 0.5.22 起会把 `audio` / `audios` 表单字段当作媒体参考，导致 `local file paths are not allowed over HTTP for 'audio'`。
 - **显式视频 VAE 解码器：** 视频引擎启动时会把已配置的视频 VAE 同时传给 `--video-vae` 和 `--video-vae-decode`，并按文件名选择 int8 / int4 / fp16 解码精度；避免 Tela 回退到它自己模型根目录下的平铺文件名，支持 ComfyUI 嵌套目录。
 
 #### 英文界面与文档
@@ -250,7 +282,7 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 #### Video workflows
 
 - Viggle reference image slots share drag/drop, paste, upload, replace, zoom and clear interactions with the first/last-frame page; task rows are shared too.
-- Person swap supports natural-language and six-section prompts, and reference images without pinned frames. Scene change explains when target frames should be pinned to source frames.
+- Person replacement supports natural-language and six-section prompts, and reference images without pinned frames. Scene replacement explains when target frames should be pinned to source frames.
 - Existing first/last-frame, reference, long-video, Viggle Remake and RelayVSR workflows remain available.
 
 #### Model downloads and documentation
@@ -288,9 +320,9 @@ Notable user-visible changes to Tela Workbench. English and Chinese sections are
 
 #### 视频功能
 
-- 换人/换场景的参考图槽与首尾帧共用拖动、粘贴、上传、更换、放大和清除操作；任务结果也使用同一套任务行。
-- 换人支持自然语言和六段式提示词，参考图可以不钉帧；换场景会说明何时应把目标帧钉到来源帧。
-- 首尾帧、参考图、长视频、换人/换场景和 RelayVSR 超分等原有流程继续可用。
+- 人物替换/场景替换的参考图槽与首尾帧共用拖动、粘贴、上传、更换、放大和清除操作；任务结果也使用同一套任务行。
+- 人物替换支持自然语言和六段式提示词，参考图可以不钉帧；场景替换会说明何时应把目标帧钉到来源帧。
+- 首尾帧、参考图、长视频、人物替换/场景替换和 RelayVSR 超分等原有流程继续可用。
 
 #### 模型下载和文档
 

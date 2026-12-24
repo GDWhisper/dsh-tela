@@ -28,25 +28,22 @@ function cleanArray(value) {
   return Array.isArray(value) ? value.map(clean).filter(Boolean) : []
 }
 
-function parseReferenceGroups(refCount) {
-  if (refCount !== 2 && refCount !== 4) return []
-  const groups = []
-  for (let index = 0; index < refCount / 2; index += 1) {
-    const faceIndex = index * 2 + 1
-    const viewsIndex = faceIndex + 1
-    groups.push({
-      id: String.fromCharCode(65 + index),
-      faceIndex,
-      viewsIndex,
-      face: `<Picture ${faceIndex}>`,
-      views: `<Picture ${viewsIndex}>`,
-    })
+function parseReferencePictures(refCount) {
+  const count = Number(refCount)
+  if (!Number.isInteger(count) || count < 1) return []
+  const pictures = []
+  for (let index = 1; index <= count; index += 1) {
+    pictures.push({ index, label: `<Picture ${index}>` })
   }
-  return groups
+  return pictures
 }
 
-export function remakeReferenceGroups(refCount) {
-  return parseReferenceGroups(refCount)
+function normalizeReferenceRole(value) {
+  const role = clean(value).toLowerCase()
+  if (role === 'face' || role === 'identity') return 'face'
+  if (role === 'body' || role === 'full-body' || role === 'three-view') return 'body'
+  if (role === 'outfit' || role === 'clothing' || role === 'clothes') return 'outfit'
+  return 'general'
 }
 
 export function parseRemakeJson(raw) {
@@ -80,28 +77,29 @@ export async function readRemakeSkills(scenario) {
 }
 
 export function remakePlanSystem(refCount) {
-  const groups = parseReferenceGroups(refCount)
-  const groupText = groups.length
-    ? groups.map((group) => group.id + ': ' + group.face + ' is a face close-up, ' + group.views + ' is a three-view body/outfit reference').join('; ')
+  const pictures = parseReferencePictures(refCount)
+  const pictureText = pictures.length
+    ? pictures.map((picture) => picture.label).join(', ')
     : 'unsupported reference count'
   return [
     'You are the planning stage of the Tela Workbench person-replacement prompt harness.',
     'You inspect the user reference images, the guide-video frames, and the user target/mapping instruction.',
     'You do not write the final prompt. Return ONLY one JSON object with the keys described below.',
-    'Reference groups: ' + groupText + '.',
+    'Reference images: ' + pictureText + '. These are individual pictures with no preset pairs or fixed roles.',
     'Rules:',
-    '- The user instruction is authoritative for which video person is replaced and which reference group maps to which target. Never assign targets by default, by left/right, by order, or by your own preference.',
+    '- The user instruction is authoritative for which video person is replaced and which reference picture(s) belong to which target. Never assign targets by default, by left/right, by order, or by your own preference.',
     '- mainPeople are the principal people in the guide video who are targets or are explicitly relevant preserved main people. Remote or incidental bystanders belong in backgroundPeople.',
-    '- For one reference group and one principal person, that person is the target. For one reference group and two principal people, exactly one must be target and one preserve. For two reference groups, exactly two principal people must both be targets.',
-    '- Each reference group must be mapped once, and each target must be mapped once. The A/B labels come from the image order: A = <Picture 1>/<Picture 2>; when four references exist, B = <Picture 3>/<Picture 4>.',
-    '- If the user instruction does not explicitly state the replacement mapping and either (a) multiple principal people exist or (b) multiple reference groups exist, set mappingExplicit to false, explain why in problems, and do not guess.',
-    '- Only one or two target main people are supported in this version. For more principal people, fail with problems.',
+    '- For one target and one principal person, that person is the target. For one target and two principal people, exactly one must be target and one preserve. For two targets, exactly two principal people must both be targets.',
+    '- Map every supplied reference picture to exactly one target. Each target must have at least one picture. Never map a picture to a preserved person.',
+    '- For each mapping, assign a role from face (primary facial identity), body (body proportions), outfit (clothing and shoes), or general (whole appearance or mixed). Infer roles from the actual picture content; never assume a preset pair or that a role exists.',
+    '- If the user instruction does not explicitly state the replacement mapping and multiple principal people exist, set mappingExplicit to false, explain why in problems, and do not guess.',
+    '- Only one or two target main people are supported in this version. For more principal targets, fail with problems.',
     '- Do not describe the original target\'s facial features, hairstyle, or clothing in detail; use a short position/role identifier only.',
     'JSON schema:',
     '{',
     '  "mainPeople": [{"id": "p1", "position": "left|right|center|...", "description": "short identifiable role/position", "role": "target|preserve"}],',
     '  "backgroundPeople": ["short description"],',
-    '  "mappings": [{"referenceGroup": "A", "targetId": "p1"}],',
+    '  "mappings": [{"picture": 1, "targetId": "p1", "role": "face|body|outfit|general"}],',
     '  "mappingExplicit": true,',
     '  "problems": []',
     '}',
@@ -110,10 +108,10 @@ export function remakePlanSystem(refCount) {
 }
 
 export function validateRemakePlan(raw, refCount) {
-  const groups = parseReferenceGroups(refCount)
+  const pictures = parseReferencePictures(refCount)
   const issues = []
   let reason = ''
-  if (!groups.length) issues.push('Unsupported reference count')
+  if (!pictures.length) issues.push('Unsupported reference count')
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, issues: ['Plan is not a JSON object'], reason: 'plan', plan: null }
   }
@@ -139,37 +137,28 @@ export function validateRemakePlan(raw, refCount) {
     issues.push('This version supports one or two principal people only')
   }
   const targetPeople = mainPeople.filter((person) => person.role === 'target')
-  if (groups.length === 1) {
-    if (targetPeople.length !== 1) issues.push('One reference group needs exactly one target')
-    if (mainPeople.length === 2) {
-      if (mainPeople.filter((person) => person.role === 'preserve').length !== 1) {
-        issues.push('A two-person scene with one target needs exactly one preserved main person')
-      }
-    }
-  } else if (groups.length === 2) {
-    if (mainPeople.length !== 2) issues.push('Two reference groups need exactly two principal people')
-    if (mainPeople.length === 2 && targetPeople.length !== 2) {
-      issues.push('Two reference groups need two target people')
-    }
+  if (targetPeople.length < 1 || targetPeople.length > 2) {
+    issues.push('At least one and at most two principal people must be targets')
   }
 
-  const needsExplicitMapping = groups.length > 1 || mainPeople.length > 1
+  const needsExplicitMapping = mainPeople.length > 1
   if (needsExplicitMapping && raw.mappingExplicit !== true) {
     issues.push('The user target mapping is not explicit')
     reason = 'mapping'
   }
 
   const mappingsRaw = Array.isArray(raw.mappings) ? raw.mappings : []
-  const mapsByGroup = new Map()
-  const mappedTargetIds = new Set()
+  const mapsByPicture = new Map()
   for (const mapping of mappingsRaw) {
-    const referenceGroup = clean(mapping && mapping.referenceGroup).toUpperCase()
-    const targetId = clean(mapping && mapping.targetId)
-    if (!groups.some((group) => group.id === referenceGroup)) {
-      issues.push('Unknown reference group in mapping: ' + (referenceGroup || '?'))
+    const rawPicture = mapping && (mapping.picture ?? mapping.pictureIndex ?? mapping.referencePicture)
+    const pictureNumber = typeof rawPicture === 'number'
+      ? rawPicture
+      : Number(String(rawPicture || '').replace(/[^\d]/g, ''))
+    if (!Number.isInteger(pictureNumber) || !pictures.some((picture) => picture.index === pictureNumber)) {
+      issues.push('Unknown reference picture in mapping: ' + (rawPicture === undefined ? '?' : String(rawPicture)))
       continue
     }
-    if (mapsByGroup.has(referenceGroup)) issues.push('Duplicate mapping for reference group ' + referenceGroup)
+    const targetId = clean(mapping && mapping.targetId)
     const targetPerson = mainPeople.find((person) => person.id === targetId)
     if (!targetPerson) {
       issues.push('Mapping points at an unknown main person: ' + (targetId || '?'))
@@ -177,50 +166,70 @@ export function validateRemakePlan(raw, refCount) {
     }
     if (targetPerson.role !== 'target') {
       issues.push('Mapping points at a preserved person, not a target: ' + targetId)
+      continue
     }
-    if (mappedTargetIds.has(targetId)) issues.push('The same target is mapped more than once: ' + targetId)
-    mappedTargetIds.add(targetId)
-    mapsByGroup.set(referenceGroup, targetPerson)
+    if (mapsByPicture.has(pictureNumber)) {
+      issues.push('Duplicate mapping for reference picture ' + pictureNumber)
+      continue
+    }
+    mapsByPicture.set(pictureNumber, {
+      targetId,
+      role: normalizeReferenceRole(mapping && mapping.role),
+    })
   }
-  for (const group of groups) {
-    if (!mapsByGroup.has(group.id)) {
-      issues.push('Reference group ' + group.id + ' has no target mapping')
+  for (const picture of pictures) {
+    if (!mapsByPicture.has(picture.index)) {
+      issues.push('Reference ' + picture.label + ' has no target mapping')
       if (!reason) reason = 'mapping'
     }
   }
+  const mappedTargetIds = new Set(Array.from(mapsByPicture.values()).map((mapping) => mapping.targetId))
   for (const target of targetPeople) {
-    if (!mappedTargetIds.has(target.id)) issues.push('Target ' + target.id + ' is not mapped to a reference group')
+    if (!mappedTargetIds.has(target.id)) issues.push('Target ' + target.id + ' has no reference picture')
   }
 
   if (issues.length) {
     return { ok: false, issues, reason: reason || 'plan', plan: null }
   }
 
-  const targets = groups.map((group, index) => {
-    const person = mapsByGroup.get(group.id)
-    return {
-      subject: '<Subject ' + (index + 1) + '>',
-      referenceGroup: group.id,
+  const targets = []
+  let subjectCount = 0
+  for (const person of mainPeople) {
+    if (person.role !== 'target') continue
+    const assigned = pictures
+      .filter((picture) => mapsByPicture.get(picture.index).targetId === person.id)
+      .map((picture) => ({
+        picture: picture.index,
+        label: picture.label,
+        role: mapsByPicture.get(picture.index).role,
+      }))
+    const identity = assigned.find((item) => item.role === 'face')
+      || assigned.find((item) => item.role === 'general')
+      || assigned[0]
+    targets.push({
+      subject: '<Subject ' + (++subjectCount) + '>',
       targetId: person.id,
       position: person.position,
-      face: group.face,
-      views: group.views,
-    }
-  })
-  const scenario = groups.length === 1
-    ? (mainPeople.length === 1 ? 'one-target' : 'one-target-of-two')
-    : 'two-targets'
-  const preservedMain = scenario === 'one-target-of-two'
-    ? mainPeople.filter((person) => person.role === 'preserve').map((person) => ({
-      subject: '<Subject 2>',
+      pictures: assigned,
+      identityPicture: identity.label,
+    })
+  }
+  const preservedMain = []
+  for (const person of mainPeople) {
+    if (person.role !== 'preserve') continue
+    preservedMain.push({
+      subject: '<Subject ' + (++subjectCount) + '>',
       targetId: person.id,
       position: person.position,
       description: person.description,
-    }))
-    : []
+    })
+  }
   const backgroundPeople = Array.isArray(raw.backgroundPeople)
     ? raw.backgroundPeople.map((item) => (typeof item === 'string' ? item.trim() : clean(item && item.description))).filter(Boolean)
     : []
+  const scenario = targets.length === 1
+    ? (mainPeople.length === 1 ? 'one-target' : 'one-target-of-two')
+    : 'two-targets'
   return {
     ok: true,
     issues: [],
@@ -228,7 +237,12 @@ export function validateRemakePlan(raw, refCount) {
     plan: {
       scenario,
       refsCount: refCount,
-      referenceGroups: groups,
+      references: pictures.map((picture) => ({
+        picture: picture.index,
+        label: picture.label,
+        targetId: mapsByPicture.get(picture.index).targetId,
+        role: mapsByPicture.get(picture.index).role,
+      })),
       targets,
       preservedMain,
       backgroundPeople,
@@ -242,7 +256,8 @@ function planSummary(plan) {
   const lines = []
   for (const target of plan.targets) {
     lines.push('- ' + target.subject + ' replaces the target person at position "' + target.position + '" (id ' + target.targetId + ') in <Video 1>.')
-    lines.push('  Reference group ' + target.referenceGroup + ': ' + target.face + ' is the ONLY face/identity reference; ' + target.views + ' supplies body proportions, outfit, and shoes.')
+    lines.push('  Assigned reference pictures: ' + target.pictures.map((item) => item.label + ' (' + item.role + ')').join(', ') + '.')
+    lines.push('  Primary identity reference: ' + target.identityPicture + '.')
     lines.push('  Do not use the video person\'s original face, hair, or clothing as this person\'s appearance.')
   }
   for (const person of plan.preservedMain) {
@@ -258,8 +273,8 @@ function planSummary(plan) {
 }
 
 export function remakeWriterSystem({ plan, refCount, skillText, customSkill }) {
-  const groups = parseReferenceGroups(refCount)
-  const groupLines = groups.map((group) => '- Reference group ' + group.id + ': ' + group.face + ' is the face close-up; ' + group.views + ' is the three-view. These two pictures describe the same person.')
+  const pictures = parseReferencePictures(refCount)
+  const pictureList = pictures.map((picture) => picture.label).join(', ')
   return [
     'You are the prompt-writing stage of the Tela Workbench person-replacement harness.',
     'Write the final MiniMax-H3 Ref2VA prompt yourself, following the fixed harness rules and selected skills below. Do not call tools.',
@@ -268,22 +283,24 @@ export function remakeWriterSystem({ plan, refCount, skillText, customSkill }) {
     'USER-AUTHORITATIVE REPLACEMENT MAP (from the validated plan; do not remap):',
     planSummary(plan),
     '',
-    'REFERENCE GROUPS:',
-    ...groupLines,
+    'REFERENCE PICTURES:',
+    '- Supplied pictures: ' + pictureList + '.',
+    '- Each picture is an independent reference; there are no preset pairs or fixed roles. The validated plan above assigns every picture to a target with a role.',
     '',
     'REFERENCE ROLES:',
-    '- A face close-up defines facial identity, hairstyle, makeup, and accessories.',
-    '- A three-view defines body proportions, outfit, and shoes. A visible face in a three-view is not an identity reference.',
+    '- A face reference is the primary source for facial identity, hairstyle, makeup, and accessories.',
+    '- A body reference supplies body proportions; an outfit reference supplies clothing and shoes; a general reference can supply the whole visible appearance.',
+    '- A target with one reference picture uses that picture for all visible appearance details.',
     '- The people in <Video 1> are never appearance references for the replacement characters.',
     '',
     'HARNESS HARD RULES (highest priority; these cannot be changed by user notes):',
-    '- Final section bodies must be English. Use only the supplied labels: <Video 1>, <Picture 1>...<Picture ' + refCount + '>, and <Subject N> subject labels.',
+    '- Final section bodies must be English. Use only the supplied labels: <Video 1>, ' + pictureList + ', and <Subject N> subject labels.',
     '- Use the exact subject assignments above. Do not invent new picture references.',
     '- Replace only the mapped targets. Preserve every other main person, background person, and object.',
     '- Do not describe the old target face, hair, or clothing as the new character appearance; do not write that the original face is retained.',
-    '- Use the face close-up for identity and the three-view for body/outfit/shoes. Do not mix reference groups or identity features between replacement characters.',
+    '- Use each target\'s primary identity reference for facial identity and use its other assigned references according to their roles. Do not mix reference pictures between replacement characters.',
     '- Motion, poses, gaze, facial expressions, mouth movement, timing, camera, and framing follow <Video 1>. Keep facial identity consistent while expressions change naturally with <Video 1>. Never write "keep face unchanged across every frame".',
-    '- Include a clear identity/expression rule such as "Use <Picture N> for facial identity and <Video 1> for all expression changes" for each target, with N set to that target\'s face reference label.',
+    '- Include a clear identity/expression rule such as "Use <Picture N> for facial identity and <Video 1> for all expression changes" for each target, with N set to that target\'s primary identity reference label.',
     '- Unless the user adds a compatible requirement, keep the original background, lighting, and source audio; do not add dialogue, captions, extra people, or extra shots.',
     '- Use only details visible in the supplied references and guide frames. Do not invent details.',
     '- retention_analysis is obeyed literally: state clearly what is replaced and what is preserved. Never write a sentence that asks to retain the original target\'s face, hair, or clothing.',
@@ -343,7 +360,7 @@ export function validateRemakeSections(raw, plan, refCount) {
 
   const subjectDefinitions = sections.subject_definitions
   const retention = sections.retention_analysis
-  const referenceTags = parseReferenceGroups(refCount).flatMap((group) => [group.face, group.views])
+  const referenceTags = parseReferencePictures(refCount).map((picture) => picture.label)
   if (!referenceTags.every((tag) => subjectDefinitions.includes(tag))) {
     issues.push('subject_definitions must define every supplied <Picture N> reference')
   }

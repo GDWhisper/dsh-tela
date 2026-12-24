@@ -34,7 +34,7 @@ The plugin will:
 >
 > The installer tries the third-party mirrors `gh-proxy.com` and `ghproxy.net` first and falls back to the official GitHub asset; every archive must still pass the SHA-256 verification returned by the GitHub API before extraction. You can cancel during both the tela download and the automatic ffmpeg install.
 >
-> Currently tested with tela 0.5.24.
+> Currently tested with tela 0.5.26.
 >
 > GPU requirement: NVIDIA RTX 30 / 40 / 50 series (20 series and older are not supported).
 >
@@ -75,8 +75,8 @@ Within a set, the main model and text encoder must match:
 | Redraw | Ref2VA | Text encoder, Image VAE (2D), Video VAE (to encode the base image) |
 | Text to image | H3-Image | Text encoder, Image VAE (2D) |
 | Image edit | H3-Image | Text encoder, Image VAE (2D); optionally add a Video VAE to encode reference images |
-| Person swap | Viggle Remake Swap | Text encoder, Video VAE, Audio VAE |
-| Scene change | Viggle Remake Edit | Text encoder, Video VAE, Audio VAE |
+| Person replacement | Viggle Remake Swap | Text encoder, Video VAE, Audio VAE |
+| Scene replacement | Viggle Remake Edit | Text encoder, Video VAE, Audio VAE |
 | Upscale | RelayVSR 2x / SeedVR2 | VAE matching the selected upscaler (RelayVSR 2x or SeedVR2) |
 
 ### ⚠ Special notes on image generation (H3-Image)
@@ -116,7 +116,7 @@ The default model directory is **`<tela installation folder>\model`** (for examp
 | sfumato-ai/MiniMax-H3-INT4 (INT4 video/image generation, INT4 text encoder) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4) |
 | sfumato-ai/MiniMax-H3-NVFP4 (NVFP4 video/image generation, Blackwell only) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4) |
 | ostris/ostris_h3_image_vae (recommended image VAE) | [Mirror](https://hf-mirror.com/ostris/ostris_h3_image_vae) | [Hugging Face](https://huggingface.co/ostris/ostris_h3_image_vae) |
-| Viggle/Viggle-Remake (Person swap / Scene change) | [Mirror](https://hf-mirror.com/Viggle/Viggle-Remake) | [Hugging Face](https://huggingface.co/Viggle/Viggle-Remake) |
+| Viggle/Viggle-Remake (Person replacement / Scene replacement) | [Mirror](https://hf-mirror.com/Viggle/Viggle-Remake) | [Hugging Face](https://huggingface.co/Viggle/Viggle-Remake) |
 | Comfy-Org/RelayVSR (Upscale) | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR) |
 
 When downloading from the command line, you can set the mirror first:
@@ -129,11 +129,11 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 
 ## Step 3: Configure a model version for each feature
 
-The main interface includes tabs such as "First/Last frame / Reference / Text to image / Image edit / Redraw / Long video / Person swap / Scene change / Upscale / Image library / Video library / Engine logs". In any of the features "First/Last frame / Reference / Text to image / Image edit / Redraw / Person swap / Scene change / Upscale":
+The main interface includes tabs such as "First/Last frame / Reference / Text to image / Image edit / Redraw / Long video / Person replacement / Scene replacement / Upscale / Image library / Video library / Engine logs". In any of the features "First/Last frame / Reference / Text to image / Image edit / Redraw / Person replacement / Scene replacement / Upscale":
 
 1. Click the model version to the right of the current tab (for example, **First/Last frame | Pika H3**) to open the version dropdown, or click **"Modify configuration"** on the right side of the tab bar. A fresh installation has no model versions yet; click "＋ Add version" first to create the first version
 2. The configuration window is organized into three levels:
-   - **Level 1: Feature** — First/Last frame / Reference / Text to image / Image edit / Redraw / Person swap / Scene change / Upscale; Long video shares the First/Last frame versions
+   - **Level 1: Feature** — First/Last frame / Reference / Text to image / Image edit / Redraw / Person replacement / Scene replacement / Upscale; Long video shares the First/Last frame versions
    - **Level 2: Model version** — for example, `Pika H3`, `Pi H3`, and `＋ Add model version`. You enter the new version name yourself; technical names are no longer generated automatically
    - **Level 3: Files and parameters** — version name, model type, model files, LoRA, and sampling parameters
 3. Each model file has a path input, a "Choose file" button, and a candidate dropdown; you can paste an absolute path directly, click the button to choose a file, or select from the scanned candidates. The plugin scans the Tela / ComfyUI model directories listed at the top, but scanning only provides candidates and does not save automatically.
@@ -157,11 +157,11 @@ The **"Prompt style" button** beside AI expand selects the prompt style used by 
 - **Text to image / Image edit**: Two independent model configuration pages, both using an H3-Image main model to generate or edit images; **you must use a Tela-supported H3-Image model; ordinary ComfyUI NVFP4 image-generation weights cannot be used**
 - **Redraw**: Use a Ref2VA main model + Image VAE to redraw a base image; image editing needs a "Video VAE" to encode the base image; it uses a different main model from Text to image / Image edit
 - **Long video**: AI dynamic planning is the default: the AI chooses 2–12 clips and 5–362 frames per clip (`17n+5`); each segment prompt is written during generation from the actual first frame or the previous clip's real last frame, then clips are generated and merged automatically. First-frame mode uses the uploaded first frame for clip 1; text-only mode uses no starting image for clip 1. Switch to "Manual storyboard" to write segment prompts yourself
-- **Person swap / Scene change**: Person swap uses a guide video + reference images (common practice: image 1 for the face, image 2 for the body/clothing) + a prompt, with pinned frames optional; Scene change uses a source video + target frames + a prompt, and target frames should be pinned to the source frame number they were taken from, especially when there are cuts or when the composition must be locked; when frames are not pinned, reference images are only appearance references and the model decides placement. The reference image slots on both pages support dragging, pasting, uploading/replacing, zooming, and clearing; the results below are displayed as a job list, just like First/Last frame
+- **Person replacement / Scene replacement**: Person replacement uses a guide video + 1–4 reference images (no fixed pairing; assign roles as needed) + a prompt, with pinned frames optional; Scene replacement uses a source video + target frames + a prompt, and target frames should be pinned to the source frame number they were taken from, especially when there are cuts or when the composition must be locked; when frames are not pinned, reference images are only appearance references and the model decides placement. The reference image slots on both pages support dragging, pasting, uploading/replacing, zooming, and clearing; the results below are displayed as a job list, just like First/Last frame
 - **Upscale**: In the Upscale feature, select source files from the video library → select a model → start (the main engine must be stopped first)
 - **Video library**: Play, open folder, delete, and merge selected clips; each row offers "Continue from last frame" and "Continue reference" to connect the last frame to a new shot
 
-For audio: First/Last frame and Long video offer only "Generate audio / No audio", with audio generated by default; Reference defaults to "Auto (by source)" and can also keep the reference video audio, generate audio, or use no audio; Person swap / Scene change always keep the guide video's original audio.
+For audio: First/Last frame and Long video offer only "Generate audio / No audio", with audio generated by default; Reference defaults to "Auto (by source)" and can also keep the reference video audio, generate audio, or use no audio; Person replacement / Scene replacement always keep the guide video's original audio.
 
 The top hardware status row also has a "DSH local image generation/editing" switch. When it is on, DSH conversations provide `tela_generate_image` (using the current version of Text to image) and `tela_edit_image` (using the current version of Image edit); the models on both the Text to image and Image edit pages must pass checks, otherwise the switch stays off and tells you which page needs fixing.
 
@@ -257,7 +257,7 @@ hf download ostris/ostris_h3_image_vae `
   --local-dir "$root\vae"
 ```
 
-If the `hf` command is not installed: `pip install -U "huggingface_hub[cli]"`. This only demonstrates INT8 video and H3-Image; for INT4, NVFP4, Reference, Person swap/Scene change, Upscale, and direct file links, see [MODELS.md](MODELS.md).
+If the `hf` command is not installed: `pip install -U "huggingface_hub[cli]"`. This only demonstrates INT8 video and H3-Image; for INT4, NVFP4, Reference, Person replacement/Scene replacement, Upscale, and direct file links, see [MODELS.md](MODELS.md).
 
 ---
 
@@ -279,7 +279,7 @@ If the `hf` command is not installed: `pip install -U "huggingface_hub[cli]"`. T
 | `local file paths are not allowed over HTTP for 'audio'` | This is a change in how Tela 0.5.22+ handles the multipart `audio` field; after updating the plugin, video jobs pass the audio mode through `options` |
 | The DSH local image generation/editing switch cannot be turned on | Text to image and Image edit must each have a current version that passes validation; open "Modify configuration" on both pages to view the specific errors |
 | Changes to the engine/model do not take effect | Select or save the version in the feature; it switches automatically before generation, or you can click "Switch and restart" in the summary |
-| You want to clear what you entered | "Clear draft…" in the top bar clears the feature forms, Person swap results, and completed/failed upscale task records; running or queued Person swap jobs stay, while configurations and generated files are untouched |
+| You want to clear what you entered | "Clear draft…" in the top bar clears the feature forms, Person replacement results, and completed/failed upscale task records; running or queued Person replacement jobs stay, while configurations and generated files are untouched |
 | You want to free space on the C: drive | Models, caches, and outputs are already under the installation folder; if `C:\Users\<you>\.cache\tela` was left over from earlier, you can delete it yourself |
 
 See [MODELS.md](MODELS.md) for the complete model links; see `DETAIL.md` for more implementation details and `AGENT.md` for the troubleshooting manual. The panel top bar also provides "Documentation", "Model downloads", and "Credits" for documentation, download addresses, and project links.

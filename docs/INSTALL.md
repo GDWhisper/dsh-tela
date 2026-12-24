@@ -32,7 +32,7 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 >
 > 安装器优先尝试第三方镜像 `gh-proxy.com`、`ghproxy.net`，GitHub 官方包作为回退；无论哪个来源，安装包都必须通过 GitHub API 返回的 SHA-256 校验，校验不通过不会解压。在下载 tela 或自动安装 ffmpeg 的阶段都可以点击「取消安装」中止。
 >
-> 当前按 tela 0.5.24 测试。
+> 当前按 tela 0.5.26 测试。
 >
 > 显卡要求：NVIDIA RTX 30 / 40 / 50 系（20 系及更老不支持）。
 >
@@ -73,8 +73,8 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 | 重绘 | Ref2VA | 文本编码器、图片 VAE（2D）、视频 VAE（编码底图） |
 | 文生图 | H3-Image | 文本编码器、图片 VAE（2D） |
 | 图生图 | H3-Image | 文本编码器、图片 VAE（2D）；可再配视频 VAE 编码参考图 |
-| 换人 | Viggle Remake Swap | 文本编码器、视频 VAE、音频 VAE |
-| 换场景 | Viggle Remake Edit | 文本编码器、视频 VAE、音频 VAE |
+| 人物替换 | Viggle Remake Swap | 文本编码器、视频 VAE、音频 VAE |
+| 场景替换 | Viggle Remake Edit | 文本编码器、视频 VAE、音频 VAE |
 | 超分 | RelayVSR 2x / SeedVR2 | 与所选超分模型匹配的 VAE（RelayVSR 2x 或 SeedVR2） |
 
 ### ⚠ 生图（H3-Image）特别说明
@@ -114,7 +114,7 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 | sfumato-ai/MiniMax-H3-INT4（INT4 视频/生图、INT4 文本编码器） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4) |
 | sfumato-ai/MiniMax-H3-NVFP4（NVFP4 视频/生图，仅 Blackwell） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4) |
 | ostris/ostris_h3_image_vae（推荐图片 VAE） | [国内](https://hf-mirror.com/ostris/ostris_h3_image_vae) | [国外](https://huggingface.co/ostris/ostris_h3_image_vae) |
-| Viggle/Viggle-Remake（换人 / 换场景） | [国内](https://hf-mirror.com/Viggle/Viggle-Remake) | [国外](https://huggingface.co/Viggle/Viggle-Remake) |
+| Viggle/Viggle-Remake（人物替换 / 场景替换） | [国内](https://hf-mirror.com/Viggle/Viggle-Remake) | [国外](https://huggingface.co/Viggle/Viggle-Remake) |
 | Comfy-Org/RelayVSR（超分） | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR) | [国外](https://huggingface.co/Comfy-Org/RelayVSR) |
 
 用命令行下载时，国内镜像可以先设：
@@ -127,11 +127,11 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 
 ## 第 3 步：配置每个功能的模型版本
 
-主界面包含「首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 换人 / 换场景 / 超分 / 图片库 / 视频库 / 引擎日志」等页签。在「首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 换人 / 换场景 / 超分」任一功能：
+主界面包含「首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分 / 图片库 / 视频库 / 引擎日志」等页签。在「首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 人物替换 / 场景替换 / 超分」任一功能：
 
 1. 点当前页签右侧的模型版本（例如 **首尾帧 | Pika H3**）打开版本下拉，或点页签栏右侧的 **「修改配置」**。全新安装还没有模型版本，先点「＋ 新增版本」创建第一个版本
 2. 配置窗口按三级操作：
-   - **第一级：功能** — 首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 换人 / 换场景 / 超分；长视频共用首尾帧版本
+   - **第一级：功能** — 首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 人物替换 / 场景替换 / 超分；长视频共用首尾帧版本
    - **第二级：模型版本** — 例如 `Pika H3`、`Pi H3`，以及 `＋ 新增模型版本`。新版本名称由你填写，不再自动生成技术性名字
    - **第三级：文件与参数** — 版本名称、模型类型、模型文件、LoRA 和采样参数
 3. 每个模型文件有地址输入框、「选择文件」按钮和候选下拉；可以直接粘贴绝对路径、点按钮选择文件，或从扫描出的候选里选择。插件会扫描顶部列出的 Tela / ComfyUI 模型目录，但扫描只提供候选，不会自动保存。
@@ -155,11 +155,11 @@ AI 扩写旁边的**「提示词风格」按钮**用来选择当前功能使用�
 - **文生图 / 图生图**：两个独立模型配置页，均用 H3-Image 主模型生成或修改图片；**必须使用 Tela 支持的 H3-Image 模型，不能用普通 ComfyUI NVFP4 生图权重**
 - **重绘**：用 Ref2VA 主模型 + 图片 VAE 对底图重绘，改图需要「视频 VAE」编码底图；它与文生图 / 图生图使用不同的主模型
 - **长视频**：默认 AI 动态规划：AI 决定 2–12 段和每段 5–362 帧（`17n+5`），生成时逐段按实际首帧/上一段真实末帧写提示词，再自动串行生成并合并；首帧模式第 1 段使用上传首帧，纯文字模式第 1 段不使用首帧；需要手写片段提示词时可切到「手动分镜」
-- **换人 / 换场景**：换人用引导视频 + 参考图（常见做法：图 1 放脸、图 2 放身体/服装）+ 提示词，钉帧可选；换场景用源视频 + 目标帧 + 提示词，目标帧建议钉到它取自的源帧号，尤其是有切镜或需要锁定构图时；不钉帧时参考图只作为外观参考，位置由模型决定。两页的参考图框都支持拖动、粘贴、上传/更换、放大和清除；下方结果与首尾帧一样显示为任务列表
+- **人物替换 / 场景替换**：人物替换用引导视频 + 1–4 张参考图（不要求固定配对，按需要分配角色）+ 提示词，钉帧可选；场景替换用源视频 + 目标帧 + 提示词，目标帧建议钉到它取自的源帧号，尤其是有切镜或需要锁定构图时；不钉帧时参考图只作为外观参考，位置由模型决定。两页的参考图框都支持拖动、粘贴、上传/更换、放大和清除；下方结果与首尾帧一样显示为任务列表
 - **超分**：在超分功能里选择视频库里的源文件 → 选模型 → 开始（需要先停主引擎）
 - **视频库**：播放、打开文件夹、删除、合并所选；每行可「续首尾帧」「续参考图」把最后一帧接到新镜头
 
-音频方面：首尾帧和长视频只有「生成音频 / 无音频」，默认生成音频；参考图默认「自动（按素材）」，也可选沿用参考视频原声、生成或无音频；换人 / 换场景固定沿用引导视频原声。
+音频方面：首尾帧和长视频只有「生成音频 / 无音频」，默认生成音频；参考图默认「自动（按素材）」，也可选沿用参考视频原声、生成或无音频；人物替换 / 场景替换固定沿用引导视频原声。
 
 顶部硬件状态行还有「DSH 本地生图 / 改图能力」开关。打开后，DSH 对话中提供 `tela_generate_image`（使用文生图当前版本）和 `tela_edit_image`（使用图生图当前版本）；文生图和图生图两个页面的模型都必须通过检查，否则开关会保持关闭并提示要修哪个页面。
 
@@ -255,7 +255,7 @@ hf download ostris/ostris_h3_image_vae `
   --local-dir "$root\vae"
 ```
 
-没装 `hf` 命令：`pip install -U "huggingface_hub[cli]"`。这里只演示 INT8 视频和 H3-Image；其余 INT4、NVFP4、参考图、换人/换场景、超分和文件直链见 [MODELS.md](MODELS.md)。
+没装 `hf` 命令：`pip install -U "huggingface_hub[cli]"`。这里只演示 INT8 视频和 H3-Image；其余 INT4、NVFP4、参考图、人物替换/场景替换、超分和文件直链见 [MODELS.md](MODELS.md)。
 
 ---
 
@@ -277,7 +277,7 @@ hf download ostris/ostris_h3_image_vae `
 | `local file paths are not allowed over HTTP for 'audio'` | 这是 Tela 0.5.22+ 对 multipart `audio` 字段的处理变化；更新插件后视频任务会通过 `options` 传音频模式 |
 | DSH 本地生图 / 改图开关打不开 | 文生图和图生图必须各有一个校验通过的当前版本；打开这两个页面的「修改配置」查看具体错误 |
 | 改了引擎/模型不生效 | 在功能里选择/保存版本；生成前会自动切换，也可点摘要里的「切换并重启」 |
-| 想清理填写的内容 | 顶栏「清空草稿…」会清掉功能表单、换人页的生成结果和已完成/已失败的超分任务记录；正在执行或排队中的换人任务保留，配置和已生成的文件不动 |
+| 想清理填写的内容 | 顶栏「清空草稿…」会清掉功能表单、人物替换页的生成结果和已完成/已失败的超分任务记录；正在执行或排队中的人物替换任务保留，配置和已生成的文件不动 |
 | 想释放 C 盘空间 | 模型、缓存、输出已经都在安装目录下；如以前留过 `C:\Users\<你>\.cache\tela` 可自行删除 |
 
 模型地址完整见 [MODELS.md](MODELS.md)；更多实现细节见 `DETAIL.md`，排错手册见 `AGENT.md`。面板顶栏的「说明文档」「模型下载」「致谢」也能看到说明、下载地址和项目链接。
