@@ -443,6 +443,9 @@ window.__ModuleLoader__.load({
       "撤销上一次提示词生成": "Undo the last prompt generation",
       "抽帧当底图（可选）": "Extract frame as base image (optional)",
       "从扫描结果选择（可选）": "Select from scan results (optional)",
+      "种子": "Seed",
+      "-1 随机": "-1 for random",
+      "留空或 -1 = 每次随机；填数字 = 固定可复现": "Leave blank or -1 for random each run; enter a number to reproduce",
       "从扫描结果中选择文件（也可以继续手动填写）": "Select a file from scan results (or keep entering it manually)",
       "打开超分模型配置": "Open Upscale model configuration",
       "打开模型配置，补全当前功能的模型文件": "Open model configuration to complete model files for the current feature",
@@ -739,7 +742,10 @@ window.__ModuleLoader__.load({
       "任务运行中，暂不能切换。": "A job is running; switching is not available right now.",
       "任务运行中，暂不能切换版本；可以继续查看或修改模型配置。": "A job is running; versions cannot be switched right now. You can still view or edit model configuration.",
       "如有专用采样方案，请在下方「Sigma 值」按该 LoRA 的说明填写（8步对应 9 个值）。": "If there is a dedicated sampling schedule, enter it under “Sigma values” below according to the LoRA's instructions (8 steps correspond to 9 values).",
-      "扫描结果只是候选；选中后才会填入模型路径，仍要「保存并检查」。": "Scan results are only candidates; the model path is filled in only after you select one, and you still need to click “Save and check”.",
+      "扫描结果只是候选；点下方功能右上角「＋ 新增版本」或「修改」后才能选中并填入模型路径，仍要「保存并检查」。": "Scan results are only candidates; click “+ Add version” or “Edit” on a feature below to select one and fill in the model path, and you still need to click “Save and check”.",
+      "正在扫描候选模型…": "Scanning candidate models…",
+      "未扫到符合目录和命名规则的候选模型": "No candidate models matched the folder and naming rules",
+      "潜空间放大": "Latent upscale",
       "扫描目录": "Scan directories",
       "删除版本": "Delete version",
       "删除模型版本": "Delete model version",
@@ -1237,6 +1243,9 @@ window.__ModuleLoader__.load({
       [/^删除 (\d+) 张图片？$/, (match) => 'Delete ' + match[1] + ' images?'],
       [/^删除 (\d+) 张$/, (match) => 'Delete ' + match[1]],
       [/^正在生成 (\d+) \/ (\d+)…$/, (match) => 'Generating ' + match[1] + ' / ' + match[2] + '…'],
+      [/^已扫到候选：(.+?)（刷新中…）$/, (match) => 'Candidates found: ' + translateString(match[1], false) + ' (refreshing…)'],
+      [/^已扫到候选：(.+)$/, (match) => 'Candidates found: ' + translateString(match[1], false)],
+      [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => 'Select from scan results (' + match[1] + ' found)'],
       [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => 'Split into ' + match[1] + ' clips and filled into the clip prompt boxes below'],
     ]
     const protectText = (text) => {
@@ -1824,9 +1833,9 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-btn:disabled{opacity:.55;cursor:default}',
         // A thin pale outline was the real problem; hover then brightens that
         // outline the same quiet way the cards do, instead of flashing.
-        '.tw-ghost{background:var(--dsw-alias-bg-layer-2);border:1px solid color-mix(in srgb,currentColor 55%,transparent)!important;',
-        'box-shadow:0 1px 2px rgba(0,0,0,.08)}',
-        '.tw-ghost:hover:not(:disabled){border-color:color-mix(in srgb,currentColor 80%,transparent)!important}',
+        '.tw-ghost{background:var(--dsw-alias-bg-layer-1);border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;',
+        'box-shadow:0 1px 2px rgba(0,0,0,.05)}',
+        '.tw-ghost:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}',
         '.tw-ghost:disabled,.tw-soft:disabled{opacity:.55;cursor:default}',
         '.tw-tab{transition:background-color .15s ease,color .15s ease}',
         // Inside the header card now, so it carries no surface of its own.
@@ -1843,41 +1852,59 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-add{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}',
         '.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}',
         '.tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px}',
-        // Form controls get their own contrast rules: the alias borders are very
-        // light in the light theme, which made every input and select invisible.
+        // Form controls share one calm surface, readable size, and crisp single focus ring.
         '.tw-panel input:not([type=checkbox]):not([type=file]),',
-        '.tw-panel select,.tw-panel textarea{',
-        'border:1px solid color-mix(in srgb,currentColor 42%,transparent)!important;',
-        'background:var(--dsw-alias-bg-base)!important;',
-        'box-shadow:inset 0 1px 2px rgba(0,0,0,.06);',
+        '.tw-panel select,.tw-panel textarea,',
+        '.tw-cfg-card input:not([type=checkbox]):not([type=file]),',
+        '.tw-cfg-card select,.tw-cfg-card textarea,',
+        '.tw-form input:not([type=checkbox]):not([type=file]),',
+        '.tw-form select,.tw-form textarea{',
+        'border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);',
+        'background:var(--dsw-alias-bg-base);',
+        'color:var(--dsw-alias-label-primary);',
+        'border-radius:8px;box-sizing:border-box;',
         'transition:border-color .15s ease,box-shadow .15s ease}',
         '.tw-panel input:not([type=checkbox]):not([type=file]):hover,',
-        '.tw-panel select:hover,.tw-panel textarea:hover{',
-        'border-color:color-mix(in srgb,currentColor 60%,transparent)!important}',
+        '.tw-panel select:hover,.tw-panel textarea:hover,',
+        '.tw-cfg-card input:not([type=checkbox]):not([type=file]):hover,',
+        '.tw-cfg-card select:hover,.tw-cfg-card textarea:hover,',
+        '.tw-form input:not([type=checkbox]):not([type=file]):hover,',
+        '.tw-form select:hover,.tw-form textarea:hover{',
+        'border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 38%,transparent)}',
         '.tw-panel input:not([type=checkbox]):not([type=file]):focus,',
-        '.tw-panel select:focus,.tw-panel textarea:focus{',
-        'border-color:color-mix(in srgb,currentColor 80%,transparent)!important;',
-        'box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)!important}',
-        // Proper dropdown: no native arrow, same 36px height as a button, chevron.
-        '.tw-panel select.tw-select{appearance:none;-webkit-appearance:none;height:36px;',
-        'line-height:34px;padding:0 30px 0 12px!important;box-sizing:border-box;cursor:pointer;width:100%;min-width:0;',
-        'background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2.5 4.5 6 8l3.5-3.5\' fill=\'none\' stroke=\'%238a8f98\' stroke-width=\'1.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")!important;',
+        '.tw-panel select:focus,.tw-panel textarea:focus,',
+        '.tw-cfg-card input:not([type=checkbox]):not([type=file]):focus,',
+        '.tw-cfg-card select:focus,.tw-cfg-card textarea:focus,',
+        '.tw-form input:not([type=checkbox]):not([type=file]):focus,',
+        '.tw-form select:focus,.tw-form textarea:focus{',
+        'outline:none;',
+        'border-color:var(--dsw-alias-brand-primary);',
+        'box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
+        // Proper dropdown globally so modals outside .tw-panel never collapse or lose their chevron.
+        'select.tw-select,select.tw-cfg-select{appearance:none;-webkit-appearance:none;height:36px;',
+        'line-height:34px;padding:0 32px 0 12px!important;font-size:13px;box-sizing:border-box;cursor:pointer;width:100%;min-width:0;',
+        'background-color:var(--dsw-alias-bg-base);',
+        'background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2.5 4.5 6 8l3.5-3.5\' fill=\'none\' stroke=\'%2371717a\' stroke-width=\'1.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")!important;',
         'background-repeat:no-repeat!important;background-position:right 10px center!important;',
         'background-size:12px!important}',
-        // Dialogs: the default 42%-alpha border is invisible on light themes, so
-        // form fields inside a .tw-form card get a solid outline and a contrasting
-        // surface.
-        '.tw-panel .tw-form input:not([type=checkbox]):not([type=file]),',
-        '.tw-panel .tw-form select,.tw-panel .tw-form textarea{',
-        'border:1px solid color-mix(in srgb,currentColor 68%,transparent)!important;',
-        'background:var(--dsw-alias-bg-base)!important;border-radius:9px!important;',
-        'box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}',
-        '.tw-panel .tw-form input:focus,.tw-panel .tw-form select:focus{',
-        'border-color:color-mix(in srgb,currentColor 90%,transparent)!important;',
-        'box-shadow:0 0 0 3px color-mix(in srgb,currentColor 18%,transparent)!important}',
-        '.tw-panel .tw-form>*{min-width:0;box-sizing:border-box}',
-        '.tw-panel .tw-form label{min-width:0}',
-        '.tw-panel .tw-form select{max-width:100%}',
+        'select.tw-select.tw-select-compact{height:34px;line-height:32px;width:auto;font-size:12.5px;padding:0 28px 0 10px!important;background-position:right 8px center!important}',
+        // Dialog form containment.
+        '.tw-form>*{min-width:0;box-sizing:border-box}',
+        '.tw-form label{min-width:0}',
+        '.tw-form select{max-width:100%}',
+        // Header utility bar: quiet links separated from actions.
+        '.tw-head-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
+        '.tw-head-brand{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1 1 200px}',
+        '.tw-head-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}',
+        '@media (max-width:600px){.tw-head-tools{justify-content:flex-start}}',
+        '.tw-head-link{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);height:32px;padding:0 10px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}',
+        '.tw-head-link:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '.tw-head-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);height:32px;padding:0 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}',
+        '.tw-head-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}',
+        '.tw-head-btn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent)}',
+        '.tw-head-sep{width:1px;height:16px;background:var(--dsw-alias-border-l2);margin:0 2px;flex:0 0 auto}',
+        '.tw-param-grid{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;align-items:end}',
+        '@media (max-width:780px){.tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}',
         // Indeterminate stripe: tela gives no percentage when stderr is a pipe.
         '.tw-indet{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border-radius:999px}',
         '.tw-indet::after{content:"";position:absolute;top:0;bottom:0;width:38%;border-radius:999px;',
@@ -1887,9 +1914,9 @@ const normalizeRefSlots = (refs, limit) => {
         // Tinted controls: inner buttons were reading as flat grey next to the
         // elevated cards, so they get a colour wash keyed to their accent.
         '.tw-soft{background:var(--dsw-alias-bg-layer-2);',
-        'border:1px solid color-mix(in srgb,currentColor 50%,transparent)!important;',
-        'box-shadow:0 1px 2px rgba(0,0,0,.08)}',
-        '.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,currentColor 75%,transparent)!important}',
+        'border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;',
+        'box-shadow:0 1px 2px rgba(0,0,0,.05)}',
+        '.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}',
         // AI expand action and its requirement selector read as one two-part control.
         '.tw-ai-pair{display:inline-flex;align-items:stretch;flex:0 0 auto;max-width:100%;min-width:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
         '.tw-ai-action{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:10px 0 0 10px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease}',
@@ -1943,9 +1970,9 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-nav-config.needs-config:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 68%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
         '.tw-nav-config-icon{grid-row:1 / 3;display:grid;place-items:center;width:20px;height:20px;color:var(--dsw-alias-brand-primary);flex:0 0 auto}',
         '.tw-nav-config.needs-config .tw-nav-config-icon{color:var(--dsw-alias-state-warn-primary)}',
-        '.tw-nav-config-title{font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary);line-height:1.12}',
-        '.tw-nav-config-sub{font-size:11px;letter-spacing:.015em;color:var(--dsw-alias-label-secondary)}',
-        '.tw-nav-hint{min-width:0;height:18px;line-height:18px;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-nav-config-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);line-height:1.15}',
+        '.tw-nav-config-sub{font-size:11.5px;letter-spacing:.01em;color:var(--dsw-alias-label-secondary)}',
+        '.tw-nav-hint{min-width:0;min-height:20px;line-height:1.45;font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
         '.tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}',
         '.tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}',
         '.tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}',
@@ -1964,26 +1991,26 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-menu-item.is-open{background:var(--dsw-alias-bg-layer-2)}',
         '.tw-menu-cascade .tw-menu-head{padding:2px 9px 4px}',
         '.tw-menu-note{padding:6px 9px 3px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
-        '.tw-engine-model{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:10px;height:36px;min-height:36px;padding:0 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.2;overflow:hidden;box-sizing:border-box}',
+        '.tw-engine-model{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin-top:12px;min-height:40px;padding:6px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;overflow:hidden;box-sizing:border-box}',
         '.tw-engine-model-label{flex:0 0 auto;white-space:nowrap}',
-        '.tw-engine-model-current{flex:1 1 auto;min-width:0;color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.tw-engine-model-session{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:65%;flex:0 1 auto;white-space:nowrap}',
+        '.tw-engine-model-current{flex:1 1 auto;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:65%;flex:0 1 auto;white-space:nowrap}',
         '.tw-engine-model-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.tw-engine-model>.tw-file-btn{flex:0 0 auto}',
-        '.tw-engine-model-state{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
-        '.tw-start-pair{position:relative;display:inline-flex;align-items:stretch;width:264px;max-width:100%;flex:0 1 auto;min-width:0;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.14)}',
-        '.tw-start-main{appearance:none;border:none;height:36px;flex:1 1 auto;min-width:0;padding:0 11px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12px;font-weight:650;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}',
+        '.tw-engine-model-state{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
+        '.tw-start-pair{position:relative;display:inline-flex;align-items:stretch;min-width:264px;max-width:100%;flex:0 1 auto;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.12)}',
+        '.tw-start-main{appearance:none;border:none;height:34px;flex:1 0 auto;min-width:112px;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}',
         '.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}',
         '.tw-start-main:disabled{opacity:.55;cursor:default}',
-        '.tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 48%,transparent);height:36px;flex:1 1 138px;min-width:0;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 10px;border-radius:0 9px 9px 0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}',
+        '.tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 180px;min-width:96px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}',
         '.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}',
         '.tw-start-pick:disabled{opacity:.55;cursor:default}',
         '.tw-start-pick-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.tw-submit-hint{display:flex;align-items:center;gap:8px;height:48px;min-height:48px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);overflow:hidden;box-sizing:border-box}',
-        '.tw-submit-hint-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
+        '.tw-submit-hint{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);overflow:hidden;box-sizing:border-box}',
+        '.tw-submit-hint-dot{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
         '.tw-submit-hint-text{flex:1 1 auto;min-width:0;display:grid;gap:2px}',
-        '.tw-submit-hint-main{font-size:11.5px;font-weight:600;line-height:1.25;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.tw-submit-hint-meta{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-submit-hint-main{font-size:13px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-submit-hint-meta{font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.tw-submit-hint.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent)}',
         '.tw-submit-hint.is-ok .tw-submit-hint-dot{background:var(--dsw-alias-state-success-primary)}',
         '.tw-submit-hint.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,transparent)}',
@@ -1995,65 +2022,68 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-cfg-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100vh);z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box}',
         '.tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18)}',
         '.tw-prompt-style-card{width:min(900px,100%);height:860px;max-height:100%}',
-        '.tw-cfg-head{display:flex;align-items:flex-start;gap:12px;padding:17px 20px 13px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}',
-        '.tw-cfg-title{font-size:15px;font-weight:650;color:var(--dsw-alias-label-primary)}',
-        '.tw-cfg-subtitle{margin-top:3px;font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
-        '.tw-cfg-close{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:16px;line-height:1;cursor:pointer;padding:4px;border-radius:7px;flex:0 0 auto}',
+        '.tw-cfg-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}',
+        '.tw-cfg-title{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary);line-height:1.35}',
+        '.tw-cfg-subtitle{margin-top:4px;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-close{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:18px;line-height:1;cursor:pointer;padding:6px;border-radius:8px;flex:0 0 auto}',
         '.tw-cfg-close:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
         '.tw-cfg-close:disabled{opacity:.55;cursor:default}',
-        '.tw-cfg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 16px;display:grid;gap:14px;align-content:start}',
-        '.tw-cfg-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 20px 13px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
-        '.tw-cfg-level{display:grid;gap:6px}',
-        '.tw-cfg-level-label{font-size:10.5px;font-weight:650;letter-spacing:.06em;color:var(--dsw-alias-label-secondary)}',
-        '.tw-cfg-pages{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:3px;border-radius:11px;background:var(--dsw-alias-bg-layer-2);align-self:start}',
-        '.tw-cfg-page{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:6px 12px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}',
+        '.tw-cfg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 22px 18px;display:grid;gap:12px;align-content:start}',
+        '.tw-cfg-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 22px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
+        '.tw-cfg-level{display:grid;gap:8px}',
+        '.tw-cfg-level-label{font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:4px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);align-self:start}',
+        '.tw-cfg-page{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 13px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}',
         '.tw-cfg-page:disabled{cursor:default;opacity:.55}',
         '.tw-cfg-page:hover{color:var(--dsw-alias-label-primary)}',
-        '.tw-cfg-page.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.16)}',
-        '.tw-cfg-versions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}',
-        '.tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:7px;max-width:280px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:10px;padding:7px 11px;font:inherit;font-size:12.5px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}',
+        '.tw-cfg-page.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.14)}',
+        '.tw-cfg-versions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+        '.tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:8px;max-width:280px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}',
         '.tw-cfg-version:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}',
         '.tw-cfg-version.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
         '.tw-cfg-version.is-add{border-style:dashed;color:var(--dsw-alias-label-secondary);background:transparent}',
         '.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}',
         '.tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}',
         '.tw-cfg-version:disabled{cursor:default;opacity:.55}',
-        '.tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-cfg-card input:focus-visible,.tw-cfg-card select:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
+        '.tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
         '.tw-cfg-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.tw-cfg-pill{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;white-space:nowrap;flex:0 0 auto}',
+        '.tw-cfg-pill{font-size:11.5px;line-height:20px;padding:0 8px;border-radius:999px;white-space:nowrap;flex:0 0 auto}',
         '.tw-cfg-pill.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent)}',
         '.tw-cfg-pill.warn{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
         '.tw-cfg-pill.latent{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}',
-        '.tw-cfg-toolbar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}',
-        '.tw-cfg-toolbar-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+        '.tw-cfg-toolbar-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--dsw-alias-label-secondary)}',
         '.tw-cfg-toolbar-title strong{color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.tw-cfg-section{display:grid;gap:9px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;background:var(--dsw-alias-bg-layer-2)}',
-        '.tw-cfg-section-head{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}',
-        '.tw-cfg-section-title{font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary)}',
-        '.tw-cfg-section-hint{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.5}',
-        '.tw-cfg-input,.tw-cfg-select{width:100%;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}',
-        '.tw-cfg-select{cursor:pointer}',
-        '.tw-cfg-input:focus,.tw-cfg-select:focus,.tw-file-input:focus,.tw-lora-control:focus{border-color:color-mix(in srgb,currentColor 78%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}',
-        '.tw-cfg-card input[type=checkbox]{accent-color:var(--dsw-alias-brand-primary)}',
-        '.tw-file-field{display:grid;gap:5px;min-width:0}',
-        '.tw-file-label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-section{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);min-width:0}',
+        '.tw-cfg-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}',
+        '@media (max-width:560px){.tw-cfg-grid-2{grid-template-columns:minmax(0,1fr)}}',
+        '.tw-cfg-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}',
+        '.tw-cfg-section-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+        '.tw-cfg-section-hint{font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.5}',
+        '.tw-cfg-input,.tw-cfg-select{width:100%;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:34px;box-sizing:border-box;outline:none}',
+        '.tw-cfg-select{cursor:pointer;padding-right:32px}',
+        '.tw-cfg-card input[type=checkbox]{accent-color:var(--dsw-alias-brand-primary);width:15px;height:15px}',
+        '.tw-file-field{display:grid;gap:7px;min-width:0}',
+        '.tw-file-field+.tw-file-field{margin-top:6px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l1)}',
+        '.tw-file-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}',
         '.tw-file-row{display:flex;align-items:center;gap:8px;min-width:0}',
-        '.tw-file-input{flex:1 1 auto;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}',
-        '.tw-file-btn{appearance:none;flex:0 0 auto;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;transition:filter .15s ease}',
-        '.tw-file-btn:hover:not(:disabled){filter:brightness(1.06)}',
+        '.tw-file-input{flex:1 1 0;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:34px;box-sizing:border-box;outline:none}',
+        '.tw-file-btn{appearance:none;flex:0 0 auto;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease}',
+        '.tw-file-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}',
         '.tw-file-btn:disabled{opacity:.55;cursor:default}',
-        '.tw-file-msg{font-size:11px;line-height:1.55;color:var(--dsw-alias-state-error-primary)}',
+        '.tw-file-msg{font-size:12.5px;line-height:1.55;color:var(--dsw-alias-state-error-primary)}',
         '.tw-file-msg.warn{color:var(--dsw-alias-state-warn-primary)}',
         '.tw-file-msg.ok{color:var(--dsw-alias-label-secondary)}',
-        '.tw-cfg-warning{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary);padding:8px 10px;border-radius:9px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,transparent)}',
-        '.tw-cfg-error{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-error-primary)}',
-        '.tw-cfg-note{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+        '.tw-cfg-warning{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary);padding:10px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,transparent)}',
+        '.tw-cfg-error{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-error-primary)}',
+        '.tw-cfg-note{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
         '.tw-cfg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-        '.tw-cfg-actions .tw-btn{padding:5px 10px!important;font-size:11.5px!important;border-radius:8px!important}',
+        '.tw-cfg-actions .tw-btn{height:34px!important;padding:0 12px!important;font-size:12.5px!important;border-radius:8px!important}',
         '.tw-cfg-actions .tw-btn.danger{color:var(--dsw-alias-state-error-primary)!important}',
-        '.tw-lora-card{display:grid;gap:7px;padding:9px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}',
+        '.tw-lora-card{display:grid;gap:8px;padding:11px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}',
         '.tw-lora-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-        '.tw-lora-control{width:74px;padding:5px 7px;border-radius:7px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;outline:none}',
+        '.tw-lora-row>.tw-file-input{flex:1 1 180px}',
+        '.tw-lora-control{width:80px;height:34px;padding:0 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none}',
       ].join('')
       // Hot reload keeps the old <style> around; refresh it in place instead of
       // bailing out, otherwise CSS edits never reach a live page.
@@ -2278,24 +2308,27 @@ const normalizeRefSlots = (refs, limit) => {
       title: opts && opts.title,
       disabled: opts && opts.disabled,
       style: {
-        padding: '6px 14px', borderRadius: 8, fontSize: 13, cursor: (opts && opts.disabled) ? 'default' : 'pointer',
-        border: '1px solid ' + ((opts && opts.primary) ? 'transparent' : c.borderStrong),
+        height: 36, padding: '0 14px', borderRadius: 8, fontSize: 13,
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        cursor: (opts && opts.disabled) ? 'default' : 'pointer',
+        border: '1px solid ' + ((opts && opts.primary) ? 'transparent' : 'color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent)'),
         background: (opts && opts.primary) ? c.brand : c.layer2,
         color: (opts && opts.primary) ? 'var(--dsw-alias-bg-base)' : c.text,
         opacity: (opts && opts.disabled) ? 0.55 : 1,
+        whiteSpace: 'nowrap',
         boxSizing: 'border-box',
         ...((opts && opts.style) || {}),
       },
     }, label)
 
-    const field = (label, input) => h('label', {
-      style: { display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: c.text2, minWidth: 0, wordBreak: 'break-word' },
+    const field = (label, input, opts) => h('label', {
+      title: opts && opts.title,
+      style: { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, lineHeight: 1.35, color: c.text2, minWidth: 0, wordBreak: 'break-word' },
     }, label, input)
 
     const input = (props) => h('input', Object.assign({
       style: {
-        padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
-        background: c.layer2, border: '1px solid ' + c.borderStrong, outline: 'none', width: '100%',
+        height: 36, padding: '0 12px', fontSize: 13, outline: 'none', width: '100%',
         boxSizing: 'border-box',
       },
     }, props))
@@ -5305,8 +5338,7 @@ const normalizeRefSlots = (refs, limit) => {
       // still "running", so it must not read as stopped.
       const parked = Boolean(engine.parked) && engine.status === 'ready'
       const selectStyle = {
-        padding: '3px 8px', borderRadius: 8, fontSize: 11.5,
-        color: c.text, background: c.layer2, border: '1px solid ' + c.border,
+        height: 34, fontSize: 12.5, width: 'auto', minWidth: 96,
       }
       const tone = engine.status === 'ready' ? (parked ? c.text2 : c.ok) : (engine.status === 'starting' ? c.warn : (engine.status === 'error' ? c.error : c.idle))
       const label = engine.status === 'ready'
@@ -5332,6 +5364,7 @@ const normalizeRefSlots = (refs, limit) => {
         // Resource caps sit beside the status because they describe how the engine
         // is allowed to behave, and they only apply on the next start.
         h('select', {
+          className: 'tw-select tw-select-compact',
           value: resources.vramBudget,
           onChange: (event) => onResources({ vramBudget: event.target.value }),
           title: '显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）',
@@ -5347,6 +5380,7 @@ const normalizeRefSlots = (refs, limit) => {
           )
         })()),
         h('select', {
+          className: 'tw-select tw-select-compact',
           value: String(resources.gpuLimit),
           onChange: (event) => onResources({ gpuLimit: Number(event.target.value) }),
           title: 'GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）',
@@ -5372,7 +5406,7 @@ const normalizeRefSlots = (refs, limit) => {
           type: 'button', onClick: onCheck, disabled: checking, className: 'tw-btn tw-ghost',
           title: '只读检查：读取本地版本并比对 GitHub 最新发布',
           style: {
-            padding: '4px 10px', borderRadius: 8, fontSize: 12,
+            height: 34, padding: '0 12px', borderRadius: 8, fontSize: 12.5,
             cursor: checking ? 'default' : 'pointer', opacity: checking ? 0.55 : 1,
             color: c.text,
           },
@@ -5380,7 +5414,7 @@ const normalizeRefSlots = (refs, limit) => {
         onSettings ? h('button', {
           type: 'button', onClick: onSettings, className: 'tw-btn tw-ghost',
           title: 'tela.exe 与 ffmpeg 的本机路径',
-          style: { padding: '4px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer', color: c.text },
+          style: { height: 34, padding: '0 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', color: c.text },
         }, '引擎设置') : null,
         // Same idea as ComfyUI's "free model and node cache": give the VRAM back
         // without paying a 20–40 s reload, because the process stays warm.
@@ -5391,7 +5425,7 @@ const normalizeRefSlots = (refs, limit) => {
                 ? '显存已释放；下次出片会自动恢复（约 0.5 秒）'
                 : '释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复',
               style: {
-                padding: '4px 10px', borderRadius: 8, fontSize: 12,
+                height: 34, padding: '0 12px', borderRadius: 8, fontSize: 12.5,
                 cursor: busy || parked ? 'default' : 'pointer',
                 opacity: busy || parked ? 0.55 : 1,
                 color: c.text,
@@ -5399,10 +5433,10 @@ const normalizeRefSlots = (refs, limit) => {
             }, parked ? '显存已释放' : '释放显存')
           : null,
         engine.status === 'ready'
-          ? button('停止', onStop, { disabled: busy, style: { height: 36 } })
+          ? button('停止', onStop, { disabled: busy, style: { height: 34, padding: '0 12px', fontSize: 12.5 } })
           : (startControl || (startDisabled
-            ? button('启动引擎', onStart, { primary: true, disabled: true, title: startTitle, style: { height: 36 } })
-            : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 36 } }))),
+            ? button('启动引擎', onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: '0 12px', fontSize: 12.5 } })
+            : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 34, padding: '0 12px', fontSize: 12.5 } }))),
       ),
       modelStatus ? h('div', { style: { width: '100%' } }, modelStatus) : null,
       // Discovery: which binary we found, and whether the model layout it sees
@@ -5474,7 +5508,7 @@ const normalizeRefSlots = (refs, limit) => {
       h('div', {
         style: {
           display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap',
-          marginTop: 10, paddingTop: 10, borderTop: '1px solid ' + c.border, fontSize: 11.5,
+          marginTop: 12, paddingTop: 10, borderTop: '1px solid ' + c.border, fontSize: 12.5,
         },
       },
       h('span', { style: { color: c.text2, flex: '0 0 auto' } }, '环境'),
@@ -5873,18 +5907,37 @@ const normalizeRefSlots = (refs, limit) => {
     function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
       const [pendingDelete, setPendingDelete] = React.useState('')
       const [scanDirs, setScanDirs] = React.useState(null)
+      const [candidateCounts, setCandidateCounts] = React.useState(null)
       const [scanning, setScanning] = React.useState(true)
       const [scanError, setScanError] = React.useState('')
+      const scanReqRef = React.useRef(0)
+      const mountedRef = React.useRef(true)
+      React.useEffect(() => () => { mountedRef.current = false }, [])
       const loadScanInfo = async (rescan) => {
+        const reqId = scanReqRef.current + 1
+        scanReqRef.current = reqId
         setScanning(true)
         setScanError('')
         try {
           const out = await call(rescan ? 'POST' : 'GET', '/model-candidates')
+          if (!mountedRef.current || scanReqRef.current !== reqId) return
           setScanDirs((out && out.scanDirs) || null)
+          const rawCandidates = (out && out.candidates) || null
+          if (rawCandidates && typeof rawCandidates === 'object') {
+            const counts = {}
+            for (const [role, rows] of Object.entries(rawCandidates)) {
+              counts[role] = Array.isArray(rows) ? rows.length : 0
+            }
+            setCandidateCounts(counts)
+          } else {
+            setCandidateCounts(null)
+          }
         } catch (error) {
+          if (!mountedRef.current || scanReqRef.current !== reqId) return
+          setCandidateCounts(null)
           setScanError(String((error && error.message) || error))
         } finally {
-          setScanning(false)
+          if (mountedRef.current && scanReqRef.current === reqId) setScanning(false)
         }
       }
       React.useEffect(() => { loadScanInfo(false) }, [])
@@ -5923,42 +5976,42 @@ const normalizeRefSlots = (refs, limit) => {
             background: c.layer2,
           },
         },
-        h('div', { style: { minWidth: 0, flex: '1 1 220px', display: 'grid', gap: 2 } },
-          h('span', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, version.name || '未命名'),
-          h('span', { style: { fontSize: 11, color: c.text2 } }, kindLabel(pageId, version.kind))),
+        h('div', { style: { minWidth: 0, flex: '1 1 220px', display: 'grid', gap: 3 } },
+          h('span', { style: { fontSize: 13.5, fontWeight: 500, color: c.text } }, version.name || '未命名'),
+          h('span', { style: { fontSize: 12.5, color: c.text2 } }, kindLabel(pageId, version.kind))),
         version.id === activeId ? h('span', { className: 'tw-cfg-pill ok' }, '当前') : null,
         version.migrationPending ? h('span', { className: 'tw-cfg-pill warn' }, '待确认') : null,
         h('span', { style: { flex: 1 } }),
         version.id === activeId ? null : button('设为当前', () => onActivate(pageId, version.id), {
           disabled: Boolean(busy || workRunning),
-          style: { padding: '4px 10px', fontSize: 11.5 },
+          style: { height: 32, padding: '0 12px', fontSize: 12.5 },
         }),
         button('修改', () => onEdit(pageId, version.id), {
           disabled: busy,
-          style: { padding: '4px 10px', fontSize: 11.5 },
+          style: { height: 32, padding: '0 12px', fontSize: 12.5 },
         }),
         button('复制', () => onDuplicate(pageId, version.id), {
           disabled: busy,
-          style: { padding: '4px 10px', fontSize: 11.5 },
+          style: { height: 32, padding: '0 12px', fontSize: 12.5 },
         }),
         pendingDelete === version.id
-          ? h('span', { style: { display: 'inline-flex', gap: 4 } },
+          ? h('span', { style: { display: 'inline-flex', gap: 6 } },
               button('确认删除', () => {
                 setPendingDelete('')
                 onDelete(pageId, version.id)
               }, {
                 disabled: !canDelete,
-                style: { padding: '4px 10px', fontSize: 11.5, color: c.error, border: '1px solid ' + c.error },
+                style: { height: 32, padding: '0 12px', fontSize: 12.5, color: c.error, border: '1px solid ' + c.error },
               }),
               button('取消', () => setPendingDelete(''), {
-                style: { padding: '4px 10px', fontSize: 11.5 },
+                style: { height: 32, padding: '0 12px', fontSize: 12.5 },
               }))
           : button('删除', () => setPendingDelete(version.id), {
               disabled: !canDelete,
               title: version.id === activeId
                 ? '当前版本不能删除，请先切换到其他版本'
                 : (count <= 1 ? '至少要保留一个模型版本' : (workRunning ? '任务运行中，完成后再删除版本' : '删除这个模型版本（不会删除磁盘文件）')),
-              style: { padding: '4px 10px', fontSize: 11.5 },
+              style: { height: 32, padding: '0 12px', fontSize: 12.5 },
             }))
       }
       const pageSection = (page) => {
@@ -5967,48 +6020,79 @@ const normalizeRefSlots = (refs, limit) => {
         const activeId = pageInfo.activeVersionId || ''
         const summary = pageInfo.summary || {}
         return h('div', { key: 'home-page-' + page.id, className: 'tw-cfg-section' },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-            h('div', { style: { fontSize: 13, fontWeight: 650, color: c.text } }, page.label),
-            h('span', { style: { fontSize: 11, color: c.text2 } }, versions.length + ' 个版本'),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, page.label),
+            h('span', { style: { fontSize: 12.5, color: c.text2 } }, versions.length + ' 个版本'),
             versions.length > 0 && summary.ok === false
               ? h('span', { className: 'tw-cfg-pill warn', title: '当前版本未通过检查，请打开修改' }, '当前版本需检查')
               : null,
             h('span', { style: { flex: 1 } }),
             button('＋ 新增版本', () => onAdd(page.id), {
               disabled: busy,
-              style: { padding: '5px 10px', fontSize: 11.5 },
+              style: { height: 34, padding: '0 13px', fontSize: 12.5 },
             })),
           versions.length
             ? h('div', { style: { display: 'grid', gap: 7 } },
                 versions.map((version) => versionRow(page.id, version, activeId, versions.length)))
             : h('div', { className: 'tw-cfg-note' }, '暂无模型版本；点右上角新增。'))
       }
+      const candidateSummaryItems = [
+        ['checkpoint', '主模型'],
+        ['textEncoder', '文本编码器'],
+        ['videoVae', '视频 VAE'],
+        ['audioVae', '音频 VAE'],
+        ['imageVae', '图片 VAE'],
+        ['dwdAdapter', 'DWD'],
+        ['latentUpscaler', '潜空间放大'],
+        ['upscaler', '超分'],
+        ['upscalerVae', '超分 VAE'],
+        ['lora', 'LoRA'],
+      ]
+      const candidateTotal = candidateCounts
+        ? candidateSummaryItems.reduce((sum, [role]) => sum + (Number(candidateCounts[role]) || 0), 0)
+        : 0
+      const candidateSummaryParts = candidateCounts
+        ? candidateSummaryItems
+            .filter(([role]) => (Number(candidateCounts[role]) || 0) > 0)
+            .map(([role, label]) => label + ' ' + candidateCounts[role])
+        : []
+      const candidateSummaryText = scanning && !candidateCounts
+        ? '正在扫描候选模型…'
+        : (!candidateCounts
+            ? ''
+            : (candidateTotal > 0
+                ? '已扫到候选：' + candidateSummaryParts.join(' · ') + (scanning ? '（刷新中…）' : '')
+                : '未扫到符合目录和命名规则的候选模型'))
       const scanBar = h('div', {
         style: {
-          padding: '10px 12px', borderRadius: 9, border: '1px solid ' + c.borderStrong,
-          background: c.layer2, display: 'grid', gap: 6,
+          padding: '14px 16px', borderRadius: 12, border: '1px solid ' + c.borderStrong,
+          background: c.layer2, display: 'grid', gap: 8,
         },
       },
-      h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' } },
-        h('div', { style: { flex: '1 1 300px', minWidth: 0, display: 'grid', gap: 2, fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
-          h('div', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, '扫描目录'),
+      h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' } },
+        h('div', { style: { flex: '1 1 320px', minWidth: 0, display: 'grid', gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.6 } },
+          h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, '扫描目录'),
           h('div', { style: { wordBreak: 'break-all' } },
             'Tela 模型目录：' + (scanDirs && scanDirs.tela ? scanDirs.tela : (scanning ? '正在读取…' : '未找到（请先安装 tela）'))),
           h('div', { style: { wordBreak: 'break-all' } },
             'ComfyUI 模型目录：' + (scanDirs && scanDirs.comfy ? scanDirs.comfy : (scanning ? '正在读取…' : '未添加'))),
-          h('div', { style: { fontSize: 10.5, opacity: 0.9 } },
-            '扫描结果只是候选；选中后才会填入模型路径，仍要「保存并检查」。')),
-        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, flexWrap: 'wrap', flex: '0 1 auto' } },
+          candidateSummaryText
+            ? h('div', { style: { color: candidateTotal > 0 ? c.text : c.text2, wordBreak: 'break-word' } },
+                candidateSummaryText)
+            : null,
+          h('div', { style: { fontSize: 12, opacity: 0.9 } },
+            '扫描结果只是候选；点下方功能右上角「＋ 新增版本」或「修改」后才能选中并填入模型路径，仍要「保存并检查」。')),
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', flex: '0 1 auto' } },
           button(scanDirs && scanDirs.comfy ? '更换 ComfyUI 目录…' : '添加 ComfyUI 目录…', addComfyDirectory, {
             disabled: scanning || busy,
-            style: { padding: '5px 10px', fontSize: 11.5 },
+            style: { height: 34, padding: '0 13px', fontSize: 12.5 },
           }),
           button(scanning ? '扫描中…' : '重新扫描', () => loadScanInfo(true), {
             disabled: scanning || busy,
-            style: { padding: '5px 10px', fontSize: 11.5 },
+            style: { height: 34, padding: '0 13px', fontSize: 12.5 },
           }))),
       scanError
-        ? h('div', { style: { fontSize: 11, color: c.error, lineHeight: 1.6 } }, scanError)
+        ? h('div', { style: { fontSize: 12.5, color: c.error, lineHeight: 1.6 } }, scanError)
         : null)
       return h('div', {
         className: 'tw-cfg-overlay',
@@ -7683,17 +7767,13 @@ const normalizeRefSlots = (refs, limit) => {
       const candidateSelect = (role, current, onChoose) => {
         const rows = candidateRowsFor(role, current)
         return h('select', {
-          className: 'tw-select',
+          className: 'tw-cfg-select tw-select',
           value: rows.some((row) => String(row.path).toLowerCase() === String(current).toLowerCase()) ? current : '',
           disabled: saving,
           title: '从扫描结果中选择文件（也可以继续手动填写）',
-          style: {
-            width: '100%', padding: '0 26px 0 10px', borderRadius: 8, fontSize: 12,
-            cursor: 'pointer', border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-          },
           onChange: (event) => onChoose(event.target.value),
         }, [h('option', { key: 'empty', value: '' },
-          rows.length ? '从扫描结果选择（可选）' : '没有扫描到候选；可手动填写')].concat(
+          rows.length ? '从扫描结果选择（共 ' + rows.length + ' 个候选）' : '没有扫描到候选；可手动填写')].concat(
           rows.map((row) => h('option', { key: row.path, value: row.path }, row.name))))
       }
 
@@ -7725,7 +7805,6 @@ const normalizeRefSlots = (refs, limit) => {
               type: 'button', className: 'tw-file-btn',
               disabled: saving || picking === role + ':',
               onClick: () => pickRoleFile(role),
-              style: { padding: '7px 11px' },
             }, picking === role + ':' ? '选择中…' : '选择文件')),
           resultMessage
             ? h('div', { className: messageClass(result) }, resultMessage)
@@ -8197,11 +8276,8 @@ const normalizeRefSlots = (refs, limit) => {
             h('div', { className: 'tw-cfg-section-head' },
               h('div', { className: 'tw-cfg-section-title' }, '基本信息')),
             h('div', {
-              style: {
-                display: 'grid',
-                gridTemplateColumns: kinds.length > 1 ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)',
-                gap: 10,
-              },
+              className: kinds.length > 1 ? 'tw-cfg-grid-2' : undefined,
+              style: kinds.length > 1 ? undefined : { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 },
             },
             field('版本名称', h('input', {
         className: 'tw-cfg-input', value: draft.name || '', placeholder: '例如：Pika H3、Pi-H3 1.5（DWD）',
@@ -11109,14 +11185,10 @@ const normalizeRefSlots = (refs, limit) => {
           ['none', '无音频'],
         ]
         const audioModeSelect = h('select', {
+          className: 'tw-select',
           value: audioChoice,
           onChange: (e) => patchShot(shot.id, { audio: e.target.value }),
           title: mode === 'ref' ? '参考视频原声、生成音频或无音频' : '生成音频或无音频',
-          style: {
-            padding: '6px 9px', borderRadius: 8, fontSize: 12, color: c.text,
-            background: c.layer1, border: '1px solid ' + c.borderStrong,
-            boxSizing: 'border-box', maxWidth: '100%',
-          },
         }, audioModeOptions.map(([value, label]) => h('option', {
           key: value, value,
           disabled: value === 'forced' && !referenceMap.forcedAllowed,
@@ -11345,26 +11417,18 @@ const normalizeRefSlots = (refs, limit) => {
               value: shot.prompt,
               onChange: (e) => patchShot(shot.id, { prompt: e.target.value }),
               style: {
-                flex: 1, minHeight: 224, padding: '8px 10px', borderRadius: 8, fontSize: 13,
-                fontFamily: mono, color: c.text, background: c.layer1,
-                border: '1px solid ' + c.borderStrong, resize: 'vertical', boxSizing: 'border-box',
+                flex: 1, minHeight: 224, padding: '10px 12px', fontSize: 13,
+                fontFamily: mono, resize: 'vertical', boxSizing: 'border-box',
               },
             })),
         ),
         h('div', {
-          style: {
-            display: 'grid',
-            gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-            gap: 12, alignItems: 'end',
-          },
+          className: 'tw-param-grid',
         },
           field('画面比例', h('select', {
+            className: 'tw-select',
             value: shot.ratio,
             onChange: (e) => patchShot(shot.id, { ratio: e.target.value }),
-            style: {
-              padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
-            background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
-            },
           }, RATIOS.map(([label]) => h('option', { key: label, value: label }, label)))),
           field(latentActive ? '一采像素量（MP）' : '像素量（MP）', input({
             type: 'number', step: '0.1', min: '0.1', value: shot.mp,
@@ -11374,10 +11438,12 @@ const normalizeRefSlots = (refs, limit) => {
             type: 'number', step: '0.1', min: '0.2', value: shot.seconds,
             onChange: (e) => patchShot(shot.id, { seconds: e.target.value }),
           })),
-          field('种子（留空或 -1 = 每次随机；填数字 = 固定可复现）', input({
+          field('种子', input({
             value: shot.seed,
+            placeholder: '-1 随机',
+            title: '留空或 -1 = 每次随机；填数字 = 固定可复现',
             onChange: (e) => patchShot(shot.id, { seed: e.target.value }),
-          })),
+          }), { title: '留空或 -1 = 每次随机；填数字 = 固定可复现' }),
           field('音频', audioModeSelect),
         ),
         mode === 'ref' ? h('div', {
@@ -11399,14 +11465,11 @@ const normalizeRefSlots = (refs, limit) => {
           style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, alignItems: 'end' },
         },
         field('二采拆分（总步数 ' + (Number.isInteger(latentStepTotal) && latentStepTotal >= 2 ? latentStepTotal : '?') + '）', h('select', {
+            className: 'tw-select',
             value: latentSplitValue,
             disabled: latentSplitChoices.length === 0,
             onChange: (e) => patchShot(shot.id, { latentSplit: e.target.value }),
-            style: {
-              padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
-              background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
-              opacity: latentSplitChoices.length === 0 ? 0.55 : 1,
-            },
+            style: { opacity: latentSplitChoices.length === 0 ? 0.55 : 1 },
           }, latentSplitChoices.length
             ? latentSplitChoices.map((value) => h('option', { key: value, value }, latentSplitLabel(value)))
             : [h('option', { key: 'invalid', value: '' }, '当前模型总步数无效')])),
@@ -11422,8 +11485,8 @@ const normalizeRefSlots = (refs, limit) => {
         h('div', {
           style: {
             display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-            fontSize: 11.5, color: c.text2, background: c.layer1,
-            border: '1px solid ' + c.borderStrong, borderRadius: 8, padding: '6px 10px',
+            fontSize: 12.5, color: c.text2, background: c.layer1,
+            border: '1px solid ' + c.borderStrong, borderRadius: 8, padding: '8px 12px',
           },
         },
           h('span', null, '实际：'),
@@ -11461,7 +11524,7 @@ const normalizeRefSlots = (refs, limit) => {
           : '手动帧数会按 17n+5 对齐为 ' + frames + ' 帧提交。') : null,
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
           button('提交任务', () => submitShot(shot), { primary: true, disabled: busy }),
-          h('span', { style: { fontSize: 11.5, color: c.text2 } }, '只提交本片段任务'),
+          h('span', { style: { fontSize: 12.5, color: c.text2 } }, '只提交本片段任务'),
           h('div', { style: { flex: 1 } }),
           autoSaveToggle(),
           null),
@@ -14208,67 +14271,50 @@ const normalizeRefSlots = (refs, limit) => {
           onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
         }) : null,
         h('div', { ref: columnRef, className: 'tw-panel', style: { maxWidth: 1080, margin: '0 auto', display: 'grid', gap: 16 } },
-          h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' } },
-            h('h1', { style: { margin: 0, fontSize: 18, fontWeight: 600 } }, 'Tela 工作台'),
-            h('span', { style: { fontSize: 12, color: c.text2 } }, 'MiniMax-H3 本地引擎'),
-            h('div', { style: { flex: 1 } }),
-            h('button', {
-              type: 'button',
-              title: uiLang === 'zh' ? '切换到英文 / Switch to English' : '切换到中文 / Switch to Chinese',
-              onClick: () => setUiLang(uiLang === 'zh' ? 'en' : 'zh'),
-              style: {
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            }, uiLang === 'zh' ? 'English' : '中文'),
-            h('button', {
-              type: 'button',
-              title: '查看 Tela 工作台的说明',
-              onClick: () => setHelpModal('guide'),
-              style: {
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            }, '说明文档'),
-            h('button', {
-              type: 'button',
-              title: '模型下载地址：国内 HF 镜像 / 国外 Hugging Face；含 H3-Image 兼容说明',
-              onClick: () => setHelpModal('models'),
-              style: {
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            }, '模型下载'),
-            h('button', {
-              type: 'button',
-              title: '感谢 tela 团队',
-              onClick: () => setHelpModal('thanks'),
-              style: {
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            }, '致谢'),
-            h('button', {
-              type: 'button',
-              title: '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）',
-              onClick: softRefresh,
-              style: {
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            }, '刷新'),
-            h('button', {
-              type: 'button',
-              title: uiLang === 'en'
-                ? 'Clear the workbench drafts, Person replacement results, and completed/failed upscale records; configuration and generated files are untouched'
-                : '清空工作台里填写的草稿、人物替换结果和已完成/已失败的超分记录（不会动配置和已生成的文件）',
-              onClick: () => setClearOpen(true),
-              style: {
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
-                border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-              },
-            }, '清空草稿…'),
-          ),
+          h('div', { className: 'tw-head-bar' },
+            h('div', { className: 'tw-head-brand' },
+              h('h1', { style: { margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.01em' } }, 'Tela 工作台'),
+              h('span', { style: { fontSize: 13, color: c.text2, whiteSpace: 'nowrap' } }, 'MiniMax-H3 本地引擎')),
+            h('div', { className: 'tw-head-tools' },
+              h('button', {
+                type: 'button',
+                className: 'tw-head-link',
+                title: '查看 Tela 工作台的说明',
+                onClick: () => setHelpModal('guide'),
+              }, '说明文档'),
+              h('button', {
+                type: 'button',
+                className: 'tw-head-link',
+                title: '模型下载地址：国内 HF 镜像 / 国外 Hugging Face；含 H3-Image 兼容说明',
+                onClick: () => setHelpModal('models'),
+              }, '模型下载'),
+              h('button', {
+                type: 'button',
+                className: 'tw-head-link',
+                title: '感谢 tela 团队',
+                onClick: () => setHelpModal('thanks'),
+              }, '致谢'),
+              h('span', { className: 'tw-head-sep', 'aria-hidden': true }),
+              h('button', {
+                type: 'button',
+                className: 'tw-head-btn',
+                title: '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）',
+                onClick: softRefresh,
+              }, '刷新'),
+              h('button', {
+                type: 'button',
+                className: 'tw-head-btn is-danger',
+                title: uiLang === 'en'
+                  ? 'Clear the workbench drafts, Person replacement results, and completed/failed upscale records; configuration and generated files are untouched'
+                  : '清空工作台里填写的草稿、人物替换结果和已完成/已失败的超分记录（不会动配置和已生成的文件）',
+                onClick: () => setClearOpen(true),
+              }, '清空草稿…'),
+              h('button', {
+                type: 'button',
+                className: 'tw-head-btn',
+                title: uiLang === 'zh' ? '切换到英文 / Switch to English' : '切换到中文 / Switch to Chinese',
+                onClick: () => setUiLang(uiLang === 'zh' ? 'en' : 'zh'),
+              }, uiLang === 'zh' ? 'English' : '中文'))),
           // Machine telemetry, the way ComfyUI shows it: one compact line.
           (() => {
             const sys = state && state.sys
@@ -14282,12 +14328,12 @@ const normalizeRefSlots = (refs, limit) => {
             const ramTone = ramRatio >= 0.9 ? c.error : ramRatio >= 0.75 ? c.warn : c.text
             const cell = (label, value, tone) => h('span', { style: { whiteSpace: 'nowrap' } },
               h('span', { style: { color: c.text2 } }, label + ' '),
-              h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 600 } }, value))
+              h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value))
             return h('div', {
               className: 'tw-strip',
               style: {
                 display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap',
-                fontSize: 11.5, padding: '6px 10px',
+                fontSize: 12.5, padding: '8px 12px',
               },
             },
             cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
@@ -14338,7 +14384,7 @@ const normalizeRefSlots = (refs, limit) => {
               },
               h('span', {
                 style: {
-                  fontSize: 14, fontWeight: 600, color: error ? c.warn : c.text,
+                  fontSize: 12.5, fontWeight: 500, color: error ? c.warn : c.text,
                   whiteSpace: 'nowrap',
                 },
               }, label),
@@ -14802,8 +14848,6 @@ const normalizeRefSlots = (refs, limit) => {
             className: 'tw-select',
             value: presetForm.checkpoint,
             onChange: (event) => setPresetForm(Object.assign({}, presetForm, { checkpoint: event.target.value, dirty: true })),
-            style: { padding: '0 30px 0 12px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
-              border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
           },
           (() => {
             const rows = presetForm.models.slice()
@@ -14845,8 +14889,6 @@ const normalizeRefSlots = (refs, limit) => {
                     className: 'tw-select',
                     value: presetForm.lora,
                     onChange: (event) => setPresetForm(Object.assign({}, presetForm, { lora: event.target.value, dirty: true })),
-                    style: { padding: '0 30px 0 12px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
-                      border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
                   }, [h('option', { key: 'none', value: 'none' }, '暂不配置（速度会很慢）')].concat(
                     presetForm.loras.map((row) => h('option', { key: row.path, value: row.path }, row.name))))),
                 field('强度', h('input', {
@@ -14861,8 +14903,6 @@ const normalizeRefSlots = (refs, limit) => {
                     className: 'tw-select',
                     value: presetForm.sampler,
                     onChange: (event) => setPresetForm(Object.assign({}, presetForm, { sampler: event.target.value, dirty: true })),
-                    style: { padding: '0 30px 0 12px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
-                      border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
                   }, ['', 'euler', 'lcm', 'piflow', 'res_multistep', 'res_2s', 'er_sde', 'dpmpp_2m'].map((name) =>
                     h('option', { key: name, value: name }, name || '默认')))),
                 field('cfg（一般不用改）', h('input', {

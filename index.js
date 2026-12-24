@@ -2054,20 +2054,30 @@ function upscaleRoots() {
   const comfyBases = [paths.comfy].filter(Boolean)
   for (const base of comfyBases) {
     roots.push(path.join(base, 'upscale_models'))
+    roots.push(path.join(base, 'upscale_models', 'SEEDVR2'))
+    roots.push(path.join(base, 'SEEDVR2'))
+    roots.push(path.join(base, 'diffusion_models'))
     roots.push(path.join(base, 'diffusion_models', 'seedvr2'))
     roots.push(path.join(base, 'diffusion_models', 'upscale_models'))
   }
   return [...new Set(roots)]
 }
 
+function isSeedvrParentDir(file) {
+  return /seedvr/i.test(path.basename(path.dirname(String(file || ''))))
+}
+
 function findVaeFor(file) {
-  // VAEs live only in tela's own model root: whether they were downloaded or
-  // copied over from ComfyUI, the panel never links back into ComfyUI's tree.
+  // Prefer tela's own model root, with a local fallback beside the chosen model
+  // (e.g. ComfyUI's SEEDVR2 folder) when the VAE lives in the same directory.
   const candidates = [
     path.join(paths.models || MODEL_ROOT, 'vae', 'seedvr2_ema_vae_fp16.safetensors'),
     path.join(path.dirname(file), 'seedvr2_ema_vae_fp16.safetensors'),
     path.join(path.dirname(path.dirname(file)), 'vae', 'seedvr2', 'seedvr2_ema_vae_fp16.safetensors'),
   ]
+  if (upscaleFamilyOf(file) === 'seedvr2') {
+    candidates.splice(2, 0, path.join(path.dirname(file), 'ema_vae_fp16.safetensors'))
+  }
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate
   }
@@ -2091,8 +2101,8 @@ async function findUpscalers() {
     try { names = await fsp.readdir(root) } catch { continue }
     for (const name of names) {
       if (!/\.safetensors$/i.test(name)) continue
-      if (!/seedvr|relay|esrgan|upscal/i.test(name)) continue
-      if (/vae/i.test(name)) continue
+      if (!/seedvr|relayvsr|relay[_-]?vsr|esrgan|upscal/i.test(name)) continue
+      if (/vae|latent[_-]?upscaler/i.test(name)) continue
       const full = path.join(root, name)
       if (seen.has(full.toLowerCase())) continue
       seen.add(full.toLowerCase())
@@ -5106,12 +5116,14 @@ function recogniseFileRole(pageId, version, role, file) {
   }
   if (role === 'upscaler') {
     if (/vae/.test(name)) return { state: 'wrong', message: '这是 VAE，不是超分模型' }
+    if (/latent[_-]?upscaler/.test(name)) return { state: 'wrong', message: '这是潜空间放大器，不是像素超分模型' }
     if (/seedvr|relayvsr|relay[_-]?vsr/.test(name)) return { state: 'ok' }
     if (/minimax_h3|fl2va|ref2va|pika/.test(name)) return { state: 'wrong', message: '这不是可用的超分模型' }
     return { state: 'unknown', message: '无法从文件名确认这是 RelayVSR 或 SeedVR2 超分模型' }
   }
   if (role === 'upscalerVae') {
     if (/seedvr.*vae|relayvsr.*vae|relayvsr_flash_vae|flash[_-]?vae/.test(name)) return { state: 'ok' }
+    if (/^ema[_-]?vae/.test(name) && isSeedvrParentDir(file)) return { state: 'ok' }
     if (/minimax_h3|flux2|qwen/.test(name)) return { state: 'wrong', message: '这不是超分 VAE' }
     if (/seedvr|relayvsr|relay[_-]?vsr/.test(name)) {
       return { state: 'wrong', message: '这是超分模型，不是配套 VAE' }
@@ -5630,7 +5642,7 @@ async function modelPagesSnapshot() {
 function classifyCandidate(role, file) {
   const name = path.basename(file).toLowerCase()
   if (role === 'checkpoint') {
-    if (/vae|qwen3|text.encoder|dwd|relayvsr|seedvr|upscaler/i.test(name)) return false
+    if (/vae|qwen3|text.encoder|dwd|relay[_-]?vsr|seedvr|upscaler/i.test(name)) return false
     if (/seedvr|esrgan/i.test(name)) return false
     return /fl2va|ref2va|viggle|h3[_-]?image|fasth3|anyflow|minimax|turbo|singularity|pruned|int4|nvfp4|int8|bf16/i.test(name)
   }
@@ -5640,8 +5652,11 @@ function classifyCandidate(role, file) {
   if (role === 'imageVae') return /image[_-]?vae|h3[_-]?image[_-]?vae/i.test(name) && !/video[_-]?vae|audio[_-]?vae/i.test(name)
   if (role === 'dwdAdapter') return /dwd/i.test(name) && /adapter|pi[_-]?h3/i.test(name)
   if (role === 'latentUpscaler') return /latent[_-]?upscaler/i.test(name) && /\.safetensors$/i.test(name)
-  if (role === 'upscalerVae') return /(relayvsr|seedvr2).*vae|flash_vae/i.test(name)
-  if (role === 'upscaler') return /relayvsr|relay[_-]?vsr|seedvr|upscal|esrgan/i.test(name) && !/vae/i.test(name)
+  if (role === 'upscalerVae') {
+    if (/(relayvsr|relay[_-]?vsr|seedvr2?).*vae|flash[_-]?vae/i.test(name)) return true
+    return /^ema[_-]?vae/i.test(name) && isSeedvrParentDir(file)
+  }
+  if (role === 'upscaler') return /relayvsr|relay[_-]?vsr|seedvr|upscal|esrgan/i.test(name) && !/vae|latent[_-]?upscaler/i.test(name)
   if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name)
   return false
 }
@@ -5678,15 +5693,22 @@ async function scanModelCandidates() {
           imageVae: ['vae'],
       dwdAdapter: ['loras', 'model_patches'],
       latentUpscaler: ['latent_upscale_models'],
-      upscalerVae: ['vae'],
-      upscaler: ['upscale_models', 'diffusion_models/seedvr2', 'diffusion_models/upscale_models'],
+      upscalerVae: ['vae', 'SEEDVR2', 'upscale_models', 'diffusion_models'],
+      upscaler: ['upscale_models', 'SEEDVR2', 'diffusion_models'],
       lora: ['loras'],
     }
     for (const root of roots) {
+      const walked = new Map()
       for (const role of CANDIDATE_ROLES) {
         for (const sub of subdirs[role]) {
-          const files = []
-          await walkSafetensors(path.join(root, sub), files)
+          const dir = path.join(root, sub)
+          const walkKey = path.resolve(dir).toLowerCase()
+          let files = walked.get(walkKey)
+          if (!files) {
+            files = []
+            await walkSafetensors(dir, files)
+            walked.set(walkKey, files)
+          }
           for (const file of files) add(role, file)
         }
       }
