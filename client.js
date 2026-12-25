@@ -1828,39 +1828,45 @@ const normalizeRefSlots = (refs, limit) => {
       const style = document.createElement('style')
       style.id = STYLE_ID
       style.textContent = [
-        '.tw-card{background:var(--dsw-alias-bg-layer-1);border-radius:14px;border:1px solid rgba(0,0,0,.06);',
+        '.tw-panel-root{height:100%;overflow:auto;scrollbar-gutter:stable;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-sizing:border-box}',
+        '.tw-panel{max-width:1128px;margin:0 auto;padding:20px 24px 40px;display:grid;gap:16px;box-sizing:border-box;min-width:0}',
+        '.tw-panel>*{min-width:0}',
+        '.tw-card{background:var(--dsw-alias-bg-layer-1);border-radius:14px;border:1px solid rgba(0,0,0,.06);min-width:0;box-sizing:border-box;',
         'box-shadow:0 1px 2px rgba(0,0,0,.14),0 14px 32px -22px rgba(0,0,0,.55);',
         'transition:box-shadow .18s ease,transform .18s ease,border-color .18s ease}',
         // Outer surfaces carry depth only: no hover reaction, so they never read
         // like a button and never steal attention from the controls inside.
-        '.tw-lift:hover{transform:translateY(-1px)}',
-        '.tw-inset{background:var(--dsw-alias-bg-layer-2);border-radius:12px;',
+        '@media (hover:hover){.tw-lift:hover{transform:translateY(-1px)}}',
+        '.tw-inset{background:var(--dsw-alias-bg-layer-2);border-radius:12px;min-width:0;box-sizing:border-box;',
         'box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 -1px 0 rgba(0,0,0,.08)}',
         '.tw-btn{transition:border-color .15s ease,filter .15s ease,transform .08s ease}',
-        '.tw-btn:hover:not(:disabled){filter:brightness(1.06)}',
+        '@media (hover:hover){.tw-btn:hover:not(:disabled){filter:brightness(1.06)}}',
         '.tw-btn:active:not(:disabled){transform:translateY(1px);filter:brightness(.97)}',
         '.tw-btn:disabled{opacity:.55;cursor:default}',
         // A thin pale outline was the real problem; hover then brightens that
         // outline the same quiet way the cards do, instead of flashing.
         '.tw-ghost{background:var(--dsw-alias-bg-layer-1);border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;',
         'box-shadow:0 1px 2px rgba(0,0,0,.05)}',
-        '.tw-ghost:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}',
+        '@media (hover:hover){.tw-ghost:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}}',
         '.tw-ghost:disabled,.tw-soft:disabled{opacity:.55;cursor:default}',
         '.tw-tab{transition:background-color .15s ease,color .15s ease}',
         // Inside the header card now, so it carries no surface of its own.
         '.tw-tabs{padding:0}',
-        '.tw-tab:hover{background:var(--dsw-alias-bg-layer-2)}',
+        '@media (hover:hover){.tw-tab:hover{background:var(--dsw-alias-bg-layer-2)}}',
         // The active tab is a raised pill, so the bar reads as a container rather
         // than a groove with a line under it.
         '.tw-tab-on{background:var(--dsw-alias-bg-layer-2)!important;',
         'box-shadow:0 1px 2px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.06)}',
         '.tw-row{transition:background-color .14s ease}',
-        '.tw-row:hover{background:var(--dsw-alias-bg-layer-2)}',
+        '@media (hover:hover){.tw-row:hover{background:var(--dsw-alias-bg-layer-2)}}',
         '.tw-slot{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}',
-        '.tw-slot:hover{filter:brightness(1.08)}',
+        '@media (hover:hover){.tw-slot:hover{filter:brightness(1.08)}}',
+        '.tw-slot-clear{position:absolute;top:5px;right:5px;width:22px;height:22px;padding:0;border-radius:999px;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:22px;cursor:pointer;display:grid;place-items:center}',
         '.tw-add{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}',
-        '.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}',
-        '.tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px}',
+        '@media (hover:hover){.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}}',
+        '.tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:8px 12px;min-width:0;box-sizing:border-box}',
+        '.tw-strip-toggle{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding-left:12px;border-left:1px solid var(--dsw-alias-border-l1);flex:0 1 auto;min-width:0;max-width:100%;box-sizing:border-box}',
+        '.tw-strip-toggle-label{font-size:12.5px;font-weight:500;line-height:1.35;min-width:0;overflow-wrap:break-word}',
         // Form controls share one calm surface, readable size, and crisp single focus ring.
         '.tw-panel input:not([type=checkbox]):not([type=file]),',
         '.tw-panel select,.tw-panel textarea,',
@@ -1873,13 +1879,14 @@ const normalizeRefSlots = (refs, limit) => {
         'color:var(--dsw-alias-label-primary);',
         'border-radius:8px;box-sizing:border-box;',
         'transition:border-color .15s ease,box-shadow .15s ease}',
+        '@media (hover:hover){',
         '.tw-panel input:not([type=checkbox]):not([type=file]):hover,',
         '.tw-panel select:hover,.tw-panel textarea:hover,',
         '.tw-cfg-card input:not([type=checkbox]):not([type=file]):hover,',
         '.tw-cfg-card select:hover,.tw-cfg-card textarea:hover,',
         '.tw-form input:not([type=checkbox]):not([type=file]):hover,',
         '.tw-form select:hover,.tw-form textarea:hover{',
-        'border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 38%,transparent)}',
+        'border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 38%,transparent)}}',
         '.tw-panel input:not([type=checkbox]):not([type=file]):focus,',
         '.tw-panel select:focus,.tw-panel textarea:focus,',
         '.tw-cfg-card input:not([type=checkbox]):not([type=file]):focus,',
@@ -1896,23 +1903,53 @@ const normalizeRefSlots = (refs, limit) => {
         'background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2.5 4.5 6 8l3.5-3.5\' fill=\'none\' stroke=\'%2371717a\' stroke-width=\'1.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")!important;',
         'background-repeat:no-repeat!important;background-position:right 10px center!important;',
         'background-size:12px!important}',
-        'select.tw-select.tw-select-compact{height:34px;line-height:32px;width:auto;font-size:12.5px;padding:0 28px 0 10px!important;background-position:right 8px center!important}',
+        'select.tw-select.tw-select-compact{height:34px;line-height:32px;width:auto;max-width:100%;font-size:12.5px;padding:0 28px 0 10px!important;background-position:right 8px center!important}',
         // Dialog form containment.
+        '.tw-form{min-width:0}',
         '.tw-form>*{min-width:0;box-sizing:border-box}',
         '.tw-form label{min-width:0}',
         '.tw-form select{max-width:100%}',
         // Header utility bar: quiet links separated from actions.
-        '.tw-head-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
-        '.tw-head-brand{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1 1 200px}',
-        '.tw-head-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}',
+        '.tw-head-bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;min-width:0}',
+        '.tw-head-brand{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0;flex:1 1 200px}',
+        '.tw-head-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}',
         '@media (max-width:600px){.tw-head-tools{justify-content:flex-start}}',
         '.tw-head-link{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);height:32px;padding:0 10px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}',
-        '.tw-head-link:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '@media (hover:hover){.tw-head-link:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}',
         '.tw-head-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);height:32px;padding:0 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}',
-        '.tw-head-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}',
-        '.tw-head-btn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent)}',
+        '@media (hover:hover){.tw-head-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}.tw-head-btn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent)}}',
         '.tw-head-sep{width:1px;height:16px;background:var(--dsw-alias-border-l2);margin:0 2px;flex:0 0 auto}',
-        '.tw-param-grid{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;align-items:end}',
+        '.tw-param-grid{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;align-items:end;min-width:0}',
+        '.tw-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;align-items:end}',
+        '.tw-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0;align-items:end}',
+        '.tw-shot-grid{display:flex;gap:18px;align-items:stretch;flex-wrap:wrap;min-width:0}',
+        '.tw-ref-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;width:588px;max-width:100%}',
+        '.tw-fl-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;max-width:100%}',
+        '.tw-ref-grid{display:grid;grid-template-columns:repeat(3,180px);gap:14px;min-width:0}',
+        '.tw-fl-slots{display:grid;grid-template-columns:repeat(2,180px);gap:18px;align-items:start;min-width:0;max-width:100%}',
+        '.tw-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px;min-width:0}',
+        '.tw-prompt-col{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-prompt-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0}',
+        '.tw-steps-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-width:0}',
+        '.tw-step-refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}',
+        '.tw-step-head{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}',
+        '.tw-spec-row{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}',
+        '.tw-job-top{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}',
+        '.tw-job-title{flex:1 1 160px;min-width:0;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-job-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-width:0}',
+        '.tw-job-facts{flex:1 1 180px;min-width:0;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-job-bar{flex:1 1 120px;max-width:160px;min-width:88px;display:grid;gap:3px}',
+        '.tw-job-error{flex:0 1 auto;max-width:100%;font-size:11px;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere;line-height:1.45}',
+        // Video library table (desktop) -> stacked cards (narrow container).
+        '.tw-lib-table{width:100%;min-width:0;display:grid;gap:0;overflow-x:auto}',
+        '.tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:26px minmax(140px,1fr) 54px 86px 86px 68px 98px minmax(220px,410px);gap:10px;align-items:center;min-width:0}',
+        '.tw-lib-head{padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}',
+        '.tw-lib-row{padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-lib-check{display:flex;align-items:center}',
+        '.tw-lib-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}',
+        '.tw-lib-stat{text-align:right;white-space:nowrap}',
+        '.tw-lib-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;min-width:0}',
+        '.tw-lib-stats{display:contents}',
         '@media (max-width:780px){.tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}',
         // Indeterminate stripe: tela gives no percentage when stderr is a pipe.
         '.tw-indet{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border-radius:999px}',
@@ -1925,24 +1962,23 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-soft{background:var(--dsw-alias-bg-layer-2);',
         'border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;',
         'box-shadow:0 1px 2px rgba(0,0,0,.05)}',
-        '.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}',
+        '@media (hover:hover){.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}}',
         // AI expand action and its requirement selector read as one two-part control.
         '.tw-ai-pair{display:inline-flex;align-items:stretch;flex:0 0 auto;max-width:100%;min-width:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
         '.tw-ai-action{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:10px 0 0 10px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease}',
-        '.tw-ai-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
+        '@media (hover:hover){.tw-ai-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}',
         '.tw-ai-action:disabled{opacity:.55;cursor:default}',
         '.tw-ai-pick{appearance:none;-webkit-appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:2px 6px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11.5px;line-height:1.15;max-width:230px;min-width:0;white-space:nowrap;cursor:pointer;transition:background-color .15s ease}',
-        '.tw-ai-pick:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
-        '.tw-prompt-action{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 52%,transparent);padding:5px 12px;border-radius:10px;font:inherit;font-size:12px;line-height:1.2;font-weight:650;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);transition:background-color .15s ease,border-color .15s ease,opacity .15s ease}',
-        '.tw-prompt-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 75%,transparent)}',
+        '@media (hover:hover){.tw-ai-pick:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}',
+        '.tw-prompt-action{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 52%,transparent);padding:5px 12px;border-radius:10px;font:inherit;font-size:12px;line-height:1.2;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);transition:background-color .15s ease,border-color .15s ease,opacity .15s ease}',
+        '@media (hover:hover){.tw-prompt-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 75%,transparent)}}',
         '.tw-prompt-action:disabled{opacity:.55;cursor:default}',
         '.tw-prompt-quiet{appearance:none;-webkit-appearance:none;border:none;flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease,opacity .15s ease}',
-        '.tw-prompt-quiet:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '@media (hover:hover){.tw-prompt-quiet:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}',
         '.tw-prompt-quiet:disabled{opacity:.55;cursor:default}',
         '.tw-prompt-manage{appearance:none;-webkit-appearance:none;border:1px solid color-mix(in srgb,currentColor 28%,transparent);flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}',
-        '.tw-prompt-manage:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,currentColor 55%,transparent);color:var(--dsw-alias-label-primary)}',
+        '@media (hover:hover){.tw-prompt-manage:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,currentColor 55%,transparent);color:var(--dsw-alias-label-primary)}.tw-prompt-manage.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,transparent)}}',
         '.tw-prompt-manage:disabled{opacity:.55;cursor:default}',
-        '.tw-prompt-manage.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,transparent)}',
         '.tw-badge{background:color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 18%,transparent);',
         'border:1px solid color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 40%,transparent);',
         'color:var(--tw-accent,var(--dsw-alias-brand-primary))}',
@@ -1951,32 +1987,39 @@ const normalizeRefSlots = (refs, limit) => {
         'animation:tw-breathe 2.6s ease-in-out infinite}',
         '@keyframes tw-breathe{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:.45;transform:scale(1.15)}}',
         // Navigation: the active tab and its model version read as one control.
-        '.tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;height:36px;min-width:0}',
-        '.tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}',
+        '@property --tw-nav-fade-start{syntax:"<length>";inherits:false;initial-value:0px}',
+        '@property --tw-nav-fade-end{syntax:"<length>";inherits:false;initial-value:0px}',
+        '.tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:36px;min-width:0}',
+        '.tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:24px;',
+        '--tw-nav-fade-size:28px;',
+        'mask:linear-gradient(black,black) no-clip subtract,linear-gradient(to right,black,transparent) 0 0 / var(--tw-nav-fade-start) 100% no-repeat no-clip,linear-gradient(to right,transparent,black) 100% 0 / var(--tw-nav-fade-end) 100% no-repeat no-clip;',
+        'animation:tw-nav-reveal-start linear both,tw-nav-hide-end linear both;animation-timeline:scroll(self inline);animation-range:0 var(--tw-nav-fade-size),calc(100% - var(--tw-nav-fade-size)) 100%}',
+        '@keyframes tw-nav-reveal-start{to{--tw-nav-fade-start:var(--tw-nav-fade-size)}}',
+        '@keyframes tw-nav-hide-end{from{--tw-nav-fade-end:var(--tw-nav-fade-size)}}',
         '.tw-nav-scroll::-webkit-scrollbar{display:none}',
         '.tw-mask-stage{scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior:contain}',
         '.tw-mask-stage::-webkit-scrollbar{display:block;width:14px;height:14px}',
         '.tw-mask-stage::-webkit-scrollbar-track{background:#171717}',
         '.tw-mask-stage::-webkit-scrollbar-thumb{background:#7d7d7d;border:3px solid #171717;border-radius:7px}',
-        '.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}',
+        '@media (hover:hover){.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}}',
         '.tw-mask-stage::-webkit-scrollbar-corner{background:#171717}',
         '.tw-nav-scroll>.tw-nav-tab,.tw-nav-scroll>.tw-nav-pair{flex:0 0 auto}',
         '.tw-nav-tab{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}',
-        '.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '@media (hover:hover){.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}',
         '.tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
         '.tw-nav-pair{position:relative;display:inline-flex;align-items:stretch;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}',
         '.tw-nav-pair>.tw-nav-tab{background:transparent!important;box-shadow:none!important;border-radius:10px 0 0 10px;padding-right:8px}',
-        '.tw-nav-pair>.tw-nav-tab:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)!important}',
+        '@media (hover:hover){.tw-nav-pair>.tw-nav-tab:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)!important}}',
         '.tw-nav-version{appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:7px 10px 7px 9px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;max-width:220px;cursor:pointer;transition:background-color .15s ease}',
-        '.tw-nav-version:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
+        '@media (hover:hover){.tw-nav-version:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}',
         '.tw-nav-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.tw-nav-chevron{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-1px);opacity:.6;flex:0 0 auto}',
         '.tw-nav-warn{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}',
         '.tw-nav-rule{width:1px;height:18px;background:var(--dsw-alias-border-l1);margin:0 4px}',
-        '.tw-nav-config{flex:0 0 auto;appearance:none;display:inline-grid;grid-template-columns:20px auto;grid-template-rows:auto auto;align-items:center;align-content:center;column-gap:8px;row-gap:1px;height:36px;padding:0 11px 0 9px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 46%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-label-primary);border-radius:10px;font:inherit;cursor:pointer;text-align:left;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}',
-        '.tw-nav-config:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 68%,transparent);box-shadow:0 2px 8px color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
+        '.tw-nav-config{flex:0 0 auto;appearance:none;display:inline-grid;grid-template-columns:20px auto;grid-template-rows:auto auto;align-items:center;align-content:center;column-gap:8px;row-gap:1px;min-height:36px;padding:4px 11px 4px 9px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 46%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-label-primary);border-radius:10px;font:inherit;cursor:pointer;text-align:left;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}',
+        '@media (hover:hover){.tw-nav-config:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 68%,transparent);box-shadow:0 2px 8px color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}}',
         '.tw-nav-config.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 48%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent)}',
-        '.tw-nav-config.needs-config:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 68%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
+        '@media (hover:hover){.tw-nav-config.needs-config:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 68%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}}',
         '.tw-nav-config-icon{grid-row:1 / 3;display:grid;place-items:center;width:20px;height:20px;color:var(--dsw-alias-brand-primary);flex:0 0 auto}',
         '.tw-nav-config.needs-config .tw-nav-config-icon{color:var(--dsw-alias-state-warn-primary)}',
         '.tw-nav-config-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);line-height:1.15}',
@@ -1985,7 +2028,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}',
         '.tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}',
         '.tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}',
-        '.tw-menu-item:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}',
+        '@media (hover:hover){.tw-menu-item:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}}',
         '.tw-menu-item:disabled{opacity:.55;cursor:default}',
         '.tw-menu-item.is-current{font-weight:600}',
         '.tw-menu-check{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-brand-primary);font-size:11px;flex:0 0 auto}',
@@ -1993,33 +2036,33 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-menu-pill{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);white-space:nowrap}',
         '.tw-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:6px 6px}',
         '.tw-menu-cascade{display:flex;align-items:flex-start;gap:4px;width:min(320px,calc(100vw - 16px));max-width:min(320px,calc(100vw - 16px));min-width:0;box-sizing:border-box;padding:0;background:transparent;border:none;box-shadow:none;pointer-events:none}',
-        '.tw-menu-pane{display:grid;gap:2px;align-content:start;align-self:flex-start;min-width:0;max-height:min(65vh,520px);overflow-y:auto;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18);pointer-events:auto}',
+        '.tw-menu-pane{display:grid;gap:2px;align-content:start;align-self:flex-start;min-width:0;max-height:min(65dvh,520px);overflow-y:auto;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18);pointer-events:auto}',
         '.tw-menu-pages{flex:0 0 96px;max-width:96px;min-width:0}',
         '.tw-menu-versions{flex:1 1 0;min-width:0}',
         '.tw-menu-arrow{flex:0 0 auto;font-size:14px;line-height:1;color:var(--dsw-alias-label-secondary);opacity:.65}',
         '.tw-menu-item.is-open{background:var(--dsw-alias-bg-layer-2)}',
         '.tw-menu-cascade .tw-menu-head{padding:2px 9px 4px}',
         '.tw-menu-note{padding:6px 9px 3px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
-        '.tw-engine-model{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin-top:12px;min-height:40px;padding:6px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;overflow:hidden;box-sizing:border-box}',
+        '.tw-engine-model{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:12px;min-height:40px;padding:7px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;min-width:0;box-sizing:border-box}',
         '.tw-engine-model-label{flex:0 0 auto;white-space:nowrap}',
-        '.tw-engine-model-current{flex:1 1 auto;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:65%;flex:0 1 auto;white-space:nowrap}',
-        '.tw-engine-model-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-engine-model-current{flex:1 1 120px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;flex:0 1 auto}',
+        '.tw-engine-model-status{min-width:0;overflow-wrap:break-word}',
         '.tw-engine-model>.tw-file-btn{flex:0 0 auto}',
         '.tw-engine-model-state{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
-        '.tw-start-pair{position:relative;display:inline-flex;align-items:stretch;min-width:264px;max-width:100%;flex:0 1 auto;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.12)}',
-        '.tw-start-main{appearance:none;border:none;height:34px;flex:1 0 auto;min-width:112px;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}',
-        '.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}',
+        '.tw-start-pair{position:relative;display:inline-flex;align-items:stretch;min-width:0;max-width:100%;flex:0 1 auto;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.12)}',
+        '.tw-start-main{appearance:none;border:none;height:34px;flex:1 0 auto;min-width:0;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}',
+        '@media (hover:hover){.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}}',
         '.tw-start-main:disabled{opacity:.55;cursor:default}',
-        '.tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 180px;min-width:96px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}',
-        '.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}',
+        '.tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 180px;min-width:84px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}',
+        '@media (hover:hover){.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}}',
         '.tw-start-pick:disabled{opacity:.55;cursor:default}',
         '.tw-start-pick-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-        '.tw-submit-hint{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);overflow:hidden;box-sizing:border-box}',
+        '.tw-submit-hint{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);min-width:0;box-sizing:border-box}',
         '.tw-submit-hint-dot{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}',
         '.tw-submit-hint-text{flex:1 1 auto;min-width:0;display:grid;gap:2px}',
-        '.tw-submit-hint-main{font-size:13px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.tw-submit-hint-meta{font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.tw-submit-hint-main{font-size:13px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary);overflow-wrap:break-word}',
+        '.tw-submit-hint-meta{font-size:12px;line-height:1.35;overflow-wrap:break-word}',
         '.tw-submit-hint.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent)}',
         '.tw-submit-hint.is-ok .tw-submit-hint-dot{background:var(--dsw-alias-state-success-primary)}',
         '.tw-submit-hint.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,transparent)}',
@@ -2027,15 +2070,16 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-submit-hint.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,transparent)}',
         '.tw-submit-hint.is-error .tw-submit-hint-dot{background:var(--dsw-alias-state-error-primary)}',
         // Three-level model configuration dialog.
-        '.tw-panel-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100vh);box-sizing:border-box}',
-        '.tw-cfg-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100vh);z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box}',
-        '.tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18)}',
+        '.tw-panel-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100dvh);box-sizing:border-box}',
+        '.tw-cfg-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100dvh);z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box}',
+        '.tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18);box-sizing:border-box}',
         '.tw-prompt-style-card{width:min(900px,100%);height:860px;max-height:100%}',
+        '.tw-mask-modal{width:min(1700px,calc(100% - 48px));height:min(1100px,calc(100% - 48px));min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-sizing:border-box}',
         '.tw-cfg-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}',
         '.tw-cfg-title{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary);line-height:1.35}',
         '.tw-cfg-subtitle{margin-top:4px;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
         '.tw-cfg-close{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:18px;line-height:1;cursor:pointer;padding:6px;border-radius:8px;flex:0 0 auto}',
-        '.tw-cfg-close:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+        '@media (hover:hover){.tw-cfg-close:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}',
         '.tw-cfg-close:disabled{opacity:.55;cursor:default}',
         '.tw-cfg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 22px 18px;display:grid;gap:12px;align-content:start}',
         '.tw-cfg-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 22px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
@@ -2044,14 +2088,14 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-cfg-pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:4px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);align-self:start}',
         '.tw-cfg-page{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 13px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}',
         '.tw-cfg-page:disabled{cursor:default;opacity:.55}',
-        '.tw-cfg-page:hover{color:var(--dsw-alias-label-primary)}',
+        '@media (hover:hover){.tw-cfg-page:hover{color:var(--dsw-alias-label-primary)}}',
         '.tw-cfg-page.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.14)}',
         '.tw-cfg-versions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-        '.tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:8px;max-width:280px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}',
-        '.tw-cfg-version:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}',
+        '.tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:8px;max-width:min(280px,100%);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}',
+        '@media (hover:hover){.tw-cfg-version:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}}',
         '.tw-cfg-version.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
         '.tw-cfg-version.is-add{border-style:dashed;color:var(--dsw-alias-label-secondary);background:transparent}',
-        '.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}',
+        '@media (hover:hover){.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}}',
         '.tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}',
         '.tw-cfg-version:disabled{cursor:default;opacity:.55}',
         '.tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
@@ -2065,7 +2109,11 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-cfg-toolbar-title strong{color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.tw-cfg-section{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);min-width:0}',
         '.tw-cfg-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}',
-        '@media (max-width:560px){.tw-cfg-grid-2{grid-template-columns:minmax(0,1fr)}}',
+        '.tw-rule-row{display:grid;grid-template-columns:auto 130px minmax(0,1fr) auto;gap:8px;align-items:start;min-width:0}',
+        '.tw-llm-proto-grid{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:10px;min-width:0}',
+        '.tw-llm-model-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,1fr) auto auto;gap:6px;align-items:center;min-width:0}',
+        '.tw-preset-grid{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;min-width:0}',
+        '@media (max-width:560px){.tw-cfg-grid-2,.tw-llm-proto-grid,.tw-preset-grid{grid-template-columns:minmax(0,1fr)}}',
         '.tw-cfg-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}',
         '.tw-cfg-section-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
         '.tw-cfg-section-hint{font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.5}',
@@ -2078,7 +2126,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-file-row{display:flex;align-items:center;gap:8px;min-width:0}',
         '.tw-file-input{flex:1 1 0;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:34px;box-sizing:border-box;outline:none}',
         '.tw-file-btn{appearance:none;flex:0 0 auto;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease}',
-        '.tw-file-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}',
+        '@media (hover:hover){.tw-file-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}}',
         '.tw-file-btn:disabled{opacity:.55;cursor:default}',
         '.tw-file-msg{font-size:12.5px;line-height:1.55;color:var(--dsw-alias-state-error-primary)}',
         '.tw-file-msg.warn{color:var(--dsw-alias-state-warn-primary)}',
@@ -2093,6 +2141,65 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-lora-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
         '.tw-lora-row>.tw-file-input{flex:1 1 180px}',
         '.tw-lora-control{width:80px;height:34px;padding:0 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none}',
+        // Panel-width driven narrow layouts via [data-tw-narrow] updated by the
+        // existing ResizeObserver in Panel(). Avoids container-type:inline-size
+        // on ancestors of position:fixed overlays, toasts, and floating menus.
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-panel{padding:12px 12px 32px;gap:12px}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-head{display:none}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:22px minmax(0,1fr);gap:6px 8px;padding:10px 8px;margin-top:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);align-items:start}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-check{grid-row:1;padding-top:2px}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:4px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stat{text-align:left}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;margin-top:2px}',
+        '.tw-panel-root[data-tw-narrow~="820"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
+        '.tw-panel-root[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-panel-root[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-tools{justify-content:flex-start;width:100%}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-sep{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav{flex-wrap:wrap;height:auto;gap:8px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-version{max-width:150px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-config{flex:1 1 100%;width:100%;min-height:38px;grid-template-columns:20px minmax(0,1fr)}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-config-sub{white-space:normal}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-col,.tw-panel-root[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
+        '.tw-panel-root[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-start-pick{flex:0 1 46%;min-width:0}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-grid-3{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-overlay,.tw-panel-root[data-tw-narrow~="560"] .tw-panel-overlay{padding:10px!important}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-head{padding:14px 14px 12px}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-body{padding:12px 14px 14px}',
+        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-foot{padding:10px 14px 12px}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-audio-grid,.tw-panel-root[data-tw-narrow~="540"] .tw-grid-2{grid-template-columns:minmax(0,1fr)}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-panel-root[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-panel-root[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-model-row>button{justify-self:end}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-step-refs{gap:10px}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
+        '.tw-panel-root[data-tw-narrow~="320"] .tw-grid-3,.tw-panel-root[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
+        // Touch-device ergonomics: 16px input floor prevents iOS Safari auto-zoom,
+        // and compact controls grow slightly for finger targets.
+        '@media (pointer:coarse){',
+        '.tw-panel input:not([type=checkbox]):not([type=radio]):not([type=file]),',
+        '.tw-panel select,.tw-panel textarea,',
+        '.tw-cfg-card input:not([type=checkbox]):not([type=radio]):not([type=file]),',
+        '.tw-cfg-card select,.tw-cfg-card textarea,',
+        '.tw-form input:not([type=checkbox]):not([type=radio]):not([type=file]),',
+        '.tw-form select,.tw-form textarea{font-size:16px!important}',
+        '.tw-slot-clear{width:30px;height:30px;line-height:30px;font-size:16px}',
+        '.tw-head-link,.tw-head-btn,.tw-nav-tab,.tw-nav-version,.tw-file-btn,.tw-start-main,.tw-start-pick{min-height:38px}',
+        '.tw-cfg-close{min-width:36px;min-height:36px;display:grid;place-items:center}',
+        '}',
       ].join('')
       // Hot reload keeps the old <style> around; refresh it in place instead of
       // bailing out, otherwise CSS edits never reach a live page.
@@ -2395,6 +2502,7 @@ const normalizeRefSlots = (refs, limit) => {
       const [broken, setBroken] = React.useState(false)
       const [over, setOver] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
+      const lastPointerTypeRef = React.useRef('')
       React.useEffect(() => { setBroken(false) }, [file])
       const showImage = Boolean(file) && !broken
 
@@ -2402,8 +2510,9 @@ const normalizeRefSlots = (refs, limit) => {
         className: 'tw-slot',
         onDragOver: (event) => { event.preventDefault(); setOver(true) },
         onDragLeave: () => setOver(false),
-        onMouseEnter: () => setHovered(true),
-        onMouseLeave: () => setHovered(false),
+        onPointerDown: (event) => { lastPointerTypeRef.current = event.pointerType || '' },
+        onPointerEnter: (event) => { if (event.pointerType === 'mouse') setHovered(true) },
+        onPointerLeave: (event) => { if (event.pointerType === 'mouse') setHovered(false) },
         onDrop: (event) => {
           event.preventDefault()
           event.stopPropagation()
@@ -2425,6 +2534,13 @@ const normalizeRefSlots = (refs, limit) => {
         ? h('img', {
             src: API + '/image?path=' + encodeURIComponent(file),
             alt: '', draggable: false,
+            onClick: (event) => {
+              const nonHover = typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover)').matches
+              if (onOpen && (lastPointerTypeRef.current === 'touch' || lastPointerTypeRef.current === 'pen' || nonHover)) {
+                event.stopPropagation()
+                onOpen()
+              }
+            },
             onError: () => setBroken(true),
             onLoad: (event) => { if (onMeta) onMeta(event.target.naturalWidth, event.target.naturalHeight) },
             style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
@@ -2464,13 +2580,8 @@ const normalizeRefSlots = (refs, limit) => {
       h('path', { d: 'M15.6 15.6 L21 21' }),
       h('path', { d: 'M8 10.5 H13 M10.5 8 V13' }))) : null,
       showImage ? h('button', {
-        type: 'button', title: '清除',
+        type: 'button', title: '清除', className: 'tw-slot-clear',
         onClick: (event) => { event.stopPropagation(); onClear() },
-        style: {
-          position: 'absolute', top: 5, right: 5, width: 20, height: 20, padding: 0,
-          borderRadius: 999, border: 'none', background: 'rgba(0,0,0,0.55)', color: '#fff',
-          fontSize: 13, lineHeight: '20px', cursor: 'pointer',
-        },
       }, '×') : null,
       )
     }
@@ -2479,14 +2590,15 @@ const normalizeRefSlots = (refs, limit) => {
     // so selecting a paste target never has to open the file dialog.
     // A reference slot can hold a clip as well as a still, so it needs its own
     // tile instead of an <img> that would just fail to load.
-    function VideoSlot({ label, file, onPlay, onClear }) {
-      return h('div', { style: { display: 'grid', gap: 6, width: BOX } },
-        h('div', { style: { fontSize: 11.5, color: c.text } }, label),
+    function VideoSlot({ label, file, onPlay, onClear, fill }) {
+      return h('div', { style: { display: 'grid', gap: 6, width: fill ? '100%' : BOX, minWidth: 0 } },
+        h('div', { style: { fontSize: 11.5, color: c.text, textAlign: fill ? 'center' : undefined } }, label),
         h('div', {
           style: {
-            width: BOX, height: BOX, borderRadius: 10, background: c.layer2,
+            width: fill ? '100%' : BOX, height: fill ? undefined : BOX, aspectRatio: fill ? '1' : undefined,
+            borderRadius: 10, background: c.layer2,
             border: '1px solid ' + c.borderStrong, display: 'grid', placeItems: 'center',
-            gap: 8, padding: 12, boxSizing: 'border-box', alignContent: 'center',
+            gap: 8, padding: 12, boxSizing: 'border-box', alignContent: 'center', minWidth: 0,
           },
         },
         h('button', {
@@ -2499,7 +2611,7 @@ const normalizeRefSlots = (refs, limit) => {
         h('span', {
           title: file,
           style: {
-            fontSize: 11, color: c.text2, fontFamily: mono, maxWidth: BOX - 24,
+            fontSize: 11, color: c.text2, fontFamily: mono, maxWidth: '100%',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           },
         }, String(file).split(/[\\/]/).pop()),
@@ -2620,14 +2732,13 @@ const normalizeRefSlots = (refs, limit) => {
           borderRadius: 12, boxShadow: '0 20px 60px rgba(0,0,0,0.30)', padding: 12,
         },
       },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
         h('div', {
           style: {
-            fontSize: 13, fontWeight: 600, color: c.text, minWidth: 0,
+            fontSize: 13, fontWeight: 600, color: c.text, minWidth: 0, flex: '1 1 160px',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           },
         }, '播放 · ' + playing.name),
-        h('div', { style: { flex: 1 } }),
         playing.path && onReveal ? h('button', {
           type: 'button', onClick: () => onReveal(playing.path), style: toneButton,
         }, '在文件夹中查看') : null,
@@ -2726,8 +2837,8 @@ const normalizeRefSlots = (refs, limit) => {
           title: '添加参考图方框',
           'aria-label': '添加参考图方框',
           onClick: onAdd,
-          onMouseEnter: () => setHovered(true),
-          onMouseLeave: () => setHovered(false),
+          onPointerEnter: (event) => { if (event.pointerType === 'mouse') setHovered(true) },
+          onPointerLeave: (event) => { if (event.pointerType === 'mouse') setHovered(false) },
           style: {
             width: BOX, height: BOX, padding: 0, borderRadius: 12,
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -2863,8 +2974,8 @@ const normalizeRefSlots = (refs, limit) => {
           onClick: (event) => { event.stopPropagation(); if (!disabled) onEdit() },
           onDragOver: (event) => { event.preventDefault(); event.stopPropagation() },
           onDrop: (event) => { event.preventDefault(); event.stopPropagation() },
-          onMouseEnter: () => setHovered(true),
-          onMouseLeave: () => setHovered(false),
+          onPointerEnter: (event) => { if (event.pointerType === 'mouse') setHovered(true) },
+          onPointerLeave: (event) => { if (event.pointerType === 'mouse') setHovered(false) },
           style: {
             position: 'relative', width: BOX, height: BOX, padding: 0, borderRadius: 12,
             overflow: 'hidden', cursor: disabled ? 'not-allowed' : 'pointer',
@@ -3544,12 +3655,8 @@ const normalizeRefSlots = (refs, limit) => {
           background: 'rgba(0,0,0,0.55)', cursor: 'default',
         },
       }, h('section', {
+        className: 'tw-mask-modal',
         style: {
-          width: 'min(1700px, calc(100% - 160px))',
-          height: 'min(1100px, calc(100% - 160px))',
-          minHeight: 0,
-          display: 'flex', flexDirection: 'column', overflow: 'hidden',
-          borderRadius: 16,
           border: '1px solid ' + c.borderStrong,
           background: 'var(--dsw-alias-bg-layer-1)', color: c.text,
           boxShadow: '0 28px 80px -20px rgba(0,0,0,.65)',
@@ -3789,7 +3896,7 @@ const normalizeRefSlots = (refs, limit) => {
       },
       h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, title),
       detail ? h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.7, whiteSpace: 'pre-wrap' } }, detail) : null,
-      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 } },
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4, flexWrap: 'wrap' } },
         h('button', {
           type: 'button', onClick: onCancel,
           style: {
@@ -4336,7 +4443,7 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', { style: { display: 'grid', gap: 8 } },
             (Array.isArray(current.rules) ? current.rules : []).map((rule, index) => h('div', {
               key: rule.id || index,
-              style: { display: 'grid', gridTemplateColumns: 'auto 130px minmax(0,1fr) auto', gap: 8, alignItems: 'start' },
+              className: 'tw-rule-row',
             },
             h('input', {
               type: 'checkbox', checked: rule.enabled !== false,
@@ -4687,14 +4794,14 @@ const normalizeRefSlots = (refs, limit) => {
         paths.map((file, index) => h('div', {
           key: file + '-' + index,
           style: {
-            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 8,
+            display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '6px 8px', borderRadius: 8,
             border: '1px solid ' + c.border, background: c.layer2, fontSize: 12, color: c.text,
           },
         },
         h('span', { style: { width: 22, fontFamily: mono, color: c.text2 } }, String(index + 1)),
         h('span', {
           title: file,
-          style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+          style: { flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
         }, String(file).split(/[\\/]/).pop()),
         h('button', {
           type: 'button', disabled: index === 0, onClick: () => onMove(index, -1),
@@ -4708,7 +4815,7 @@ const normalizeRefSlots = (refs, limit) => {
           }),
         }, '下移'),
         h('button', { type: 'button', onClick: () => onRemove(index), style: tone }, '移除')))),
-      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 } },
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4, flexWrap: 'wrap' } },
         h('button', {
           type: 'button', onClick: onCancel,
           style: {
@@ -5398,7 +5505,7 @@ const normalizeRefSlots = (refs, limit) => {
                   ? (uiLang === 'en' ? 'Installing ffmpeg/ffprobe' : '正在下载并安装 ffmpeg/ffprobe')
                   : fallbackHint
         return h('div', { style: { display: 'grid', gap: 6 } },
-          h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: c.text2 } },
+          h('div', { style: { display: 'flex', gap: '4px 10px', alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: c.text2 } },
             h('span', { style: { color: c.text } }, installStageLabel + '…'),
             h('div', { style: { flex: 1 } }),
             h('span', { style: { fontFamily: mono, color: c.text } },
@@ -5962,12 +6069,13 @@ const normalizeRefSlots = (refs, limit) => {
       const kinds = MODEL_VERSION_KINDS[pageId] || []
       const kindLabel = (id) => (kinds.find((item) => item.id === id) || {}).label || id || ''
       return h('div', {
-        style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10001, display: 'grid', placeItems: 'center' },
+        className: 'tw-panel-overlay',
+        style: { background: 'rgba(0,0,0,0.55)', zIndex: 10001, display: 'grid', placeItems: 'center', padding: 18 },
         onClick: (event) => { if (event.target === event.currentTarget) onClose() },
       },
       h('section', {
         className: 'tw-card tw-form',
-        style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 94vw)', maxHeight: '88vh', overflowY: 'auto', boxSizing: 'border-box' },
+        style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 100%)', maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box' },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
         h('div', { style: { fontSize: 14, fontWeight: 600 } }, (label || '') + ' · 版本管理'),
@@ -6240,8 +6348,8 @@ const normalizeRefSlots = (refs, limit) => {
       const [picking, setPicking] = React.useState('')
 
       const modalStyle = {
-        padding: 18, display: 'grid', gap: 12, width: 'min(820px, 96vw)', maxWidth: '96vw',
-        maxHeight: '90vh', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box',
+        padding: 18, display: 'grid', gap: 12, width: 'min(820px, 100%)', maxWidth: '100%',
+        maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box',
         alignContent: 'start', wordBreak: 'break-word',
       }
       const pathInputStyle = {
@@ -6567,7 +6675,7 @@ const normalizeRefSlots = (refs, limit) => {
               '人物替换 / 场景替换的采样参数使用官方固定值；这里只配置模型文件。')
           : h('div', { style: { display: 'grid', gap: 10 } },
               h('div', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, '采样参数（保存在这个版本里）'),
-              h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } },
+              h('div', { className: 'tw-cfg-grid-2', style: { gap: 10 } },
                 field('采样方式', h('select', {
                   value: draft.params.sampler || '',
                   onChange: (event) => setParam('sampler', event.target.value),
@@ -6628,18 +6736,19 @@ const normalizeRefSlots = (refs, limit) => {
           '! ' + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + '：' + item.message)))
 
       return h('div', {
-        style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+        className: 'tw-panel-overlay',
+        style: { background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center', padding: 18 },
         onClick: (event) => { if (event.target === event.currentTarget) requestClose() },
       },
       h('section', { className: 'tw-card tw-form', style: modalStyle },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
           h('div', { style: { fontSize: 14, fontWeight: 600 } }, (data.label || '') + ' · 模型配置'),
           h('div', { style: { flex: 1 } }),
           h('button', {
             type: 'button', onClick: requestClose, title: '关闭',
             style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
           }, '✕')),
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(160px, 1fr) minmax(180px, 1fr)', gap: 10 } },
+        h('div', { className: 'tw-cfg-grid-2', style: { gap: 10 } },
           field('版本名称', h('input', {
             value: draft.name || '',
             onChange: (event) => touch(Object.assign({}, draft, { name: event.target.value })),
@@ -8056,7 +8165,7 @@ const normalizeRefSlots = (refs, limit) => {
           h('option', { key: 'sigma', value: 'sigma' }, '手动 Sigma'),
         ])),
         h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } }, scheduleModeHint)) : null
-      const scheduleFieldGrid = h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 } },
+      const scheduleFieldGrid = h('div', { className: 'tw-cfg-grid-2', style: { gap: 10 } },
         field(draft.kind === 'dwd'
           ? '采样方式（Pi-H3 DWD 使用 piflow）'
           : '采样方式（不填使用默认值 lcm）', h('select', {
@@ -8490,13 +8599,10 @@ const normalizeRefSlots = (refs, limit) => {
           borderTop: '1px solid ' + c.border, borderRadius: 8,
         },
       },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 } },
+      h('div', { className: 'tw-job-top' },
         h('div', {
-          style: {
-            flex: '1 1 auto', minWidth: 0,
-            fontSize: 13, fontWeight: 500, color: c.text,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          },
+          className: 'tw-job-title',
+          title: job.name || job.promptHead || job.id,
         }, job.name || job.promptHead || job.id),
         h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: tone, flex: '0 0 auto' } },
           h('span', { style: { width: 6, height: 6, borderRadius: 999, background: tone, flex: '0 0 auto' } }),
@@ -8519,23 +8625,20 @@ const normalizeRefSlots = (refs, limit) => {
         job.savedTo ? actionButton('续参考图', () => onContinue(job.savedTo, 'ref'), 'neutral') : null,
         failed ? actionButton('放弃', () => onDiscard(job.id), 'danger') : null),
       // Second line: facts on the left, the bar fills the rest, timings on the right.
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 } },
+      h('div', { className: 'tw-job-meta' },
         // The facts line gets the flexible width so a long seed is never cut for
         // the sake of the bar; the bar itself stays a fixed, short block.
         h('div', {
           title: job.id,
-          style: {
-            flex: '1 1 auto', minWidth: 0,
-            fontSize: 11, color: c.text2, fontFamily: mono,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          },
+          className: 'tw-job-facts',
+          style: { fontFamily: mono },
         }, [
           job.id.slice(0, 18),
           job.size,
           job.frames + ' 帧',
           job.seed ? '种子 ' + job.seed : null,
         ].filter(Boolean).join('  ·  ')),
-        h('div', { style: { flex: '0 0 132px', display: 'grid', gap: 3 } },
+        h('div', { className: 'tw-job-bar' },
           bar(job.progress, tone)),
         h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: 'nowrap' } },
           Math.round(job.progress || 0) + '% · ' + took),
@@ -8543,7 +8646,7 @@ const normalizeRefSlots = (refs, limit) => {
           clock(job.createdAt) + (done && job.completedAt ? ' → ' + clock(job.completedAt) : '')),
         failed && job.error ? h('span', {
           title: job.error,
-          style: { flex: '0 1 auto', maxWidth: 200, fontSize: 10.5, color: c.error, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          className: 'tw-job-error',
         }, job.error) : null),
       )
     }
@@ -8656,6 +8759,13 @@ const normalizeRefSlots = (refs, limit) => {
         element.style.setProperty('--tw-panel-left', rect.left + 'px')
         element.style.setProperty('--tw-panel-width', rect.width + 'px')
         element.style.setProperty('--tw-panel-height', rect.height + 'px')
+        const width = element.clientWidth || rect.width
+        const narrow = [900, 820, 760, 720, 680, 640, 560, 540, 440, 320]
+          .filter((bp) => width > 0 && width <= bp)
+          .join(' ')
+        if (element.getAttribute('data-tw-narrow') !== narrow) {
+          element.setAttribute('data-tw-narrow', narrow)
+        }
       }
       React.useEffect(() => {
         syncPanelVars()
@@ -8683,8 +8793,9 @@ const normalizeRefSlots = (refs, limit) => {
         if (!container) return
         const active = container.querySelector('.tw-nav-tab.is-active')
         if (!active) return
+        const target = active.closest('.tw-nav-pair') || active
         const view = container.getBoundingClientRect()
-        const item = active.getBoundingClientRect()
+        const item = target.getBoundingClientRect()
         if (item.left < view.left) {
           container.scrollLeft = Math.max(0, container.scrollLeft - (view.left - item.left + 8))
         } else if (item.right > view.right) {
@@ -10932,13 +11043,15 @@ const normalizeRefSlots = (refs, limit) => {
         acceptImage(file, dest, allowVideo)
       }
 
-      const imageField = (shot, field, label) => {
+      const imageField = (shot, field, label, opts) => {
         const key = shot.id + ':' + field
         const allowVideo = field.startsWith('ref')
+        const fill = Boolean(opts && opts.fill)
         if (allowVideo && isVideoPath(shot[field])) {
           return h(VideoSlot, {
           label,
           file: shot[field],
+          fill,
           onPlay: () => setPlaying({
               name: String(shot[field]).split(/[\\/]/).pop(),
               url: API + '/clip?path=' + encodeURIComponent(shot[field]),
@@ -10953,6 +11066,7 @@ const normalizeRefSlots = (refs, limit) => {
           file: shot[field],
           dims: dims[key],
           active: Boolean(slot && slot.shotId === shot.id && slot.field === field),
+          fill,
           onSelect: () => setSlot({ shotId: shot.id, field }),
           onFile: (file) => acceptImage(file, { shotId: shot.id, field }, allowVideo),
           onOpen: () => setZoom({ path: shot[field] }),
@@ -11238,7 +11352,7 @@ const normalizeRefSlots = (refs, limit) => {
                 uiLang === 'en'
                   ? "Used by the first-frame plan and manual storyboard for clip 1; the text-only plan ignores it. Drag in, click, or press Ctrl+V to paste; later clips continue from the previous clip's last frame."
                   : '用于「AI 根据首帧规划」和手动分镜的第 1 段；纯文字规划不使用这张图。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。')),
-            h('div', { style: { flex: '1 1 340px', minWidth: 280, display: 'grid', gap: 8 } },
+            h('div', { style: { flex: '1 1 300px', minWidth: 0, display: 'grid', gap: 8 } },
               field('名称（可选）', input({
                 value: longForm.name,
                 placeholder: '比如：雨夜街头；留空自动用时间命名',
@@ -11253,7 +11367,7 @@ const normalizeRefSlots = (refs, limit) => {
                   style: Object.assign({}, longTextArea, { minHeight: 76 }),
                 })),
               longMode === 'manual'
-                ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 } },
+                ? h('div', { className: 'tw-grid-2', style: { gap: 10 } },
                   field('片段数量（2–12）', h(NumberBox, {
                     min: 2, max: 12, step: 1, value: longForm.segments.length, onCommit: setLongSegmentCount,
                   })),
@@ -11355,12 +11469,12 @@ const normalizeRefSlots = (refs, limit) => {
                   style: Object.assign({}, longTextArea, { minHeight: 190 }),
                 }))
               : null,
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, alignItems: 'end' } },
+          h('div', { className: 'tw-grid-3' },
             field('画面比例', h('select', {
               value: longForm.ratio,
               onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { ratio: event.target.value })),
               style: {
-                padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
+                width: '100%', padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
                 background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
               },
             }, RATIOS.map(([label]) => h('option', { key: label, value: label }, label)))),
@@ -11372,7 +11486,7 @@ const normalizeRefSlots = (refs, limit) => {
               value: longForm.audio,
               onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { audio: event.target.value })),
               style: {
-                padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
+                width: '100%', padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
                 background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
               },
             }, [['generate', '生成音频'], ['none', '无音频']].map(([value, label]) => h('option', { key: value, value }, label))))),
@@ -11811,8 +11925,8 @@ const normalizeRefSlots = (refs, limit) => {
           }, '改用自动') : null) : null
         // All eight slots are always on screen: what you can see is what the
         // panel can do, and nothing appears or disappears while filling them.
-        const refFields = refKeys.map((key) => h('div', { key },
-          imageField(shot, key, refLabels[key])))
+        const refFields = refKeys.map((key) => h('div', { key, style: { minWidth: 0 } },
+          imageField(shot, key, refLabels[key], { fill: true })))
         const accent = mode === 'fl' ? '#4f8cff' : '#a855f7'
         const generationSummary = (modelPages[mode] || {}).summary || {}
         const latentActive = generationSummary.kind === 'latent'
@@ -11847,7 +11961,7 @@ const normalizeRefSlots = (refs, limit) => {
             placeholder: '请输入名称（默认用提示词开头）',
             onChange: (e) => patchShot(shot.id, { name: e.target.value }),
             style: {
-              flex: '0 1 340px', minWidth: 180, padding: '7px 12px', borderRadius: 8,
+              flex: '1 1 220px', maxWidth: 340, minWidth: 0, padding: '7px 12px', borderRadius: 8,
               fontSize: 13, color: c.text, background: c.layer1, boxSizing: 'border-box',
               border: '1px solid ' + c.borderStrong, outline: 'none',
               boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
@@ -11868,17 +11982,12 @@ const normalizeRefSlots = (refs, limit) => {
           h('path', { d: 'M6 7l1 13h10l1-13' }),
           h('path', { d: 'M10 11v5M14 11v5' })),
           h('span', null, '删除')) : null),
-        h('div', { style: { display: 'flex', gap: 18, alignItems: 'stretch', flexWrap: 'wrap' } },
+        h('div', { className: 'tw-shot-grid' },
           // Two separate material columns: keyframes belong to FL2VA, references
           // to Ref2VA. Keeping them apart stops the two pipelines from looking
           // like one pool of ten pictures.
           h('div', {
-            style: mode === 'ref'
-              ? {
-                  display: 'grid', gap: 12, flex: '0 0 auto', alignContent: 'start', minWidth: 0,
-                  width: BOX * 3 + 2 * 14 + 20, maxWidth: '100%',
-                }
-              : { display: 'grid', gap: 12, flex: '0 0 auto', alignContent: 'start', minWidth: 0 },
+            className: mode === 'ref' ? 'tw-ref-col' : 'tw-fl-col',
           },
             h('div', {
               className: 'tw-inset',
@@ -11890,12 +11999,10 @@ const normalizeRefSlots = (refs, limit) => {
                   '参考图（Ref2VA） · 已放 ' + refUsed + ' 张'),
             // Nine references read as a 3×3 block; one long row looked wrong.
             h('div', {
-              style: mode === 'ref'
-                ? { display: 'grid', gridTemplateColumns: 'repeat(3, ' + BOX + 'px)', gap: 14 }
-                : { display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' },
+              className: mode === 'ref' ? 'tw-ref-grid' : 'tw-fl-slots',
             },
               mode === 'fl'
-                ? [imageField(shot, 'first', '首帧（可选）'), imageField(shot, 'last', '尾帧（可选）')]
+                ? [imageField(shot, 'first', '首帧（可选）', { fill: true }), imageField(shot, 'last', '尾帧（可选）', { fill: true })]
                 : refFields),
             mode === 'ref' && !showAudioPanel ? h('div', {
               style: { display: 'grid', gap: 5 },
@@ -11936,7 +12043,7 @@ const normalizeRefSlots = (refs, limit) => {
                 borderRadius: 8, padding: '6px 8px',
               },
             }, audioNumberingNote) : null,
-            h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(200px, 1fr))', gap: 10 } },
+            h('div', { className: 'tw-audio-grid' },
               audioKeys.map((key) => h(AudioSlot, {
                 key,
                 file: shot[key],
@@ -11955,11 +12062,11 @@ const normalizeRefSlots = (refs, limit) => {
             h('div', { style: { fontSize: 10.5, color: c.text2, lineHeight: 1.65 } },
               '每个已填参考槽会显示引用标签；AI 扩写会收到同一份清单。'
               + '最终提示词不要使用“参考视频5 / 槽5”这类界面编号，直接使用引用标签。')) : null),
-          h('div', { style: { flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: c.text2 } },
+          h('div', { className: 'tw-prompt-col' },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               h('span', { style: { color: c.text, fontWeight: 600 } }, '提示词'),
               h('div', {
-                style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto', minWidth: 0 },
+                className: 'tw-prompt-tools',
               },
               canUndo ? h('button', {
                 type: 'button',
@@ -12062,7 +12169,7 @@ const normalizeRefSlots = (refs, limit) => {
           },
         }, '改用自动') : null) : null,
         latentActive ? h('div', {
-          style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, alignItems: 'end' },
+          className: 'tw-grid-2',
         },
         field('二采拆分（总步数 ' + (Number.isInteger(latentStepTotal) && latentStepTotal >= 2 ? latentStepTotal : '?') + '）', h('select', {
             className: 'tw-select',
@@ -12107,7 +12214,7 @@ const normalizeRefSlots = (refs, limit) => {
             }),
             '手动指定'),
         ),
-        shot.manual ? h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 } },
+        shot.manual ? h('div', { className: 'tw-grid-2' },
           field('尺寸（写成 宽x高，只能是字母 x）', input({
             value: shot.sizeText, placeholder: sizeFor(shot),
             onChange: (e) => patchShot(shot.id, { sizeText: e.target.value }),
@@ -12481,7 +12588,7 @@ const normalizeRefSlots = (refs, limit) => {
                 h('div', { style: { flex: 1 } }),
                 button('停止引擎', stopOnly, { primary: true }))
               : null,
-            h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
+            h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
               button(busy ? '开始超分（先停引擎）' : '开始超分', startNow, { primary: true, disabled: busy || !chosenCount }),
               h('span', { style: { fontSize: 11.5, color: c.text2 } },
                 chosenCount
@@ -13142,7 +13249,7 @@ const normalizeRefSlots = (refs, limit) => {
                   'aria-label': '固定底稿',
                   title: '固定底稿会在生成时自动加在本次提示词前面；默认无',
                   onChange: (event) => updateModePromptSettings({ fixedBaseId: event.target.value }),
-                  style: Object.assign({}, imageInput, { width: 210 }),
+                  style: Object.assign({}, imageInput, { width: 210, maxWidth: '100%' }),
                 }, [
                   h('option', { value: '' }, '无（不拼接）'),
                   ...modeTemplates.map((item) => h('option', { key: item.id, value: item.id },
@@ -13867,7 +13974,7 @@ const normalizeRefSlots = (refs, limit) => {
         })
         // Numbered step header: the flow is linear, so say where you are.
         const stepHead = (number, title, done, hint) => h('div', {
-          style: { display: 'flex', alignItems: 'center', gap: 10 },
+          className: 'tw-step-head',
         },
         h('span', {
           style: {
@@ -13880,7 +13987,7 @@ const normalizeRefSlots = (refs, limit) => {
         }, done ? '✓' : String(number)),
         h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, title),
         h('div', { style: { flex: 1 } }),
-        hint ? h('span', { style: { fontSize: 11, color: c.text2 } }, hint) : null)
+        hint ? h('span', { style: { fontSize: 11, color: c.text2, minWidth: 0, overflowWrap: 'anywhere' } }, hint) : null)
         const remakeRefSlot = (index) => {
           const row = remakeRows[index]
           const filledBefore = remakeRows.slice(0, index).filter((item) => item.path).length
@@ -13972,7 +14079,7 @@ const normalizeRefSlots = (refs, limit) => {
                 h('div', { style: { fontSize: 12.5, fontFamily: mono } }, pathName(remakeGuide)),
                 h('div', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
                   guideFrames + ' 帧 · ' + seconds + ' 秒' + (guideFps ? ' · ' + guideFps.toFixed(2) + ' fps' : '')),
-                h('div', { style: { display: 'flex', gap: 8 } },
+                h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' } },
                   smallBtn('播放', () => setPlaying({
                     name: pathName(remakeGuide),
                     url: API + '/clip?path=' + encodeURIComponent(remakeGuide),
@@ -13996,29 +14103,29 @@ const normalizeRefSlots = (refs, limit) => {
         const stepTwo = h('section', { className: 'tw-card', style: { padding: 14, display: 'flex', flexDirection: 'column', gap: 10 } },
           stepHead(2, '检查规格', Boolean(remakeGuide && fpsOk && framesLegal), '硬性要求：24 fps、17n+5 帧；3–12 秒只是建议'),
           h('div', { style: { display: 'grid', gap: 6, fontSize: 12 } },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 64, color: c.text2 } }, '帧率'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '帧率'),
               h('span', { style: { fontFamily: mono, color: guideFps ? (fpsOk ? c.ok : c.warn) : c.text2 } },
                 guideFps ? guideFps.toFixed(2) + ' fps' : '未选择视频'),
               fpsOk ? h('span', { style: { color: c.ok } }, '✔') : null,
               fpsOk || !remakeGuide ? null : h('span', { style: { color: c.warn } }, '需要转成 24 fps'),
               h('div', { style: { flex: 1 } }),
               remakeGuide && !fpsOk ? smallBtn('转成 24fps', () => runTool({ action: 'fps', fps: 24 }), { primary: true }) : null),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 64, color: c.text2 } }, '时长'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '时长'),
               h('span', { style: { fontFamily: mono, color: guideSeconds ? (durationOk ? c.ok : c.warn) : c.text2 } },
                 guideSeconds ? guideSeconds.toFixed(2) + ' 秒' : '未选择视频'),
               durationOk ? h('span', { style: { color: c.ok } }, '✔') : null,
               guideSeconds && !durationOk ? h('span', { style: { color: c.warn } }, '建议 3–12 秒，当前偏短或偏长（不影响提交）') : null,
               h('div', { style: { flex: 1 } }),
               remakeGuide ? smallBtn('截取片段', () => setRemakeTool({ type: 'trim', start: '0', end: seconds })) : null),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 64, color: c.text2 } }, '体积'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '体积'),
               h('span', { style: { color: c.text2 } }, '太大可以重新压缩'),
               h('div', { style: { flex: 1 } }),
               remakeGuide ? smallBtn('压缩 / 转码', () => setRemakeTool({ type: 'transcode', crf: '20', height: '' })) : null)),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 64, color: c.text2 } }, '帧数'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '帧数'),
               h('span', {
                 style: { fontFamily: mono, color: guideFrames ? (framesLegal ? c.ok : c.warn) : c.text2 },
               }, guideFrames ? guideFrames + ' 帧' : '未选择视频'),
@@ -14054,7 +14161,7 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', {
             style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11.5, color: c.text2, borderTop: '1px solid ' + c.border, paddingTop: 8 },
           },
-          h('span', { style: { width: 120, color: c.text2 } }, '抽帧当底图（可选）'),
+          h('span', { style: { flex: '0 0 auto', color: c.text2 } }, '抽帧当底图（可选）'),
           h('input', {
             value: remakeBaseAt, inputMode: 'numeric', placeholder: '0',
             onChange: (event) => setRemakeBaseAt(event.target.value),
@@ -14066,9 +14173,10 @@ const normalizeRefSlots = (refs, limit) => {
           // row above it.
           remakeBase
             ? h('div', {
-                style: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: c.text2 },
+                className: 'tw-spec-row',
+                style: { fontSize: 11.5, color: c.text2 },
               },
-              h('span', { style: { width: 96, color: c.text2 } }, '底图'),
+              h('span', { style: { minWidth: 44, flex: '0 0 auto', color: c.text2 } }, '底图'),
               h('span', {
                 title: remakeBase,
                 style: {
@@ -14095,7 +14203,7 @@ const normalizeRefSlots = (refs, limit) => {
               : (uiLang === 'en'
                 ? 'Add 1–4 images; the filled order defines <Picture N>'
                 : '可放 1–4 张，按填写顺序编号')),
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 } },
+          h('div', { className: 'tw-step-refs' },
             [0, 1, 2, 3].map(remakeRefSlot)),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: c.text2 } },
             h('button', {
@@ -14248,34 +14356,34 @@ const normalizeRefSlots = (refs, limit) => {
                 ? '取一段做新的引导视频（Viggle 建议 3–12 秒）'
                 : '重新编码成更小的文件；高度留空则保持原分辨率'),
             remakeTool.type === 'trim'
-              ? h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12 } },
+              ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
                   h('span', { style: { color: c.text2 } }, '从'),
                   h('input', {
                     value: remakeTool.start, inputMode: 'decimal',
                     onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { start: event.target.value })),
-                    style: inputStyle,
+                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
                   }),
                   h('span', { style: { color: c.text2 } }, '秒 到'),
                   h('input', {
                     value: remakeTool.end, inputMode: 'decimal',
                     onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { end: event.target.value })),
-                    style: inputStyle,
+                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
                   }),
                   h('span', { style: { color: c.text2 } }, '秒'))
-              : h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12 } },
+              : h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
                   h('span', { style: { color: c.text2 } }, 'CRF'),
                   h('input', {
                     value: remakeTool.crf, inputMode: 'numeric',
                     onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { crf: event.target.value })),
-                    style: inputStyle,
+                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
                   }),
                   h('span', { style: { color: c.text2 } }, '高度'),
                   h('input', {
                     value: remakeTool.height, inputMode: 'numeric', placeholder: '保持',
                     onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { height: event.target.value })),
-                    style: inputStyle,
+                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
                   })),
-            h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end' } },
+            h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' } },
               smallBtn('取消', () => setRemakeTool(null)),
               smallBtn('开始', () => {
                 if (remakeTool.type === 'trim') {
@@ -14291,7 +14399,7 @@ const normalizeRefSlots = (refs, limit) => {
         },
           // 2×2 steps: ① ② on the first row, ③ ④ on the second, result below.
           h('div', {
-            style: { display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'stretch' },
+            className: 'tw-steps-grid',
           }, stepOne, stepTwo, stepThree, stepFour),
           renderTaskPanel(remakeRunningJobs, uiLang === 'en' ? 'Running' : '正在执行'),
           renderTaskPanel(remakeResultJobs, '生成结果', undefined, false))
@@ -14526,7 +14634,7 @@ const normalizeRefSlots = (refs, limit) => {
           flash('已提交场景替换任务：' + sceneFrames + ' 帧')
         })
         const sceneJobs = (state && Array.isArray(state.jobs) ? state.jobs : []).filter((job) => /^(?:场景替换|换场景|scene-replacement-|scene-change-)/i.test(job.name || ''))
-        const stepHead = (number, title, done, hint) => h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+        const stepHead = (number, title, done, hint) => h('div', { className: 'tw-step-head' },
           h('span', {
             style: {
               width: 22, height: 22, borderRadius: 999, display: 'grid', placeItems: 'center',
@@ -14538,7 +14646,7 @@ const normalizeRefSlots = (refs, limit) => {
           }, done ? '✓' : String(number)),
           h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, title),
           h('div', { style: { flex: 1 } }),
-          hint ? h('span', { style: { fontSize: 11, color: c.text2 } }, hint) : null)
+          hint ? h('span', { style: { fontSize: 11, color: c.text2, minWidth: 0, overflowWrap: 'anywhere' } }, hint) : null)
         const stepOne = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 12 } },
           stepHead(1, '上传要改的视频', Boolean(sceneGuide), sceneGuide ? pathName(sceneGuide) : '换好人的成片，或原始视频'),
           sceneUpload
@@ -14580,18 +14688,18 @@ const normalizeRefSlots = (refs, limit) => {
         const stepTwo = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 8 } },
           stepHead(2, '检查规格', Boolean(sceneGuide && fpsOk && framesLegal), '硬性要求：24 fps、17n+5 帧'),
           h('div', { style: { display: 'grid', gap: 6, fontSize: 12 } },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 56, color: c.text2 } }, '帧率'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 48, flex: '0 0 auto', color: c.text2 } }, '帧率'),
               h('span', { style: { fontFamily: mono, color: sceneFps ? (fpsOk ? c.ok : c.warn) : c.text2 } },
                 sceneFps ? sceneFps.toFixed(2) + ' fps' : '未选择视频'),
               fpsOk ? h('span', { style: { color: c.ok } }, '✓') : null,
               h('div', { style: { flex: 1 } }),
               sceneGuide && !fpsOk ? tiny('转成 24fps', () => runTool({ action: 'fps', fps: 24 }), { primary: true }) : null),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 56, color: c.text2 } }, '时长'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 48, flex: '0 0 auto', color: c.text2 } }, '时长'),
               h('span', { style: { fontFamily: mono, color: c.text } }, sceneGuide ? secondsText + ' 秒' : '未选择视频')),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-              h('span', { style: { width: 56, color: c.text2 } }, '帧数'),
+            h('div', { className: 'tw-spec-row' },
+              h('span', { style: { minWidth: 48, flex: '0 0 auto', color: c.text2 } }, '帧数'),
               h('span', { style: { fontFamily: mono, color: sceneFrames ? (framesLegal ? c.ok : c.warn) : c.text2 } },
                 sceneFrames ? sceneFrames + ' 帧' : '未选择视频'),
               framesLegal ? h('span', { style: { color: c.ok } }, '✓ 17n+5') : null,
@@ -14601,7 +14709,7 @@ const normalizeRefSlots = (refs, limit) => {
                 : null)))
         const stepThree = h('section', { className: 'tw-card', style: { padding: 14, display: 'grid', gap: 12 } },
           stepHead(3, '放目标帧（1–2 张）', refsDone, '源视频某帧，背景已换成你要的样子'),
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 } },
+          h('div', { className: 'tw-step-refs' },
             [0, 1].map(sceneRefSlot)),
           h('div', { style: { fontSize: 10.5, color: c.text2 } },
             '做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；「钉帧」填这张图取自第几帧，留空也行。'))
@@ -14656,7 +14764,7 @@ const normalizeRefSlots = (refs, limit) => {
           key: 'scene-main', onPaste: onScenePaste, onDrop: onSceneRefDrop,
           onDragOver: (event) => event.preventDefault(), style: { display: 'grid', gap: 12 },
         },
-          h('div', { style: { display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'stretch' } },
+          h('div', { className: 'tw-steps-grid' },
             stepOne, stepTwo, stepThree, stepFour),
           renderTaskPanel(sceneJobs, '生成结果'))
       }
@@ -14819,10 +14927,7 @@ const normalizeRefSlots = (refs, limit) => {
       }
       return h('div', {
         ref: panelRootRef,
-        style: {
-          height: '100%', overflow: 'auto', scrollbarGutter: 'stable',
-          background: c.base, color: c.text, padding: '20px 24px 40px',
-        },
+        className: 'tw-panel-root',
       },
         // One fixed stack for every message, so nothing ever pushes the page.
         toast || engine.status === 'starting' ? h('div', {
@@ -14831,26 +14936,26 @@ const normalizeRefSlots = (refs, limit) => {
             left: columnCenter === null ? '50%' : columnCenter,
             transform: 'translateX(-50%)', zIndex: 9998,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
-            pointerEvents: 'none', maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 32px))',
+            pointerEvents: 'none', maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 24px))',
           },
         },
         engine.status === 'starting' ? h('div', {
           style: {
-            display: 'flex', alignItems: 'center', gap: 10, padding: '14px 26px', borderRadius: 12,
-            fontSize: 14, color: c.warn, background: c.layer1, border: '1px solid ' + c.warn,
-            boxShadow: '0 12px 36px rgba(0,0,0,0.22)',
+            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderRadius: 12,
+            fontSize: 13.5, color: c.warn, background: c.layer1, border: '1px solid ' + c.warn,
+            boxShadow: '0 12px 36px rgba(0,0,0,0.22)', maxWidth: '100%', boxSizing: 'border-box',
           },
         },
         h('span', { style: { width: 8, height: 8, borderRadius: 999, background: c.warn, flex: '0 0 auto' } }),
-        h('span', null, '引擎正在启动或切换模型，加载约 19 GB 权重，通常 20–30 秒，请勿重复点击')) : null,
+        h('span', { style: { minWidth: 0, overflowWrap: 'break-word' } }, '引擎正在启动或切换模型，加载约 19 GB 权重，通常 20–30 秒，请勿重复点击')) : null,
         toast ? h('div', {
           style: {
-            display: 'flex', alignItems: 'center', gap: 10, padding: '14px 26px',
-            borderRadius: toast.tone === c.error ? 12 : 999,
-            fontSize: 14, color: toast.tone, background: c.layer1, border: '1px solid ' + toast.tone,
+            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px',
+            borderRadius: 12,
+            fontSize: 13.5, color: toast.tone, background: c.layer1, border: '1px solid ' + toast.tone,
             boxShadow: '0 12px 36px rgba(0,0,0,0.22)',
-            maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 32px))',
-            pointerEvents: 'auto', userSelect: 'text', cursor: 'text',
+            maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 24px))',
+            pointerEvents: 'auto', userSelect: 'text', cursor: 'text', boxSizing: 'border-box',
           },
         },
         h('span', {
@@ -14858,8 +14963,7 @@ const normalizeRefSlots = (refs, limit) => {
         }),
         h('span', {
           style: {
-            overflow: 'hidden', whiteSpace: toast.tone === c.error ? 'normal' : 'nowrap',
-            textOverflow: 'ellipsis', wordBreak: 'break-word',
+            minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere',
           },
         }, toast.text)) : null,
         ) : null,
@@ -14870,11 +14974,11 @@ const normalizeRefSlots = (refs, limit) => {
           onClose: () => setPlaying(null),
           onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
         }) : null,
-        h('div', { ref: columnRef, className: 'tw-panel', style: { maxWidth: 1080, margin: '0 auto', display: 'grid', gap: 16 } },
+        h('div', { ref: columnRef, className: 'tw-panel' },
           h('div', { className: 'tw-head-bar' },
             h('div', { className: 'tw-head-brand' },
               h('h1', { style: { margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.01em' } }, 'Tela 工作台'),
-              h('span', { style: { fontSize: 13, color: c.text2, whiteSpace: 'nowrap' } }, 'MiniMax-H3 本地引擎')),
+              h('span', { style: { fontSize: 13, color: c.text2 } }, 'MiniMax-H3 本地引擎')),
             h('div', { className: 'tw-head-tools' },
               h('button', {
                 type: 'button',
@@ -14954,10 +15058,6 @@ const normalizeRefSlots = (refs, limit) => {
               h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value))
             return h('div', {
               className: 'tw-strip',
-              style: {
-                display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap',
-                fontSize: 12.5, padding: '8px 12px',
-              },
             },
             cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
             cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
@@ -15018,16 +15118,12 @@ const normalizeRefSlots = (refs, limit) => {
               }
               return h('div', {
                 title,
-                style: {
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  marginLeft: 'auto', paddingLeft: 12, borderLeft: '1px solid ' + c.border,
-                  flex: '0 0 auto',
-                },
+                className: 'tw-strip-toggle',
               },
               h('span', {
+                className: 'tw-strip-toggle-label',
                 style: {
-                  fontSize: 12.5, fontWeight: 500, color: error || unready ? c.warn : c.text,
-                  whiteSpace: 'nowrap',
+                  color: error || unready ? c.warn : c.text,
                 },
               }, label),
               h('button', {
@@ -15041,7 +15137,7 @@ const normalizeRefSlots = (refs, limit) => {
                 disabled,
                 title,
                 style: {
-                  position: 'relative', display: 'inline-flex', alignItems: 'center',
+                  position: 'relative', display: 'inline-flex', alignItems: 'center', flex: '0 0 auto',
                   padding: 3, borderRadius: 999, border: '1px solid ' + c.borderStrong,
                   background: c.layer2, cursor: disabled ? 'default' : 'pointer',
                   opacity: disabled ? 0.55 : 1, font: 'inherit', boxSizing: 'border-box',
@@ -15290,7 +15386,7 @@ const normalizeRefSlots = (refs, limit) => {
             }, '打开文件夹')),
           h('div', { style: { fontSize: 11.5, color: c.text2, marginBottom: 10, fontFamily: mono, wordBreak: 'break-all' } },
             state && state.videoDir ? '输出到 tela 安装文件夹下的 output\\video' : ''),
-          h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'nowrap', marginBottom: 10 } },
+          h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 } },
             h('button', {
               type: 'button', disabled: pageSelected < 2,
               onClick: () => setMergeList(clips.filter((row) => selected[row.path]).map((row) => row.path)),
@@ -15322,69 +15418,63 @@ const normalizeRefSlots = (refs, limit) => {
               },
             }, '取消选中'),
             h('div', {
-              style: { marginLeft: 6, fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto' },
+              style: { marginLeft: 4, fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto' },
             }, '本页选中 ' + pageSelected + ' 条')),
           clips === null
             ? h('div', { style: { fontSize: 12, color: c.text2 } }, '读取中…')
             : clips.length
               ? h('div', null,
-                h('div', { style: { overflowX: 'auto' } },
-                  h('div', {
-                    style: {
-                      minWidth: 1030, display: 'grid', gridTemplateColumns: '26px 1fr 60px 92px 86px 72px 104px 470px',
-                      gap: 10, padding: '6px 0', borderBottom: '1px solid ' + c.borderStrong,
-                      fontSize: 11, color: c.text2, fontWeight: 600,
-                    },
-                  },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: clips.length > 0 && clips.every((row) => selected[row.path]),
-                    onChange: (event) => {
-                      if (!event.target.checked) { setSelected({}); return }
-                      const next = {}
-                      for (const row of clips) next[row.path] = true
-                      setSelected(next)
-                    },
-                  }),
+                h('div', { className: 'tw-lib-table' },
+                  h('div', { className: 'tw-lib-head' },
+                  h('span', { className: 'tw-lib-check' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: clips.length > 0 && clips.every((row) => selected[row.path]),
+                      onChange: (event) => {
+                        if (!event.target.checked) { setSelected({}); return }
+                        const next = {}
+                        for (const row of clips) next[row.path] = true
+                        setSelected(next)
+                      },
+                    })),
                   h('span', null, '文件名'),
-                  h('span', { style: { textAlign: 'right' } }, '时长'),
-                  h('span', { style: { textAlign: 'right' } }, '分辨率'),
-                  h('span', { style: { textAlign: 'right' } }, '种子'),
-                  h('span', { style: { textAlign: 'right' } }, '大小'),
-                  h('span', { style: { textAlign: 'right' } }, '保存时间'),
-                  h('span', { style: { textAlign: 'right' } }, '操作')),
+                  h('span', { className: 'tw-lib-stat' }, '时长'),
+                  h('span', { className: 'tw-lib-stat' }, '分辨率'),
+                  h('span', { className: 'tw-lib-stat' }, '种子'),
+                  h('span', { className: 'tw-lib-stat' }, '大小'),
+                  h('span', { className: 'tw-lib-stat' }, '保存时间'),
+                  h('span', { className: 'tw-lib-stat' }, '操作')),
                   clips.map((file) => h('div', {
                     key: file.path,
-                    style: {
-                      minWidth: 1030, display: 'grid', gridTemplateColumns: '26px 1fr 60px 92px 86px 72px 104px 470px',
-                      gap: 10, alignItems: 'center', padding: '5px 0',
-                      borderTop: '1px solid ' + c.border, fontSize: 12, color: c.text2,
-                    },
+                    className: 'tw-lib-row',
                   },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: Boolean(selected[file.path]),
-                    onChange: () => toggleSelected(file.path),
-                  }),
+                  h('span', { className: 'tw-lib-check' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: Boolean(selected[file.path]),
+                      onChange: () => toggleSelected(file.path),
+                    })),
                   h('span', {
                     title: file.path,
-                    style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: mono, color: c.text },
+                    className: 'tw-lib-name',
+                    style: { fontFamily: mono },
                   }, file.name),
-                  h('span', { style: { textAlign: 'right', whiteSpace: 'nowrap', fontFamily: mono } },
-                    file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + 's' : '—'),
-                  h('span', { style: { textAlign: 'right', whiteSpace: 'nowrap', fontFamily: mono } },
-                    file.probe && file.probe.width ? file.probe.width + '×' + file.probe.height : '—'),
-                  // Seed comes from the library index: it is what makes a clip
-                  // reproducible, so it belongs in the table.
-                  h('span', {
-                    title: file.meta && file.meta.seed ? '种子 ' + file.meta.seed : '没有种子记录',
-                    style: { textAlign: 'right', whiteSpace: 'nowrap', fontFamily: mono },
-                  }, file.meta && file.meta.seed ? file.meta.seed : '—'),
-                  h('span', { style: { textAlign: 'right', whiteSpace: 'nowrap' } },
-                    (Math.round(file.bytes / 1024 / 102.4) / 10) + ' MB'),
-                  h('span', { style: { textAlign: 'right', whiteSpace: 'nowrap', fontSize: 11 } },
-                    new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })),
-                  h('div', { style: { display: 'flex', gap: 6, justifyContent: 'flex-end' } },
+                  h('div', { className: 'tw-lib-stats' },
+                    h('span', { className: 'tw-lib-stat', style: { fontFamily: mono } },
+                      file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + 's' : '—'),
+                    h('span', { className: 'tw-lib-stat', style: { fontFamily: mono } },
+                      file.probe && file.probe.width ? file.probe.width + '×' + file.probe.height : '—'),
+                    // Seed comes from the library index: it is what makes a clip
+                    // reproducible, so it belongs in the table.
+                    h('span', {
+                      title: file.meta && file.meta.seed ? '种子 ' + file.meta.seed : '没有种子记录',
+                      className: 'tw-lib-stat', style: { fontFamily: mono },
+                    }, file.meta && file.meta.seed ? file.meta.seed : '—'),
+                    h('span', { className: 'tw-lib-stat' },
+                      (Math.round(file.bytes / 1024 / 102.4) / 10) + ' MB'),
+                    h('span', { className: 'tw-lib-stat', style: { fontSize: 11 } },
+                      new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }))),
+                  h('div', { className: 'tw-lib-actions' },
                     h('button', {
                       type: 'button',
                       onClick: () => setPlaying({
@@ -15465,9 +15555,9 @@ const normalizeRefSlots = (refs, limit) => {
           className: 'tw-card tw-form',
           style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
         },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
           h('div', { style: { fontSize: 14, fontWeight: 600 } }, '配置模型'),
-          h('span', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
+          h('span', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono, minWidth: 0, overflowWrap: 'anywhere' } },
             String(presetForm.file || '').split(/[\\/]/).pop()),
           h('div', { style: { flex: 1 } }),
           h('button', {
@@ -15592,7 +15682,7 @@ const normalizeRefSlots = (refs, limit) => {
           ? h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7, padding: '8px 10px', borderRadius: 8, background: c.layer2 } },
               '人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。')
           : h('div', { style: { display: 'grid', gap: 10 } },
-              h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 130px', gap: 10 } },
+              h('div', { className: 'tw-preset-grid' },
                 field('LoRA',
                   h('select', {
                     className: 'tw-select',
@@ -15606,7 +15696,7 @@ const normalizeRefSlots = (refs, limit) => {
                   style: { width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: 8, fontSize: 12, color: c.text,
                     background: c.layer1, border: '1px solid ' + c.borderStrong, outline: 'none' },
                 }))),
-              h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 130px', gap: 10 } },
+              h('div', { className: 'tw-preset-grid' },
                 field('采样方式',
                   h('select', {
                     className: 'tw-select',
@@ -15818,7 +15908,7 @@ const normalizeRefSlots = (refs, limit) => {
           },
           h('section', {
             className: 'tw-card tw-form',
-            style: { padding: 18, display: 'grid', gap: 12, width: 'min(760px, 100%)', maxWidth: '100%', maxHeight: '92vh', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
+            style: { padding: 18, display: 'grid', gap: 12, width: 'min(760px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
           },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
             h('div', { style: { fontSize: 14, fontWeight: 600 } }, lt('LLM 设置', 'LLM Settings')),
@@ -15830,7 +15920,7 @@ const normalizeRefSlots = (refs, limit) => {
               type: 'button', onClick: closeLlmModal, disabled: llmBusy, title: lt('关闭', 'Close'),
               style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: llmBusy ? 'default' : 'pointer', opacity: llmBusy ? 0.4 : 1, padding: 4, lineHeight: 1 },
             }, '✕')),
-          h('div', { style: { display: 'flex', gap: 6, borderBottom: '1px solid ' + c.border, paddingBottom: 8 } },
+          h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', borderBottom: '1px solid ' + c.border, paddingBottom: 8 } },
             button(lt('选择模型', 'Select model'), () => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: 'select', error: '' })), { primary: llmModal.tab === 'select', disabled: llmBusy }),
             button(
               lt('自定义接口', 'Custom providers') + (customProviders.length ? ' (' + customProviders.length + ')' : ''),
@@ -16169,7 +16259,7 @@ const normalizeRefSlots = (refs, limit) => {
                   onChange: (event) => updateProviderDraft({ route: event.target.value, routeTouched: true }),
                   style: monoInputStyle,
                 }))),
-            h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(180px, 240px) 1fr', gap: 10 } },
+            h('div', { className: 'tw-llm-proto-grid' },
               h('label', { style: { display: 'grid', gap: 4, fontSize: 12, color: c.text2 } },
                 h('span', null, lt('协议', 'Protocol')),
                 h('select', {
@@ -16251,7 +16341,7 @@ const normalizeRefSlots = (refs, limit) => {
               (draft.models || []).length ? h('div', { style: { display: 'grid', gap: 6 } },
                 (draft.models || []).map((m, idx) => h('div', {
                   key: m._key || m.id || idx,
-                  style: { display: 'grid', gridTemplateColumns: 'minmax(150px, 1.4fr) minmax(120px, 1fr) auto auto', gap: 6, alignItems: 'center' },
+                  className: 'tw-llm-model-row',
                 },
                 h('input', {
                   type: 'text', value: m.id || '', disabled: !caps.canManageProviders || draft.saving,
