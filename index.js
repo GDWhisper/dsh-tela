@@ -1106,6 +1106,11 @@ async function spawnEngineForTarget(target) {
 }
 
 async function startEngineLocked(pageId = 'fl', versionId = '') {
+  if (telaInstall.running) {
+    const error = new Error('正在安装或更新 tela，请完成后再启动引擎')
+    error.status = 409
+    throw error
+  }
   await refreshPaths().catch(() => undefined)
   await ensureConfigMigrated()
   const target = await resolveEngineTarget(pageId, versionId)
@@ -1703,6 +1708,9 @@ function imagePageIdForMode(mode) {
 // page route requires the engine to be ready already; the tools ask for it to
 // be started/switched first, but only when there is no other active work.
 async function executeImageWork(mode, input, options = {}) {
+  if (telaInstall.running) {
+    throw Object.assign(new Error('正在安装或更新 tela，请完成后再生成图片'), { status: 409 })
+  }
   const pageId = imagePageIdForMode(mode)
   if (options.ensure) {
     if (hasActiveWork()) {
@@ -2185,6 +2193,11 @@ async function uniqueOutput(stem, kind = 'video') {
 let upscaleLaunchPending = 0
 
 async function startUpscale(input) {
+  if (telaInstall.running) {
+    const error = new Error('正在安装或更新 tela，请完成后再开始超分')
+    error.status = 409
+    throw error
+  }
   if (engineStartPending > 0) {
     const error = new Error('生成引擎正在启动或切换，等它完成后再开始超分')
     error.status = 409
@@ -2382,6 +2395,11 @@ function clearFinishedUpscales() {
 const upscaleQueue = []
 
 async function enqueueUpscales(input) {
+  if (telaInstall.running) {
+    const error = new Error('正在安装或更新 tela，请完成后再开始超分')
+    error.status = 409
+    throw error
+  }
   if (engineStartPending > 0) {
     const error = new Error('生成引擎正在启动或切换，等它完成后再开始超分')
     error.status = 409
@@ -3158,6 +3176,7 @@ async function detectTela() {
   }
 
   if (!found.length) {
+    installedVersionCache = null
     detection = {
       exe: '', version: '', source: '', doctor: null, candidates: [], checkedAt: Date.now(),
       error: '没有找到 tela.exe',
@@ -3167,6 +3186,7 @@ async function detectTela() {
   }
 
   const chosen = found[0]
+  installedVersionCache = chosen.version || null
   // Expose the exe first: the default model dir is relative to where tela is
   // installed (so an install on D keeps its models on D too).
   detection = {
@@ -6773,35 +6793,169 @@ function telaDownloadSources(asset) {
   return { sources, sha256 }
 }
 
+function parseSemverParts(input) {
+  const clean = String(input || '').trim().replace(/^v/i, '')
+  const match = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(clean)
+  if (!match) return null
+  return {
+    major: Number(match[1]) || 0,
+    minor: Number(match[2]) || 0,
+    patch: Number(match[3]) || 0,
+    pre: match[4] || '',
+  }
+}
+
+function comparePrerelease(a, b) {
+  if (a === b) return 0
+  if (!a) return 1
+  if (!b) return -1
+  const pa = a.split('.')
+  const pb = b.split('.')
+  const len = Math.max(pa.length, pb.length)
+  for (let i = 0; i < len; i++) {
+    if (i >= pa.length) return -1
+    if (i >= pb.length) return 1
+    const sa = pa[i]
+    const sb = pb[i]
+    if (sa === sb) continue
+    const na = /^\d+$/.test(sa)
+    const nb = /^\d+$/.test(sb)
+    if (na && nb) return Number(sa) < Number(sb) ? -1 : 1
+    if (na) return -1
+    if (nb) return 1
+    return sa < sb ? -1 : 1
+  }
+  return 0
+}
+
+function compareVersions(a, b) {
+  const pa = parseSemverParts(a)
+  const pb = parseSemverParts(b)
+  if (!pa || !pb) return null
+  if (pa.major !== pb.major) return pa.major < pb.major ? -1 : 1
+  if (pa.minor !== pb.minor) return pa.minor < pb.minor ? -1 : 1
+  if (pa.patch !== pb.patch) return pa.patch < pb.patch ? -1 : 1
+  return comparePrerelease(pa.pre, pb.pre)
+}
+
+async function resolveTelaInstallDir(requestedDir) {
+  const explicit = String(requestedDir || '').trim()
+  if (explicit) return explicit
+  const config = await readConfig().catch(() => ({}))
+  const exe = detection.exe || config.exe || ''
+  if (exe) {
+    const exeDir = path.dirname(exe)
+    if (path.basename(exeDir).toLowerCase() === 'bin') return path.dirname(exeDir)
+    return exeDir
+  }
+  return String(config.installDir || '').trim()
+}
+
+async function waitEngineExit(child, wasAdopted, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs
+  if (child && child.exitCode === null && child.signalCode === null) {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        cleanup()
+        reject(new Error('旧引擎进程未能在规定时间内退出，请先手动停止后再更新'))
+      }, Math.max(500, deadline - Date.now()))
+      const onDone = () => {
+        cleanup()
+        resolve()
+      }
+      const cleanup = () => {
+        clearTimeout(timer)
+        if (typeof child.off === 'function') {
+          child.off('exit', onDone)
+          child.off('close', onDone)
+        } else {
+          child.removeListener('exit', onDone)
+          child.removeListener('close', onDone)
+        }
+      }
+      child.once('exit', onDone)
+      child.once('close', onDone)
+      if (child.exitCode !== null || child.signalCode !== null) onDone()
+    })
+  }
+  if (wasAdopted) {
+    let sawNetstatError = false
+    while (Date.now() < deadline) {
+      const pids = await listenerPids(PORT).catch(() => null)
+      if (Array.isArray(pids) && pids.length === 0) return
+      if (pids === null) sawNetstatError = true
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    throw new Error(sawNetstatError
+      ? '无法确认旧引擎端口是否已释放（netstat 检查失败），请先手动停止后再更新'
+      : '旧引擎端口仍未释放，请先手动停止后再更新')
+  }
+}
+
+async function copyTreeWithRetry(srcRoot, destRoot, attempts = 5) {
+  let lastError = null
+  for (let i = 0; i < attempts; i++) {
+    try {
+      await fsp.mkdir(destRoot, { recursive: true })
+      await fsp.cp(srcRoot, destRoot, { recursive: true, force: true })
+      return
+    } catch (error) {
+      lastError = error
+      if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 500 * (i + 1)))
+    }
+  }
+  throw lastError
+}
+
 async function installTela(requestedDir) {
-  if (telaInstall.running) throw Object.assign(new Error('已经在安装了，请稍等'), { status: 409 })
-  const release = await latestRelease()
-  const cuda = await detectCudaTag()
-  const assets = release.assets || []
-  const isWin = (asset) => /windows/i.test(asset.name) && /x86_64/i.test(asset.name) && /\.zip$/i.test(asset.name)
-  const asset = assets.find((item) => isWin(item) && item.name.toLowerCase().includes(cuda))
-    || assets.find((item) => isWin(item) && !/cu1\d\d/i.test(item.name))
-    || assets.find(isWin)
-  if (!asset) throw new Error('发布页里没有找到 Windows 的压缩包')
-  const outDir = String(requestedDir || '').trim()
-  if (!outDir) throw Object.assign(new Error('请先选择安装目录（建议选空间大的盘，比如 D 盘）'), { status: 400 })
-  // Keep the download next to where the program goes, never on C just because
-  // the default profile lives there.
-  const installRoot = path.join(path.dirname(outDir), 'tela-install')
-  const zipPath = path.join(installRoot, asset.name)
+  if (telaInstall.running) throw Object.assign(new Error('已经在安装或更新了，请稍等'), { status: 409 })
+  if (hasActiveWork()) {
+    throw Object.assign(new Error('当前有任务正在执行或排队，请等任务完成后再安装或更新 tela'), { status: 409 })
+  }
+  if (engineStartPending > 0) {
+    throw Object.assign(new Error('引擎正在启动中，请稍后再安装或更新 tela'), { status: 409 })
+  }
+  // Claim the lock synchronously before any await so concurrent install/start
+  // or job requests cannot slip through.
   telaInstall.running = true
-  telaInstall.stage = '下载中'
+  telaInstall.stage = '准备中'
   telaInstall.percent = 0
   telaInstall.received = 0
-  telaInstall.total = asset.size || 0
-  telaInstall.asset = asset.name
+  telaInstall.total = 0
+  telaInstall.asset = ''
   telaInstall.version = ''
   telaInstall.error = ''
   telaInstall.cancel = false
   telaInstall.finishedAt = 0
-  pushLog('[tela] downloading ' + asset.name + ' (' + Math.round((asset.size || 0) / 1048576) + ' MB)')
+  let stageDir = ''
+  let enteredDownload = false
+  let copyStarted = false
   pushState(true)
   try {
+    const outDir = await resolveTelaInstallDir(requestedDir)
+    if (!outDir) throw Object.assign(new Error('请先选择安装目录（建议选空间大的盘，比如 D 盘）'), { status: 400 })
+    const config = await readConfig().catch(() => ({}))
+    const prevExe = detection.exe || config.exe || ''
+    const release = await latestRelease()
+    const cuda = await detectCudaTag()
+    const assets = release.assets || []
+    const isWin = (asset) => /windows/i.test(asset.name) && /x86_64/i.test(asset.name) && /\.zip$/i.test(asset.name)
+    const asset = assets.find((item) => isWin(item) && item.name.toLowerCase().includes(cuda))
+      || assets.find((item) => isWin(item) && !/cu1\d\d/i.test(item.name))
+      || assets.find(isWin)
+    if (!asset) throw new Error('发布页里没有找到 Windows 的压缩包')
+    if (telaInstall.cancel) throw new Error('已取消')
+    // Keep the download next to where the program goes, never on C just because
+    // the default profile lives there.
+    const installRoot = path.join(path.dirname(outDir), 'tela-install')
+    const zipPath = path.join(installRoot, asset.name)
+    stageDir = path.join(installRoot, 'extract-' + Date.now())
+    enteredDownload = true
+    telaInstall.stage = '下载中'
+    telaInstall.total = asset.size || 0
+    telaInstall.asset = asset.name
+    pushLog('[tela] downloading ' + asset.name + ' (' + Math.round((asset.size || 0) / 1048576) + ' MB)')
+    pushState(true)
     await fsp.mkdir(installRoot, { recursive: true })
     const { sources, sha256 } = telaDownloadSources(asset)
     const failures = []
@@ -6868,18 +7022,71 @@ async function installTela(requestedDir) {
     telaInstall.stage = '解压中'
     telaInstall.percent = 100
     pushState(true)
-    await fsp.mkdir(outDir, { recursive: true })
+    await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
+    await fsp.mkdir(stageDir, { recursive: true })
     await runOnce('powershell.exe', ['-NoProfile', '-Command',
-      "Expand-Archive -LiteralPath '" + zipPath.replace(/'/g, "''") + "' -DestinationPath '" + outDir.replace(/'/g, "''") + "' -Force",
+      "Expand-Archive -LiteralPath '" + zipPath.replace(/'/g, "''") + "' -DestinationPath '" + stageDir.replace(/'/g, "''") + "' -Force",
     ], { timeout: 10 * 60 * 1000 })
     if (telaInstall.cancel) throw new Error('已取消')
-    pushLog('[tela] extracted -> ' + outDir)
+    const stagedExe = await findFileInTree(stageDir, 'tela.exe')
+    if (!stagedExe) throw new Error('压缩包里没有找到 tela.exe')
+    pushLog('[tela] extracted to staging -> ' + stageDir)
+
+    if (hasActiveWork()) {
+      throw Object.assign(new Error('下载期间出现了运行中的任务，已取消覆盖；请等任务完成后重试'), { status: 409 })
+    }
+    if (engineStartPending > 0) {
+      throw Object.assign(new Error('引擎正在启动中，已取消覆盖；请稍后重试'), { status: 409 })
+    }
+    const prevChild = engine.child
+    const wasAdopted = Boolean(engine.adopted)
+    const orphanHealth = !prevChild && !wasAdopted ? await health().catch(() => null) : null
+    if (prevChild || wasAdopted || orphanHealth) {
+      if (hasActiveWork()) {
+        throw Object.assign(new Error('准备停止引擎时检测到运行中的任务，已取消覆盖；请等任务完成后重试'), { status: 409 })
+      }
+      if (engineStartPending > 0) {
+        throw Object.assign(new Error('引擎正在启动中，已取消覆盖；请稍后重试'), { status: 409 })
+      }
+      telaInstall.stage = '停止引擎中'
+      pushState(true)
+      if (!prevChild && !wasAdopted && orphanHealth) engine.adopted = true
+      pushLog('[tela] stopping running engine before replacing binaries')
+      await stopEngine()
+      await waitEngineExit(prevChild, wasAdopted || Boolean(orphanHealth), 10000)
+    }
+    if (telaInstall.cancel) throw new Error('已取消')
+
+    let srcRoot = stageDir
+    let destRoot = outDir
+    const stagedParentName = path.basename(path.dirname(stagedExe)).toLowerCase()
+    const prevIsInBin = Boolean(prevExe) && path.basename(path.dirname(prevExe)).toLowerCase() === 'bin'
+    const prevMatchesOutDir = prevIsInBin
+      && path.resolve(path.dirname(path.dirname(prevExe))).toLowerCase() === path.resolve(outDir).toLowerCase()
+    if (stagedParentName === 'bin') {
+      srcRoot = path.dirname(path.dirname(stagedExe))
+      destRoot = prevMatchesOutDir ? path.dirname(path.dirname(prevExe)) : outDir
+    } else if (prevMatchesOutDir) {
+      srcRoot = path.dirname(stagedExe)
+      destRoot = path.dirname(prevExe)
+    } else if (path.dirname(stagedExe) !== stageDir) {
+      srcRoot = path.dirname(stagedExe)
+    }
+
+    telaInstall.stage = '覆盖文件'
+    pushState(true)
+    copyStarted = true
+    await copyTreeWithRetry(srcRoot, destRoot, 5)
+    const candidateExe = path.join(destRoot, path.relative(srcRoot, stagedExe))
+    const exe = firstExisting([candidateExe]) || await findFileInTree(outDir, 'tela.exe')
+    if (!exe) throw new Error('覆盖后没有找到 tela.exe')
+    pushLog('[tela] installed files -> ' + destRoot)
+
     telaInstall.stage = '验证中'
     pushState(true)
-    const exe = await findFileInTree(outDir, 'tela.exe')
-    if (!exe) throw new Error('压缩包里没有找到 tela.exe')
     const { stdout } = await runOnce(exe, ['--version'], { timeout: 20000 })
     const version = parseVersion(stdout)
+    installedVersionCache = version || null
     await writeConfig({ exe, installDir: outDir })
     await detectTela()
     // tela needs ffmpeg/ffprobe for probing clips and muxing audio. Install them
@@ -6907,16 +7114,23 @@ async function installTela(requestedDir) {
     pushLog('[tela] installed ' + exe + ' v' + version)
     return { ok: true, exe, version, dir: path.dirname(exe), release: release.tag, asset: asset.name }
   } catch (error) {
+    if (copyStarted) installedVersionCache = null
     const message = String((error && error.message) || error)
     if (message === '已取消') {
       telaInstall.stage = '已取消'
       telaInstall.error = ''
-    } else {
+      telaInstall.finishedAt = Date.now()
+    } else if (enteredDownload) {
       telaInstall.stage = '出错'
       telaInstall.error = message
+      telaInstall.finishedAt = Date.now()
+    } else {
+      telaInstall.stage = ''
+      telaInstall.error = ''
     }
     throw error
   } finally {
+    if (stageDir) await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
     telaInstall.running = false
     pushState(true)
   }
@@ -7216,6 +7430,9 @@ if (sub === '/model-config/save' && method === 'POST') {
   }
 
   if (sub === '/jobs' && method === 'POST') {
+    if (telaInstall.running) {
+      return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再提交任务' })
+    }
     // An adopted engine has no child handle but is perfectly usable.
     const live = Boolean(engine.child || engine.adopted)
     const snapshot = live ? await health() : null
@@ -7323,6 +7540,9 @@ if (sub === '/model-config/save' && method === 'POST') {
   // Long video: run the segment list in order, chaining the last frame of each
   // clip into the next shot's first frame, then merge everything at the end.
   if (sub === '/long-film/start' && method === 'POST') {
+    if (telaInstall.running) {
+      return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再开始长视频' })
+    }
     const live = Boolean(engine.child || engine.adopted)
     const snapshot = live ? await health() : null
     if (!snapshot || !snapshot.ready) {
@@ -7438,6 +7658,7 @@ if (sub === '/model-config/save' && method === 'POST') {
 
   // Read-only: compare the installed binary with the latest GitHub release.
   if (sub === '/update' && method === 'GET') {
+    if (url.searchParams.get('refresh') === '1') installedVersionCache = null
     const installed = await installedVersion()
     let latest = null
     let error = null
@@ -7445,15 +7666,22 @@ if (sub === '/model-config/save' && method === 'POST') {
       latest = await latestRelease()
     } catch (failure) {
       error = String((failure && failure.message) || failure)
-   }
-    const upToDate = Boolean(installed && latest && latest.tag && installed === latest.tag)
-    diag(`update check installed=${installed} latest=${latest && latest.tag} error=${error || '-'}`)
+    }
+    const cmp = installed && latest && latest.tag ? compareVersions(installed, latest.tag) : null
+    const hasUpdate = Boolean(
+      installed && latest && latest.tag
+      && (cmp !== null ? cmp < 0 : installed.replace(/^v/i, '') !== latest.tag.replace(/^v/i, '')),
+    )
+    const upToDate = Boolean(installed && latest && latest.tag && !hasUpdate)
+    diag(`update check installed=${installed} latest=${latest && latest.tag} cmp=${cmp} hasUpdate=${hasUpdate} error=${error || '-'}`)
     return sendJson(res, 200, {
       installed,
       latest: latest ? latest.tag : null,
       publishedAt: latest ? latest.publishedAt : null,
       url: latest ? latest.url : null,
       upToDate,
+      hasUpdate,
+      newerThanLatest: cmp !== null && cmp > 0,
       error,
     })
   }
@@ -7624,6 +7852,10 @@ if (sub === '/model-config/save' && method === 'POST') {
       patch[key] = value
     }
     await writeConfig(patch)
+    if ('exe' in patch) {
+      telaInstall.error = ''
+      telaInstall.finishedAt = 0
+    }
     await refreshPaths()
     // Saving paths is an explicit user action, so re-read the environment in
     // the same breath: the warnings and counts below then always match the

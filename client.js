@@ -5332,8 +5332,9 @@ const normalizeRefSlots = (refs, limit) => {
       }, file))
     }
 
-    function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab }) {
+    function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning }) {
       const [installDir, setInstallDir] = React.useState('')
+      const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = React.useState('')
       const installRoot = String(engine.exe || '').replace(/[\\/]bin[\\/]tela\.exe$/i, '')
       const relPath = (value) => {
         const text = String(value || '')
@@ -5363,6 +5364,60 @@ const normalizeRefSlots = (refs, limit) => {
       const envText = !detected
         ? '未检测'
         : (!detected.exe ? '没找到 tela.exe' : (mediaMissing ? '缺少 ffmpeg / ffprobe' : '环境就绪'))
+      const installState = engine.install || null
+      const installRunning = Boolean(installState && installState.running)
+      const installStage = installState ? String(installState.stage || '') : ''
+      const installDownloading = /^下载中/.test(installStage)
+      const installCancelBlocked = installStage === '覆盖文件' || installStage === '验证中'
+      const installStageLabel = uiLang === 'en'
+        ? (installStage === '准备中' ? 'Preparing'
+          : installStage === '下载中' ? 'Downloading'
+            : installStage === '下载中（备用镜像）' ? 'Downloading (mirror)'
+              : installStage === '解压中' ? 'Extracting'
+                : installStage === '停止引擎中' ? 'Stopping engine'
+                  : installStage === '覆盖文件' ? 'Replacing files'
+                    : installStage === '验证中' ? 'Verifying'
+                      : installStage === '下载并安装 ffmpeg' ? 'Installing ffmpeg'
+                        : (installStage || 'Installing'))
+        : (installStage || '安装中')
+      const installErrorKey = installState && !installState.running && installState.error
+        ? String(installState.finishedAt || '') + ':' + String(installState.error)
+        : ''
+      const showInstallError = Boolean(installErrorKey && installErrorKey !== dismissedInstallErrorKey)
+      const hasUpdate = Boolean(updateInfo && updateInfo.hasUpdate)
+      const renderInstallProgress = (fallbackHint) => {
+        const hint = installStage === '解压中'
+          ? (uiLang === 'en' ? 'Extracting archive (may take tens of seconds)' : '正在解压（可能要几十秒）')
+          : installStage === '停止引擎中'
+            ? (uiLang === 'en' ? 'Stopping the running engine before replacing binaries' : '正在停止运行中的引擎，以便安全覆盖文件')
+            : installStage === '覆盖文件'
+              ? (uiLang === 'en' ? 'Copying updated files into place (cannot cancel mid-copy)' : '正在覆盖更新文件（当前步骤完成前无法取消）')
+              : installStage === '验证中'
+                ? (uiLang === 'en' ? 'Verifying installed version' : '正在验证版本')
+                : installStage === '下载并安装 ffmpeg'
+                  ? (uiLang === 'en' ? 'Installing ffmpeg/ffprobe' : '正在下载并安装 ffmpeg/ffprobe')
+                  : fallbackHint
+        return h('div', { style: { display: 'grid', gap: 6 } },
+          h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: c.text2 } },
+            h('span', { style: { color: c.text } }, installStageLabel + '…'),
+            h('div', { style: { flex: 1 } }),
+            h('span', { style: { fontFamily: mono, color: c.text } },
+              installDownloading
+                ? ((installState.percent || 0) + '% · ' + Math.round((installState.received || 0) / 1048576) + ' / ' + Math.round((installState.total || 0) / 1048576) + ' MB')
+                : '')),
+          h('div', { style: { height: 6, borderRadius: 999, overflow: 'hidden', background: c.layer2 } },
+            h('div', { style: { width: (installDownloading ? (installState.percent || 0) : 100) + '%', height: '100%', background: c.brand, transition: 'width .3s ease' } })),
+          h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+            h('span', { style: { fontSize: 11, color: c.text2 } }, hint),
+            h('div', { style: { flex: 1 } }),
+            onCancelInstall ? button(uiLang === 'en' ? 'Cancel' : '取消安装', onCancelInstall, {
+              disabled: installCancelBlocked,
+              title: installCancelBlocked
+                ? (uiLang === 'en' ? 'Wait for the current step to finish' : '当前步骤完成前无法取消')
+                : undefined,
+              style: { height: 32, fontSize: 12 },
+            }) : null))
+      }
       return h('section', {
         className: 'tw-card',
         style: { padding: 16 },
@@ -5461,22 +5516,8 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', { style: { fontSize: 13, fontWeight: 600, color: c.warn } }, '还没安装 tela'),
           h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
             'tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。'),
-          engine.install && engine.install.running
-            ? h('div', { style: { display: 'grid', gap: 6 } },
-                h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: c.text2 } },
-                  h('span', { style: { color: c.text } }, (engine.install.stage || '安装中') + '…'),
-                  h('div', { style: { flex: 1 } }),
-                  h('span', { style: { fontFamily: mono, color: c.text } },
-                    engine.install.stage === '下载中'
-                      ? ((engine.install.percent || 0) + '% · ' + Math.round((engine.install.received || 0) / 1048576) + ' / ' + Math.round((engine.install.total || 0) / 1048576) + ' MB')
-                      : '')),
-                h('div', { style: { height: 6, borderRadius: 999, overflow: 'hidden', background: c.layer2 } },
-                  h('div', { style: { width: (engine.install.stage === '下载中' ? (engine.install.percent || 0) : 100) + '%', height: '100%', background: c.brand, transition: 'width .3s ease' } })),
-                h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
-                  h('span', { style: { fontSize: 11, color: c.text2 } },
-                    engine.install.stage === '解压中' ? '正在解压（可能要几十秒）' : (engine.install.stage === '验证中' ? '正在验证版本' : '很慢或卡住可以取消，改用「打开发布页」手动下载')),
-                  h('div', { style: { flex: 1 } }),
-                  onCancelInstall ? button('取消安装', onCancelInstall, { style: { height: 32, fontSize: 12 } }) : null))
+          installRunning
+            ? renderInstallProgress(uiLang === 'en' ? 'If download stalls, cancel and open the release page manually' : '很慢或卡住可以取消，改用「打开发布页」手动下载')
             : h('div', { style: { display: 'grid', gap: 8 } },
                 h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, flexWrap: 'wrap' } },
                   h('span', { style: { color: c.text2 } }, '安装到'),
@@ -5513,6 +5554,69 @@ const normalizeRefSlots = (refs, limit) => {
             : null,
           h('div', { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
             '一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。'))
+        : null,
+      detected && detected.exe && (installRunning || hasUpdate || showInstallError)
+        ? h('div', {
+            style: {
+              marginTop: 10, padding: 12, borderRadius: 10, display: 'grid', gap: 8,
+              border: '1px solid color-mix(in srgb, ' + (showInstallError && !installRunning ? c.error : c.brand) + ' 40%, transparent)',
+              background: 'color-mix(in srgb, ' + (showInstallError && !installRunning ? c.error : c.brand) + ' 8%, transparent)',
+            },
+          },
+          installRunning
+            ? renderInstallProgress(uiLang === 'en' ? 'Verifying with SHA-256; if download stalls, cancel and update manually' : '下载经 SHA-256 校验；很慢或卡住可取消，改用「打开发布页」手动更新')
+            : h('div', { style: { display: 'grid', gap: 8 } },
+                hasUpdate
+                  ? h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
+                      uiLang === 'en'
+                        ? ('New tela version available: v' + updateInfo.latest + ' (current v' + (updateInfo.installed || engine.version || '?') + ')')
+                        : ('发现 tela 新版本：v' + updateInfo.latest + '（当前 v' + (updateInfo.installed || engine.version || '?') + '）'))
+                  : h('div', { style: { fontSize: 13, fontWeight: 600, color: c.error } },
+                      uiLang === 'en' ? 'tela update failed' : 'tela 更新失败'),
+                hasUpdate
+                  ? h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.6 } },
+                      uiLang === 'en'
+                        ? 'Updates download the SHA-256 verified archive (mirrors first, GitHub fallback), extract to staging first, then stop the engine right before replacing binaries.'
+                        : '一键更新会下载经 SHA-256 校验的最新版压缩包（镜像优先、GitHub 回退），先解压校验，再在覆盖前自动停止运行中的引擎并替换到当前目录。')
+                  : null,
+                showInstallError
+                  ? h('div', { style: { fontSize: 11.5, color: c.error, lineHeight: 1.6 } },
+                      (uiLang === 'en' ? 'Error: ' : '更新失败：') + installState.error)
+                  : null,
+                h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                  (hasUpdate || showInstallError) && onInstallTela
+                    ? button(
+                        showInstallError
+                          ? (uiLang === 'en' ? 'Retry update' : '重试更新')
+                          : (uiLang === 'en' ? 'One-click update' : '一键更新'),
+                        () => onInstallTela(),
+                        {
+                          primary: true,
+                          disabled: Boolean(installingTela || workRunning),
+                          title: workRunning
+                            ? (uiLang === 'en' ? 'Finish active jobs before updating tela' : '请先等当前任务完成后再更新 tela')
+                            : (uiLang === 'en' ? 'Download and replace the current tela installation' : '下载并覆盖更新当前 tela 安装'),
+                          style: { height: 34, fontSize: 12.5 },
+                        },
+                      )
+                    : null,
+                  h('a', {
+                    href: (updateInfo && updateInfo.url) || 'https://github.com/sfumato-ai/tela/releases/latest',
+                    target: '_blank', rel: 'noreferrer noopener',
+                    style: {
+                      padding: '6px 12px', borderRadius: 8, fontSize: 12.5, textDecoration: 'none',
+                      border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+                    },
+                  }, uiLang === 'en' ? 'Open releases' : '打开发布页'),
+                  h('button', {
+                    type: 'button',
+                    className: 'tw-btn tw-ghost',
+                    onClick: () => {
+                      if (installErrorKey) setDismissedInstallErrorKey(installErrorKey)
+                      if (onDismissUpdate) onDismissUpdate()
+                    },
+                    style: { height: 34, padding: '0 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', color: c.text2 },
+                  }, uiLang === 'en' ? 'Dismiss' : '关闭'))))
         : null,
       h('div', {
         style: {
@@ -8859,6 +8963,7 @@ const normalizeRefSlots = (refs, limit) => {
       const [promptBusy, setPromptBusy] = React.useState(null)
       const [undoMap, setUndoMap] = React.useState({})
       const [checkingUpdate, setCheckingUpdate] = React.useState(false)
+      const [updateInfo, setUpdateInfo] = React.useState(null)
       const [scanning, setScanning] = React.useState(false)
       const [clips, setClips] = React.useState(null)
       const [selected, setSelected] = React.useState({})
@@ -9626,6 +9731,7 @@ const normalizeRefSlots = (refs, limit) => {
           setSettingsForm(Object.assign({}, form, { saving: true, error: '' }))
           try {
             await call('POST', '/settings', { exe: form.exe })
+            setUpdateInfo(null)
             flash('已保存，并重新检测引擎环境', c.ok)
             setSettingsForm(null)
           } catch (error) {
@@ -9976,7 +10082,14 @@ const normalizeRefSlots = (refs, limit) => {
         setInstallingTela(true)
         try {
           const out = await call('POST', '/install-tela', dir ? { dir } : {})
-          flash('tela 已安装：v' + (out.version || '?'), c.ok)
+          setUpdateInfo(null)
+          flash(
+            dir
+              ? (uiLang === 'en' ? 'tela installed: v' : 'tela 已安装：v') + (out.version || '?')
+              : (uiLang === 'en' ? 'tela updated to v' : 'tela 已更新至 v') + (out.version || '?'),
+            c.ok,
+          )
+          await refresh()
         } finally {
           setInstallingTela(false)
         }
@@ -9986,6 +10099,7 @@ const normalizeRefSlots = (refs, limit) => {
         const out = await call('POST', '/pick-file', { kind: 'all' })
         if (out && out.path) {
           await call('POST', '/settings', { exe: out.path })
+          setUpdateInfo(null)
           flash('已选择 tela.exe', c.ok)
         }
       })
@@ -10812,12 +10926,29 @@ const normalizeRefSlots = (refs, limit) => {
       const checkUpdate = () => run(async () => {
         setCheckingUpdate(true)
         try {
-          const info = await call('GET', '/update')
-          if (info.error) throw new Error('检查失败：' + info.error)
-          if (!info.installed) throw new Error('读不到本地 tela 版本')
-          flash(info.upToDate
-            ? '已是最新 v' + info.installed
-            : '发现新版本 v' + info.latest + '（当前 v' + info.installed + '）')
+          const info = await call('GET', '/update?refresh=1')
+          if (info.error) {
+            setUpdateInfo(null)
+            throw new Error((uiLang === 'en' ? 'Check failed: ' : '检查失败：') + info.error)
+          }
+          if (!info.installed) {
+            setUpdateInfo(null)
+            throw new Error(uiLang === 'en' ? 'Could not read local tela version' : '读不到本地 tela 版本')
+          }
+          setUpdateInfo(info)
+          if (info.hasUpdate) {
+            flash(uiLang === 'en'
+              ? 'New version available: v' + info.latest + ' (current v' + info.installed + ')'
+              : '发现新版本 v' + info.latest + '（当前 v' + info.installed + '），可点「一键更新」')
+          } else if (info.newerThanLatest) {
+            flash(uiLang === 'en'
+              ? 'Current v' + info.installed + ' is newer than latest release v' + info.latest
+              : '当前 v' + info.installed + ' 高于最新发布 v' + info.latest)
+          } else {
+            flash(uiLang === 'en'
+              ? 'Up to date: v' + info.installed
+              : '已是最新 v' + info.installed)
+          }
         } finally {
           setCheckingUpdate(false)
         }
@@ -14910,6 +15041,9 @@ const normalizeRefSlots = (refs, limit) => {
           })(),
           h(EngineCard, {
             engine, busy, checking: checkingUpdate, onCheck: checkUpdate,
+            updateInfo,
+            onDismissUpdate: () => setUpdateInfo(null),
+            workRunning: workInProgress,
             onSettings: openSettings,
             onInstallTela: installTela,
             installingTela,
