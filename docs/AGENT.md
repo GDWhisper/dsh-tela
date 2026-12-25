@@ -195,7 +195,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - `POST /model-config/save`：保存版本；允许存草稿/未通过版本，返回校验。`confirmMigration`、`confirmRoles`、`activate` 为可选控制
 - `POST /model-config/active`、`/model-config/delete`、`/model-config/duplicate`：版本管理；有任务运行时 active/delete 返回 409
 - `/engine/start` 或 `/engine/ensure`：`{ page, versionId? }`；会使用该功能的激活版本；模型配置错误返回 `MODEL_CONFIG_INVALID` 和结构化详情
-- `GET /image-tools` / `POST /image-tools { enabled }` / `POST /image-tools { dismiss: true }`：读取、设置 DSH 本地生图与改图开关，或关闭当前工作台内的异常提示；开启时会同时检查 `image` 和 `imgedit`（`dismiss` 与 `enabled` 互斥；若处于 `enabled && !ready` 则会一并关闭并写回 `imageToolsEnabled: false`）
+- `GET /image-tools` / `POST /image-tools { enabled }` / `POST /image-tools { dismiss: true }`：读取、设置 DSH 本地生图与改图开关，或关闭当前工作台内的提示；开启时分别检查 `image` 和 `imgedit`，只要其中至少一个通过就会放行并仅注册对应工具，另一个未就绪时在工作台内做可关闭的软提醒（`dismiss` 与 `enabled` 互斥；仅在 `enabled && !ready` 时会一并关闭并写回 `imageToolsEnabled: false`，部分开启状态下仅关闭软提醒）
 
 旧 `presets\*.txt` 仍可由旧 `/preset-config` / `/preset-save` 兼容接口读取，但新界面不调用；旧 `textEncoder` 全局字段只用于迁移。当前界面是：页签旁版本下拉 + 三级「修改配置」弹窗（功能 → 版本 → 文件/参数），DWD Adapter 在配置里显示并在引擎预检时检查。模型版本名必填且同页不能重复。
 
@@ -207,7 +207,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 - 旧配置只有一个合并的 `image` 页面；首次加载时自动一次性拆分。原 `image` 页面保留给文生图；`imgedit`（图生图）得到当前版本副本，保留名称和类型，复制 `checkpoint`、`textEncoder`、`imageVae`、旧版本已选的 `videoVae`、参数、`migrationPending` 和对应确认，清空 `loras`，生成新版本 id。标记为顶层 `imageEditSplitDone: true`；`imgedit` 已有版本或旧 image 为空时不复制，但仍写标记。没有「从文生图复制」按钮
 - `image`（文生图）不再有 `videoVae` 字段；`imgedit`（图生图）和 `repaint` 的 `videoVae` 仍是编码参考图/底图时的可选字段
-- DSH 本地生图 / 改图开关对应顶层配置 `imageToolsEnabled` 和接口 `GET/POST /image-tools`。开启时 `checkImageToolsConfig` 同时检查 `image` 与 `imgedit` 当前版本，两个都通过才注册 `tela_generate_image`（文生图）和 `tela_edit_image`（图生图）；任一页面配置改动后会重新检查，失败时错误里的 `pageId` 指向对应页面
+- DSH 本地生图 / 改图开关对应顶层配置 `imageToolsEnabled` 和接口 `GET/POST /image-tools`。开启时 `checkImageToolsConfig` 分别检查 `image` 与 `imgedit` 当前版本：全部通过时注册 `tela_generate_image`（文生图）和 `tela_edit_image`（图生图）；仅一个通过时放行并只注册对应工具，同时在工作台内显示可关闭的软提醒（`pageId` 指向未就绪页面）；两个都未通过才阻止开启。任一页面配置改动后会重新检查
 
 ### 提示词风格（AI 扩写）
 

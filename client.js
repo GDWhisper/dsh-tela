@@ -1120,6 +1120,8 @@ window.__ModuleLoader__.load({
       "DSH 本地生图 / 改图能力：": "DSH local image generation/editing: ",
       "DSH 本地生图 / 改图能力开关": "DSH local image generation/editing switch",
       "DSH 本地生图/改图能力当前未开启或不可用": "DSH local image generation/editing is currently off or unavailable",
+      "DSH 本地文生图能力当前未开启或不可用": "DSH local text-to-image capability is currently off or unavailable",
+      "DSH 本地图生图能力当前未开启或不可用": "DSH local image-edit capability is currently off or unavailable",
       "DWD 步数": "DWD steps",
       "DWD 步数方案": "DWD step option",
       "enabled 必须是 true 或 false": "enabled must be true or false",
@@ -1191,7 +1193,7 @@ window.__ModuleLoader__.load({
       "Sigma 值列表对应 ": "Sigma value list corresponds to ",
       "step 适配器）": "step adapter)",
       "tela 安装包 / 更新": "tela installer / updates",
-      "Tela 本地生图/改图说明：只有 `tela_generate_image` 和 `tela_edit_image` 出现在你的工具列表时，才可以生成或修改图片。若这两个工具不存在，不要声称能够生成或编辑图片；用户提出这类请求或询问时，请说明当前本地生图/改图能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开，请用户到图片页查看配置错误。": "Tela local image generation/editing notes: Only when `tela_generate_image` and `tela_edit_image` appear in your tool list can you generate or modify images. If these two tools do not exist, do not claim you can generate or edit images; when the user makes such a request or asks about it, explain that local image generation/editing is currently unavailable, and ask the user to check or turn on the “DSH local image generation/editing” switch to the right of the hardware status row at the top of Tela Workbench (VRAM / GPU / temperature / memory / GPU name); if the switch cannot be turned on, ask the user to check the configuration error on the image page.",
+      "Tela 本地生图/改图说明：`tela_generate_image`（文生图）和 `tela_edit_image`（图生图）各自以是否出现在你的工具列表为准。未出现的那个工具不要声称可用；用户提出对应请求或询问时，请说明当前该能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开或提示缺少配置，请用户到对应的图片页查看配置错误。": "Tela local image generation/editing notes: `tela_generate_image` (text to image) and `tela_edit_image` (image edit) are each available only if present in your tool list. Do not claim a missing tool is available; when the user requests or asks about it, explain that the capability is currently unavailable and ask them to check or turn on the “DSH local image generation/editing” switch to the right of the hardware status row at the top of Tela Workbench (VRAM / GPU / temperature / memory / GPU name); if it cannot be turned on or reports missing configuration, ask them to check the configuration error on the corresponding image page.",
       "Tela 改图": "Tela image edit",
       "Tela 工作台生图 / 改图能力：": "Tela Workbench image generation/editing: ",
       "Tela 生成的图片": "Tela generated image",
@@ -9411,11 +9413,27 @@ const normalizeRefSlots = (refs, limit) => {
       const toggleImageTools = () => run(async () => {
         const enabled = Boolean(state && state.imageTools && state.imageTools.enabled)
         const out = await call('POST', '/image-tools', { enabled: !enabled })
-        if (out && out.imageTools) {
-          setState((prev) => prev ? Object.assign({}, prev, { imageTools: out.imageTools }) : prev)
+        const nextInfo = out && out.imageTools ? out.imageTools : null
+        if (nextInfo) {
+          setState((prev) => prev ? Object.assign({}, prev, { imageTools: nextInfo }) : prev)
         }
-        if (!enabled && out && out.imageTools && out.imageTools.error) {
-          flash(String(out.imageTools.errorDetail || out.imageTools.error), c.error)
+        if (!enabled && nextInfo && nextInfo.enabled && nextInfo.partial) {
+          const readyPages = Array.isArray(nextInfo.readyPages) ? nextInfo.readyPages : []
+          const hasText = readyPages.includes('image')
+          const activeLabel = uiLang === 'en'
+            ? (hasText ? 'text to image' : 'image edit')
+            : (hasText ? '文生图' : '图生图')
+          const missingLabel = uiLang === 'en'
+            ? (hasText ? 'image edit' : 'text to image')
+            : (hasText ? '图生图' : '文生图')
+          const detail = String(nextInfo.errorDetail || nextInfo.error || '')
+          flash(uiLang === 'en'
+            ? ('Enabled ' + activeLabel + '; ' + missingLabel + ' is not ready yet' + (detail ? ': ' + detail : '.'))
+            : ('已开启' + activeLabel + '；' + missingLabel + '暂不可用' + (detail ? '：' + detail : '')), c.warn)
+          return
+        }
+        if (!enabled && nextInfo && nextInfo.error) {
+          flash(String(nextInfo.errorDetail || nextInfo.error), c.error)
           return
         }
         flash(uiLang === 'en'
@@ -14730,6 +14748,9 @@ const normalizeRefSlots = (refs, limit) => {
               const info = state && state.imageTools ? state.imageTools : null
               const enabled = Boolean(info && info.enabled)
               const ready = Boolean(info && info.ready)
+              const readyPages = Array.isArray(info && info.readyPages) ? info.readyPages : []
+              const partial = Boolean(enabled && ready && (info.partial || readyPages.length === 1))
+              const hasText = readyPages.includes('image')
               const checking = Boolean(info && info.checking)
               const unready = enabled && !ready && !checking
               const error = info && info.error ? String(info.error) : ''
@@ -14741,21 +14762,31 @@ const normalizeRefSlots = (refs, limit) => {
               const switchLabel = uiLang === 'en'
                 ? 'DSH local image generation / editing capability switch'
                 : 'DSH 本地生图 / 改图能力开关'
-              const title = error
+              const activeLabel = uiLang === 'en'
+                ? (hasText ? 'text to image' : 'image edit')
+                : (hasText ? '文生图' : '图生图')
+              const missingLabel = uiLang === 'en'
+                ? (hasText ? 'image edit' : 'text to image')
+                : (hasText ? '图生图' : '文生图')
+              const title = partial
                 ? (uiLang === 'en'
-                    ? 'Chat image capability unavailable: ' + detail
-                    : '聊天生图 / 改图能力当前不可用：' + detail)
-                : (unready
+                    ? ('Only ' + activeLabel + ' is enabled (' + missingLabel + ' not ready' + (error ? ': ' + detail : '') + '). Click to turn off; the engine is not stopped.')
+                    : ('当前仅开启' + activeLabel + '（' + missingLabel + '未就绪' + (error ? '：' + detail : '') + '）。点击关闭；不会停止引擎。'))
+                : (error
                     ? (uiLang === 'en'
-                        ? 'Chat image tools are not ready. Click to turn off and retry.'
-                        : '聊天生图 / 改图工具未就绪，请点击关闭后重试。')
-                    : (enabled
-                    ? (uiLang === 'en'
-                        ? 'Chat image capability is on. Click to turn it off; the engine is not stopped.'
-                        : '聊天生图 / 改图能力当前已开启。点击关闭；不会停止引擎。')
-                    : (uiLang === 'en'
-                        ? 'Chat image capability is off. Click to turn it on; the engine is not started.'
-                        : '聊天生图 / 改图能力当前已关闭。点击开启；不会启动引擎。')))
+                        ? 'Chat image capability unavailable: ' + detail
+                        : '聊天生图 / 改图能力当前不可用：' + detail)
+                    : (unready
+                        ? (uiLang === 'en'
+                            ? 'Chat image tools are not ready. Click to turn off and retry.'
+                            : '聊天生图 / 改图工具未就绪，请点击关闭后重试。')
+                        : (enabled
+                        ? (uiLang === 'en'
+                            ? 'Chat image capability is on. Click to turn it off; the engine is not stopped.'
+                            : '聊天生图 / 改图能力当前已开启。点击关闭；不会停止引擎。')
+                        : (uiLang === 'en'
+                            ? 'Chat image capability is off. Click to turn it on; the engine is not started.'
+                            : '聊天生图 / 改图能力当前已关闭。点击开启；不会启动引擎。'))))
               const segmentStyle = {
                 position: 'relative', zIndex: 1, width: 46, padding: '3px 0',
                 textAlign: 'center', fontSize: 12, fontWeight: 600, lineHeight: 1.4, whiteSpace: 'nowrap',
@@ -14818,11 +14849,20 @@ const normalizeRefSlots = (refs, limit) => {
             if (!info || !info.anomaly) return null
             const detail = String(info.errorDetail || info.error || (uiLang === 'en' ? 'configuration error' : '配置异常'))
             const targetPage = (info.pageId === 'image' || info.pageId === 'imgedit') ? info.pageId : ''
-            const prefix = info.enabled
-              ? (uiLang === 'en' ? 'DSH local image generation / editing issue: ' : 'DSH 本地生图 / 改图能力异常：')
-              : (uiLang === 'en'
-                  ? 'DSH local image generation / editing was turned off automatically: '
-                  : 'DSH 本地生图 / 改图能力已自动关闭：')
+            const readyPages = Array.isArray(info.readyPages) ? info.readyPages : []
+            const hasText = readyPages.includes('image')
+            const activeLabel = uiLang === 'en'
+              ? (hasText ? 'text to image' : 'image edit')
+              : (hasText ? '文生图' : '图生图')
+            const prefix = (info.enabled && info.ready && info.partial)
+              ? (uiLang === 'en'
+                  ? ('DSH local image generation / editing partially enabled (' + activeLabel + ' only): ')
+                  : ('DSH 本地生图 / 改图能力已部分开启（当前仅启用' + activeLabel + '）：'))
+              : (info.enabled
+                  ? (uiLang === 'en' ? 'DSH local image generation / editing issue: ' : 'DSH 本地生图 / 改图能力异常：')
+                  : (uiLang === 'en'
+                      ? 'DSH local image generation / editing was turned off automatically: '
+                      : 'DSH 本地生图 / 改图能力已自动关闭：'))
             const btnStyle = {
               flex: '0 0 auto', padding: '3px 10px', borderRadius: 6,
               border: '1px solid ' + c.borderStrong, background: c.layer2,

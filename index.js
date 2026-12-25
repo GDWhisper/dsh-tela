@@ -9278,9 +9278,12 @@ function presentationTelaImageToolValue(_args, value) {
   }
 }
 
+const IMAGE_TOOL_PAGES = ['image', 'imgedit']
+
 const imageTools = {
   enabled: false,
   ready: false,
+  readyPages: [],
   checking: false,
   error: '',
   errorDetail: '',
@@ -9292,6 +9295,7 @@ const imageTools = {
 let imageToolsTools = null
 let imageToolsHostCtx = null
 let imageToolsDisposers = []
+let imageToolsRegisteredKey = ''
 let imageToolsLoaded = false
 let imageToolsLock = Promise.resolve()
 
@@ -9302,9 +9306,14 @@ function withImageToolsLock(fn) {
 }
 
 function imageToolsSnapshot() {
+  const readyPages = Array.isArray(imageTools.readyPages) ? imageTools.readyPages.slice() : []
+  const enabled = Boolean(imageTools.enabled)
+  const ready = Boolean(imageTools.ready)
   return {
-    enabled: Boolean(imageTools.enabled),
-    ready: Boolean(imageTools.ready),
+    enabled,
+    ready,
+    readyPages,
+    partial: Boolean(enabled && ready && readyPages.length > 0 && readyPages.length < IMAGE_TOOL_PAGES.length),
     checking: Boolean(imageTools.checking),
     anomaly: Boolean(imageTools.error),
     error: imageTools.error || '',
@@ -9323,53 +9332,94 @@ function imageToolsConfigError(message, code, pageId = 'image') {
   return error
 }
 
+async function checkSingleImageToolPage(config, pageId) {
+  const label = PAGE_DEFS[pageId].label
+  const page = pageConfigFor(config, pageId)
+  if (!page) {
+    return {
+      ok: false,
+      pageId,
+      short: '未配置' + label + '模型',
+      error: imageToolsConfigError(
+        '「' + label + '」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。',
+        'IMAGE_TOOLS_UNCONFIGURED',
+        pageId,
+      ),
+    }
+  }
+  const version = pageVersionFor(config, pageId)
+  if (!version) {
+    return {
+      ok: false,
+      pageId,
+      short: '未配置' + label + '模型',
+      error: imageToolsConfigError(
+        '「' + label + '」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。',
+        'IMAGE_TOOLS_UNCONFIGURED',
+        pageId,
+      ),
+    }
+  }
+  const validation = await validateVersion(pageId, version)
+  if (!validation.ok) {
+    return {
+      ok: false,
+      pageId,
+      short: label + '配置检查未通过',
+      error: makeConfigPreflightError(pageId, version, validation),
+      versionName: version.name,
+    }
+  }
+  return { ok: true, pageId, versionName: version.name || '' }
+}
+
 async function checkImageToolsConfig() {
   try {
     const config = await readConfig()
-    const versions = []
-    for (const pageId of ['image', 'imgedit']) {
-      const label = PAGE_DEFS[pageId].label
-      const page = pageConfigFor(config, pageId)
-      if (!page) {
-        return {
-          ok: false,
-          short: '未配置' + label + '模型',
-          error: imageToolsConfigError(
-            '「' + label + '」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。',
-            'IMAGE_TOOLS_UNCONFIGURED',
-            pageId,
-          ),
-        }
+    const pages = {}
+    const readyPages = []
+    const versionNames = []
+    let firstFailed = null
+    for (const pageId of IMAGE_TOOL_PAGES) {
+      const result = await checkSingleImageToolPage(config, pageId)
+      pages[pageId] = result
+      if (result.ok) {
+        readyPages.push(pageId)
+        if (result.versionName) versionNames.push(result.versionName)
+      } else if (!firstFailed) {
+        firstFailed = result
       }
-      const version = pageVersionFor(config, pageId)
-      if (!version) {
-        return {
-          ok: false,
-          short: '未配置' + label + '模型',
-          error: imageToolsConfigError(
-            '「' + label + '」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。',
-            'IMAGE_TOOLS_UNCONFIGURED',
-            pageId,
-          ),
-        }
-      }
-      const validation = await validateVersion(pageId, version)
-      if (!validation.ok) {
-        return {
-          ok: false,
-          short: label + '配置检查未通过',
-          error: makeConfigPreflightError(pageId, version, validation),
-          versionName: version.name,
-        }
-      }
-      versions.push(version)
     }
-    const names = [...new Set(versions.map((version) => version.name).filter(Boolean))]
-    return { ok: true, versionName: names.join(' / ') }
+    const versionName = [...new Set(versionNames)].join(' / ')
+    if (!readyPages.length) {
+      return {
+        ok: false,
+        partial: false,
+        readyPages: [],
+        pages,
+        short: firstFailed ? firstFailed.short : '图片配置检查失败',
+        error: firstFailed ? firstFailed.error : new Error('图片配置检查失败'),
+        versionName: firstFailed ? firstFailed.versionName : '',
+      }
+    }
+    return {
+      ok: true,
+      partial: readyPages.length < IMAGE_TOOL_PAGES.length,
+      readyPages,
+      pages,
+      versionName,
+      warning: firstFailed ? {
+        short: firstFailed.short,
+        error: firstFailed.error,
+        pageId: firstFailed.pageId,
+      } : null,
+    }
   } catch (error) {
     diag(`image tools config check failed: ${String((error && error.stack) || error)}`)
     return {
       ok: false,
+      partial: false,
+      readyPages: [],
       short: '图片配置检查失败',
       error,
     }
@@ -9392,23 +9442,28 @@ function clearImageToolsIssue() {
 }
 
 function syncImageToolsRegistration() {
-  const should = Boolean(imageToolsHostCtx && imageToolsTools && imageTools.enabled && imageTools.ready)
-  if (should) {
-    if (!imageToolsDisposers.length) {
-      try {
-        imageToolsDisposers = registerTelaImageTools(imageToolsHostCtx, imageToolsTools)
-      } catch (error) {
-        imageTools.ready = false
-        imageTools.error = '聊天生图/改图工具注册失败'
-        imageTools.errorDetail = String((error && error.message) || error)
-        imageTools.pageId = ''
-        diag(`image tools register failed: ${String((error && error.stack) || error)}`)
-      }
-    }
-  } else if (imageToolsDisposers.length) {
+  const targetPages = (imageToolsHostCtx && imageToolsTools && imageTools.enabled && imageTools.ready)
+    ? (Array.isArray(imageTools.readyPages) ? imageTools.readyPages.filter((p) => IMAGE_TOOL_PAGES.includes(p)) : [])
+    : []
+  const targetKey = targetPages.slice().sort().join(',')
+  if (targetKey === imageToolsRegisteredKey) return
+  if (imageToolsDisposers.length) {
     for (const dispose of imageToolsDisposers.splice(0)) {
       try { dispose() } catch { /* already disposed */ }
     }
+  }
+  imageToolsRegisteredKey = ''
+  if (!targetPages.length) return
+  try {
+    imageToolsDisposers = registerTelaImageTools(imageToolsHostCtx, imageToolsTools, targetPages)
+    imageToolsRegisteredKey = targetKey
+  } catch (error) {
+    imageTools.ready = false
+    imageTools.readyPages = []
+    imageTools.error = '聊天生图/改图工具注册失败'
+    imageTools.errorDetail = String((error && error.message) || error)
+    imageTools.pageId = ''
+    diag(`image tools register failed: ${String((error && error.stack) || error)}`)
   }
 }
 
@@ -9421,6 +9476,7 @@ async function loadImageToolsPreference() {
     imageTools.checkedAt = Date.now()
     if (!imageTools.enabled) {
       imageTools.ready = false
+      imageTools.readyPages = []
       imageTools.error = ''
       imageTools.errorDetail = ''
       imageTools.pageId = ''
@@ -9431,17 +9487,25 @@ async function loadImageToolsPreference() {
     }
     imageTools.checking = true
     imageTools.ready = false
+    imageTools.readyPages = []
     syncImageToolsRegistration()
     pushState(true)
     const check = await checkImageToolsConfig()
     imageTools.checking = false
     if (check.ok) {
       imageTools.ready = true
+      imageTools.readyPages = check.readyPages.slice()
       imageTools.versionName = check.versionName || ''
-      clearImageToolsIssue()
+      if (check.partial && check.warning) {
+        setImageToolsIssue(check.warning.short, check.warning.error, check.versionName)
+      } else {
+        clearImageToolsIssue()
+      }
     } else {
       imageTools.enabled = false
       imageTools.ready = false
+      imageTools.readyPages = []
+      imageTools.versionName = ''
       setImageToolsIssue(check.short, check.error, check.versionName)
       await writeConfig({ imageToolsEnabled: false }).catch((error) => {
         diag(`image tools disable failed: ${String((error && error.message) || error)}`)
@@ -9458,6 +9522,7 @@ async function setImageToolsEnabled(enabled) {
       await writeConfig({ imageToolsEnabled: false })
       imageTools.enabled = false
       imageTools.ready = false
+      imageTools.readyPages = []
       imageTools.checking = false
       imageTools.versionName = ''
       clearImageToolsIssue()
@@ -9465,10 +9530,11 @@ async function setImageToolsEnabled(enabled) {
       pushState(true)
       return imageToolsSnapshot()
     }
-    if (imageTools.enabled && imageTools.ready) return imageToolsSnapshot()
+    if (imageTools.enabled && imageTools.ready && !imageToolsSnapshot().partial) return imageToolsSnapshot()
 
     imageTools.checking = true
     imageTools.ready = false
+    imageTools.readyPages = []
     syncImageToolsRegistration()
     pushState(true)
     const check = await checkImageToolsConfig()
@@ -9477,6 +9543,7 @@ async function setImageToolsEnabled(enabled) {
     if (!check.ok) {
       imageTools.enabled = false
       imageTools.ready = false
+      imageTools.readyPages = []
       imageTools.versionName = ''
       clearImageToolsIssue()
       syncImageToolsRegistration()
@@ -9487,8 +9554,13 @@ async function setImageToolsEnabled(enabled) {
     await writeConfig({ imageToolsEnabled: true })
     imageTools.enabled = true
     imageTools.ready = true
+    imageTools.readyPages = check.readyPages.slice()
     imageTools.versionName = check.versionName || ''
-    clearImageToolsIssue()
+    if (check.partial && check.warning) {
+      setImageToolsIssue(check.warning.short, check.warning.error, check.versionName)
+    } else {
+      clearImageToolsIssue()
+    }
     syncImageToolsRegistration()
     pushState(true)
     return imageToolsSnapshot()
@@ -9499,6 +9571,7 @@ async function dismissImageToolsIssue() {
   return withImageToolsLock(async () => {
     if (imageTools.enabled && !imageTools.ready) {
       imageTools.enabled = false
+      imageTools.readyPages = []
       await writeConfig({ imageToolsEnabled: false }).catch((error) => {
         diag(`image tools disable failed: ${String((error && error.message) || error)}`)
       })
@@ -9511,21 +9584,41 @@ async function dismissImageToolsIssue() {
   })
 }
 
-async function recheckImageToolsAfterConfigChange() {
+async function recheckImageToolsAfterConfigChange(changedPageId = '') {
   if (!imageToolsLoaded) return
   await withImageToolsLock(async () => {
     if (!imageTools.enabled && !imageTools.error) return
+    const prevReadyKey = Array.isArray(imageTools.readyPages) ? imageTools.readyPages.slice().sort().join(',') : ''
+    const hadError = Boolean(imageTools.error)
     imageTools.checking = true
     pushState(true)
     const check = await checkImageToolsConfig()
     imageTools.checking = false
     imageTools.checkedAt = Date.now()
     if (check.ok) {
-      imageTools.versionName = check.versionName || ''
-      clearImageToolsIssue()
-      imageTools.ready = Boolean(imageTools.enabled)
+      if (imageTools.enabled) {
+        const nextReadyKey = check.readyPages.slice().sort().join(',')
+        imageTools.ready = true
+        imageTools.readyPages = check.readyPages.slice()
+        imageTools.versionName = check.versionName || ''
+        if (check.partial && check.warning) {
+          const missingPage = check.warning.pageId || ''
+          if (hadError || changedPageId === missingPage || nextReadyKey !== prevReadyKey) {
+            setImageToolsIssue(check.warning.short, check.warning.error, check.versionName)
+          }
+        } else {
+          clearImageToolsIssue()
+        }
+      } else {
+        imageTools.ready = false
+        imageTools.readyPages = []
+        imageTools.versionName = ''
+        clearImageToolsIssue()
+      }
     } else {
       imageTools.ready = false
+      imageTools.readyPages = []
+      imageTools.versionName = ''
       setImageToolsIssue(check.short, check.error, check.versionName)
       if (imageTools.enabled) {
         imageTools.enabled = false
@@ -9541,7 +9634,7 @@ async function recheckImageToolsAfterConfigChange() {
 
 async function recheckImageToolsForPage(pageId) {
   if (pageId !== 'image' && pageId !== 'imgedit') return
-  await recheckImageToolsAfterConfigChange().catch((error) => {
+  await recheckImageToolsAfterConfigChange(pageId).catch((error) => {
     diag(`image tools recheck failed: ${String((error && error.stack) || error)}`)
   })
 }
@@ -9552,10 +9645,11 @@ function telaImageToolsModelNote() {
   // The precise state is shown inside the Tela workbench (the switch tooltip
   // and dismissible notice); the model only needs the generic rule and the
   // place to send the user.
-  return 'Tela 本地生图/改图说明：只有 `tela_generate_image` 和 `tela_edit_image` 出现在你的工具列表时，才可以生成或修改图片。若这两个工具不存在，不要声称能够生成或编辑图片；用户提出这类请求或询问时，请说明当前本地生图/改图能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开，请用户到图片页查看配置错误。'
+  return 'Tela 本地生图/改图说明：`tela_generate_image`（文生图）和 `tela_edit_image`（图生图）各自以是否出现在你的工具列表为准。未出现的那个工具不要声称可用；用户提出对应请求或询问时，请说明当前该能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开或提示缺少配置，请用户到对应的图片页查看配置错误。'
 }
 
-function registerTelaImageTools(hostCtx, tools) {
+function registerTelaImageTools(hostCtx, tools, readyPages = IMAGE_TOOL_PAGES) {
+  const allowed = new Set(Array.isArray(readyPages) ? readyPages : IMAGE_TOOL_PAGES)
   const output = {
     schema: TELA_IMAGE_TOOL_OUTPUT_SCHEMA,
     render: renderTelaImageToolValue,
@@ -9563,6 +9657,7 @@ function registerTelaImageTools(hostCtx, tools) {
   }
   const disposers = []
   try {
+    if (allowed.has('image')) {
     disposers.push(tools.register({
     name: 'tela_generate_image',
     description: '根据提示词生成一张图片（H3-Image）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到 Tela 图片库；这个工具不会生成视频。默认 1:1、约 4MP。',
@@ -9583,8 +9678,8 @@ function registerTelaImageTools(hostCtx, tools) {
     },
     output,
     async execute(args) {
-      if (!imageTools.enabled || !imageTools.ready) {
-        throw new Error('DSH 本地生图/改图能力当前未开启或不可用' + (imageTools.error ? '：' + imageTools.error : ''))
+      if (!imageTools.enabled || !imageTools.ready || !imageTools.readyPages.includes('image')) {
+        throw new Error('DSH 本地文生图能力当前未开启或不可用' + (imageTools.error ? '：' + imageTools.error : ''))
       }
       const prompt = telaImageToolPrompt(args)
       const size = telaImageToolSize(args, [1, 1])
@@ -9593,7 +9688,9 @@ function registerTelaImageTools(hostCtx, tools) {
       return telaImageToolValue(hostCtx, result)
     },
   }))
+    }
 
+    if (allowed.has('imgedit')) {
     disposers.push(tools.register({
     name: 'tela_edit_image',
     description: '根据文字指令修改已有图片（H3-Image 图生图）。当用户想改图、换背景、加删元素、调整风格或对刚生成的图片继续修改时使用。请先用你自己的语言能力写出完整、具体的修改提示词。若当前用户消息附带了图片，省略 images，工具会自动使用当前消息里的图片；修改之前生成的图片时，把那张图片的保存路径填进 images。最多 16 张参考图。',
@@ -9619,8 +9716,8 @@ function registerTelaImageTools(hostCtx, tools) {
     },
     output,
     async execute(args, exec) {
-      if (!imageTools.enabled || !imageTools.ready) {
-        throw new Error('DSH 本地生图/改图能力当前未开启或不可用' + (imageTools.error ? '：' + imageTools.error : ''))
+      if (!imageTools.enabled || !imageTools.ready || !imageTools.readyPages.includes('imgedit')) {
+        throw new Error('DSH 本地图生图能力当前未开启或不可用' + (imageTools.error ? '：' + imageTools.error : ''))
       }
       const prompt = telaImageToolPrompt(args)
       const sources = await telaImageToolEditSources(exec, args, hostCtx)
@@ -9630,6 +9727,7 @@ function registerTelaImageTools(hostCtx, tools) {
       return telaImageToolValue(hostCtx, result)
     },
   }))
+    }
   } catch (error) {
     for (const dispose of disposers.splice(0)) {
       try { dispose() } catch { /* already disposed */ }
@@ -9759,18 +9857,25 @@ export function apply(ctx) {
   // The chat image tools are registered on the optional tools service only
   // while the global image-tools switch is on and the image config passes.
   ctx.inject(['tools'], (toolsCtx) => {
+    if (imageToolsTools && imageToolsTools !== toolsCtx.tools) {
+      for (const dispose of imageToolsDisposers.splice(0)) {
+        try { dispose() } catch { /* already disposed */ }
+      }
+      imageToolsRegisteredKey = ''
+    }
     imageToolsTools = toolsCtx.tools
     toolsCtx.effect(() => () => {
       if (imageToolsTools === toolsCtx.tools) {
         imageToolsTools = null
         imageToolsDisposers = []
+        imageToolsRegisteredKey = ''
       }
     }, `${name}: image tools registry`)
     syncImageToolsRegistration()
   })
 
-  // Keep the model aware of an unavailable capability even when its tools are
-  // hidden. With the capability ready this section contributes no text.
+  // Keep the model aware of unavailable local image capabilities using a
+  // constant note so state changes do not emit system prompt update rows.
   ctx.inject(['systemPrompt'], (promptCtx) => {
     promptCtx.effect(() => promptCtx.systemPrompt.section({
       name: 'tela-workbench:image-tools',

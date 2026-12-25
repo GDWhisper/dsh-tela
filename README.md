@@ -23,7 +23,7 @@ Repository: <https://github.com/gjunyoung/dsh-tela> · Latest release: [v1.6.0](
   - scene replacement (Viggle Edit): pin target frames to their source frames when composition must be locked; unpinned images are references only, and the model chooses where they land
 - Audio controls: first/last-frame and long-video jobs choose between generating audio and no audio and default to generating audio; reference jobs keep **自动** (reuse the guide video's audio when possible), forced original audio, generate, and no audio; person-replacement and scene-replacement jobs keep the guide video's original audio
 - Text-to-image, reference-image editing, and canvas redraw with MiniMax-H3-Image / Ref2VA; results are saved in the image library
-- Enable the **DSH local image generation/editing** switch in the top hardware-status row to expose `tela_generate_image` (using **文生图**) and `tela_edit_image` (using **图生图**); both image pages must pass model validation
+- Enable the **DSH local image generation/editing** switch in the top hardware-status row to expose `tela_generate_image` (using **文生图**) and/or `tela_edit_image` (using **图生图**); each page is checked independently, so passing one enables that tool with a dismissible soft notice for the other, and enabling is blocked only when neither passes
 - Viggle reference slots and result task lists use the same image-slot and job-row behavior as the first/last-frame page
 - Upscale existing clips with RelayVSR or SeedVR2; the model version includes the upscaler and its matched VAE, and the task list shows newest jobs first
 - Video library: playback in the shared player (the complete file is loaded before playback and uses browser-native controls for reliable seeking), reveal, delete, merge selected clips, continue from the last frame, auto-save, thumbnails, and run metadata
@@ -163,7 +163,7 @@ This is an unofficial community integration. If you are unsure whether your use 
 - 生成首尾帧、参考图、长视频、人物替换和场景替换视频；人物替换支持由 harness 驱动的 AI 读图：放 1–4 张参考图（不要求固定分组或脸部特写/三视图配对），在「目标与参考图映射」中写清每张参考图对应哪个人，模型读取固定 skill 和可编辑补充经验后自己写官方 MiniMax-H3 六段式，harness 校验并最多修复一次（模型不调用工具，需要支持图片输入的模型）；人物替换参考图可不钉帧，场景替换目标帧建议钉帧
 - 长视频：默认使用 AI 动态规划（AI 自行决定 2–12 段和每段 5–362 帧，帧数必须符合 `17n+5`）；开始后逐段按实际首帧/上一段真实尾帧写提示词，再自动串行生成并合并；首帧模式第 1 段使用上传首帧，纯文字规划第 1 段不使用首帧；长视频规划与逐段提示词写作不按模型是否支持图片输入做降级；需要手写片段提示词时可切到「手动分镜」
 - 文生图、参考图改图和底图重绘：结果保存到图片库；参考图改图最多支持 16 张参考图
-- 顶部硬件状态行的「DSH 本地生图 / 改图能力」开关打开后，DSH 对话中提供 `tela_generate_image`（使用文生图）和 `tela_edit_image`（使用图生图）；两个图片模型页都必须通过配置检查
+- 顶部硬件状态行的「DSH 本地生图 / 改图能力」开关打开后，DSH 对话按可用情况提供 `tela_generate_image`（使用文生图）和/或 `tela_edit_image`（使用图生图）；两个图片模型页独立检查，仅一个通过时也会放行并注册对应工具、另一页在工作台内做可关闭的软提醒，两个都未通过才阻止开启
 - 参考图页音频可选“自动 / 沿用参考视频原声 / 生成 / 无音频”；自动在只有一个带原声的参考视频且没有额外音频时沿用原声。参考图、参考视频画面、参考原声、额外音频都会显示引用标签；额外音频区默认收起，需要时再点“添加额外音频”。参考视频自带的声音和额外音频的编号关系会明确显示；写完提示词后可用“规范提示词”把口语化的素材引用改成正确标签，AI 扩写也使用同一份标签清单
 - 首尾帧的音频只有“生成音频 / 无音频”两个显式选项，默认生成音频（不再提供“自动”）；长视频也只提供“生成音频 / 无音频”，人物替换 / 场景替换固定沿用引导视频原声
 - 人物替换 / 场景替换的参考图槽与首尾帧共用拖动、粘贴、上传、更换和放大逻辑；下方任务结果也与首尾帧使用同一套任务行

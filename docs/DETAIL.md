@@ -32,7 +32,7 @@
   - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
   - 参考图（Ref2VA）：最多 9 个参考图/视频 + 4 个额外音频；新镜头音频默认“自动”，只有一个带声音的参考视频且没有额外音频时沿用原声，否则生成音频；参考图、参考视频画面、参考原声、额外音频都显示引用标签；额外音频区默认收起，需要时点“添加额外音频”；参考视频自带的声音和额外音频按 Tela 顺序显示标签并明确提示编号关系
   - 图片（H3-Image）：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；图生图可另选视频 VAE 编码参考图。重绘固定使用 Ref2VA 主模型 + 图片 VAE 生成静帧；结果进入图片库
-- **本地生图 / 改图（DSH 工具）**：顶部硬件状态行有「DSH 本地生图 / 改图能力」开关；开启后 DSH 对话提供 `tela_generate_image`（使用文生图当前版本）和 `tela_edit_image`（使用图生图当前版本）。两个图片模型页的当前版本都必须通过检查才会注册工具；任一图片模型页改动后会重新检查。配置错误会指出对应页面
+- **本地生图 / 改图（DSH 工具）**：顶部硬件状态行有「DSH 本地生图 / 改图能力」开关；开启后 DSH 对话按可用情况提供 `tela_generate_image`（使用文生图当前版本）和/或 `tela_edit_image`（使用图生图当前版本）。两个图片模型页独立检查：仅一个通过时也会放行并注册对应工具，另一个未就绪时在工作台内做可关闭的软提醒；两个都未通过才阻止开启。任一图片模型页改动后会重新检查
 - **长视频**：默认「AI 动态」模式：AI 先规划 2–12 段和每段 5–362 帧（`17n+5`），开始生成后由 AI 在每段提交前根据实际首帧/上一段真实末帧写该段提示词，再自动串行生成并合并；纯文字规划与首帧规划分别对应第 1 段无首帧/使用用户首帧。「手动分镜」保留原有编辑片段流程。音频只提供「生成音频 / 无音频」，默认生成音频
 - **人物替换 / 场景替换（Viggle Remake）**：引导视频 + 参考图 + 提示词；人物替换支持「AI 读图生成」：上传 1–4 张参考图（不要求固定分组或脸部特写/三视图配对），先在「目标与参考图映射」中指定每张参考图对应哪个人；harness 用当前 DSH 视觉模型做场景规划，按固定 skill 和可编辑补充经验让模型写官方 MiniMax-H3 六段式，再校验并最多修复一次（模型不调用工具，需要支持图片输入的模型）。钉帧可选；场景替换目标帧建议钉到来源帧（不钉时只作为外观参考、构图由模型决定）。参考图槽和下方任务结果分别复用首尾帧的图片槽与任务列表交互；人物替换最多 4 张参考图、场景替换最多 2 张目标帧；音频固定沿用引导视频原声。带 ffmpeg 小工具（帧率、裁剪、转码、帧数、normalize）
 - **超分**：独立 `tela render` 进程，源文件来自视频库；模型和配套 VAE 都来自「超分」页当前版本
@@ -134,7 +134,7 @@
 
 - `GET /model-config?page=<id>` 返回功能、所有版本、版本默认参数、校验结果、扫描候选和扫描目录（`candidates`、`scanDirs`）
 - `GET /model-candidates` 返回当前候选和扫描目录；`POST /model-candidates` 清除 30 秒缓存后强制重新扫描。ComfyUI 模型目录通过 `POST /settings { comfyDir }` 保存
-- `GET /image-tools` 返回本地生图 / 改图开关状态和错误；`POST /image-tools { enabled }` 请求开启或关闭，`POST /image-tools { dismiss: true }` 关闭工作台内的异常提示（与 `enabled` 互斥；若处于已开启但未就绪状态会一并关闭并持久化）。开启时会同时检查 `image` 和 `imgedit` 页面的当前版本
+- `GET /image-tools` 返回本地生图 / 改图开关状态、已就绪页面（`readyPages` / `partial`）和提示信息；`POST /image-tools { enabled }` 请求开启或关闭，`POST /image-tools { dismiss: true }` 关闭工作台内的提示（与 `enabled` 互斥；仅在已开启但未就绪时一并关闭并持久化，部分开启时保留已就绪工具）。开启时分别检查 `image` 和 `imgedit` 页面的当前版本，至少一个通过即放行并对未就绪页做软提醒
 - `POST /model-config/check` 只检查、不写盘，请求体与 save 相同；返回 `version.validation`
 - `POST /model-config/save` 保存版本；可以保存未通过校验的版本；版本名称必填且同页不能重复。`confirmMigration` 清除迁移标记，`confirmRoles` 记录用户对未知角色的确认，新建版本可用 `activate`
 - `POST /model-config/active` 切换当前版本；任务运行中会返回 409
@@ -239,7 +239,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | GET | `/events` | SSE 长连接，推送引擎/任务/超分/长视频进度 |
 | GET | `/settings` / POST `/settings` | 读取或保存引擎设置；新界面只展示 `exe`，旧字段仅兼容/迁移使用 |
 | GET | `/model-config?page=` | 读取功能版本、默认值和校验结果 |
-| GET / POST | `/image-tools` | 读取、切换 DSH 本地生图 / 改图能力开关，或关闭异常提示（`{ dismiss: true }`） |
+| GET / POST | `/image-tools` | 读取、切换 DSH 本地生图 / 改图能力开关，或关闭工作台内的提示（`{ dismiss: true }`） |
 | POST | `/model-config/check`、`/model-config/save`、`/model-config/active`、`/model-config/delete`、`/model-config/duplicate` | 保存前检查、保存、切换、删除、复制模型版本 |
 | GET | `/preset-config` / POST `/preset-save` | 旧版固定预设配置兼容接口（新界面不使用） |
 | POST | `/scan` | 重新发现 tela 并跑 doctor |
