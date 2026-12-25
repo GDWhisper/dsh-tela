@@ -2141,31 +2141,82 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-lora-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
         '.tw-lora-row>.tw-file-input{flex:1 1 180px}',
         '.tw-lora-control{width:80px;height:34px;padding:0 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none}',
+        // Mobile-only chrome hidden on desktop (>680px).
+        '.tw-head-mobile-actions{display:none;align-items:center;gap:6px;position:relative;flex:0 0 auto}',
+        '.tw-head-icon-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);width:32px;height:32px;padding:0;border-radius:8px;display:grid;place-items:center;font:inherit;cursor:pointer;box-sizing:border-box}',
+        '@media (hover:hover){.tw-head-icon-btn:hover{background:var(--dsw-alias-bg-layer-2)}}',
+        '.tw-head-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:200;min-width:176px;padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 18px 44px -14px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.12);display:grid;gap:2px}',
+        '.tw-head-menu-item{appearance:none;width:100%;box-sizing:border-box;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}',
+        '@media (hover:hover){.tw-head-menu-item:hover{background:var(--dsw-alias-bg-layer-2)}}',
+        '.tw-head-menu-item.is-danger{color:var(--dsw-alias-state-error-primary)}',
+        '.tw-head-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}',
+        '.tw-engine-env-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;font-size:12.5px}',
+        '.tw-nav-util-desktop{display:flex;gap:4px;align-items:center;flex-wrap:wrap}',
+        '.tw-slot-btn-short{display:none}',
+        '.tw-engine-mobile-bar{display:none}',
+        '.tw-engine-desktop-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
+        '.tw-engine-mobile-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-engine-mobile-toggle{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:2px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:0 0 auto}',
+        '.tw-engine-mobile-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}',
+        '.tw-nav-subbar{display:none;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);min-width:0}',
+        '.tw-nav-util-links{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}',
+        '.tw-nav-util-links::-webkit-scrollbar{display:none}',
+        '.tw-nav-util-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:5px 8px;border-radius:7px;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;flex:0 0 auto}',
+        '.tw-nav-util-btn.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:500}',
+        '.tw-nav-config-compact{appearance:none;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;height:30px;padding:0 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer}',
+        '.tw-nav-config-compact.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 52%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent);color:var(--dsw-alias-state-warn-primary)}',
+        '.tw-shot-actual{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 12px}',
+        '.tw-shot-submit{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}',
+        '.tw-llm-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+        '.tw-llm-head-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+        '.tw-llm-head-sub{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-llm-head-spacer{flex:1}',
         // Panel-width driven narrow layouts via [data-tw-narrow] updated by the
         // existing ResizeObserver in Panel(). Avoids container-type:inline-size
         // on ancestors of position:fixed overlays, toasts, and floating menus.
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-panel{padding:12px 12px 32px;gap:12px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-panel{padding:10px 12px 28px;gap:14px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-card{border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-inset{box-shadow:none;border-radius:10px;padding:10px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-shot-actual{border:none;background:var(--dsw-alias-bg-layer-2);padding:8px 10px;font-size:12px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-bar{flex-wrap:nowrap;gap:8px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-brand{flex:1 1 auto;align-items:center}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-brand h1{font-size:17px!important}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-brand>span{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-tools{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-mobile-actions{display:inline-flex}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-strip{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-strip.is-open{display:flex;padding:10px 12px;gap:6px 12px;font-size:12px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card{padding:11px 12px!important}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-panel-root[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-desktop-row{display:flex;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1);gap:8px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:block}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row{display:flex}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-config,.tw-panel-root[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-subbar{display:flex}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-col,.tw-panel-root[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
+        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
         '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-head{display:none}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:22px minmax(0,1fr);gap:6px 8px;padding:10px 8px;margin-top:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);align-items:start}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:20px minmax(0,1fr);gap:5px 8px;padding:12px 2px;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;border-radius:0;align-items:start}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-head + .tw-lib-row{border-top:none}',
         '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-check{grid-row:1;padding-top:2px}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:4px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere;font-size:12.5px;font-weight:500;line-height:1.4}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:2px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
         '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stat{text-align:left}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;margin-top:2px}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
+        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
         '.tw-panel-root[data-tw-narrow~="820"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
         '.tw-panel-root[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
         '.tw-panel-root[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-tools{justify-content:flex-start;width:100%}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-sep{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav{flex-wrap:wrap;height:auto;gap:8px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-version{max-width:150px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-config{flex:1 1 100%;width:100%;min-height:38px;grid-template-columns:20px minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-config-sub{white-space:normal}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-col,.tw-panel-root[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
         '.tw-panel-root[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
         '.tw-panel-root[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
         '.tw-panel-root[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
@@ -2176,17 +2227,33 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-body{padding:12px 14px 14px}',
         '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-foot{padding:10px 14px 12px}',
         '.tw-panel-root[data-tw-narrow~="540"] .tw-audio-grid,.tw-panel-root[data-tw-narrow~="540"] .tw-grid-2{grid-template-columns:minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%;gap:6px}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-shot-submit>button:first-child{width:100%;height:40px!important;font-size:13.5px!important}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-shot-submit>span{display:none}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-shot-submit>.tw-shot-submit-spacer{display:none}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-title{grid-column:1;grid-row:1}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-close{grid-column:2;grid-row:1;justify-self:end}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-sub{grid-column:1 / -1;grid-row:2}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
+        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
         '.tw-panel-root[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-panel-root[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-panel-root[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
         '.tw-panel-root[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
         '.tw-panel-root[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
         '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
         '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-model-row>button{justify-self:end}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
         '.tw-panel-root[data-tw-narrow~="440"] .tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}',
         '.tw-panel-root[data-tw-narrow~="440"] .tw-step-refs{gap:10px}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-slot-hint{display:none}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-upload-btn{padding:4px 8px!important;font-size:11px!important;max-width:100%;box-sizing:border-box}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-full{display:none}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-short{display:inline}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-nav-util-btn{padding:4px 5px;font-size:11.5px}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-nav-config-compact{height:28px;padding:0 8px;font-size:11.5px}',
+        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label{font-size:10.5px!important;line-height:1.3!important}',
         '.tw-panel-root[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
         '.tw-panel-root[data-tw-narrow~="320"] .tw-grid-3,.tw-panel-root[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-panel-root[data-tw-narrow~="320"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}',
         // Touch-device ergonomics: 16px input floor prevents iOS Safari auto-zoom,
         // and compact controls grow slightly for finger targets.
         '@media (pointer:coarse){',
@@ -2197,7 +2264,8 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-form input:not([type=checkbox]):not([type=radio]):not([type=file]),',
         '.tw-form select,.tw-form textarea{font-size:16px!important}',
         '.tw-slot-clear{width:30px;height:30px;line-height:30px;font-size:16px}',
-        '.tw-head-link,.tw-head-btn,.tw-nav-tab,.tw-nav-version,.tw-file-btn,.tw-start-main,.tw-start-pick{min-height:38px}',
+        '.tw-head-link,.tw-head-btn,.tw-nav-tab,.tw-nav-version,.tw-file-btn,.tw-start-main,.tw-start-pick,.tw-head-icon-btn,.tw-nav-config-compact,.tw-nav-util-btn,.tw-engine-mobile-bar button{min-height:38px}',
+        '.tw-head-icon-btn{min-width:38px}',
         '.tw-cfg-close{min-width:36px;min-height:36px;display:grid;place-items:center}',
         '}',
       ].join('')
@@ -2555,7 +2623,7 @@ const normalizeRefSlots = (refs, limit) => {
             },
           },
           h('div', { style: { fontSize: 34, lineHeight: 1, fontWeight: 200 } }, '+'),
-          h('div', { style: { fontSize: 11, lineHeight: 1.5 } }, '拖入或粘贴',
+          h('div', { className: 'tw-slot-hint', style: { fontSize: 11, lineHeight: 1.5 } }, '拖入或粘贴',
             h('br'),
             '图片到这里')),
       broken ? h('div', {
@@ -2792,6 +2860,7 @@ const normalizeRefSlots = (refs, limit) => {
         },
       },
         h('div', {
+          className: 'tw-slot-label',
           style: {
             display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0 6px',
             flexWrap: 'wrap', textAlign: 'center', lineHeight: 1.5,
@@ -2802,13 +2871,15 @@ const normalizeRefSlots = (refs, limit) => {
         h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept, fill }),
         h('div', { style: { display: 'flex', gap: 6, marginTop: 2, flexWrap: 'wrap', justifyContent: 'center' } },
           h('button', {
-            type: 'button', onClick: pick,
+            type: 'button', onClick: pick, className: 'tw-slot-upload-btn',
             style: {
               padding: '5px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
               border: '1px solid ' + SLOT_BUTTON_BORDER, background: c.layer2, color: c.text,
               boxShadow: '0 1px 2px rgba(0,0,0,0.08)', fontWeight: 500, whiteSpace: 'nowrap',
             },
-          }, file ? '更换素材' : (accept && accept.includes('video') ? '上传图片/视频' : '上传图片')),
+          },
+          h('span', { className: 'tw-slot-btn-full' }, file ? '更换素材' : (accept && accept.includes('video') ? '上传图片/视频' : '上传图片')),
+          h('span', { className: 'tw-slot-btn-short' }, file ? (uiLang === 'en' ? 'Change' : '更换') : (uiLang === 'en' ? 'Upload' : '上传'))),
         ),
         h('input', {
           ref: inputRef, type: 'file',
@@ -5439,7 +5510,7 @@ const normalizeRefSlots = (refs, limit) => {
       }, file))
     }
 
-    function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning }) {
+    function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning, mobileExpanded, onToggleMobileExpanded, mobileSysSummary, mobileModelLabel, mobileAlert, mobileNeedsConfig, onMobileConfigure }) {
       const [installDir, setInstallDir] = React.useState('')
       const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = React.useState('')
       const installRoot = String(engine.exe || '').replace(/[\\/]bin[\\/]tela\.exe$/i, '')
@@ -5525,11 +5596,51 @@ const normalizeRefSlots = (refs, limit) => {
               style: { height: 32, fontSize: 12 },
             }) : null))
       }
+      const hasMobileAlert = Boolean(mobileAlert || engine.status === 'error' || (detected && !detected.exe) || hasUpdate || showInstallError || installRunning || mediaMissing)
       return h('section', {
-        className: 'tw-card',
+        className: 'tw-card tw-engine-card' + (mobileExpanded ? ' is-open' : ''),
         style: { padding: 16 },
       },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
+      h('div', { className: 'tw-engine-mobile-bar' },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
+          h('span', { style: { width: 7, height: 7, borderRadius: 999, background: tone, flex: '0 0 auto' } }),
+          h('span', { style: { fontSize: 13, fontWeight: 600, color: c.text, flex: '0 0 auto', whiteSpace: 'nowrap' } }, label),
+          mobileModelLabel ? h('span', {
+            title: mobileModelLabel,
+            style: { flex: '1 1 auto', minWidth: 0, fontSize: 12, color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+          }, mobileModelLabel) : h('div', { style: { flex: 1 } }),
+          engine.status === 'ready'
+            ? button(uiLang === 'en' ? 'Stop' : '停止', onStop, { disabled: busy, style: { height: 30, padding: '0 12px', fontSize: 12, flex: '0 0 auto' } })
+            : mobileNeedsConfig && onMobileConfigure
+              ? button(uiLang === 'en' ? 'Configure' : '去配置', onMobileConfigure, {
+                  primary: true,
+                  disabled: Boolean(busy),
+                  title: uiLang === 'en' ? 'Complete model configuration first' : '请先完成模型配置',
+                  style: { height: 30, padding: '0 12px', fontSize: 12, flex: '0 0 auto' },
+                })
+              : button(engine.status === 'starting' ? (uiLang === 'en' ? 'Starting…' : '启动中…') : (uiLang === 'en' ? 'Start' : '启动'), onStart, {
+                  primary: true,
+                  disabled: Boolean(startDisabled || busy || engine.status === 'starting' || workRunning),
+                  title: workRunning
+                    ? (uiLang === 'en' ? 'Finish active jobs before starting or switching engine' : '当前有任务运行，完成后再启动或切换引擎')
+                    : startTitle,
+                  style: { height: 30, padding: '0 14px', fontSize: 12, flex: '0 0 auto' },
+                })),
+        h('div', { className: 'tw-engine-mobile-meta' },
+          h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: mono } },
+            mobileSysSummary || envText),
+          h('button', {
+            type: 'button',
+            className: 'tw-engine-mobile-toggle',
+            'aria-expanded': Boolean(mobileExpanded),
+            onClick: onToggleMobileExpanded,
+          },
+          hasMobileAlert ? h('span', { className: 'tw-engine-mobile-dot', 'aria-hidden': true }) : null,
+          h('span', null, mobileExpanded
+            ? (uiLang === 'en' ? 'Hide details' : '收起详情')
+            : (uiLang === 'en' ? 'Engine & stats' : '引擎与监控')),
+          h('span', { 'aria-hidden': true, style: { fontSize: 10, opacity: 0.7 } }, mobileExpanded ? '▴' : '▾')))),
+      h('div', { className: 'tw-engine-desktop-row' },
         h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, '引擎'),
         chip(label, tone),
         // Resource caps sit beside the status because they describe how the engine
@@ -5609,7 +5720,7 @@ const normalizeRefSlots = (refs, limit) => {
             ? button('启动引擎', onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: '0 12px', fontSize: 12.5 } })
             : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 34, padding: '0 12px', fontSize: 12.5 } }))),
       ),
-      modelStatus ? h('div', { style: { width: '100%' } }, modelStatus) : null,
+      modelStatus ? h('div', { className: 'tw-engine-model-wrap', style: { width: '100%' } }, modelStatus) : null,
       // Discovery: which binary we found, and whether the model layout it sees
       // is complete. This is the row a first-time user reads first.
       detected && !detected.exe
@@ -5726,9 +5837,9 @@ const normalizeRefSlots = (refs, limit) => {
                   }, uiLang === 'en' ? 'Dismiss' : '关闭'))))
         : null,
       h('div', {
+        className: 'tw-engine-env-row',
         style: {
-          display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap',
-          marginTop: 12, paddingTop: 10, borderTop: '1px solid ' + c.border, fontSize: 12.5,
+          borderTop: '1px solid ' + c.border,
         },
       },
       h('span', { style: { color: c.text2, flex: '0 0 auto' } }, '环境'),
@@ -5749,7 +5860,7 @@ const normalizeRefSlots = (refs, limit) => {
       h('div', { style: { flex: 1 } }),
       utilityTabs && utilityTabs.length
         ? h('div', {
-            style: { display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' },
+            className: 'tw-nav-util-desktop',
           }, utilityTabs.map(([id, label]) => h('button', {
             key: id,
             type: 'button',
@@ -8749,8 +8860,34 @@ const normalizeRefSlots = (refs, limit) => {
       (target && target.nodeType && root.contains(target))
       || (active && root.contains(active)))
   }
-  const navScrollRef = React.useRef(null)
+      const navScrollRef = React.useRef(null)
       const skipNavScrollRef = React.useRef(null)
+      const mobileMenuRef = React.useRef(null)
+      const mobileMenuBtnRef = React.useRef(null)
+      const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+      const [mobileEngineOpen, setMobileEngineOpen] = React.useState(false)
+      React.useEffect(() => {
+        if (!mobileMenuOpen) return undefined
+        const onPointerDown = (event) => {
+          if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target)) {
+            setMobileMenuOpen(false)
+          }
+        }
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            setMobileMenuOpen(false)
+            if (mobileMenuBtnRef.current && typeof mobileMenuBtnRef.current.focus === 'function') {
+              mobileMenuBtnRef.current.focus()
+            }
+          }
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        window.addEventListener('keydown', onKeyDown)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          window.removeEventListener('keydown', onKeyDown)
+        }
+      }, [mobileMenuOpen])
       const syncPanelVars = () => {
         const element = panelRootRef.current
         if (!element) return
@@ -8766,6 +8903,7 @@ const normalizeRefSlots = (refs, limit) => {
         if (element.getAttribute('data-tw-narrow') !== narrow) {
           element.setAttribute('data-tw-narrow', narrow)
         }
+        if (width > 680) setMobileMenuOpen(false)
       }
       React.useEffect(() => {
         syncPanelVars()
@@ -12190,11 +12328,7 @@ const normalizeRefSlots = (refs, limit) => {
           '一采 + 二采 = 总步数；每步 sigma 由 Tela 按当前模型调度自动生成。' +
           '总步数在「修改模型配置 → 二采总步数方案」里改。')) : null,
         h('div', {
-          style: {
-            display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-            fontSize: 12.5, color: c.text2, background: c.layer1,
-            border: '1px solid ' + c.borderStrong, borderRadius: 8, padding: '8px 12px',
-          },
+          className: 'tw-shot-actual',
         },
           h('span', null, '实际：'),
           h('b', { style: { color: c.text, fontFamily: mono } },
@@ -12229,10 +12363,10 @@ const normalizeRefSlots = (refs, limit) => {
         }, !Number.isFinite(manualTypedFrames)
           ? '帧数输入无法识别，会按 ' + frames + ' 帧提交。'
           : '手动帧数会按 17n+5 对齐为 ' + frames + ' 帧提交。') : null,
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
+        h('div', { className: 'tw-shot-submit' },
           button('提交任务', () => submitShot(shot), { primary: true, disabled: busy }),
           h('span', { style: { fontSize: 12.5, color: c.text2 } }, '只提交本片段任务'),
-          h('div', { style: { flex: 1 } }),
+          h('div', { className: 'tw-shot-submit-spacer', style: { flex: 1 } }),
           autoSaveToggle(),
           null),
         h(SubmitEngineHint, {
@@ -15041,7 +15175,45 @@ const normalizeRefSlots = (refs, limit) => {
                 className: 'tw-head-btn',
                 title: uiLang === 'zh' ? '切换到英文 / Switch to English' : '切换到中文 / Switch to Chinese',
                 onClick: () => setUiLang(uiLang === 'zh' ? 'en' : 'zh'),
-              }, uiLang === 'zh' ? 'English' : '中文'))),
+              }, uiLang === 'zh' ? 'English' : '中文')),
+            h('div', { ref: mobileMenuRef, className: 'tw-head-mobile-actions' },
+              h('button', {
+                type: 'button',
+                className: 'tw-head-icon-btn',
+                'aria-label': uiLang === 'en' ? 'Refresh' : '刷新',
+                title: uiLang === 'en' ? 'Refresh' : '刷新',
+                onClick: softRefresh,
+              },
+              h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                h('path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }),
+                h('path', { d: 'M21 3v6h-6' }))),
+              h('button', {
+                ref: mobileMenuBtnRef,
+                type: 'button',
+                className: 'tw-head-icon-btn',
+                'aria-label': uiLang === 'en' ? 'More actions' : '更多操作',
+                'aria-haspopup': 'menu',
+                'aria-controls': mobileMenuOpen ? 'tw-head-menu' : undefined,
+                'aria-expanded': mobileMenuOpen,
+                onClick: () => setMobileMenuOpen((v) => !v),
+              },
+              h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'currentColor', 'aria-hidden': true },
+                h('circle', { cx: 5, cy: 12, r: 1.8 }),
+                h('circle', { cx: 12, cy: 12, r: 1.8 }),
+                h('circle', { cx: 19, cy: 12, r: 1.8 }))),
+              mobileMenuOpen ? h('div', {
+                id: 'tw-head-menu',
+                className: 'tw-head-menu',
+                role: 'menu',
+                'aria-label': uiLang === 'en' ? 'More actions' : '更多操作',
+              },
+                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); openLlmModal('select') } }, uiLang === 'en' ? 'LLM Settings' : 'LLM 设置'),
+                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setHelpModal('guide') } }, uiLang === 'en' ? 'Documentation' : '说明文档'),
+                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setHelpModal('models') } }, uiLang === 'en' ? 'Model downloads' : '模型下载'),
+                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setHelpModal('thanks') } }, uiLang === 'en' ? 'Credits' : '致谢'),
+                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setUiLang(uiLang === 'zh' ? 'en' : 'zh') } }, uiLang === 'zh' ? 'Switch to English' : '切换到中文'),
+                h('div', { className: 'tw-head-menu-sep' }),
+                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item is-danger', onClick: () => { setMobileMenuOpen(false); setClearOpen(true) } }, uiLang === 'en' ? 'Clear drafts…' : '清空草稿…')) : null)),
           // Machine telemetry, the way ComfyUI shows it: one compact line.
           (() => {
             const sys = state && state.sys
@@ -15057,7 +15229,7 @@ const normalizeRefSlots = (refs, limit) => {
               h('span', { style: { color: c.text2 } }, label + ' '),
               h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value))
             return h('div', {
-              className: 'tw-strip',
+              className: 'tw-strip' + (mobileEngineOpen ? ' is-open' : ''),
             },
             cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
             cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
@@ -15262,6 +15434,35 @@ const normalizeRefSlots = (refs, limit) => {
             startTitle: tab === 'upscale'
         ? '超分不需要启动生成引擎；直接选择超分模型版本和源视频或图片即可开始超分'
               : '当前页签没有可启动的模型；请切到首尾帧 / 参考图 / 长视频 / 人物替换 / 场景替换等功能',
+            mobileExpanded: mobileEngineOpen,
+            onToggleMobileExpanded: () => setMobileEngineOpen((v) => !v),
+            mobileSysSummary: (() => {
+              const sys = state && state.sys
+              if (!sys) return ''
+              const gb = (mb) => (mb === null || mb === undefined ? '—' : (mb / 1024).toFixed(1) + 'G')
+              const parts = []
+              if (sys.vramTotalMB) parts.push((uiLang === 'en' ? 'VRAM ' : '显存 ') + gb(sys.vramUsedMB) + '/' + gb(sys.vramTotalMB))
+              if (sys.gpuUtil !== null && sys.gpuUtil !== undefined) parts.push('GPU ' + sys.gpuUtil + '%')
+              if (sys.gpuTempC !== null && sys.gpuTempC !== undefined) parts.push(sys.gpuTempC + '°C')
+              return parts.join(' · ')
+            })(),
+            mobileModelLabel: (() => {
+              if (!currentEnginePageId) return ''
+              const info = modelPages[currentEnginePageId]
+              const fnLabel = currentFunction ? currentFunction.label : ''
+              const verName = info && info.summary && info.summary.versionName ? info.summary.versionName : ''
+              return [fnLabel, verName].filter(Boolean).join(' · ')
+            })(),
+            mobileAlert: Boolean(currentPageNeedsConfig || (() => {
+              const info = state && state.imageTools ? state.imageTools : null
+              if (!info) return false
+              return Boolean(info.error || info.partial || (info.enabled && !info.ready && !info.checking))
+            })()),
+            mobileNeedsConfig: currentPageNeedsConfig,
+            onMobileConfigure: () => {
+              if (currentEnginePageId) configureEnginePage(currentEnginePageId, false)
+              else openModelHome()
+            },
             utilityTabs,
             activeTab: tab,
             onSetTab: (id) => {
@@ -15287,7 +15488,7 @@ const normalizeRefSlots = (refs, limit) => {
           // Tabs and their hint live on ONE card, so the caption belongs to the
           // navigation instead of floating on the page background below it.
           h('div', {
-            className: 'tw-card',
+            className: 'tw-card tw-nav-card',
             // Pulled up so the navigation hugs the queue below it (6px instead of
             // the 16px column rhythm), which reads as "tab bar + its panel".
             style: { padding: '10px 12px', display: 'grid', gap: 8 },
@@ -15326,6 +15527,26 @@ const normalizeRefSlots = (refs, limit) => {
               h('circle', { cx: 9, cy: 17, r: 2.4 }))),
             h('span', { className: 'tw-nav-config-title' }, '修改模型配置'),
             h('span', { className: 'tw-nav-config-sub' }, '模型文件 · 版本 · 参数'))),
+          h('div', { className: 'tw-nav-subbar' },
+            h('div', { className: 'tw-nav-util-links' },
+              utilityTabs.map(([id, label]) => h('button', {
+                key: 'm-' + id,
+                type: 'button',
+                className: 'tw-nav-util-btn' + (tab === id ? ' is-active' : ''),
+                'aria-current': tab === id ? 'page' : undefined,
+                onClick: () => { if (id !== tab) setTab(id) },
+              }, label))),
+            h('button', {
+              type: 'button',
+              className: 'tw-nav-config-compact' + (currentPageNeedsConfig ? ' needs-config' : ''),
+              title: '修改模型配置：模型文件、版本和采样参数',
+              onClick: openModelHome,
+            },
+            h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', 'aria-hidden': true },
+              h('path', { d: 'M4 7h8M17 7h3M4 17h3M12 17h8' }),
+              h('circle', { cx: 15, cy: 7, r: 2.3 }),
+              h('circle', { cx: 9, cy: 17, r: 2.3 })),
+            h('span', null, uiLang === 'en' ? 'Models' : '模型配置'))),
           h('div', { className: 'tw-nav-hint', title: navHint }, navHint)),
           tab === 'fl' || tab === 'ref' ? h('div', { style: { display: 'grid', gap: 16 } },
             currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind === 'latent'
@@ -15519,6 +15740,7 @@ const normalizeRefSlots = (refs, limit) => {
                     }, '续参考图'),
                     h('button', {
                       type: 'button',
+                      className: 'tw-lib-del',
                       onClick: () => askDelete([file.path]),
                       style: {
                         padding: '6px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
@@ -15910,14 +16132,15 @@ const normalizeRefSlots = (refs, limit) => {
             className: 'tw-card tw-form',
             style: { padding: 18, display: 'grid', gap: 12, width: 'min(760px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
           },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-            h('div', { style: { fontSize: 14, fontWeight: 600 } }, lt('LLM 设置', 'LLM Settings')),
-            h('span', { style: { fontSize: 11.5, color: c.text2 } },
+          h('div', { className: 'tw-llm-head' },
+            h('div', { className: 'tw-llm-head-title' }, lt('LLM 设置', 'LLM Settings')),
+            h('span', { className: 'tw-llm-head-sub' },
               lt('用于 AI 扩写、长视频规划、人物替换', 'For AI prompt expansion, long-video planning, and person replacement')),
-            h('div', { style: { flex: 1 } }),
-            button(lt('刷新列表', 'Refresh list'), () => loadLlmModalData(llmModal.sessionId, { keepDraft: true }), { disabled: llmModal.loading || llmBusy }),
+            h('div', { className: 'tw-llm-head-spacer' }),
+            h('div', { className: 'tw-llm-head-refresh' },
+              button(lt('刷新列表', 'Refresh list'), () => loadLlmModalData(llmModal.sessionId, { keepDraft: true }), { disabled: llmModal.loading || llmBusy })),
             h('button', {
-              type: 'button', onClick: closeLlmModal, disabled: llmBusy, title: lt('关闭', 'Close'),
+              type: 'button', className: 'tw-llm-head-close', onClick: closeLlmModal, disabled: llmBusy, title: lt('关闭', 'Close'),
               style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: llmBusy ? 'default' : 'pointer', opacity: llmBusy ? 0.4 : 1, padding: 4, lineHeight: 1 },
             }, '✕')),
           h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', borderBottom: '1px solid ' + c.border, paddingBottom: 8 } },
