@@ -195,7 +195,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - `POST /model-config/save`：保存版本；允许存草稿/未通过版本，返回校验。`confirmMigration`、`confirmRoles`、`activate` 为可选控制
 - `POST /model-config/active`、`/model-config/delete`、`/model-config/duplicate`：版本管理；有任务运行时 active/delete 返回 409
 - `/engine/start` 或 `/engine/ensure`：`{ page, versionId? }`；会使用该功能的激活版本；模型配置错误返回 `MODEL_CONFIG_INVALID` 和结构化详情
-- `GET /image-tools` / `POST /image-tools { enabled }`：读取 / 设置 DSH 本地生图与改图开关；开启时会同时检查 `image` 和 `imgedit`
+- `GET /image-tools` / `POST /image-tools { enabled }` / `POST /image-tools { dismiss: true }`：读取、设置 DSH 本地生图与改图开关，或关闭当前工作台内的异常提示；开启时会同时检查 `image` 和 `imgedit`（`dismiss` 与 `enabled` 互斥；若处于 `enabled && !ready` 则会一并关闭并写回 `imageToolsEnabled: false`）
 
 旧 `presets\*.txt` 仍可由旧 `/preset-config` / `/preset-save` 兼容接口读取，但新界面不调用；旧 `textEncoder` 全局字段只用于迁移。当前界面是：页签旁版本下拉 + 三级「修改配置」弹窗（功能 → 版本 → 文件/参数），DWD Adapter 在配置里显示并在引擎预检时检查。模型版本名必填且同页不能重复。
 

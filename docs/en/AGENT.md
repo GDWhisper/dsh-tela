@@ -197,7 +197,7 @@ Related APIs:
 - `POST /model-config/save`: saves the version; drafts/unvalidated versions are allowed and validation is returned. `confirmMigration`, `confirmRoles`, and `activate` are optional controls
 - `POST /model-config/active`, `/model-config/delete`, `/model-config/duplicate`: version management; active/delete return 409 while jobs are running
 - `/engine/start` or `/engine/ensure`: `{ page, versionId? }`; uses the feature's active version; model configuration errors return `MODEL_CONFIG_INVALID` and structured details
-- `GET /image-tools` / `POST /image-tools { enabled }`: read / set the DSH local image generation and editing switch; enabling checks both `image` and `imgedit`
+- `GET /image-tools` / `POST /image-tools { enabled }` / `POST /image-tools { dismiss: true }`: read or set the DSH local image generation and editing switch, or dismiss the current workbench notice; enabling checks both `image` and `imgedit` (`dismiss` and `enabled` are mutually exclusive; dismissing an `enabled && !ready` state also disables it and persists `imageToolsEnabled: false`)
 
 Legacy `presets\*.txt` can still be read by the legacy `/preset-config` / `/preset-save` compatibility endpoints, but the new UI does not call them; the legacy global `textEncoder` field is used only for migration. The current UI is: a version dropdown next to the tab + a three-level "Modify configuration" dialog (feature → version → files/parameters); the DWD Adapter is shown in configuration and checked during engine preflight. Model version names are required and must be unique on the same page.
 

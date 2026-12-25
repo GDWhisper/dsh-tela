@@ -7100,6 +7100,10 @@ async function handle(req, res, host) {
   if (sub === '/image-tools' && method === 'POST') {
     try {
       const body = await readJsonBody(req)
+      if (body && body.dismiss === true && body.enabled === undefined) {
+        const snapshot = await dismissImageToolsIssue()
+        return sendJson(res, 200, { ok: true, imageTools: snapshot })
+      }
       if (!body || typeof body.enabled !== 'boolean') {
         return sendJson(res, 400, { error: 'enabled 必须是 true 或 false', imageTools: imageToolsSnapshot() })
       }
@@ -9280,6 +9284,7 @@ const imageTools = {
   checking: false,
   error: '',
   errorDetail: '',
+  pageId: '',
   versionName: '',
   checkedAt: 0,
 }
@@ -9304,6 +9309,7 @@ function imageToolsSnapshot() {
     anomaly: Boolean(imageTools.error),
     error: imageTools.error || '',
     errorDetail: imageTools.errorDetail || '',
+    pageId: imageTools.pageId || '',
     versionName: imageTools.versionName || '',
     checkedAt: imageTools.checkedAt || 0,
   }
@@ -9373,6 +9379,7 @@ async function checkImageToolsConfig() {
 function setImageToolsIssue(short, error, versionName) {
   imageTools.error = short || '图片配置异常'
   imageTools.errorDetail = String((error && error.message) || imageTools.error)
+  imageTools.pageId = error && typeof error.pageId === 'string' ? error.pageId : ''
   imageTools.versionName = versionName || imageTools.versionName || ''
   imageTools.checkedAt = Date.now()
 }
@@ -9380,6 +9387,7 @@ function setImageToolsIssue(short, error, versionName) {
 function clearImageToolsIssue() {
   imageTools.error = ''
   imageTools.errorDetail = ''
+  imageTools.pageId = ''
   imageTools.checkedAt = Date.now()
 }
 
@@ -9393,6 +9401,7 @@ function syncImageToolsRegistration() {
         imageTools.ready = false
         imageTools.error = '聊天生图/改图工具注册失败'
         imageTools.errorDetail = String((error && error.message) || error)
+        imageTools.pageId = ''
         diag(`image tools register failed: ${String((error && error.stack) || error)}`)
       }
     }
@@ -9414,6 +9423,7 @@ async function loadImageToolsPreference() {
       imageTools.ready = false
       imageTools.error = ''
       imageTools.errorDetail = ''
+      imageTools.pageId = ''
       imageTools.versionName = ''
       syncImageToolsRegistration()
       pushState(true)
@@ -9467,20 +9477,35 @@ async function setImageToolsEnabled(enabled) {
     if (!check.ok) {
       imageTools.enabled = false
       imageTools.ready = false
-      setImageToolsIssue(check.short, check.error, check.versionName)
+      imageTools.versionName = ''
+      clearImageToolsIssue()
       syncImageToolsRegistration()
       pushState(true)
-      throw check.error || new Error(imageTools.error)
+      throw check.error || new Error(check.short || '图片配置检查失败')
     }
 
     await writeConfig({ imageToolsEnabled: true })
     imageTools.enabled = true
     imageTools.ready = true
     imageTools.versionName = check.versionName || ''
-    imageTools.checkedAt = Date.now()
-    imageTools.error = ''
-    imageTools.errorDetail = ''
+    clearImageToolsIssue()
     syncImageToolsRegistration()
+    pushState(true)
+    return imageToolsSnapshot()
+  })
+}
+
+async function dismissImageToolsIssue() {
+  return withImageToolsLock(async () => {
+    if (imageTools.enabled && !imageTools.ready) {
+      imageTools.enabled = false
+      await writeConfig({ imageToolsEnabled: false }).catch((error) => {
+        diag(`image tools disable failed: ${String((error && error.message) || error)}`)
+      })
+      syncImageToolsRegistration()
+    }
+    if (!imageTools.enabled) imageTools.versionName = ''
+    clearImageToolsIssue()
     pushState(true)
     return imageToolsSnapshot()
   })
@@ -9524,8 +9549,9 @@ async function recheckImageToolsForPage(pageId) {
 function telaImageToolsModelNote() {
   // Keep this text constant. A state-dependent system section would make DSH
   // emit a visible "system prompt updated" row every time the switch changes.
-  // The precise state is shown by the composer marker and the switch tooltip;
-  // the model only needs the generic rule and the place to send the user.
+  // The precise state is shown inside the Tela workbench (the switch tooltip
+  // and dismissible notice); the model only needs the generic rule and the
+  // place to send the user.
   return 'Tela 本地生图/改图说明：只有 `tela_generate_image` 和 `tela_edit_image` 出现在你的工具列表时，才可以生成或修改图片。若这两个工具不存在，不要声称能够生成或编辑图片；用户提出这类请求或询问时，请说明当前本地生图/改图能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开，请用户到图片页查看配置错误。'
 }
 

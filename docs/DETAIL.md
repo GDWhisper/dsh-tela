@@ -134,7 +134,7 @@
 
 - `GET /model-config?page=<id>` 返回功能、所有版本、版本默认参数、校验结果、扫描候选和扫描目录（`candidates`、`scanDirs`）
 - `GET /model-candidates` 返回当前候选和扫描目录；`POST /model-candidates` 清除 30 秒缓存后强制重新扫描。ComfyUI 模型目录通过 `POST /settings { comfyDir }` 保存
-- `GET /image-tools` 返回本地生图 / 改图开关状态和错误；`POST /image-tools { enabled }` 请求开启或关闭。开启时会同时检查 `image` 和 `imgedit` 页面的当前版本
+- `GET /image-tools` 返回本地生图 / 改图开关状态和错误；`POST /image-tools { enabled }` 请求开启或关闭，`POST /image-tools { dismiss: true }` 关闭工作台内的异常提示（与 `enabled` 互斥；若处于已开启但未就绪状态会一并关闭并持久化）。开启时会同时检查 `image` 和 `imgedit` 页面的当前版本
 - `POST /model-config/check` 只检查、不写盘，请求体与 save 相同；返回 `version.validation`
 - `POST /model-config/save` 保存版本；可以保存未通过校验的版本；版本名称必填且同页不能重复。`confirmMigration` 清除迁移标记，`confirmRoles` 记录用户对未知角色的确认，新建版本可用 `activate`
 - `POST /model-config/active` 切换当前版本；任务运行中会返回 409
@@ -239,7 +239,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | GET | `/events` | SSE 长连接，推送引擎/任务/超分/长视频进度 |
 | GET | `/settings` / POST `/settings` | 读取或保存引擎设置；新界面只展示 `exe`，旧字段仅兼容/迁移使用 |
 | GET | `/model-config?page=` | 读取功能版本、默认值和校验结果 |
-| GET / POST | `/image-tools` | 读取或切换 DSH 本地生图 / 改图能力开关 |
+| GET / POST | `/image-tools` | 读取、切换 DSH 本地生图 / 改图能力开关，或关闭异常提示（`{ dismiss: true }`） |
 | POST | `/model-config/check`、`/model-config/save`、`/model-config/active`、`/model-config/delete`、`/model-config/duplicate` | 保存前检查、保存、切换、删除、复制模型版本 |
 | GET | `/preset-config` / POST `/preset-save` | 旧版固定预设配置兼容接口（新界面不使用） |
 | POST | `/scan` | 重新发现 tela 并跑 doctor |

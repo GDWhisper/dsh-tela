@@ -135,7 +135,7 @@ There is no "Copy configuration from Text to image" button; afterwards, LoRA and
 
 - `GET /model-config?page=<id>` returns the feature, all versions, version default parameters, validation results, scan candidates, and scan directories (`candidates`, `scanDirs`)
 - `GET /model-candidates` returns the current candidates and scan directories; `POST /model-candidates` clears the 30-second cache and forces a rescan. The ComfyUI model directory is saved through `POST /settings { comfyDir }`
-- `GET /image-tools` returns the local image generation / editing switch state and errors; `POST /image-tools { enabled }` requests enabling or disabling. Enabling checks the current versions of both the `image` and `imgedit` pages
+- `GET /image-tools` returns the local image generation / editing switch state and errors; `POST /image-tools { enabled }` requests enabling or disabling, and `POST /image-tools { dismiss: true }` dismisses the workbench notice (mutually exclusive with `enabled`; dismissing an enabled-but-unready state also disables and persists it). Enabling checks the current versions of both the `image` and `imgedit` pages
 - `POST /model-config/check` only checks and does not write to disk, with the same request body as save; it returns `version.validation`
 - `POST /model-config/save` saves a version; versions that fail validation can still be saved; the version name is required and must be unique on the page. `confirmMigration` clears the migration marker, `confirmRoles` records user confirmation of unknown roles, and `activate` can be used for new versions
 - `POST /model-config/active` switches the current version; returns 409 while a job is in progress
@@ -241,7 +241,7 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 | GET | `/events` | SSE long connection that pushes engine/job/upscale/long video progress |
 | GET | `/settings` / POST `/settings` | Read or save engine settings; the new UI shows only `exe`, while legacy fields are kept for compatibility/migration only |
 | GET | `/model-config?page=` | Read feature versions, defaults, and validation results |
-| GET / POST | `/image-tools` | Read or toggle the DSH local image generation / editing switch |
+| GET / POST | `/image-tools` | Read or toggle the DSH local image generation / editing switch, or dismiss its notice (`{ dismiss: true }`) |
 | POST | `/model-config/check`, `/model-config/save`, `/model-config/active`, `/model-config/delete`, `/model-config/duplicate` | Pre-save check, save, switch, delete, and duplicate model versions |
 | GET | `/preset-config` / POST `/preset-save` | Legacy fixed-preset configuration compatibility endpoints (not used by the new UI) |
 | POST | `/scan` | Rediscover tela and run doctor |

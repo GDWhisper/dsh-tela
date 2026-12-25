@@ -318,6 +318,10 @@ window.__ModuleLoader__.load({
       "」？\n\n只会删除配置，磁盘上的模型文件不会删除。": "\"?\n\nOnly the configuration is deleted; model files on disk are not deleted.",
       "」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。": "\" page has no available H3-Image model version; add and enable a model version in \"Model configuration\" first.",
       "」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。": "\" page has no H3-Image model configured; configure the corresponding model version in \"Model configuration\" first.",
+      "「文生图」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。": "\"Text to image\" page has no available H3-Image model version; add and enable a model version in \"Model configuration\" first.",
+      "「文生图」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。": "\"Text to image\" page has no H3-Image model configured; configure the corresponding model version in \"Model configuration\" first.",
+      "「图生图」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。": "\"Image edit\" page has no available H3-Image model version; add and enable a model version in \"Model configuration\" first.",
+      "「图生图」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。": "\"Image edit\" page has no H3-Image model configured; configure the corresponding model version in \"Model configuration\" first.",
       "← 返回风格列表": "← Back to style list",
       "＋ 添加 LoRA": "＋ Add LoRA",
       "＋ 添加额外音频": "＋ Add extra audio",
@@ -1328,7 +1332,6 @@ window.__ModuleLoader__.load({
 
     const PANEL_ID = 'dsh-tela-workbench'
     const API = '/api/tela-workbench'
-    const TELA_IMAGE_TOOLS_EVENT = 'tela-workbench:image-tools'
     const DRAFT_KEY = 'tela-workbench.draft.v1'
 const REMAKE_KEY = 'tela-workbench.remake.v1'
 const readRemakeDraft = () => {
@@ -9403,7 +9406,6 @@ const normalizeRefSlots = (refs, limit) => {
         } finally {
           setBusy(false)
           refresh()
-          try { window.dispatchEvent(new CustomEvent(TELA_IMAGE_TOOLS_EVENT)) } catch { /* ignore */ }
         }
       }
       const toggleImageTools = () => run(async () => {
@@ -9412,10 +9414,24 @@ const normalizeRefSlots = (refs, limit) => {
         if (out && out.imageTools) {
           setState((prev) => prev ? Object.assign({}, prev, { imageTools: out.imageTools }) : prev)
         }
+        if (!enabled && out && out.imageTools && out.imageTools.error) {
+          flash(String(out.imageTools.errorDetail || out.imageTools.error), c.error)
+          return
+        }
         flash(uiLang === 'en'
           ? (enabled ? 'Disabled DSH local image generation / editing.' : 'Enabled DSH local image generation / editing.')
           : (enabled ? '已关闭 DSH 本地生图 / 改图能力' : '已开启 DSH 本地生图 / 改图能力'), c.ok)
       })
+      const dismissImageToolsIssue = async () => {
+        try {
+          const out = await call('POST', '/image-tools', { dismiss: true })
+          if (out && out.imageTools) {
+            setState((prev) => prev ? Object.assign({}, prev, { imageTools: out.imageTools }) : prev)
+          }
+        } catch (error) {
+          flash(String((error && error.message) || error), c.error)
+        }
+      }
       const openModelEditor = (pageId, versionId, options) => {
         const opts = options || {}
         setVersionManager(null)
@@ -14713,7 +14729,9 @@ const normalizeRefSlots = (refs, limit) => {
             (() => {
               const info = state && state.imageTools ? state.imageTools : null
               const enabled = Boolean(info && info.enabled)
+              const ready = Boolean(info && info.ready)
               const checking = Boolean(info && info.checking)
+              const unready = enabled && !ready && !checking
               const error = info && info.error ? String(info.error) : ''
               const detail = info && info.errorDetail ? String(info.errorDetail) : error
               const disabled = busy || checking || !info
@@ -14727,13 +14745,17 @@ const normalizeRefSlots = (refs, limit) => {
                 ? (uiLang === 'en'
                     ? 'Chat image capability unavailable: ' + detail
                     : '聊天生图 / 改图能力当前不可用：' + detail)
-                : (enabled
+                : (unready
+                    ? (uiLang === 'en'
+                        ? 'Chat image tools are not ready. Click to turn off and retry.'
+                        : '聊天生图 / 改图工具未就绪，请点击关闭后重试。')
+                    : (enabled
                     ? (uiLang === 'en'
                         ? 'Chat image capability is on. Click to turn it off; the engine is not stopped.'
                         : '聊天生图 / 改图能力当前已开启。点击关闭；不会停止引擎。')
                     : (uiLang === 'en'
                         ? 'Chat image capability is off. Click to turn it on; the engine is not started.'
-                        : '聊天生图 / 改图能力当前已关闭。点击开启；不会启动引擎。'))
+                        : '聊天生图 / 改图能力当前已关闭。点击开启；不会启动引擎。')))
               const segmentStyle = {
                 position: 'relative', zIndex: 1, width: 46, padding: '3px 0',
                 textAlign: 'center', fontSize: 12, fontWeight: 600, lineHeight: 1.4, whiteSpace: 'nowrap',
@@ -14748,7 +14770,7 @@ const normalizeRefSlots = (refs, limit) => {
               },
               h('span', {
                 style: {
-                  fontSize: 12.5, fontWeight: 500, color: error ? c.warn : c.text,
+                  fontSize: 12.5, fontWeight: 500, color: error || unready ? c.warn : c.text,
                   whiteSpace: 'nowrap',
                 },
               }, label),
@@ -14774,7 +14796,7 @@ const normalizeRefSlots = (refs, limit) => {
                 style: {
                   position: 'absolute', top: 3, bottom: 3, left: 3,
                   width: 'calc(50% - 3px)', borderRadius: 999,
-                  background: enabled ? c.ok : c.error,
+                  background: enabled ? (unready ? c.warn : c.ok) : c.error,
                   transition: 'transform .18s ease',
                   transform: enabled ? 'translateX(0)' : 'translateX(100%)',
                 },
@@ -14790,6 +14812,61 @@ const normalizeRefSlots = (refs, limit) => {
                 }),
               }, uiLang === 'en' ? 'Off' : (enabled ? '关闭' : '已关闭'))))
             })())
+          })(),
+          (() => {
+            const info = state && state.imageTools ? state.imageTools : null
+            if (!info || !info.anomaly) return null
+            const detail = String(info.errorDetail || info.error || (uiLang === 'en' ? 'configuration error' : '配置异常'))
+            const targetPage = (info.pageId === 'image' || info.pageId === 'imgedit') ? info.pageId : ''
+            const prefix = info.enabled
+              ? (uiLang === 'en' ? 'DSH local image generation / editing issue: ' : 'DSH 本地生图 / 改图能力异常：')
+              : (uiLang === 'en'
+                  ? 'DSH local image generation / editing was turned off automatically: '
+                  : 'DSH 本地生图 / 改图能力已自动关闭：')
+            const btnStyle = {
+              flex: '0 0 auto', padding: '3px 10px', borderRadius: 6,
+              border: '1px solid ' + c.borderStrong, background: c.layer2,
+              color: c.text, fontSize: 12, lineHeight: 1.4, fontWeight: 500,
+              cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.55 : 1,
+              whiteSpace: 'nowrap',
+            }
+            return h('div', {
+              role: 'status',
+              style: {
+                display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+                padding: '8px 12px', borderRadius: 10,
+                border: '1px solid color-mix(in srgb, ' + c.warn + ' 45%, transparent)',
+                background: 'color-mix(in srgb, ' + c.warn + ' 10%, transparent)',
+                color: c.warn, fontSize: 12.5, lineHeight: 1.5,
+              },
+            },
+            h('span', {
+              'aria-hidden': true,
+              style: { width: 7, height: 7, borderRadius: '50%', background: c.warn, flex: '0 0 auto' },
+            }),
+            h('span', { style: { flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' } }, prefix + detail),
+            h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flex: '0 0 auto' } },
+              targetPage ? h('button', {
+                type: 'button',
+                disabled: busy,
+                style: btnStyle,
+                onClick: () => {
+                  const targetInfo = modelPages[targetPage]
+                  const versions = targetInfo && Array.isArray(targetInfo.versions) ? targetInfo.versions : []
+                  const activeVersionId = (targetInfo && targetInfo.activeVersionId) || ''
+                  if (versions.length === 0) {
+                    openModelEditor(targetPage, '', { startNew: true })
+                  } else {
+                    openModelEditor(targetPage, activeVersionId || versions[0].id)
+                  }
+                },
+              }, uiLang === 'en' ? 'Open config' : '查看配置') : null,
+              h('button', {
+                type: 'button',
+                disabled: busy,
+                style: btnStyle,
+                onClick: dismissImageToolsIssue,
+              }, uiLang === 'en' ? 'Dismiss' : '关闭')))
           })(),
           h(EngineCard, {
             engine, busy, checking: checkingUpdate, onCheck: checkUpdate,
@@ -16220,66 +16297,6 @@ const normalizeRefSlots = (refs, limit) => {
       body.length ? h('div', { style: { padding: '0 12px 12px' } }, body) : null)
     }
 
-    function TelaImageToolsMarker() {
-      useUiLang()
-      const [info, setInfo] = React.useState(null)
-      React.useEffect(() => {
-        let alive = true
-        const load = () => {
-          Promise.resolve().then(() => call('GET', '/image-tools')).then((out) => {
-            if (alive) setInfo(out && out.imageTools ? out.imageTools : null)
-          }).catch(() => { /* keep the last known state */ })
-        }
-        load()
-        const timer = setInterval(load, 15000)
-        window.addEventListener('focus', load)
-        window.addEventListener(TELA_IMAGE_TOOLS_EVENT, load)
-        return () => {
-          alive = false
-          clearInterval(timer)
-          window.removeEventListener('focus', load)
-          window.removeEventListener(TELA_IMAGE_TOOLS_EVENT, load)
-        }
-      }, [])
-      if (!info || !info.anomaly) return null
-      const error = info.error || (uiLang === 'en' ? 'configuration error' : '配置异常')
-      const open = () => {
-        try {
-          const right = clientCtx && (clientCtx.sidebarRight || clientCtx.get('sidebarRight'))
-          if (right && typeof right.openTab === 'function') right.openTab(WORKBENCH_KIND)
-        } catch (error) {
-          console.error('[tela-workbench] open failed:', error && error.message)
-        }
-      }
-      const prefix = uiLang === 'en'
-        ? 'DSH local image generation / editing capability: '
-        : 'DSH 本地生图 / 改图能力：'
-      const suffix = uiLang === 'en' ? ' · Open' : ' · 查看'
-      const title = uiLang === 'en'
-        ? 'Tela Workbench image tools: ' + (info.errorDetail || error) + ' Click to open Tela Workbench; the switch is at the right of the hardware status row.'
-        : 'Tela 工作台生图 / 改图能力：' + (info.errorDetail || error) + '点击打开 Tela 工作台；开关在顶部显存 / GPU 状态行右侧。'
-      return h('div', {
-        style: { display: 'flex', justifyContent: 'flex-start', padding: '4px 2px 0' },
-      }, h('button', {
-        type: 'button',
-        onClick: open,
-        title,
-        style: {
-          display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%',
-          padding: '3px 10px', borderRadius: 999, cursor: 'pointer',
-          border: '1px solid color-mix(in srgb, ' + c.warn + ' 55%, transparent)',
-          background: 'color-mix(in srgb, ' + c.warn + ' 12%, transparent)',
-          color: c.warn, fontSize: 11.5, lineHeight: 1.5, textAlign: 'left',
-          whiteSpace: 'normal',
-        },
-      },
-      h('span', {
-        'aria-hidden': true,
-        style: { width: 6, height: 6, borderRadius: '50%', background: c.warn, flex: '0 0 auto' },
-      }),
-      h('span', null, prefix + error + suffix)))
-    }
-
     return {
       inject: ['slots', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
@@ -16363,27 +16380,6 @@ const normalizeRefSlots = (refs, limit) => {
             }
           }
         }, 'tela-workbench: panel + sidebar row')
-
-        // The abnormal-capability marker sits below the composer. It is
-        // intentionally silent for the normal defaults (off or ready).
-        ctx.effect(() => {
-          const offs = []
-          try {
-            offs.push(ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-              name: 'conversation.composer.dock',
-              id: 'tela-image-tools-status',
-              order: 2,
-            }, TelaImageToolsMarker)))
-          } catch (error) {
-            console.error('[tela-workbench] composer image tool status failed:', error && error.message)
-          }
-          return () => {
-            for (const off of offs) {
-              if (typeof off !== 'function') continue
-              try { off() } catch { /* already disposed */ }
-            }
-          }
-        }, 'tela-workbench: composer image tool status')
 
         // Show images returned by the two chat tools. The keyed view replaces
         // the generic tool card for these tool names only.
