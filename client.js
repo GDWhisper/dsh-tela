@@ -1828,7 +1828,11 @@ const normalizeRefSlots = (refs, limit) => {
       const style = document.createElement('style')
       style.id = STYLE_ID
       style.textContent = [
-        '.tw-panel-root{height:100%;overflow:auto;scrollbar-gutter:stable;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-sizing:border-box}',
+        '.tw-shell{position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}',
+        '.tw-shell-menu-layer{position:absolute;inset:0;z-index:500;pointer-events:none;overflow:hidden}',
+        '.tw-shell-menu-layer>*{pointer-events:auto}',
+        '.tw-panel-root{height:100%;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;box-sizing:border-box}',
+        '.tw-panel-root.is-locked{overflow:hidden}',
         '.tw-panel{max-width:1128px;margin:0 auto;padding:20px 24px 40px;display:grid;gap:16px;box-sizing:border-box;min-width:0}',
         '.tw-panel>*{min-width:0}',
         '.tw-card{background:var(--dsw-alias-bg-layer-1);border-radius:14px;border:1px solid rgba(0,0,0,.06);min-width:0;box-sizing:border-box;',
@@ -2025,7 +2029,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-nav-config-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);line-height:1.15}',
         '.tw-nav-config-sub{font-size:11.5px;letter-spacing:.01em;color:var(--dsw-alias-label-secondary)}',
         '.tw-nav-hint{min-width:0;min-height:20px;line-height:1.45;font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
-        '.tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}',
+        '.tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;box-sizing:border-box;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}',
         '.tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}',
         '.tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}',
         '@media (hover:hover){.tw-menu-item:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}}',
@@ -2070,8 +2074,8 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-submit-hint.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,transparent)}',
         '.tw-submit-hint.is-error .tw-submit-hint-dot{background:var(--dsw-alias-state-error-primary)}',
         // Three-level model configuration dialog.
-        '.tw-panel-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100dvh);box-sizing:border-box}',
-        '.tw-cfg-overlay{position:fixed;top:var(--tw-panel-top,0px);left:var(--tw-panel-left,0px);width:var(--tw-panel-width,100vw);height:var(--tw-panel-height,100dvh);z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box}',
+        '.tw-panel-overlay{position:absolute;inset:0;box-sizing:border-box;overscroll-behavior:contain}',
+        '.tw-cfg-overlay{position:absolute;inset:0;z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box;overscroll-behavior:contain}',
         '.tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18);box-sizing:border-box}',
         '.tw-prompt-style-card{width:min(900px,100%);height:860px;max-height:100%}',
         '.tw-mask-modal{width:min(1700px,calc(100% - 48px));height:min(1100px,calc(100% - 48px));min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-sizing:border-box}',
@@ -2171,89 +2175,89 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-llm-head-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
         '.tw-llm-head-sub{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
         '.tw-llm-head-spacer{flex:1}',
-        // Panel-width driven narrow layouts via [data-tw-narrow] updated by the
-        // existing ResizeObserver in Panel(). Avoids container-type:inline-size
-        // on ancestors of position:fixed overlays, toasts, and floating menus.
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-panel{padding:10px 12px 28px;gap:14px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-card{border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-inset{box-shadow:none;border-radius:10px;padding:10px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-shot-actual{border:none;background:var(--dsw-alias-bg-layer-2);padding:8px 10px;font-size:12px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-bar{flex-wrap:nowrap;gap:8px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-brand{flex:1 1 auto;align-items:center}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-brand h1{font-size:17px!important}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-brand>span{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-tools{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-head-mobile-actions{display:inline-flex}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-strip{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-strip.is-open{display:flex;padding:10px 12px;gap:6px 12px;font-size:12px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card{padding:11px 12px!important}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-panel-root[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-desktop-row{display:flex;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1);gap:8px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:block}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row{display:flex}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-config,.tw-panel-root[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-nav-subbar{display:flex}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-col,.tw-panel-root[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
-        '.tw-panel-root[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-head{display:none}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:20px minmax(0,1fr);gap:5px 8px;padding:12px 2px;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;border-radius:0;align-items:start}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-head + .tw-lib-row{border-top:none}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-check{grid-row:1;padding-top:2px}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere;font-size:12.5px;font-weight:500;line-height:1.4}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:2px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-stat{text-align:left}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
-        '.tw-panel-root[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
-        '.tw-panel-root[data-tw-narrow~="820"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
-        '.tw-panel-root[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
-        '.tw-panel-root[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-start-pick{flex:0 1 46%;min-width:0}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-grid-3{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-overlay,.tw-panel-root[data-tw-narrow~="560"] .tw-panel-overlay{padding:10px!important}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-head{padding:14px 14px 12px}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-body{padding:12px 14px 14px}',
-        '.tw-panel-root[data-tw-narrow~="560"] .tw-cfg-foot{padding:10px 14px 12px}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-audio-grid,.tw-panel-root[data-tw-narrow~="540"] .tw-grid-2{grid-template-columns:minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%;gap:6px}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-shot-submit>button:first-child{width:100%;height:40px!important;font-size:13.5px!important}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-shot-submit>span{display:none}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-shot-submit>.tw-shot-submit-spacer{display:none}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-title{grid-column:1;grid-row:1}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-close{grid-column:2;grid-row:1;justify-self:end}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-sub{grid-column:1 / -1;grid-row:2}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-panel-root[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-panel-root[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="540"] .tw-llm-model-row>button{justify-self:end}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-step-refs{gap:10px}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-slot-hint{display:none}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-upload-btn{padding:4px 8px!important;font-size:11px!important;max-width:100%;box-sizing:border-box}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-full{display:none}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-short{display:inline}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-nav-util-btn{padding:4px 5px;font-size:11.5px}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-nav-config-compact{height:28px;padding:0 8px;font-size:11.5px}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label{font-size:10.5px!important;line-height:1.3!important}',
-        '.tw-panel-root[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
-        '.tw-panel-root[data-tw-narrow~="320"] .tw-grid-3,.tw-panel-root[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
-        '.tw-panel-root[data-tw-narrow~="320"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}',
+        // Panel-width driven narrow layouts via [data-tw-narrow] on .tw-shell
+        // updated by ResizeObserver. All overlays/menus live inside .tw-shell as
+        // position:absolute, immune to host transforms/containment and scroll.
+        '.tw-shell[data-tw-narrow~="680"] .tw-panel{padding:10px 12px 28px;gap:14px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-card{border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-inset{box-shadow:none;border-radius:10px;padding:10px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-shot-actual{border:none;background:var(--dsw-alias-bg-layer-2);padding:8px 10px;font-size:12px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-head-bar{flex-wrap:nowrap;gap:8px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-head-brand{flex:1 1 auto;align-items:center}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-head-brand h1{font-size:17px!important}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-head-brand>span{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-head-tools{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-head-mobile-actions{display:inline-flex}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open{display:flex;padding:10px 12px;gap:6px 12px;font-size:12px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-card{padding:11px 12px!important}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-shell[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-shell[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-desktop-row{display:flex;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1);gap:8px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:block}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row{display:flex}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-config,.tw-shell[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-subbar{display:flex}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-ref-col,.tw-shell[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-head{display:none}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:20px minmax(0,1fr);gap:5px 8px;padding:12px 2px;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;border-radius:0;align-items:start}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-head + .tw-lib-row{border-top:none}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-check{grid-row:1;padding-top:2px}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere;font-size:12.5px;font-weight:500;line-height:1.4}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:2px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-stat{text-align:left}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
+        '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
+        '.tw-shell[data-tw-narrow~="820"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
+        '.tw-shell[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-shell[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+        '.tw-shell[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-start-pick{flex:0 1 46%;min-width:0}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-grid-3{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-cfg-overlay,.tw-shell[data-tw-narrow~="560"] .tw-panel-overlay{padding:10px!important}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-cfg-head{padding:14px 14px 12px}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-cfg-body{padding:12px 14px 14px}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-cfg-foot{padding:10px 14px 12px}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-audio-grid,.tw-shell[data-tw-narrow~="540"] .tw-grid-2{grid-template-columns:minmax(0,1fr)}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%;gap:6px}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>button:first-child{width:100%;height:40px!important;font-size:13.5px!important}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>span{display:none}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>.tw-shot-submit-spacer{display:none}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-title{grid-column:1;grid-row:1}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-close{grid-column:2;grid-row:1;justify-self:end}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-sub{grid-column:1 / -1;grid-row:2}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-shell[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-shell[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
+        '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row>button{justify-self:end}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-step-refs{gap:10px}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-slot-hint{display:none}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-upload-btn{padding:4px 8px!important;font-size:11px!important;max-width:100%;box-sizing:border-box}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-full{display:none}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-short{display:inline}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-nav-util-btn{padding:4px 5px;font-size:11.5px}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-nav-config-compact{height:28px;padding:0 8px;font-size:11.5px}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label{font-size:10.5px!important;line-height:1.3!important}',
+        '.tw-shell[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
+        '.tw-shell[data-tw-narrow~="320"] .tw-grid-3,.tw-shell[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-shell[data-tw-narrow~="320"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}',
         // Touch-device ergonomics: 16px input floor prevents iOS Safari auto-zoom,
         // and compact controls grow slightly for finger targets.
         '@media (pointer:coarse){',
@@ -2277,6 +2281,43 @@ const normalizeRefSlots = (refs, limit) => {
         return
       }
       document.head.appendChild(style)
+    }
+
+    // Floating dropdown menus render in .tw-shell's overlay layer (direct
+    // sibling of the scrolled .tw-panel-root), escaping .tw-nav-scroll's mask
+    // stacking context, overflow clipping, and any DSH host transform trap.
+    const ShellMenuContext = React.createContext(null)
+    function computeShellMenuPos(triggerEl, shellEl, opts) {
+      const rect = triggerEl.getBoundingClientRect()
+      const shell = shellEl ? shellEl.getBoundingClientRect() : {
+        top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
+        width: window.innerWidth, height: window.innerHeight,
+      }
+      const margin = 8
+      const gap = 6
+      const maxWidth = opts && opts.maxWidth ? opts.maxWidth : 300
+      const minWidth = opts && opts.minWidth ? opts.minWidth : 170
+      const align = opts && opts.align === 'right' ? 'right' : 'left'
+      const minFlip = opts && opts.minFlip ? opts.minFlip : 180
+      const width = Math.min(
+        Math.max(120, shell.width - margin * 2),
+        Math.max(minWidth, Math.min(maxWidth, shell.width - margin * 2)),
+      )
+      const relLeft = rect.left - shell.left
+      const relRight = rect.right - shell.left
+      const relTop = rect.top - shell.top
+      const relBottom = rect.bottom - shell.top
+      const desiredLeft = align === 'right' ? relRight - width : relLeft
+      const left = Math.min(Math.max(desiredLeft, margin), Math.max(margin, shell.width - width - margin))
+      const below = Math.max(0, shell.height - relBottom - gap - margin)
+      const above = Math.max(0, relTop - gap - margin)
+      const openUp = below < minFlip && above > below
+      const maxHeight = Math.max(100, Math.min(opts && opts.maxHeight ? opts.maxHeight : 520, (openUp ? above : below) - 8))
+      return {
+        width, left, openUp, maxHeight, paneHeight: maxHeight,
+        top: openUp ? 'auto' : Math.min(Math.max(margin, relBottom + gap), Math.max(margin, shell.height - margin - 40)),
+        bottom: openUp ? Math.min(Math.max(margin, shell.height - relTop + gap), Math.max(margin, shell.height - margin - 40)) : 'auto',
+      }
     }
     let shotCounter = 0
     // Stable across reloads: the id is persisted with the draft and sent to the
@@ -2777,8 +2818,8 @@ const normalizeRefSlots = (refs, limit) => {
       const handleMediaError = () => setLoadError(playbackErrorText)
       const mediaStyle = {
         width: '100%', marginTop: 10, borderRadius: 8, background: '#000',
-        display: 'block',
-        maxHeight: 'min(52vh, max(120px, calc(var(--tw-panel-height, 100vh) - 190px)))',
+        display: 'block', flex: '0 1 auto', minHeight: 0, maxHeight: 'min(62dvh, 520px)',
+        objectFit: 'contain',
       }
       const audioStyle = { width: '100%', marginTop: 10, display: 'block' }
       const messageStyle = {
@@ -2788,16 +2829,21 @@ const normalizeRefSlots = (refs, limit) => {
       }
       const errorStyle = Object.assign({}, messageStyle, { border: '1px solid ' + c.error })
       return h('div', {
+        className: 'tw-panel-overlay',
+        onClick: onClose,
         style: {
-          position: 'fixed',
-          top: 'calc(var(--tw-panel-top, 0px) + var(--tw-panel-height, 100vh) / 2)',
-          left: 'calc(var(--tw-panel-left, 0px) + var(--tw-panel-width, 100vw) / 2)',
-          transform: 'translate(-50%, -50%)', zIndex: 9000,
-          width: 'min(760px, calc(var(--tw-panel-width, 100vw) - 32px))',
-          maxHeight: 'calc(var(--tw-panel-height, 100vh) - 32px)', overflowY: 'auto',
+          background: 'rgba(0,0,0,0.55)', zIndex: 9000,
+          display: 'grid', placeItems: 'center', padding: 16, cursor: 'default',
+        },
+      },
+      h('div', {
+        onClick: (event) => event.stopPropagation(),
+        style: {
+          width: 'min(760px, 100%)',
+          maxHeight: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto',
           boxSizing: 'border-box',
           background: c.layer1, border: '1px solid ' + c.borderStrong,
-          borderRadius: 12, boxShadow: '0 20px 60px rgba(0,0,0,0.30)', padding: 12,
+          borderRadius: 12, boxShadow: '0 20px 60px rgba(0,0,0,0.35)', padding: 12,
         },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
@@ -2838,7 +2884,7 @@ const normalizeRefSlots = (refs, limit) => {
                 preload: 'auto', playsInline: true, controlsList: 'nodownload',
                 onError: handleMediaError, style: mediaStyle,
               })
-      )
+      ))
     }
     function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
       const inputRef = React.useRef(null)
@@ -2851,7 +2897,7 @@ const normalizeRefSlots = (refs, limit) => {
         // Focusable so Ctrl+V lands here instead of the chat composer, and the
         // click itself is the selection gesture.
         tabIndex: 0,
-        onClick: (event) => { event.currentTarget.focus(); onSelect() },
+        onClick: (event) => { event.currentTarget.focus({ preventScroll: true }); onSelect() },
         onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(event); } },
         style: {
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
@@ -4009,32 +4055,53 @@ const normalizeRefSlots = (refs, limit) => {
     }
 
     function PromptProfileMenuButton({ group, profile, profiles, onSelectProfile, onManage, panelRef, leadingAction, unified }) {
+      const shellMenu = React.useContext(ShellMenuContext)
+      const menuIdRef = React.useRef('prompt-' + Math.random().toString(36).slice(2, 9))
       const [open, setOpen] = React.useState(false)
       const [menuPos, setMenuPos] = React.useState(null)
       const wrapRef = React.useRef(null)
       const buttonRef = React.useRef(null)
+      const menuElRef = React.useRef(null)
+      const menuNodeRef = React.useRef(null)
       React.useEffect(() => {
         if (!open) return undefined
         const closeOnOutside = (event) => {
-          if (wrapRef.current && !wrapRef.current.contains(event.target)) setOpen(false)
-        }
-        const closeOnEscape = (event) => { if (event.key === 'Escape') setOpen(false) }
-        const closeOnScroll = (event) => {
-          if (wrapRef.current && wrapRef.current.contains(event.target)) return
+          const target = event.target
+          if (wrapRef.current && wrapRef.current.contains(target)) return
+          if (menuElRef.current && menuElRef.current.contains(target)) return
           setOpen(false)
         }
-        const closeOnResize = () => setOpen(false)
-        document.addEventListener('mousedown', closeOnOutside)
+        const closeOnEscape = (event) => {
+          if (event.key === 'Escape') {
+            setOpen(false)
+            if (buttonRef.current && typeof buttonRef.current.focus === 'function') buttonRef.current.focus({ preventScroll: true })
+          }
+        }
+        const closeOnScroll = (event) => {
+          const target = event.target
+          if (menuElRef.current && menuElRef.current.contains(target)) return
+          setOpen(false)
+        }
+        let observer = null
+        const shellEl = panelRef && panelRef.current
+        if (shellEl && typeof ResizeObserver === 'function') {
+          const prevW = shellEl.clientWidth
+          const prevH = shellEl.clientHeight
+          observer = new ResizeObserver(() => {
+            if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setOpen(false)
+          })
+          observer.observe(shellEl)
+        }
+        document.addEventListener('pointerdown', closeOnOutside, true)
         document.addEventListener('keydown', closeOnEscape)
         document.addEventListener('scroll', closeOnScroll, true)
-        window.addEventListener('resize', closeOnResize)
         return () => {
-          document.removeEventListener('mousedown', closeOnOutside)
+          document.removeEventListener('pointerdown', closeOnOutside, true)
           document.removeEventListener('keydown', closeOnEscape)
           document.removeEventListener('scroll', closeOnScroll, true)
-          window.removeEventListener('resize', closeOnResize)
+          if (observer) observer.disconnect()
         }
-      }, [open])
+      }, [open, panelRef])
       React.useEffect(() => { setOpen(false) }, [group])
       const profileName = profile && profile.name ? profile.name : PROMPT_DEFAULT_NAME
       const label = profileName
@@ -4045,28 +4112,14 @@ const normalizeRefSlots = (refs, limit) => {
         }
         const button = buttonRef.current
         if (button) {
-          const rect = button.getBoundingClientRect()
-          const panelEl = panelRef && panelRef.current
-          const panel = panelEl ? panelEl.getBoundingClientRect() : {
-            top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
-            width: window.innerWidth, height: window.innerHeight,
-          }
-          const margin = 8
-          const width = Math.max(170, Math.min(220, panel.width - margin * 2))
-          const left = Math.min(
-            Math.max(rect.left, panel.left + margin),
-            Math.max(panel.left + margin, panel.right - width - margin))
-          let top = rect.bottom + 6
-          let maxHeight = panel.bottom - top - 16
-          if (maxHeight < 180) {
-            top = Math.max(panel.top + 8, panel.bottom - 216)
-            maxHeight = panel.bottom - top - 16
-          }
-          maxHeight = Math.max(120, maxHeight)
+          const pos = computeShellMenuPos(button, panelRef && panelRef.current, {
+            minWidth: 170, maxWidth: 230, align: 'left', minFlip: 180, maxHeight: 360,
+          })
           setMenuPos({
-            position: 'fixed', top, left, right: 'auto',
-            width, minWidth: 0, maxWidth: 'none',
-            maxHeight, overflowY: 'auto',
+            position: 'absolute',
+            top: pos.top, bottom: pos.bottom, left: pos.left, right: 'auto',
+            width: pos.width, minWidth: 0, maxWidth: 'none',
+            maxHeight: pos.maxHeight, overflowY: 'auto',
           })
         } else {
           setMenuPos(null)
@@ -4107,13 +4160,44 @@ const normalizeRefSlots = (refs, limit) => {
             textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           },
         }, label))
-      return h('div', {
+      const menuNode = open ? h('div', { ref: menuElRef, className: 'tw-menu', role: 'menu', style: menuPos || undefined },
+          h('div', { className: 'tw-menu-head' }, '提示词风格'),
+          (profiles || []).map((item) => h('button', {
+            key: item.id, type: 'button', role: 'menuitemradio',
+            'aria-checked': Boolean(profile && item.id === profile.id),
+            className: 'tw-menu-item' + (profile && item.id === profile.id ? ' is-current' : ''),
+            title: item.name,
+            onClick: () => pickProfile(item.id),
+          },
+          h('span', { className: 'tw-menu-check' }, profile && item.id === profile.id ? '✓' : ''),
+          h('span', { className: 'tw-menu-name' }, item.name))),
+          h('div', { className: 'tw-menu-sep' }),
+          h('button', {
+            type: 'button', className: 'tw-menu-item', role: 'menuitem', onClick: manage,
+          },
+          h('span', { className: 'tw-menu-check' }, ''),
+          h('span', { className: 'tw-menu-name' }, '管理提示词风格…'))
+        ) : null
+      React.useEffect(() => {
+        if (!shellMenu) return undefined
+        const id = menuIdRef.current
+        if (open && menuNode) shellMenu.show(id, menuNode, () => setOpen(false))
+        else shellMenu.hide(id)
+        return undefined
+      }, [open, menuPos, profiles, profile, shellMenu])
+      React.useEffect(() => () => {
+        if (shellMenu) shellMenu.hide(menuIdRef.current)
+      }, [shellMenu])
+      return h('span', {
         ref: wrapRef,
         className: combined ? 'tw-ai-pair' : undefined,
-        style: combined ? { minWidth: 0, maxWidth: '100%' } : { display: 'inline-flex', minWidth: 0 },
+        style: combined
+          ? undefined
+          : { position: 'relative', display: 'inline-flex', alignItems: 'center', flex: '0 1 auto', minWidth: 0, maxWidth: '100%' },
       },
         combined ? h('button', {
-          type: 'button', className: 'tw-ai-action',
+          type: 'button',
+          className: 'tw-ai-action',
           onClick: leadingAction.onClick,
           disabled: Boolean(leadingAction.disabled),
           title: leadingAction.title || leadingAction.label,
@@ -4142,24 +4226,7 @@ const normalizeRefSlots = (refs, limit) => {
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
           },
         }, h('path', { d: 'M6 9l6 6 6-6' }))),
-        open ? h('div', { className: 'tw-menu', role: 'menu', style: menuPos || undefined },
-          h('div', { className: 'tw-menu-head' }, '提示词风格'),
-          (profiles || []).map((item) => h('button', {
-            key: item.id, type: 'button', role: 'menuitemradio',
-            'aria-checked': Boolean(profile && item.id === profile.id),
-            className: 'tw-menu-item' + (profile && item.id === profile.id ? ' is-current' : ''),
-            title: item.name,
-            onClick: () => pickProfile(item.id),
-          },
-          h('span', { className: 'tw-menu-check' }, profile && item.id === profile.id ? '✓' : ''),
-          h('span', { className: 'tw-menu-name' }, item.name))),
-          h('div', { className: 'tw-menu-sep' }),
-          h('button', {
-            type: 'button', className: 'tw-menu-item', role: 'menuitem', onClick: manage,
-          },
-          h('span', { className: 'tw-menu-check' }, ''),
-          h('span', { className: 'tw-menu-name' }, '管理提示词风格…'))
-        ) : null)
+        !shellMenu ? menuNode : null)
     }
 
     function PromptManagerModal({ initialGroup, profiles, prefs, onClose, onSave }) {
@@ -4904,46 +4971,21 @@ const normalizeRefSlots = (refs, limit) => {
         }, '开始合并'))))
     }
 
-    function DocModal({ title, onClose, children, anchorRef }) {
-      const [, refresh] = React.useState(0)
+    function DocModal({ title, onClose, children }) {
       React.useEffect(() => {
         const onKey = (event) => { if (event.key === 'Escape') onClose() }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [onClose])
-      React.useEffect(() => {
-        const update = () => refresh((value) => value + 1)
-        const anchor = anchorRef && anchorRef.current
-        window.addEventListener('resize', update)
-        let observer = null
-        if (anchor && typeof ResizeObserver === 'function') {
-          observer = new ResizeObserver(update)
-          observer.observe(anchor)
-        }
-        return () => {
-          window.removeEventListener('resize', update)
-          if (observer) observer.disconnect()
-        }
-      }, [anchorRef])
-      const anchor = anchorRef && anchorRef.current
-      const bounds = anchor ? anchor.getBoundingClientRect() : null
       const closeClick = typeof onClose === 'function' ? onClose : undefined
-      const overlayStyle = bounds
-        ? {
-            position: 'fixed', top: bounds.top, left: bounds.left,
-            width: bounds.width, height: bounds.height,
-            background: 'rgba(0,0,0,0.55)', zIndex: 10000,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: 24, boxSizing: 'border-box', cursor: 'default',
-          }
-        : {
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: 24, boxSizing: 'border-box', cursor: 'default',
-          }
       return h('div', {
+        className: 'tw-panel-overlay',
         onClick: closeClick,
-        style: overlayStyle,
+        style: {
+          background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: 24, cursor: 'default',
+        },
       },
       h('section', {
         onClick: (event) => event.stopPropagation(),
@@ -6514,12 +6556,14 @@ const normalizeRefSlots = (refs, limit) => {
 
       if (loading) {
         return h('div', {
-          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+          className: 'tw-panel-overlay',
+          style: { background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center', padding: 18 },
         }, h('section', { className: 'tw-card tw-form', style: { padding: 18 } }, '正在读取模型配置…'))
       }
       if (error && !draft) {
         return h('div', {
-          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+          className: 'tw-panel-overlay',
+          style: { background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center', padding: 18 },
           onClick: (event) => { if (event.target === event.currentTarget) onClose() },
         }, h('section', { className: 'tw-card tw-form', style: modalStyle },
           h('div', { style: { fontSize: 14, fontWeight: 600 } }, '无法打开模型配置'),
@@ -6528,7 +6572,8 @@ const normalizeRefSlots = (refs, limit) => {
       }
       if (!data || !draft) {
         return h('div', {
-          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center' },
+          className: 'tw-panel-overlay',
+          style: { background: 'rgba(0,0,0,0.55)', zIndex: 10002, display: 'grid', placeItems: 'center', padding: 18 },
         }, h('section', { className: 'tw-card tw-form', style: { padding: 18 } }, '没有可编辑的版本'))
       }
 
@@ -6957,35 +7002,67 @@ const normalizeRefSlots = (refs, limit) => {
     }
 
     function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+      const shellMenu = React.useContext(ShellMenuContext)
+      const menuIdRef = React.useRef('nav-' + id)
       const [open, setOpen] = React.useState(false)
       const [menuPos, setMenuPos] = React.useState(null)
       const wrapRef = React.useRef(null)
       const versionRef = React.useRef(null)
+      const menuElRef = React.useRef(null)
+      const menuNodeRef = React.useRef(null)
       React.useEffect(() => {
         if (!open) return undefined
         const closeOnOutside = (event) => {
-          if (wrapRef.current && !wrapRef.current.contains(event.target)) setOpen(false)
-        }
-        const closeOnEscape = (event) => { if (event.key === 'Escape') setOpen(false) }
-        const closeOnScroll = (event) => {
-          if (wrapRef.current && wrapRef.current.contains(event.target)) return
+          const target = event.target
+          if (wrapRef.current && wrapRef.current.contains(target)) return
+          if (menuElRef.current && menuElRef.current.contains(target)) return
           setOpen(false)
         }
-        const closeOnResize = () => setOpen(false)
-        document.addEventListener('mousedown', closeOnOutside)
+        const closeOnEscape = (event) => {
+          if (event.key === 'Escape') {
+            setOpen(false)
+            if (versionRef.current && typeof versionRef.current.focus === 'function') versionRef.current.focus({ preventScroll: true })
+          }
+        }
+        const closeOnScroll = (event) => {
+          const target = event.target
+          if (menuElRef.current && menuElRef.current.contains(target)) return
+          setOpen(false)
+        }
+        let observer = null
+        const shellEl = panelRef && panelRef.current
+        if (shellEl && typeof ResizeObserver === 'function') {
+          const prevW = shellEl.clientWidth
+          const prevH = shellEl.clientHeight
+          observer = new ResizeObserver(() => {
+            if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setOpen(false)
+          })
+          observer.observe(shellEl)
+        }
+        document.addEventListener('pointerdown', closeOnOutside, true)
         document.addEventListener('keydown', closeOnEscape)
         document.addEventListener('scroll', closeOnScroll, true)
-        window.addEventListener('resize', closeOnResize)
         return () => {
-          document.removeEventListener('mousedown', closeOnOutside)
+          document.removeEventListener('pointerdown', closeOnOutside, true)
           document.removeEventListener('keydown', closeOnEscape)
           document.removeEventListener('scroll', closeOnScroll, true)
-          window.removeEventListener('resize', closeOnResize)
+          if (observer) observer.disconnect()
         }
-      }, [open])
+      }, [open, panelRef])
       React.useEffect(() => { if (!active) setOpen(false) }, [active])
+      React.useEffect(() => {
+        if (!shellMenu) return undefined
+        const mid = menuIdRef.current
+        if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false))
+        else shellMenu.hide(mid)
+        return undefined
+      }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu])
+      React.useEffect(() => () => {
+        if (shellMenu) shellMenu.hide(menuIdRef.current)
+      }, [shellMenu])
 
       if (!active || !pageId || !pageInfo) {
+        menuNodeRef.current = null
         return h('button', {
           type: 'button', onClick: () => onSetTab(id),
           className: 'tw-nav-tab' + (active ? ' is-active' : ''),
@@ -7020,28 +7097,14 @@ const normalizeRefSlots = (refs, limit) => {
         }
         const button = versionRef.current
         if (button) {
-          const rect = button.getBoundingClientRect()
-          const panelEl = panelRef && panelRef.current
-          const panel = panelEl ? panelEl.getBoundingClientRect() : {
-            top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
-            width: window.innerWidth, height: window.innerHeight,
-          }
-          const margin = 8
-          const width = Math.max(180, Math.min(300, panel.width - margin * 2))
-          const left = Math.min(
-            Math.max(rect.left, panel.left + margin),
-            Math.max(panel.left + margin, panel.right - width - margin))
-          let top = rect.bottom + 6
-          let maxHeight = panel.bottom - top - 16
-          if (maxHeight < 160) {
-            top = Math.max(panel.top + 8, panel.bottom - 176)
-            maxHeight = panel.bottom - top - 16
-          }
-          maxHeight = Math.max(120, maxHeight)
+          const pos = computeShellMenuPos(button, panelRef && panelRef.current, {
+            minWidth: 180, maxWidth: 300, align: 'left', minFlip: 160, maxHeight: 420,
+          })
           setMenuPos({
-            position: 'fixed', top, left, right: 'auto',
-            width, minWidth: 0, maxWidth: 'none',
-            maxHeight, overflowY: 'auto',
+            position: 'absolute',
+            top: pos.top, bottom: pos.bottom, left: pos.left, right: 'auto',
+            width: pos.width, minWidth: 0, maxWidth: 'none',
+            maxHeight: pos.maxHeight, overflowY: 'auto',
           })
         } else {
           setMenuPos(null)
@@ -7049,24 +7112,7 @@ const normalizeRefSlots = (refs, limit) => {
         setOpen(true)
       }
 
-      return h('div', { ref: wrapRef, className: 'tw-nav-pair' },
-        h('button', {
-          type: 'button', className: 'tw-nav-tab is-active',
-          onClick: () => { setOpen(false); onSetTab(id) },
-          'aria-current': 'page',
-          title: label,
-        }, label),
-        h('button', {
-          ref: versionRef,
-          type: 'button', className: 'tw-nav-version', onClick: toggleMenu,
-          'aria-haspopup': 'menu', 'aria-expanded': open,
-          'aria-label': '切换' + label + '的模型版本：' + versionName,
-          title: '模型版本：' + versionName + '；点击切换或修改模型配置',
-        },
-        attention ? h('span', { className: 'tw-nav-warn', title: attentionTitle }) : null,
-        h('span', { className: 'tw-nav-version-name' }, versionName),
-        h('span', { className: 'tw-nav-chevron', 'aria-hidden': 'true' })),
-        open ? h('div', { className: 'tw-menu', role: 'menu', style: menuPos || undefined },
+      const menuNode = open ? h('div', { ref: menuElRef, className: 'tw-menu', role: 'menu', style: menuPos || undefined },
           h('div', { className: 'tw-menu-head' }, '模型版本'),
           versions.length
             ? versions.map((version) => h('button', {
@@ -7092,8 +7138,27 @@ const normalizeRefSlots = (refs, limit) => {
           h('button', {
             type: 'button', className: 'tw-menu-item', role: 'menuitem',
             onClick: addVersion,
-          }, '＋ 新增模型版本'))
-        : null)
+          }, '＋ 新增模型版本')) : null
+      menuNodeRef.current = menuNode
+
+      return h('div', { ref: wrapRef, className: 'tw-nav-pair' },
+        h('button', {
+          type: 'button', className: 'tw-nav-tab is-active',
+          onClick: () => { setOpen(false); onSetTab(id) },
+          'aria-current': 'page',
+          title: label,
+        }, label),
+        h('button', {
+          ref: versionRef,
+          type: 'button', className: 'tw-nav-version', onClick: toggleMenu,
+          'aria-haspopup': 'menu', 'aria-expanded': open,
+          'aria-label': '切换' + label + '的模型版本：' + versionName,
+          title: '模型版本：' + versionName + '；点击切换或修改模型配置',
+        },
+        attention ? h('span', { className: 'tw-nav-warn', title: attentionTitle }) : null,
+        h('span', { className: 'tw-nav-version-name' }, versionName),
+        h('span', { className: 'tw-nav-chevron', 'aria-hidden': 'true' })),
+        !shellMenu ? menuNode : null)
     }
 
     function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
@@ -7257,24 +7322,27 @@ const normalizeRefSlots = (refs, limit) => {
 
     function EngineStartControl({ pageId, functionId, pages, engine, busy, workRunning, onStart, onChooseVersion, onConfigure, panelRef }) {
       const [open, setOpen] = React.useState(false)
+      const shellMenu = React.useContext(ShellMenuContext)
+      const menuIdRef = React.useRef('engine-start')
+      const menuElRef = React.useRef(null)
+      const menuNodeRef = React.useRef(null)
       const [groupFunction, setGroupFunction] = React.useState(functionId || 'fl')
       const [menuPos, setMenuPos] = React.useState(null)
       const wrapRef = React.useRef(null)
       React.useEffect(() => {
         if (!open) return undefined
         const onPointer = (event) => {
-          if (wrapRef.current && !wrapRef.current.contains(event.target)) setOpen(false)
+          const target = event.target
+          if (wrapRef.current && wrapRef.current.contains(target)) return
+          if (menuElRef.current && menuElRef.current.contains(target)) return
+          setOpen(false)
         }
         const onKey = (event) => { if (event.key === 'Escape') setOpen(false) }
         const onScroll = (event) => {
-          if (wrapRef.current && wrapRef.current.contains(event.target)) return
+          const target = event.target
+          if (menuElRef.current && menuElRef.current.contains(target)) return
           setOpen(false)
         }
-        const onResize = () => setOpen(false)
-        document.addEventListener('mousedown', onPointer)
-        document.addEventListener('keydown', onKey)
-        document.addEventListener('scroll', onScroll, true)
-        window.addEventListener('resize', onResize)
         let observer = null
         const panel = panelRef && panelRef.current
         if (panel && typeof ResizeObserver === 'function') {
@@ -7287,14 +7355,19 @@ const normalizeRefSlots = (refs, limit) => {
           })
           observer.observe(panel)
         }
+        document.addEventListener('pointerdown', onPointer, true)
+        document.addEventListener('keydown', onKey)
+        document.addEventListener('scroll', onScroll, true)
         return () => {
-          document.removeEventListener('mousedown', onPointer)
+          document.removeEventListener('pointerdown', onPointer, true)
           document.removeEventListener('keydown', onKey)
           document.removeEventListener('scroll', onScroll, true)
-          window.removeEventListener('resize', onResize)
           if (observer) observer.disconnect()
         }
       }, [open, panelRef])
+      React.useEffect(() => () => {
+        if (shellMenu) shellMenu.hide(menuIdRef.current)
+      }, [shellMenu])
 
       const page = pages && pages[pageId]
       const currentFunction = FUNCTION_BY_ID[functionId] || null
@@ -7316,27 +7389,9 @@ const normalizeRefSlots = (refs, limit) => {
       const positionMenu = () => {
         const trigger = wrapRef.current
         if (!trigger) return null
-        const triggerRect = trigger.getBoundingClientRect()
-        const panelEl = panelRef && panelRef.current
-        const panel = panelEl ? panelEl.getBoundingClientRect() : {
-          top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight,
-          width: window.innerWidth, height: window.innerHeight,
-        }
-        const margin = 8
-        const gap = 6
-        const width = Math.max(160, Math.min(320, panel.width - margin * 2))
-        const left = Math.min(
-          Math.max(triggerRect.right - width, panel.left + margin),
-          Math.max(panel.left + margin, panel.right - width - margin))
-        const below = Math.max(0, panel.bottom - triggerRect.bottom - gap - margin)
-        const above = Math.max(0, triggerRect.top - panel.top - gap - margin)
-        const openUp = below < 220 && above > below
-        const paneHeight = Math.max(80, Math.min(520, (openUp ? above : below) - 16))
-        return {
-          width, left, openUp, paneHeight,
-          top: openUp ? null : triggerRect.bottom + gap,
-          bottom: openUp ? window.innerHeight - triggerRect.top + gap : null,
-        }
+        return computeShellMenuPos(trigger, panelRef && panelRef.current, {
+          minWidth: 160, maxWidth: 320, align: 'right', minFlip: 220, maxHeight: 520,
+        })
       }
       const toggleMenu = () => {
         if (!open) {
@@ -7345,12 +7400,11 @@ const normalizeRefSlots = (refs, limit) => {
         }
         setOpen((value) => !value)
       }
-      const menuStyle = menuPos ? Object.assign({
-        position: 'fixed', left: menuPos.left, width: menuPos.width,
+      const menuStyle = menuPos ? {
+        position: 'absolute', left: menuPos.left, width: menuPos.width,
         maxWidth: menuPos.width, minWidth: 0, right: 'auto',
-      }, menuPos.openUp
-        ? { top: 'auto', bottom: menuPos.bottom }
-        : { top: menuPos.top, bottom: 'auto' }) : undefined
+        top: menuPos.top, bottom: menuPos.bottom,
+      } : undefined
       const submenuFunction = FUNCTION_BY_ID[groupFunction] || START_FUNCTIONS[0]
       const submenuPageId = submenuFunction.pageId
       const submenuMeta = pages && pages[submenuPageId]
@@ -7386,30 +7440,8 @@ const normalizeRefSlots = (refs, limit) => {
       version.kind === 'latent' ? h('span', { className: 'tw-cfg-pill latent' }, '二采') : null,
       version.migrationPending
         ? h('span', { className: 'tw-menu-pill' }, '待确认') : null);
-      return h('div', { ref: wrapRef, className: 'tw-start-pair' },
-        h('button', {
-          type: 'button', className: 'tw-start-main', disabled: blocked,
-          title: mainTitle,
-          onClick: () => {
-            if (blocked) return
-            setOpen(false)
-            if (needsConfig) {
-              if (onConfigure) onConfigure(pageId)
-              return
-            }
-            onStart(pageId, false)
-          },
-        }, starting ? '引擎启动中…' : (needsConfig ? '先完成模型配置' : '启动当前功能引擎')),
-        h('button', {
-          type: 'button', className: 'tw-start-pick', disabled: blocked,
-          'aria-haspopup': 'menu', 'aria-expanded': open,
-          'aria-label': '选择功能和模型版本',
-          title: pickerTitle,
-          onClick: toggleMenu,
-        },
-        h('span', { className: 'tw-start-pick-label' }, currentLabel),
-        h('span', { className: 'tw-nav-chevron', 'aria-hidden': 'true' })),
-        open ? h('div', {
+      const menuNode = open ? h('div', {
+          ref: menuElRef,
           className: 'tw-menu tw-menu-cascade', role: 'menu', style: menuStyle,
         },
           h('div', {
@@ -7453,7 +7485,38 @@ const normalizeRefSlots = (refs, limit) => {
             workRunning ? h('div', { className: 'tw-menu-note' },
               '任务运行中，暂不能切换。') : null
           )
-        ) : null)
+        ) : null
+      React.useEffect(() => {
+        if (!shellMenu) return undefined
+        const mid = menuIdRef.current
+        if (open && menuNode) shellMenu.show(mid, menuNode, () => setOpen(false))
+        else shellMenu.hide(mid)
+        return undefined
+      }, [open, menuPos, groupFunction, pages, engine, busy, workRunning, functionId, shellMenu])
+      return h('div', { ref: wrapRef, className: 'tw-start-pair' },
+        h('button', {
+          type: 'button', className: 'tw-start-main', disabled: blocked,
+          title: mainTitle,
+          onClick: () => {
+            if (blocked) return
+            setOpen(false)
+            if (needsConfig) {
+              if (onConfigure) onConfigure(pageId)
+              return
+            }
+            onStart(pageId, false)
+          },
+        }, starting ? '引擎启动中…' : (needsConfig ? '先完成模型配置' : '启动当前功能引擎')),
+        h('button', {
+          type: 'button', className: 'tw-start-pick', disabled: blocked,
+          'aria-haspopup': 'menu', 'aria-expanded': open,
+          'aria-label': '选择功能和模型版本',
+          title: pickerTitle,
+          onClick: toggleMenu,
+        },
+        h('span', { className: 'tw-start-pick-label' }, currentLabel),
+        h('span', { className: 'tw-nav-chevron', 'aria-hidden': 'true' })),
+        !shellMenu ? menuNode : null)
     }
 
     function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
@@ -8860,6 +8923,28 @@ const normalizeRefSlots = (refs, limit) => {
       (target && target.nodeType && root.contains(target))
       || (active && root.contains(active)))
   }
+      const shellRef = React.useRef(null)
+      const [shellMenu, setShellMenu] = React.useState(null)
+      const shellMenuRef = React.useRef(null)
+      const shellMenuApi = React.useMemo(() => ({
+        show(id, node, onClose) {
+          const prev = shellMenuRef.current
+          if (prev && prev.id !== id && typeof prev.onClose === 'function') {
+            try { prev.onClose() } catch { /* ignore */ }
+          }
+          const next = { id, node, onClose: onClose || null }
+          shellMenuRef.current = next
+          setShellMenu(next)
+        },
+        hide(id) {
+          const prev = shellMenuRef.current
+          if (prev && prev.id === id) {
+            shellMenuRef.current = null
+            setShellMenu(null)
+          }
+        },
+      }), [])
+      const remakeToolRunnerRef = React.useRef(null)
       const navScrollRef = React.useRef(null)
       const skipNavScrollRef = React.useRef(null)
       const mobileMenuRef = React.useRef(null)
@@ -8877,7 +8962,7 @@ const normalizeRefSlots = (refs, limit) => {
           if (event.key === 'Escape') {
             setMobileMenuOpen(false)
             if (mobileMenuBtnRef.current && typeof mobileMenuBtnRef.current.focus === 'function') {
-              mobileMenuBtnRef.current.focus()
+              mobileMenuBtnRef.current.focus({ preventScroll: true })
             }
           }
         }
@@ -8889,14 +8974,9 @@ const normalizeRefSlots = (refs, limit) => {
         }
       }, [mobileMenuOpen])
       const syncPanelVars = () => {
-        const element = panelRootRef.current
+        const element = shellRef.current || panelRootRef.current
         if (!element) return
-        const rect = element.getBoundingClientRect()
-        element.style.setProperty('--tw-panel-top', rect.top + 'px')
-        element.style.setProperty('--tw-panel-left', rect.left + 'px')
-        element.style.setProperty('--tw-panel-width', rect.width + 'px')
-        element.style.setProperty('--tw-panel-height', rect.height + 'px')
-        const width = element.clientWidth || rect.width
+        const width = element.clientWidth || element.getBoundingClientRect().width
         const narrow = [900, 820, 760, 720, 680, 640, 560, 540, 440, 320]
           .filter((bp) => width > 0 && width <= bp)
           .join(' ')
@@ -8910,16 +8990,16 @@ const normalizeRefSlots = (refs, limit) => {
         const onResize = () => syncPanelVars()
         window.addEventListener('resize', onResize)
         let observer = null
-        if (typeof ResizeObserver === 'function' && panelRootRef.current) {
+        const target = shellRef.current || panelRootRef.current
+        if (typeof ResizeObserver === 'function' && target) {
           observer = new ResizeObserver(onResize)
-          observer.observe(panelRootRef.current)
+          observer.observe(target)
         }
         return () => {
           window.removeEventListener('resize', onResize)
           if (observer) observer.disconnect()
         }
       }, [])
-      React.useEffect(() => { syncPanelVars() })
       React.useEffect(() => {
         try { window.localStorage.setItem(TAB_KEY, tab) } catch { /* storage blocked */ }
       }, [tab])
@@ -9187,29 +9267,6 @@ const normalizeRefSlots = (refs, limit) => {
       // Live upload progress for the (possibly large) guide video.
       const [remakeUpload, setRemakeUpload] = React.useState(null)
       const columnRef = React.useRef(null)
-      const [columnCenter, setColumnCenter] = React.useState(null)
-
-      // The banner belongs to this panel's content column, not the whole window,
-      // so its horizontal centre comes from the column's real position.
-      React.useEffect(() => {
-        const measure = () => {
-          const el = columnRef.current
-          if (!el) return
-          const box = el.getBoundingClientRect()
-          if (box.width > 0) setColumnCenter(box.left + box.width / 2)
-        }
-        measure()
-        window.addEventListener('resize', measure)
-        let observer = null
-        if (typeof ResizeObserver === 'function' && columnRef.current) {
-          observer = new ResizeObserver(measure)
-          observer.observe(columnRef.current)
-        }
-        return () => {
-          window.removeEventListener('resize', measure)
-          if (observer) observer.disconnect()
-        }
-      }, [])
       const [promptBusy, setPromptBusy] = React.useState(null)
       const [undoMap, setUndoMap] = React.useState({})
       const [checkingUpdate, setCheckingUpdate] = React.useState(false)
@@ -11568,7 +11625,7 @@ const normalizeRefSlots = (refs, limit) => {
                     unified: true,
                     onSelectProfile: (id) => changePromptProfile('long', id),
                     onManage: () => openPromptManager('long'),
-                    panelRef: panelRootRef,
+                    panelRef: shellRef,
                   }),
                   h('span', { style: { fontSize: 11.5, color: c.text2 } },
                     '台词保留原文语言，不翻译'))
@@ -12255,7 +12312,7 @@ const normalizeRefSlots = (refs, limit) => {
                 unified: true,
                 onSelectProfile: (id) => changePromptProfile(promptGroup, id),
                 onManage: () => openPromptManager(promptGroup),
-                panelRef: panelRootRef,
+                panelRef: shellRef,
               }),
             )),
             h('textarea', {
@@ -14467,66 +14524,7 @@ const normalizeRefSlots = (refs, limit) => {
           h(SubmitEngineHint, {
             pageId: 'remake', pages: modelPages, engine, workRunning: workInProgress,
           }))
-        const toolModal = remakeTool
-          ? h('div', {
-              key: 'tool-modal',
-              className: 'tw-panel-overlay',
-              style: {
-                background: 'rgba(0,0,0,0.55)', zIndex: 10000,
-                display: 'grid', placeItems: 'center', padding: 18,
-              },
-            },
-            h('section', {
-              className: 'tw-card',
-              style: {
-                padding: 16, display: 'grid', gap: 12, width: 'min(400px, 100%)',
-                maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box',
-              },
-            },
-            h('div', { style: { fontSize: 13, fontWeight: 600 } },
-              remakeTool.type === 'trim' ? '截取片段' : '压缩 / 转码'),
-            h('div', { style: { fontSize: 11.5, color: c.text2 } },
-              remakeTool.type === 'trim'
-                ? '取一段做新的引导视频（Viggle 建议 3–12 秒）'
-                : '重新编码成更小的文件；高度留空则保持原分辨率'),
-            remakeTool.type === 'trim'
-              ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
-                  h('span', { style: { color: c.text2 } }, '从'),
-                  h('input', {
-                    value: remakeTool.start, inputMode: 'decimal',
-                    onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { start: event.target.value })),
-                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
-                  }),
-                  h('span', { style: { color: c.text2 } }, '秒 到'),
-                  h('input', {
-                    value: remakeTool.end, inputMode: 'decimal',
-                    onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { end: event.target.value })),
-                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
-                  }),
-                  h('span', { style: { color: c.text2 } }, '秒'))
-              : h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
-                  h('span', { style: { color: c.text2 } }, 'CRF'),
-                  h('input', {
-                    value: remakeTool.crf, inputMode: 'numeric',
-                    onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { crf: event.target.value })),
-                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
-                  }),
-                  h('span', { style: { color: c.text2 } }, '高度'),
-                  h('input', {
-                    value: remakeTool.height, inputMode: 'numeric', placeholder: '保持',
-                    onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { height: event.target.value })),
-                    style: Object.assign({}, inputStyle, { flex: '1 1 72px', minWidth: 0 }),
-                  })),
-            h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' } },
-              smallBtn('取消', () => setRemakeTool(null)),
-              smallBtn('开始', () => {
-                if (remakeTool.type === 'trim') {
-                  runTool({ action: 'trim', start: Number(remakeTool.start) || 0, end: Number(remakeTool.end) || 0 })
-                } else {
-                  runTool({ action: 'transcode', crf: Number(remakeTool.crf) || 20, height: Number(remakeTool.height) || 0 })
-                }
-              }, { primary: true }))))
-          : null
+        remakeToolRunnerRef.current = runTool
         const main = h('div', {
           key: 'remake-main', onPaste: onRemakePaste, onDrop: onRemakeRefDrop,
           onDragOver: (event) => event.preventDefault(), style: { display: 'grid', gap: 12 },
@@ -14537,7 +14535,7 @@ const normalizeRefSlots = (refs, limit) => {
           }, stepOne, stepTwo, stepThree, stepFour),
           renderTaskPanel(remakeRunningJobs, uiLang === 'en' ? 'Running' : '正在执行'),
           renderTaskPanel(remakeResultJobs, '生成结果', undefined, false))
-        return toolModal ? [main, toolModal] : main
+        return main
       }
       // --- Viggle Edit tab (场景/背景替换) ------------------------------------
       // Same engine family as 人物替换, but the edit LoRA: the prompt plus painted
@@ -15059,55 +15057,85 @@ const normalizeRefSlots = (refs, limit) => {
         const info = modelPages[targetPage]
         openModelEditor(targetPage, (info && info.activeVersionId) || '')
       }
-      return h('div', {
-        ref: panelRootRef,
-        className: 'tw-panel-root',
-      },
-        // One fixed stack for every message, so nothing ever pushes the page.
-        toast || engine.status === 'starting' ? h('div', {
-          style: {
-            position: 'fixed', top: 'calc(var(--tw-panel-top, 0px) + 20px)',
-            left: columnCenter === null ? '50%' : columnCenter,
-            transform: 'translateX(-50%)', zIndex: 9998,
-            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
-            pointerEvents: 'none', maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 24px))',
+      const hasOpenModal = Boolean(
+        playing || (tab === 'remake' && remakeTool) || presetForm || settingsForm || llmModal || llmDeleteConfirm
+        || comfyDirHint || zoom || (redrawMaskOpen && imageRedrawSource) || helpModal
+        || mergeList || presetCloseOpen || modelConfigHome || modelEditor
+        || promptManager || imageTemplateManager || preflight || clearOpen
+        || pendingDelete || pendingImageDelete,
+      )
+      const remakeToolOverlay = tab === 'remake' && remakeTool
+        ? h('div', {
+            key: 'tool-modal',
+            className: 'tw-panel-overlay',
+            style: {
+              background: 'rgba(0,0,0,0.55)', zIndex: 10000,
+              display: 'grid', placeItems: 'center', padding: 18,
+            },
+            onClick: (event) => { if (event.target === event.currentTarget) setRemakeTool(null) },
           },
+          h('section', {
+            className: 'tw-card',
+            style: {
+              padding: 16, display: 'grid', gap: 12, width: 'min(400px, 100%)',
+              maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box',
+            },
+          },
+          h('div', { style: { fontSize: 13, fontWeight: 600 } },
+            remakeTool.type === 'trim' ? '截取片段' : '压缩 / 转码'),
+          h('div', { style: { fontSize: 11.5, color: c.text2 } },
+            remakeTool.type === 'trim'
+              ? '取一段做新的引导视频（Viggle 建议 3–12 秒）'
+              : '重新编码成更小的文件；高度留空则保持原分辨率'),
+          remakeTool.type === 'trim'
+            ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
+                h('span', { style: { color: c.text2 } }, '从'),
+                h('input', {
+                  value: remakeTool.start, inputMode: 'decimal',
+                  onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { start: event.target.value })),
+                  style: { width: 78, flex: '1 1 72px', minWidth: 0, padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text, background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none', boxSizing: 'border-box' },
+                }),
+                h('span', { style: { color: c.text2 } }, '秒 到'),
+                h('input', {
+                  value: remakeTool.end, inputMode: 'decimal',
+                  onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { end: event.target.value })),
+                  style: { width: 78, flex: '1 1 72px', minWidth: 0, padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text, background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none', boxSizing: 'border-box' },
+                }),
+                h('span', { style: { color: c.text2 } }, '秒'))
+            : h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 } },
+                h('span', { style: { color: c.text2 } }, 'CRF'),
+                h('input', {
+                  value: remakeTool.crf, inputMode: 'numeric',
+                  onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { crf: event.target.value })),
+                  style: { width: 78, flex: '1 1 72px', minWidth: 0, padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text, background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none', boxSizing: 'border-box' },
+                }),
+                h('span', { style: { color: c.text2 } }, '高度'),
+                h('input', {
+                  value: remakeTool.height, inputMode: 'numeric', placeholder: '保持',
+                  onChange: (event) => setRemakeTool((prev) => Object.assign({}, prev, { height: event.target.value })),
+                  style: { width: 78, flex: '1 1 72px', minWidth: 0, padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text, background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none', boxSizing: 'border-box' },
+                })),
+          h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' } },
+            button('取消', () => setRemakeTool(null)),
+            button('开始', () => {
+              const runner = remakeToolRunnerRef.current
+              if (!runner) return
+              if (remakeTool.type === 'trim') {
+                runner({ action: 'trim', start: Number(remakeTool.start) || 0, end: Number(remakeTool.end) || 0 })
+              } else {
+                runner({ action: 'transcode', crf: Number(remakeTool.crf) || 20, height: Number(remakeTool.height) || 0 })
+              }
+            }, { primary: true }))))
+        : null
+      return h(ShellMenuContext.Provider, { value: shellMenuApi },
+        h('div', {
+          ref: shellRef,
+          className: 'tw-shell',
         },
-        engine.status === 'starting' ? h('div', {
-          style: {
-            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderRadius: 12,
-            fontSize: 13.5, color: c.warn, background: c.layer1, border: '1px solid ' + c.warn,
-            boxShadow: '0 12px 36px rgba(0,0,0,0.22)', maxWidth: '100%', boxSizing: 'border-box',
-          },
+        h('div', {
+          ref: panelRootRef,
+          className: 'tw-panel-root' + (hasOpenModal ? ' is-locked' : ''),
         },
-        h('span', { style: { width: 8, height: 8, borderRadius: 999, background: c.warn, flex: '0 0 auto' } }),
-        h('span', { style: { minWidth: 0, overflowWrap: 'break-word' } }, '引擎正在启动或切换模型，加载约 19 GB 权重，通常 20–30 秒，请勿重复点击')) : null,
-        toast ? h('div', {
-          style: {
-            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px',
-            borderRadius: 12,
-            fontSize: 13.5, color: toast.tone, background: c.layer1, border: '1px solid ' + toast.tone,
-            boxShadow: '0 12px 36px rgba(0,0,0,0.22)',
-            maxWidth: 'min(760px, calc(var(--tw-panel-width, 100vw) - 24px))',
-            pointerEvents: 'auto', userSelect: 'text', cursor: 'text', boxSizing: 'border-box',
-          },
-        },
-        h('span', {
-          style: { width: 8, height: 8, borderRadius: 999, background: toast.tone, flex: '0 0 auto' },
-        }),
-        h('span', {
-          style: {
-            minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere',
-          },
-        }, toast.text)) : null,
-        ) : null,
-        // The player floats above the page so scrolling the queue never hides it.
-        playing ? h(VideoModal, {
-          key: playing.url,
-          playing,
-          onClose: () => setPlaying(null),
-          onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
-        }) : null,
         h('div', { ref: columnRef, className: 'tw-panel' },
           h('div', { className: 'tw-head-bar' },
             h('div', { className: 'tw-head-brand' },
@@ -15428,7 +15456,7 @@ const normalizeRefSlots = (refs, limit) => {
               onStart: startEngineFromControl,
               onChooseVersion: chooseStartFunctionVersion,
               onConfigure: configureEnginePage,
-              panelRef: panelRootRef,
+              panelRef: shellRef,
             }) : null,
             startDisabled: !currentEnginePageId,
             startTitle: tab === 'upscale'
@@ -15509,7 +15537,7 @@ const normalizeRefSlots = (refs, limit) => {
               onActivate: activateModelVersion,
               onOpenConfig: () => openModelHome(),
               onNewVersion: (pageId) => openModelEditor(pageId, '', { startNew: true }),
-              panelRef: panelRootRef,
+              panelRef: shellRef,
               }))),
             h('button', {
               type: 'button',
@@ -15767,6 +15795,54 @@ const normalizeRefSlots = (refs, limit) => {
             },
           }, log.length ? log.join('\n') : '（引擎未启动）') : null,
         ),
+        ),
+        // Floating dropdown menu layer: direct child of .tw-shell, outside the
+        // scrolled .tw-panel-root and outside .tw-nav-scroll's mask context.
+        shellMenu ? h('div', { className: 'tw-shell-menu-layer' }, shellMenu.node) : null,
+        // Toast / engine-starting stack anchored cleanly to .tw-shell.
+        toast || engine.status === 'starting' ? h('div', {
+          style: {
+            position: 'absolute', top: 16, left: '50%',
+            transform: 'translateX(-50%)', zIndex: 10010,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
+            pointerEvents: 'none', maxWidth: 'min(760px, calc(100% - 24px))', width: 'max-content',
+          },
+        },
+        engine.status === 'starting' ? h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderRadius: 12,
+            fontSize: 13.5, color: c.warn, background: c.layer1, border: '1px solid ' + c.warn,
+            boxShadow: '0 12px 36px rgba(0,0,0,0.22)', maxWidth: '100%', boxSizing: 'border-box',
+          },
+        },
+        h('span', { style: { width: 8, height: 8, borderRadius: 999, background: c.warn, flex: '0 0 auto' } }),
+        h('span', { style: { minWidth: 0, overflowWrap: 'break-word' } }, '引擎正在启动或切换模型，加载约 19 GB 权重，通常 20–30 秒，请勿重复点击')) : null,
+        toast ? h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px',
+            borderRadius: 12,
+            fontSize: 13.5, color: toast.tone, background: c.layer1, border: '1px solid ' + toast.tone,
+            boxShadow: '0 12px 36px rgba(0,0,0,0.22)',
+            maxWidth: '100%',
+            pointerEvents: 'auto', userSelect: 'text', cursor: 'text', boxSizing: 'border-box',
+          },
+        },
+        h('span', {
+          style: { width: 8, height: 8, borderRadius: 999, background: toast.tone, flex: '0 0 auto' },
+        }),
+        h('span', {
+          style: {
+            minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere',
+          },
+        }, toast.text)) : null,
+        ) : null,
+        playing ? h(VideoModal, {
+          key: playing.url,
+          playing,
+          onClose: () => setPlaying(null),
+          onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
+        }) : null,
+        remakeToolOverlay,
         presetForm ? h('div', {
           key: 'preset-modal',
           className: 'tw-panel-overlay',
@@ -16669,7 +16745,6 @@ const normalizeRefSlots = (refs, limit) => {
         helpModal ? h(DocModal, {
           title: helpModal === 'guide' ? '说明文档' : (helpModal === 'models' ? '模型下载' : '致谢'),
           onClose: () => setHelpModal(''),
-          anchorRef: panelRootRef,
         }, helpModal === 'guide'
           ? h(GuideDoc, { onModels: () => setHelpModal('models') })
           : (helpModal === 'models' ? h(ModelDownloadDoc) : h(ThanksDoc))) : null,
@@ -16796,7 +16871,7 @@ const normalizeRefSlots = (refs, limit) => {
           onConfirm: confirmImageDeleteNow,
           onCancel: () => setPendingImageDelete(null),
         }) : null,
-      )
+      ))
     }
 
     function telaToolImageUrl(filePath) {
