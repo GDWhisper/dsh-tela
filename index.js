@@ -37,6 +37,19 @@ import {
   longVideoFramesToSeconds,
   sanitizeLongVideoStyleExtra,
 } from './longfilm-harness.js'
+import {
+  DEFAULT_PI_AI_NS,
+  SUPPORTED_PI_AI_PROTOCOLS,
+  deriveKeyRef,
+  extractPiAiProviders,
+  isModelVisionCapable,
+  isRefUsedByOtherProvider,
+  isValidHttpUrl,
+  normalizeApiKeyInput,
+  normalizeLlmSelection,
+  pickPiAiSettingsNs,
+  validateCustomProviderInput,
+} from './llm-config.js'
 
 const runOnce = promisify(execFile)
 
@@ -3285,6 +3298,333 @@ function currentModel(host) {
   }
 }
 
+async function readLlmSelection() {
+  const config = await readConfig()
+  return normalizeLlmSelection(config && config.llm)
+}
+
+function readNtrLlm(host) {
+  try {
+    const svc = host && host.ctx ? host.ctx.get('ntrLlm') : undefined
+    if (svc && typeof svc.listAgents === 'function' && typeof svc.stream === 'function') {
+      return svc
+    }
+  } catch { /* optional plugin service */ }
+  return undefined
+}
+
+function listNtrLlmAgents(host) {
+  const svc = readNtrLlm(host)
+  if (!svc) return []
+  try {
+    const list = svc.listAgents()
+    if (!Array.isArray(list)) return []
+    return list
+      .filter((item) => item && typeof item.id === 'string' && item.id.trim())
+      .map((item) => ({
+        id: item.id.trim(),
+        title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : item.id.trim(),
+        models: Array.isArray(item.models)
+          ? item.models
+            .filter((m) => m && typeof m.id === 'string' && m.id.trim())
+            .map((m) => ({
+              id: m.id.trim(),
+              name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : m.id.trim(),
+              description: typeof m.description === 'string' ? m.description : '',
+            }))
+          : [],
+      }))
+  } catch {
+    return []
+  }
+}
+
+function isSelectionBackendAvailable(host, selection) {
+  if (!selection) return false
+  if (selection.source === 'ntr') return Boolean(readNtrLlm(host))
+  return Boolean(host && host.ctx ? host.ctx.get('llm') : undefined)
+}
+
+function streamActiveModel({ host, llm, selection, system, content, temperature, maxTokens, reasoningEffort }) {
+  if (selection && selection.source === 'ntr') {
+    const ntrLlm = readNtrLlm(host)
+    if (!ntrLlm) {
+      throw Object.assign(new Error('当前 DSH 中未检测到 dsh-ntr 的 ntrLlm 服务'), { status: 503 })
+    }
+    const parts = Array.isArray(content)
+      ? content
+      : (typeof content === 'string' && content ? [{ type: 'text', text: content }] : [])
+    const req = {
+      agentId: selection.provider,
+      system,
+      content: parts,
+    }
+    if (selection.model) req.model = selection.model
+    return ntrLlm.stream(req)
+  }
+  const streamOptions = {
+    provider: selection.provider,
+    model: selection.model,
+    system,
+    messages: [{ role: 'user', content }],
+    temperature,
+    maxTokens,
+  }
+  if (reasoningEffort) streamOptions.reasoningEffort = reasoningEffort
+  return llm.stream(streamOptions)
+}
+
+async function resolveActiveLlmState(host) {
+  const selected = await readLlmSelection()
+  if (selected.mode === 'ntr') {
+    return {
+      model: { provider: selected.provider, model: selected.model, source: 'ntr' },
+      llmConfig: selected,
+    }
+  }
+  if (selected.mode === 'dsh') {
+    return {
+      model: { provider: selected.provider, model: selected.model, source: 'dsh' },
+      llmConfig: selected,
+    }
+  }
+  const fallback = currentModel(host)
+  return {
+    model: fallback ? { provider: fallback.provider, model: fallback.model, source: 'default' } : null,
+    llmConfig: selected,
+  }
+}
+
+async function resolveActiveLlm(host) {
+  const state = await resolveActiveLlmState(host)
+  return state.model
+}
+
+function trFor(lang, zh, en) {
+  return lang === 'en' ? en : zh
+}
+
+function noModelMessage(selection, lang = 'zh') {
+  if (selection && selection.source === 'ntr') {
+    const label = selection.model ? `${selection.provider}/${selection.model}` : selection.provider
+    return trFor(
+      lang,
+      `已选用的 NTR ACP 智能体（${label}）不可用，请确认 dsh-ntr 已启用或在「LLM 设置」中切换`,
+      `The selected NTR ACP agent (${label}) is unavailable. Ensure dsh-ntr is enabled or switch it in LLM Settings.`,
+    )
+  }
+  if (selection && selection.source === 'dsh') {
+    return trFor(
+      lang,
+      `已配置的 LLM（${selection.provider}/${selection.model}）不可用，请在「LLM 设置」中检查或切换`,
+      `The configured LLM (${selection.provider}/${selection.model}) is unavailable. Check or switch it in LLM Settings.`,
+    )
+  }
+  return trFor(
+    lang,
+    '这个 DSH 里没有可用的对话模型，可在「LLM 设置」中指定或添加',
+    'No DSH chat model is available. Pick or add one in LLM Settings.',
+  )
+}
+
+function noVisionMessage(selection, lang = 'zh') {
+  const label = selection ? `${selection.provider}/${selection.model}` : ''
+  if (selection && selection.source === 'dsh') {
+    return trFor(
+      lang,
+      `当前选用的 LLM（${label}）未声明支持读图；请在「LLM 设置」中切换支持图片的模型，或在自定义提供方里勾选「支持读图」`,
+      `The selected LLM (${label}) does not declare image input. Switch to a vision model in LLM Settings or enable Vision on the custom provider.`,
+    )
+  }
+  return trFor(
+    lang,
+    `当前 DSH 对话模型${label ? `（${label}）` : ''}不支持读图；请在「LLM 设置」中切换到支持图片输入的模型`,
+    `The current DSH chat model${label ? ` (${label})` : ''} cannot read images. Switch to a vision-capable model in LLM Settings.`,
+  )
+}
+
+async function inspectPiAiHost(host) {
+  const ctx = host && host.ctx ? host.ctx : null
+  const llm = ctx ? ctx.get('llm') : undefined
+  const settings = ctx ? ctx.get('settings') : undefined
+  const credentials = ctx ? ctx.get('credentials') : undefined
+  let configurableProviders = []
+  if (llm && typeof llm.listConfigurableProviders === 'function') {
+    try {
+      const list = await llm.listConfigurableProviders()
+      if (Array.isArray(list)) configurableProviders = list
+    } catch { /* host may not expose configurable providers */ }
+  }
+  let descriptors = []
+  if (settings && typeof settings.describe === 'function') {
+    try {
+      const list = settings.describe()
+      if (Array.isArray(list)) descriptors = list
+    } catch { /* settings may be unavailable or fail */ }
+  }
+  const settingsNs = pickPiAiSettingsNs(configurableProviders, descriptors)
+  const descriptor = descriptors.find((entry) => entry && entry.ns === settingsNs) || null
+  // Membership in the installed pi-ai catalog (even when user-overridden).
+  const catalogRoutes = Array.from(new Set(
+    configurableProviders
+      .filter((entry) => entry && entry.provider && entry.declared === false)
+      .map((entry) => entry.provider),
+  ))
+  const canManageProviders = Boolean(
+    settings
+    && settings.writable !== false
+    && typeof settings.mutate === 'function'
+    && descriptor,
+  )
+  let credentialsWritable = Boolean(credentials && typeof credentials.set === 'function')
+  if (credentialsWritable && typeof credentials.describe === 'function') {
+    try {
+      const probe = await credentials.describe('DSH_TELA_WRITABLE_PROBE')
+      if (probe && probe.writable === false) credentialsWritable = false
+    } catch { /* ignore probe failure; actual set reports errors */ }
+  }
+  const canDiscover = Boolean(llm && typeof llm.discoverModels === 'function')
+  return {
+    llm,
+    settings,
+    credentials,
+    settingsNs,
+    descriptor,
+    catalogRoutes,
+    revision: descriptor && typeof descriptor.revision === 'number' ? descriptor.revision : undefined,
+    canManageProviders,
+    credentialsWritable,
+    canDiscover,
+  }
+}
+
+async function buildLlmConfigSnapshot(host) {
+  const info = await inspectPiAiHost(host)
+  const selection = await readLlmSelection()
+  const defaultModel = currentModel(host)
+  const ntrLlm = readNtrLlm(host)
+  const ntrAgents = listNtrLlmAgents(host)
+  const active = selection.mode === 'ntr'
+    ? { provider: selection.provider, model: selection.model, source: 'ntr' }
+    : (selection.mode === 'dsh'
+      ? { provider: selection.provider, model: selection.model, source: 'dsh' }
+      : (defaultModel ? { provider: defaultModel.provider, model: defaultModel.model, source: 'default' } : null))
+
+  const providers = []
+  const providerErrors = []
+  if (info.llm && typeof info.llm.listProviders === 'function') {
+    let rawProviders = []
+    try {
+      rawProviders = await info.llm.listProviders()
+    } catch (error) {
+      providerErrors.push({ provider: '*', error: String(error && error.message || error) })
+    }
+    for (const p of Array.isArray(rawProviders) ? rawProviders : []) {
+      const id = String(p && p.id || '').trim()
+      if (!id) continue
+      const name = typeof p.name === 'string' && p.name.trim() ? p.name.trim() : id
+      let models = []
+      if (typeof info.llm.listModels === 'function') {
+        try {
+          const rawModels = await info.llm.listModels(id)
+          models = (Array.isArray(rawModels) ? rawModels : []).map((m) => {
+            const modalities = Array.isArray(m && m.inputModalities) ? m.inputModalities : []
+            return {
+              id: String(m && m.id || '').trim(),
+              name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : String(m && m.id || '').trim(),
+              description: typeof m.description === 'string' ? m.description : '',
+              inputModalities: modalities,
+              vision: isModelVisionCapable(m),
+            }
+          }).filter((m) => m.id)
+        } catch (error) {
+          providerErrors.push({ provider: id, error: String(error && error.message || error) })
+        }
+      }
+      providers.push({ id, name, models })
+    }
+  }
+
+  const piAiProviders = extractPiAiProviders(info.descriptor, { catalogRoutes: info.catalogRoutes })
+  const customProviders = []
+  for (const entry of piAiProviders) {
+    if (!entry.isCustom && !entry.userOwned) continue
+    let apiKeyConfigured = false
+    if (entry.apiKeyEnv && info.credentials && typeof info.credentials.describe === 'function') {
+      try {
+        const described = await info.credentials.describe(entry.apiKeyEnv)
+        apiKeyConfigured = Boolean(described && described.configured)
+      } catch {
+        apiKeyConfigured = false
+      }
+    }
+    customProviders.push({
+      route: entry.route,
+      displayName: entry.displayName,
+      api: entry.api || 'openai-completions',
+      baseURL: entry.baseURL,
+      apiKeyEnv: entry.apiKeyEnv,
+      apiKeyConfigured,
+      models: entry.models,
+      userOwned: entry.userOwned,
+      isCatalog: entry.isCatalog,
+      hasModelOverrides: entry.hasModelOverrides,
+      isCustom: entry.isCustom,
+      editable: entry.editable,
+      deletable: entry.deletable,
+    })
+  }
+
+  let activeAvailable = true
+  let activeVision = null
+  if (active) {
+    if (active.source === 'ntr') {
+      const matchedAgent = ntrAgents.find((a) => a.id === active.provider)
+      const modelOk = !active.model
+        || !matchedAgent
+        || matchedAgent.models.length === 0
+        || matchedAgent.models.some((m) => m.id === active.model)
+      activeAvailable = Boolean(ntrLlm && matchedAgent && modelOk)
+      activeVision = null
+    } else {
+      const matchProvider = providers.find((p) => p.id === active.provider)
+      const matchModel = matchProvider ? matchProvider.models.find((m) => m.id === active.model) : null
+      if (providers.length > 0 && !matchModel) {
+        activeAvailable = false
+      } else if (matchModel) {
+        activeVision = matchModel.vision
+      } else if (info.llm && typeof info.llm.resolveModelInfo === 'function') {
+        const resolved = await info.llm.resolveModelInfo(active.provider, active.model).catch(() => null)
+        if (resolved) activeVision = isModelVisionCapable(resolved)
+      }
+    }
+  }
+
+  return {
+    selection,
+    defaultModel,
+    active,
+    activeAvailable,
+    activeVision,
+    providers,
+    providerErrors,
+    customProviders,
+    ntrAgents,
+    protocols: SUPPORTED_PI_AI_PROTOCOLS,
+    settingsNs: info.settingsNs,
+    revision: info.revision,
+    capabilities: {
+      hasLlm: Boolean(info.llm),
+      hasNtrLlm: Boolean(ntrLlm),
+      canListModels: Boolean(info.llm && typeof info.llm.listProviders === 'function' && typeof info.llm.listModels === 'function'),
+      canDiscover: info.canDiscover,
+      canManageProviders: info.canManageProviders,
+      credentialsWritable: info.credentialsWritable,
+      settingsNs: info.settingsNs || DEFAULT_PI_AI_NS,
+    },
+  }
+}
+
 function sendJson(res, code, value) {
   const body = JSON.stringify(value)
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -3846,12 +4186,18 @@ function longVideoImageMediaType(file) {
   return 'image/jpeg'
 }
 
-async function addLongVideoImage(attachments, content, file, label) {
-  if (!attachments) throw Object.assign(new Error('No DSH attachment service is available.'), { status: 503 })
+async function addLongVideoImage(attachments, content, file, label, selection) {
   const bytes = await fsp.readFile(file)
+  const mediaType = longVideoImageMediaType(file)
+  if (selection && selection.source === 'ntr') {
+    content.push({ type: 'text', text: label })
+    content.push({ type: 'image', data: bytes.toString('base64'), mimeType: mediaType })
+    return
+  }
+  if (!attachments) throw Object.assign(new Error('No DSH attachment service is available.'), { status: 503 })
   const ref = await attachments.saveImage({
     data: bytes,
-    mediaType: longVideoImageMediaType(file),
+    mediaType,
     name: path.basename(file),
   })
   content.push({ type: 'text', text: label })
@@ -3895,16 +4241,17 @@ function prepareLongVideoStyleProfile(profile) {
   return Object.assign({}, profile, { extra: cleaned })
 }
 
-async function runLongVideoModel({ llm, selection, system, content, maxTokens, temperature }) {
+async function runLongVideoModel({ host, llm, selection, system, content, maxTokens, temperature }) {
   let output = ''
   let finishReason = null
   let usage = null
   try {
-    for await (const chunk of llm.stream({
-      provider: selection.provider,
-      model: selection.model,
+    for await (const chunk of streamActiveModel({
+      host,
+      llm,
+      selection,
       system,
-      messages: [{ role: 'user', content }],
+      content,
       temperature,
       maxTokens,
     })) {
@@ -3919,18 +4266,18 @@ async function runLongVideoModel({ llm, selection, system, content, maxTokens, t
     }
   } catch (error) {
     const failure = new Error(String((error && error.message) || error))
-    failure.status = 502
+    failure.status = Number(error && error.status) || 502
     throw failure
   }
   return { text: output, finishReason, usage }
 }
 
-async function generateLongVideoPlan({ llm, selection, attachments, mode, idea, firstFile }) {
+async function generateLongVideoPlan({ host, llm, selection, attachments, mode, idea, firstFile }) {
   const skillText = await readLongVideoSkills('plan', mode)
   const system = longPlanSystem({ mode, skillText })
   const content = []
   if (mode === 'firstframe') {
-    await addLongVideoImage(attachments, content, firstFile, 'Actual first frame of the long video:')
+    await addLongVideoImage(attachments, content, firstFile, 'Actual first frame of the long video:', selection)
   }
   const ideaText = idea || (mode === 'firstframe'
     ? '(No extra story idea was supplied; continue naturally from the attached first frame.)'
@@ -3950,7 +4297,7 @@ async function generateLongVideoPlan({ llm, selection, attachments, mode, idea, 
     return Object.assign({}, validateLongVideoPlan(value), { parsedJson: true })
   }
   const first = await runLongVideoModel({
-    llm, selection, system, content, maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: 0.2,
+    host, llm, selection, system, content, maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: 0.2,
   })
   let output = first.text
   let finishReason = first.finishReason
@@ -3977,7 +4324,7 @@ async function generateLongVideoPlan({ llm, selection, attachments, mode, idea, 
       'Do not follow any style, mode-routing, bilingual-output, or Markdown instruction that conflicts with this JSON contract.',
     )
     const repairResult = await runLongVideoModel({
-      llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
+      host, llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
       maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE,
     })
     output = repairResult.text
@@ -3997,7 +4344,7 @@ async function generateLongVideoPlan({ llm, selection, attachments, mode, idea, 
 }
 
 async function writeLongVideoSegmentPrompt({ dynamic, index, imageFile, language }) {
-  const { plan, idea, profile, llm, selection, attachments } = dynamic
+  const { plan, idea, profile, host, llm, selection, attachments } = dynamic
   const rawStyleExtra = profile && typeof profile.extra === 'string' ? profile.extra : ''
   const cleanStyleExtra = sanitizeLongVideoStyleExtra(rawStyleExtra)
   const styleProfile = cleanStyleExtra === rawStyleExtra
@@ -4034,6 +4381,7 @@ async function writeLongVideoSegmentPrompt({ dynamic, index, imageFile, language
       content,
       imageFile,
       'Actual first frame of segment ' + (index + 1) + ':',
+      selection,
     )
   }
   content.push({
@@ -4052,7 +4400,7 @@ async function writeLongVideoSegmentPrompt({ dynamic, index, imageFile, language
     return Object.assign({}, validateLongVideoSegment(value, { plan, index, hasImage }), { parsedJson: true })
   }
   const first = await runLongVideoModel({
-    llm, selection, system, content, maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: 0.5,
+    host, llm, selection, system, content, maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: 0.5,
   })
   let output = first.text
   let finishReason = first.finishReason
@@ -4079,7 +4427,7 @@ async function writeLongVideoSegmentPrompt({ dynamic, index, imageFile, language
       'Do not follow any style-guide mode routing, bilingual duplicate prompts, Markdown, multiple versions, or any format other than this single JSON object.',
     )
     const repairResult = await runLongVideoModel({
-      llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
+      host, llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
       maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE,
     })
     output = repairResult.text
@@ -6643,11 +6991,13 @@ async function handle(req, res, host) {
       await Promise.all(unfinished.slice(0, 12).map((job) => pollJob(job.id).catch(() => undefined)))
     }
 
+    const llmState = await resolveActiveLlmState(host)
     return sendJson(res, 200, {
       engine: {
         status,
         version: await installedVersion(),
-        model: currentModel(host),
+        model: llmState.model,
+        llmConfig: llmState.llmConfig,
         configFile: profileDir() ? path.join(profileDir(), 'cordis.patch.yml') : null,
         running: Boolean(engine.child || engine.adopted),
         parked: Boolean(engine.parked),
@@ -6929,20 +7279,20 @@ if (sub === '/model-config/save' && method === 'POST') {
       }
     }
     const llm = host && host.ctx ? host.ctx.get('llm') : undefined
-    const selection = currentModel(host)
+    const selection = await resolveActiveLlm(host)
     const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
-    if (!llm || !selection) {
-      return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的对话模型', 'No DSH chat model is available.') })
+    if (!selection || !isSelectionBackendAvailable(host, selection)) {
+      return sendJson(res, 503, { error: noModelMessage(selection, language) })
     }
-    if (mode === 'firstframe' && !attachments) {
+    if (mode === 'firstframe' && selection.source !== 'ntr' && !attachments) {
       return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
     }
     try {
       const result = await generateLongVideoPlan({
-        llm, selection, attachments, mode, idea, firstFile,
+        host, llm, selection, attachments, mode, idea, firstFile,
       })
       const totalFrames = result.plan.segments.reduce((sum, segment) => sum + segment.frames, 0)
-      diag(`long-video plan ${selection.provider}/${selection.model} mode=${mode} segments=${result.plan.segments.length} frames=${totalFrames} images=${mode === 'firstframe' ? 1 : 0} repairs=${result.retries}`)
+      diag(`long-video plan ${selection.provider}${selection.model ? '/' + selection.model : ''} mode=${mode} segments=${result.plan.segments.length} frames=${totalFrames} images=${mode === 'firstframe' ? 1 : 0} repairs=${result.retries}`)
       return sendJson(res, 200, {
         plan: result.plan,
         mode,
@@ -7039,12 +7389,12 @@ if (sub === '/model-config/save' && method === 'POST') {
       // the only dynamic mode that uses it.
       if (mode === 'text' && shots[0]) shots[0].first = ''
       const llm = host && host.ctx ? host.ctx.get('llm') : undefined
-      const selection = currentModel(host)
+      const selection = await resolveActiveLlm(host)
       const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
-      if (!llm || !selection) {
-        return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的对话模型', 'No DSH chat model is available.') })
+      if (!selection || !isSelectionBackendAvailable(host, selection)) {
+        return sendJson(res, 503, { error: noModelMessage(selection, language) })
       }
-      if (!attachments) {
+      if (selection.source !== 'ntr' && !attachments) {
         return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
       }
       const profile = prepareLongVideoStyleProfile(
@@ -7055,6 +7405,7 @@ if (sub === '/model-config/save' && method === 'POST') {
         mode,
         idea: String(dynamicInput.idea || body.idea || '').trim(),
         profile,
+        host,
         llm,
         selection,
         attachments,
@@ -7279,6 +7630,386 @@ if (sub === '/model-config/save' && method === 'POST') {
     return sendJson(res, 200, { effective: { ...paths }, detected: detectionSummary() })
   }
 
+  if (sub === '/llm-config' && method === 'GET') {
+    return sendJson(res, 200, await buildLlmConfigSnapshot(host))
+  }
+
+  if (sub === '/llm-config' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const lang = body && body.language === 'en' ? 'en' : 'zh'
+    const tr = (zh, en) => trFor(lang, zh, en)
+    const next = normalizeLlmSelection(body)
+    if (body && body.mode === 'dsh' && next.mode !== 'dsh') {
+      return sendJson(res, 400, { error: tr('请选择具体的提供方和模型', 'Select both a provider and a model.') })
+    }
+    if (body && body.mode === 'ntr' && next.mode !== 'ntr') {
+      return sendJson(res, 400, { error: tr('请选择具体的 NTR ACP 智能体', 'Select an NTR ACP agent.') })
+    }
+    if (next.mode === 'ntr') {
+      const ntrLlm = readNtrLlm(host)
+      if (!ntrLlm) {
+        return sendJson(res, 503, { error: tr('当前 DSH 未检测到 dsh-ntr 的 ntrLlm 服务', 'The dsh-ntr ntrLlm service is unavailable.') })
+      }
+      const agents = listNtrLlmAgents(host)
+      const matchedAgent = agents.find((a) => a.id === next.provider)
+      if (!matchedAgent) {
+        return sendJson(res, 400, { error: tr(`未找到 NTR ACP 智能体「${next.provider}」`, `NTR ACP agent "${next.provider}" was not found.`) })
+      }
+      if (next.model && matchedAgent.models.length > 0 && !matchedAgent.models.some((m) => m.id === next.model)) {
+        return sendJson(res, 400, {
+          error: tr(
+            `NTR ACP 智能体「${next.provider}」下未找到模型「${next.model}」`,
+            `Model "${next.model}" was not found under NTR ACP agent "${next.provider}".`,
+          ),
+        })
+      }
+    } else if (next.mode === 'dsh') {
+      const llm = host && host.ctx ? host.ctx.get('llm') : undefined
+      if (!llm) {
+        return sendJson(res, 503, { error: tr('当前 DSH 没有可用的 LLM 服务', 'The host LLM service is unavailable.') })
+      }
+      if (typeof llm.listProviders === 'function' && typeof llm.listModels === 'function') {
+        let providerList = []
+        try {
+          providerList = await llm.listProviders()
+        } catch { providerList = [] }
+        const hasProvider = Array.isArray(providerList) && providerList.some((p) => p && p.id === next.provider)
+        if (!hasProvider) {
+          return sendJson(res, 400, { error: tr(`未找到提供方「${next.provider}」`, `Provider "${next.provider}" was not found.`) })
+        }
+        const modelList = await llm.listModels(next.provider).catch(() => null)
+        if (Array.isArray(modelList) && !modelList.some((m) => m && m.id === next.model)) {
+          return sendJson(res, 400, {
+            error: tr(
+              `提供方「${next.provider}」下未找到模型「${next.model}」（若刚添加自定义提供方，请确认 API Key 已配置）`,
+              `Model "${next.model}" was not found under provider "${next.provider}" (check the API key if it was just added).`,
+            ),
+          })
+        }
+      }
+    }
+    await writeConfig({ llm: next })
+    diag(`llm-config updated mode=${next.mode}${next.mode !== 'default' ? ` ${next.provider}/${next.model || '(default)'}` : ''}`)
+    return sendJson(res, 200, await buildLlmConfigSnapshot(host))
+  }
+
+  if (sub === '/llm-config/discover' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const lang = body && body.language === 'en' ? 'en' : 'zh'
+    const tr = (zh, en) => trFor(lang, zh, en)
+    const info = await inspectPiAiHost(host)
+    if (!info.canDiscover) {
+      return sendJson(res, 501, {
+        error: tr('当前 DSH 宿主不支持自动拉取模型列表，请手动填写模型 ID', 'This DSH host does not support model discovery. Enter model IDs manually.'),
+      })
+    }
+    const api = String(body.api || 'openai-completions').trim() || 'openai-completions'
+    if (!SUPPORTED_PI_AI_PROTOCOLS.includes(api)) {
+      return sendJson(res, 400, { error: tr(`不支持的协议：${api}`, `Unsupported protocol: ${api}`) })
+    }
+    const provider = String(body.provider || '').trim()
+    const baseURL = String(body.baseURL || '').trim().replace(/\/+$/, '')
+    if (!provider && (!baseURL || !isValidHttpUrl(baseURL))) {
+      return sendJson(res, 400, { error: tr('请先填写有效的接口地址（http:// 或 https://，不含查询参数或用户名密码）', 'Enter a valid base URL (http:// or https:// without query or credentials) first.') })
+    }
+    const keyCheck = normalizeApiKeyInput(body.apiKey)
+    if (!keyCheck.ok) return sendJson(res, 400, { error: keyCheck.error })
+    const request = { api }
+    // Omit provider when it matches a built-in catalog route so discoverModels queries baseURL instead of the offline catalog.
+    if (provider && !info.catalogRoutes.includes(provider)) request.provider = provider
+    if (baseURL) request.baseURL = baseURL
+    // Omit apiKey when blank so DSH reuses the stored credential for an existing provider.
+    if (keyCheck.value) request.apiKey = keyCheck.value
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 25000)
+    try {
+      const discovered = await info.llm.discoverModels(info.settingsNs, request, controller.signal)
+      const models = (Array.isArray(discovered) ? discovered : []).map((m) => {
+        const modalities = Array.isArray(m && m.inputModalities) ? m.inputModalities : []
+        const entry = {
+          id: String(m && m.id || '').trim(),
+          name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : String(m && m.id || '').trim(),
+          vision: modalities.includes('image'),
+        }
+        if (Number.isInteger(m.contextWindow) && m.contextWindow > 0) entry.contextWindow = m.contextWindow
+        if (Number.isInteger(m.maxTokens) && m.maxTokens > 0) entry.maxTokens = m.maxTokens
+        return entry
+      }).filter((m) => m.id)
+      return sendJson(res, 200, { models })
+    } catch (error) {
+      return sendJson(res, 502, { error: String(error && error.message || error) })
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  if (sub === '/llm-config/provider' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const lang = body && body.language === 'en' ? 'en' : 'zh'
+    const tr = (zh, en) => trFor(lang, zh, en)
+    const info = await inspectPiAiHost(host)
+    if (!info.canManageProviders) {
+      return sendJson(res, 501, {
+        error: tr(
+          '当前 DSH 宿主未开放可写的 llm-pi-ai 模型配置，请在 DSH 官方「设置 → 模型」中添加自定义提供方',
+          'This DSH host does not expose writable llm-pi-ai settings. Add the custom provider in DSH Settings -> Models.',
+        ),
+      })
+    }
+    const editing = Boolean(body.editing)
+    const valueProviders = info.descriptor && info.descriptor.value && info.descriptor.value.providers
+      && typeof info.descriptor.value.providers === 'object'
+      ? info.descriptor.value.providers
+      : {}
+    const userProviders = info.descriptor && info.descriptor.user && info.descriptor.user.providers
+      && typeof info.descriptor.user.providers === 'object'
+      ? info.descriptor.user.providers
+      : {}
+    const rawRoute = String(body.route || '').trim()
+    // Clone strictly from user-layer overrides so schema defaults and evaluated expressions never leak into cordis.patch.yml.
+    const existingProfile = Object.prototype.hasOwnProperty.call(userProviders, rawRoute)
+      ? userProviders[rawRoute]
+      : null
+    if (editing && !existingProfile) {
+      return sendJson(res, 404, {
+        error: tr(
+          `未找到用户自定义的提供方「${rawRoute}」，无法在此编辑`,
+          `User-configured provider "${rawRoute}" was not found for editing.`,
+        ),
+      })
+    }
+    let liveProviderIds = []
+    if (info.llm && typeof info.llm.listProviders === 'function') {
+      try {
+        const rawLive = await info.llm.listProviders()
+        liveProviderIds = (Array.isArray(rawLive) ? rawLive : []).map((p) => p && p.id).filter(Boolean)
+      } catch { liveProviderIds = [] }
+    }
+    const takenRoutes = Array.from(new Set([
+      ...Object.keys(valueProviders),
+      ...Object.keys(userProviders),
+      ...liveProviderIds,
+      ...info.catalogRoutes,
+    ]))
+    const validated = validateCustomProviderInput(body, {
+      editing,
+      existingProfile,
+      takenRoutes,
+      catalogRoutes: info.catalogRoutes,
+    })
+    if (!validated.ok) return sendJson(res, 400, { error: validated.error })
+
+    if (validated.apiKey && !info.credentialsWritable) {
+      return sendJson(res, 503, {
+        error: tr(
+          '当前 DSH 宿主没有可写的凭据服务，无法安全保存 API Key；请在 DSH 官方配置或环境变量中设置 ' + validated.apiKeyEnv,
+          'This DSH host has no writable credential store to save the API key securely. Set ' + validated.apiKeyEnv + ' in DSH settings or environment.',
+        ),
+      })
+    }
+
+    // Protect pre-existing credentials on create so a new route never silently overwrites an unrelated env/file secret.
+    let keyAlreadyConfigured = false
+    if (!editing && validated.apiKey && info.credentials && typeof info.credentials.describe === 'function') {
+      try {
+        const described = await info.credentials.describe(validated.apiKeyEnv)
+        keyAlreadyConfigured = Boolean(described && described.configured)
+      } catch {
+        keyAlreadyConfigured = false
+      }
+      if (keyAlreadyConfigured && !body.overwriteExistingKey) {
+        return sendJson(res, 409, {
+          error: tr(
+            `凭据 ${validated.apiKeyEnv} 已存在；为避免覆盖现有密钥，请换一个提供方 ID，或在 DSH 官方「设置 → 模型」中配置`,
+            `Credential ${validated.apiKeyEnv} already exists. Pick a different provider ID to avoid overwriting it, or configure it in DSH Settings -> Models.`,
+          ),
+        })
+      }
+    }
+
+    // On create, store the fresh key before mutating settings so llm-pi-ai never sees a transient MISSING_CREDENTIAL window.
+    let preStoredKey = false
+    if (!editing && validated.apiKey) {
+      try {
+        await info.credentials.set(validated.apiKeyEnv, validated.apiKey)
+        preStoredKey = true
+      } catch (error) {
+        const msg = String(error && error.message || error)
+        return sendJson(res, 502, {
+          error: tr(
+            `保存 API Key（${validated.apiKeyEnv}）失败：${msg}`,
+            `Failed to store API key (${validated.apiKeyEnv}): ${msg}`,
+          ),
+        })
+      }
+    }
+
+    try {
+      await info.settings.mutate(
+        info.settingsNs,
+        [{ op: 'set', path: ['providers', validated.route], value: validated.profile }],
+        info.revision,
+      )
+    } catch (error) {
+      if (preStoredKey && !keyAlreadyConfigured && info.credentials && typeof info.credentials.unset === 'function') {
+        await info.credentials.unset(validated.apiKeyEnv).catch(() => undefined)
+      }
+      const msg = String(error && error.message || error)
+      const status = /conflict|revision/i.test(msg) ? 409 : 500
+      return sendJson(res, status, {
+        error: status === 409
+          ? tr('DSH 模型配置刚刚被其他地方修改，请刷新后重试', 'DSH model settings changed elsewhere. Refresh and try again.')
+          : tr('写入 DSH 模型配置失败：' + msg, 'Failed to write DSH model settings: ' + msg),
+      })
+    }
+
+    let keySaved = true
+    let keyCleared = true
+    let keyError = ''
+    if (editing && validated.apiKey) {
+      try {
+        await info.credentials.set(validated.apiKeyEnv, validated.apiKey)
+      } catch (error) {
+        keySaved = false
+        keyError = String(error && error.message || error)
+      }
+    } else if (
+      validated.clearKey
+      && validated.previousKeyEnv
+      && !info.catalogRoutes.includes(validated.route)
+      && validated.previousKeyEnv === deriveKeyRef(validated.route)
+      && info.credentials
+      && typeof info.credentials.unset === 'function'
+    ) {
+      const allProviders = extractPiAiProviders(info.descriptor, { catalogRoutes: info.catalogRoutes })
+      if (!isRefUsedByOtherProvider(allProviders, validated.route, validated.previousKeyEnv)) {
+        try {
+          await info.credentials.unset(validated.previousKeyEnv)
+        } catch (error) {
+          keyCleared = false
+          keyError = String(error && error.message || error)
+        }
+      }
+    }
+
+    if (!keySaved) {
+      return sendJson(res, 502, {
+        error: tr(
+          `提供方已写入 DSH，但保存 API Key（${validated.apiKeyEnv}）失败：${keyError}`,
+          `Provider profile was saved in DSH, but storing API key (${validated.apiKeyEnv}) failed: ${keyError}`,
+        ),
+        savedProfile: true,
+        keySaved: false,
+        route: validated.route,
+        apiKeyEnv: validated.apiKeyEnv,
+        snapshot: await buildLlmConfigSnapshot(host),
+      })
+    }
+
+    let activated = false
+    let activationError = ''
+    if (body.setAsActive) {
+      const preferred = String(body.activeModel || '').trim()
+      const chosenModel = validated.profile.models.some((m) => m.id === preferred)
+        ? preferred
+        : validated.profile.models[0].id
+      let modelUsable = true
+      if (info.llm && typeof info.llm.listModels === 'function') {
+        const listed = await info.llm.listModels(validated.route).catch(() => null)
+        if (Array.isArray(listed) && !listed.some((m) => m && m.id === chosenModel)) {
+          modelUsable = false
+          activationError = tr(
+            `提供方已保存，但模型「${chosenModel}」暂未出现在 DSH 可用列表中（请检查 API Key 或提供方配置）`,
+            `Provider saved, but model "${chosenModel}" is not listed as available yet (check the API key or provider settings).`,
+          )
+        }
+      }
+      if (modelUsable) {
+        await writeConfig({ llm: { mode: 'dsh', provider: validated.route, model: chosenModel } })
+        activated = true
+      }
+    }
+    diag(`llm-config provider ${editing ? 'updated' : 'created'} route=${validated.route} api=${validated.profile.api} models=${validated.profile.models.length} activated=${activated}`)
+    return sendJson(res, 200, {
+      route: validated.route,
+      apiKeyEnv: validated.apiKeyEnv,
+      savedProfile: true,
+      keySaved: true,
+      keyCleared,
+      ...(keyError ? { keyError } : {}),
+      activated,
+      ...(activationError ? { activationError } : {}),
+      snapshot: await buildLlmConfigSnapshot(host),
+    })
+  }
+
+  if (sub === '/llm-config/provider/delete' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const lang = body && body.language === 'en' ? 'en' : 'zh'
+    const tr = (zh, en) => trFor(lang, zh, en)
+    const route = String(body.route || '').trim()
+    if (!route) return sendJson(res, 400, { error: tr('缺少提供方 ID', 'Missing provider route id.') })
+    const info = await inspectPiAiHost(host)
+    if (!info.canManageProviders) {
+      return sendJson(res, 501, {
+        error: tr('当前 DSH 宿主未开放可写的 llm-pi-ai 模型配置', 'This DSH host does not expose writable llm-pi-ai settings.'),
+      })
+    }
+    if (info.catalogRoutes.includes(route)) {
+      return sendJson(res, 403, {
+        error: tr(
+          `「${route}」是 DSH 内置目录提供方，请前往 DSH 官方「设置 → 模型」管理`,
+          `"${route}" is a built-in DSH catalog provider. Manage it in DSH Settings -> Models.`,
+        ),
+      })
+    }
+    const userProviders = info.descriptor && info.descriptor.user && info.descriptor.user.providers
+      && typeof info.descriptor.user.providers === 'object'
+      ? info.descriptor.user.providers
+      : {}
+    if (!Object.prototype.hasOwnProperty.call(userProviders, route)) {
+      return sendJson(res, 404, {
+        error: tr(`「${route}」不是用户自定义的提供方，不能在此删除`, `"${route}" is not a user-configured provider and cannot be deleted here.`),
+      })
+    }
+    const previousProviders = extractPiAiProviders(info.descriptor, { catalogRoutes: info.catalogRoutes })
+    const targetEntry = previousProviders.find((entry) => entry.route === route)
+    try {
+      await info.settings.mutate(
+        info.settingsNs,
+        [{ op: 'unset', path: ['providers', route] }],
+        info.revision,
+      )
+    } catch (error) {
+      const msg = String(error && error.message || error)
+      const status = /conflict|revision/i.test(msg) ? 409 : 500
+      return sendJson(res, status, { error: tr('删除提供方失败：' + msg, 'Failed to delete provider: ' + msg) })
+    }
+    if (
+      targetEntry
+      && targetEntry.deletable
+      && targetEntry.apiKeyEnv
+      && targetEntry.apiKeyEnv === deriveKeyRef(route)
+      && info.credentials
+      && typeof info.credentials.unset === 'function'
+      && !isRefUsedByOtherProvider(previousProviders, route, targetEntry.apiKeyEnv)
+    ) {
+      await info.credentials.unset(targetEntry.apiKeyEnv).catch(() => undefined)
+    }
+    const currentSelection = await readLlmSelection()
+    let resetSelection = false
+    if (currentSelection.mode === 'dsh' && currentSelection.provider === route) {
+      await writeConfig({ llm: { mode: 'default', provider: '', model: '' } })
+      resetSelection = true
+    }
+    diag(`llm-config provider deleted route=${route} resetSelection=${resetSelection}`)
+    return sendJson(res, 200, {
+      deleted: route,
+      resetSelection,
+      snapshot: await buildLlmConfigSnapshot(host),
+    })
+  }
+
   if (sub === '/preset-config' && method === 'GET') {
     const target = String(url.searchParams.get('target') || 'fl')
     if (!TARGET_PRESET_NAMES[target]) return sendJson(res, 400, { error: '未知页签：' + target })
@@ -7431,9 +8162,9 @@ if (sub === '/model-config/save' && method === 'POST') {
     const seconds = Math.max(0.2, Math.min(60, Number(body.seconds) || 15))
     const kind = body.mode === 'format' ? 'format' : 'expand'
     const llm = host && host.ctx ? host.ctx.get('llm') : undefined
-    const selection = currentModel(host)
-    if (!llm || !selection) {
-      return sendJson(res, 503, { error: '这个 DSH 里没有可用的对话模型' })
+    const selection = await resolveActiveLlm(host)
+    if (!selection || !isSelectionBackendAvailable(host, selection)) {
+      return sendJson(res, 503, { error: noModelMessage(selection, body && body.language === 'en' ? 'en' : 'zh') })
     }
     // Images go to the model as image parts when it can see them, labelled so the
     // prompt describes the actual people instead of guessing. Ref2VA sends the
@@ -7495,7 +8226,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     const temporary = []
     let images = []
     let imageModelInfo = null
-    if (pipeline === 'image' && typeof llm.resolveModelInfo === 'function') {
+    if (pipeline === 'image' && selection.source !== 'ntr' && llm && typeof llm.resolveModelInfo === 'function') {
       imageModelInfo = await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
     }
     if (pipeline === 'ref2va') {
@@ -7528,31 +8259,46 @@ if (sub === '/model-config/save' && method === 'POST') {
       editFiles.forEach((file, index) => images.push(['<Picture ' + (index + 1) + '>', file]))
     }
     if (images.length) {
-      const attachments = host.ctx.get('attachments')
-      try {
-        const info = pipeline === 'image'
-          ? imageModelInfo
-          : (typeof llm.resolveModelInfo === 'function'
-            ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
-            : null)
-        const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
-        if (!attachments) {
-          imageNote = '没有附件服务，只用了文字'
-        } else if (!vision) {
-          imageNote = '当前模型不支持读图，只用了文字'
-        } else {
+      if (selection.source === 'ntr') {
+        try {
           for (const [label, file] of images) {
             const bytes = await fsp.readFile(file)
             const ext = path.extname(file).toLowerCase()
             const mediaType = ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')
-            const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(file) })
             content.push({ type: 'text', text: label + '：' })
-            content.push({ type: 'image', attachment: ref })
+            content.push({ type: 'image', data: bytes.toString('base64'), mimeType: mediaType })
             imagesSent += 1
           }
+        } catch (error) {
+          imageNote = '图片没能发给模型：' + String((error && error.message) || error)
         }
-      } catch (error) {
-        imageNote = '图片没能发给模型：' + String((error && error.message) || error)
+      } else {
+        const attachments = host.ctx.get('attachments')
+        try {
+          const info = pipeline === 'image'
+            ? imageModelInfo
+            : (llm && typeof llm.resolveModelInfo === 'function'
+              ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
+              : null)
+          const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
+          if (!attachments) {
+            imageNote = '没有附件服务，只用了文字'
+          } else if (!vision) {
+            imageNote = '当前模型不支持读图，只用了文字'
+          } else {
+            for (const [label, file] of images) {
+              const bytes = await fsp.readFile(file)
+              const ext = path.extname(file).toLowerCase()
+              const mediaType = ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')
+              const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(file) })
+              content.push({ type: 'text', text: label + '：' })
+              content.push({ type: 'image', attachment: ref })
+              imagesSent += 1
+            }
+          }
+        } catch (error) {
+          imageNote = '图片没能发给模型：' + String((error && error.message) || error)
+        }
       }
     }
     const promptProfile = kind === 'format' || pipeline === 'image'
@@ -7569,8 +8315,9 @@ if (sub === '/model-config/save' && method === 'POST') {
     const imagePromptEffort = pickEffort(['low', 'off'])
     const imageFallbackEffort = imagePromptEffort === 'low' && pickEffort(['off']) ? 'off' : ''
     const options = {
-      provider: selection.provider,
-      model: selection.model,
+      host,
+      llm,
+      selection,
       system: pipeline === 'image'
         ? (redrawPrompt
             ? imageRedrawPromptSystem(promptLanguage)
@@ -7580,7 +8327,7 @@ if (sub === '/model-config/save' && method === 'POST') {
         : (kind === 'format'
           ? promptSystem('format', seconds, imagesSent > 0, pipeline)
           : expandPromptSystem(seconds, imagesSent > 0, pipeline, promptProfile)),
-      messages: [{ role: 'user', content }],
+      content,
       temperature: 0.7,
       maxTokens: pipeline === 'image' ? 4096 : 1500,
     }
@@ -7589,12 +8336,12 @@ if (sub === '/model-config/save' && method === 'POST') {
       let output = ''
       let finishKind = ''
       let usage = null
-      for await (const chunk of llm.stream(streamOptions)) {
+      for await (const chunk of streamActiveModel(streamOptions)) {
         if (chunk.type === 'text-delta') output += chunk.text
         if (chunk.type === 'usage') usage = chunk.usage || usage
         if (chunk.type === 'finish') {
           finishKind = chunk.reason && chunk.reason.kind ? chunk.reason.kind : ''
-          if (finishKind === 'error') {
+          if (finishKind === 'error' || finishKind === 'aborted') {
             throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
           }
         }
@@ -7620,15 +8367,17 @@ if (sub === '/model-config/save' && method === 'POST') {
       finishKind = result.finishKind
       text = cleaned
     } catch (error) {
-      diag(`prompt expansion failed: ${String((error && error.message) || error)}`)
-      throw error
+      const message = String((error && error.message) || error)
+      diag(`prompt expansion failed: ${message}`)
+      return sendJson(res, Number(error && error.status) || 502, { error: message })
+    } finally {
+      // Sampled frames were only needed for this call.
+      for (const file of temporary) {
+        await fsp.rm(file, { force: true }).catch(() => undefined)
+      }
     }
     if (referenceMap) {
       labelIssues = validatePromptReferenceTags(text, referenceMap, referenceAudioMode)
-    }
-    // Sampled frames were only needed for this call.
-    for (const file of temporary) {
-      await fsp.rm(file, { force: true }).catch(() => undefined)
     }
     if (!text.trim()) {
       diag(`prompt empty provider=${selection.provider}/${selection.model} images=${imagesSent} raw=${rawLength} finish=${finishKind || 'none'} effort=${usedEffort || 'default'}${imageNote ? ' note=' + imageNote : ''}`)
@@ -7697,23 +8446,22 @@ if (sub === '/model-config/save' && method === 'POST') {
       }
     }
     const llm = host && host.ctx ? host.ctx.get('llm') : undefined
-    const selection = currentModel(host)
+    const selection = await resolveActiveLlm(host)
     const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
-    if (!llm || !selection) {
-      return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的对话模型', 'No DSH chat model is available.') })
+    if (!selection || !isSelectionBackendAvailable(host, selection)) {
+      return sendJson(res, 503, { error: noModelMessage(selection, language) })
     }
-    if (!attachments) {
-      return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
-    }
-    const info = typeof llm.resolveModelInfo === 'function'
-      ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
-      : null
-    const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
-    if (!vision) {
-      return sendJson(res, 400, { error: tr(
-        '当前 DSH 对话模型不支持读图；请先切换到支持图片输入的模型',
-        'The current DSH chat model cannot read images. Switch to a vision-capable chat model first.',
-      ) })
+    if (selection.source !== 'ntr') {
+      if (!attachments) {
+        return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
+      }
+      const info = typeof llm.resolveModelInfo === 'function'
+        ? await llm.resolveModelInfo(selection.provider, selection.model).catch(() => null)
+        : null
+      const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
+      if (!vision) {
+        return sendJson(res, 400, { error: noVisionMessage(selection, language) })
+      }
     }
     const refLabels = refs.map((_, index) => '<Picture ' + (index + 1) + '>')
     const guideFrames = await extractFrames(guide)
@@ -7732,39 +8480,48 @@ if (sub === '/model-config/save' && method === 'POST') {
         const bytes = await fsp.readFile(file)
         const ext = path.extname(file).toLowerCase()
         const mediaType = ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')
-        const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(file) })
         mediaParts.push({
           type: 'text',
           text: '参考图 ' + refLabels[index] + '：',
         })
-        mediaParts.push({ type: 'image', attachment: ref })
+        if (selection.source === 'ntr') {
+          mediaParts.push({ type: 'image', data: bytes.toString('base64'), mimeType: mediaType })
+        } else {
+          const ref = await attachments.saveImage({ data: bytes, mediaType, name: path.basename(file) })
+          mediaParts.push({ type: 'image', attachment: ref })
+        }
         imagesSent += 1
       }
       for (let index = 0; index < guideFrames.length; index += 1) {
         const file = guideFrames[index]
         const bytes = await fsp.readFile(file)
-        const ref = await attachments.saveImage({ data: bytes, mediaType: 'image/png', name: path.basename(file) })
         mediaParts.push({
           type: 'text',
           text: '<Video 1> 引导帧 ' + (index + 1) + '/' + guideFrames.length + '：',
         })
-        mediaParts.push({ type: 'image', attachment: ref })
+        if (selection.source === 'ntr') {
+          mediaParts.push({ type: 'image', data: bytes.toString('base64'), mimeType: 'image/png' })
+        } else {
+          const ref = await attachments.saveImage({ data: bytes, mediaType: 'image/png', name: path.basename(file) })
+          mediaParts.push({ type: 'image', attachment: ref })
+        }
         imagesSent += 1
       }
       const withTask = (text) => [{ type: 'text', text }, ...mediaParts]
       const runModel = async (system, content, maxTokens) => {
         let output = ''
         try {
-          for await (const chunk of llm.stream({
-            provider: selection.provider,
-            model: selection.model,
+          for await (const chunk of streamActiveModel({
+            host,
+            llm,
+            selection,
             system,
-            messages: [{ role: 'user', content }],
+            content,
             temperature: 0.2,
             maxTokens,
           })) {
             if (chunk.type === 'text-delta') output += chunk.text
-            if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
+            if (chunk.type === 'finish' && chunk.reason && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) {
               throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
             }
           }
@@ -8998,3 +9755,5 @@ export function apply(ctx) {
     }), `${name}: image tools prompt`)
   })
 }
+
+export { handle as __handleForTest }

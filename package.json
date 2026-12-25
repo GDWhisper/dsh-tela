@@ -3,7 +3,7 @@
   "version": "1.6.0",
   "type": "module",
   "scripts": {
-    "test": "node --test test/longfilm-harness.test.mjs"
+    "test": "node --test test/longfilm-harness.test.mjs test/llm-config.test.mjs"
   },
   "description": "Unofficial Windows plugin for DeepSeek Harness (DSH) that installs, configures, and drives the local tela (MiniMax-H3 / H3-Image) engine, with first/last-frame, reference, AI-planned long-video, text-to-image, image-edit, redraw, AI-read person-replacement prompts (official H3 six-section), scene-replacement, RelayVSR / SeedVR2 upscaling, and library workflows.",
   "author": "gjunyoung",
@@ -18,6 +18,7 @@
     "client.js",
     "remake-harness.js",
     "longfilm-harness.js",
+    "llm-config.js",
     "skills",
     "cordis.patch.yml",
     "locale/*.json",
