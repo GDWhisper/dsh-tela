@@ -8739,6 +8739,7 @@ const normalizeRefSlots = (refs, limit) => {
       const [llmModal, setLlmModal] = React.useState(null)
       const [llmDeleteConfirm, setLlmDeleteConfirm] = React.useState(null)
       const llmReqSeqRef = React.useRef(0)
+      const llmModelInfoSeqRef = React.useRef(0)
       const llmModalSessionRef = React.useRef(0)
       const llmRowSeqRef = React.useRef(1)
       const [comfyDirHint, setComfyDirHint] = React.useState(null)
@@ -9802,6 +9803,7 @@ const normalizeRefSlots = (refs, limit) => {
       const nextLlmModalFromSnapshot = (prev, snapshot, extra) => {
         if (!prev) return prev
         const sel = snapshot && snapshot.selection ? snapshot.selection : { mode: 'default', provider: '', model: '' }
+        const active = snapshot && snapshot.active ? snapshot.active : null
         const providers = snapshot && Array.isArray(snapshot.providers) ? snapshot.providers : []
         const ntrAgents = snapshot && Array.isArray(snapshot.ntrAgents) ? snapshot.ntrAgents : []
         const pickedProvider = sel.mode === 'dsh' && sel.provider
@@ -9816,6 +9818,9 @@ const normalizeRefSlots = (refs, limit) => {
           : (prev.provider === pickedProvider && providerModels.some((m) => m.id === prev.model)
             ? prev.model
             : (providerModels[0] ? providerModels[0].id : ''))
+        const pickedDshEffort = sel.mode === 'dsh' && sel.provider === pickedProvider && sel.model === pickedModel
+          ? (sel.reasoningEffort || '')
+          : (prev.provider === pickedProvider && prev.model === pickedModel ? (prev.dshEffort || '') : '')
         const pickedNtrAgent = sel.mode === 'ntr' && sel.provider
           ? sel.provider
           : (prev.ntrAgent && ntrAgents.some((a) => a.id === prev.ntrAgent)
@@ -9824,14 +9829,40 @@ const normalizeRefSlots = (refs, limit) => {
         const pickedNtrModel = sel.mode === 'ntr' && sel.provider === pickedNtrAgent
           ? (sel.model || '')
           : (prev.ntrAgent === pickedNtrAgent ? (prev.ntrModel || '') : '')
+        const pickedNtrEffort = sel.mode === 'ntr' && sel.provider === pickedNtrAgent && (sel.model || '') === pickedNtrModel
+          ? (sel.reasoningEffort || '')
+          : (prev.ntrAgent === pickedNtrAgent && (prev.ntrModel || '') === pickedNtrModel ? (prev.ntrEffort || '') : '')
+        const nextProvider = extra && extra.keepDraft ? prev.provider : pickedProvider
+        const nextModel = extra && extra.keepDraft ? prev.model : pickedModel
+        const nextModelKey = nextProvider && nextModel ? (nextProvider + '\0' + nextModel) : ''
+        const nextModelObj = (providers.find((p) => p.id === nextProvider) || { models: [] }).models.find((m) => m.id === nextModel) || null
+        const keepPrevReasoning = Boolean(extra && extra.keepDraft && prev.dshModelReasoningKey === nextModelKey && prev.dshModelReasoning !== null)
+        const reuseActiveReasoning = !extra?.keepDraft
+          && active && active.source !== 'ntr'
+          && active.provider === nextProvider && active.model === nextModel
+          && snapshot && snapshot.activeReasoning !== undefined && snapshot.activeReasoning !== null
+        const hasSeededReasoning = Boolean(keepPrevReasoning || reuseActiveReasoning || (nextModelObj && nextModelObj.reasoning))
+        const seededReasoning = keepPrevReasoning
+          ? prev.dshModelReasoning
+          : (reuseActiveReasoning
+            ? snapshot.activeReasoning
+            : (nextModelObj && nextModelObj.reasoning ? nextModelObj.reasoning : null))
+        if (!keepPrevReasoning) {
+          llmModelInfoSeqRef.current += 1
+        }
         return Object.assign({}, prev, {
           loading: false,
           snapshot,
           mode: extra && extra.keepDraft ? prev.mode : sel.mode,
-          provider: extra && extra.keepDraft ? prev.provider : pickedProvider,
-          model: extra && extra.keepDraft ? prev.model : pickedModel,
+          provider: nextProvider,
+          model: nextModel,
+          dshEffort: extra && extra.keepDraft ? (prev.dshEffort || '') : pickedDshEffort,
           ntrAgent: extra && extra.keepDraft ? prev.ntrAgent : pickedNtrAgent,
           ntrModel: extra && extra.keepDraft ? prev.ntrModel : pickedNtrModel,
+          ntrEffort: extra && extra.keepDraft ? (prev.ntrEffort || '') : pickedNtrEffort,
+          dshModelReasoning: hasSeededReasoning ? seededReasoning : null,
+          dshModelReasoningKey: hasSeededReasoning ? nextModelKey : '',
+          dshModelReasoningLoading: false,
           error: extra && extra.keepError ? prev.error : '',
         }, extra && extra.patch ? extra.patch : {})
       }
@@ -9839,6 +9870,7 @@ const normalizeRefSlots = (refs, limit) => {
       const closeLlmModal = () => {
         llmModalSessionRef.current += 1
         llmReqSeqRef.current += 1
+        llmModelInfoSeqRef.current += 1
         setLlmDeleteConfirm(null)
         setLlmModal(null)
       }
@@ -9878,22 +9910,82 @@ const normalizeRefSlots = (refs, limit) => {
           mode: 'default',
           provider: '',
           model: '',
+          dshEffort: '',
           ntrAgent: '',
           ntrModel: '',
+          ntrEffort: '',
+          dshModelReasoning: null,
+          dshModelReasoningKey: '',
+          dshModelReasoningLoading: false,
           providerDraft: emptyProviderDraft(),
         }
         setLlmModal(draft)
         void loadLlmModalData(sessionId)
       }
 
+      const llmModalSessionId = llmModal ? llmModal.sessionId : 0
+      const llmModalTab = llmModal ? llmModal.tab : ''
+      const llmModalMode = llmModal ? llmModal.mode : ''
+      const llmModalHasSnap = Boolean(llmModal && llmModal.snapshot)
+      const llmModalDshProvider = llmModal ? (llmModal.provider || '') : ''
+      const llmModalDshModel = llmModal ? (llmModal.model || '') : ''
+      const llmModalReasoningKey = llmModal ? (llmModal.dshModelReasoningKey || '') : ''
+      React.useEffect(() => {
+        if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== 'select' || llmModalMode !== 'dsh') return
+        if (!llmModalDshProvider || !llmModalDshModel) return
+        const targetKey = llmModalDshProvider + '\0' + llmModalDshModel
+        if (llmModalReasoningKey === targetKey) return
+        const reqSeq = llmModelInfoSeqRef.current + 1
+        llmModelInfoSeqRef.current = reqSeq
+        setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId
+          && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel
+          ? Object.assign({}, prev, { dshModelReasoningLoading: true, dshModelReasoningKey: targetKey, dshModelReasoning: null })
+          : prev)
+        call('GET', '/llm-model-info?provider=' + encodeURIComponent(llmModalDshProvider) + '&model=' + encodeURIComponent(llmModalDshModel))
+          .then((info) => {
+            if (llmModalSessionRef.current !== llmModalSessionId || llmModelInfoSeqRef.current !== reqSeq) return
+            setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId
+              && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel
+              ? Object.assign({}, prev, {
+                dshModelReasoning: info && info.reasoning ? info.reasoning : null,
+                dshModelReasoningKey: targetKey,
+                dshModelReasoningLoading: false,
+              })
+              : prev)
+          })
+          .catch(() => {
+            if (llmModalSessionRef.current !== llmModalSessionId || llmModelInfoSeqRef.current !== reqSeq) return
+            setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId
+              && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel
+              ? Object.assign({}, prev, {
+                dshModelReasoning: null,
+                dshModelReasoningKey: targetKey,
+                dshModelReasoningLoading: false,
+              })
+              : prev)
+          })
+      }, [llmModalSessionId, llmModalHasSnap, llmModalTab, llmModalMode, llmModalDshProvider, llmModalDshModel, llmModalReasoningKey])
+
       const saveLlmSelection = async () => {
         const current = llmModal
         if (!current) return
         const sessionId = current.sessionId
         const payload = current.mode === 'dsh'
-          ? { mode: 'dsh', provider: current.provider, model: current.model, language: uiLang }
+          ? {
+            mode: 'dsh',
+            provider: current.provider,
+            model: current.model,
+            reasoningEffort: current.dshEffort || '',
+            language: uiLang,
+          }
           : (current.mode === 'ntr'
-            ? { mode: 'ntr', provider: current.ntrAgent, model: current.ntrModel || '', language: uiLang }
+            ? {
+              mode: 'ntr',
+              provider: current.ntrAgent,
+              model: current.ntrModel || '',
+              reasoningEffort: current.ntrEffort || '',
+              language: uiLang,
+            }
             : { mode: 'default', language: uiLang })
         setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { saving: true, error: '', notice: '' }) : prev)
         try {
@@ -9902,11 +9994,12 @@ const normalizeRefSlots = (refs, limit) => {
           if (llmModalSessionRef.current !== sessionId) return
           setLlmModal((prev) => prev && prev.sessionId === sessionId ? null : prev)
           setLlmDeleteConfirm(null)
+          const effortSuffix = payload.reasoningEffort ? ' · ' + payload.reasoningEffort : ''
           flash(
             payload.mode === 'dsh'
-              ? (uiLang === 'en' ? 'Switched Tela LLM: ' : '已切换 Tela 对话模型：') + payload.provider + '/' + payload.model
+              ? (uiLang === 'en' ? 'Switched Tela LLM: ' : '已切换 Tela 对话模型：') + payload.provider + '/' + payload.model + effortSuffix
               : (payload.mode === 'ntr'
-                ? (uiLang === 'en' ? 'Switched Tela LLM to NTR ACP: ' : '已切换至 NTR ACP 智能体：') + payload.provider + (payload.model ? '/' + payload.model : '')
+                ? (uiLang === 'en' ? 'Switched Tela LLM to NTR ACP: ' : '已切换至 NTR ACP 智能体：') + payload.provider + (payload.model ? '/' + payload.model : '') + effortSuffix
                 : (uiLang === 'en' ? 'Reverted to following DSH default model' : '已恢复跟随 DSH 默认对话模型')),
             c.ok,
           )
@@ -14809,7 +14902,8 @@ const normalizeRefSlots = (refs, limit) => {
                   const active = state && state.engine && state.engine.model ? state.engine.model : null
                   const cfg = state && state.engine && state.engine.llmConfig ? state.engine.llmConfig : null
                   if (active && active.provider && (active.model || active.source === 'ntr')) {
-                    const label = active.provider + (active.model ? '/' + active.model : (uiLang === 'en' ? ' (agent default)' : '（默认模型）'))
+                    const effortSuffix = active.reasoningEffort ? ' · ' + active.reasoningEffort : ''
+                    const label = active.provider + (active.model ? '/' + active.model : (uiLang === 'en' ? ' (agent default)' : '（默认模型）')) + effortSuffix
                     if (active.source === 'ntr' || (cfg && cfg.mode === 'ntr')) {
                       return (uiLang === 'en' ? 'Current NTR ACP: ' : '当前 NTR ACP：') + label
                     }
@@ -15622,11 +15716,28 @@ const normalizeRefSlots = (refs, limit) => {
           const ntrAgents = snap && Array.isArray(snap.ntrAgents) ? snap.ntrAgents : []
           const selectedNtrAgentObj = ntrAgents.find((a) => a.id === llmModal.ntrAgent) || null
           const selectedNtrModels = selectedNtrAgentObj && Array.isArray(selectedNtrAgentObj.models) ? selectedNtrAgentObj.models : []
+          const selectedNtrModelObj = llmModal.ntrModel ? (selectedNtrModels.find((m) => m.id === llmModal.ntrModel) || null) : null
+          const selectedNtrReasoning = llmModal.ntrModel
+            ? (selectedNtrModelObj && selectedNtrModelObj.reasoning ? selectedNtrModelObj.reasoning : null)
+            : (selectedNtrAgentObj && selectedNtrAgentObj.reasoning ? selectedNtrAgentObj.reasoning : null)
+          const selectedNtrEfforts = selectedNtrReasoning && Array.isArray(selectedNtrReasoning.efforts) ? selectedNtrReasoning.efforts : []
+          const selectedNtrDefaultEffortObj = selectedNtrReasoning && selectedNtrReasoning.defaultEffort
+            ? selectedNtrEfforts.find((e) => e.id === selectedNtrReasoning.defaultEffort) || null
+            : null
           const showNtrOption = Boolean(caps.hasNtrLlm || llmModal.mode === 'ntr' || (snap && snap.active && snap.active.source === 'ntr'))
           const customProviders = snap && Array.isArray(snap.customProviders) ? snap.customProviders : []
           const selectedProviderObj = providers.find((p) => p.id === llmModal.provider) || null
           const selectedProviderModels = selectedProviderObj && Array.isArray(selectedProviderObj.models) ? selectedProviderObj.models : []
           const selectedModelObj = selectedProviderModels.find((m) => m.id === llmModal.model) || null
+          const selectedDshReasoningKey = llmModal.provider && llmModal.model ? (llmModal.provider + '\0' + llmModal.model) : ''
+          const selectedDshReasoning = llmModal.dshModelReasoningKey === selectedDshReasoningKey
+            ? llmModal.dshModelReasoning
+            : (selectedModelObj && selectedModelObj.reasoning ? selectedModelObj.reasoning : null)
+          const selectedDshEfforts = selectedDshReasoning && Array.isArray(selectedDshReasoning.efforts) ? selectedDshReasoning.efforts : []
+          const selectedDshDefaultEffortObj = selectedDshReasoning && selectedDshReasoning.defaultEffort
+            ? selectedDshEfforts.find((e) => e.id === selectedDshReasoning.defaultEffort) || null
+            : null
+          const dshEffortLoading = Boolean(llmModal.dshModelReasoningLoading && llmModal.dshModelReasoningKey === selectedDshReasoningKey)
           const protocols = snap && Array.isArray(snap.protocols) && snap.protocols.length
             ? snap.protocols
             : ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']
@@ -15742,6 +15853,7 @@ const normalizeRefSlots = (refs, limit) => {
               active
                 ? (active.provider + (active.model ? ' / ' + active.model : (active.source === 'ntr' ? lt('（默认模型）', ' (agent default)') : '')))
                 : lt('暂无可用模型', 'None available')),
+            active && active.reasoningEffort ? chip(lt('思考：', 'Effort: ') + active.reasoningEffort, 'idle') : null,
             active ? chip(
               active.source === 'ntr'
                 ? 'NTR ACP'
@@ -15792,7 +15904,7 @@ const normalizeRefSlots = (refs, limit) => {
               h('span', { style: { fontWeight: 600, color: c.text } }, lt('指定 DSH 已有模型', 'Use a specific DSH model')),
               h('span', { style: { color: c.text2, fontSize: 11.5 } },
                 lt('（不会修改 DSH 的默认对话模型）', '(does not change DSH default chat model)'))),
-            providers.length ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 } },
+            providers.length ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 } },
               h('label', { style: { display: 'grid', gap: 4, fontSize: 12, color: c.text2 } },
                 h('span', null, lt('提供方', 'Provider')),
                 h('select', {
@@ -15803,7 +15915,8 @@ const normalizeRefSlots = (refs, limit) => {
                     const obj = providers.find((p) => p.id === nextProvider)
                     const nextModel = obj && obj.models && obj.models[0] ? obj.models[0].id : ''
                     setLlmModal((prev) => prev && Object.assign({}, prev, {
-                      mode: 'dsh', provider: nextProvider, model: nextModel, error: '',
+                      mode: 'dsh', provider: nextProvider, model: nextModel, dshEffort: '',
+                      dshModelReasoning: null, dshModelReasoningKey: '', dshModelReasoningLoading: false, error: '',
                     }))
                   },
                   style: inputStyle,
@@ -15815,13 +15928,50 @@ const normalizeRefSlots = (refs, limit) => {
                   value: llmModal.model || '',
                   disabled: llmModal.mode !== 'dsh' || !selectedProviderModels.length,
                   onChange: (event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                    mode: 'dsh', model: event.target.value, error: '',
+                    mode: 'dsh', model: event.target.value, dshEffort: '',
+                    dshModelReasoning: null, dshModelReasoningKey: '', dshModelReasoningLoading: false, error: '',
                   })),
                   style: monoInputStyle,
                 }, selectedProviderModels.length
                   ? selectedProviderModels.map((m) => h('option', { key: m.id, value: m.id },
                     (m.vision ? '[Vision] ' : '') + (m.name && m.name !== m.id ? (m.name + ' (' + m.id + ')') : m.id)))
-                  : [h('option', { key: '_empty', value: '' }, lt('该提供方暂无可用模型（请检查 API Key）', 'No available models (check API key)'))])))
+                  : [h('option', { key: '_empty', value: '' }, lt('该提供方暂无可用模型（请检查 API Key）', 'No available models (check API key)'))])),
+              h('label', { style: { display: 'grid', gap: 4, fontSize: 12, color: c.text2 } },
+                h('span', null, lt('思考等级（可选）', 'Thinking level (optional)')),
+                h('select', {
+                  value: llmModal.dshEffort || '',
+                  disabled: llmModal.mode !== 'dsh' || !selectedProviderModels.length || (!selectedDshEfforts.length && !llmModal.dshEffort),
+                  onChange: (event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    mode: 'dsh', dshEffort: event.target.value, error: '',
+                  })),
+                  style: inputStyle,
+                }, selectedDshEfforts.length
+                  ? [h('option', { key: '_default', value: '' },
+                    selectedDshDefaultEffortObj
+                      ? lt('跟随模型默认（' + selectedDshDefaultEffortObj.name + '）', 'Follow model default (' + selectedDshDefaultEffortObj.name + ')')
+                      : lt('跟随模型默认', 'Follow model default'))].concat(
+                    selectedDshEfforts.map((e) => h('option', { key: e.id, value: e.id },
+                      e.name && e.name !== e.id ? (e.name + ' (' + e.id + ')') : e.id)),
+                    llmModal.dshEffort && !selectedDshEfforts.some((e) => e.id === llmModal.dshEffort)
+                      ? [h('option', { key: '_stale:' + llmModal.dshEffort, value: llmModal.dshEffort },
+                        llmModal.dshEffort + lt('（当前不可用）', ' (unavailable)'))]
+                      : [])
+                  : (llmModal.dshEffort
+                    ? (dshEffortLoading
+                      ? [
+                        h('option', { key: '_default', value: '' }, lt('跟随模型默认', 'Follow model default')),
+                        h('option', { key: '_loading:' + llmModal.dshEffort, value: llmModal.dshEffort },
+                          llmModal.dshEffort + lt('（正在校验…）', ' (loading…)')),
+                      ]
+                      : [
+                        h('option', { key: '_default', value: '' }, lt('跟随模型默认', 'Follow model default')),
+                        h('option', { key: '_stale:' + llmModal.dshEffort, value: llmModal.dshEffort },
+                          llmModal.dshEffort + lt('（当前不可用）', ' (unavailable)')),
+                      ])
+                    : [h('option', { key: '_none', value: '' },
+                      dshEffortLoading
+                        ? lt('正在读取思考等级…', 'Loading thinking levels…')
+                        : lt('该模型不支持调整思考等级', 'Not configurable for this model'))]))))
               : h('div', { style: { fontSize: 12, color: c.text2 } },
                 lt(
                   'DSH 暂未返回可用模型提供方，可切换到「自定义接口」添加一个 OpenAI 兼容接口。',
@@ -15857,7 +16007,7 @@ const normalizeRefSlots = (refs, limit) => {
               h('span', { style: { fontWeight: 600, color: c.text } }, lt('使用 NTR ACP 智能体', 'Use NTR ACP agent')),
               h('span', { style: { color: c.text2, fontSize: 11.5 } },
                 lt('（复用 dsh-ntr 已配置智能体，隐藏临时会话，仅放行只读工具）', '(reuses dsh-ntr agents, hidden session, read-only tools allowed)'))),
-            ntrAgents.length ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 } },
+            ntrAgents.length ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 } },
               h('label', { style: { display: 'grid', gap: 4, fontSize: 12, color: c.text2 } },
                 h('span', null, lt('ACP 智能体', 'ACP agent')),
                 h('select', {
@@ -15866,7 +16016,7 @@ const normalizeRefSlots = (refs, limit) => {
                   onChange: (event) => {
                     const nextAgent = event.target.value
                     setLlmModal((prev) => prev && Object.assign({}, prev, {
-                      mode: 'ntr', ntrAgent: nextAgent, ntrModel: '', error: '',
+                      mode: 'ntr', ntrAgent: nextAgent, ntrModel: '', ntrEffort: '', error: '',
                     }))
                   },
                   style: inputStyle,
@@ -15878,7 +16028,7 @@ const normalizeRefSlots = (refs, limit) => {
                   value: llmModal.ntrModel || '',
                   disabled: llmModal.mode !== 'ntr',
                   onChange: (event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                    mode: 'ntr', ntrModel: event.target.value, error: '',
+                    mode: 'ntr', ntrModel: event.target.value, ntrEffort: '', error: '',
                   })),
                   style: monoInputStyle,
                 }, [h('option', { key: '_default', value: '' }, lt('跟随智能体默认模型', 'Follow agent default'))].concat(
@@ -15887,7 +16037,37 @@ const normalizeRefSlots = (refs, limit) => {
                   llmModal.ntrModel && !selectedNtrModels.some((m) => m.id === llmModal.ntrModel)
                     ? [h('option', { key: '_stale:' + llmModal.ntrModel, value: llmModal.ntrModel },
                       llmModal.ntrModel + lt('（当前不可用）', ' (unavailable)'))]
-                    : []))))
+                    : []))),
+              h('label', { style: { display: 'grid', gap: 4, fontSize: 12, color: c.text2 } },
+                h('span', null, lt('思考等级（可选）', 'Thinking level (optional)')),
+                h('select', {
+                  value: llmModal.ntrEffort || '',
+                  disabled: llmModal.mode !== 'ntr' || (!selectedNtrEfforts.length && !llmModal.ntrEffort),
+                  onChange: (event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    mode: 'ntr', ntrEffort: event.target.value, error: '',
+                  })),
+                  style: inputStyle,
+                }, selectedNtrEfforts.length
+                  ? [h('option', { key: '_default', value: '' },
+                    selectedNtrDefaultEffortObj
+                      ? lt('跟随智能体默认（' + selectedNtrDefaultEffortObj.name + '）', 'Follow agent default (' + selectedNtrDefaultEffortObj.name + ')')
+                      : lt('跟随智能体默认', 'Follow agent default'))].concat(
+                    selectedNtrEfforts.map((e) => h('option', { key: e.id, value: e.id },
+                      e.name && e.name !== e.id ? (e.name + ' (' + e.id + ')') : e.id)),
+                    llmModal.ntrEffort && !selectedNtrEfforts.some((e) => e.id === llmModal.ntrEffort)
+                      ? [h('option', { key: '_stale:' + llmModal.ntrEffort, value: llmModal.ntrEffort },
+                        llmModal.ntrEffort + lt('（当前不可用）', ' (unavailable)'))]
+                      : [])
+                  : (llmModal.ntrEffort
+                    ? [
+                      h('option', { key: '_default', value: '' }, lt('跟随智能体默认', 'Follow agent default')),
+                      h('option', { key: '_stale:' + llmModal.ntrEffort, value: llmModal.ntrEffort },
+                        llmModal.ntrEffort + lt('（当前不可用）', ' (unavailable)')),
+                    ]
+                    : [h('option', { key: '_none', value: '' },
+                      selectedNtrReasoning
+                        ? lt('该模型不支持调整思考等级', 'Not configurable for this model')
+                        : lt('暂未获取到思考等级', 'No thinking levels reported'))]))))
               : h('div', { style: { fontSize: 12, color: c.text2 } },
                 !caps.hasNtrLlm
                   ? lt(

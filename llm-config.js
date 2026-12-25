@@ -74,14 +74,19 @@ export function normalizeLlmSelection(raw) {
   const mode = raw.mode === 'dsh' ? 'dsh' : (raw.mode === 'ntr' ? 'ntr' : 'default')
   const provider = String(raw.provider || '').trim()
   const model = String(raw.model || '').trim()
+  const reasoningEffort = typeof raw.reasoningEffort === 'string' ? raw.reasoningEffort.trim() : ''
   if (mode === 'ntr') {
     if (!provider) return { mode: 'default', provider: '', model: '' }
-    return { mode: 'ntr', provider, model }
+    return reasoningEffort
+      ? { mode: 'ntr', provider, model, reasoningEffort }
+      : { mode: 'ntr', provider, model }
   }
   if (mode !== 'dsh' || !provider || !model) {
     return { mode: 'default', provider: '', model: '' }
   }
-  return { mode: 'dsh', provider, model }
+  return reasoningEffort
+    ? { mode: 'dsh', provider, model, reasoningEffort }
+    : { mode: 'dsh', provider, model }
 }
 
 export function pickPiAiSettingsNs(configurableProviders, descriptors) {

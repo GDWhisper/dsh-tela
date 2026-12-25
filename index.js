@@ -3333,6 +3333,38 @@ function readNtrLlm(host) {
   return undefined
 }
 
+function normalizeReasoningInfo(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.efforts)) return null
+  const seen = new Set()
+  const efforts = []
+  for (const item of raw.efforts) {
+    const id = item && typeof item.id === 'string' ? item.id.trim() : ''
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    efforts.push({
+      id,
+      name: item && typeof item.name === 'string' && item.name.trim() ? item.name.trim() : id,
+      description: item && typeof item.description === 'string' ? item.description : '',
+    })
+  }
+  const defaultEffort = typeof raw.defaultEffort === 'string' && raw.defaultEffort.trim()
+    ? raw.defaultEffort.trim()
+    : ''
+  const validDefault = defaultEffort && efforts.some((e) => e.id === defaultEffort) ? defaultEffort : ''
+  return validDefault ? { efforts, defaultEffort: validDefault } : { efforts }
+}
+
+function resolveNtrModelReasoning(agent, modelId) {
+  if (!agent) return null
+  if (modelId) {
+    const matched = Array.isArray(agent.models)
+      ? agent.models.find((m) => m && m.id === modelId)
+      : null
+    return matched && matched.reasoning ? matched.reasoning : null
+  }
+  return agent.reasoning || null
+}
+
 function listNtrLlmAgents(host) {
   const svc = readNtrLlm(host)
   if (!svc) return []
@@ -3341,19 +3373,28 @@ function listNtrLlmAgents(host) {
     if (!Array.isArray(list)) return []
     return list
       .filter((item) => item && typeof item.id === 'string' && item.id.trim())
-      .map((item) => ({
-        id: item.id.trim(),
-        title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : item.id.trim(),
-        models: Array.isArray(item.models)
-          ? item.models
-            .filter((m) => m && typeof m.id === 'string' && m.id.trim())
-            .map((m) => ({
-              id: m.id.trim(),
-              name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : m.id.trim(),
-              description: typeof m.description === 'string' ? m.description : '',
-            }))
-          : [],
-      }))
+      .map((item) => {
+        const agentReasoning = normalizeReasoningInfo(item.reasoning)
+        return {
+          id: item.id.trim(),
+          title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : item.id.trim(),
+          models: Array.isArray(item.models)
+            ? item.models
+              .filter((m) => m && typeof m.id === 'string' && m.id.trim())
+              .map((m) => {
+                const modelReasoning = normalizeReasoningInfo(m.reasoning)
+                const entry = {
+                  id: m.id.trim(),
+                  name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : m.id.trim(),
+                  description: typeof m.description === 'string' ? m.description : '',
+                }
+                if (modelReasoning) entry.reasoning = modelReasoning
+                return entry
+              })
+            : [],
+          ...(agentReasoning ? { reasoning: agentReasoning } : {}),
+        }
+      })
   } catch {
     return []
   }
@@ -3366,6 +3407,7 @@ function isSelectionBackendAvailable(host, selection) {
 }
 
 function streamActiveModel({ host, llm, selection, system, content, temperature, maxTokens, reasoningEffort }) {
+  const effectiveEffort = String(reasoningEffort || (selection && selection.reasoningEffort) || '').trim()
   if (selection && selection.source === 'ntr') {
     const ntrLlm = readNtrLlm(host)
     if (!ntrLlm) {
@@ -3380,6 +3422,7 @@ function streamActiveModel({ host, llm, selection, system, content, temperature,
       content: parts,
     }
     if (selection.model) req.model = selection.model
+    if (effectiveEffort) req.reasoningEffort = effectiveEffort
     return ntrLlm.stream(req)
   }
   const streamOptions = {
@@ -3390,23 +3433,21 @@ function streamActiveModel({ host, llm, selection, system, content, temperature,
     temperature,
     maxTokens,
   }
-  if (reasoningEffort) streamOptions.reasoningEffort = reasoningEffort
+  if (effectiveEffort) streamOptions.reasoningEffort = effectiveEffort
   return llm.stream(streamOptions)
 }
 
 async function resolveActiveLlmState(host) {
   const selected = await readLlmSelection()
   if (selected.mode === 'ntr') {
-    return {
-      model: { provider: selected.provider, model: selected.model, source: 'ntr' },
-      llmConfig: selected,
-    }
+    const model = { provider: selected.provider, model: selected.model, source: 'ntr' }
+    if (selected.reasoningEffort) model.reasoningEffort = selected.reasoningEffort
+    return { model, llmConfig: selected }
   }
   if (selected.mode === 'dsh') {
-    return {
-      model: { provider: selected.provider, model: selected.model, source: 'dsh' },
-      llmConfig: selected,
-    }
+    const model = { provider: selected.provider, model: selected.model, source: 'dsh' }
+    if (selected.reasoningEffort) model.reasoningEffort = selected.reasoningEffort
+    return { model, llmConfig: selected }
   }
   const fallback = currentModel(host)
   return {
@@ -3525,9 +3566,19 @@ async function buildLlmConfigSnapshot(host) {
   const ntrLlm = readNtrLlm(host)
   const ntrAgents = listNtrLlmAgents(host)
   const active = selection.mode === 'ntr'
-    ? { provider: selection.provider, model: selection.model, source: 'ntr' }
+    ? {
+      provider: selection.provider,
+      model: selection.model,
+      source: 'ntr',
+      ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
+    }
     : (selection.mode === 'dsh'
-      ? { provider: selection.provider, model: selection.model, source: 'dsh' }
+      ? {
+        provider: selection.provider,
+        model: selection.model,
+        source: 'dsh',
+        ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
+      }
       : (defaultModel ? { provider: defaultModel.provider, model: defaultModel.model, source: 'default' } : null))
 
   const providers = []
@@ -3549,13 +3600,16 @@ async function buildLlmConfigSnapshot(host) {
           const rawModels = await info.llm.listModels(id)
           models = (Array.isArray(rawModels) ? rawModels : []).map((m) => {
             const modalities = Array.isArray(m && m.inputModalities) ? m.inputModalities : []
-            return {
+            const reasoning = normalizeReasoningInfo(m && m.reasoning)
+            const entry = {
               id: String(m && m.id || '').trim(),
               name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : String(m && m.id || '').trim(),
               description: typeof m.description === 'string' ? m.description : '',
               inputModalities: modalities,
               vision: isModelVisionCapable(m),
             }
+            if (reasoning) entry.reasoning = reasoning
+            return entry
           }).filter((m) => m.id)
         } catch (error) {
           providerErrors.push({ provider: id, error: String(error && error.message || error) })
@@ -3597,6 +3651,7 @@ async function buildLlmConfigSnapshot(host) {
 
   let activeAvailable = true
   let activeVision = null
+  let activeReasoning = null
   if (active) {
     if (active.source === 'ntr') {
       const matchedAgent = ntrAgents.find((a) => a.id === active.provider)
@@ -3606,16 +3661,24 @@ async function buildLlmConfigSnapshot(host) {
         || matchedAgent.models.some((m) => m.id === active.model)
       activeAvailable = Boolean(ntrLlm && matchedAgent && modelOk)
       activeVision = null
+      activeReasoning = resolveNtrModelReasoning(matchedAgent, active.model)
     } else {
       const matchProvider = providers.find((p) => p.id === active.provider)
       const matchModel = matchProvider ? matchProvider.models.find((m) => m.id === active.model) : null
       if (providers.length > 0 && !matchModel) {
         activeAvailable = false
-      } else if (matchModel) {
-        activeVision = matchModel.vision
-      } else if (info.llm && typeof info.llm.resolveModelInfo === 'function') {
-        const resolved = await info.llm.resolveModelInfo(active.provider, active.model).catch(() => null)
-        if (resolved) activeVision = isModelVisionCapable(resolved)
+      } else {
+        if (matchModel) {
+          activeVision = matchModel.vision
+          if (matchModel.reasoning) activeReasoning = matchModel.reasoning
+        }
+        if (info.llm && typeof info.llm.resolveModelInfo === 'function' && (activeVision === null || activeReasoning === null)) {
+          const resolved = await info.llm.resolveModelInfo(active.provider, active.model).catch(() => null)
+          if (resolved) {
+            if (activeVision === null) activeVision = isModelVisionCapable(resolved)
+            if (activeReasoning === null) activeReasoning = normalizeReasoningInfo(resolved.reasoning)
+          }
+        }
       }
     }
   }
@@ -3626,6 +3689,7 @@ async function buildLlmConfigSnapshot(host) {
     active,
     activeAvailable,
     activeVision,
+    activeReasoning,
     providers,
     providerErrors,
     customProviders,
@@ -7870,11 +7934,36 @@ if (sub === '/model-config/save' && method === 'POST') {
     return sendJson(res, 200, await buildLlmConfigSnapshot(host))
   }
 
+  if (sub === '/llm-model-info' && method === 'GET') {
+    const provider = String(url.searchParams.get('provider') || '').trim()
+    const model = String(url.searchParams.get('model') || '').trim()
+    if (!provider || !model) {
+      return sendJson(res, 400, { error: 'provider and model are required' })
+    }
+    const llm = host && host.ctx ? host.ctx.get('llm') : undefined
+    if (!llm || typeof llm.resolveModelInfo !== 'function') {
+      return sendJson(res, 200, { provider, model, reasoning: null, vision: null })
+    }
+    const resolved = await llm.resolveModelInfo(provider, model).catch(() => null)
+    return sendJson(res, 200, {
+      provider,
+      model,
+      reasoning: normalizeReasoningInfo(resolved && resolved.reasoning),
+      vision: resolved ? isModelVisionCapable(resolved) : null,
+    })
+  }
+
   if (sub === '/llm-config' && method === 'POST') {
     const body = await readJsonBody(req)
     const lang = body && body.language === 'en' ? 'en' : 'zh'
     const tr = (zh, en) => trFor(lang, zh, en)
+    if (body && body.reasoningEffort !== undefined && body.reasoningEffort !== null && typeof body.reasoningEffort !== 'string') {
+      return sendJson(res, 400, { error: tr('思考等级参数必须是字符串', 'Thinking level must be a string.') })
+    }
     const next = normalizeLlmSelection(body)
+    if (next.reasoningEffort && next.reasoningEffort.length > 128) {
+      return sendJson(res, 400, { error: tr('思考等级参数过长', 'Thinking level value is too long.') })
+    }
     if (body && body.mode === 'dsh' && next.mode !== 'dsh') {
       return sendJson(res, 400, { error: tr('请选择具体的提供方和模型', 'Select both a provider and a model.') })
     }
@@ -7898,6 +7987,17 @@ if (sub === '/model-config/save' && method === 'POST') {
             `Model "${next.model}" was not found under NTR ACP agent "${next.provider}".`,
           ),
         })
+      }
+      if (next.reasoningEffort) {
+        const reasoning = resolveNtrModelReasoning(matchedAgent, next.model)
+        if (reasoning && !reasoning.efforts.some((e) => e.id === next.reasoningEffort)) {
+          return sendJson(res, 400, {
+            error: tr(
+              `NTR ACP 智能体「${next.provider}」${next.model ? `（${next.model}）` : ''}不支持思考等级「${next.reasoningEffort}」`,
+              `NTR ACP agent "${next.provider}"${next.model ? ` (${next.model})` : ''} does not support thinking level "${next.reasoningEffort}".`,
+            ),
+          })
+        }
       }
     } else if (next.mode === 'dsh') {
       const llm = host && host.ctx ? host.ctx.get('llm') : undefined
@@ -7923,9 +8023,21 @@ if (sub === '/model-config/save' && method === 'POST') {
           })
         }
       }
+      if (next.reasoningEffort && typeof llm.resolveModelInfo === 'function') {
+        const resolved = await llm.resolveModelInfo(next.provider, next.model).catch(() => null)
+        const reasoning = normalizeReasoningInfo(resolved && resolved.reasoning)
+        if (reasoning && !reasoning.efforts.some((e) => e.id === next.reasoningEffort)) {
+          return sendJson(res, 400, {
+            error: tr(
+              `模型「${next.provider}/${next.model}」不支持思考等级「${next.reasoningEffort}」`,
+              `Model "${next.provider}/${next.model}" does not support thinking level "${next.reasoningEffort}".`,
+            ),
+          })
+        }
+      }
     }
     await writeConfig({ llm: next })
-    diag(`llm-config updated mode=${next.mode}${next.mode !== 'default' ? ` ${next.provider}/${next.model || '(default)'}` : ''}`)
+    diag(`llm-config updated mode=${next.mode}${next.mode !== 'default' ? ` ${next.provider}/${next.model || '(default)'}${next.reasoningEffort ? ` effort=${next.reasoningEffort}` : ''}` : ''}`)
     return sendJson(res, 200, await buildLlmConfigSnapshot(host))
   }
 
@@ -8540,16 +8652,17 @@ if (sub === '/model-config/save' && method === 'POST') {
     const promptProfile = kind === 'format' || pipeline === 'image'
       ? null
       : await resolvePromptProfile(pipeline === 'ref2va' ? 'ref' : 'fl', body.promptProfileId)
+    const explicitEffort = selection && selection.reasoningEffort ? String(selection.reasoningEffort).trim() : ''
     const reasoningEfforts = pipeline === 'image' && imageModelInfo && imageModelInfo.reasoning
       && Array.isArray(imageModelInfo.reasoning.efforts)
       ? imageModelInfo.reasoning.efforts : []
     const pickEffort = (ids) => ids.find((id) => reasoningEfforts.some((item) => item && item.id === id)) || ''
-    // Prompt writing is a utility task, not agent reasoning.  Keep a small
-    // reasoning budget so the model reliably returns the prompt body instead
-    // of spending the whole call on thinking.  Only use effort levels the
-    // selected provider actually advertises.
-    const imagePromptEffort = pickEffort(['low', 'off'])
-    const imageFallbackEffort = imagePromptEffort === 'low' && pickEffort(['off']) ? 'off' : ''
+    // Prompt writing is a utility task, not agent reasoning.  When the user
+    // leaves thinking level at model default, keep a small reasoning budget so
+    // the model reliably returns the prompt body instead of spending the whole
+    // call on thinking.  Explicit user selections always win.
+    const imagePromptEffort = explicitEffort ? '' : pickEffort(['low', 'off'])
+    const imageFallbackEffort = !explicitEffort && imagePromptEffort === 'low' && pickEffort(['off']) ? 'off' : ''
     const options = {
       host,
       llm,
@@ -8586,7 +8699,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     }
     let text = ''
     let finishKind = ''
-    let usedEffort = imagePromptEffort
+    let usedEffort = imagePromptEffort || explicitEffort
     let rawLength = 0
     try {
       let result = await streamPrompt(options)

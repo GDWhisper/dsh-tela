@@ -674,3 +674,191 @@ test('optional ntrLlm exposes ntrAgents, saves mode=ntr, and forwards images wit
     assert.deepEqual(reset.body.selection, { mode: 'default', provider: '', model: '' })
   })
 })
+
+test('reasoningEffort normalizes, validates, exposes metadata, and forwards for both dsh and ntr modes', async () => {
+  assert.deepEqual(
+    normalizeLlmSelection({ mode: 'dsh', provider: 'deepseek', model: 'deepseek-r1', reasoningEffort: 'high' }),
+    { mode: 'dsh', provider: 'deepseek', model: 'deepseek-r1', reasoningEffort: 'high' },
+  )
+  assert.deepEqual(
+    normalizeLlmSelection({ mode: 'dsh', provider: 'deepseek', model: 'deepseek-r1', reasoningEffort: '   ' }),
+    { mode: 'dsh', provider: 'deepseek', model: 'deepseek-r1' },
+  )
+  assert.deepEqual(
+    normalizeLlmSelection({ mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 'xhigh' }),
+    { mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 'xhigh' },
+  )
+  assert.deepEqual(
+    normalizeLlmSelection({ mode: 'ntr', provider: 'agy', model: '', reasoningEffort: 'medium' }),
+    { mode: 'ntr', provider: 'agy', model: '', reasoningEffort: 'medium' },
+  )
+  assert.deepEqual(
+    normalizeLlmSelection({ mode: 'dsh', provider: 'deepseek', model: 'deepseek-r1', reasoningEffort: { bad: true } }),
+    { mode: 'dsh', provider: 'deepseek', model: 'deepseek-r1' },
+  )
+  assert.deepEqual(
+    normalizeLlmSelection({ mode: 'default', reasoningEffort: 'high' }),
+    { mode: 'default', provider: '', model: '' },
+  )
+
+  await withTempProfile(async () => {
+    const ntrStreamCalls = []
+    const dshStreamCalls = []
+    let dshReturnEmptyFirst = false
+    const agyReasoning = {
+      efforts: [
+        { id: 'low', name: 'Low' },
+        { id: 'medium', name: 'Medium' },
+        { id: 'high', name: 'High' },
+        { id: 'xhigh', name: 'Extra' },
+      ],
+      defaultEffort: 'high',
+    }
+    const ntrLlm = {
+      listAgents: () => [{
+        id: 'agy',
+        title: 'Antigravity CLI',
+        reasoning: agyReasoning,
+        models: [
+          { id: 'gemini-helium', name: 'Gemini Helium', reasoning: agyReasoning },
+          { id: 'no-think', name: 'No Think', reasoning: { efforts: [] } },
+          { id: 'unprobed', name: 'Unprobed' },
+        ],
+      }],
+      async *stream(req) {
+        ntrStreamCalls.push(req)
+        yield { type: 'text-delta', text: 'NTR with effort' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+    const host = createMockCtx({
+      liveProviders: [{ id: 'acme', name: 'Acme' }],
+      listModels: async (provider) => provider === 'acme'
+        ? [{ provider: 'acme', id: 'reasoner', name: 'Reasoner', inputModalities: ['text', 'image'] }]
+        : [],
+      resolveModelInfo: async (provider, model) => {
+        if (provider === 'acme' && model === 'reasoner') {
+          return {
+            provider: 'acme',
+            id: 'reasoner',
+            name: 'Reasoner',
+            inputModalities: ['text', 'image'],
+            reasoning: {
+              efforts: [
+                { id: 'off', name: 'Off' },
+                { id: 'low', name: 'Low' },
+                { id: 'high', name: 'High' },
+              ],
+              defaultEffort: 'high',
+            },
+          }
+        }
+        return null
+      },
+    })
+    const llm = host.ctx.get('llm')
+    llm.stream = async function* (opts) {
+      dshStreamCalls.push(opts)
+      if (dshReturnEmptyFirst && dshStreamCalls.length === 1) {
+        yield { type: 'finish', reason: { kind: 'stop' } }
+        return
+      }
+      yield { type: 'text-delta', text: 'DSH with effort' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    }
+    const origGet = host.ctx.get
+    host.ctx.get = (name) => (name === 'ntrLlm' ? ntrLlm : origGet(name))
+
+    // Non-string and oversized reasoningEffort rejected
+    const badType = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 123,
+    })
+    assert.equal(badType.status, 400)
+    const tooLong = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 'x'.repeat(129),
+    })
+    assert.equal(tooLong.status, 400)
+
+    // GET /llm-model-info resolves DSH model reasoning on demand
+    const modelInfo = await invokeRoute(host, 'GET', '/llm-model-info?provider=acme&model=reasoner')
+    assert.equal(modelInfo.status, 200)
+    assert.equal(modelInfo.body.reasoning.defaultEffort, 'high')
+    assert.deepEqual(modelInfo.body.reasoning.efforts.map((e) => e.id), ['off', 'low', 'high'])
+    const badModelInfo = await invokeRoute(host, 'GET', '/llm-model-info?provider=acme')
+    assert.equal(badModelInfo.status, 400)
+
+    // Invalid defaultEffort not in efforts is stripped by normalizeReasoningInfo
+    const origResolve = llm.resolveModelInfo
+    llm.resolveModelInfo = async (provider, model) => ({
+      provider, id: model, name: model, inputModalities: ['text'],
+      reasoning: { efforts: [{ id: 'low', name: 'Low' }], defaultEffort: 'nonexistent' },
+    })
+    const strippedDefault = await invokeRoute(host, 'GET', '/llm-model-info?provider=acme&model=reasoner')
+    assert.equal(strippedDefault.status, 200)
+    assert.equal(strippedDefault.body.reasoning.defaultEffort, undefined)
+    llm.resolveModelInfo = origResolve
+
+    // NTR: explicit unprobed model does NOT inherit agent.reasoning
+    const unprobedSaved = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: 'unprobed', reasoningEffort: 'ultra',
+    })
+    assert.equal(unprobedSaved.status, 200)
+    assert.equal(unprobedSaved.body.activeReasoning, null)
+
+    // NTR: agent default (model='') forwards reasoningEffort without req.model
+    const defaultModelSaved = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: '', reasoningEffort: 'medium',
+    })
+    assert.equal(defaultModelSaved.status, 200)
+    assert.equal(defaultModelSaved.body.activeReasoning.defaultEffort, 'high')
+    const defaultModelPrompt = await invokeRoute(host, 'POST', '/prompt', { idea: 'mountain lake' })
+    assert.equal(defaultModelPrompt.status, 200)
+    assert.equal('model' in ntrStreamCalls[0], false)
+    assert.equal(ntrStreamCalls[0].reasoningEffort, 'medium')
+
+    // NTR: explicit empty reasoning rejects non-empty reasoningEffort
+    const emptyModelEffort = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: 'no-think', reasoningEffort: 'low',
+    })
+    assert.equal(emptyModelEffort.status, 400)
+    // NTR: unsupported effort rejected
+    const badNtrEffort = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 'ultra',
+    })
+    assert.equal(badNtrEffort.status, 400)
+    // NTR: valid effort saved, exposed in snapshot, and forwarded to ntrLlm.stream
+    const savedNtr = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 'xhigh',
+    })
+    assert.equal(savedNtr.status, 200)
+    assert.deepEqual(savedNtr.body.selection, {
+      mode: 'ntr', provider: 'agy', model: 'gemini-helium', reasoningEffort: 'xhigh',
+    })
+    assert.equal(savedNtr.body.active.reasoningEffort, 'xhigh')
+    assert.deepEqual(savedNtr.body.ntrAgents[0].models[1].reasoning, { efforts: [] })
+    const ntrPrompt = await invokeRoute(host, 'POST', '/prompt', { idea: 'rainy street' })
+    assert.equal(ntrPrompt.status, 200)
+    assert.equal(ntrStreamCalls[1].reasoningEffort, 'xhigh')
+
+    // DSH: unsupported effort rejected
+    const badDshEffort = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'dsh', provider: 'acme', model: 'reasoner', reasoningEffort: 'max',
+    })
+    assert.equal(badDshEffort.status, 400)
+    // DSH: valid effort saved, exposed as activeReasoning, and wins over image auto low/off + no silent off retry
+    const savedDsh = await invokeRoute(host, 'POST', '/llm-config', {
+      mode: 'dsh', provider: 'acme', model: 'reasoner', reasoningEffort: 'high',
+    })
+    assert.equal(savedDsh.status, 200)
+    assert.deepEqual(savedDsh.body.selection, {
+      mode: 'dsh', provider: 'acme', model: 'reasoner', reasoningEffort: 'high',
+    })
+    assert.equal(savedDsh.body.active.reasoningEffort, 'high')
+    assert.equal(savedDsh.body.activeReasoning.defaultEffort, 'high')
+    dshReturnEmptyFirst = true
+    const emptyPrompt = await invokeRoute(host, 'POST', '/prompt', { idea: 'portrait', pipeline: 'image' })
+    assert.equal(emptyPrompt.status, 502)
+    assert.equal(dshStreamCalls.length, 1)
+    assert.equal(dshStreamCalls[0].reasoningEffort, 'high')
+  })
+})
