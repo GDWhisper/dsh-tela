@@ -1869,7 +1869,9 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-add{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}',
         '@media (hover:hover){.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}}',
         '.tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:8px 12px;min-width:0;box-sizing:border-box}',
+        '.tw-strip-sys{display:contents}',
         '.tw-strip-toggle{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding-left:12px;border-left:1px solid var(--dsw-alias-border-l1);flex:0 1 auto;min-width:0;max-width:100%;box-sizing:border-box}',
+        '.tw-strip.no-sys .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between}',
         '.tw-strip-toggle-label{font-size:12.5px;font-weight:500;line-height:1.35;min-width:0;overflow-wrap:break-word}',
         // Form controls share one calm surface, readable size, and crisp single focus ring.
         '.tw-panel input:not([type=checkbox]):not([type=file]),',
@@ -1991,15 +1993,16 @@ const normalizeRefSlots = (refs, limit) => {
         'animation:tw-breathe 2.6s ease-in-out infinite}',
         '@keyframes tw-breathe{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:.45;transform:scale(1.15)}}',
         // Navigation: the active tab and its model version read as one control.
-        '@property --tw-nav-fade-start{syntax:"<length>";inherits:false;initial-value:0px}',
-        '@property --tw-nav-fade-end{syntax:"<length>";inherits:false;initial-value:0px}',
         '.tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:36px;min-width:0}',
-        '.tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:24px;',
-        '--tw-nav-fade-size:28px;',
-        'mask:linear-gradient(black,black) no-clip subtract,linear-gradient(to right,black,transparent) 0 0 / var(--tw-nav-fade-start) 100% no-repeat no-clip,linear-gradient(to right,transparent,black) 100% 0 / var(--tw-nav-fade-end) 100% no-repeat no-clip;',
-        'animation:tw-nav-reveal-start linear both,tw-nav-hide-end linear both;animation-timeline:scroll(self inline);animation-range:0 var(--tw-nav-fade-size),calc(100% - var(--tw-nav-fade-size)) 100%}',
-        '@keyframes tw-nav-reveal-start{to{--tw-nav-fade-start:var(--tw-nav-fade-size)}}',
-        '@keyframes tw-nav-hide-end{from{--tw-nav-fade-end:var(--tw-nav-fade-size)}}',
+        '.tw-nav-scroll-wrap{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}',
+        '.tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:40px}',
+        '.tw-nav-scroll.has-fade-right{-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%)}',
+        '.tw-nav-scroll.has-fade-left{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%)}',
+        '.tw-nav-scroll.has-fade-left.has-fade-right{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%)}',
+        '.tw-nav-arrow{appearance:none;-webkit-appearance:none;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:26px;height:28px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 92%,transparent);color:var(--dsw-alias-label-secondary);box-shadow:0 2px 6px rgba(0,0,0,.08);display:grid;place-items:center;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}',
+        '.tw-nav-arrow.is-left{left:0}',
+        '.tw-nav-arrow.is-right{right:0}',
+        '@media (hover:hover){.tw-nav-arrow:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}',
         '.tw-nav-scroll::-webkit-scrollbar{display:none}',
         '.tw-mask-stage{scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior:contain}',
         '.tw-mask-stage::-webkit-scrollbar{display:block;width:14px;height:14px}',
@@ -2102,7 +2105,8 @@ const normalizeRefSlots = (refs, limit) => {
         '@media (hover:hover){.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}}',
         '.tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}',
         '.tw-cfg-version:disabled{cursor:default;opacity:.55}',
-        '.tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
+        '.tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible,.tw-head-menu-item:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
+        '.tw-nav .tw-nav-arrow:focus-visible{outline-offset:1px}',
         '.tw-cfg-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.tw-cfg-pill{font-size:11.5px;line-height:20px;padding:0 8px;border-radius:999px;white-space:nowrap;flex:0 0 auto}',
         '.tw-cfg-pill.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent)}',
@@ -2149,7 +2153,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-head-mobile-actions{display:none;align-items:center;gap:6px;position:relative;flex:0 0 auto}',
         '.tw-head-icon-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);width:32px;height:32px;padding:0;border-radius:8px;display:grid;place-items:center;font:inherit;cursor:pointer;box-sizing:border-box}',
         '@media (hover:hover){.tw-head-icon-btn:hover{background:var(--dsw-alias-bg-layer-2)}}',
-        '.tw-head-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:200;min-width:176px;padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 18px 44px -14px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.12);display:grid;gap:2px}',
+        '.tw-head-menu{position:absolute;z-index:200;box-sizing:border-box;min-width:176px;padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 18px 44px -14px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.12);display:grid;gap:2px}',
         '.tw-head-menu-item{appearance:none;width:100%;box-sizing:border-box;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}',
         '@media (hover:hover){.tw-head-menu-item:hover{background:var(--dsw-alias-bg-layer-2)}}',
         '.tw-head-menu-item.is-danger{color:var(--dsw-alias-state-error-primary)}',
@@ -2188,8 +2192,11 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-shell[data-tw-narrow~="680"] .tw-head-brand>span{display:none}',
         '.tw-shell[data-tw-narrow~="680"] .tw-head-tools{display:none}',
         '.tw-shell[data-tw-narrow~="680"] .tw-head-mobile-actions{display:inline-flex}',
-        '.tw-shell[data-tw-narrow~="680"] .tw-strip{display:none}',
-        '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open{display:flex;padding:10px 12px;gap:6px 12px;font-size:12px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:8px 12px;font-size:12px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip-sys{display:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open .tw-strip-sys{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-bottom:8px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:0;border-top:none}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open:not(.no-sys) .tw-strip-toggle{padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
         '.tw-shell[data-tw-narrow~="680"] .tw-engine-card{padding:11px 12px!important}',
         '.tw-shell[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
         '.tw-shell[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-shell[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-shell[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
@@ -2199,7 +2206,9 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
         '.tw-shell[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
         '.tw-shell[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll-wrap{flex:1 1 100%;width:100%;min-height:34px}',
         '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-nav-arrow{display:none}',
         '.tw-shell[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
         '.tw-shell[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
         '.tw-shell[data-tw-narrow~="680"] .tw-nav-config,.tw-shell[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
@@ -2218,7 +2227,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
         '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
         '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
-        '.tw-shell[data-tw-narrow~="820"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
+        '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-strip:not(.no-sys) .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
         '.tw-shell[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
         '.tw-shell[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
         '.tw-shell[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
@@ -2270,6 +2279,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-slot-clear{width:30px;height:30px;line-height:30px;font-size:16px}',
         '.tw-head-link,.tw-head-btn,.tw-nav-tab,.tw-nav-version,.tw-file-btn,.tw-start-main,.tw-start-pick,.tw-head-icon-btn,.tw-nav-config-compact,.tw-nav-util-btn,.tw-engine-mobile-bar button{min-height:38px}',
         '.tw-head-icon-btn{min-width:38px}',
+        '.tw-nav-arrow{min-width:32px;min-height:32px}',
         '.tw-cfg-close{min-width:36px;min-height:36px;display:grid;place-items:center}',
         '}',
       ].join('')
@@ -8946,17 +8956,49 @@ const normalizeRefSlots = (refs, limit) => {
       }), [])
       const remakeToolRunnerRef = React.useRef(null)
       const navScrollRef = React.useRef(null)
-      const skipNavScrollRef = React.useRef(null)
-      const mobileMenuRef = React.useRef(null)
+      const [navOverflow, setNavOverflow] = React.useState({ left: false, right: false })
+      const syncNavOverflow = React.useCallback(() => {
+        const container = navScrollRef.current
+        if (!container) return
+        const left = container.scrollLeft > 1
+        const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1
+        setNavOverflow((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+      }, [])
+      const mobileMenuElRef = React.useRef(null)
       const mobileMenuBtnRef = React.useRef(null)
+      const mobileMenuIdRef = React.useRef('head-menu')
+      const mobileMenuActionsRef = React.useRef(null)
       const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+      const [mobileMenuPos, setMobileMenuPos] = React.useState(null)
       const [mobileEngineOpen, setMobileEngineOpen] = React.useState(false)
+      const toggleMobileMenu = React.useCallback(() => {
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false)
+          return
+        }
+        const btn = mobileMenuBtnRef.current
+        if (btn) {
+          const pos = computeShellMenuPos(btn, shellRef.current, {
+            minWidth: 176, maxWidth: 240, align: 'right', minFlip: 180, maxHeight: 420,
+          })
+          setMobileMenuPos({
+            position: 'absolute',
+            top: pos.top, bottom: pos.bottom, left: pos.left, right: 'auto',
+            width: pos.width, minWidth: 0, maxWidth: 'none',
+            maxHeight: pos.maxHeight, overflowY: 'auto',
+          })
+        } else {
+          setMobileMenuPos(null)
+        }
+        setMobileMenuOpen(true)
+      }, [mobileMenuOpen])
       React.useEffect(() => {
         if (!mobileMenuOpen) return undefined
         const onPointerDown = (event) => {
-          if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target)) {
-            setMobileMenuOpen(false)
-          }
+          const target = event.target
+          if (mobileMenuBtnRef.current && mobileMenuBtnRef.current.contains(target)) return
+          if (mobileMenuElRef.current && mobileMenuElRef.current.contains(target)) return
+          setMobileMenuOpen(false)
         }
         const onKeyDown = (event) => {
           if (event.key === 'Escape') {
@@ -8966,13 +9008,57 @@ const normalizeRefSlots = (refs, limit) => {
             }
           }
         }
+        const onScroll = (event) => {
+          if (mobileMenuElRef.current && mobileMenuElRef.current.contains(event.target)) return
+          setMobileMenuOpen(false)
+        }
+        let observer = null
+        const shellEl = shellRef.current
+        if (shellEl && typeof ResizeObserver === 'function') {
+          const prevW = shellEl.clientWidth
+          const prevH = shellEl.clientHeight
+          observer = new ResizeObserver(() => {
+            if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setMobileMenuOpen(false)
+          })
+          observer.observe(shellEl)
+        }
         document.addEventListener('pointerdown', onPointerDown, true)
         window.addEventListener('keydown', onKeyDown)
+        document.addEventListener('scroll', onScroll, true)
         return () => {
           document.removeEventListener('pointerdown', onPointerDown, true)
           window.removeEventListener('keydown', onKeyDown)
+          document.removeEventListener('scroll', onScroll, true)
+          if (observer) observer.disconnect()
         }
       }, [mobileMenuOpen])
+      React.useEffect(() => {
+        if (!mobileMenuOpen) {
+          shellMenuApi.hide(mobileMenuIdRef.current)
+          return undefined
+        }
+        const close = () => setMobileMenuOpen(false)
+        const node = h('div', {
+          ref: mobileMenuElRef,
+          id: 'tw-head-menu',
+          className: 'tw-head-menu',
+          role: 'menu',
+          'aria-label': uiLang === 'en' ? 'More actions' : '更多操作',
+          style: mobileMenuPos || undefined,
+        },
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.openLlmModal('select') } }, uiLang === 'en' ? 'LLM Settings' : 'LLM 设置'),
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('guide') } }, uiLang === 'en' ? 'Documentation' : '说明文档'),
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('models') } }, uiLang === 'en' ? 'Model downloads' : '模型下载'),
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('thanks') } }, uiLang === 'en' ? 'Credits' : '致谢'),
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setUiLang(uiLang === 'zh' ? 'en' : 'zh') } }, uiLang === 'zh' ? 'Switch to English' : '切换到中文'),
+        h('div', { className: 'tw-head-menu-sep' }),
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item is-danger', onClick: () => { close(); mobileMenuActionsRef.current.setClearOpen(true) } }, uiLang === 'en' ? 'Clear drafts…' : '清空草稿…'))
+        shellMenuApi.show(mobileMenuIdRef.current, node, close)
+        return undefined
+      }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi])
+      React.useEffect(() => () => {
+        shellMenuApi.hide(mobileMenuIdRef.current)
+      }, [shellMenuApi])
       const syncPanelVars = () => {
         const element = shellRef.current || panelRootRef.current
         if (!element) return
@@ -9004,22 +9090,58 @@ const normalizeRefSlots = (refs, limit) => {
         try { window.localStorage.setItem(TAB_KEY, tab) } catch { /* storage blocked */ }
       }, [tab])
       React.useEffect(() => {
-        const skip = skipNavScrollRef.current === tab
-        skipNavScrollRef.current = null
-        if (skip) return
         const container = navScrollRef.current
         if (!container) return
         const active = container.querySelector('.tw-nav-tab.is-active')
-        if (!active) return
-        const target = active.closest('.tw-nav-pair') || active
-        const view = container.getBoundingClientRect()
-        const item = target.getBoundingClientRect()
-        if (item.left < view.left) {
-          container.scrollLeft = Math.max(0, container.scrollLeft - (view.left - item.left + 8))
-        } else if (item.right > view.right) {
-          container.scrollLeft += item.right - view.right + 8
+        if (active) {
+          const target = active.closest('.tw-nav-pair') || active
+          const view = container.getBoundingClientRect()
+          const item = target.getBoundingClientRect()
+          const leftPad = container.scrollLeft > 1 ? 40 : 8
+          const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8
+          if (item.left < view.left + leftPad) {
+            container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item.left))
+          } else if (item.right > view.right - rightPad) {
+            const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth)
+            container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item.right - (view.right - rightPad)))
+          }
         }
-      }, [tab])
+        syncNavOverflow()
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(syncNavOverflow) : null
+        return () => { if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
+      }, [tab, uiLang, modelPages, syncNavOverflow])
+      React.useEffect(() => {
+        const container = navScrollRef.current
+        if (!container) return undefined
+        const onWheel = (event) => {
+          if (container.scrollWidth <= container.clientWidth + 1) return
+          if (event.ctrlKey || event.metaKey) return
+          if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+          const scale = event.deltaMode === 1 ? 16 : (event.deltaMode === 2 ? container.clientWidth : 1)
+          const delta = event.deltaY * scale
+          if (!delta) return
+          const maxScroll = container.scrollWidth - container.clientWidth
+          const next = Math.max(0, Math.min(maxScroll, container.scrollLeft + delta))
+          if (Math.abs(next - container.scrollLeft) < 0.5) return
+          event.preventDefault()
+          container.scrollLeft = next
+        }
+        container.addEventListener('scroll', syncNavOverflow, { passive: true })
+        container.addEventListener('wheel', onWheel, { passive: false })
+        let observer = null
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(syncNavOverflow)
+          observer.observe(container)
+        }
+        window.addEventListener('resize', syncNavOverflow)
+        syncNavOverflow()
+        return () => {
+          container.removeEventListener('scroll', syncNavOverflow)
+          container.removeEventListener('wheel', onWheel)
+          window.removeEventListener('resize', syncNavOverflow)
+          if (observer) observer.disconnect()
+        }
+      }, [syncNavOverflow])
       const [playing, setPlaying] = React.useState(null)
       const [zoom, setZoom] = React.useState(null)
       const [dims, setDims] = React.useState({})
@@ -10228,6 +10350,7 @@ const normalizeRefSlots = (refs, limit) => {
         setLlmModal(draft)
         void loadLlmModalData(sessionId)
       }
+      mobileMenuActionsRef.current = { openLlmModal, setHelpModal, setUiLang, setClearOpen }
 
       const llmModalSessionId = llmModal ? llmModal.sessionId : 0
       const llmModalTab = llmModal ? llmModal.tab : ''
@@ -15204,7 +15327,7 @@ const normalizeRefSlots = (refs, limit) => {
                 title: uiLang === 'zh' ? '切换到英文 / Switch to English' : '切换到中文 / Switch to Chinese',
                 onClick: () => setUiLang(uiLang === 'zh' ? 'en' : 'zh'),
               }, uiLang === 'zh' ? 'English' : '中文')),
-            h('div', { ref: mobileMenuRef, className: 'tw-head-mobile-actions' },
+            h('div', { className: 'tw-head-mobile-actions' },
               h('button', {
                 type: 'button',
                 className: 'tw-head-icon-btn',
@@ -15223,54 +15346,45 @@ const normalizeRefSlots = (refs, limit) => {
                 'aria-haspopup': 'menu',
                 'aria-controls': mobileMenuOpen ? 'tw-head-menu' : undefined,
                 'aria-expanded': mobileMenuOpen,
-                onClick: () => setMobileMenuOpen((v) => !v),
+                onClick: toggleMobileMenu,
               },
               h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'currentColor', 'aria-hidden': true },
                 h('circle', { cx: 5, cy: 12, r: 1.8 }),
                 h('circle', { cx: 12, cy: 12, r: 1.8 }),
-                h('circle', { cx: 19, cy: 12, r: 1.8 }))),
-              mobileMenuOpen ? h('div', {
-                id: 'tw-head-menu',
-                className: 'tw-head-menu',
-                role: 'menu',
-                'aria-label': uiLang === 'en' ? 'More actions' : '更多操作',
-              },
-                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); openLlmModal('select') } }, uiLang === 'en' ? 'LLM Settings' : 'LLM 设置'),
-                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setHelpModal('guide') } }, uiLang === 'en' ? 'Documentation' : '说明文档'),
-                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setHelpModal('models') } }, uiLang === 'en' ? 'Model downloads' : '模型下载'),
-                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setHelpModal('thanks') } }, uiLang === 'en' ? 'Credits' : '致谢'),
-                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { setMobileMenuOpen(false); setUiLang(uiLang === 'zh' ? 'en' : 'zh') } }, uiLang === 'zh' ? 'Switch to English' : '切换到中文'),
-                h('div', { className: 'tw-head-menu-sep' }),
-                h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item is-danger', onClick: () => { setMobileMenuOpen(false); setClearOpen(true) } }, uiLang === 'en' ? 'Clear drafts…' : '清空草稿…')) : null)),
-          // Machine telemetry, the way ComfyUI shows it: one compact line.
+                h('circle', { cx: 19, cy: 12, r: 1.8 }))))),
+          // Machine telemetry (collapsible on narrow screens) and DSH image-tools switch (always visible).
           (() => {
             const sys = state && state.sys
-            if (!sys) return null
+            const info = state && state.imageTools ? state.imageTools : null
+            if (!sys && !info) return null
             const gb = (mb) => (mb === null || mb === undefined ? '—' : (mb / 1024).toFixed(1) + 'G')
-            const vramRatio = sys.vramUsedMB && sys.vramTotalMB ? sys.vramUsedMB / sys.vramTotalMB : 0
-            const ramRatio = sys.ramTotalMB ? (sys.ramTotalMB - sys.ramFreeMB) / sys.ramTotalMB : 0
-            const vramTone = vramRatio >= 0.9 ? c.error : vramRatio >= 0.7 ? c.warn : (vramRatio >= 0.15 ? c.brand : c.text)
-            const gpuTone = sys.gpuUtil === null ? c.text : sys.gpuUtil >= 90 ? c.error : sys.gpuUtil >= 60 ? c.warn : sys.gpuUtil >= 10 ? c.brand : c.text
-            const tempTone = sys.gpuTempC === null ? c.text : sys.gpuTempC >= 85 ? c.error : sys.gpuTempC >= 72 ? c.warn : c.text
-            const ramTone = ramRatio >= 0.9 ? c.error : ramRatio >= 0.75 ? c.warn : c.text
             const cell = (label, value, tone) => h('span', { style: { whiteSpace: 'nowrap' } },
               h('span', { style: { color: c.text2 } }, label + ' '),
               h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value))
+            const sysRow = sys ? (() => {
+              const vramRatio = sys.vramUsedMB && sys.vramTotalMB ? sys.vramUsedMB / sys.vramTotalMB : 0
+              const ramRatio = sys.ramTotalMB ? (sys.ramTotalMB - sys.ramFreeMB) / sys.ramTotalMB : 0
+              const vramTone = vramRatio >= 0.9 ? c.error : vramRatio >= 0.7 ? c.warn : (vramRatio >= 0.15 ? c.brand : c.text)
+              const gpuTone = sys.gpuUtil === null ? c.text : sys.gpuUtil >= 90 ? c.error : sys.gpuUtil >= 60 ? c.warn : sys.gpuUtil >= 10 ? c.brand : c.text
+              const tempTone = sys.gpuTempC === null ? c.text : sys.gpuTempC >= 85 ? c.error : sys.gpuTempC >= 72 ? c.warn : c.text
+              const ramTone = ramRatio >= 0.9 ? c.error : ramRatio >= 0.75 ? c.warn : c.text
+              return h('div', { className: 'tw-strip-sys' },
+                cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
+                cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
+                cell('温度', sys.gpuTempC === null ? '—' : sys.gpuTempC + '°C', tempTone),
+                cell('内存', gb(sys.ramTotalMB - sys.ramFreeMB) + ' / ' + gb(sys.ramTotalMB), ramTone),
+                h('span', {
+                  style: {
+                    color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    flex: '0 1 auto', minWidth: 0,
+                  },
+                }, sys.gpuName || ''))
+            })() : null
             return h('div', {
-              className: 'tw-strip' + (mobileEngineOpen ? ' is-open' : ''),
+              className: 'tw-strip' + (mobileEngineOpen ? ' is-open' : '') + (!sys ? ' no-sys' : ''),
             },
-            cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
-            cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
-            cell('温度', sys.gpuTempC === null ? '—' : sys.gpuTempC + '°C', tempTone),
-            cell('内存', gb(sys.ramTotalMB - sys.ramFreeMB) + ' / ' + gb(sys.ramTotalMB), ramTone),
-            h('span', {
-              style: {
-                color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                flex: '0 1 auto', minWidth: 0,
-              },
-            }, sys.gpuName || ''),
+            sysRow,
             (() => {
-              const info = state && state.imageTools ? state.imageTools : null
               const enabled = Boolean(info && info.enabled)
               const ready = Boolean(info && info.ready)
               const readyPages = Array.isArray(info && info.readyPages) ? info.readyPages : []
@@ -15323,7 +15437,7 @@ const normalizeRefSlots = (refs, limit) => {
               h('span', {
                 className: 'tw-strip-toggle-label',
                 style: {
-                  color: error || unready ? c.warn : c.text,
+                  color: error || unready || partial ? c.warn : c.text,
                 },
               }, label),
               h('button', {
@@ -15348,7 +15462,7 @@ const normalizeRefSlots = (refs, limit) => {
                 style: {
                   position: 'absolute', top: 3, bottom: 3, left: 3,
                   width: 'calc(50% - 3px)', borderRadius: 999,
-                  background: enabled ? (unready ? c.warn : c.ok) : c.error,
+                  background: enabled ? (unready || partial ? c.warn : c.ok) : c.error,
                   transition: 'transform .18s ease',
                   transform: enabled ? 'translateX(0)' : 'translateX(100%)',
                 },
@@ -15481,11 +15595,7 @@ const normalizeRefSlots = (refs, limit) => {
               const verName = info && info.summary && info.summary.versionName ? info.summary.versionName : ''
               return [fnLabel, verName].filter(Boolean).join(' · ')
             })(),
-            mobileAlert: Boolean(currentPageNeedsConfig || (() => {
-              const info = state && state.imageTools ? state.imageTools : null
-              if (!info) return false
-              return Boolean(info.error || info.partial || (info.enabled && !info.ready && !info.checking))
-            })()),
+            mobileAlert: Boolean(currentPageNeedsConfig),
             mobileNeedsConfig: currentPageNeedsConfig,
             onMobileConfigure: () => {
               if (currentEnginePageId) configureEnginePage(currentEnginePageId, false)
@@ -15522,23 +15632,52 @@ const normalizeRefSlots = (refs, limit) => {
             style: { padding: '10px 12px', display: 'grid', gap: 8 },
           },
           h('div', { className: 'tw-nav' },
-            h('div', { ref: navScrollRef, className: 'tw-nav-scroll' },
-              tabs.map(([id, label]) => h(ModelNavTab, {
-              key: id, id, label,
-              active: tab === id,
-              pageId: NAV_PAGE_FOR_TAB[id] || null,
-              pageInfo: NAV_PAGE_FOR_TAB[id] ? (modelPages[NAV_PAGE_FOR_TAB[id]] || null) : null,
-              busy, workRunning: workInProgress,
-              onSetTab: (id) => {
-                if (id === tab) return
-                skipNavScrollRef.current = id
-                setTab(id)
+            h('div', { className: 'tw-nav-scroll-wrap' },
+              navOverflow.left ? h('button', {
+                type: 'button',
+                className: 'tw-nav-arrow is-left',
+                'aria-label': uiLang === 'en' ? 'Scroll tabs left' : '向左滚动标签',
+                title: uiLang === 'en' ? 'Scroll tabs left' : '向左滚动标签',
+                onClick: () => {
+                  const el = navScrollRef.current
+                  if (el) el.scrollBy({ left: -Math.max(160, Math.round(el.clientWidth * 0.6)), behavior: 'smooth' })
+                },
               },
-              onActivate: activateModelVersion,
-              onOpenConfig: () => openModelHome(),
-              onNewVersion: (pageId) => openModelEditor(pageId, '', { startNew: true }),
-              panelRef: shellRef,
-              }))),
+              h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                h('path', { d: 'M10 3.5 5.5 8 10 12.5' }))) : null,
+              h('div', {
+                ref: navScrollRef,
+                className: 'tw-nav-scroll'
+                  + (navOverflow.left ? ' has-fade-left' : '')
+                  + (navOverflow.right ? ' has-fade-right' : ''),
+              },
+                tabs.map(([id, label]) => h(ModelNavTab, {
+                key: id, id, label,
+                active: tab === id,
+                pageId: NAV_PAGE_FOR_TAB[id] || null,
+                pageInfo: NAV_PAGE_FOR_TAB[id] ? (modelPages[NAV_PAGE_FOR_TAB[id]] || null) : null,
+                busy, workRunning: workInProgress,
+                onSetTab: (id) => {
+                  if (id === tab) return
+                  setTab(id)
+                },
+                onActivate: activateModelVersion,
+                onOpenConfig: () => openModelHome(),
+                onNewVersion: (pageId) => openModelEditor(pageId, '', { startNew: true }),
+                panelRef: shellRef,
+                }))),
+              navOverflow.right ? h('button', {
+                type: 'button',
+                className: 'tw-nav-arrow is-right',
+                'aria-label': uiLang === 'en' ? 'Scroll tabs right' : '向右滚动标签',
+                title: uiLang === 'en' ? 'Scroll tabs right' : '向右滚动标签',
+                onClick: () => {
+                  const el = navScrollRef.current
+                  if (el) el.scrollBy({ left: Math.max(160, Math.round(el.clientWidth * 0.6)), behavior: 'smooth' })
+                },
+              },
+              h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                h('path', { d: 'M6 3.5 10.5 8 6 12.5' }))) : null),
             h('button', {
               type: 'button',
               className: 'tw-nav-config' + (currentPageNeedsConfig ? ' needs-config' : ''),
