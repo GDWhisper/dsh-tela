@@ -1144,6 +1144,18 @@ Object.assign(EN_DICT, {
   '超分模型和超分 VAE 不属于同一系列（RelayVSR 与 SeedVR2 不能混配）。': 'Upscaler model and VAE belong to different families (cannot mix RelayVSR and SeedVR2).',
   '图生图带参考图编辑时，Tela 需要 H3 视频 VAE 来编码参考图；留空会在提交参考图时报错（video VAE encoder not found）。': 'Image-to-image reference editing requires an H3 Video VAE to encode reference images; leaving it blank will fail with "video VAE encoder not found".',
   '当前使用的是官方备用 2D 图片 VAE；如有条件可换成 Tela 推荐的 ostris_h3_image_vae_fp16.safetensors。': 'Using the official fallback 2D Image VAE; switch to Tela-recommended ostris_h3_image_vae_fp16.safetensors when available.',
+  'Tela 模型目录': 'Tela models directory',
+  '更换 ComfyUI 目录…': 'Change ComfyUI directory…',
+  '视频 VAE': 'Video VAE',
+  '音频 VAE': 'Audio VAE',
+  '图片 VAE': 'Image VAE',
+  '超分 VAE': 'Upscale VAE',
+  '已扫到候选': 'Candidates',
+  '刷新中…': 'Refreshing…',
+  '推荐 NVFP4': 'NVFP4 recommended',
+  '推荐 INT8': 'INT8 recommended',
+  '推荐 INT4/W4A8': 'INT4/W4A8 recommended',
+  '仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查': 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check',
 })
 
 export { EN_DICT }

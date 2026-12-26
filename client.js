@@ -1203,7 +1203,19 @@ You can let the plugin move the path and save, or continue saving with the curre
     "（LoRA 请用 branch）": " (LoRA must use branch)",
     "超分模型和超分 VAE 不属于同一系列（RelayVSR 与 SeedVR2 不能混配）。": "Upscaler model and VAE belong to different families (cannot mix RelayVSR and SeedVR2).",
     "图生图带参考图编辑时，Tela 需要 H3 视频 VAE 来编码参考图；留空会在提交参考图时报错（video VAE encoder not found）。": 'Image-to-image reference editing requires an H3 Video VAE to encode reference images; leaving it blank will fail with "video VAE encoder not found".',
-    "当前使用的是官方备用 2D 图片 VAE；如有条件可换成 Tela 推荐的 ostris_h3_image_vae_fp16.safetensors。": "Using the official fallback 2D Image VAE; switch to Tela-recommended ostris_h3_image_vae_fp16.safetensors when available."
+    "当前使用的是官方备用 2D 图片 VAE；如有条件可换成 Tela 推荐的 ostris_h3_image_vae_fp16.safetensors。": "Using the official fallback 2D Image VAE; switch to Tela-recommended ostris_h3_image_vae_fp16.safetensors when available.",
+    "Tela 模型目录": "Tela models directory",
+    "更换 ComfyUI 目录…": "Change ComfyUI directory…",
+    "视频 VAE": "Video VAE",
+    "音频 VAE": "Audio VAE",
+    "图片 VAE": "Image VAE",
+    "超分 VAE": "Upscale VAE",
+    "已扫到候选": "Candidates",
+    "刷新中…": "Refreshing…",
+    "推荐 NVFP4": "NVFP4 recommended",
+    "推荐 INT8": "INT8 recommended",
+    "推荐 INT4/W4A8": "INT4/W4A8 recommended",
+    "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查": 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check'
   });
 
   // src/client/i18n/dynamic-rules.js
@@ -1711,6 +1723,29 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-cfg-toolbar-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--dsw-alias-label-secondary)}",
       ".tw-cfg-toolbar-title strong{color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".tw-cfg-section{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);min-width:0}",
+      ".tw-scan-card{gap:10px}",
+      ".tw-scan-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;min-width:0}",
+      ".tw-scan-title{font-size:14px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary)}",
+      ".tw-scan-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 1 auto}",
+      ".tw-scan-dirs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:baseline;min-width:0;font-size:12.5px;line-height:1.5}",
+      ".tw-scan-dir-label{color:var(--dsw-alias-label-secondary);white-space:nowrap}",
+      ".tw-scan-dir-value{min-width:0;color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}",
+      ".tw-scan-dir-value.is-muted{font-family:inherit;font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-scan-group{border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px;display:grid;gap:7px;min-width:0}",
+      ".tw-scan-group-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+      ".tw-scan-group-label{font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-scan-total{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}",
+      ".tw-scan-status{font-size:12px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-scan-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}",
+      ".tw-scan-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:7px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);font-size:12px;line-height:1;white-space:nowrap;box-sizing:border-box}",
+      ".tw-scan-chip-label{color:var(--dsw-alias-label-secondary)}",
+      ".tw-scan-chip-count{color:var(--dsw-alias-label-primary);font-weight:500;font-variant-numeric:tabular-nums}",
+      ".tw-scan-gpu{display:grid;gap:3px;min-width:0}",
+      ".tw-scan-gpu-row{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0}",
+      ".tw-scan-gpu-name{font-size:12.5px;font-weight:500;line-height:1.4;color:var(--dsw-alias-label-primary);overflow-wrap:break-word}",
+      ".tw-scan-gpu-detail{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:break-word}",
+      ".tw-scan-note{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:break-word}",
+      ".tw-scan-error{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-state-error-primary);padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);overflow-wrap:anywhere}",
       ".tw-cfg-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}",
       ".tw-rule-row{display:grid;grid-template-columns:auto 130px minmax(0,1fr) auto;gap:8px;align-items:start;min-width:0}",
       ".tw-llm-proto-grid{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:10px;min-width:0}",
@@ -1861,6 +1896,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
       '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
       '.tw-shell[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-shell[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-shell[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-scan-dirs{grid-template-columns:minmax(0,1fr);gap:2px}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-scan-dir-label:not(:first-child){margin-top:6px}',
       '.tw-shell[data-tw-narrow~="680"] .tw-stack-grid,.tw-shell[data-tw-narrow~="680"] .tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}',
       '.tw-shell[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
       '.tw-shell[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
@@ -9705,6 +9742,30 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/modals/model-config-home-modal.js
   var import_react12 = __toESM(require_react(), 1);
+  var GPU_TIER_LABELS = {
+    nvfp4: "推荐 NVFP4",
+    int8: "推荐 INT8",
+    int4: "推荐 INT4/W4A8"
+  };
+  function formatGpuSummary(gpuProfile, lang) {
+    if (!gpuProfile || !(gpuProfile.gpuName || gpuProfile.vramGB)) return null;
+    const name = gpuProfile.gpuName || "";
+    const vram = gpuProfile.vramGB ? gpuProfile.vramGB + " GB" : "";
+    const heading = [name, vram].filter(Boolean).join(" · ");
+    const badge = GPU_TIER_LABELS[gpuProfile.recommendedTier] || "";
+    const rawReason = String((lang === "en" ? gpuProfile.reasonEn : gpuProfile.reason) || "").trim();
+    let detail = rawReason;
+    const sepMatch = heading ? rawReason.match(/GB[)）]\s*[:：]\s*/i) : null;
+    if (sepMatch) {
+      detail = rawReason.slice(sepMatch.index + sepMatch[0].length).trim();
+      if (lang === "en" && detail) {
+        detail = detail[0].toUpperCase() + detail.slice(1);
+      }
+    }
+    if (lang !== "en") detail = detail.replace(/。$/, "");
+    return { heading, badge, detail };
+  }
+  __name(formatGpuSummary, "formatGpuSummary");
   function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
     const [pendingDelete, setPendingDelete] = import_react12.default.useState("");
     const [scanDirs, setScanDirs] = import_react12.default.useState(null);
@@ -9869,67 +9930,80 @@ You can let the plugin move the path and save, or continue saving with the curre
       ["lora", "LoRA"]
     ];
     const candidateTotal = candidateCounts ? candidateSummaryItems.reduce((sum, [role]) => sum + (Number(candidateCounts[role]) || 0), 0) : 0;
-    const candidateSummaryParts = candidateCounts ? candidateSummaryItems.filter(([role]) => (Number(candidateCounts[role]) || 0) > 0).map(([role, label]) => label + " " + candidateCounts[role]) : [];
-    const candidateSummaryText = scanning && !candidateCounts ? "正在扫描候选模型…" : !candidateCounts ? "" : candidateTotal > 0 ? "已扫到候选：" + candidateSummaryParts.join(" · ") + (scanning ? "（刷新中…）" : "") : "未扫到符合目录和命名规则的候选模型";
+    const candidateChips = candidateCounts ? candidateSummaryItems.map(([role, label]) => ({ role, label, count: Number(candidateCounts[role]) || 0 })).filter((item) => item.count > 0) : [];
+    const gpuSummary = formatGpuSummary(gpuProfile, uiLang);
+    const telaDir = scanDirs && scanDirs.tela ? scanDirs.tela : "";
+    const comfyDir = scanDirs && scanDirs.comfy ? scanDirs.comfy : "";
     const scanBar = h(
       "div",
-      {
-        style: {
-          padding: "14px 16px",
-          borderRadius: 12,
-          border: "1px solid " + c.borderStrong,
-          background: c.layer2,
-          display: "grid",
-          gap: 8
-        }
-      },
+      { className: "tw-cfg-section tw-scan-card" },
       h(
         "div",
-        { style: { display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap" } },
+        { className: "tw-scan-head" },
+        h("div", { className: "tw-scan-title" }, "扫描目录"),
         h(
           "div",
-          { style: { flex: "1 1 320px", minWidth: 0, display: "grid", gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.6 } },
-          h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, "扫描目录"),
-          h(
-            "div",
-            { style: { wordBreak: "break-all" } },
-            "Tela 模型目录：" + (scanDirs && scanDirs.tela ? scanDirs.tela : scanning ? "正在读取…" : "未找到（请先安装 tela）")
-          ),
-          h(
-            "div",
-            { style: { wordBreak: "break-all" } },
-            "ComfyUI 模型目录：" + (scanDirs && scanDirs.comfy ? scanDirs.comfy : scanning ? "正在读取…" : "未添加")
-          ),
-          candidateSummaryText ? h(
-            "div",
-            { style: { color: candidateTotal > 0 ? c.text : c.text2, wordBreak: "break-word" } },
-            candidateSummaryText
-          ) : null,
-          gpuProfile && (gpuProfile.gpuName || gpuProfile.vramGB) ? h(
-            "div",
-            { style: { color: c.text, wordBreak: "break-word" } },
-            uiLang === "en" ? gpuProfile.reasonEn : gpuProfile.reason
-          ) : null,
-          h(
-            "div",
-            { style: { fontSize: 12, opacity: 0.9 } },
-            "扫描结果只是候选；点下方功能右上角「＋ 新增版本」或「修改」后才能选中并填入模型路径，仍要「保存并检查」。"
-          )
-        ),
-        h(
-          "div",
-          { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", flex: "0 1 auto" } },
-          button(scanDirs && scanDirs.comfy ? "更换 ComfyUI 目录…" : "添加 ComfyUI 目录…", addComfyDirectory, {
+          { className: "tw-scan-actions" },
+          button(comfyDir ? "更换 ComfyUI 目录…" : "添加 ComfyUI 目录…", addComfyDirectory, {
             disabled: scanning || busy,
-            style: { height: 34, padding: "0 13px", fontSize: 12.5 }
+            style: { height: 32, padding: "0 12px", fontSize: 12.5 }
           }),
           button(scanning ? "扫描中…" : "重新扫描", () => loadScanInfo(true), {
             disabled: scanning || busy,
-            style: { height: 34, padding: "0 13px", fontSize: 12.5 }
+            style: { height: 32, padding: "0 12px", fontSize: 12.5 }
           })
         )
       ),
-      scanError ? h("div", { style: { fontSize: 12.5, color: c.error, lineHeight: 1.6 } }, scanError) : null
+      h(
+        "div",
+        { className: "tw-scan-dirs" },
+        h("span", { className: "tw-scan-dir-label" }, "Tela 模型目录"),
+        h(
+          "span",
+          { className: "tw-scan-dir-value" + (telaDir ? "" : " is-muted") },
+          telaDir || (scanning ? "正在读取…" : "未找到（请先安装 tela）")
+        ),
+        h("span", { className: "tw-scan-dir-label" }, "ComfyUI 模型目录"),
+        h(
+          "span",
+          { className: "tw-scan-dir-value" + (comfyDir ? "" : " is-muted") },
+          comfyDir || (scanning ? "正在读取…" : "未添加")
+        )
+      ),
+      scanning && !candidateCounts || candidateCounts ? h(
+        "div",
+        { className: "tw-scan-group" },
+        candidateCounts && (candidateChips.length > 0 || scanning) ? h(
+          "div",
+          { className: "tw-scan-group-head" },
+          h("span", { className: "tw-scan-group-label" }, "已扫到候选"),
+          h("span", { className: "tw-scan-total" }, String(candidateTotal)),
+          scanning ? h("span", { className: "tw-scan-status" }, "刷新中…") : null
+        ) : null,
+        scanning && !candidateCounts ? h("div", { className: "tw-scan-status" }, "正在扫描候选模型…") : candidateChips.length > 0 ? h(
+          "div",
+          { className: "tw-scan-chips" },
+          candidateChips.map((item) => h(
+            "span",
+            { key: "cand-" + item.role, className: "tw-scan-chip" },
+            h("span", { className: "tw-scan-chip-label" }, item.label),
+            h("span", { className: "tw-scan-chip-count" }, String(item.count))
+          ))
+        ) : h("div", { className: "tw-scan-status" }, "未扫到符合目录和命名规则的候选模型")
+      ) : null,
+      gpuSummary ? h(
+        "div",
+        { className: "tw-scan-group tw-scan-gpu" },
+        h(
+          "div",
+          { className: "tw-scan-gpu-row" },
+          gpuSummary.heading ? h("span", { className: "tw-scan-gpu-name" }, gpuSummary.heading) : null,
+          gpuSummary.badge ? h("span", { className: "tw-cfg-pill latent" }, gpuSummary.badge) : null
+        ),
+        gpuSummary.detail ? h("div", { className: "tw-scan-gpu-detail" }, gpuSummary.detail) : null
+      ) : null,
+      h("div", { className: "tw-scan-note" }, "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查"),
+      scanError ? h("div", { className: "tw-scan-error" }, scanError) : null
     );
     return h(
       "div",

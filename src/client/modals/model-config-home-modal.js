@@ -4,6 +4,31 @@ import { h, uiLang } from '../i18n/runtime.js'
 import { c, MODEL_PAGES, MODEL_VERSION_KINDS, call } from '../api.js'
 import { button } from '../components/primitives.js'
 
+const GPU_TIER_LABELS = {
+  nvfp4: '推荐 NVFP4',
+  int8: '推荐 INT8',
+  int4: '推荐 INT4/W4A8',
+}
+
+function formatGpuSummary(gpuProfile, lang) {
+  if (!gpuProfile || !(gpuProfile.gpuName || gpuProfile.vramGB)) return null
+  const name = gpuProfile.gpuName || ''
+  const vram = gpuProfile.vramGB ? gpuProfile.vramGB + ' GB' : ''
+  const heading = [name, vram].filter(Boolean).join(' · ')
+  const badge = GPU_TIER_LABELS[gpuProfile.recommendedTier] || ''
+  const rawReason = String((lang === 'en' ? gpuProfile.reasonEn : gpuProfile.reason) || '').trim()
+  let detail = rawReason
+  const sepMatch = heading ? rawReason.match(/GB[)）]\s*[:：]\s*/i) : null
+  if (sepMatch) {
+    detail = rawReason.slice(sepMatch.index + sepMatch[0].length).trim()
+    if (lang === 'en' && detail) {
+      detail = detail[0].toUpperCase() + detail.slice(1)
+    }
+  }
+  if (lang !== 'en') detail = detail.replace(/。$/, '')
+  return { heading, badge, detail }
+}
+
 function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
   const [pendingDelete, setPendingDelete] = React.useState('')
   const [scanDirs, setScanDirs] = React.useState(null)
@@ -153,53 +178,69 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
   const candidateTotal = candidateCounts
     ? candidateSummaryItems.reduce((sum, [role]) => sum + (Number(candidateCounts[role]) || 0), 0)
     : 0
-  const candidateSummaryParts = candidateCounts
+  const candidateChips = candidateCounts
     ? candidateSummaryItems
-        .filter(([role]) => (Number(candidateCounts[role]) || 0) > 0)
-        .map(([role, label]) => label + ' ' + candidateCounts[role])
+        .map(([role, label]) => ({ role, label, count: Number(candidateCounts[role]) || 0 }))
+        .filter((item) => item.count > 0)
     : []
-  const candidateSummaryText = scanning && !candidateCounts
-    ? '正在扫描候选模型…'
-    : (!candidateCounts
-        ? ''
-        : (candidateTotal > 0
-            ? '已扫到候选：' + candidateSummaryParts.join(' · ') + (scanning ? '（刷新中…）' : '')
-            : '未扫到符合目录和命名规则的候选模型'))
-  const scanBar = h('div', {
-    style: {
-      padding: '14px 16px', borderRadius: 12, border: '1px solid ' + c.borderStrong,
-      background: c.layer2, display: 'grid', gap: 8,
-    },
-  },
-  h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' } },
-    h('div', { style: { flex: '1 1 320px', minWidth: 0, display: 'grid', gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.6 } },
-      h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, '扫描目录'),
-      h('div', { style: { wordBreak: 'break-all' } },
-        'Tela 模型目录：' + (scanDirs && scanDirs.tela ? scanDirs.tela : (scanning ? '正在读取…' : '未找到（请先安装 tela）'))),
-      h('div', { style: { wordBreak: 'break-all' } },
-        'ComfyUI 模型目录：' + (scanDirs && scanDirs.comfy ? scanDirs.comfy : (scanning ? '正在读取…' : '未添加'))),
-      candidateSummaryText
-        ? h('div', { style: { color: candidateTotal > 0 ? c.text : c.text2, wordBreak: 'break-word' } },
-            candidateSummaryText)
-        : null,
-      gpuProfile && (gpuProfile.gpuName || gpuProfile.vramGB)
-        ? h('div', { style: { color: c.text, wordBreak: 'break-word' } },
-            uiLang === 'en' ? gpuProfile.reasonEn : gpuProfile.reason)
-        : null,
-      h('div', { style: { fontSize: 12, opacity: 0.9 } },
-        '扫描结果只是候选；点下方功能右上角「＋ 新增版本」或「修改」后才能选中并填入模型路径，仍要「保存并检查」。')),
-    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', flex: '0 1 auto' } },
-      button(scanDirs && scanDirs.comfy ? '更换 ComfyUI 目录…' : '添加 ComfyUI 目录…', addComfyDirectory, {
-        disabled: scanning || busy,
-        style: { height: 34, padding: '0 13px', fontSize: 12.5 },
-      }),
-      button(scanning ? '扫描中…' : '重新扫描', () => loadScanInfo(true), {
-        disabled: scanning || busy,
-        style: { height: 34, padding: '0 13px', fontSize: 12.5 },
-      }))),
-  scanError
-    ? h('div', { style: { fontSize: 12.5, color: c.error, lineHeight: 1.6 } }, scanError)
-    : null)
+  const gpuSummary = formatGpuSummary(gpuProfile, uiLang)
+  const telaDir = scanDirs && scanDirs.tela ? scanDirs.tela : ''
+  const comfyDir = scanDirs && scanDirs.comfy ? scanDirs.comfy : ''
+  const scanBar = h('div', { className: 'tw-cfg-section tw-scan-card' },
+    h('div', { className: 'tw-scan-head' },
+      h('div', { className: 'tw-scan-title' }, '扫描目录'),
+      h('div', { className: 'tw-scan-actions' },
+        button(comfyDir ? '更换 ComfyUI 目录…' : '添加 ComfyUI 目录…', addComfyDirectory, {
+          disabled: scanning || busy,
+          style: { height: 32, padding: '0 12px', fontSize: 12.5 },
+        }),
+        button(scanning ? '扫描中…' : '重新扫描', () => loadScanInfo(true), {
+          disabled: scanning || busy,
+          style: { height: 32, padding: '0 12px', fontSize: 12.5 },
+        }))),
+    h('div', { className: 'tw-scan-dirs' },
+      h('span', { className: 'tw-scan-dir-label' }, 'Tela 模型目录'),
+      h('span', { className: 'tw-scan-dir-value' + (telaDir ? '' : ' is-muted') },
+        telaDir || (scanning ? '正在读取…' : '未找到（请先安装 tela）')),
+      h('span', { className: 'tw-scan-dir-label' }, 'ComfyUI 模型目录'),
+      h('span', { className: 'tw-scan-dir-value' + (comfyDir ? '' : ' is-muted') },
+        comfyDir || (scanning ? '正在读取…' : '未添加'))),
+    (scanning && !candidateCounts) || candidateCounts
+      ? h('div', { className: 'tw-scan-group' },
+          candidateCounts && (candidateChips.length > 0 || scanning)
+            ? h('div', { className: 'tw-scan-group-head' },
+                h('span', { className: 'tw-scan-group-label' }, '已扫到候选'),
+                h('span', { className: 'tw-scan-total' }, String(candidateTotal)),
+                scanning
+                  ? h('span', { className: 'tw-scan-status' }, '刷新中…')
+                  : null)
+            : null,
+          scanning && !candidateCounts
+            ? h('div', { className: 'tw-scan-status' }, '正在扫描候选模型…')
+            : (candidateChips.length > 0
+                ? h('div', { className: 'tw-scan-chips' },
+                    candidateChips.map((item) => h('span', { key: 'cand-' + item.role, className: 'tw-scan-chip' },
+                      h('span', { className: 'tw-scan-chip-label' }, item.label),
+                      h('span', { className: 'tw-scan-chip-count' }, String(item.count)))))
+                : h('div', { className: 'tw-scan-status' }, '未扫到符合目录和命名规则的候选模型')))
+      : null,
+    gpuSummary
+      ? h('div', { className: 'tw-scan-group tw-scan-gpu' },
+          h('div', { className: 'tw-scan-gpu-row' },
+            gpuSummary.heading
+              ? h('span', { className: 'tw-scan-gpu-name' }, gpuSummary.heading)
+              : null,
+            gpuSummary.badge
+              ? h('span', { className: 'tw-cfg-pill latent' }, gpuSummary.badge)
+              : null),
+          gpuSummary.detail
+            ? h('div', { className: 'tw-scan-gpu-detail' }, gpuSummary.detail)
+            : null)
+      : null,
+    h('div', { className: 'tw-scan-note' }, '仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查'),
+    scanError
+      ? h('div', { className: 'tw-scan-error' }, scanError)
+      : null)
   return h('div', {
     className: 'tw-cfg-overlay',
     onClick: (event) => { if (event.target === event.currentTarget) onClose() },
