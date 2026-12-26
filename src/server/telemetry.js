@@ -87,6 +87,8 @@ export function createTelemetry(ctx) {
       },
       jobs: [...jobs.values()].filter((job) => !job.hidden).map((job) => ({
         id: job.id,
+        source: job.source || '',
+        name: job.name || '',
         status: (job.snapshot && job.snapshot.status) || 'queued',
         progress: (job.snapshot && job.snapshot.progress) ?? 0,
         elapsed: (job.snapshot && job.snapshot.elapsed_s) ?? 0,

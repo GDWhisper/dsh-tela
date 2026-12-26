@@ -82,6 +82,21 @@ import { maskPxValue, MaskEditorModal } from './components/mask-editor.js'
 import { DocModal, GuideDoc, ModelDownloadDoc, ThanksDoc } from './components/docs.js'
 import { EngineCard, PreflightModal, ModelNavTab, EngineModelBar, EngineStartControl } from './components/engine-controls.js'
 import { OpenInSidebar, PluginBundleConfig, PanelBoundary } from './components/dsh-slots.js'
+import {
+  TelaSidebarIcon,
+  TelaSidebarTrailing,
+  TelaRightTabTitle,
+  TelaGlobalToast,
+} from './components/status-indicators.js'
+import {
+  startStatusStore,
+  reportFullState,
+  registerPanelVisibility,
+  notifyPanelVisible,
+  subscribeFrame,
+  subscribeStreamState,
+  getStreamHealth,
+} from './status-store.js'
 import { PromptManagerModal, ImagePromptTemplateModal } from './modals/prompt-modals.js'
 import { ModelConfigHomeModal } from './modals/model-config-home-modal.js'
 import { ModelConfigModal } from './modals/model-config-modal.js'
@@ -121,14 +136,45 @@ function Panel() {
 const mark = (event) => {
   const root = panelRootRef.current
   const target = event.target
-  panelEngagedRef.current = Boolean(
+  const engaged = Boolean(
     root && target && target.nodeType && root.contains(target))
+  panelEngagedRef.current = engaged
+  if (engaged) notifyPanelVisible()
 }
 document.addEventListener('pointerdown', mark, true)
 document.addEventListener('focusin', mark, true)
+const unregisterVisibility = registerPanelVisibility(() => {
+  const root = panelRootRef.current
+  if (!root || typeof root.getClientRects !== 'function' || root.getClientRects().length === 0) return false
+  if (typeof root.closest === 'function' && root.closest('[inert], [aria-hidden="true"], [hidden]')) return false
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const cs = window.getComputedStyle(root)
+    if (cs && (cs.visibility === 'hidden' || cs.display === 'none')) return false
+  }
+  if (typeof root.getBoundingClientRect === 'function' && typeof window !== 'undefined') {
+    const rect = root.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return false
+    if (rect.right <= 0 || rect.left >= window.innerWidth || rect.bottom <= 0 || rect.top >= window.innerHeight) return false
+  }
+  return true
+})
+const onDocVisible = () => {
+  if (!document.hidden) notifyPanelVisible()
+}
+document.addEventListener('visibilitychange', onDocVisible)
+let observer = null
+if (typeof IntersectionObserver === 'function' && panelRootRef.current) {
+  observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) notifyPanelVisible()
+  })
+  observer.observe(panelRootRef.current)
+}
 return () => {
   document.removeEventListener('pointerdown', mark, true)
   document.removeEventListener('focusin', mark, true)
+  document.removeEventListener('visibilitychange', onDocVisible)
+  if (observer) observer.disconnect()
+  unregisterVisibility()
 }
   }, [])
   const workbenchOwnsPaste = (event) => {
@@ -1043,6 +1089,7 @@ return Boolean(
   const refresh = React.useCallback(async () => {
     try {
       const next = await call('GET', '/state')
+      reportFullState(next)
       setState(next)
     } catch (error) {
       flash(String(error.message || error), c.error)
@@ -1068,20 +1115,15 @@ return Boolean(
   React.useEffect(() => { stateRef.current = state }, [state])
 
   React.useEffect(() => {
-    // One fetch for the full picture, then a single event stream. Nothing here
-    // polls: the Host pushes when engine status or job progress changes.
+    // One fetch for the full picture, then subscribe to the shared EventSource
+    // owned by status-store so leaving the panel never duplicates streams.
     refresh()
-    let stream = null
     let fallback = null
     if (typeof window.EventSource !== 'function') {
       fallback = setInterval(refresh, 10000)
       return () => clearInterval(fallback)
     }
-    stream = new window.EventSource(API + '/events')
-    stream.onmessage = (event) => {
-      let frame = null
-      try { frame = JSON.parse(event.data) } catch { return }
-      if (!frame) return
+    const offFrame = subscribeFrame((frame) => {
       setState((prev) => {
         if (!prev) return prev
         const known = new Map((prev.jobs || []).map((job) => [job.id, job]))
@@ -1098,16 +1140,21 @@ return Boolean(
           longFilm: frame.longFilm || prev.longFilm,
         })
       })
+    })
+    const syncFallback = (connected) => {
+      if (connected) {
+        if (fallback) { clearInterval(fallback); fallback = null }
+      } else if (!fallback) {
+        fallback = setInterval(refresh, 15000)
+      }
     }
-    // EventSource reconnects on its own; a long outage falls back to polling.
-    stream.onerror = () => {
-      if (!fallback) fallback = setInterval(refresh, 15000)
-    }
-    stream.onopen = () => {
-      if (fallback) { clearInterval(fallback); fallback = null }
+    const offStream = subscribeStreamState(syncFallback)
+    if (!getStreamHealth().connected && getStreamHealth().reconnectErrors > 0) {
+      syncFallback(false)
     }
     return () => {
-      if (stream) stream.close()
+      offFrame()
+      offStream()
       if (fallback) clearInterval(fallback)
     }
   }, [refresh])
@@ -3757,6 +3804,10 @@ export default {
         setClientCtx(ctx)
         ensureStyles()
 
+        // Keep one live SSE status stream running independently of whether the
+        // workbench panel is mounted, powering sidebar/header/tab/toast cues.
+        ctx.effect(() => startStatusStore(), 'tela-workbench: live status store')
+
         // The workbench also lives in the right sidebar, so it can sit beside the
         // conversation where the script is being written. A page tab needs a
         // mounted Session, which is exactly what this arrangement provides.
@@ -3785,6 +3836,13 @@ export default {
               }, PanelSafe)))
             } catch (error) {
               console.error('[tela-workbench] sidebar body failed:', error && error.message)
+            }
+            try {
+              offs.push(ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+                name: 'sidebar.right.pane.tab.title', key: WORKBENCH_TAB_ID,
+              }, TelaRightTabTitle)))
+            } catch (error) {
+              console.error('[tela-workbench] sidebar tab title failed:', error && error.message)
             }
             return () => {
               for (const off of offs) {
@@ -3840,9 +3898,23 @@ export default {
           try {
             offs.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
               name: 'sidebar.panellist', id: PANEL_ID, order: 6, label: 'Tela',
-            }, Icon)))
+            }, TelaSidebarIcon)))
           } catch (error) {
             console.error('[tela-workbench] sidebar row registration failed:', error && error.message)
+          }
+          try {
+            offs.push(ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
+              name: 'sidebar.panellist.trailing', id: PANEL_ID,
+            }, TelaSidebarTrailing)))
+          } catch (error) {
+            console.error('[tela-workbench] sidebar trailing registration failed:', error && error.message)
+          }
+          try {
+            offs.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+              name: 'shell.overlay', id: 'tela-workbench-toast',
+            }, TelaGlobalToast)))
+          } catch (error) {
+            console.error('[tela-workbench] global toast registration failed:', error && error.message)
           }
           return () => {
             for (const off of offs) {

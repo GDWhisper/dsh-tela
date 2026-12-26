@@ -2,17 +2,23 @@
 import React from 'react'
 import { rawH, h, useUiLang, useShowHeaderEntry, setShowHeaderEntry } from '../i18n/runtime.js'
 import { API, WORKBENCH_KIND, getClientCtx, c, mono } from '../api.js'
-import { Icon } from './primitives.js'
+import { TelaStatusIcon } from './status-indicators.js'
+import { useTelaStatus } from '../status-store.js'
 
 // Lives in the conversation header: one click puts the workbench beside the
 // conversation, where a page tab is allowed to open.
 function OpenInSidebar() {
   const lang = useUiLang()
   const visible = useShowHeaderEntry()
+  const status = useTelaStatus()
   if (!visible) return null
-  const label = lang === 'en'
+  const baseLabel = lang === 'en'
     ? 'Open Tela Workbench in the right sidebar'
     : '在右侧栏打开 Tela 工作台'
+  const statusNote = status && status.phase !== 'idle'
+    ? (lang === 'en' ? status.ariaEn : status.ariaZh)
+    : ''
+  const label = statusNote ? baseLabel + ' — ' + statusNote : baseLabel
   const open = () => {
     try {
       const currentCtx = getClientCtx()
@@ -29,7 +35,7 @@ function OpenInSidebar() {
     onClick: open,
     title: label,
     'aria-label': label,
-  }, rawH(Icon, { size: 15 }))
+  }, rawH(TelaStatusIcon, { size: 15, status }))
 }
 
 function HeaderEntrySetting() {

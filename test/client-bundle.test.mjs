@@ -131,7 +131,7 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
   assert.equal(appendedStyles.length, 1, 'ensureStyles should inject one stylesheet')
   assert.equal(registeredRightTabs.length, 1, 'should register sidebar right tab definition')
   assert.equal(registeredRightTabs[0].title(), 'Tela 工作台')
-  assert.equal(registeredSlots.length, 7, 'should register all 7 DSH UI slots')
+  assert.equal(registeredSlots.length, 10, 'should register all 10 DSH UI slots')
 
   // Render every registered slot component (including Panel inside PanelSafe) to catch mount-time ReferenceErrors
   const mainSlot = registeredSlots.find((s) => s.meta.name === 'main')
@@ -142,6 +142,17 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
   const panelRendered = panelEl.type({})
   assert.ok(panelRendered, 'Panel() initial render must succeed without throwing')
 
+  const sidebarIconSlot = registeredSlots.find((s) => s.meta.name === 'sidebar.panellist')
+  assert.ok(sidebarIconSlot && sidebarIconSlot.component({ size: 16, active: false }), 'TelaSidebarIcon must render')
+  const sidebarTrailingSlot = registeredSlots.find((s) => s.meta.name === 'sidebar.panellist.trailing')
+  assert.ok(sidebarTrailingSlot, 'TelaSidebarTrailing slot must be registered')
+  assert.equal(sidebarTrailingSlot.component({ wide: true, active: false }), null, 'idle trailing renders nothing')
+  const rightTitleSlot = registeredSlots.find((s) => s.meta.name === 'sidebar.right.pane.tab.title')
+  assert.ok(rightTitleSlot && rightTitleSlot.component({}), 'TelaRightTabTitle must render')
+  const toastSlot = registeredSlots.find((s) => s.meta.name === 'shell.overlay')
+  assert.ok(toastSlot, 'TelaGlobalToast slot must be registered')
+  assert.equal(toastSlot.component({}), null, 'idle global toast renders nothing')
+
   const openBtnSlot = registeredSlots.find((s) => s.meta.name === 'conversation.session.header.utilities')
   assert.ok(openBtnSlot && openBtnSlot.component({}), 'OpenInSidebar must render')
   const bundleCfgSlot = registeredSlots.find((s) => s.meta.name === 'plugins.bundle.config')
@@ -151,7 +162,7 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
 
   // Run all effect disposers cleanly
   for (const cleanup of effectCleanups) cleanup()
-  assert.equal(disposedCount, 8, 'all 8 registered disposers (1 right tab + 7 slots) should run')
+  assert.equal(disposedCount, 11, 'all 11 registered disposers (1 right tab + 10 slots) should run')
 })
 
 test('client.js respects saved English language preference via live i18n binding', async () => {

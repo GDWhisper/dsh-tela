@@ -52,7 +52,7 @@ var __dshTelaPlugin = (() => {
   __export(entry_exports, {
     default: () => entry_default
   });
-  var import_react16 = __toESM(require_react(), 1);
+  var import_react18 = __toESM(require_react(), 1);
 
   // src/client/i18n/runtime.js
   var import_react = __toESM(require_react(), 1);
@@ -1933,7 +1933,57 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-settings-modal-foot{flex:0 0 auto;display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:12px 18px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
       ".tw-settings-input:focus-visible,.tw-settings-select:focus-visible,.tw-settings-textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent);outline-offset:0}",
       ".tw-settings-textarea{min-height:68px;resize:vertical;line-height:1.5}",
-      '.tw-shell[data-tw-narrow~="560"] .tw-settings-row{grid-template-columns:minmax(0,1fr)}'
+      '.tw-shell[data-tw-narrow~="560"] .tw-settings-row{grid-template-columns:minmax(0,1fr)}',
+      // Out-of-panel Style F live running-status indicators (sidebar, header shortcut, right tab, global toast).
+      ".tw-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}",
+      ".tw-status-icon{display:block;flex:none;overflow:visible}",
+      ".tw-status-icon.is-running{color:var(--dsw-alias-state-business-primary,#2563eb)}",
+      ".tw-status-icon.is-starting{color:var(--dsw-alias-state-warn-primary,#d97706)}",
+      ".tw-status-icon.is-done{color:var(--dsw-alias-state-success-primary,#16a34a)}",
+      ".tw-status-icon.is-error{color:var(--dsw-alias-state-error-primary,#dc2626)}",
+      ".tw-status-ring-track{stroke:color-mix(in srgb,var(--dsw-alias-label-secondary,#7b8290) 30%,transparent)}",
+      ".tw-status-ring-arc{transition:stroke-dashoffset 260ms ease,stroke 180ms ease}",
+      ".tw-status-play{fill:var(--dsw-alias-label-primary)}",
+      ".tw-status-ring-spin{transform-origin:12px 12px}",
+      "@keyframes tw-ring-rotate{to{transform:rotate(360deg)}}",
+      "@keyframes tw-dot-pulse{0%{transform:scale(1);opacity:.65}75%,100%{transform:scale(2.3);opacity:0}}",
+      "@media (prefers-reduced-motion:no-preference){.tw-status-ring-spin{animation:tw-ring-rotate 1.25s linear infinite}.tw-status-dot.is-live::after{animation:tw-dot-pulse 1.8s cubic-bezier(.2,.7,.2,1) infinite}}",
+      "@media (prefers-reduced-motion:reduce){.tw-status-ring-spin{animation:tw-ring-rotate 6s linear infinite}.tw-status-ring-arc{transition:none}}",
+      ".tw-nav-trailing{display:inline-flex;align-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);white-space:nowrap}",
+      ".tw-nav-trailing.is-done{color:var(--dsw-alias-state-success-primary,#15803d);font-weight:600}",
+      ".tw-nav-trailing.is-error{color:var(--dsw-alias-state-error-primary,#c81e1e);font-weight:600}",
+      ".tw-rail-pill-wrap{display:inline-flex;align-items:center;justify-content:center;pointer-events:none}",
+      ".tw-rail-pill{position:relative;top:-5px;right:-5px;display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;padding:0 3px;border-radius:999px;font-size:9.5px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-on-color,#fff);background:var(--dsw-alias-state-business-primary,#2563eb);box-shadow:0 0 0 1.5px var(--dsw-alias-bg-base,#fff)}",
+      ".tw-rail-pill.is-starting{background:var(--dsw-alias-state-warn-primary,#d97706)}",
+      ".tw-rail-pill.is-done{background:var(--dsw-alias-state-success-primary,#16a34a)}",
+      ".tw-rail-pill.is-error{background:var(--dsw-alias-state-error-primary,#dc2626)}",
+      ".tw-tab-title{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%}",
+      ".tw-tab-title-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-tab-title-meta{font-size:11px;line-height:1;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:none}",
+      ".tw-tab-title-meta.is-done{color:var(--dsw-alias-state-success-primary,#15803d)}",
+      ".tw-tab-title-meta.is-error{color:var(--dsw-alias-state-error-primary,#c81e1e)}",
+      ".tw-tab-title-meta.is-starting{color:var(--dsw-alias-state-warn-primary,#b45309)}",
+      ".tw-status-dot{position:relative;flex:none;width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-business-primary,#2563eb)}",
+      ".tw-status-dot.is-starting{background:var(--dsw-alias-state-warn-primary,#d97706)}",
+      ".tw-status-dot.is-done{background:var(--dsw-alias-state-success-primary,#16a34a)}",
+      ".tw-status-dot.is-error{background:var(--dsw-alias-state-error-primary,#dc2626)}",
+      '.tw-status-dot::after{content:"";position:absolute;inset:0;border-radius:999px;background:inherit;opacity:0;pointer-events:none}',
+      "@media (forced-colors:active){.tw-rail-pill{background:Highlight;color:HighlightText;border:1px solid CanvasText}.tw-status-dot{background:Highlight;border:1px solid CanvasText}}",
+      // Host AppFrame .overlayLayer wraps shell.overlay with z-index:20 and .overlayLayer > * { pointer-events:auto }.
+      '[data-slot="shell.overlay"]>.tw-global-toast-layer,[data-slot="shell.overlay"] .tw-global-toast-layer,.tw-global-toast-layer{position:fixed;right:18px;bottom:18px;z-index:10020;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;max-width:calc(100vw - 24px)}',
+      ".tw-global-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;min-width:260px;max-width:min(380px,calc(100vw - 24px));padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);border-left:3px solid var(--dsw-alias-state-success-primary,#16a34a);box-shadow:0 10px 28px rgba(0,0,0,.18);font-size:12.5px;line-height:1.4;box-sizing:border-box}",
+      ".tw-global-toast.is-error{border-left-color:var(--dsw-alias-state-error-primary,#dc2626)}",
+      ".tw-global-toast-glyph{flex:none;width:18px;height:18px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;line-height:1;color:var(--dsw-alias-state-success-primary,#15803d);background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 14%,transparent)}",
+      ".tw-global-toast.is-error .tw-global-toast-glyph{color:var(--dsw-alias-state-error-primary,#c81e1e);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#dc2626) 14%,transparent)}",
+      ".tw-global-toast-body{flex:1 1 auto;min-width:0;display:grid;gap:2px}",
+      ".tw-global-toast-title{font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-global-toast-sub{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}",
+      ".tw-global-toast-action{flex:none;appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-radius:7px;padding:4px 9px;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}",
+      ".tw-global-toast-action:hover{background:var(--dsw-alias-interactive-bg-hover)}",
+      ".tw-global-toast-close{flex:none;appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1;cursor:pointer;padding:0}",
+      ".tw-global-toast-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
+      ".tw-global-toast-action:focus-visible,.tw-global-toast-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
+      "@media (max-width:540px){.tw-global-toast-layer{left:12px;right:12px;bottom:12px;align-items:stretch}.tw-global-toast{min-width:0;max-width:none;width:100%}}"
     ].join("");
     const previous = document.getElementById(STYLE_ID);
     if (previous) {
@@ -7311,12 +7361,994 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(EngineStartControl, "EngineStartControl");
 
   // src/client/components/dsh-slots.js
+  var import_react10 = __toESM(require_react(), 1);
+
+  // src/client/components/status-indicators.js
+  var import_react9 = __toESM(require_react(), 1);
+
+  // src/client/status-store.js
   var import_react8 = __toESM(require_react(), 1);
+
+  // src/client/status-derive.js
+  var IDLE_STATUS = Object.freeze({
+    phase: "idle",
+    progress: null,
+    activeCount: 0,
+    queuedCount: 0,
+    runningCount: 0,
+    badgeCount: 0,
+    labelZh: "",
+    labelEn: "",
+    ariaZh: "",
+    ariaEn: "",
+    source: "none",
+    detail: ""
+  });
+  function clampPercent(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    return Math.max(0, Math.min(100, num));
+  }
+  __name(clampPercent, "clampPercent");
+  function baseName(filePath) {
+    const raw = String(filePath || "").trim();
+    if (!raw) return "";
+    const parts = raw.split(/[\\/]/);
+    return parts[parts.length - 1] || raw;
+  }
+  __name(baseName, "baseName");
+  function jobLabel(job) {
+    if (!job) return "";
+    return baseName(job.savedTo) || String(job.name || "").trim() || "";
+  }
+  __name(jobLabel, "jobLabel");
+  function upscaleLabel(row) {
+    if (!row) return "";
+    return baseName(row.path) || baseName(row.output) || baseName(row.source) || "";
+  }
+  __name(upscaleLabel, "upscaleLabel");
+  function buildOutcomeStatus(outcome) {
+    if (outcome.phase === "error") {
+      return {
+        phase: "error",
+        progress: null,
+        activeCount: 0,
+        queuedCount: 0,
+        runningCount: 0,
+        badgeCount: 0,
+        labelZh: "失败",
+        labelEn: "Failed",
+        ariaZh: outcome.titleZh || "Tela 任务失败",
+        ariaEn: outcome.titleEn || "Tela task failed",
+        source: outcome.source || "job",
+        detail: outcome.detail || ""
+      };
+    }
+    return {
+      phase: "done",
+      progress: 100,
+      activeCount: 0,
+      queuedCount: 0,
+      runningCount: 0,
+      badgeCount: 0,
+      labelZh: "完成",
+      labelEn: "Done",
+      ariaZh: outcome.titleZh || "Tela 任务已完成",
+      ariaEn: outcome.titleEn || "Tela task finished",
+      source: outcome.source || "job",
+      detail: outcome.detail || ""
+    };
+  }
+  __name(buildOutcomeStatus, "buildOutcomeStatus");
+  function deriveTelaStatus(snapshot, outcome) {
+    if (!snapshot || typeof snapshot !== "object") {
+      if (outcome && (outcome.phase === "done" || outcome.phase === "error")) {
+        return buildOutcomeStatus(outcome);
+      }
+      return IDLE_STATUS;
+    }
+    const engine = snapshot.engine || {};
+    const jobs = Array.isArray(snapshot.jobs) ? snapshot.jobs : [];
+    const upscales = Array.isArray(snapshot.upscales) ? snapshot.upscales : [];
+    const longFilm = snapshot.longFilm || null;
+    const imageBusy = Boolean(snapshot.imageBusy);
+    const telaInstall = engine.install && engine.install.running ? engine.install : null;
+    const ffmpegInstall = engine.ffmpegInstall && engine.ffmpegInstall.running ? engine.ffmpegInstall : null;
+    const runningJobs = jobs.filter((j) => j && j.status === "in_progress");
+    const queuedJobs = jobs.filter((j) => j && j.status === "queued");
+    const runningUpscales = upscales.filter((u) => u && (u.status === "running" || u.status === "orphan"));
+    const queuedUpscales = upscales.filter((u) => u && u.status === "queued");
+    const longFilmRunning = Boolean(longFilm && longFilm.running);
+    const longJobId = longFilmRunning && longFilm.currentJobId ? longFilm.currentJobId : null;
+    const independentRunningJobs = longJobId ? runningJobs.filter((j) => j.id !== longJobId) : runningJobs;
+    const runningCount = independentRunningJobs.length + runningUpscales.length + (longFilmRunning ? 1 : 0) + (imageBusy ? 1 : 0) + (telaInstall ? 1 : 0) + (ffmpegInstall ? 1 : 0);
+    const queuedCount = queuedJobs.length + queuedUpscales.length;
+    const totalCount = runningCount + queuedCount;
+    if (totalCount > 0) {
+      let progress = null;
+      let source = "job";
+      let detail = "";
+      if (longFilmRunning) {
+        source = "longFilm";
+        const total = Math.max(1, Number(longFilm.total) || 1);
+        const doneClips = Math.max(0, Math.min(total, Number(longFilm.index) || 0));
+        const currentJob = longJobId ? runningJobs.find((j) => j.id === longJobId) : null;
+        const subPct = currentJob ? clampPercent(currentJob.progress) ?? 0 : 0;
+        progress = Math.max(0, Math.min(100, (doneClips + subPct / 100) / total * 100));
+        detail = String(longFilm.outputName || "").trim();
+      } else if (runningJobs.length > 0) {
+        source = "job";
+        const first = runningJobs[0];
+        progress = clampPercent(first.progress) ?? 0;
+        detail = jobLabel(first);
+      } else if (runningUpscales.length > 0) {
+        source = "upscale";
+        const first = runningUpscales[0];
+        progress = first.status === "orphan" ? null : clampPercent(first.progress) ?? 0;
+        detail = upscaleLabel(first);
+      } else if (telaInstall) {
+        source = "install";
+        progress = clampPercent(telaInstall.percent);
+        detail = "Tela";
+      } else if (ffmpegInstall) {
+        source = "install";
+        progress = clampPercent(ffmpegInstall.percent);
+        detail = "ffmpeg";
+      } else if (imageBusy) {
+        source = "image";
+        progress = null;
+      } else if (queuedCount > 0) {
+        progress = 0;
+        source = queuedJobs.length > 0 ? "job" : "upscale";
+      }
+      const pctRounded = progress === null ? null : Math.round(progress);
+      if (totalCount > 1) {
+        const allRunning = queuedCount === 0;
+        return {
+          phase: allRunning ? "running" : "queued",
+          progress,
+          activeCount: totalCount,
+          queuedCount,
+          runningCount,
+          badgeCount: totalCount,
+          labelZh: (allRunning ? "并行 " : "排队 ") + totalCount,
+          labelEn: allRunning ? totalCount + " active" : "Queue " + totalCount,
+          ariaZh: "Tela 正在处理 " + totalCount + " 个任务" + (pctRounded === null ? "" : "，当前 " + pctRounded + "%"),
+          ariaEn: "Tela processing " + totalCount + " tasks" + (pctRounded === null ? "" : ", current " + pctRounded + "%"),
+          source,
+          detail
+        };
+      }
+      if (source === "image") {
+        return {
+          phase: "running",
+          progress: null,
+          activeCount: 1,
+          queuedCount: 0,
+          runningCount: 1,
+          badgeCount: 0,
+          labelZh: "生图中",
+          labelEn: "Imaging",
+          ariaZh: "Tela 正在生成图片",
+          ariaEn: "Tela generating image",
+          source,
+          detail
+        };
+      }
+      if (source === "install") {
+        const pctText = pctRounded === null ? "" : " " + pctRounded + "%";
+        return {
+          phase: "running",
+          progress,
+          activeCount: 1,
+          queuedCount: 0,
+          runningCount: 1,
+          badgeCount: 0,
+          labelZh: "安装中" + pctText,
+          labelEn: "Install" + pctText,
+          ariaZh: "Tela 正在安装组件" + pctText,
+          ariaEn: "Tela installing component" + pctText,
+          source,
+          detail
+        };
+      }
+      if (runningCount === 0 && queuedCount === 1) {
+        return {
+          phase: "queued",
+          progress: 0,
+          activeCount: 1,
+          queuedCount: 1,
+          runningCount: 0,
+          badgeCount: 0,
+          labelZh: "排队中",
+          labelEn: "Queued",
+          ariaZh: "Tela 有 1 个任务排队中",
+          ariaEn: "Tela has 1 queued task",
+          source,
+          detail
+        };
+      }
+      return {
+        phase: "running",
+        progress: progress === null ? null : progress,
+        activeCount: 1,
+        queuedCount: 0,
+        runningCount: 1,
+        badgeCount: 0,
+        labelZh: pctRounded === null ? "运行中" : pctRounded + "%",
+        labelEn: pctRounded === null ? "Running" : pctRounded + "%",
+        ariaZh: "Tela 正在运行" + (pctRounded === null ? "" : "，进度 " + pctRounded + "%"),
+        ariaEn: "Tela running" + (pctRounded === null ? "" : ", " + pctRounded + "%"),
+        source,
+        detail
+      };
+    }
+    if (engine.status === "starting") {
+      return {
+        phase: "starting",
+        progress: null,
+        activeCount: 0,
+        queuedCount: 0,
+        runningCount: 0,
+        badgeCount: 0,
+        labelZh: "启动中",
+        labelEn: "Starting",
+        ariaZh: "Tela 引擎启动中",
+        ariaEn: "Tela engine starting",
+        source: "engine",
+        detail: ""
+      };
+    }
+    if (outcome && (outcome.phase === "done" || outcome.phase === "error")) {
+      return buildOutcomeStatus(outcome);
+    }
+    return IDLE_STATUS;
+  }
+  __name(deriveTelaStatus, "deriveTelaStatus");
+  function detectStatusEvents(tracker2, snapshot) {
+    const events = [];
+    const nextJobs = /* @__PURE__ */ new Map();
+    const nextUpscales = /* @__PURE__ */ new Map();
+    const engine = snapshot && snapshot.engine || {};
+    const jobs = snapshot && Array.isArray(snapshot.jobs) ? snapshot.jobs : [];
+    const upscales = snapshot && Array.isArray(snapshot.upscales) ? snapshot.upscales : [];
+    const longFilm = snapshot && snapshot.longFilm || null;
+    const longJobId = longFilm && longFilm.running && longFilm.currentJobId ? longFilm.currentJobId : null;
+    const isInitial = !tracker2.initialized;
+    for (const job of jobs) {
+      if (!job || !job.id) continue;
+      const status = String(job.status || "queued");
+      nextJobs.set(job.id, status);
+      if (isInitial) continue;
+      const prev = tracker2.jobs.get(job.id);
+      const wasActive = prev === "queued" || prev === "in_progress";
+      const isLongClip = Boolean(tracker2.longFilmRunning && tracker2.longFilmJobId === job.id) || Boolean(longJobId && longJobId === job.id);
+      if (wasActive && status === "completed" && !isLongClip) {
+        const name = jobLabel(job);
+        events.push({
+          id: "job:" + job.id + ":done",
+          phase: "done",
+          source: "job",
+          titleZh: "Tela 视频生成完成",
+          titleEn: "Tela video ready",
+          detail: name,
+          subZh: name ? name + " 已保存，点此查看" : "已保存到输出目录，点此查看",
+          subEn: name ? name + " saved — click to view" : "Saved to outputs — click to view"
+        });
+      } else if (wasActive && status === "failed" && !isLongClip) {
+        const err = String(job.error || "").trim();
+        const name = jobLabel(job);
+        events.push({
+          id: "job:" + job.id + ":error",
+          phase: "error",
+          source: "job",
+          titleZh: "Tela 生成失败",
+          titleEn: "Tela generation failed",
+          detail: name || err,
+          subZh: err || (name ? name + " 运行异常，切回查看日志" : "切回 Tela 面板查看日志"),
+          subEn: err || (name ? name + " failed — open logs" : "Open Tela panel to inspect logs")
+        });
+      }
+    }
+    for (const row of upscales) {
+      if (!row || !row.id) continue;
+      const status = String(row.status || "queued");
+      nextUpscales.set(row.id, status);
+      if (isInitial) continue;
+      const prev = tracker2.upscales.get(row.id);
+      const wasActive = prev === "queued" || prev === "running" || prev === "orphan";
+      const wasCancelled = Boolean(row.cancelled) || String(row.error || "").trim() === "已取消";
+      if (wasActive && status === "done") {
+        const name = upscaleLabel(row);
+        events.push({
+          id: "upscale:" + row.id + ":done",
+          phase: "done",
+          source: "upscale",
+          titleZh: "Tela 超分完成",
+          titleEn: "Tela upscale ready",
+          detail: name,
+          subZh: name ? name + " 已保存，点此查看" : "超分结果已保存，点此查看",
+          subEn: name ? name + " saved — click to view" : "Upscaled output saved — click to view"
+        });
+      } else if (wasActive && status === "failed" && !wasCancelled) {
+        const err = String(row.error || "").trim();
+        const name = upscaleLabel(row);
+        events.push({
+          id: "upscale:" + row.id + ":error",
+          phase: "error",
+          source: "upscale",
+          titleZh: "Tela 超分失败",
+          titleEn: "Tela upscale failed",
+          detail: name || err,
+          subZh: err || "切回 Tela 面板查看超分状态",
+          subEn: err || "Open Tela panel to inspect upscale status"
+        });
+      }
+    }
+    const nextLongRunning = Boolean(longFilm && longFilm.running);
+    if (!isInitial && tracker2.longFilmRunning && !nextLongRunning && longFilm && !longFilm.cancelled) {
+      if (longFilm.error) {
+        const err = String(longFilm.error).trim();
+        events.push({
+          id: "long:" + (longFilm.finishedAt || "err") + ":error",
+          phase: "error",
+          source: "longFilm",
+          titleZh: "Tela 长视频失败",
+          titleEn: "Tela long video failed",
+          detail: err,
+          subZh: err || "切回 Tela 面板查看日志",
+          subEn: err || "Open Tela panel to inspect logs"
+        });
+      } else if (longFilm.output || longFilm.outputName) {
+        const name = String(longFilm.outputName || baseName(longFilm.output)).trim();
+        events.push({
+          id: "long:" + (longFilm.finishedAt || "done") + ":done",
+          phase: "done",
+          source: "longFilm",
+          titleZh: "Tela 长视频合成完成",
+          titleEn: "Tela long video ready",
+          detail: name,
+          subZh: name ? name + " 已保存，点此查看" : "已保存到输出目录，点此查看",
+          subEn: name ? name + " saved — click to view" : "Saved to outputs — click to view"
+        });
+      }
+    }
+    const nextTelaInstalling = Boolean(engine.install && engine.install.running);
+    if (!isInitial && tracker2.telaInstalling && !nextTelaInstalling) {
+      const err = engine.install && String(engine.install.error || "").trim();
+      events.push(err ? {
+        id: "install:tela:" + (engine.install.finishedAt || "err"),
+        phase: "error",
+        source: "install",
+        titleZh: "Tela 安装失败",
+        titleEn: "Tela install failed",
+        detail: err,
+        subZh: err,
+        subEn: err
+      } : {
+        id: "install:tela:" + (engine.install && engine.install.finishedAt || "done"),
+        phase: "done",
+        source: "install",
+        titleZh: "Tela 安装完成",
+        titleEn: "Tela installed",
+        detail: "Tela",
+        subZh: "引擎组件已就绪",
+        subEn: "Engine component is ready"
+      });
+    }
+    const nextFfmpegInstalling = Boolean(engine.ffmpegInstall && engine.ffmpegInstall.running);
+    if (!isInitial && tracker2.ffmpegInstalling && !nextFfmpegInstalling) {
+      const err = engine.ffmpegInstall && String(engine.ffmpegInstall.error || "").trim();
+      events.push(err ? {
+        id: "install:ffmpeg:" + (engine.ffmpegInstall.finishedAt || "err"),
+        phase: "error",
+        source: "install",
+        titleZh: "ffmpeg 安装失败",
+        titleEn: "ffmpeg install failed",
+        detail: err,
+        subZh: err,
+        subEn: err
+      } : {
+        id: "install:ffmpeg:" + (engine.ffmpegInstall && engine.ffmpegInstall.finishedAt || "done"),
+        phase: "done",
+        source: "install",
+        titleZh: "ffmpeg 安装完成",
+        titleEn: "ffmpeg installed",
+        detail: "ffmpeg",
+        subZh: "音视频工具已就绪",
+        subEn: "Media tool is ready"
+      });
+    }
+    const nextEngineStatus = String(engine.status || "stopped");
+    if (!isInitial && tracker2.engineStatus !== "error" && nextEngineStatus === "error") {
+      events.push({
+        id: "engine:error:" + Date.now(),
+        phase: "error",
+        source: "engine",
+        titleZh: "Tela 引擎异常停止",
+        titleEn: "Tela engine error",
+        detail: "",
+        subZh: "切回 Tela 面板查看日志",
+        subEn: "Open Tela panel to inspect logs"
+      });
+    }
+    return {
+      events,
+      nextTracker: {
+        initialized: true,
+        jobs: nextJobs,
+        upscales: nextUpscales,
+        longFilmRunning: nextLongRunning,
+        longFilmJobId: longJobId,
+        telaInstalling: nextTelaInstalling,
+        ffmpegInstalling: nextFfmpegInstalling,
+        engineStatus: nextEngineStatus
+      }
+    };
+  }
+  __name(detectStatusEvents, "detectStatusEvents");
+
+  // src/client/status-store.js
+  var DONE_BADGE_TTL_MS = 3e4;
+  var TOAST_DONE_TTL_MS = 6e3;
+  var TOAST_ERROR_TTL_MS = 12e3;
+  function freshTracker() {
+    return {
+      initialized: false,
+      jobs: /* @__PURE__ */ new Map(),
+      upscales: /* @__PURE__ */ new Map(),
+      longFilmRunning: false,
+      longFilmJobId: null,
+      telaInstalling: false,
+      ffmpegInstalling: false,
+      engineStatus: "stopped"
+    };
+  }
+  __name(freshTracker, "freshTracker");
+  var currentSnapshot = null;
+  var currentOutcome = null;
+  var currentToast = null;
+  var currentStatus = IDLE_STATUS;
+  var tracker = freshTracker();
+  var lastFrameAt = 0;
+  var outcomeTimer = null;
+  var toastTimer = null;
+  var sseStream = null;
+  var reconnectNoticeCount = 0;
+  var started = false;
+  var startCount = 0;
+  var statusListeners = /* @__PURE__ */ new Set();
+  var frameListeners = /* @__PURE__ */ new Set();
+  var toastListeners = /* @__PURE__ */ new Set();
+  var streamStateListeners = /* @__PURE__ */ new Set();
+  var panelVisibilityProbes = /* @__PURE__ */ new Set();
+  function clearTimer(ref) {
+    if (ref) clearTimeout(ref);
+    return null;
+  }
+  __name(clearTimer, "clearTimer");
+  function isPanelCurrentlyVisible() {
+    if (typeof document !== "undefined" && document.hidden) return false;
+    for (const probe of panelVisibilityProbes) {
+      try {
+        if (probe()) return true;
+      } catch {
+      }
+    }
+    return false;
+  }
+  __name(isPanelCurrentlyVisible, "isPanelCurrentlyVisible");
+  function emitStatus() {
+    const next = deriveTelaStatus(currentSnapshot, currentOutcome);
+    const changed = next.phase !== currentStatus.phase || next.progress !== currentStatus.progress || next.activeCount !== currentStatus.activeCount || next.queuedCount !== currentStatus.queuedCount || next.runningCount !== currentStatus.runningCount || next.badgeCount !== currentStatus.badgeCount || next.labelZh !== currentStatus.labelZh || next.labelEn !== currentStatus.labelEn || next.ariaZh !== currentStatus.ariaZh || next.ariaEn !== currentStatus.ariaEn || next.source !== currentStatus.source || next.detail !== currentStatus.detail;
+    if (!changed) return;
+    currentStatus = next;
+    for (const fn of statusListeners) {
+      try {
+        fn(currentStatus);
+      } catch {
+      }
+    }
+  }
+  __name(emitStatus, "emitStatus");
+  function emitToast() {
+    for (const fn of toastListeners) {
+      try {
+        fn(currentToast);
+      } catch {
+      }
+    }
+  }
+  __name(emitToast, "emitToast");
+  function emitStreamState(connected) {
+    for (const fn of streamStateListeners) {
+      try {
+        fn(connected);
+      } catch {
+      }
+    }
+  }
+  __name(emitStreamState, "emitStreamState");
+  function clearOutcome() {
+    outcomeTimer = clearTimer(outcomeTimer);
+    if (!currentOutcome) return;
+    currentOutcome = null;
+    emitStatus();
+  }
+  __name(clearOutcome, "clearOutcome");
+  function dismissGlobalToast() {
+    toastTimer = clearTimer(toastTimer);
+    if (!currentToast) return;
+    currentToast = null;
+    emitToast();
+  }
+  __name(dismissGlobalToast, "dismissGlobalToast");
+  function showGlobalToast(event) {
+    toastTimer = clearTimer(toastTimer);
+    currentToast = Object.assign({ at: Date.now() }, event);
+    emitToast();
+    const ttl = event.phase === "error" ? TOAST_ERROR_TTL_MS : TOAST_DONE_TTL_MS;
+    if (typeof setTimeout === "function") {
+      toastTimer = setTimeout(() => {
+        toastTimer = null;
+        if (currentToast && currentToast.id === event.id) {
+          currentToast = null;
+          emitToast();
+        }
+      }, ttl);
+    }
+  }
+  __name(showGlobalToast, "showGlobalToast");
+  function ingestFrame(frame, options) {
+    if (!frame || typeof frame !== "object") return;
+    const fromFullState = Boolean(options && options.fromFullState);
+    const frameAt = Number(frame.at);
+    if (Number.isFinite(frameAt) && frameAt > 0) {
+      if (lastFrameAt > 0 && frameAt < lastFrameAt) return;
+      lastFrameAt = frameAt;
+    }
+    const { events, nextTracker } = detectStatusEvents(tracker, frame);
+    tracker = nextTracker;
+    currentSnapshot = frame;
+    const panelVisible = isPanelCurrentlyVisible();
+    if (panelVisible && currentOutcome) {
+      outcomeTimer = clearTimer(outcomeTimer);
+      currentOutcome = null;
+    }
+    if (events.length > 0) {
+      const chosen = events.find((e) => e.phase === "error") || events[events.length - 1];
+      if (!panelVisible) {
+        outcomeTimer = clearTimer(outcomeTimer);
+        currentOutcome = {
+          phase: chosen.phase,
+          source: chosen.source,
+          titleZh: chosen.titleZh,
+          titleEn: chosen.titleEn,
+          detail: chosen.detail,
+          at: Date.now()
+        };
+        if (chosen.phase === "done" && typeof setTimeout === "function") {
+          outcomeTimer = setTimeout(() => {
+            outcomeTimer = null;
+            if (currentOutcome && currentOutcome.phase === "done") {
+              currentOutcome = null;
+              emitStatus();
+            }
+          }, DONE_BADGE_TTL_MS);
+        }
+        showGlobalToast(chosen);
+      }
+    }
+    emitStatus();
+    if (!fromFullState) {
+      for (const fn of frameListeners) {
+        try {
+          fn(frame);
+        } catch {
+        }
+      }
+    }
+  }
+  __name(ingestFrame, "ingestFrame");
+  function reportFullState(fullState) {
+    ingestFrame(fullState, { fromFullState: true });
+  }
+  __name(reportFullState, "reportFullState");
+  function openStream() {
+    if (sseStream) return;
+    if (typeof window === "undefined" || typeof window.EventSource !== "function") return;
+    try {
+      const stream = new window.EventSource(API + "/events");
+      sseStream = stream;
+      stream.onmessage = (event) => {
+        let frame = null;
+        try {
+          frame = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        ingestFrame(frame, { fromFullState: false });
+      };
+      stream.onopen = () => {
+        reconnectNoticeCount = 0;
+        emitStreamState(true);
+      };
+      stream.onerror = () => {
+        reconnectNoticeCount += 1;
+        emitStreamState(false);
+      };
+    } catch {
+      sseStream = null;
+      emitStreamState(false);
+    }
+  }
+  __name(openStream, "openStream");
+  function closeStream() {
+    if (!sseStream) return;
+    try {
+      sseStream.close();
+    } catch {
+    }
+    sseStream = null;
+  }
+  __name(closeStream, "closeStream");
+  function startStatusStore() {
+    startCount += 1;
+    if (!started) {
+      started = true;
+      openStream();
+    }
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      startCount = Math.max(0, startCount - 1);
+      if (startCount === 0) {
+        started = false;
+        closeStream();
+        outcomeTimer = clearTimer(outcomeTimer);
+        toastTimer = clearTimer(toastTimer);
+        currentSnapshot = null;
+        currentOutcome = null;
+        currentToast = null;
+        currentStatus = IDLE_STATUS;
+        tracker = freshTracker();
+        lastFrameAt = 0;
+        reconnectNoticeCount = 0;
+        for (const fn of statusListeners) {
+          try {
+            fn(currentStatus);
+          } catch {
+          }
+        }
+        emitToast();
+      }
+    };
+  }
+  __name(startStatusStore, "startStatusStore");
+  function registerPanelVisibility(probe) {
+    if (typeof probe !== "function") return () => {
+    };
+    panelVisibilityProbes.add(probe);
+    if (isPanelCurrentlyVisible()) {
+      clearOutcome();
+      dismissGlobalToast();
+    }
+    return () => {
+      panelVisibilityProbes.delete(probe);
+    };
+  }
+  __name(registerPanelVisibility, "registerPanelVisibility");
+  function notifyPanelVisible() {
+    if (isPanelCurrentlyVisible()) {
+      clearOutcome();
+      dismissGlobalToast();
+    }
+  }
+  __name(notifyPanelVisible, "notifyPanelVisible");
+  function getTelaStatus() {
+    return currentStatus;
+  }
+  __name(getTelaStatus, "getTelaStatus");
+  function getGlobalToast() {
+    return currentToast;
+  }
+  __name(getGlobalToast, "getGlobalToast");
+  function subscribeStatus(fn) {
+    statusListeners.add(fn);
+    return () => statusListeners.delete(fn);
+  }
+  __name(subscribeStatus, "subscribeStatus");
+  function subscribeFrame(fn) {
+    frameListeners.add(fn);
+    return () => frameListeners.delete(fn);
+  }
+  __name(subscribeFrame, "subscribeFrame");
+  function subscribeToast(fn) {
+    toastListeners.add(fn);
+    return () => toastListeners.delete(fn);
+  }
+  __name(subscribeToast, "subscribeToast");
+  function subscribeStreamState(fn) {
+    streamStateListeners.add(fn);
+    return () => streamStateListeners.delete(fn);
+  }
+  __name(subscribeStreamState, "subscribeStreamState");
+  function useTelaStatus() {
+    const [status, setStatus] = import_react8.default.useState(getTelaStatus);
+    import_react8.default.useEffect(() => {
+      setStatus(getTelaStatus());
+      return subscribeStatus(setStatus);
+    }, []);
+    return status;
+  }
+  __name(useTelaStatus, "useTelaStatus");
+  function useGlobalToast() {
+    const [toast, setToast] = import_react8.default.useState(getGlobalToast);
+    import_react8.default.useEffect(() => {
+      setToast(getGlobalToast());
+      return subscribeToast(setToast);
+    }, []);
+    return toast;
+  }
+  __name(useGlobalToast, "useGlobalToast");
+  function getStreamHealth() {
+    return {
+      connected: Boolean(sseStream && sseStream.readyState === 1),
+      reconnectErrors: reconnectNoticeCount
+    };
+  }
+  __name(getStreamHealth, "getStreamHealth");
+
+  // src/client/components/status-indicators.js
+  var RING_RADIUS = 9.3;
+  var RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+  function TelaStatusIcon(props) {
+    const size = props && props.size || 16;
+    const status = props && props.status;
+    const phase = status ? status.phase : "idle";
+    if (phase === "idle") {
+      return rawH(Icon, { size });
+    }
+    const toneClass = phase === "starting" ? "is-starting" : phase === "done" ? "is-done" : phase === "error" ? "is-error" : "is-running";
+    const svgProps = {
+      viewBox: "0 0 24 24",
+      width: size,
+      height: size,
+      className: "tw-status-icon " + toneClass,
+      "aria-hidden": true
+    };
+    if (phase === "done") {
+      return rawH(
+        "svg",
+        svgProps,
+        rawH("circle", {
+          cx: 12,
+          cy: 12,
+          r: RING_RADIUS,
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 2.1
+        }),
+        rawH("path", {
+          d: "M8.3 12.2 L10.9 14.8 L15.9 9.5",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 2.2,
+          strokeLinecap: "round",
+          strokeLinejoin: "round"
+        })
+      );
+    }
+    if (phase === "error") {
+      return rawH(
+        "svg",
+        svgProps,
+        rawH("circle", {
+          cx: 12,
+          cy: 12,
+          r: RING_RADIUS,
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 2.1
+        }),
+        rawH("path", {
+          d: "M12 7.6 v5.1",
+          stroke: "currentColor",
+          strokeWidth: 2.2,
+          strokeLinecap: "round"
+        }),
+        rawH("circle", { cx: 12, cy: 16, r: 1.25, fill: "currentColor" })
+      );
+    }
+    const isIndeterminate = phase === "starting" || status.progress === null || status.progress === void 0;
+    if (isIndeterminate) {
+      return rawH(
+        "svg",
+        svgProps,
+        rawH("circle", {
+          cx: 12,
+          cy: 12,
+          r: RING_RADIUS,
+          className: "tw-status-ring-track",
+          fill: "none",
+          strokeWidth: 2.1
+        }),
+        rawH("circle", {
+          cx: 12,
+          cy: 12,
+          r: RING_RADIUS,
+          className: "tw-status-ring-spin",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 2.2,
+          strokeLinecap: "round",
+          strokeDasharray: (RING_CIRCUMFERENCE * 0.36).toFixed(2) + " " + RING_CIRCUMFERENCE.toFixed(2)
+        }),
+        rawH("path", {
+          d: "M10.2 8.7 L15.4 12 L10.2 15.3 Z",
+          className: "tw-status-play",
+          fill: "currentColor"
+        })
+      );
+    }
+    const pct = Math.max(0, Math.min(100, Number(status.progress) || 0));
+    const offset = RING_CIRCUMFERENCE * (1 - pct / 100);
+    return rawH(
+      "svg",
+      svgProps,
+      rawH("circle", {
+        cx: 12,
+        cy: 12,
+        r: RING_RADIUS,
+        className: "tw-status-ring-track",
+        fill: "none",
+        strokeWidth: 2.1
+      }),
+      rawH("circle", {
+        cx: 12,
+        cy: 12,
+        r: RING_RADIUS,
+        className: "tw-status-ring-arc",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 2.2,
+        strokeLinecap: "round",
+        strokeDasharray: RING_CIRCUMFERENCE.toFixed(2),
+        strokeDashoffset: offset.toFixed(2),
+        transform: "rotate(-90 12 12)"
+      }),
+      rawH("path", {
+        d: "M10.2 8.7 L15.4 12 L10.2 15.3 Z",
+        className: "tw-status-play",
+        fill: "currentColor"
+      })
+    );
+  }
+  __name(TelaStatusIcon, "TelaStatusIcon");
+  function TelaSidebarIcon(props) {
+    const status = useTelaStatus();
+    return rawH(TelaStatusIcon, { size: props && props.size || 16, status });
+  }
+  __name(TelaSidebarIcon, "TelaSidebarIcon");
+  function TelaSidebarTrailing(props) {
+    const lang = useUiLang();
+    const status = useTelaStatus();
+    if (!status || status.phase === "idle") return null;
+    const wide = Boolean(props && props.wide);
+    const ariaText = lang === "en" ? status.ariaEn : status.ariaZh;
+    const labelText = lang === "en" ? status.labelEn : status.labelZh;
+    const toneClass = status.phase === "error" ? "is-error" : status.phase === "done" ? "is-done" : status.phase === "starting" ? "is-starting" : "is-running";
+    if (!wide) {
+      if (!(status.badgeCount > 1)) {
+        return rawH("span", { className: "tw-sr-only" }, ariaText);
+      }
+      const pillText = status.badgeCount > 99 ? "99+" : String(status.badgeCount);
+      return rawH(
+        "span",
+        { className: "tw-rail-pill-wrap" },
+        rawH("span", { className: "tw-rail-pill " + toneClass, "aria-hidden": true }, pillText),
+        rawH("span", { className: "tw-sr-only" }, ariaText)
+      );
+    }
+    return rawH(
+      "span",
+      { className: "tw-nav-trailing " + toneClass },
+      rawH("span", { "aria-hidden": true }, labelText),
+      rawH("span", { className: "tw-sr-only" }, ariaText)
+    );
+  }
+  __name(TelaSidebarTrailing, "TelaSidebarTrailing");
+  function TelaRightTabTitle() {
+    const lang = useUiLang();
+    const status = useTelaStatus();
+    const title = brandTitle();
+    if (!status || status.phase === "idle") {
+      return rawH("span", { className: "tw-tab-title" }, title);
+    }
+    const toneClass = status.phase === "error" ? "is-error" : status.phase === "done" ? "is-done" : status.phase === "starting" ? "is-starting" : "is-running";
+    const isLive = status.phase === "running" || status.phase === "starting" || status.phase === "queued";
+    const metaText = status.phase === "queued" && status.badgeCount > 1 ? String(status.badgeCount) : lang === "en" ? status.labelEn : status.labelZh;
+    const ariaText = lang === "en" ? status.ariaEn : status.ariaZh;
+    return rawH(
+      "span",
+      { className: "tw-tab-title", title: ariaText },
+      rawH("span", {
+        className: "tw-status-dot " + toneClass + (isLive ? " is-live" : ""),
+        "aria-hidden": true
+      }),
+      rawH("span", { className: "tw-tab-title-label" }, title),
+      metaText ? rawH("span", { className: "tw-tab-title-meta " + toneClass, "aria-hidden": true }, metaText) : null,
+      rawH("span", { className: "tw-sr-only" }, ariaText)
+    );
+  }
+  __name(TelaRightTabTitle, "TelaRightTabTitle");
+  function openTelaWorkbench() {
+    try {
+      const currentCtx = getClientCtx();
+      const right = currentCtx && (currentCtx.sidebarRight || currentCtx.get("sidebarRight"));
+      if (right && typeof right.openTab === "function") {
+        right.openTab(WORKBENCH_KIND);
+      }
+    } catch (error) {
+      console.error("[tela-workbench] open from toast failed:", error && error.message);
+    }
+    clearOutcome();
+    dismissGlobalToast();
+  }
+  __name(openTelaWorkbench, "openTelaWorkbench");
+  function TelaGlobalToast() {
+    const lang = useUiLang();
+    const toast = useGlobalToast();
+    if (!toast) return null;
+    const isError = toast.phase === "error";
+    const title = lang === "en" ? toast.titleEn : toast.titleZh;
+    const sub = lang === "en" ? toast.subEn : toast.subZh;
+    const openLabel = lang === "en" ? "Open" : "查看";
+    const closeLabel = lang === "en" ? "Dismiss notification" : "关闭通知";
+    return rawH(
+      "div",
+      { className: "tw-global-toast-layer" },
+      rawH(
+        "div",
+        {
+          className: "tw-global-toast " + (isError ? "is-error" : "is-done"),
+          role: isError ? "alert" : "status",
+          "aria-live": isError ? "assertive" : "polite"
+        },
+        rawH("span", { className: "tw-global-toast-glyph", "aria-hidden": true }, isError ? "!" : "✓"),
+        rawH(
+          "div",
+          { className: "tw-global-toast-body" },
+          rawH("div", { className: "tw-global-toast-title" }, title),
+          sub ? rawH("div", { className: "tw-global-toast-sub" }, sub) : null
+        ),
+        rawH("button", {
+          type: "button",
+          className: "tw-global-toast-action",
+          onClick: openTelaWorkbench
+        }, openLabel),
+        rawH("button", {
+          type: "button",
+          className: "tw-global-toast-close",
+          onClick: dismissGlobalToast,
+          "aria-label": closeLabel,
+          title: closeLabel
+        }, "×")
+      )
+    );
+  }
+  __name(TelaGlobalToast, "TelaGlobalToast");
+
+  // src/client/components/dsh-slots.js
   function OpenInSidebar() {
     const lang = useUiLang();
     const visible = useShowHeaderEntry();
+    const status = useTelaStatus();
     if (!visible) return null;
-    const label = lang === "en" ? "Open Tela Workbench in the right sidebar" : "在右侧栏打开 Tela 工作台";
+    const baseLabel = lang === "en" ? "Open Tela Workbench in the right sidebar" : "在右侧栏打开 Tela 工作台";
+    const statusNote = status && status.phase !== "idle" ? lang === "en" ? status.ariaEn : status.ariaZh : "";
+    const label = statusNote ? baseLabel + " — " + statusNote : baseLabel;
     const open = /* @__PURE__ */ __name(() => {
       try {
         const currentCtx = getClientCtx();
@@ -7333,7 +8365,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       onClick: open,
       title: label,
       "aria-label": label
-    }, rawH(Icon, { size: 15 }));
+    }, rawH(TelaStatusIcon, { size: 15, status }));
   }
   __name(OpenInSidebar, "OpenInSidebar");
   function HeaderEntrySetting() {
@@ -7375,7 +8407,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(PluginBundleConfig, "PluginBundleConfig");
-  var PanelBoundary = class extends import_react8.default.Component {
+  var PanelBoundary = class extends import_react10.default.Component {
     static {
       __name(this, "PanelBoundary");
     }
@@ -7415,17 +8447,17 @@ You can let the plugin move the path and save, or continue saving with the curre
   };
 
   // src/client/modals/prompt-modals.js
-  var import_react9 = __toESM(require_react(), 1);
+  var import_react11 = __toESM(require_react(), 1);
   function PromptProfileMenuButton({ group, profile, profiles, onSelectProfile, onManage, panelRef, leadingAction, unified }) {
-    const shellMenu = import_react9.default.useContext(ShellMenuContext);
-    const menuIdRef = import_react9.default.useRef("prompt-" + Math.random().toString(36).slice(2, 9));
-    const [open, setOpen] = import_react9.default.useState(false);
-    const [menuPos, setMenuPos] = import_react9.default.useState(null);
-    const wrapRef = import_react9.default.useRef(null);
-    const buttonRef = import_react9.default.useRef(null);
-    const menuElRef = import_react9.default.useRef(null);
-    const menuNodeRef = import_react9.default.useRef(null);
-    import_react9.default.useEffect(() => {
+    const shellMenu = import_react11.default.useContext(ShellMenuContext);
+    const menuIdRef = import_react11.default.useRef("prompt-" + Math.random().toString(36).slice(2, 9));
+    const [open, setOpen] = import_react11.default.useState(false);
+    const [menuPos, setMenuPos] = import_react11.default.useState(null);
+    const wrapRef = import_react11.default.useRef(null);
+    const buttonRef = import_react11.default.useRef(null);
+    const menuElRef = import_react11.default.useRef(null);
+    const menuNodeRef = import_react11.default.useRef(null);
+    import_react11.default.useEffect(() => {
       if (!open) return void 0;
       const closeOnOutside = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -7464,7 +8496,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [open, panelRef]);
-    import_react9.default.useEffect(() => {
+    import_react11.default.useEffect(() => {
       setOpen(false);
     }, [group]);
     const profileName = profile && profile.name ? profile.name : PROMPT_DEFAULT_NAME;
@@ -7579,14 +8611,14 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("span", { className: "tw-menu-name" }, "管理提示词风格…")
       )
     ) : null;
-    import_react9.default.useEffect(() => {
+    import_react11.default.useEffect(() => {
       if (!shellMenu) return void 0;
       const id = menuIdRef.current;
       if (open && menuNode) shellMenu.show(id, menuNode, () => setOpen(false));
       else shellMenu.hide(id);
       return void 0;
     }, [open, menuPos, profiles, profile, shellMenu]);
-    import_react9.default.useEffect(() => () => {
+    import_react11.default.useEffect(() => () => {
       if (shellMenu) shellMenu.hide(menuIdRef.current);
     }, [shellMenu]);
     return h(
@@ -7655,14 +8687,14 @@ You can let the plugin move the path and save, or continue saving with the curre
   function PromptManagerModal({ initialGroup, profiles, prefs, onClose, onSave }) {
     const groups = PROMPT_GROUP_IDS;
     const startGroup = groups.includes(initialGroup) ? initialGroup : "fl";
-    const [draft, setDraft] = import_react9.default.useState(() => JSON.parse(JSON.stringify(profiles || fallbackPromptProfiles())));
-    const initialFingerprintRef = import_react9.default.useRef(JSON.stringify(draft));
-    const [group, setGroup] = import_react9.default.useState(startGroup);
-    const [view, setView] = import_react9.default.useState("list");
-    const [profileId, setProfileId] = import_react9.default.useState("");
-    const [busy, setBusy] = import_react9.default.useState(false);
-    const [error, setError] = import_react9.default.useState("");
-    const [closeConfirm, setCloseConfirm] = import_react9.default.useState(false);
+    const [draft, setDraft] = import_react11.default.useState(() => JSON.parse(JSON.stringify(profiles || fallbackPromptProfiles())));
+    const initialFingerprintRef = import_react11.default.useRef(JSON.stringify(draft));
+    const [group, setGroup] = import_react11.default.useState(startGroup);
+    const [view, setView] = import_react11.default.useState("list");
+    const [profileId, setProfileId] = import_react11.default.useState("");
+    const [busy, setBusy] = import_react11.default.useState(false);
+    const [error, setError] = import_react11.default.useState("");
+    const [closeConfirm, setCloseConfirm] = import_react11.default.useState(false);
     const list = Array.isArray(draft[group]) ? draft[group] : [];
     const current = profileId ? list.find((item) => item.id === profileId) || null : null;
     const dirty = JSON.stringify(draft) !== initialFingerprintRef.current;
@@ -8345,13 +9377,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     onSetFixedBase
   }) {
     const list = Array.isArray(templates) ? templates : [];
-    const [view, setView] = import_react9.default.useState(startNew ? "edit" : "list");
-    const [editingId, setEditingId] = import_react9.default.useState("");
-    const [name, setName] = import_react9.default.useState(initialName || "");
-    const [text, setText] = import_react9.default.useState(initialText || "");
-    const [error, setError] = import_react9.default.useState("");
-    const [pendingDelete, setPendingDelete] = import_react9.default.useState("");
-    import_react9.default.useEffect(() => {
+    const [view, setView] = import_react11.default.useState(startNew ? "edit" : "list");
+    const [editingId, setEditingId] = import_react11.default.useState("");
+    const [name, setName] = import_react11.default.useState(initialName || "");
+    const [text, setText] = import_react11.default.useState(initialText || "");
+    const [error, setError] = import_react11.default.useState("");
+    const [pendingDelete, setPendingDelete] = import_react11.default.useState("");
+    import_react11.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onClose();
       }, "onKey");
@@ -8672,17 +9704,17 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ImagePromptTemplateModal, "ImagePromptTemplateModal");
 
   // src/client/modals/model-config-home-modal.js
-  var import_react10 = __toESM(require_react(), 1);
+  var import_react12 = __toESM(require_react(), 1);
   function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
-    const [pendingDelete, setPendingDelete] = import_react10.default.useState("");
-    const [scanDirs, setScanDirs] = import_react10.default.useState(null);
-    const [candidateCounts, setCandidateCounts] = import_react10.default.useState(null);
-    const [gpuProfile, setGpuProfile] = import_react10.default.useState(null);
-    const [scanning, setScanning] = import_react10.default.useState(true);
-    const [scanError, setScanError] = import_react10.default.useState("");
-    const scanReqRef = import_react10.default.useRef(0);
-    const mountedRef = import_react10.default.useRef(true);
-    import_react10.default.useEffect(() => () => {
+    const [pendingDelete, setPendingDelete] = import_react12.default.useState("");
+    const [scanDirs, setScanDirs] = import_react12.default.useState(null);
+    const [candidateCounts, setCandidateCounts] = import_react12.default.useState(null);
+    const [gpuProfile, setGpuProfile] = import_react12.default.useState(null);
+    const [scanning, setScanning] = import_react12.default.useState(true);
+    const [scanError, setScanError] = import_react12.default.useState("");
+    const scanReqRef = import_react12.default.useRef(0);
+    const mountedRef = import_react12.default.useRef(true);
+    import_react12.default.useEffect(() => () => {
       mountedRef.current = false;
     }, []);
     const loadScanInfo = /* @__PURE__ */ __name(async (rescan) => {
@@ -8713,7 +9745,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && scanReqRef.current === reqId) setScanning(false);
       }
     }, "loadScanInfo");
-    import_react10.default.useEffect(() => {
+    import_react12.default.useEffect(() => {
       loadScanInfo(false);
     }, []);
     const addComfyDirectory = /* @__PURE__ */ __name(async () => {
@@ -8940,31 +9972,31 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ModelConfigHomeModal, "ModelConfigHomeModal");
 
   // src/client/modals/model-config-modal.js
-  var import_react11 = __toESM(require_react(), 1);
+  var import_react13 = __toESM(require_react(), 1);
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
-    const [pageId, setPageId] = import_react11.default.useState(initialPageId || "fl");
-    const [data, setData] = import_react11.default.useState(null);
-    const [draft, setDraft] = import_react11.default.useState(null);
-    const [validation, setValidation] = import_react11.default.useState(null);
-    const [loading, setLoading] = import_react11.default.useState(true);
-    const [loadError, setLoadError] = import_react11.default.useState("");
-    const [saving, setSaving] = import_react11.default.useState(false);
-    const [error, setError] = import_react11.default.useState("");
-    const [notice, setNotice] = import_react11.default.useState("");
-    const [dirty, setDirty] = import_react11.default.useState(false);
-    const [confirmRoles, setConfirmRoles] = import_react11.default.useState({});
-    const [confirmMigration, setConfirmMigration] = import_react11.default.useState(false);
-    const [picking, setPicking] = import_react11.default.useState("");
-    const [pairingNote, setPairingNote] = import_react11.default.useState("");
-    const [liveRanked, setLiveRanked] = import_react11.default.useState(null);
-    const [confirmDialog, setConfirmDialog] = import_react11.default.useState(null);
-    const initialSelectionRef = import_react11.default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
-    const lastSelectionRef = import_react11.default.useRef(initialSelectionRef.current);
-    const seqRef = import_react11.default.useRef(0);
-    const suggestSeqRef = import_react11.default.useRef(0);
-    const mountedRef = import_react11.default.useRef(true);
-    const autoActivateRef = import_react11.default.useRef(Boolean(startNew));
-    import_react11.default.useEffect(() => () => {
+    const [pageId, setPageId] = import_react13.default.useState(initialPageId || "fl");
+    const [data, setData] = import_react13.default.useState(null);
+    const [draft, setDraft] = import_react13.default.useState(null);
+    const [validation, setValidation] = import_react13.default.useState(null);
+    const [loading, setLoading] = import_react13.default.useState(true);
+    const [loadError, setLoadError] = import_react13.default.useState("");
+    const [saving, setSaving] = import_react13.default.useState(false);
+    const [error, setError] = import_react13.default.useState("");
+    const [notice, setNotice] = import_react13.default.useState("");
+    const [dirty, setDirty] = import_react13.default.useState(false);
+    const [confirmRoles, setConfirmRoles] = import_react13.default.useState({});
+    const [confirmMigration, setConfirmMigration] = import_react13.default.useState(false);
+    const [picking, setPicking] = import_react13.default.useState("");
+    const [pairingNote, setPairingNote] = import_react13.default.useState("");
+    const [liveRanked, setLiveRanked] = import_react13.default.useState(null);
+    const [confirmDialog, setConfirmDialog] = import_react13.default.useState(null);
+    const initialSelectionRef = import_react13.default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
+    const lastSelectionRef = import_react13.default.useRef(initialSelectionRef.current);
+    const seqRef = import_react13.default.useRef(0);
+    const suggestSeqRef = import_react13.default.useRef(0);
+    const mountedRef = import_react13.default.useRef(true);
+    const autoActivateRef = import_react13.default.useRef(Boolean(startNew));
+    import_react13.default.useEffect(() => () => {
       mountedRef.current = false;
       suggestSeqRef.current += 1;
     }, []);
@@ -9217,9 +10249,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       let nextName = draft.name;
       if (!draft.id && !String(draft.name || "").trim()) {
-        const baseName = data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name || "";
-        if (pageId === "upscale") nextName = baseName || stack.label;
-        else if (baseName) nextName = baseName + " (" + String(stack.tier || "").toUpperCase() + ")";
+        const baseName2 = data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name || "";
+        if (pageId === "upscale") nextName = baseName2 || stack.label;
+        else if (baseName2) nextName = baseName2 + " (" + String(stack.tier || "").toUpperCase() + ")";
       }
       const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras });
       touch(nextDraft);
@@ -9683,7 +10715,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
     }
     __name(shell, "shell");
-    import_react11.default.useEffect(() => {
+    import_react13.default.useEffect(() => {
       fetchPage(initialPageId || "fl", initialSelectionRef.current);
       return () => {
         seqRef.current += 1;
@@ -10852,7 +11884,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ModelConfigModal, "ModelConfigModal");
 
   // src/client/tool-views/image-tool-view.js
-  var import_react12 = __toESM(require_react(), 1);
+  var import_react14 = __toESM(require_react(), 1);
   function telaToolImageUrl(filePath) {
     return API + "/image?path=" + encodeURIComponent(String(filePath || ""));
   }
@@ -10862,7 +11894,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const fallbackSrc = props && props.fallbackSrc ? props.fallbackSrc : "";
     const loadImage = props && props.loadImage;
     const alt = props && props.alt ? props.alt : "";
-    const [src, setSrc] = import_react12.default.useState(() => {
+    const [src, setSrc] = import_react14.default.useState(() => {
       if (attachment && loadImage && typeof loadImage.peek === "function") {
         try {
           return loadImage.peek(attachment) || "";
@@ -10872,8 +11904,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return "";
     });
-    const [failed, setFailed] = import_react12.default.useState(false);
-    import_react12.default.useEffect(() => {
+    const [failed, setFailed] = import_react14.default.useState(false);
+    import_react14.default.useEffect(() => {
       let alive = true;
       if (src) return () => {
         alive = false;
@@ -13017,7 +14049,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderUpscaleTab, "renderUpscaleTab");
 
   // src/client/tabs/image-tab.js
-  var import_react13 = __toESM(require_react(), 1);
+  var import_react15 = __toESM(require_react(), 1);
   function createImageTabRenderers(ctx) {
     const {
       acceptRedrawBase,
@@ -13196,7 +14228,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const editSlotLabelNodes = editSlotLabels.map((label, index) => {
         if (index < 2) return label;
         return h(
-          import_react13.default.Fragment,
+          import_react15.default.Fragment,
           null,
           label,
           h("button", {
@@ -13237,7 +14269,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const redrawRefLabelNodes = redrawRefLabels.map((label, index) => {
         if (index < 2) return label;
         return h(
-          import_react13.default.Fragment,
+          import_react15.default.Fragment,
           null,
           label,
           h("button", {
@@ -14356,7 +15388,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(createImageTabRenderers, "createImageTabRenderers");
 
   // src/client/tabs/remake-tab.js
-  var import_react14 = __toESM(require_react(), 1);
+  var import_react16 = __toESM(require_react(), 1);
   function renderRemakeTab(ctx) {
     const {
       engine,
@@ -14679,7 +15711,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const filledBefore = remakeRows.slice(0, index).filter((item) => item.path).length;
         const pictureNumber = filledBefore + 1;
         const label = row.path ? h(
-          import_react14.default.Fragment,
+          import_react16.default.Fragment,
           null,
           uiLang === "en" ? "Reference" : "参考图",
           h(
@@ -15207,7 +16239,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderRemakeTab, "renderRemakeTab");
 
   // src/client/tabs/scene-tab.js
-  var import_react15 = __toESM(require_react(), 1);
+  var import_react17 = __toESM(require_react(), 1);
   function renderSceneTab(ctx) {
     const {
       engine,
@@ -15374,7 +16406,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const row = sceneRows[index];
         const order = sceneOrder.get(index);
         const label = row.path ? h(
-          import_react15.default.Fragment,
+          import_react17.default.Fragment,
           null,
           "目标帧 " + order,
           h(
@@ -17821,7 +18853,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(PanelSafe, "PanelSafe");
   function Panel() {
     useUiLang();
-    const [tab, setTab] = import_react16.default.useState(() => {
+    const [tab, setTab] = import_react18.default.useState(() => {
       try {
         const saved = window.localStorage.getItem(TAB_KEY) || "fl";
         return saved === "jobs" ? "fl" : saved;
@@ -17829,21 +18861,52 @@ You can let the plugin move the path and save, or continue saving with the curre
         return "fl";
       }
     });
-    const panelRootRef = import_react16.default.useRef(null);
-    const panelEngagedRef = import_react16.default.useRef(false);
-    import_react16.default.useEffect(() => {
+    const panelRootRef = import_react18.default.useRef(null);
+    const panelEngagedRef = import_react18.default.useRef(false);
+    import_react18.default.useEffect(() => {
       const mark = /* @__PURE__ */ __name((event) => {
         const root = panelRootRef.current;
         const target = event.target;
-        panelEngagedRef.current = Boolean(
+        const engaged = Boolean(
           root && target && target.nodeType && root.contains(target)
         );
+        panelEngagedRef.current = engaged;
+        if (engaged) notifyPanelVisible();
       }, "mark");
       document.addEventListener("pointerdown", mark, true);
       document.addEventListener("focusin", mark, true);
+      const unregisterVisibility = registerPanelVisibility(() => {
+        const root = panelRootRef.current;
+        if (!root || typeof root.getClientRects !== "function" || root.getClientRects().length === 0) return false;
+        if (typeof root.closest === "function" && root.closest('[inert], [aria-hidden="true"], [hidden]')) return false;
+        if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+          const cs = window.getComputedStyle(root);
+          if (cs && (cs.visibility === "hidden" || cs.display === "none")) return false;
+        }
+        if (typeof root.getBoundingClientRect === "function" && typeof window !== "undefined") {
+          const rect = root.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) return false;
+          if (rect.right <= 0 || rect.left >= window.innerWidth || rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
+        }
+        return true;
+      });
+      const onDocVisible = /* @__PURE__ */ __name(() => {
+        if (!document.hidden) notifyPanelVisible();
+      }, "onDocVisible");
+      document.addEventListener("visibilitychange", onDocVisible);
+      let observer = null;
+      if (typeof IntersectionObserver === "function" && panelRootRef.current) {
+        observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) notifyPanelVisible();
+        });
+        observer.observe(panelRootRef.current);
+      }
       return () => {
         document.removeEventListener("pointerdown", mark, true);
         document.removeEventListener("focusin", mark, true);
+        document.removeEventListener("visibilitychange", onDocVisible);
+        if (observer) observer.disconnect();
+        unregisterVisibility();
       };
     }, []);
     const workbenchOwnsPaste = /* @__PURE__ */ __name((event) => {
@@ -17856,10 +18919,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         target && target.nodeType && root.contains(target) || active && root.contains(active)
       );
     }, "workbenchOwnsPaste");
-    const shellRef = import_react16.default.useRef(null);
-    const [shellMenu, setShellMenu] = import_react16.default.useState(null);
-    const shellMenuRef = import_react16.default.useRef(null);
-    const shellMenuApi = import_react16.default.useMemo(() => ({
+    const shellRef = import_react18.default.useRef(null);
+    const [shellMenu, setShellMenu] = import_react18.default.useState(null);
+    const shellMenuRef = import_react18.default.useRef(null);
+    const shellMenuApi = import_react18.default.useMemo(() => ({
       show(id, node, onClose) {
         const prev = shellMenuRef.current;
         if (prev && prev.id !== id && typeof prev.onClose === "function") {
@@ -17880,24 +18943,24 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
     }), []);
-    const remakeToolRunnerRef = import_react16.default.useRef(null);
-    const navScrollRef = import_react16.default.useRef(null);
-    const [navOverflow, setNavOverflow] = import_react16.default.useState({ left: false, right: false });
-    const syncNavOverflow = import_react16.default.useCallback(() => {
+    const remakeToolRunnerRef = import_react18.default.useRef(null);
+    const navScrollRef = import_react18.default.useRef(null);
+    const [navOverflow, setNavOverflow] = import_react18.default.useState({ left: false, right: false });
+    const syncNavOverflow = import_react18.default.useCallback(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const left = container.scrollLeft > 1;
       const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
       setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
     }, []);
-    const mobileMenuElRef = import_react16.default.useRef(null);
-    const mobileMenuBtnRef = import_react16.default.useRef(null);
-    const mobileMenuIdRef = import_react16.default.useRef("head-menu");
-    const mobileMenuActionsRef = import_react16.default.useRef(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = import_react16.default.useState(false);
-    const [mobileMenuPos, setMobileMenuPos] = import_react16.default.useState(null);
-    const [mobileEngineOpen, setMobileEngineOpen] = import_react16.default.useState(false);
-    const toggleMobileMenu = import_react16.default.useCallback(() => {
+    const mobileMenuElRef = import_react18.default.useRef(null);
+    const mobileMenuBtnRef = import_react18.default.useRef(null);
+    const mobileMenuIdRef = import_react18.default.useRef("head-menu");
+    const mobileMenuActionsRef = import_react18.default.useRef(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = import_react18.default.useState(false);
+    const [mobileMenuPos, setMobileMenuPos] = import_react18.default.useState(null);
+    const [mobileEngineOpen, setMobileEngineOpen] = import_react18.default.useState(false);
+    const toggleMobileMenu = import_react18.default.useCallback(() => {
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
         return;
@@ -17928,7 +18991,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setMobileMenuOpen(true);
     }, [mobileMenuOpen]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (!mobileMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -17968,7 +19031,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [mobileMenuOpen]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (!mobileMenuOpen) {
         shellMenuApi.hide(mobileMenuIdRef.current);
         return void 0;
@@ -18013,7 +19076,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       shellMenuApi.show(mobileMenuIdRef.current, node, close);
       return void 0;
     }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
-    import_react16.default.useEffect(() => () => {
+    import_react18.default.useEffect(() => () => {
       shellMenuApi.hide(mobileMenuIdRef.current);
     }, [shellMenuApi]);
     const syncPanelVars = /* @__PURE__ */ __name(() => {
@@ -18026,7 +19089,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       if (width > 680) setMobileMenuOpen(false);
     }, "syncPanelVars");
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       syncPanelVars();
       const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
       window.addEventListener("resize", onResize);
@@ -18041,13 +19104,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, []);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(TAB_KEY, tab);
       } catch {
       }
     }, [tab]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -18079,53 +19142,53 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [syncNavOverflow]);
-    const [playing, setPlaying] = import_react16.default.useState(null);
-    const [zoom, setZoom] = import_react16.default.useState(null);
-    const [dims, setDims] = import_react16.default.useState({});
-    const [toast, setToast] = import_react16.default.useState(null);
-    const [upscaleSel, setUpscaleSel] = import_react16.default.useState({});
-    const [upscaleExtra, setUpscaleExtra] = import_react16.default.useState([]);
-    const [upscaleSourceKind, setUpscaleSourceKind] = import_react16.default.useState("video");
-    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react16.default.useState(null);
-    const [remakeGuide, setRemakeGuide] = import_react16.default.useState(() => readRemakeDraft().guide || "");
-    const [remakeGuideFrames, setRemakeGuideFrames] = import_react16.default.useState(() => readRemakeDraft().frames || 0);
-    const [remakeGuideFps, setRemakeGuideFps] = import_react16.default.useState(() => readRemakeDraft().fps || 0);
-    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react16.default.useState(() => readRemakeDraft().seconds || 0);
-    const [remakeGuideW, setRemakeGuideW] = import_react16.default.useState(() => readRemakeDraft().width || 0);
-    const [remakeGuideH, setRemakeGuideH] = import_react16.default.useState(() => readRemakeDraft().height || 0);
-    const [remakeRefs, setRemakeRefs] = import_react16.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
-    const [remakePrompt, setRemakePrompt] = import_react16.default.useState(() => readRemakeDraft().prompt || "");
-    const [remakeIdea, setRemakeIdea] = import_react16.default.useState(() => readRemakeDraft().idea || "");
-    const [remakeSkillNotes, setRemakeSkillNotes] = import_react16.default.useState(() => readRemakeDraft().skillNotes || "");
-    const [remakePinsOpen, setRemakePinsOpen] = import_react16.default.useState(false);
-    const [remakeActiveRef, setRemakeActiveRef] = import_react16.default.useState(null);
-    const [remakePromptBusy, setRemakePromptBusy] = import_react16.default.useState(false);
-    const [remakeAspect, setRemakeAspect] = import_react16.default.useState(() => readRemakeDraft().aspect || "auto");
-    const [remakeMP, setRemakeMP] = import_react16.default.useState(() => readRemakeDraft().mp || "0.38");
-    const [remakeBase, setRemakeBase] = import_react16.default.useState(() => readRemakeDraft().base || "");
-    const [remakeBaseAt, setRemakeBaseAt] = import_react16.default.useState("0");
-    const [remakeBaseFrame, setRemakeBaseFrame] = import_react16.default.useState(() => readRemakeDraft().baseFrame || 0);
-    const [remakeTool, setRemakeTool] = import_react16.default.useState(null);
-    const [presetForm, setPresetForm] = import_react16.default.useState(null);
-    const [presetCloseOpen, setPresetCloseOpen] = import_react16.default.useState(false);
-    const [presetTextEncoder, setPresetTextEncoder] = import_react16.default.useState("");
-    const presetTextEncoderBase = import_react16.default.useRef("");
-    const presetDrafts = import_react16.default.useRef({});
-    const [modelEditor, setModelEditor] = import_react16.default.useState(null);
-    const [modelConfigHome, setModelConfigHome] = import_react16.default.useState(false);
-    const [versionManager, setVersionManager] = import_react16.default.useState(null);
-    const [preflight, setPreflight] = import_react16.default.useState(null);
-    const [settingsForm, setSettingsForm] = import_react16.default.useState(null);
-    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react16.default.useState(false);
-    const [llmModal, setLlmModal] = import_react16.default.useState(null);
-    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react16.default.useState(null);
-    const llmReqSeqRef = import_react16.default.useRef(0);
-    const llmModelInfoSeqRef = import_react16.default.useRef(0);
-    const llmModalSessionRef = import_react16.default.useRef(0);
-    const llmRowSeqRef = import_react16.default.useRef(1);
-    const [comfyDirHint, setComfyDirHint] = import_react16.default.useState(null);
-    const [installingTela, setInstallingTela] = import_react16.default.useState(false);
-    import_react16.default.useEffect(() => {
+    const [playing, setPlaying] = import_react18.default.useState(null);
+    const [zoom, setZoom] = import_react18.default.useState(null);
+    const [dims, setDims] = import_react18.default.useState({});
+    const [toast, setToast] = import_react18.default.useState(null);
+    const [upscaleSel, setUpscaleSel] = import_react18.default.useState({});
+    const [upscaleExtra, setUpscaleExtra] = import_react18.default.useState([]);
+    const [upscaleSourceKind, setUpscaleSourceKind] = import_react18.default.useState("video");
+    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react18.default.useState(null);
+    const [remakeGuide, setRemakeGuide] = import_react18.default.useState(() => readRemakeDraft().guide || "");
+    const [remakeGuideFrames, setRemakeGuideFrames] = import_react18.default.useState(() => readRemakeDraft().frames || 0);
+    const [remakeGuideFps, setRemakeGuideFps] = import_react18.default.useState(() => readRemakeDraft().fps || 0);
+    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react18.default.useState(() => readRemakeDraft().seconds || 0);
+    const [remakeGuideW, setRemakeGuideW] = import_react18.default.useState(() => readRemakeDraft().width || 0);
+    const [remakeGuideH, setRemakeGuideH] = import_react18.default.useState(() => readRemakeDraft().height || 0);
+    const [remakeRefs, setRemakeRefs] = import_react18.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
+    const [remakePrompt, setRemakePrompt] = import_react18.default.useState(() => readRemakeDraft().prompt || "");
+    const [remakeIdea, setRemakeIdea] = import_react18.default.useState(() => readRemakeDraft().idea || "");
+    const [remakeSkillNotes, setRemakeSkillNotes] = import_react18.default.useState(() => readRemakeDraft().skillNotes || "");
+    const [remakePinsOpen, setRemakePinsOpen] = import_react18.default.useState(false);
+    const [remakeActiveRef, setRemakeActiveRef] = import_react18.default.useState(null);
+    const [remakePromptBusy, setRemakePromptBusy] = import_react18.default.useState(false);
+    const [remakeAspect, setRemakeAspect] = import_react18.default.useState(() => readRemakeDraft().aspect || "auto");
+    const [remakeMP, setRemakeMP] = import_react18.default.useState(() => readRemakeDraft().mp || "0.38");
+    const [remakeBase, setRemakeBase] = import_react18.default.useState(() => readRemakeDraft().base || "");
+    const [remakeBaseAt, setRemakeBaseAt] = import_react18.default.useState("0");
+    const [remakeBaseFrame, setRemakeBaseFrame] = import_react18.default.useState(() => readRemakeDraft().baseFrame || 0);
+    const [remakeTool, setRemakeTool] = import_react18.default.useState(null);
+    const [presetForm, setPresetForm] = import_react18.default.useState(null);
+    const [presetCloseOpen, setPresetCloseOpen] = import_react18.default.useState(false);
+    const [presetTextEncoder, setPresetTextEncoder] = import_react18.default.useState("");
+    const presetTextEncoderBase = import_react18.default.useRef("");
+    const presetDrafts = import_react18.default.useRef({});
+    const [modelEditor, setModelEditor] = import_react18.default.useState(null);
+    const [modelConfigHome, setModelConfigHome] = import_react18.default.useState(false);
+    const [versionManager, setVersionManager] = import_react18.default.useState(null);
+    const [preflight, setPreflight] = import_react18.default.useState(null);
+    const [settingsForm, setSettingsForm] = import_react18.default.useState(null);
+    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react18.default.useState(false);
+    const [llmModal, setLlmModal] = import_react18.default.useState(null);
+    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react18.default.useState(null);
+    const llmReqSeqRef = import_react18.default.useRef(0);
+    const llmModelInfoSeqRef = import_react18.default.useRef(0);
+    const llmModalSessionRef = import_react18.default.useRef(0);
+    const llmRowSeqRef = import_react18.default.useRef(1);
+    const [comfyDirHint, setComfyDirHint] = import_react18.default.useState(null);
+    const [installingTela, setInstallingTela] = import_react18.default.useState(false);
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
           guide: remakeGuide,
@@ -18147,83 +19210,83 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
-    const [sceneGuide, setSceneGuide] = import_react16.default.useState(() => readSceneDraft().guide || "");
-    const [sceneFrames, setSceneFrames] = import_react16.default.useState(() => readSceneDraft().frames || 0);
-    const [sceneFps, setSceneFps] = import_react16.default.useState(() => readSceneDraft().fps || 0);
-    const [sceneSeconds, setSceneSeconds] = import_react16.default.useState(() => readSceneDraft().seconds || 0);
-    const [scenePxW, setScenePxW] = import_react16.default.useState(() => readSceneDraft().width || 0);
-    const [scenePxH, setScenePxH] = import_react16.default.useState(() => readSceneDraft().height || 0);
-    const [sceneRefs, setSceneRefs] = import_react16.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
-    const [scenePrompt, setScenePrompt] = import_react16.default.useState(() => readSceneDraft().prompt || "");
-    const [sceneActiveRef, setSceneActiveRef] = import_react16.default.useState(null);
-    const [sceneAspect, setSceneAspect] = import_react16.default.useState(() => readSceneDraft().aspect || "auto");
-    const [sceneMP, setSceneMP] = import_react16.default.useState(() => readSceneDraft().mp || "0.38");
-    const [sceneUpload, setSceneUpload] = import_react16.default.useState(null);
-    const [imageName, setImageName] = import_react16.default.useState(() => readImageModeDraft().text.name);
-    const [imageEditName, setImageEditName] = import_react16.default.useState(() => readImageModeDraft().edit.name);
-    const [imageRedrawName, setImageRedrawName] = import_react16.default.useState(() => readImageModeDraft().redraw.name);
-    const [imagePrompt, setImagePrompt] = import_react16.default.useState(() => readImagePromptDraft(tab).text);
-    const [imageEditPrompt, setImageEditPrompt] = import_react16.default.useState(() => readImagePromptDraft(tab).edit);
-    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react16.default.useState(() => readImagePromptDraft(tab).redraw);
-    const [imageAspect, setImageAspect] = import_react16.default.useState(() => readImageModeDraft().text.aspect);
-    const [imageMP, setImageMP] = import_react16.default.useState(() => readImageModeDraft().text.mp);
-    const [imageSeed, setImageSeed] = import_react16.default.useState(() => readImageModeDraft().text.seed);
-    const [imageCount, setImageCount] = import_react16.default.useState(() => readImageModeDraft().text.count);
-    const [imageEditMP, setImageEditMP] = import_react16.default.useState(() => readImageModeDraft().edit.mp);
-    const [imageEditSeed, setImageEditSeed] = import_react16.default.useState(() => readImageModeDraft().edit.seed);
-    const [imageEditCount, setImageEditCount] = import_react16.default.useState(() => readImageModeDraft().edit.count);
-    const [imageEditSources, setImageEditSources] = import_react16.default.useState(() => {
+    const [sceneGuide, setSceneGuide] = import_react18.default.useState(() => readSceneDraft().guide || "");
+    const [sceneFrames, setSceneFrames] = import_react18.default.useState(() => readSceneDraft().frames || 0);
+    const [sceneFps, setSceneFps] = import_react18.default.useState(() => readSceneDraft().fps || 0);
+    const [sceneSeconds, setSceneSeconds] = import_react18.default.useState(() => readSceneDraft().seconds || 0);
+    const [scenePxW, setScenePxW] = import_react18.default.useState(() => readSceneDraft().width || 0);
+    const [scenePxH, setScenePxH] = import_react18.default.useState(() => readSceneDraft().height || 0);
+    const [sceneRefs, setSceneRefs] = import_react18.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
+    const [scenePrompt, setScenePrompt] = import_react18.default.useState(() => readSceneDraft().prompt || "");
+    const [sceneActiveRef, setSceneActiveRef] = import_react18.default.useState(null);
+    const [sceneAspect, setSceneAspect] = import_react18.default.useState(() => readSceneDraft().aspect || "auto");
+    const [sceneMP, setSceneMP] = import_react18.default.useState(() => readSceneDraft().mp || "0.38");
+    const [sceneUpload, setSceneUpload] = import_react18.default.useState(null);
+    const [imageName, setImageName] = import_react18.default.useState(() => readImageModeDraft().text.name);
+    const [imageEditName, setImageEditName] = import_react18.default.useState(() => readImageModeDraft().edit.name);
+    const [imageRedrawName, setImageRedrawName] = import_react18.default.useState(() => readImageModeDraft().redraw.name);
+    const [imagePrompt, setImagePrompt] = import_react18.default.useState(() => readImagePromptDraft(tab).text);
+    const [imageEditPrompt, setImageEditPrompt] = import_react18.default.useState(() => readImagePromptDraft(tab).edit);
+    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react18.default.useState(() => readImagePromptDraft(tab).redraw);
+    const [imageAspect, setImageAspect] = import_react18.default.useState(() => readImageModeDraft().text.aspect);
+    const [imageMP, setImageMP] = import_react18.default.useState(() => readImageModeDraft().text.mp);
+    const [imageSeed, setImageSeed] = import_react18.default.useState(() => readImageModeDraft().text.seed);
+    const [imageCount, setImageCount] = import_react18.default.useState(() => readImageModeDraft().text.count);
+    const [imageEditMP, setImageEditMP] = import_react18.default.useState(() => readImageModeDraft().edit.mp);
+    const [imageEditSeed, setImageEditSeed] = import_react18.default.useState(() => readImageModeDraft().edit.seed);
+    const [imageEditCount, setImageEditCount] = import_react18.default.useState(() => readImageModeDraft().edit.count);
+    const [imageEditSources, setImageEditSources] = import_react18.default.useState(() => {
       const draft = readImageDraft();
       const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
       const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [imageEditAspect, setImageEditAspect] = import_react16.default.useState(() => readImageModeDraft().edit.aspect);
-    const [imageEditDims, setImageEditDims] = import_react16.default.useState({});
-    const [imageEditActive, setImageEditActive] = import_react16.default.useState(null);
-    const [imageRedrawFocus, setImageRedrawFocus] = import_react16.default.useState("");
-    const [imageRedrawSource, setImageRedrawSource] = import_react16.default.useState(() => readImageDraft().redrawSource || "");
-    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react16.default.useState(() => {
+    const [imageEditAspect, setImageEditAspect] = import_react18.default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditDims, setImageEditDims] = import_react18.default.useState({});
+    const [imageEditActive, setImageEditActive] = import_react18.default.useState(null);
+    const [imageRedrawFocus, setImageRedrawFocus] = import_react18.default.useState("");
+    const [imageRedrawSource, setImageRedrawSource] = import_react18.default.useState(() => readImageDraft().redrawSource || "");
+    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react18.default.useState(() => {
       const saved = readImageDraft().denoise;
       const value = Number(saved);
       return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
     });
-    const [imageRedrawDims, setImageRedrawDims] = import_react16.default.useState(null);
-    const [imageRedrawSeed, setImageRedrawSeed] = import_react16.default.useState(() => readImageModeDraft().redraw.seed);
-    const [imageRedrawCount, setImageRedrawCount] = import_react16.default.useState(() => readImageModeDraft().redraw.count);
-    const [imageRedrawMask, setImageRedrawMask] = import_react16.default.useState(() => readImageDraft().redrawMask || "");
-    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react16.default.useState(null);
-    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react16.default.useState(() => Boolean(readImageDraft().redrawFacefix));
-    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react16.default.useState(
+    const [imageRedrawDims, setImageRedrawDims] = import_react18.default.useState(null);
+    const [imageRedrawSeed, setImageRedrawSeed] = import_react18.default.useState(() => readImageModeDraft().redraw.seed);
+    const [imageRedrawCount, setImageRedrawCount] = import_react18.default.useState(() => readImageModeDraft().redraw.count);
+    const [imageRedrawMask, setImageRedrawMask] = import_react18.default.useState(() => readImageDraft().redrawMask || "");
+    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react18.default.useState(null);
+    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react18.default.useState(() => Boolean(readImageDraft().redrawFacefix));
+    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react18.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskGrow)
     );
-    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react16.default.useState(
+    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react18.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskFeather)
     );
-    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react16.default.useState(
+    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react18.default.useState(
       () => Boolean(readImageDraft().redrawMaskInvert)
     );
-    const [imageRedrawRefs, setImageRedrawRefs] = import_react16.default.useState(() => {
+    const [imageRedrawRefs, setImageRedrawRefs] = import_react18.default.useState(() => {
       const saved = readImageDraft().redrawRefs;
       const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [redrawMaskOpen, setRedrawMaskOpen] = import_react16.default.useState(false);
-    const [imageProgress, setImageProgress] = import_react16.default.useState(null);
-    const [imagePromptBusy, setImagePromptBusy] = import_react16.default.useState(false);
-    const [imagePromptUndo, setImagePromptUndo] = import_react16.default.useState("");
-    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react16.default.useState(false);
-    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react16.default.useState("");
-    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react16.default.useState(false);
-    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react16.default.useState("");
-    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react16.default.useState(() => readImagePromptSettings().text);
-    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react16.default.useState(() => readImagePromptSettings().edit);
-    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react16.default.useState(() => readImagePromptSettings().redraw);
-    const [imageTemplateManager, setImageTemplateManager] = import_react16.default.useState(null);
-    const [imageResults, setImageResults] = import_react16.default.useState(() => readImageResults2());
-    const [longForm, setLongForm] = import_react16.default.useState(() => {
+    const [redrawMaskOpen, setRedrawMaskOpen] = import_react18.default.useState(false);
+    const [imageProgress, setImageProgress] = import_react18.default.useState(null);
+    const [imagePromptBusy, setImagePromptBusy] = import_react18.default.useState(false);
+    const [imagePromptUndo, setImagePromptUndo] = import_react18.default.useState("");
+    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react18.default.useState(false);
+    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react18.default.useState("");
+    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react18.default.useState(false);
+    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react18.default.useState("");
+    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().text);
+    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().edit);
+    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().redraw);
+    const [imageTemplateManager, setImageTemplateManager] = import_react18.default.useState(null);
+    const [imageResults, setImageResults] = import_react18.default.useState(() => readImageResults2());
+    const [longForm, setLongForm] = import_react18.default.useState(() => {
       const fallback = freshLongForm();
       try {
         const raw = window.localStorage.getItem(LONG_KEY);
@@ -18251,8 +19314,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         return fallback;
       }
     });
-    const [longPromptBusy, setLongPromptBusy] = import_react16.default.useState(false);
-    import_react16.default.useEffect(() => {
+    const [longPromptBusy, setLongPromptBusy] = import_react18.default.useState(false);
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(LONG_KEY, JSON.stringify({
           name: longForm.name,
@@ -18270,7 +19333,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [longForm]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(SCENE_KEY, JSON.stringify({
           guide: sceneGuide,
@@ -18287,7 +19350,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
           name: imageName,
@@ -18345,13 +19408,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageRedrawMaskFeather,
       imageRedrawMaskInvert
     ]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
       } catch {
       }
     }, [imageResults]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
           text: imageTextPromptSettings,
@@ -18361,22 +19424,22 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings]);
-    const [remakeToolResult, setRemakeToolResult] = import_react16.default.useState(null);
-    const [remakeUpload, setRemakeUpload] = import_react16.default.useState(null);
-    const columnRef = import_react16.default.useRef(null);
-    const [promptBusy, setPromptBusy] = import_react16.default.useState(null);
-    const [undoMap, setUndoMap] = import_react16.default.useState({});
-    const [checkingUpdate, setCheckingUpdate] = import_react16.default.useState(false);
-    const [updateInfo, setUpdateInfo] = import_react16.default.useState(null);
-    const [scanning, setScanning] = import_react16.default.useState(false);
-    const [clips, setClips] = import_react16.default.useState(null);
-    const [selected, setSelected] = import_react16.default.useState({});
-    const [pendingDelete, setPendingDelete] = import_react16.default.useState(null);
-    const [imageClips, setImageClips] = import_react16.default.useState(null);
-    const [imagePage, setImagePage] = import_react16.default.useState(1);
-    const [imagePageInfo, setImagePageInfo] = import_react16.default.useState({ page: 1, pages: 1, total: 0 });
-    const [pendingImageDelete, setPendingImageDelete] = import_react16.default.useState(null);
-    const [imageSelected, setImageSelected] = import_react16.default.useState({});
+    const [remakeToolResult, setRemakeToolResult] = import_react18.default.useState(null);
+    const [remakeUpload, setRemakeUpload] = import_react18.default.useState(null);
+    const columnRef = import_react18.default.useRef(null);
+    const [promptBusy, setPromptBusy] = import_react18.default.useState(null);
+    const [undoMap, setUndoMap] = import_react18.default.useState({});
+    const [checkingUpdate, setCheckingUpdate] = import_react18.default.useState(false);
+    const [updateInfo, setUpdateInfo] = import_react18.default.useState(null);
+    const [scanning, setScanning] = import_react18.default.useState(false);
+    const [clips, setClips] = import_react18.default.useState(null);
+    const [selected, setSelected] = import_react18.default.useState({});
+    const [pendingDelete, setPendingDelete] = import_react18.default.useState(null);
+    const [imageClips, setImageClips] = import_react18.default.useState(null);
+    const [imagePage, setImagePage] = import_react18.default.useState(1);
+    const [imagePageInfo, setImagePageInfo] = import_react18.default.useState({ page: 1, pages: 1, total: 0 });
+    const [pendingImageDelete, setPendingImageDelete] = import_react18.default.useState(null);
+    const [imageSelected, setImageSelected] = import_react18.default.useState({});
     async function loadImageLibrary(targetPage) {
       const info = await call("GET", "/images?page=" + targetPage + "&size=48");
       setImageClips(info.images || []);
@@ -18403,11 +19466,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       return rows;
     }
     __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
-    const [clearOpen, setClearOpen] = import_react16.default.useState(false);
-    const [helpModal, setHelpModal] = import_react16.default.useState("");
-    const [mergeList, setMergeList] = import_react16.default.useState(null);
-    const [page, setPage] = import_react16.default.useState(1);
-    const [pageInfo, setPageInfo] = import_react16.default.useState({ page: 1, pages: 1, total: 0 });
+    const [clearOpen, setClearOpen] = import_react18.default.useState(false);
+    const [helpModal, setHelpModal] = import_react18.default.useState("");
+    const [mergeList, setMergeList] = import_react18.default.useState(null);
+    const [page, setPage] = import_react18.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react18.default.useState({ page: 1, pages: 1, total: 0 });
     const flash = /* @__PURE__ */ __name((text, tone) => {
       setToast({ text, tone: tone || c.ok });
       if (tone === c.error) {
@@ -18418,15 +19481,15 @@ You can let the plugin move the path and save, or continue saving with the curre
         }).catch(() => void 0);
       }
     }, "flash");
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (!toast) return void 0;
       const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
       return () => clearTimeout(timer);
     }, [toast]);
-    const [state, setState] = import_react16.default.useState(null);
-    const [promptPrefs, setPromptPrefs] = import_react16.default.useState(loadPromptPrefs);
-    const [promptManager, setPromptManager] = import_react16.default.useState(null);
-    const promptProfilesView = import_react16.default.useMemo(() => {
+    const [state, setState] = import_react18.default.useState(null);
+    const [promptPrefs, setPromptPrefs] = import_react18.default.useState(loadPromptPrefs);
+    const [promptManager, setPromptManager] = import_react18.default.useState(null);
+    const promptProfilesView = import_react18.default.useMemo(() => {
       const source = state && state.promptProfiles;
       const base = fallbackPromptProfiles();
       if (!source || typeof source !== "object") return base;
@@ -18437,13 +19500,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return out;
     }, [state && state.promptProfiles]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
       } catch {
       }
     }, [promptPrefs]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       const source = state && state.promptProfiles;
       if (!source) return;
       setPromptPrefs((prev) => {
@@ -18537,8 +19600,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         stamp: Date.now() + Math.random()
       }, options || {}));
     }, "openImageTemplateManager");
-    const [busy, setBusy] = import_react16.default.useState(false);
-    const [drafts, setDrafts] = import_react16.default.useState(() => {
+    const [busy, setBusy] = import_react18.default.useState(false);
+    const [drafts, setDrafts] = import_react18.default.useState(() => {
       const fresh = /* @__PURE__ */ __name((mode) => ({
         version: 2,
         shots: [newShot(mode === "fl" ? "generate" : "auto")]
@@ -18595,22 +19658,22 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
     const bucket = tab === "ref" ? "ref" : "fl";
     const form = drafts[bucket];
-    const setForm = import_react16.default.useCallback((updater) => {
+    const setForm = import_react18.default.useCallback((updater) => {
       setDrafts((prev) => {
         const current = prev[bucket];
         const next = typeof updater === "function" ? updater(current) : updater;
         return Object.assign({}, prev, { [bucket]: next });
       });
     }, [bucket]);
-    const [slot, setSlot] = import_react16.default.useState(null);
-    import_react16.default.useEffect(() => {
+    const [slot, setSlot] = import_react18.default.useState(null);
+    import_react18.default.useEffect(() => {
       setSlot(null);
     }, [tab]);
-    const [longSlot, setLongSlot] = import_react16.default.useState(false);
-    const [videoAudioMeta, setVideoAudioMeta] = import_react16.default.useState({});
-    const [audioPanelsOpen, setAudioPanelsOpen] = import_react16.default.useState({});
+    const [longSlot, setLongSlot] = import_react18.default.useState(false);
+    const [videoAudioMeta, setVideoAudioMeta] = import_react18.default.useState({});
+    const [audioPanelsOpen, setAudioPanelsOpen] = import_react18.default.useState({});
     const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
       const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
       if (!missing.length) return void 0;
@@ -18635,7 +19698,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [referenceVideoKey, videoAudioMeta]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (!form || !Array.isArray(form.shots)) return;
       const needsFix = form.shots.some((shot) => {
         if (shot.audio !== "forced") return false;
@@ -18655,7 +19718,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return changed ? Object.assign({}, prev, { shots }) : prev;
       });
     }, [form.shots, videoAudioMeta, setForm]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       const candidates = /* @__PURE__ */ new Set();
       const add = /* @__PURE__ */ __name((value) => {
         if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
@@ -18786,13 +19849,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
       return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
     }, "estimate");
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       try {
         window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
       } catch {
       }
     }, [drafts, tab]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (tab !== "feature") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -18815,16 +19878,17 @@ You can let the plugin move the path and save, or continue saving with the curre
       window.addEventListener("paste", onPaste2);
       return () => window.removeEventListener("paste", onPaste2);
     }, [tab]);
-    const refresh = import_react16.default.useCallback(async () => {
+    const refresh = import_react18.default.useCallback(async () => {
       try {
         const next = await call("GET", "/state");
+        reportFullState(next);
         setState(next);
       } catch (error) {
         flash(String(error.message || error), c.error);
       }
     }, []);
     const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (tab !== "upscale") return void 0;
       refresh();
       let alive = true;
@@ -18837,27 +19901,18 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [tab, upscaleDoneCount, refresh]);
-    const stateRef = import_react16.default.useRef(null);
-    import_react16.default.useEffect(() => {
+    const stateRef = import_react18.default.useRef(null);
+    import_react18.default.useEffect(() => {
       stateRef.current = state;
     }, [state]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       refresh();
-      let stream = null;
       let fallback = null;
       if (typeof window.EventSource !== "function") {
         fallback = setInterval(refresh, 1e4);
         return () => clearInterval(fallback);
       }
-      stream = new window.EventSource(API + "/events");
-      stream.onmessage = (event) => {
-        let frame = null;
-        try {
-          frame = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-        if (!frame) return;
+      const offFrame = subscribeFrame((frame) => {
         setState((prev) => {
           if (!prev) return prev;
           const known = new Map((prev.jobs || []).map((job) => [job.id, job]));
@@ -18874,18 +19929,24 @@ You can let the plugin move the path and save, or continue saving with the curre
             longFilm: frame.longFilm || prev.longFilm
           });
         });
-      };
-      stream.onerror = () => {
-        if (!fallback) fallback = setInterval(refresh, 15e3);
-      };
-      stream.onopen = () => {
-        if (fallback) {
-          clearInterval(fallback);
-          fallback = null;
+      });
+      const syncFallback = /* @__PURE__ */ __name((connected) => {
+        if (connected) {
+          if (fallback) {
+            clearInterval(fallback);
+            fallback = null;
+          }
+        } else if (!fallback) {
+          fallback = setInterval(refresh, 15e3);
         }
-      };
+      }, "syncFallback");
+      const offStream = subscribeStreamState(syncFallback);
+      if (!getStreamHealth().connected && getStreamHealth().reconnectErrors > 0) {
+        syncFallback(false);
+      }
       return () => {
-        if (stream) stream.close();
+        offFrame();
+        offStream();
         if (fallback) clearInterval(fallback);
       };
     }, [refresh]);
@@ -18983,7 +20044,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       await ensureEngineForPage(pageId);
       flash("引擎已切换到当前模型版本", c.ok);
     }), "switchCurrentEngine");
-    const [switching, setSwitching] = import_react16.default.useState(false);
+    const [switching, setSwitching] = import_react18.default.useState(false);
     const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
       setSwitching(true);
       try {
@@ -19333,7 +20394,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
     const llmModalDshModel = llmModal ? llmModal.model || "" : "";
     const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
       if (!llmModalDshProvider || !llmModalDshModel) return;
       const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
@@ -20157,7 +21218,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return current;
       });
     }, "removeImageRedrawRefSlot");
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -20365,7 +21426,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const log = state ? state.log : [];
     const modelPagesState = state && state.modelPages;
     const modelPages = modelPagesState || {};
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const active = container.querySelector(".tw-nav-tab.is-active");
@@ -20404,7 +21465,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
     const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
     const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (!longFilmFinishedAt) return void 0;
       refresh();
       return void 0;
@@ -20536,11 +21597,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       else next[target] = true;
       return next;
     }), "toggleSelected");
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       setSelected({});
     }, [page]);
     const savedJobsKey = state && Array.isArray(state.jobs) ? state.jobs.map((job) => String(job.id) + ":" + String(job.savedTo || "")).join("|") : "";
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (tab !== "outputs") return void 0;
       let alive = true;
       const load = /* @__PURE__ */ __name(async () => {
@@ -20560,12 +21621,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         clearInterval(timer);
       };
     }, [tab, page, savedJobsKey]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       if (tab !== "images") return void 0;
       loadImageLibrary(imagePage).catch(() => void 0);
       return void 0;
     }, [tab, imagePage]);
-    import_react16.default.useEffect(() => {
+    import_react18.default.useEffect(() => {
       setImageSelected({});
     }, [tab, imagePage]);
     const currentModelPageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab] || null;
@@ -21795,6 +22856,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     apply(ctx) {
       setClientCtx(ctx);
       ensureStyles();
+      ctx.effect(() => startStatusStore(), "tela-workbench: live status store");
       const rightTabs = ctx.sidebarRightTabs || ctx.get("sidebarRightTabs");
       if (rightTabs && typeof rightTabs.register === "function") {
         ctx.effect(() => {
@@ -21821,6 +22883,14 @@ You can let the plugin move the path and save, or continue saving with the curre
             }, PanelSafe)));
           } catch (error) {
             console.error("[tela-workbench] sidebar body failed:", error && error.message);
+          }
+          try {
+            offs.push(ctx.slots.inject("sidebar.right.pane.tab.title", () => ctx.slots.register({
+              name: "sidebar.right.pane.tab.title",
+              key: WORKBENCH_TAB_ID
+            }, TelaRightTabTitle)));
+          } catch (error) {
+            console.error("[tela-workbench] sidebar tab title failed:", error && error.message);
           }
           return () => {
             for (const off of offs) {
@@ -21878,9 +22948,25 @@ You can let the plugin move the path and save, or continue saving with the curre
             id: PANEL_ID,
             order: 6,
             label: "Tela"
-          }, Icon)));
+          }, TelaSidebarIcon)));
         } catch (error) {
           console.error("[tela-workbench] sidebar row registration failed:", error && error.message);
+        }
+        try {
+          offs.push(ctx.slots.inject("sidebar.panellist.trailing", () => ctx.slots.register({
+            name: "sidebar.panellist.trailing",
+            id: PANEL_ID
+          }, TelaSidebarTrailing)));
+        } catch (error) {
+          console.error("[tela-workbench] sidebar trailing registration failed:", error && error.message);
+        }
+        try {
+          offs.push(ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+            name: "shell.overlay",
+            id: "tela-workbench-toast"
+          }, TelaGlobalToast)));
+        } catch (error) {
+          console.error("[tela-workbench] global toast registration failed:", error && error.message);
         }
         return () => {
           for (const off of offs) {

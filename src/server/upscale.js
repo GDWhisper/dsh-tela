@@ -536,6 +536,7 @@ export function createUpscaleService(ctx) {
         ? Math.round((Date.now() - (record.startedAt || Date.now())) / 1000)
         : record.elapsed,
       error: record.error,
+      cancelled: Boolean(record.cancelled),
       stage: record.stage || '',
     }))
     // Queued sources are visible too: a list that only shows the running item made

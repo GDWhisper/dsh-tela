@@ -160,6 +160,7 @@ export function createRoutes(ctx) {
         imageDir: imageOutputDir(),
         imageBusy: state.imageWork > 0,
         imageTools: imageToolsSnapshot(),
+        at: Date.now(),
         autoSave: state.autoSaveEnabled,
         upscales: upscaleSnapshot(),
         longFilm: longFilmSnapshot(),
