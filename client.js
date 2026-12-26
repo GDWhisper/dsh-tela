@@ -2325,6 +2325,27 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-switch-thumb{display:block;width:18px;height:18px;border-radius:999px;background:var(--dsw-alias-switch-thumb,#fff);box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .18s ease,background-color .18s ease;transform:translateX(0)}',
         '.tw-switch.is-on .tw-switch-thumb{background:var(--dsw-alias-label-primary-foreground,#fff);transform:translateX(18px)}',
         '.tw-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+        // Settings dialogs: engine settings vs workbench settings disclosures and notices.
+        '.tw-cfg-disclosure{border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);padding:0;min-width:0}',
+        '.tw-cfg-disclosure>summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none}',
+        '.tw-cfg-disclosure>summary::-webkit-details-marker{display:none}',
+        '.tw-cfg-disclosure>summary::after{content:"▾";font-size:11px;color:var(--dsw-alias-label-secondary);transition:transform .15s ease}',
+        '.tw-cfg-disclosure[open]>summary::after{transform:rotate(180deg)}',
+        '.tw-cfg-disclosure>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:10px}',
+        '.tw-cfg-disclosure-body{padding:0 12px 12px;display:grid;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}',
+        '.tw-settings-section{border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px;display:grid;gap:10px;min-width:0}',
+        '.tw-settings-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}',
+        '.tw-settings-section-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+        '.tw-settings-section-hint{font-size:11px;color:var(--dsw-alias-label-secondary)}',
+        '.tw-settings-warn{padding:8px 10px;border-radius:8px;font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary,#b45309);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 10%,transparent);border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 35%,transparent)}',
+        '.tw-settings-note{padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.65}',
+        '.tw-settings-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
+        '.tw-settings-field{display:grid;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary);min-width:0}',
+        '.tw-settings-field-label{color:var(--dsw-alias-label-primary);font-weight:500;font-size:12px}',
+        '.tw-settings-input,.tw-settings-select,.tw-settings-textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);outline:none}',
+        '.tw-settings-input:focus-visible,.tw-settings-select:focus-visible,.tw-settings-textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent);outline-offset:0}',
+        '.tw-settings-textarea{min-height:68px;resize:vertical;line-height:1.5}',
+        '.tw-shell[data-tw-narrow~="560"] .tw-settings-row{grid-template-columns:minmax(0,1fr)}',
       ].join('')
       // Hot reload keeps the old <style> around; refresh it in place instead of
       // bailing out, otherwise CSS edits never reach a live page.
@@ -5790,9 +5811,11 @@ const normalizeRefSlots = (refs, limit) => {
         }, checking ? '检查中…' : '检查更新'),
         onSettings ? h('button', {
           type: 'button', onClick: onSettings, className: 'tw-btn tw-ghost',
-          title: 'tela.exe 与 ffmpeg 的本机路径',
+          title: uiLang === 'en'
+            ? 'Configure tela.exe, model directories, port, VRAM/GPU limits, quantization, encoding, and native flags'
+            : '配置 tela.exe、模型目录、端口、显存/GPU、量化、编码及 Tela 原生启动参数',
           style: { height: 34, padding: '0 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', color: c.text },
-        }, '引擎设置') : null,
+        }, uiLang === 'en' ? 'Engine Settings' : '引擎设置') : null,
         // Same idea as ComfyUI's "free model and node cache": give the VRAM back
         // without paying a 20–40 s reload, because the process stays warm.
         engine.status === 'ready'
@@ -5980,7 +6003,7 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', null, '· 文本编码器'),
           h('div', null, '· 视频 / 音频 VAE'),
           h('div', null, '下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。'),
-          h('div', null, '如果已经有 ComfyUI，在「路径设置」填 ComfyUI 模型目录。'),
+          h('div', null, '如果已经有 ComfyUI，在「引擎设置」填 ComfyUI 模型目录。'),
           h('div', null, '放好以后点「重新扫描」。'),
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
             h('a', {
@@ -5997,7 +6020,7 @@ const normalizeRefSlots = (refs, limit) => {
             onSettings ? h('button', {
               type: 'button', onClick: onSettings, className: 'tw-btn tw-ghost',
               style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
-            }, '引擎与扫描目录') : null,
+            }, '引擎设置') : null,
             onScan ? h('button', {
               type: 'button', onClick: onScan, disabled: scanning, className: 'tw-btn tw-ghost',
               style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: scanning ? 'default' : 'pointer', color: c.text },
@@ -6061,7 +6084,7 @@ const normalizeRefSlots = (refs, limit) => {
           h('div', null, '· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）'),
           h('div', null, '· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）'),
           h('div', null, '放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。'),
-          h('div', null, 'ComfyUI 用户：在「路径设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。'),
+          h('div', null, 'ComfyUI 用户：在「引擎设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。'),
           h('div', null, '放好以后点「重新扫描」。'),
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
             h('a', {
@@ -6078,7 +6101,7 @@ const normalizeRefSlots = (refs, limit) => {
             onSettings ? h('button', {
               type: 'button', onClick: onSettings, className: 'tw-btn tw-ghost',
               style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', color: c.text },
-            }, '路径设置（可指定文件）') : null,
+            }, '引擎设置') : null,
             onScan ? h('button', {
               type: 'button', onClick: onScan, disabled: scanning, className: 'tw-btn tw-ghost',
               style: { padding: '4px 12px', borderRadius: 8, fontSize: 11.5, cursor: scanning ? 'default' : 'pointer', color: c.text },
@@ -8520,6 +8543,110 @@ const normalizeRefSlots = (refs, limit) => {
             + '填写时数量必须等于上方总步数加一，否则不能保存。'))
       }
 
+      const showSpecializedSchedule = pageId === 'remake' || pageId === 'scene' || pageId === 'repaint'
+      const showNativeInference = pageId === 'fl' || pageId === 'ref' || showSpecializedSchedule
+      const mt = (zh, en) => (uiLang === 'en' ? en : zh)
+      const specializedScheduleSection = showSpecializedSchedule ? rawH('details', { className: 'tw-cfg-disclosure' },
+        rawH('summary', null, mt('调度与采样参数（默认折叠，保留官方默认）', 'Schedule & sampling params (collapsed, keeps official defaults)')),
+        rawH('div', { className: 'tw-cfg-disclosure-body' },
+          rawH('div', { className: 'tw-cfg-note', style: { lineHeight: 1.65 } },
+            mt('以下参数已预填官方推荐值；非必要请保持默认，清空某项则回退 Tela 默认行为。',
+              'Prefilled with official defaults. Leave unchanged unless needed; clearing a field falls back to Tela default.')),
+          rawH('div', { className: 'tw-cfg-grid-2', style: { gap: 10 } },
+            field(mt('采样方式（sampler）', 'Sampler'), rawH('select', {
+              className: 'tw-cfg-select', value: draft.params.sampler || '', disabled: saving,
+              onChange: (event) => setParam('sampler', event.target.value),
+            }, MODEL_SAMPLERS.map((name) => rawH('option', { key: name, value: name }, name || mt('默认', 'Default'))))),
+            field('CFG', rawH('input', {
+              className: 'tw-cfg-input', value: draft.params.cfg || '', inputMode: 'decimal',
+              placeholder: '1.0', disabled: saving,
+              onChange: (event) => setParam('cfg', event.target.value),
+            })),
+            pageId === 'remake' || pageId === 'scene' ? field(mt('关键帧维持（keyframe-until）', 'Keyframe until'), rawH('input', {
+              className: 'tw-cfg-input', value: draft.params['keyframe-until'] || '', inputMode: 'decimal',
+              placeholder: '0.9', disabled: saving,
+              onChange: (event) => setParam('keyframe-until', event.target.value),
+            })) : null,
+            pageId === 'remake' || pageId === 'scene' ? field(mt('默认像素量（megapixels）', 'Megapixels'), rawH('input', {
+              className: 'tw-cfg-input', value: draft.params.megapixels || '', inputMode: 'decimal',
+              placeholder: '0.38', disabled: saving,
+              onChange: (event) => setParam('megapixels', event.target.value),
+            })) : null,
+            pageId === 'remake' || pageId === 'scene' ? field(mt('默认音频模式（audio）', 'Default audio mode'), rawH('select', {
+              className: 'tw-cfg-select', value: draft.params.audio || '', disabled: saving,
+              onChange: (event) => setParam('audio', event.target.value),
+            }, [
+              rawH('option', { key: 'auto', value: '' }, mt('默认', 'Default')),
+              rawH('option', { key: 'forced', value: 'forced' }, 'forced'),
+              rawH('option', { key: 'generate', value: 'generate' }, 'generate'),
+              rawH('option', { key: 'none', value: 'none' }, 'none'),
+            ])) : null),
+          field(mt('Sigma 列表（knots，逗号分隔，降序且以 0 结尾）', 'Sigma knots (comma-separated, descending, ending in 0)'), rawH('input', {
+            className: 'tw-cfg-input', value: draft.params.knots || '', disabled: saving,
+            onChange: (event) => setParam('knots', event.target.value),
+          })),
+          rawH('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: c.text2, cursor: 'pointer' } },
+            rawH('input', {
+              type: 'checkbox', checked: (draft.params.spark || 'on') !== 'off',
+              disabled: saving, accentColor: c.brand,
+              onChange: (event) => setParam('spark', event.target.checked ? 'on' : 'off'),
+            }), mt('加速开关（spark）', 'Spark sparse attention')))) : null
+
+      const nativeInferenceSection = showNativeInference ? rawH('details', { className: 'tw-cfg-disclosure' },
+        rawH('summary', null, mt('高级推理参数（Tela 原生）', 'Advanced inference params (Tela native)')),
+        rawH('div', { className: 'tw-cfg-disclosure-body' },
+          rawH('div', { className: 'tw-cfg-note', style: { lineHeight: 1.65 } },
+            mt('以下原生参数随本模型版本写入运行时 preset，留空则不传（保持 Tela 默认）；修改后重启引擎生效。',
+              'Written into this version runtime preset. Leave blank to keep Tela defaults; restart the engine to apply.')),
+          field(mt('负面提示词（prompt-neg）', 'Negative prompt (prompt-neg)'), rawH('textarea', {
+            className: 'tw-settings-textarea',
+            value: draft.params['prompt-neg'] || '',
+            disabled: saving,
+            placeholder: mt('留空 = 不传负面提示词；换行会合并为空格', 'Leave empty to omit; newlines are collapsed to spaces'),
+            onChange: (event) => setParam('prompt-neg', event.target.value),
+          })),
+          rawH('div', { className: 'tw-cfg-grid-2', style: { gap: 10 } },
+            field(mt('引导策略（guidance）', 'Guidance (--guidance)'), rawH('input', {
+              className: 'tw-cfg-input',
+              value: draft.params.guidance || '',
+              disabled: saving,
+              placeholder: 'off / linear / zero-star / apg / tcfg',
+              onChange: (event) => setParam('guidance', event.target.value),
+            })),
+            field(mt('跳层引导（slg）', 'SLG (--slg)'), rawH('input', {
+              className: 'tw-cfg-input',
+              value: draft.params.slg || '',
+              disabled: saving,
+              placeholder: 'off / 7,8:scale=2.0:range=0.2..0.8',
+              onChange: (event) => setParam('slg', event.target.value),
+            })),
+            field(mt('频谱加速（spectral）', 'Spectral (--spectral)'), rawH('select', {
+              className: 'tw-cfg-select',
+              value: draft.params.spectral || '',
+              disabled: saving,
+              onChange: (event) => setParam('spectral', event.target.value),
+            }, [
+              rawH('option', { key: 'default', value: '' }, mt('默认（不传 / off）', 'Default (omit / off)')),
+              rawH('option', { key: 'off', value: 'off' }, 'off'),
+              rawH('option', { key: 'on', value: 'on' }, 'on'),
+              rawH('option', { key: 'speed', value: 'speed' }, 'speed'),
+            ])),
+            field(mt('步缓存（step-cache）', 'Step cache (--step-cache)'), rawH('select', {
+              className: 'tw-cfg-select',
+              value: draft.params['step-cache'] || '',
+              disabled: saving,
+              onChange: (event) => setParam('step-cache', event.target.value),
+            }, [
+              rawH('option', { key: 'default', value: '' }, mt('默认（不传 / off）', 'Default (omit / off)')),
+              rawH('option', { key: 'off', value: 'off' }, 'off'),
+              rawH('option', { key: 'reuse', value: 'reuse' }, 'reuse'),
+              rawH('option', { key: 'tea', value: 'tea' }, 'tea'),
+              rawH('option', { key: 'taylor', value: 'taylor' }, 'taylor'),
+              rawH('option', { key: 'reuse+tea', value: 'reuse+tea' }, 'reuse+tea'),
+              rawH('option', { key: 'reuse+taylor', value: 'reuse+taylor' }, 'reuse+taylor'),
+              rawH('option', { key: 'liteca', value: 'liteca' }, 'liteca'),
+            ]))))) : null
+
       const migrationRow = pendingMigration
         ? h('div', { className: 'tw-cfg-warning' },
             h('label', { style: { display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' } },
@@ -8714,7 +8841,7 @@ const normalizeRefSlots = (refs, limit) => {
               h('div', null, '大模型：用 Ref2VA 主模型，不要选 H3-Image'),
               h('div', null, '图片 VAE：H3 图片 VAE，不要选视频或音频 VAE'),
               h('div', null, 'LoRA：官方建议用 Pika 的 Ref2VA 加速 LoRA，强度 1、应用选 fold'),
-              h('div', null, '这些文件可直接复用「参考图」页和「文生图」页里的同款文件；采样参数保持当前官方默认'))
+              h('div', null, '这些文件可直接复用「参考图」页和「文生图」页里的同款文件；下方折叠区可按需调整采样与高级推理参数'))
             : null,
           workRunning
             ? h('div', { className: 'tw-cfg-warning' }, '当前有任务运行：可以编辑或保存未激活的版本；当前使用中的版本要等任务结束后才能修改；新版本也不会自动设为当前。')
@@ -8775,6 +8902,8 @@ const normalizeRefSlots = (refs, limit) => {
           loraSection,
           paramSection,
           sigmaSection,
+          specializedScheduleSection,
+          nativeInferenceSection,
           migrationRow,
           confirmRows,
           issueRows,
@@ -9128,6 +9257,7 @@ const normalizeRefSlots = (refs, limit) => {
           style: mobileMenuPos || undefined,
         },
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.openLlmModal('select') } }, uiLang === 'en' ? 'LLM Settings' : 'LLM 设置'),
+        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setWorkbenchSettingsOpen(true) } }, uiLang === 'en' ? 'Workbench Settings' : '工作台设置'),
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('guide') } }, uiLang === 'en' ? 'Documentation' : '说明文档'),
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('models') } }, uiLang === 'en' ? 'Model downloads' : '模型下载'),
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('thanks') } }, uiLang === 'en' ? 'Credits' : '致谢'),
@@ -9247,6 +9377,7 @@ const normalizeRefSlots = (refs, limit) => {
       const [versionManager, setVersionManager] = React.useState(null)
       const [preflight, setPreflight] = React.useState(null)
       const [settingsForm, setSettingsForm] = React.useState(null)
+      const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = React.useState(false)
       const [llmModal, setLlmModal] = React.useState(null)
       const [llmDeleteConfirm, setLlmDeleteConfirm] = React.useState(null)
       const llmReqSeqRef = React.useRef(0)
@@ -10207,10 +10338,31 @@ const normalizeRefSlots = (refs, limit) => {
         })
       }
 
+      const DEFAULT_ENGINE_OPTS = {
+        ramBudget: '', qkvChunk: '', preloadCodecs: '', refinerResidency: '',
+        cudaGraph: '', strictFastpath: '', swigluQuant: '', sparkReblockReuse: '',
+        quantText: 'auto', quantDit: '', quantAttn: '', quantAttnDense: '',
+        quantAttnSparse: '', quantVaeVideoEnc: '', quantVaeVideoDec: '',
+        videoCodec: '', crf: '', pixFmt: '', videoPreset: '', metadata: '',
+        imageOutputFormat: 'png', extraArgs: '',
+      }
       const openSettings = () => run(async () => {
         const info = await call('GET', '/settings')
+        const s = (info && info.settings) || {}
+        const eff = (info && info.effective) || {}
         setSettingsForm({
-          exe: info.settings.exe || '',
+          exe: s.exe || '',
+          modelsDir: s.modelsDir || '',
+          comfyDir: s.comfyDir || '',
+          port: String(s.port || eff.configuredPort || 8765),
+          activePort: eff.port || 8765,
+          engineRunning: Boolean(eff.engineRunning),
+          idleFreeMin: String(s.idleFreeMin ?? 10),
+          idleStopMin: String(s.idleStopMin ?? 60),
+          vramBudget: s.vramBudget || 'auto',
+          gpuLimit: String(s.gpuLimit ?? 100),
+          engineOptions: Object.assign({}, DEFAULT_ENGINE_OPTS, s.engineOptions || {}),
+          extraArgsWarnings: Array.isArray(info && info.extraArgsWarnings) ? info.extraArgsWarnings : [],
           saving: false, error: '',
         })
       })
@@ -10219,10 +10371,29 @@ const normalizeRefSlots = (refs, limit) => {
         run(async () => {
           setSettingsForm(Object.assign({}, form, { saving: true, error: '' }))
           try {
-            await call('POST', '/settings', { exe: form.exe })
+            const out = await call('POST', '/settings', {
+              exe: form.exe,
+              modelsDir: form.modelsDir,
+              comfyDir: form.comfyDir,
+              port: form.port,
+              idleFreeMin: form.idleFreeMin,
+              idleStopMin: form.idleStopMin,
+              vramBudget: form.vramBudget,
+              gpuLimit: Number(form.gpuLimit),
+              engineOptions: form.engineOptions,
+            })
             setUpdateInfo(null)
-            flash('已保存，并重新检测引擎环境', c.ok)
+            if (out && out.extraArgsWarnings && out.extraArgsWarnings.length) {
+              flash(uiLang === 'en'
+                ? (out.restartRequired ? 'Saved with warnings; restart engine to apply' : 'Saved with warnings')
+                : (out.restartRequired ? '已保存（存在参数冲突提示），重启引擎后生效' : '已保存（存在参数冲突提示）'), c.warn)
+            } else {
+              flash(uiLang === 'en'
+                ? (out && out.restartRequired ? 'Engine settings saved; restart engine to apply' : 'Engine settings saved')
+                : (out && out.restartRequired ? '引擎设置已保存，重启引擎后生效' : '引擎设置已保存'), out && out.restartRequired ? c.warn : c.ok)
+            }
             setSettingsForm(null)
+            refresh()
           } catch (error) {
             setSettingsForm(Object.assign({}, form, { saving: false, error: String(error.message || error) }))
           }
@@ -10410,7 +10581,7 @@ const normalizeRefSlots = (refs, limit) => {
         setLlmModal(draft)
         void loadLlmModalData(sessionId)
       }
-      mobileMenuActionsRef.current = { openLlmModal, setHelpModal, setUiLang, setClearOpen }
+      mobileMenuActionsRef.current = { openLlmModal, setWorkbenchSettingsOpen, setHelpModal, setUiLang, setClearOpen }
 
       const llmModalSessionId = llmModal ? llmModal.sessionId : 0
       const llmModalTab = llmModal ? llmModal.tab : ''
@@ -15392,6 +15563,14 @@ const normalizeRefSlots = (refs, limit) => {
               h('button', {
                 type: 'button',
                 className: 'tw-head-btn',
+                title: uiLang === 'en'
+                  ? 'Workbench interface preferences (shortcut icon, language, auto-save, DSH local image tools). Takes effect immediately.'
+                  : '工作台界面与插件偏好（快捷图标、语言、自动保存、DSH 本地生图开关），修改后立即生效',
+                onClick: () => setWorkbenchSettingsOpen(true),
+              }, uiLang === 'en' ? 'Workbench Settings' : '工作台设置'),
+              h('button', {
+                type: 'button',
+                className: 'tw-head-btn',
                 title: '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）',
                 onClick: softRefresh,
               }, '刷新'),
@@ -16268,58 +16447,377 @@ const normalizeRefSlots = (refs, limit) => {
         h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
           button('取消', closePresetForm, { disabled: presetForm.saving }),
           button('保存', savePresetForm, { primary: true, disabled: presetForm.saving || !(Boolean(presetForm.checkpoint || String(presetForm.manualPath || '').trim()) || Object.values(presetDrafts.current).some((d) => d && d.dirty && d.target !== presetForm.target && (d.checkpoint || String(d.manualPath || '').trim()))) })))) : null,
-        settingsForm ? h('div', {
-          key: 'settings-modal',
-          className: 'tw-panel-overlay',
-          style: { background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center', padding: 18 },
-          onClick: (event) => { if (event.target === event.currentTarget) setSettingsForm(null) },
-        },
-        h('section', {
-          className: 'tw-card tw-form',
-          style: { padding: 18, display: 'grid', gap: 12, width: 'min(720px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
-        },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
-          h('div', { style: { fontSize: 14, fontWeight: 600 } }, '引擎设置'),
-          h('div', { style: { flex: 1 } }),
-          h('button', {
-            type: 'button', onClick: () => setSettingsForm(null), title: '关闭',
-            style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
-          }, '✕')),
-        h('div', {
-          style: { padding: '8px 10px', borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.8 },
-        },
-        h('div', { style: { color: c.text, fontWeight: 600 } }, '模型文件在页签栏右侧的「修改模型配置」里逐个选择'),
-        h('div', null, '模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；引擎路径这里只保存 tela.exe，下方的显示选项会立即生效。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。')),
-        h('div', { style: { display: 'grid', gap: 5, fontSize: 12, color: c.text2 } },
-          h('span', { style: { color: c.text, fontWeight: 600 } }, 'tela.exe'),
-          h('div', { style: { display: 'flex', gap: 8 } },
-            h('input', {
-              value: settingsForm.exe || '',
-              placeholder: '留空 = 自动查找 tela.exe',
-              onChange: (event) => setSettingsForm(Object.assign({}, settingsForm, { exe: event.target.value })),
-              style: {
-                flex: 1, minWidth: 0, padding: '7px 10px', borderRadius: 8, fontSize: 12, color: c.text,
-                fontFamily: mono, background: c.layer1, border: '1px solid ' + c.borderStrong, outline: 'none',
-              },
-            }),
-            h('button', {
-              type: 'button', className: 'tw-btn tw-ghost',
-              onClick: () => run(async () => {
-                const out = await call('POST', '/pick-file', { kind: 'all' })
-                if (out && out.path) {
-                  setSettingsForm((prev) => prev && Object.assign({}, prev, { exe: out.path }))
-                }
+        settingsForm ? (() => {
+          const st = (zh, en) => (uiLang === 'en' ? en : zh)
+          const opts = settingsForm.engineOptions || DEFAULT_ENGINE_OPTS
+          const setField = (key, value) => setSettingsForm((prev) => prev && Object.assign({}, prev, { [key]: value, extraArgsWarnings: [], error: '' }))
+          const setOpt = (key, value) => setSettingsForm((prev) => prev && Object.assign({}, prev, {
+            engineOptions: Object.assign({}, prev.engineOptions || DEFAULT_ENGINE_OPTS, { [key]: value }),
+            extraArgsWarnings: [],
+            error: '',
+          }))
+          const pickDir = (key) => run(async () => {
+            const out = await call('POST', '/pick-file', { kind: 'folder' })
+            if (out && out.path) setField(key, out.path)
+          })
+          const vramTotal = state && state.sys && state.sys.vramTotalMB ? state.sys.vramTotalMB / 1024 : 0
+          const vramSteps = [3, 4, 6, 8, 12, 16, 24, 32, 40, 48, 64, 80]
+          const savedVramMatch = /^(\d+)gb$/i.exec(settingsForm.vramBudget || '')
+          const savedVramNum = savedVramMatch ? Number(savedVramMatch[1]) : 0
+          const usableVram = (() => {
+            const base = vramTotal ? vramSteps.filter((size) => size < vramTotal + 0.5) : vramSteps.slice()
+            if (savedVramNum && !base.includes(savedVramNum)) base.push(savedVramNum)
+            return base.sort((a, b) => a - b)
+          })()
+          const liveExtraWarnings = (() => {
+            const raw = String(opts.extraArgs || '').trim()
+            if (!raw) return []
+            // Strip quoted strings before matching flag tokens to avoid false positives inside values.
+            const unquoted = raw.replace(/"(?:\\.|[^"\\])*"|'(?:[^']*)'/g, '""')
+            const list = []
+            const forbidden = ['--preset', '--listen', '--port', '--models', '--checkpoint', '--api-key', '--api-key-file', '--request', '-i', '--input', '-o', '--output']
+            for (const f of forbidden) {
+              if (new RegExp('(?:^|\\s)' + f.replace(/-/g, '\\-') + '(?:=|\\s|$)').test(unquoted)) {
+                list.push(st(`参数 ${f} 由工作台托管，保存时会被拒绝`, `Flag ${f} is managed by the workbench and will be rejected on save`))
+              }
+            }
+            const conflictPairs = [
+              ['--vram-budget', settingsForm.vramBudget && settingsForm.vramBudget !== 'auto', st('显存上限', 'VRAM budget')],
+              ['--gpu-limit', Number(settingsForm.gpuLimit) < 100, st('GPU 上限', 'GPU limit')],
+              ['--ram-budget', Boolean(opts.ramBudget), st('内存上限', 'RAM budget')],
+              ['--qkv-chunk', Boolean(opts.qkvChunk), st('QKV 分块', 'QKV chunk')],
+              ['--preload-codecs', Boolean(opts.preloadCodecs), st('编解码器预加载', 'Preload codecs')],
+              ['--refiner-residency', Boolean(opts.refinerResidency), st('Refiner 驻留', 'Refiner residency')],
+              ['--cuda-graph', Boolean(opts.cudaGraph), 'CUDA Graph'],
+              ['--strict-fastpath', Boolean(opts.strictFastpath), st('严格快路径', 'Strict fastpath')],
+              ['--swiglu-quant', Boolean(opts.swigluQuant), st('SwiGLU 量化', 'SwiGLU quant')],
+              ['--spark-reblock-reuse', Boolean(opts.sparkReblockReuse), st('Spark 块复用', 'Spark reblock reuse')],
+              ['--video-codec', Boolean(opts.videoCodec), st('视频编码器', 'Video codec')],
+              ['--crf', opts.crf !== '' && opts.crf !== undefined, 'CRF'],
+              ['--pix-fmt', Boolean(opts.pixFmt), st('像素格式', 'Pixel format')],
+              ['--video-preset', Boolean(opts.videoPreset), st('编码预设', 'Video preset')],
+              ['--metadata', Boolean(opts.metadata), st('元数据', 'Metadata')],
+            ]
+            for (const [flag, active, label] of conflictPairs) {
+              if (active && new RegExp('(?:^|\\s)' + flag.replace(/-/g, '\\-') + '(?:=|\\s|$)').test(unquoted)) {
+                list.push(st(`${flag} 与上方「${label}」重复，额外参数排在后面可能覆盖前者`,
+                  `${flag} duplicates "${label}" above; extraArgs are appended later and may override it`))
+              }
+            }
+            const quantMatches = unquoted.match(/(?:^|\s)--quant(?:=|\s+)([a-z0-9-]+)=/gi) || []
+            const quantActive = {
+              text: true,
+              dit: Boolean(opts.quantDit),
+              attn: Boolean(opts.quantAttn),
+              'attn-dense': Boolean(opts.quantAttnDense),
+              'attn-sparse': Boolean(opts.quantAttnSparse),
+              'vae-video-enc': Boolean(opts.quantVaeVideoEnc),
+              'vae-video-dec': Boolean(opts.quantVaeVideoDec),
+            }
+            for (const m of quantMatches) {
+              const partMatch = /([a-z0-9-]+)=$/i.exec(m)
+              const part = partMatch ? partMatch[1].toLowerCase() : ''
+              if (quantActive[part]) {
+                list.push(st(`--quant ${part}=... 与上方量化设置重复，额外参数排在后面可能覆盖前者`,
+                  `--quant ${part}=... duplicates the quantization override above and may override it`))
+              }
+            }
+            return list
+          })()
+          const sField = (label, control, hint) => rawH('label', { className: 'tw-settings-field' },
+            rawH('span', { className: 'tw-settings-field-label' }, label),
+            control,
+            hint ? rawH('span', { style: { fontSize: 11, color: c.text2, lineHeight: 1.5 } }, hint) : null)
+          const optSelect = (key, options, fallbackLabel) => rawH('select', {
+            className: 'tw-settings-select',
+            value: opts[key] || '',
+            disabled: settingsForm.saving,
+            onChange: (event) => setOpt(key, event.target.value),
+          }, options.map(([val, lbl]) => rawH('option', { key: val || '__default', value: val }, lbl || fallbackLabel)))
+
+          return rawH('div', {
+            key: 'settings-modal',
+            className: 'tw-panel-overlay',
+            style: { background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center', padding: 18 },
+            onClick: (event) => { if (event.target === event.currentTarget) setSettingsForm(null) },
+          },
+          rawH('section', {
+            className: 'tw-card tw-form',
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-label': st('引擎设置', 'Engine Settings'),
+            style: { padding: 18, display: 'grid', gap: 12, width: 'min(760px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
+          },
+          rawH('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+            rawH('div', { style: { fontSize: 15, fontWeight: 500, color: c.text } }, st('引擎设置', 'Engine Settings')),
+            rawH('div', { style: { flex: 1 } }),
+            rawH('button', {
+              type: 'button', onClick: () => setSettingsForm(null), title: st('关闭', 'Close'), 'aria-label': st('关闭', 'Close'),
+              style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
+            }, '✕')),
+          rawH('div', { className: 'tw-settings-note' },
+            st('所有改动统一在点击「保存」后写入配置；「取消」会丢弃本次修改。标记「重启生效」的项目将在下次启动引擎时生效。界面显示偏好请点击顶栏的「工作台设置」。',
+              'All changes are persisted only when you click Save; Cancel discards edits. Items marked "restart required" apply on the next engine start. For UI preferences, open Workbench Settings in the header.')),
+
+          // Section 1: Paths, port, idle policy
+          rawH('div', { className: 'tw-settings-section', style: { borderTop: 'none', paddingTop: 0 } },
+            rawH('div', { className: 'tw-settings-section-head' },
+              rawH('div', { className: 'tw-settings-section-title' }, st('路径、端口与闲置策略', 'Paths, port & idle policy')),
+              rawH('div', { className: 'tw-settings-section-hint' }, st('路径与端口重启生效', 'Paths & port apply on restart'))),
+            rawH('div', { className: 'tw-settings-field' },
+              rawH('span', { className: 'tw-settings-field-label' }, 'tela.exe'),
+              rawH('div', { style: { display: 'flex', gap: 8 } },
+                rawH('input', {
+                  className: 'tw-settings-input',
+                  style: { fontFamily: mono, flex: 1 },
+                  value: settingsForm.exe || '',
+                  placeholder: st('留空 = 自动查找 tela.exe', 'Leave blank to auto-detect tela.exe'),
+                  onChange: (event) => setField('exe', event.target.value),
+                }),
+                rawH('button', {
+                  type: 'button', className: 'tw-btn tw-ghost',
+                  onClick: () => run(async () => {
+                    const out = await call('POST', '/pick-file', { kind: 'all' })
+                    if (out && out.path) setField('exe', out.path)
+                  }),
+                  style: { padding: '7px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
+                }, st('选择文件…', 'Browse…')))),
+            rawH('div', { className: 'tw-settings-row' },
+              rawH('div', { className: 'tw-settings-field' },
+                rawH('span', { className: 'tw-settings-field-label' }, st('Tela 模型目录（TELA_MODELS）', 'Tela models dir (TELA_MODELS)')),
+                rawH('div', { style: { display: 'flex', gap: 6 } },
+                  rawH('input', {
+                    className: 'tw-settings-input',
+                    style: { fontFamily: mono, flex: 1 },
+                    value: settingsForm.modelsDir || '',
+                    placeholder: st('留空 = 自动探测', 'Leave blank to auto-detect'),
+                    onChange: (event) => setField('modelsDir', event.target.value),
+                  }),
+                  rawH('button', {
+                    type: 'button', className: 'tw-btn tw-ghost', onClick: () => pickDir('modelsDir'),
+                    style: { padding: '6px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
+                  }, st('选择…', 'Pick…')))),
+              rawH('div', { className: 'tw-settings-field' },
+                rawH('span', { className: 'tw-settings-field-label' }, st('ComfyUI 模型目录（COMFYUI_MODELS）', 'ComfyUI models dir (COMFYUI_MODELS)')),
+                rawH('div', { style: { display: 'flex', gap: 6 } },
+                  rawH('input', {
+                    className: 'tw-settings-input',
+                    style: { fontFamily: mono, flex: 1 },
+                    value: settingsForm.comfyDir || '',
+                    placeholder: st('可选；与「模型配置」扫描栏同步', 'Optional; synced with Model Config scan bar'),
+                    onChange: (event) => setField('comfyDir', event.target.value),
+                  }),
+                  rawH('button', {
+                    type: 'button', className: 'tw-btn tw-ghost', onClick: () => pickDir('comfyDir'),
+                    style: { padding: '6px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
+                  }, st('选择…', 'Pick…'))))),
+            rawH('div', { className: 'tw-settings-row' },
+              sField(
+                st('监听端口（--listen）', 'Listen port (--listen)'),
+                rawH('input', {
+                  className: 'tw-settings-input', inputMode: 'numeric', style: { fontFamily: mono },
+                  value: settingsForm.port,
+                  placeholder: '8765',
+                  onChange: (event) => setField('port', event.target.value),
+                }),
+                settingsForm.engineRunning && Number(settingsForm.port) !== Number(settingsForm.activePort)
+                  ? st(`当前运行在 ${settingsForm.activePort}；新端口将在重启引擎后生效`, `Currently running on ${settingsForm.activePort}; new port applies after restart`)
+                  : st('范围 1024–65535，默认 8765', 'Range 1024–65535, default 8765')),
+              rawH('div', { className: 'tw-settings-row', style: { gap: 8 } },
+                sField(st('闲置释放显存（分）', 'Idle free VRAM (min)'), rawH('input', {
+                  className: 'tw-settings-input', inputMode: 'numeric',
+                  value: settingsForm.idleFreeMin,
+                  placeholder: '10',
+                  onChange: (event) => setField('idleFreeMin', event.target.value),
+                }), st('0 = 关闭', '0 = off')),
+                sField(st('闲置停止引擎（分）', 'Idle stop engine (min)'), rawH('input', {
+                  className: 'tw-settings-input', inputMode: 'numeric',
+                  value: settingsForm.idleStopMin,
+                  placeholder: '60',
+                  onChange: (event) => setField('idleStopMin', event.target.value),
+                }), st('0 = 关闭', '0 = off'))))),
+
+          // Section 2: Resources & acceleration
+          rawH('div', { className: 'tw-settings-section' },
+            rawH('div', { className: 'tw-settings-section-head' },
+              rawH('div', { className: 'tw-settings-section-title' }, st('显存、算力与加速（重启生效）', 'VRAM, compute & acceleration (restart required)')),
+              rawH('div', { className: 'tw-settings-section-hint' }, st('超分同样应用显存与 GPU 上限', 'VRAM & GPU caps also apply to upscaling'))),
+            rawH('div', { className: 'tw-settings-row' },
+              sField(st('显存上限（--vram-budget）', 'VRAM budget (--vram-budget)'), rawH('select', {
+                className: 'tw-settings-select',
+                value: settingsForm.vramBudget || 'auto',
+                disabled: settingsForm.saving,
+                onChange: (event) => setField('vramBudget', event.target.value),
+              }, [rawH('option', { key: 'auto', value: 'auto' }, st('自动', 'Auto'))].concat(
+                usableVram.map((size) => rawH('option', { key: size, value: size + 'gb' }, size + ' GB'))))),
+              sField(st('GPU 上限（--gpu-limit）', 'GPU limit (--gpu-limit)'), rawH('select', {
+                className: 'tw-settings-select',
+                value: String(settingsForm.gpuLimit ?? 100),
+                disabled: settingsForm.saving,
+                onChange: (event) => setField('gpuLimit', event.target.value),
+              }, [[100, '100%'], [80, '80%'], [60, '60%'], [40, '40%']].map(([v, l]) => rawH('option', { key: v, value: String(v) }, l)))),
+              sField(st('内存上限（--ram-budget）', 'RAM budget (--ram-budget)'), rawH('input', {
+                className: 'tw-settings-input', value: opts.ramBudget || '',
+                placeholder: st('默认（如 auto / 16gb / 8192mb）', 'Default (e.g. auto / 16gb / 8192mb)'),
+                onChange: (event) => setOpt('ramBudget', event.target.value),
+              })),
+              sField(st('QKV 分块（--qkv-chunk）', 'QKV chunk (--qkv-chunk)'), rawH('input', {
+                className: 'tw-settings-input', value: opts.qkvChunk || '',
+                placeholder: st('默认（auto / off / 正整数）', 'Default (auto / off / positive int)'),
+                onChange: (event) => setOpt('qkvChunk', event.target.value),
+              })),
+              sField(st('编解码器预加载（--preload-codecs）', 'Preload codecs (--preload-codecs)'),
+                optSelect('preloadCodecs', [['', st('默认（不传）', 'Default (omit)')], ['on', 'on'], ['off', 'off']])),
+              sField(st('Refiner 驻留（--refiner-residency）', 'Refiner residency (--refiner-residency)'),
+                optSelect('refinerResidency', [['', st('默认（不传）', 'Default (omit)')], ['auto', 'auto'], ['host', st('host（约 1.5 GB 内存）', 'host (~1.5 GB RAM)')]])),
+              sField('CUDA Graph (--cuda-graph)',
+                optSelect('cudaGraph', [['', st('默认（不传）', 'Default (omit)')], ['auto', 'auto'], ['on', 'on'], ['off', 'off']])),
+              sField(st('严格快路径（--strict-fastpath）', 'Strict fastpath (--strict-fastpath)'),
+                optSelect('strictFastpath', [['', st('默认（不传）', 'Default (omit)')], ['on', 'on'], ['off', 'off']])),
+              sField(st('SwiGLU 量化（--swiglu-quant）', 'SwiGLU quant (--swiglu-quant)'),
+                optSelect('swigluQuant', [['', st('默认（不传）', 'Default (omit)')], ['on', 'on'], ['off', 'off']])),
+              sField(st('Spark 块复用（--spark-reblock-reuse）', 'Spark reblock reuse (--spark-reblock-reuse)'),
+                optSelect('sparkReblockReuse', [['', st('默认（不传）', 'Default (omit)')], ['on', 'on'], ['off', 'off']])))),
+
+          // Section 3: Encoding & output
+          rawH('div', { className: 'tw-settings-section' },
+            rawH('div', { className: 'tw-settings-section-head' },
+              rawH('div', { className: 'tw-settings-section-title' }, st('编码与输出', 'Encoding & output')),
+              rawH('div', { className: 'tw-settings-section-hint' }, st('视频参数重启生效；图片默认格式立即生效', 'Video options apply on restart; image format applies immediately'))),
+            rawH('div', { className: 'tw-settings-row' },
+              sField(st('视频编码器（--video-codec）', 'Video codec (--video-codec)'),
+                optSelect('videoCodec', [['', st('默认（libx264）', 'Default (libx264)')], ['libx264', 'libx264'], ['h264_nvenc', 'h264_nvenc'], ['auto', 'auto']])),
+              sField(st('CRF 画质（--crf）', 'CRF quality (--crf)'), rawH('input', {
+                className: 'tw-settings-input', inputMode: 'numeric', value: opts.crf || '',
+                placeholder: st('默认 16（0–51，越小越清晰）', 'Default 16 (0–51, lower is sharper)'),
+                onChange: (event) => setOpt('crf', event.target.value),
+              })),
+              sField(st('像素格式（--pix-fmt）', 'Pixel format (--pix-fmt)'),
+                optSelect('pixFmt', [['', st('默认（yuv420p）', 'Default (yuv420p)')], ['yuv420p', 'yuv420p'], ['yuv444p', 'yuv444p']])),
+              sField(st('编码预设（--video-preset）', 'Video preset (--video-preset)'), rawH('input', {
+                className: 'tw-settings-input', value: opts.videoPreset || '',
+                placeholder: st('例如 fast / medium / slow / p4', 'e.g. fast / medium / slow / p4'),
+                onChange: (event) => setOpt('videoPreset', event.target.value),
+              })),
+              sField(st('元数据写入（--metadata）', 'Metadata (--metadata)'),
+                optSelect('metadata', [['', st('默认（不传）', 'Default (omit)')], ['embed', 'embed'], ['sidecar', 'sidecar'], ['none', 'none']])),
+              sField(st('图片默认输出格式（output_format）', 'Default image format (output_format)'),
+                optSelect('imageOutputFormat', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP']])))),
+
+          // Section 4: Quant overrides (collapsible)
+          rawH('details', { className: 'tw-cfg-disclosure' },
+            rawH('summary', null, st('量化覆盖（--quant，重启生效）', 'Quantization overrides (--quant, restart required)')),
+            rawH('div', { className: 'tw-cfg-disclosure-body' },
+              rawH('div', { className: 'tw-settings-row' },
+                sField('text', optSelect('quantText', ['auto', 'int8', 'int4', 'w4a8', 'w4a16', 'nvfp4', 'nvfp4a8', 'bf16'].map((v) => [v, v]))),
+                sField('dit', optSelect('quantDit', [['', st('自动（推荐）', 'Auto (recommended)')]].concat(['bf16', 'int8', 'w4a4', 'w4a8', 'nvfp4', 'nvfp4a8'].map((v) => [v, v])))),
+                sField('attn', optSelect('quantAttn', [['', st('默认', 'Default')]].concat(['fp4', 'fp8', 'int8'].map((v) => [v, v])))),
+                sField('attn-dense', optSelect('quantAttnDense', [['', st('默认', 'Default')]].concat(['f16', 'fp4', 'fp8', 'int8'].map((v) => [v, v])))),
+                sField('attn-sparse', optSelect('quantAttnSparse', [['', st('默认', 'Default')]].concat(['fp4', 'fp8', 'int8'].map((v) => [v, v])))),
+                sField('vae-video-enc', optSelect('quantVaeVideoEnc', [['', st('默认', 'Default')]].concat(['int8', 'fp16'].map((v) => [v, v])))),
+                sField('vae-video-dec', optSelect('quantVaeVideoDec', [['', st('自动按文件名推断', 'Auto-infer from filename')]].concat(['int8', 'int8:bf16', 'int4', 'fp16'].map((v) => [v, v]))))))),
+
+          // Section 5: Extra native CLI flags passthrough (collapsible)
+          rawH('details', { className: 'tw-cfg-disclosure', open: Boolean(opts.extraArgs || (settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length)) },
+            rawH('summary', null, st('高级：额外原生启动参数透传（重启生效）', 'Advanced: extra native CLI flags (restart required)')),
+            rawH('div', { className: 'tw-cfg-disclosure-body' },
+              rawH('textarea', {
+                className: 'tw-settings-textarea',
+                style: { fontFamily: mono },
+                value: opts.extraArgs || '',
+                disabled: settingsForm.saving,
+                placeholder: st('例如：--preview off --ref-cache auto', 'e.g. --preview off --ref-cache auto'),
+                onChange: (event) => setOpt('extraArgs', event.target.value),
               }),
-              style: { padding: '7px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
-            }, '选择文件…')),
-          h('span', { style: { fontSize: 11, color: c.text2 } }, '当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新检测。')),
-        h('div', { style: { borderTop: '1px solid ' + c.border, paddingTop: 12, display: 'grid', gap: 8 } },
-          rawH('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, uiLang === 'en' ? 'Interface' : '界面显示'),
-          rawH(HeaderEntrySetting)),
-        settingsForm.error ? h('div', { style: { fontSize: 11.5, color: c.error } }, settingsForm.error) : null,
-        h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
-          button('取消', () => setSettingsForm(null), { disabled: settingsForm.saving }),
-          button('保存', saveSettings, { primary: true, disabled: settingsForm.saving })))) : null,
+              rawH('div', { style: { fontSize: 11, color: c.text2, lineHeight: 1.55 } },
+                st('仅允许白名单内的 Tela 原生参数（支持 --quant、--spectral、--step-cache、--guidance、--slg、--window-*、--ref-*、--preview、--offline 等）；--preset、--listen、--port、--models、--checkpoint、--api-key 等受管参数会被拦截。直接以参数数组传给进程，不经过 shell。',
+                  'Only allowlisted Tela native flags are accepted (--quant, --spectral, --step-cache, --guidance, --slg, --window-*, --ref-*, --preview, --offline, etc.). Managed flags like --preset, --listen, --port, --models, --checkpoint, --api-key are blocked. Passed as an argv array without a shell.')),
+              (liveExtraWarnings.length || (settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length))
+                ? rawH('div', { className: 'tw-settings-warn' },
+                    Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH('div', { key: i }, '· ' + w)))
+                : null)),
+
+          settingsForm.error ? rawH('div', { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null,
+          rawH('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
+            button(st('取消', 'Cancel'), () => setSettingsForm(null), { disabled: settingsForm.saving }),
+            button(settingsForm.saving ? st('保存中…', 'Saving…') : st('保存', 'Save'), saveSettings, { primary: true, disabled: settingsForm.saving }))))
+        })() : null,
+        workbenchSettingsOpen ? (() => {
+          const wt = (zh, en) => (uiLang === 'en' ? en : zh)
+          const autoSaveOn = Boolean(state && state.autoSave)
+          const imgToolsInfo = state && state.imageTools ? state.imageTools : null
+          const imgToolsEnabled = Boolean(imgToolsInfo && imgToolsInfo.enabled)
+          const imgToolsBusy = Boolean(imgToolsInfo && imgToolsInfo.busy)
+          const switchRow = (title, desc, checked, ariaLabel, onToggle, disabled) => rawH('div', { className: 'tw-entry-setting' },
+            rawH('div', { className: 'tw-entry-setting-text' },
+              rawH('div', { className: 'tw-entry-setting-title' }, title),
+              rawH('div', { className: 'tw-entry-setting-desc' }, desc)),
+            rawH('button', {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': checked,
+              'aria-label': ariaLabel,
+              disabled: Boolean(disabled),
+              className: 'tw-switch' + (checked ? ' is-on' : ''),
+              style: disabled ? { opacity: 0.55, cursor: 'default' } : undefined,
+              onClick: onToggle,
+            }, rawH('span', { className: 'tw-switch-thumb', 'aria-hidden': true })))
+          return rawH('div', {
+            key: 'workbench-settings-modal',
+            className: 'tw-panel-overlay',
+            style: { background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'grid', placeItems: 'center', padding: 18 },
+            onClick: (event) => { if (event.target === event.currentTarget) setWorkbenchSettingsOpen(false) },
+          },
+          rawH('section', {
+            className: 'tw-card tw-form',
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-label': wt('工作台设置', 'Workbench Settings'),
+            style: { padding: 18, display: 'grid', gap: 12, width: 'min(580px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
+          },
+          rawH('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+            rawH('div', { style: { fontSize: 15, fontWeight: 500, color: c.text } }, wt('工作台设置', 'Workbench Settings')),
+            rawH('div', { style: { flex: 1 } }),
+            rawH('button', {
+              type: 'button', onClick: () => setWorkbenchSettingsOpen(false), title: wt('关闭', 'Close'), 'aria-label': wt('关闭', 'Close'),
+              style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
+            }, '✕')),
+          rawH('div', { className: 'tw-settings-note' },
+            wt('以下均为工作台界面与插件偏好，修改后立即生效；引擎路径、端口、显存/GPU、量化、编码及 Tela 原生参数请在引擎栏右侧的「引擎设置」中修改。',
+              'These workbench UI and plugin preferences take effect immediately. For engine paths, port, VRAM/GPU limits, quantization, encoding, and native Tela flags, open Engine Settings in the engine bar.')),
+          rawH(HeaderEntrySetting),
+          rawH('div', { className: 'tw-entry-setting' },
+            rawH('div', { className: 'tw-entry-setting-text' },
+              rawH('div', { className: 'tw-entry-setting-title' }, wt('界面语言 / Language', 'Interface language / 界面语言')),
+              rawH('div', { className: 'tw-entry-setting-desc' }, wt('仅切换 Tela 工作台语言，不影响 DSH 宿主界面。', 'Only switches Tela Workbench language without changing DSH itself.'))),
+            rawH('div', { style: { display: 'inline-flex', gap: 6, flex: '0 0 auto' } },
+              button('中文', () => setUiLang('zh'), {
+                primary: uiLang === 'zh',
+                style: { padding: '5px 12px', fontSize: 12 },
+              }),
+              button('English', () => setUiLang('en'), {
+                primary: uiLang === 'en',
+                style: { padding: '5px 12px', fontSize: 12 },
+              }))),
+          switchRow(
+            wt('默认自动保存生成结果', 'Auto-save generated outputs'),
+            wt('视频任务完成后自动下载保存到本地输出目录；与各生成页内的勾选框同步。', 'Automatically download finished video jobs to the local output folder; synced with the checkbox in each tab.'),
+            autoSaveOn,
+            wt('切换默认自动保存', 'Toggle auto-save'),
+            () => run(async () => {
+              await call('POST', '/autosave', { enabled: !autoSaveOn })
+              await refresh()
+            })),
+          switchRow(
+            wt('DSH 本地生图 / 改图能力', 'DSH local image generation / editing'),
+            wt('允许 DSH 对话代理调用本机 Tela 生成或编辑图片；与顶部硬件监控条右侧开关同步。', 'Allow DSH agents to invoke local Tela image generation and editing tools; synced with the toggle in the hardware strip.'),
+            imgToolsEnabled,
+            wt('切换 DSH 本地生图 / 改图能力', 'Toggle DSH local image tools'),
+            () => toggleImageTools(),
+            imgToolsBusy),
+          rawH('div', { style: { display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12 } },
+            button(wt('完成', 'Done'), () => setWorkbenchSettingsOpen(false), { primary: true }))))
+        })() : null,
         llmModal ? (() => {
           const lt = (zh, en) => (uiLang === 'en' ? en : zh)
           const snap = llmModal.snapshot
@@ -17064,7 +17562,7 @@ const normalizeRefSlots = (refs, limit) => {
               : '· 长视频：整体想法、AI 动态计划、手动分段长文、片段提示词\n')
             + '· 超分：勾选和拖入的源文件、已完成/已失败的任务记录\n'
             + '· 视频库：勾选状态\n\n'
-            + '不会动：\n· 模型配置 / 路径设置\n'
+            + '不会动：\n· 模型配置 / 引擎设置\n'
             + '· 自动保存、显存设置\n'
             + '· 图片提示词模板库、固定底稿、AI 扩写语言\n'
             + '· 已经生成的视频、图片和上传到 input 的素材\n'

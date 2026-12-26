@@ -50,6 +50,20 @@ import {
   pickPiAiSettingsNs,
   validateCustomProviderInput,
 } from './llm-config.js'
+import {
+  VRAM_CHOICES,
+  GPU_CHOICES,
+  IMAGE_OUTPUT_FORMATS,
+  DEFAULT_ENGINE_OPTIONS,
+  normalizeEngineOptions,
+  validateEngineOptions,
+  validatePort,
+  validateIdleMinutes,
+  buildEngineServeArgs,
+  buildEngineRenderArgs,
+  engineLaunchSignature,
+  parseExtraArgs,
+} from './engine-settings.js'
 
 const runOnce = promisify(execFile)
 
@@ -63,8 +77,10 @@ let SPILL_DIR = process.env.TELA_WORKBENCH_SPILL || ''
 let CACHE_DIR = process.env.TELA_WORKBENCH_CACHE || ''
 let OUTPUT_DIR = process.env.TELA_WORKBENCH_OUTPUT || ''
 let INPUT_DIR = process.env.TELA_WORKBENCH_INPUT || ''
-const PORT = Number(process.env.TELA_WORKBENCH_PORT || 8765)
-const BASE = `http://127.0.0.1:${PORT}`
+const DEFAULT_PORT = Number(process.env.TELA_WORKBENCH_PORT || 8765)
+let PORT = DEFAULT_PORT
+let configuredPort = DEFAULT_PORT
+const engineBase = () => `http://127.0.0.1:${PORT}`
 const ROUTE = '/api/tela-workbench'
 const LOG_LIMIT = 600
 let DIAG_FILE = process.env.TELA_WORKBENCH_LOG || ''
@@ -244,8 +260,10 @@ const engine = {
 }
 
 // Idle policy: heartbeats do not count as activity, jobs always win.
-const IDLE_FREE_MIN = Number(process.env.TELA_WORKBENCH_IDLE_FREE_MIN ?? 10)
-const IDLE_STOP_MIN = Number(process.env.TELA_WORKBENCH_IDLE_STOP_MIN ?? 60)
+const DEFAULT_IDLE_FREE_MIN = Number(process.env.TELA_WORKBENCH_IDLE_FREE_MIN ?? 10)
+const DEFAULT_IDLE_STOP_MIN = Number(process.env.TELA_WORKBENCH_IDLE_STOP_MIN ?? 60)
+let IDLE_FREE_MIN = DEFAULT_IDLE_FREE_MIN
+let IDLE_STOP_MIN = DEFAULT_IDLE_STOP_MIN
 let lastAction = Date.now()
 
 // --- live state stream -----------------------------------------------------
@@ -345,7 +363,7 @@ async function idleTick() {
   const idleMinutes = (Date.now() - lastAction) / 60000
   if (!engine.parked && IDLE_FREE_MIN > 0 && idleMinutes >= IDLE_FREE_MIN) {
     try {
-      await fetch(`${BASE}/free`, { method: 'POST', signal: AbortSignal.timeout(20000) })
+      await fetch(`${engineBase()}/free`, { method: 'POST', signal: AbortSignal.timeout(20000) })
       engine.parked = true
       pushState(true)
       diag(`idle ${IDLE_FREE_MIN}m: freed VRAM (process kept)`)
@@ -461,7 +479,7 @@ function isTelaHealth(value) {
 
 async function health() {
   try {
-    const res = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2500) })
+    const res = await fetch(`${engineBase()}/health`, { signal: AbortSignal.timeout(2500) })
     if (!res.ok) return null
     const data = await res.json()
     // Another local service may also answer /health. Treat the Tela-specific
@@ -655,17 +673,28 @@ async function resolvePreset() {
 // Finished jobs are downloaded automatically unless the user turns this off.
 let autoSaveEnabled = true
 
-// Resource caps are start-up flags, so they live in the profile config and take
-// effect on the next engine start. `auto`/`100` mean "no cap".
-// tela accepts any `<GiB>gb`; these are the documented steps.
-const VRAM_CHOICES = ['auto', '3gb', '4gb', '6gb', '8gb', '12gb', '16gb', '24gb', '32gb', '40gb', '48gb', '64gb', '80gb']
-const GPU_CHOICES = [100, 80, 60, 40]
+// Resource caps and native engine flags are start-up options stored in the
+// profile config and applied on the next engine start.
 
 async function resolveResources() {
   const config = await readConfig()
   const vramBudget = VRAM_CHOICES.includes(config.vramBudget) ? config.vramBudget : 'auto'
   const gpuLimit = GPU_CHOICES.includes(Number(config.gpuLimit)) ? Number(config.gpuLimit) : 100
   return { vramBudget, gpuLimit }
+}
+
+async function resolveEngineOptions() {
+  const config = await readConfig()
+  return normalizeEngineOptions(config.engineOptions || DEFAULT_ENGINE_OPTIONS)
+}
+
+async function loadRuntimeSettingsFromConfig() {
+  const config = await readConfig().catch(() => ({}))
+  if (typeof config.autoSave === 'boolean') autoSaveEnabled = config.autoSave
+  try { configuredPort = validatePort(config.port, DEFAULT_PORT) } catch { configuredPort = DEFAULT_PORT }
+  if (!engine.child && !engine.adopted) PORT = configuredPort
+  try { IDLE_FREE_MIN = validateIdleMinutes(config.idleFreeMin, '闲置释放显存时间', DEFAULT_IDLE_FREE_MIN) } catch { IDLE_FREE_MIN = DEFAULT_IDLE_FREE_MIN }
+  try { IDLE_STOP_MIN = validateIdleMinutes(config.idleStopMin, '闲置自动停止时间', DEFAULT_IDLE_STOP_MIN) } catch { IDLE_STOP_MIN = DEFAULT_IDLE_STOP_MIN }
 }
 
 async function writeRuntimePreset(pageId, version) {
@@ -944,11 +973,12 @@ function versionFingerprint(pageId, version) {
   })
 }
 
-function buildServeArgs(pageId, version, runtimePreset, resources) {
+function buildServeArgs(pageId, version, runtimePreset, resources, engineOptions = DEFAULT_ENGINE_OPTIONS) {
+  const opts = normalizeEngineOptions(engineOptions)
   const args = [
     'serve',
     '--preset', runtimePreset,
-    '--quant', 'text=auto',
+    '--quant', 'text=' + (opts.quantText || 'auto'),
   ]
   const imagePage = PAGE_DEFS[pageId] && PAGE_DEFS[pageId].pipeline === 'image'
   if (imagePage) {
@@ -959,7 +989,7 @@ function buildServeArgs(pageId, version, runtimePreset, resources) {
     if (version.files.videoVae) args.push('--video-vae', version.files.videoVae)
   } else {
     if (version.kind !== 'dwd') {
-      args.push('--quant', 'vae-video-dec=' + videoDecodeQuant(version))
+      args.push('--quant', 'vae-video-dec=' + (opts.quantVaeVideoDec || videoDecodeQuant(version)))
       args.push('--video-vae', version.files.videoVae)
       // The decoder is a separate path inside Tela. Passing the selected VAE
       // explicitly avoids Tela falling back to a bare filename under its own
@@ -976,6 +1006,7 @@ function buildServeArgs(pageId, version, runtimePreset, resources) {
   }
   if (resources.vramBudget !== 'auto') args.push('--vram-budget', resources.vramBudget)
   if (resources.gpuLimit < 100) args.push('--gpu-limit', String(resources.gpuLimit) + '%')
+  args.push(...buildEngineServeArgs(opts, resources))
   return args
 }
 
@@ -1041,6 +1072,7 @@ async function spawnEngineForTarget(target) {
     throw error
   }
   const resources = await resolveResources()
+  const engineOptions = await resolveEngineOptions()
   // A start may have been queued or validated while an upscale was admitted.
   // Re-check immediately before spawning so the two GPU clients cannot overlap.
   if (hasActiveWork()) {
@@ -1048,7 +1080,7 @@ async function spawnEngineForTarget(target) {
     error.status = 409
     throw error
   }
-  const args = buildServeArgs(target.pageId, target.version, target.runtimePreset, resources)
+  const args = buildServeArgs(target.pageId, target.version, target.runtimePreset, resources, engineOptions)
   const session = {
     preset: target.runtimePreset,
     checkpoint: target.checkpoint,
@@ -1058,6 +1090,7 @@ async function spawnEngineForTarget(target) {
     versionName: target.versionName,
     kind: target.kind,
     fingerprint: target.fingerprint,
+    launchSignature: engineLaunchSignature(resources, engineOptions),
     startedAt: Date.now(),
     served: '',
   }
@@ -1116,9 +1149,14 @@ async function startEngineLocked(pageId = 'fl', versionId = '') {
   const target = await resolveEngineTarget(pageId, versionId)
   const live = Boolean(engine.child || engine.adopted)
   if (live) {
-    const sameTarget = engine.session && engine.session.pageId === target.pageId
+    const nextResources = await resolveResources()
+    const nextEngineOptions = await resolveEngineOptions()
+    const nextLaunchSignature = engineLaunchSignature(nextResources, nextEngineOptions)
+    const sameTarget = configuredPort === PORT
+      && engine.session && engine.session.pageId === target.pageId
       && engine.session.versionId === target.versionId
       && engine.session.fingerprint === target.fingerprint
+      && engine.session.launchSignature === nextLaunchSignature
     if (sameTarget) {
       const snapshot = await health()
       if ((snapshot && snapshot.ready) || engine.status === 'ready' || engine.readyAt) {
@@ -1137,7 +1175,9 @@ async function startEngineLocked(pageId = 'fl', versionId = '') {
       throw error
     }
     await stopEngine().catch(() => undefined)
+    PORT = configuredPort
   } else {
+    PORT = configuredPort
     if (hasActiveWork()) {
       const error = new Error('当前还有生成任务或超分在使用显卡，等完成后再启动引擎')
       error.status = 409
@@ -1286,7 +1326,7 @@ async function submitJob(input) {
     form.append('ref', new Blob([bytes], { type }), path.basename(file))
     uploadedRefs.push(path.basename(file))
   }
-  const res = await fetch(`${BASE}/v1/videos`, { method: 'POST', body: form })
+  const res = await fetch(`${engineBase()}/v1/videos`, { method: 'POST', body: form })
   const payload = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
   const record = {
@@ -1312,7 +1352,7 @@ async function submitJob(input) {
 }
 
 async function pollJob(id) {
-  const res = await fetch(`${BASE}/v1/videos/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(10000) })
+  const res = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(10000) })
   const payload = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
   // The engine reports errors as an object; flatten it so the panel can show text.
@@ -1507,9 +1547,9 @@ async function generateImage(input) {
   if (size && !/^\d{2,5}x\d{2,5}$/i.test(size)) {
     throw Object.assign(new Error('图片尺寸格式不对，应为 宽x高'), { status: 400 })
   }
-  const outputFormat = ['png', 'jpeg', 'webp'].includes(String(input.outputFormat || '').toLowerCase())
-    ? String(input.outputFormat).toLowerCase()
-    : 'png'
+  const engineOpts = await resolveEngineOptions()
+  const rawFormat = String(input.outputFormat || engineOpts.imageOutputFormat || '').toLowerCase()
+  const outputFormat = IMAGE_OUTPUT_FORMATS.includes(rawFormat) ? rawFormat : 'png'
   const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
   const randomSeed = rawSeed === '' || rawSeed === '-1'
   if (!randomSeed && !/^\d+$/.test(rawSeed)) {
@@ -1534,7 +1574,7 @@ async function generateImage(input) {
   let extraRefs = []
   let facefix = false
   if (mode === 'text') {
-    response = await fetch(`${BASE}/v1/images/generations`, {
+    response = await fetch(`${engineBase()}/v1/images/generations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fields),
@@ -1608,7 +1648,7 @@ async function generateImage(input) {
         body.mask_invert = maskInvert
       }
       if (extraRefs.length) body.refs = extraRefs.map(imageDataUri)
-      response = await fetch(`${BASE}/v1/images/edits`, {
+      response = await fetch(`${engineBase()}/v1/images/edits`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -1626,7 +1666,7 @@ async function generateImage(input) {
       for (const source of sources) {
         form.append('image', new Blob([source.bytes], { type: source.type }), source.name)
       }
-      response = await fetch(`${BASE}/v1/images/edits`, {
+      response = await fetch(`${engineBase()}/v1/images/edits`, {
         method: 'POST',
         body: form,
         signal: AbortSignal.timeout(600000),
@@ -2246,7 +2286,8 @@ async function startUpscaleUnlocked({ source, modelId, scale, createdAt }) {
   const output = await uniqueOutput(stem, kind)
   const args = upscaleLaunchArgs(file, output, version, factor)
   const resources = await resolveResources()
-  if (resources.vramBudget !== 'auto') args.push('--vram-budget', resources.vramBudget)
+  const engineOptions = await resolveEngineOptions()
+  args.push(...buildEngineRenderArgs(engineOptions, resources))
 
   const id = 'up_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const created = Number(createdAt) > 0 ? Number(createdAt) : Date.now()
@@ -2469,7 +2510,7 @@ async function saveJob(id, preferredName) {
   const stem = safeStem(preferredName || (record && record.name) || '')
   const base = stem || String(id).replace(/[^A-Za-z0-9._-]/g, '_')
   const target = await uniqueOutput(base)
-  const res = await fetch(`${BASE}/v1/videos/${encodeURIComponent(id)}/content`, { signal: AbortSignal.timeout(120000) })
+  const res = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}/content`, { signal: AbortSignal.timeout(120000) })
   if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`)
   const bytes = Buffer.from(await res.arrayBuffer())
   await fsp.writeFile(target, bytes)
@@ -5850,6 +5891,26 @@ async function validateVersion(pageId, version) {
       })
     }
   }
+  if (pageId === 'remake' || pageId === 'scene' || pageId === 'repaint') {
+    const p = version.params || {}
+    if (p.knots && !normalizeKnotText(p.knots)) {
+      errors.push({ role: 'knots', roleLabel: 'Sigma 值', message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）', path: '' })
+    }
+    if (p.cfg !== undefined && String(p.cfg).trim() !== '' && !(Number.isFinite(Number(p.cfg)) && Number(p.cfg) >= 0)) {
+      errors.push({ role: 'cfg', roleLabel: 'CFG', message: 'CFG 必须是非负数字', path: '' })
+    }
+    if (p['keyframe-until'] !== undefined && String(p['keyframe-until']).trim() !== ''
+      && !(Number.isFinite(Number(p['keyframe-until'])) && Number(p['keyframe-until']) >= 0 && Number(p['keyframe-until']) <= 1)) {
+      errors.push({ role: 'keyframe-until', roleLabel: 'keyframe-until', message: 'keyframe-until 必须在 0 到 1 之间', path: '' })
+    }
+    if (p.megapixels !== undefined && String(p.megapixels).trim() !== ''
+      && !(Number.isFinite(Number(p.megapixels)) && Number(p.megapixels) > 0)) {
+      errors.push({ role: 'megapixels', roleLabel: 'megapixels', message: 'megapixels 必须是大于 0 的数字', path: '' })
+    }
+    if (p.audio && !['forced', 'generate', 'none'].includes(String(p.audio).trim())) {
+      errors.push({ role: 'audio', roleLabel: 'audio', message: 'audio 仅支持 forced、generate 或 none', path: '' })
+    }
+  }
   // Upscaler and its VAE are a pair; a mismatch would only fail after model
   // loading, so catch it before the engine is allowed to start.
   if (pageId === 'upscale') {
@@ -7248,7 +7309,7 @@ async function handle(req, res, host) {
     // serves; they can differ when a preset omits `checkpoint=`.
     if (status === 'ready' && !engine.session.served) {
       try {
-        const served = await fetch(`${BASE}/v1/models`, { signal: AbortSignal.timeout(2000) })
+        const served = await fetch(`${engineBase()}/v1/models`, { signal: AbortSignal.timeout(2000) })
         if (served.ok) {
           const payload = await served.json()
           const list = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.data) ? payload.data : [])
@@ -7284,6 +7345,10 @@ async function handle(req, res, host) {
         probeStale,
         canSubmit: Boolean(live && ((snapshot && snapshot.ready) || engine.readyAt)),
         port: PORT,
+        configuredPort,
+        idleFreeMin: IDLE_FREE_MIN,
+        idleStopMin: IDLE_STOP_MIN,
+        imageOutputFormat: (await resolveEngineOptions()).imageOutputFormat,
       readyAt: engine.readyAt,
       startedAt: engine.startedAt,
         error: engine.error,
@@ -7853,7 +7918,7 @@ if (sub === '/model-config/save' && method === 'POST') {
   if (sub === '/free' && method === 'POST') {
     if (!(engine.child || engine.adopted)) return sendJson(res, 409, { error: '引擎没有在运行' })
     try {
-      const upstream = await fetch(`${BASE}/free`, { method: 'POST', signal: AbortSignal.timeout(60000) })
+      const upstream = await fetch(`${engineBase()}/free`, { method: 'POST', signal: AbortSignal.timeout(60000) })
       engine.parked = true
       lastAction = Date.now()
       pushState(true)
@@ -7876,6 +7941,16 @@ if (sub === '/model-config/save' && method === 'POST') {
 
   if (sub === '/settings' && method === 'GET') {
     const config = await readConfig()
+    const resources = await resolveResources()
+    const engineOptions = normalizeEngineOptions(config.engineOptions || DEFAULT_ENGINE_OPTIONS)
+    let extraArgsWarnings = []
+    if (engineOptions.extraArgs) {
+      try {
+        extraArgsWarnings = parseExtraArgs(engineOptions.extraArgs, engineOptions, resources).warnings
+      } catch (error) {
+        extraArgsWarnings = [String((error && error.message) || error)]
+      }
+    }
     return sendJson(res, 200, {
       settings: {
         exe: config.exe || '',
@@ -7883,51 +7958,173 @@ if (sub === '/model-config/save' && method === 'POST') {
         comfyDir: config.comfyDir || '',
         textEncoder: config.textEncoder || '',
         upscaleModel: config.upscaleModel || '',
+        port: configuredPort,
+        idleFreeMin: IDLE_FREE_MIN,
+        idleStopMin: IDLE_STOP_MIN,
+        vramBudget: resources.vramBudget,
+        gpuLimit: resources.gpuLimit,
+        engineOptions,
       },
-      effective: { ...paths },
+      effective: {
+        ...paths,
+        port: PORT,
+        configuredPort,
+        engineRunning: Boolean(engine.child || engine.adopted),
+        idleFreeMin: IDLE_FREE_MIN,
+        idleStopMin: IDLE_STOP_MIN,
+        vramBudget: resources.vramBudget,
+        gpuLimit: resources.gpuLimit,
+        imageOutputFormat: engineOptions.imageOutputFormat,
+      },
       detected: {
         exe: detection.exe || '',
         version: detection.version || '',
         modelsDir: detection.doctor && detection.doctor.models ? detection.doctor.models.dir : '',
       },
+      extraArgsWarnings,
     })
   }
 
   if (sub === '/settings' && method === 'POST') {
     const body = await readJsonBody(req)
-    const patch = {}
-    for (const key of SETTINGS_KEYS) {
-      if (!(key in body)) continue
-      const value = String(body[key] || '').trim()
-      if (value) {
-        let stats = null
-        try { stats = await fsp.stat(value) } catch { stats = null }
-        if (!stats) {
-          return sendJson(res, 400, { error: key + ' 指向的路径不存在：' + value })
+    let result
+    try {
+      result = await withConfigMutationLock(async () => {
+        const currentConfig = await readConfigForWrite()
+        const currentResources = {
+          vramBudget: VRAM_CHOICES.includes(currentConfig.vramBudget) ? currentConfig.vramBudget : 'auto',
+          gpuLimit: GPU_CHOICES.includes(Number(currentConfig.gpuLimit)) ? Number(currentConfig.gpuLimit) : 100,
         }
-        const wantsDir = key === 'modelsDir' || key === 'comfyDir'
-        if (wantsDir && !stats.isDirectory()) {
-          return sendJson(res, 400, { error: key + ' 要填文件夹，不是文件：' + value })
+        const currentEngineOptions = normalizeEngineOptions(currentConfig.engineOptions || DEFAULT_ENGINE_OPTIONS)
+        const patch = {}
+        let pathChanged = false
+        let restartAffecting = false
+
+        for (const key of SETTINGS_KEYS) {
+          if (!(key in body)) continue
+          if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') {
+            throw Object.assign(new Error(key + ' 必须是字符串'), { status: 400 })
+          }
+          const value = String(body[key] || '').trim()
+          if (value) {
+            let stats = null
+            try { stats = await fsp.stat(value) } catch { stats = null }
+            if (!stats) {
+              throw Object.assign(new Error(key + ' 指向的路径不存在：' + value), { status: 400 })
+            }
+            const wantsDir = key === 'modelsDir' || key === 'comfyDir'
+            if (wantsDir && !stats.isDirectory()) {
+              throw Object.assign(new Error(key + ' 要填文件夹，不是文件：' + value), { status: 400 })
+            }
+            if (!wantsDir && !stats.isFile()) {
+              throw Object.assign(new Error(key + ' 要填文件，不是文件夹：' + value), { status: 400 })
+            }
+          }
+          if ((currentConfig[key] || '') !== value) {
+            pathChanged = true
+            restartAffecting = true
+          }
+          patch[key] = value
         }
-        if (!wantsDir && !stats.isFile()) {
-          return sendJson(res, 400, { error: key + ' 要填文件，不是文件夹：' + value })
+
+        let nextPort = configuredPort
+        if ('port' in body) {
+          nextPort = validatePort(body.port, DEFAULT_PORT)
+          patch.port = nextPort
+          if (nextPort !== configuredPort) restartAffecting = true
         }
-      }
-      patch[key] = value
+
+        let nextIdleFree = IDLE_FREE_MIN
+        if ('idleFreeMin' in body) {
+          nextIdleFree = validateIdleMinutes(body.idleFreeMin, '闲置释放显存时间', DEFAULT_IDLE_FREE_MIN)
+          patch.idleFreeMin = nextIdleFree
+        }
+
+        let nextIdleStop = IDLE_STOP_MIN
+        if ('idleStopMin' in body) {
+          nextIdleStop = validateIdleMinutes(body.idleStopMin, '闲置自动停止时间', DEFAULT_IDLE_STOP_MIN)
+          patch.idleStopMin = nextIdleStop
+        }
+
+        const nextResources = { ...currentResources }
+        if ('vramBudget' in body) {
+          const value = String(body.vramBudget || 'auto')
+          if (!VRAM_CHOICES.includes(value)) throw Object.assign(new Error('不支持的显存上限'), { status: 400 })
+          patch.vramBudget = value
+          nextResources.vramBudget = value
+          if (value !== currentResources.vramBudget) restartAffecting = true
+        }
+        if ('gpuLimit' in body) {
+          const limit = Number(body.gpuLimit)
+          if (!GPU_CHOICES.includes(limit)) throw Object.assign(new Error('不支持的 GPU 上限'), { status: 400 })
+          patch.gpuLimit = limit
+          nextResources.gpuLimit = limit
+          if (limit !== currentResources.gpuLimit) restartAffecting = true
+        }
+
+        let nextEngineOptions = currentEngineOptions
+        let extraArgsWarnings = []
+        if ('engineOptions' in body) {
+          const validated = validateEngineOptions(body.engineOptions, currentEngineOptions, nextResources)
+          nextEngineOptions = validated.options
+          extraArgsWarnings = validated.warnings
+          if (JSON.stringify(nextEngineOptions) !== JSON.stringify(currentEngineOptions)) {
+            const nonRestart = nextEngineOptions.imageOutputFormat !== currentEngineOptions.imageOutputFormat
+              && JSON.stringify({ ...nextEngineOptions, imageOutputFormat: 'png' })
+                === JSON.stringify({ ...currentEngineOptions, imageOutputFormat: 'png' })
+            if (!nonRestart) restartAffecting = true
+          }
+          patch.engineOptions = nextEngineOptions
+        } else if (nextEngineOptions.extraArgs) {
+          try {
+            extraArgsWarnings = parseExtraArgs(nextEngineOptions.extraArgs, nextEngineOptions, nextResources).warnings
+          } catch { /* surfaced via GET /settings */ }
+        }
+
+        await writeConfigFileUnlocked(Object.assign({}, currentConfig, patch))
+        return {
+          patch, pathChanged, restartAffecting,
+          nextPort, nextIdleFree, nextIdleStop,
+          nextResources, nextEngineOptions, extraArgsWarnings,
+        }
+      })
+    } catch (error) {
+      return sendJson(res, error.status || 400, { error: error.message })
     }
-    await writeConfig(patch)
-    if ('exe' in patch) {
+
+    configuredPort = result.nextPort
+    if (!engine.child && !engine.adopted && engineStartPending === 0) PORT = configuredPort
+    IDLE_FREE_MIN = result.nextIdleFree
+    IDLE_STOP_MIN = result.nextIdleStop
+
+    if ('exe' in result.patch) {
       telaInstall.error = ''
       telaInstall.finishedAt = 0
     }
-    await refreshPaths()
-    // Saving paths is an explicit user action, so re-read the environment in
-    // the same breath: the warnings and counts below then always match the
-    // paths that were just saved instead of mixing old doctor output with new
-    // paths (which made half the warnings disappear until a manual rescan).
-    await detectTela()
-    diag(`settings updated models=${paths.models} comfy=${paths.comfy || '-'} text=${paths.text || '-'}`)
-    return sendJson(res, 200, { effective: { ...paths }, detected: detectionSummary() })
+    if (result.pathChanged) {
+      await refreshPaths()
+      await detectTela()
+    }
+    const engineRunning = Boolean(engine.child || engine.adopted)
+    diag(`settings updated models=${paths.models} comfy=${paths.comfy || '-'} port=${PORT}/${configuredPort} restart=${result.restartAffecting && engineRunning}`)
+    pushState(true)
+    return sendJson(res, 200, {
+      effective: {
+        ...paths,
+        port: PORT,
+        configuredPort,
+        engineRunning,
+        idleFreeMin: IDLE_FREE_MIN,
+        idleStopMin: IDLE_STOP_MIN,
+        vramBudget: result.nextResources.vramBudget,
+        gpuLimit: result.nextResources.gpuLimit,
+        imageOutputFormat: result.nextEngineOptions.imageOutputFormat,
+      },
+      detected: detectionSummary(),
+      engineOptions: result.nextEngineOptions,
+      extraArgsWarnings: result.extraArgsWarnings,
+      restartRequired: Boolean(result.restartAffecting && engineRunning),
+    })
   }
 
   if (sub === '/llm-config' && method === 'GET') {
@@ -9043,7 +9240,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     const cacheDir = path.join(os.tmpdir(), 'tela-preview')
     const file = path.join(cacheDir, String(id).replace(/[^A-Za-z0-9._-]/g, '_') + '.mp4')
     if (!existsSync(file)) {
-      const upstream = await fetch(`${BASE}/v1/videos/${encodeURIComponent(id)}/content`, {
+      const upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}/content`, {
         signal: AbortSignal.timeout(120000),
       })
       if (!upstream.ok || !upstream.body) {
@@ -9062,7 +9259,7 @@ if (sub === '/model-config/save' && method === 'POST') {
     if (!body.id) return sendJson(res, 400, { error: 'missing id' })
     let engineResult = null
     try {
-      const upstream = await fetch(`${BASE}/v1/videos/${encodeURIComponent(body.id)}`, {
+      const upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(body.id)}`, {
         method: 'DELETE',
         signal: AbortSignal.timeout(15000),
       })
@@ -10090,16 +10287,12 @@ export function apply(ctx) {
   // must still be able to see that something is running.
   recoverUpscaleRun().catch(() => undefined)
 
-  // Restore the auto-save preference from the profile config.
-  readConfig().then((config) => {
-    if (typeof config.autoSave === 'boolean') autoSaveEnabled = config.autoSave
-  }).catch(() => undefined)
-
   // Discovery runs once at load in the background: the panel asks for /state
   // immediately and should not wait on two child processes.
   // Profile first, so working dirs/logs never fall back to a hardcoded D:\tela.
   ensureProfileDir().then(async () => {
     applyProfileDirs()
+    await loadRuntimeSettingsFromConfig()
     await ensureConfigMigrated()
     await loadImageToolsPreference()
     return detectTela()
