@@ -22,7 +22,15 @@ Follow these rules for every feature or fix in `dsh-tela` so the plugin feels li
 
 ### 3. Keep `index.js` and `client.js` From Growing Unmaintainable
 - `index.js` and `client.js` are already large monoliths. Extract all new pure domain logic (validation, CLI arg building, GPU profiling, candidate ranking, stack recipes, prompt harnesses) into focused ES modules (like `engine-settings.js`, `llm-config.js`, `model-recipes.js`) with direct `node:test` unit tests.
-- Whenever a new runtime JS module is added, add it to `package.json`'s `files` array and its test file to `scripts.test`.
+- **Where new code goes** (see `docs/MODULARIZATION_PLAN.md`):
+  - New backend features/domains belong in focused ES modules under `src/server/` (or existing top-level domain modules), NOT appended inline to `index.js`. Keep `index.js` limited to wiring, thin route dispatch, and Cordis lifecycle until the phased split completes.
+  - When adding a new UI modal, tab, or non-trivial helper while `client.js` is still pre-bundler, keep its pure logic in a testable ES module and avoid growing `Panel()` with inline sub-renders; once `src/client/` + `build-client.mjs` is in place, put every new modal/tab/style/i18n slice in its own file under `src/client/` and rebuild `client.js`.
+  - Whenever a new runtime JS module or `src/` directory is added, ensure it is covered by `package.json`'s `files` array and its unit test file is wired into `scripts.test`.
+  - Keep structural refactors (moving code into modules) in separate commits from behavior changes so diffs stay auditable.
+- **Split by cohesion, NEVER game line counts (Anti-Cosmetic-Shrinking Rule)**:
+  - There is NO hard line-count quota that justifies degrading readability. A file should be split because it mixes distinct responsibilities or ownership boundaries — not to squeeze under an arbitrary number.
+  - **Explicitly forbidden**: deleting or gutting useful comments/JSDoc, rewriting clear prose into terse cryptic fragments, collapsing multi-line formatting onto dense one-liners, abbreviating clear variable names, or shattering cohesive logic into dozens of 15-line pass-through wrapper files just to make line counts look smaller.
+  - When moving code during modularization, **preserve its explanatory comments and formatting** verbatim unless the underlying behavior itself changed.
 - Do not add speculative abstractions, dead modals/components, or duplicate regex rules across files without keeping them aligned and tested.
 
 ### 4. Frontend Hygiene (`client.js`)
