@@ -32,171 +32,7 @@ var __dshTelaPlugin = (() => {
   // dsh-external-react:react
   var react_default = __dshRequire("react");
 
-  // src/client/entry.js
-  var rawH = react_default.createElement;
-  var LANG_KEY = "tela-workbench.lang.v1";
-  var uiLang = "zh";
-  try {
-    const savedLang = window.localStorage.getItem(LANG_KEY);
-    if (savedLang === "en" || savedLang === "zh") uiLang = savedLang;
-  } catch {
-  }
-  var langListeners = /* @__PURE__ */ new Set();
-  function setUiLang(next) {
-    if (next !== "zh" && next !== "en") return;
-    const changed = next !== uiLang;
-    uiLang = next;
-    try {
-      window.localStorage.setItem(LANG_KEY, next);
-    } catch {
-    }
-    if (changed) {
-      for (const listener of Array.from(langListeners)) {
-        try {
-          listener();
-        } catch {
-        }
-      }
-    }
-  }
-  __name(setUiLang, "setUiLang");
-  function useUiLang() {
-    const [, setTick] = react_default.useState(0);
-    react_default.useEffect(() => {
-      const listener = /* @__PURE__ */ __name(() => setTick((value) => value + 1), "listener");
-      langListeners.add(listener);
-      return () => {
-        langListeners.delete(listener);
-      };
-    }, []);
-    return uiLang;
-  }
-  __name(useUiLang, "useUiLang");
-  var HEADER_ENTRY_KEY = "tela-workbench.header-entry.v1";
-  var showHeaderEntry = true;
-  try {
-    const savedHeaderEntry = window.localStorage.getItem(HEADER_ENTRY_KEY);
-    if (savedHeaderEntry === "0" || savedHeaderEntry === "false") showHeaderEntry = false;
-  } catch {
-  }
-  var headerEntryListeners = /* @__PURE__ */ new Set();
-  function setShowHeaderEntry(next) {
-    const value = Boolean(next);
-    const changed = value !== showHeaderEntry;
-    showHeaderEntry = value;
-    try {
-      window.localStorage.setItem(HEADER_ENTRY_KEY, value ? "1" : "0");
-    } catch {
-    }
-    if (changed) {
-      for (const listener of Array.from(headerEntryListeners)) {
-        try {
-          listener();
-        } catch {
-        }
-      }
-    }
-  }
-  __name(setShowHeaderEntry, "setShowHeaderEntry");
-  function useShowHeaderEntry() {
-    const [, setTick] = react_default.useState(0);
-    react_default.useEffect(() => {
-      const listener = /* @__PURE__ */ __name(() => setTick((value) => value + 1), "listener");
-      headerEntryListeners.add(listener);
-      return () => {
-        headerEntryListeners.delete(listener);
-      };
-    }, []);
-    return showHeaderEntry;
-  }
-  __name(useShowHeaderEntry, "useShowHeaderEntry");
-  var brandTitle = /* @__PURE__ */ __name(() => uiLang === "en" ? "Tela Workbench" : "Tela 工作台", "brandTitle");
-  var brandDescription = /* @__PURE__ */ __name(() => uiLang === "en" ? "Install and configure the engine; generate long videos / first-last frame / reference / remake / upscale and manage clips" : "安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片", "brandDescription");
-  var PROMPT_PREF_KEY = "tela-workbench.prompt-prefs.v1";
-  var PROMPT_GROUP_IDS = ["fl", "ref", "long"];
-  var PROMPT_GROUP_LABELS = { fl: "首尾帧", ref: "参考图", long: "长视频" };
-  var PROMPT_DEFAULT_IDS = {
-    fl: "default-fl-standard",
-    ref: "default-ref-standard",
-    long: "default-long-standard"
-  };
-  var PROMPT_DEFAULT_NAME = "标准 H3 提示词扩写";
-  var PROMPT_FIXED_REQUIREMENTS = {
-    fl: [
-      "H3 字段名与顺序：integrated_multimodal_description → overall_soundscape → non_diegetic_music。",
-      "FL2VA 官方指南一般偏好单镜头；用户明确要求，或故事/整体想法明确写了切镜头、镜头切换时，会使用多镜头并写 [Shot N]。若提供尾帧，尾帧必须在最后一个 [Shot N] 的结尾到达。",
-      "镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在片长内。",
-      "标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。",
-      "每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。",
-      "总时长必须匹配请求的片长；参考标签保持一致；优先具体视觉和声音细节；使用关键帧时说明首尾帧如何连接时间线。"
-    ],
-    ref: [
-      "H3 六段式字段名与顺序：subject_definitions → summary → retention_analysis → detailed_description → overall_soundscape → non_diegetic_music。",
-      "<Subject N> / <Picture N> / <Video N> / <Audio N> 标签在所有段落中保持同一含义；subject_definitions 定义引用内容，retention_analysis 说明保留或引用方式。",
-      "Ref2VA 可以使用一个或多个镜头；镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在片长内。",
-      "标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。",
-      "每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。",
-      "总时长必须匹配请求的片长；参考标签保持一致；优先具体视觉和声音细节。"
-    ],
-    long: [
-      "每个片段使用 H3 三段式字段名与顺序：integrated_multimodal_description → overall_soundscape → non_diegetic_music。",
-      "FL2VA 官方指南一般偏好单镜头；用户明确要求，或故事/整体想法明确写了切镜头、镜头切换时，会使用多镜头并写 [Shot N]。若提供尾帧，尾帧必须在最后一个 [Shot N] 的结尾到达。",
-      "每个片段的镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在当前片段时长内。",
-      "标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。",
-      "每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。",
-      "每段总时长必须匹配该段时长；参考标签保持一致；优先具体视觉和声音细节；使用关键帧时说明衔接。"
-    ]
-  };
-  var PROMPT_PLUGIN_REQUIREMENTS = {
-    fl: [],
-    ref: [],
-    long: [
-      "长视频片段数量与每段时长由界面字段决定；输出使用 片段1：、片段2：… 标记。",
-      "后续片段自动接上一段最后一帧，保持人物、场景、光线和动作连续。"
-    ]
-  };
-  function defaultPromptPrefs() {
-    const out = {};
-    for (const group of PROMPT_GROUP_IDS) {
-      out[group] = { profileId: PROMPT_DEFAULT_IDS[group] };
-    }
-    return out;
-  }
-  __name(defaultPromptPrefs, "defaultPromptPrefs");
-  function loadPromptPrefs() {
-    const out = defaultPromptPrefs();
-    try {
-      const raw = JSON.parse(window.localStorage.getItem(PROMPT_PREF_KEY) || "null");
-      if (raw && typeof raw === "object") {
-        for (const group of PROMPT_GROUP_IDS) {
-          if (!raw[group] || typeof raw[group] !== "object") continue;
-          if (typeof raw[group].profileId === "string" && raw[group].profileId) out[group].profileId = raw[group].profileId;
-        }
-      }
-    } catch {
-    }
-    return out;
-  }
-  __name(loadPromptPrefs, "loadPromptPrefs");
-  function fallbackPromptProfiles() {
-    const out = {};
-    for (const group of PROMPT_GROUP_IDS) {
-      out[group] = [{
-        id: PROMPT_DEFAULT_IDS[group],
-        group,
-        name: PROMPT_DEFAULT_NAME,
-        rules: [],
-        extra: ""
-      }];
-    }
-    return out;
-  }
-  __name(fallbackPromptProfiles, "fallbackPromptProfiles");
-  var PROMPT_TAB_GROUP = { fl: "fl", ref: "ref", feature: "long" };
-  function promptGroupForTab(tab) {
-    return PROMPT_TAB_GROUP[tab] || "fl";
-  }
-  __name(promptGroupForTab, "promptGroupForTab");
+  // src/client/i18n/en-dict.js
   var EN_DICT = { "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到 tela 安装文件夹下的 model\\vae 里。": "ComfyUI users: open ComfyUI's vae folder and copy minimax_h3_video_vae_*.safetensors and minimax_h3_audio_vae_fp32.safetensors into model\\vae in the tela installation folder.", "ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "Once ComfyUI users set the ComfyUI model directory, those models are used automatically and don't need to be downloaded; if you can't find them there, you can also copy the text encoder files into model\\text_encoders in the tela installation folder.", " 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。": " developed the local MiniMax-H3 video generation engine. Tela Workbench just wraps it as an easier-to-use panel in DSH; the actual inference, models, presets, and video generation all come from tela.", " 放参考图（最多 9 张）、参考视频、参考音频，写六段式提示词；参考图会按顺序对应 <Picture 1>、<Picture 2> 等标签。": " add reference images (up to 9), reference videos, and reference audio, then write a six-part prompt; reference images correspond in order to <Picture 1>, <Picture 2>, etc.", "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）": "· INT8 main model: qwen3vl_32b_minimax_h3_int8_convrot.safetensors (about 27 GB)", "模型放在别的位置（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 里）？那就填「模型目录」那一格。": 'Models stored elsewhere (neither in model under the tela installation folder nor in ComfyUI)? Then fill in the "Model directory" field.', "1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，保存后会自动扫描。": `1. Open "Path settings" and enter ComfyUI's models folder in "ComfyUI model directory"; it will scan automatically after saving.`, "1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。": '1. In the engine section, click "One-click download and install" and choose an installation folder (drive D recommended). The plugin will automatically install tela and ffmpeg.', " 里 agent-default-model 的 provider / model 两行，然后重启 DSH。": " and set the agent-default-model provider / model lines, then restart DSH.", " 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成": " connects the local tela (the local video generation engine for MiniMax-H3) to DSH. After installation, you can do the following in the panel with just mouse clicks: ", "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors": "· Audio VAE: e.g. minimax_h3_audio_vae_fp32.safetensors", "采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）": "Sampling steps table (defaults to 6-step sampling for the pika H3 build; leave empty to use the default; any custom values must decrease and end with 0)", "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。": "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below.", "「钉帧」把这张固定到某一帧；留空表示不固定。参考帧必须是画过的角色，不是原视频的截图。": '"Pin frame" holds this image at a specific frame; leave empty for no pin. Reference frames must be drawn characters, not screenshots from the original video.', "2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的；不需要复制。": "2. The main model, LoRA, and text encoder can be reused directly from ComfyUI; no need to copy them.", "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）": "(Width and height are rounded to the nearest multiple of 32, same as ComfyUI; frame count follows 17n+5 as required by the H3 model)", "提示词里用 <Audio 1> 指定说话人；有音频时提交会自动切到「生成音频」": 'Use <Audio 1> in the prompt to specify the speaker; when audio is present, submitting automatically switches to "Generate audio"', "tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。": "tela is the underlying video/audio generation engine and must be installed separately first (about 500 MB).", "4. 点「启动引擎」，等它显示就绪，去首尾帧页或参考图页提交第一条视频。": '4. Click "Start engine", wait until it shows ready, then go to the First/Last Frames tab or Reference Images tab to submit your first video.', "新用户（没用过 ComfyUI，本机也没安装 MiniMax 相关模型）": "New users (never used ComfyUI and no MiniMax models installed locally)", "后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量": "Later segments still have prompts; clear or delete them in the segment list first, then reduce the number of segments", "重新查找 tela.exe 并读取 tela doctor 报告": "Find tela.exe again and read the tela doctor report", "六段式提示词：说明人物保留、背景按 <Picture 1> 替换": "Six-part prompt: explain that the person is kept and the background is replaced with <Picture 1>", "需要 MiniMax H3 的视频 VAE 和音频 VAE：": "Requires the MiniMax H3 video VAE and audio VAE:", "上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库）": "An upscale process left over from the previous session is still running (the file will appear in the video library when it finishes)", "显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）": "VRAM limit: cap engine usage to leave room for other programs (takes effect after restarting the engine)", "取一段做新的引导视频（Viggle 建议 3–12 秒）": "Take a segment as the new guide video (Viggle recommends 3–12 s)", "2. 如果模型放在别处，把实际路径填进「模型目录」。": '2. If the models are stored elsewhere, enter the actual path in "Model directory".', "$d.Description = '选择安装文件夹'": "$d.Description = 'Select installation folder'", "清空页面里填写的草稿（不会动配置和已生成的文件）": "Clear the draft entered on this page (configuration and generated files are not affected)", "很慢或卡住可以取消，改用「打开发布页」手动下载": `If it's very slow or stuck, you can cancel and use "Open release page" to download manually`, "分段长文（每段以「片段1：」「片段2：」开头）": "Segmented script (each clip starts with 片段1： or 片段2：)", "_fp32.safetensors）：请放到 ": "_fp32.safetensors): please place it in ", "还没有安装 tela：先点「一键下载并安装」": `tela isn't installed yet: click "One-click download and install" first`, "把长文拆成片段，检查后一次性生成整条长视频": "Split the script into segments, review them, then generate the whole long video in one go", "关闭之后这些修改（包括文本编码器）会丢掉。": "Closing will discard these changes (including the text encoder).", "点一下，自动拆成片段并填到下面的提示词框": "Click to automatically split into segments and fill them into the prompt boxes below", "第 0 步：先切到「场景替换」并启动引擎": 'Step 0: first switch to "Scene replacement" and start the engine', "模型（INT4，16G 显存推荐）：": "Models (INT4, recommended for 16G VRAM):", "第 0 步：先切到「人物替换」并启动引擎": 'Step 0: first switch to "Person replacement" and start the engine', "# 由插件的预设配置生成，可直接修改": "# Generated from the plugin's preset configuration; you can edit it directly", " · 已请求停止（当前段跑完后停）": " · Stop requested (will stop after the current segment finishes)", "还没有配置模型，先去点「配置模型」": 'No models configured yet; click "Configure models" first', " 帧），请在第 ② 步点「裁到 ": ' frames); in Step ②, click "Trim to ', "还没选择（列表里能找到就不用选）": "Not selected yet (no need if you can find it in the list)", "整体想法（你写一句或一段故事）": "Overall idea (write a sentence or a short story)", "视频库是空的，先出片或拖入文件": "The video library is empty; generate a video or drag files in first", "当前模型不支持读图，只用了文字": "The current model doesn't support image input, so only text was used", "打开 tela 官方项目主页": "Open the official tela project page", "根据第 1 段首帧画面，写 ": "Using the first frame of segment 1, write ", " 秒；提示词时间范围要写到 ": " s; the prompt's time range must reach ", "所有文件 (*.*)|*.*": "All files (*.*)|*.*", "原来就用 tela 的用户": "Existing tela users", "长视频至少需要 2 个片段": "Long videos need at least 2 segments", "正在生成 / 已完成的视频": "Videos generating / completed", "下载 ffmpeg 失败：": "Failed to download ffmpeg: ", "至少需要 2 个存在的视频": "At least 2 existing videos are required", "INT4 VAE 下载页": "INT4 VAE download page", "首帧：不用（纯文字开头）": "First frame: none (text-only start)", "· 视频库：勾选状态\n\n": "· Video library: selection state\n\n", "没有附件服务，只用了文字": "No attachment service available; only text was used", "结束时间必须大于开始时间": "End time must be later than start time", "至少要拆出 2 个片段": "Must split into at least 2 segments", "第 1 段首帧（可选）": "Segment 1 first frame (optional)", "只能拖入 mp4 文件": "Only mp4 files can be dropped here", "先做第 ④ 步的提示词": "Complete the prompt in Step ④ first", "加速开关（spark）": "Acceleration switch (spark)", "只能合并视频库里的视频": "Only videos from the video library can be merged", "INT4 模型下载页": "INT4 model download page", "已上传第 1 段首帧": "Segment 1 first frame uploaded", "环境就绪：tela ": "Environment ready: tela ", "纯文字 AI 写长文": "Text-only AI long script", "拖入 mp4 也可以": "You can also drop an mp4 here", " 秒（跟随引导视频）": " s (follows guide video)", "cfg（一般不用改）": "cfg (usually no need to change)", "GitHub 返回 ": "GitHub returned ", "引擎没有返回这个视频": "The engine did not return this video", "tela 项目地址": "tela project URL", "（已读取首帧图片）": " (first frame image read)", "。更换方法：编辑 ": ". To change this, edit ", "已转成 24fps": "Converted to 24fps", "（dsh 工作台）": " (dsh Workbench)", "现在没有在跑长视频": "No long video is running right now", "怎么打开这个面板": "How to open this panel", "INT4 下载页": "INT4 download page", "没有找到放大模型": "No upscale models found", "源文件（视频库）": "Source file (video library)", "已保存到视频库：": "Saved to video library: ", "或把视频拖到这里": "or drag a video here", "不支持的显存上限": "Unsupported VRAM limit", "上传图片/视频": "Upload image/video", "已粘贴为目标帧": "Pasted as target frame", "已刷新当前数据": "Current data refreshed", "拆分长文到片段": "Split script into clips", "已完成的长视频": "Completed long videos", "⚠ 这块显卡（": "⚠ This GPU (", "先做第 ① 步": "Complete Step ① first", " 页 · 共 ": " page · total ", "（引擎未启动）": " (engine not started)", "引擎没有在运行": "The engine is not running", "收到 0 字节": "Received 0 bytes", "正在验证版本": "Verifying version", "选择文件夹…": "Choose folder…", "，点右边按钮": ", click the button on the right", "名称（可选）": "Name (optional)", "跟随引导视频": "Match guide video", "先选引导视频": "Select a guide video first", "没有种子记录": "No seed recorded", "不保存，关闭": "Close without saving", "太大（上限 ": " too large (limit ", "路径不存在：": "Path does not exist: ", " 版本 v": " version v", "草稿里有 ": "The draft has ", "时长（秒）": "Duration (s)", "停止长视频": "Stop long video", " 帧 · ": " frames · ", "可以提交了": "Ready to submit", "打开文件夹": "Open folder", "下一页 ›": "Next page ›", "文本编码器": "Text encoder", "合并失败：": "Merge failed: ", "文件不存在": "File not found", "上传超时": "Upload timed out", "放大查看": "View larger", "启动中…": "Starting…", "环境就绪": "Environment ready", "取消安装": "Cancel installation", "扫描中…": "Scanning…", "未知类型": "unknown type", "，但缺 ": ", but missing ", "已完成 ": "Completed ", "参考图-": "Reference image-", "引擎日志": "Engine logs", "已加入 ": "Added ", " 帧）：": "):", "参考帧 ": "Reference frame ", "已生成：": "Generated: ", "场景替换-": "scene-replacement-", "取消选中": "Deselect", "保存时间": "Saved at", "长视频-": "Long video-", "  片段": "  片段", "未检测": "Not detected", "显存 ": "VRAM ", "缺少：": "Missing: ", "渲染中": "Rendering", "失败：": "Failed: ", "文件夹": "Folder", "已选 ": "Selected ", "预计 ": "Est. ", "（第 ": " (frame ", " 帧）": ")", "清除": "Clear", "移除": "Remove", "下移": "Move down", "停止": "Stop", "失败": "Failed", "播放": "Play", "图片": "Image", "准备": "Preparing", "人物替换": "Person replacement", "钉帧": "Pin frame", "帧数": "Frames", "像素": "px", "可选": "Optional", "温度": "Temp", "强度": "Strength", "从": "From", 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).': 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).', "把 VAE（relayvsr_flash_vae_x2_fp32.safetensors）放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要子文件夹），然后重新扫描。": "Put the VAE (relayvsr_flash_vae_x2_fp32.safetensors) into model\\vae under the tela installation folder (place it directly there, not in a subfolder), then rescan.", "[reference generation] 把 <Video 1> 的背景和场景替换成 <Picture 1> 里的样子，人物、动作、镜头和原声保持不变。": "[reference generation] Replace the background and setting of <Video 1> with those in <Picture 1>, keeping the people, motion, camera, and original audio unchanged.", " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。": ` Play, open in folder, delete; select multiple to "Merge selected" and adjust the order; each row's "Continue from first/last frame" and "Continue with reference image" puts this video's last frame into a new shot.`, "[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。": "[reference generation] Replace the person in <Video 1> with <Subject 1>, keeping the motion, camera, and timing unchanged.", "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）": "· INT4 main model: qwen3vl_32b_minimax_h3_int4.safetensors (approx. 14.7 GB)", "在下面「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，其他都不用填，点保存；模型不用复制。": `Under "ComfyUI model directory" below, enter ComfyUI's models folder; nothing else needs to be filled in. Click Save; you don't need to copy the models.`, " 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长": " s; each clip 0.2–60 s (5–15 s recommended); the AI writes according to the number of clips and durations set here, so don't repeat the clip count or total duration in the overall idea", "做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；钉帧填这张图取自第几帧，留空也行。": "How to: extract a frame from the video → Photoshop the background into the target setting (keep the people as they are) → upload; for the pinned frame, enter which frame this image was taken from, or leave it blank.", "可选：不传图就是纯文字生成。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。": "Optional: no image means text-only generation. Drag and drop, click to upload, or paste with Ctrl+V; later clips automatically continue from the previous clip's last frame.", "<Video 1> (throughout [Shot 1]): 表演、运镜、剪辑与音轨逐帧保留。": "<Video 1> (throughout [Shot 1]): preserve the performance, camera movement, editing, and audio track frame by frame.", "模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*": "Models (*.safetensors)|*.safetensors|All Files (*.*)|*.*", "· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。": `· The guide page in the right sidebar also has a "Tela Workbench" card; close and reopen the tab if it's already open.`, "· 提示词辅助：转 H3 格式、AI 扩写（能否读参考图取决于当前 DSH 模型）。": "· Prompt helpers: convert to H3 format and AI expand (whether reference images can be read depends on the current DSH model).", "新用户：不用填。ComfyUI 用户：填 ComfyUI 的 models 文件夹。": "New users: leave blank. ComfyUI users: enter ComfyUI's models folder.", "留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找": "Leave blank = search the model directory and ComfyUI's text_encoders automatically", "第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧": "Clip 1 can be text only or start from an image; later clips automatically continue from the previous clip's last frame", "标准 H3 三段式提示词；可用上面的 AI 写成长文再拆分，也可以直接粘贴": "Standard H3 three-part prompt; use the AI above to write a long version and split it, or paste it directly", "· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。": "· Managed automatically: tela, ffmpeg, the working directory, and cache are all stored on the drive you choose for installation.", "tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。": "tela needs ffmpeg and ffprobe to read videos, extract frames, and transcode.", "GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）": "GPU limit: lowering usage lets you use the computer while jobs run, at the cost of speed (takes effect after restarting the engine)", "下载包里没有找到 ffmpeg.exe / ffprobe.exe": "ffmpeg.exe / ffprobe.exe not found in the download package", "比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。": "For example: a girl waits on a rainy street at night, sees a boy walk toward her, and the two turn and walk away together.", "没找到人物替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No face-swap model configuration found. Choose a feature and model under Start Engine, then start the engine", "种子（留空或 -1 = 每次随机；填数字 = 固定可复现）": "Seed (blank or -1 = random each time; enter a number = fixed and reproducible)", "六段式，用 <Picture 1> / <Video 1>": "Six-part format, using <Picture 1> / <Video 1>", "新用户留空；ComfyUI 用户填 models 文件夹": "New users leave blank; ComfyUI users enter the models folder", "重新读取引擎状态、视频库和超分列表（不会离开当前页签）": "Reload engine status, video library, and upscaling list (without leaving the current tab)", "开启后，任务完成会自动下载到视频库，不用手动点保存": "When on, finished jobs are automatically downloaded to the video library; no need to click Save manually", "超分需要先关闭生成模型（引擎正在运行，占着显存）": "Upscaling requires stopping the generation model first (the engine is running and using VRAM)", " 个文件已不在（目录变了或被删了），已自动去掉": " files are no longer there (the folder changed or they were deleted) and have been removed automatically", "没有找到 tela.exe，请先安装 tela": "tela.exe not found. Please install tela first.", "请选择安装目录（必须选；建议放在空间大的盘）": "Choose an install directory (required; a drive with plenty of free space is recommended)", "重新编码成更小的文件；高度留空则保持原分辨率": "Re-encode to a smaller file; leave height blank to keep the original resolution", "knots 格式不对：必须递减并以 0 结尾": "Invalid knots format: must be decreasing and end with 0", "· 人物替换：引导视频、参考帧、底图、提示词\n": "· Face swap: guide video, reference frames, base image, prompt\n", "。第一次用的话，先点上面的「配置模型」。": '. First time? Click "Configure Models" above first.', "硬性要求：24 fps、17n+5 帧": "Requirements: 24 fps, 17n+5 frames", "至少需要 2 个片段，每段都要有提示词": "At least 2 clips are required, each with a prompt", "目标帧（painted frame）": "Target frame (painted frame)", "tela 本身不带模型。至少需要：": "tela doesn't include models. You need at least:", "先在「整体想法」里写一句或一段故事": 'Write a sentence or paragraph in "Overall idea" first', "这个 DSH 里没有可用的对话模型": "No chat model is available in this DSH", "$d.Title = '选择文件'": "$d.Title = 'Select File'", "超分模型（RelayVSR）：": "Upscaling model (RelayVSR):", "在右侧栏打开 Tela 工作台": "Open Tela Workbench in the right sidebar", "MiniMax-H3 本地引擎": "MiniMax-H3 local engine", "· 超分：勾选和拖入的源文件\n": "· Upscaling: checked and dragged-in source files\n", "放完以后点下面「重新扫描」。": 'After placing them, click "Rescan" below.', "：把对应文件放到模型目录的 ": ": put the corresponding file in the model directory's ", "引擎已停止，现在可以开始超分": "Engine stopped. You can start upscaling now.", "把 mp4 拖到这里加入列表": "Drag mp4 files here to add them to the list", "请选择要启动的功能和模型：": "Choose the feature and model to start:", "· 视频 / 音频 VAE": "· Video / Audio VAE", "要人物替换的那段，3–12 秒": "The segment to face-swap, 3–12 s", "至少 1 张，最多 4 张": "At least 1, up to 4 images", "这个功能还没有配置过模型": "No models have been configured for this feature yet", "正在解压（可能要几十秒）": "Extracting (this may take several dozen seconds)", "已转成 H3 格式 · ": "Converted to H3 format · ", "：要用场景替换，点右边按钮": ": to use scene replacement, click the button on the right", "下载并安装 ffmpeg": "Download and install ffmpeg", " 要填文件夹，不是文件：": " must be a folder, not a file: ", "已粘贴为第 1 段首帧": "Pasted as the first frame of clip 1", "没有可以放置图片的位置": "No place to put the image", "提示词（H3 三段式）": "Prompt (H3 three-part)", "超分（把已有片子放大）": "Upscale (enlarge an existing video)", "已保存，重启引擎后生效": "Saved. Takes effect after restarting the engine.", "首帧图片没能发给模型：": "Could not send the first-frame image to the model: ", "INT8 模型下载页": "INT8 model download page", "VAE（视频/音频）": "VAE (video/audio)", " · 未读取任何图片": " · No images read", "至少需要 2 个片段": "At least 2 clips are required", "开始超分（先停引擎）": "Start upscaling (stop engine first)", "已转成 24fps：": "Converted to 24 fps: ", "启动或重启引擎后生效": "Takes effect after starting or restarting the engine", "只有模型放在别处才填": "Only fill in if the models are kept elsewhere", " 指向的路径不存在：": " path does not exist: ", "上传失败：网络错误": "Upload failed: network error", "没有需要保存的改动": "No changes to save", "只支持图片或视频：": "Only images or videos are supported: ", "超分模型和 VAE": "Upscaling model and VAE", "引擎正在用别的模型": "Engine is using a different model", " 段缺少尺寸或帧数": " clip is missing size or frame count", "这个预设文件不存在": "This preset file does not exist", " 段还没有提示词": " clip has no prompt yet", "找到 tela ": "Found tela ", "至少放一张参考帧": "Add at least one reference frame", "转成 24fps": "Convert to 24 fps", "找不到模型文件：": "Model file not found: ", "第 1 段首帧：": "Clip 1 first frame: ", "模型配置文件：": "Model config file: ", " · 主模型 ": " · Main model ", "发现新版本 v": "New version v", "AI 正在写…": "AI is writing…", "转 H3 格式": "Convert to H3 format", "打开输出文件夹": "Open output folder", "已保存到视频库": "Saved to video library", "目标帧（必填）": "Target frame (required)", "找不到视频文件": "Video file not found", "等待前面的任务": "Waiting for previous jobs", "不认识的操作：": "Unknown action: ", "一些下载地址": "Download links", "（无损拼接）": " (lossless join)", " · 读取 ": " · Read ", "尾帧（可选）": "Last frame (optional)", " · 约需 ": " · needs about ", "抽一帧当底图": "Extract a frame as base image", "保存到视频库": "Save to video library", "任务已被移除": "The job was removed", "下载大小不对": "Download size mismatch", "路径读不到": "Cannot read path", "版本发布：": "Releases: ", "安装失败：": "Installation failed: ", "检查失败：": "Check failed: ", "先启动引擎": "Start the engine first", "点击或拖入": "Click or drop files", "分辨率未知": "Resolution unknown", "正在上传 ": "Uploading ", "先上传视频": "Upload a video first", "」的模型。": '" model.', "\n…还有 ": "\n…and ", "请选择模型": "Please select a model", "抽帧失败：": "Frame extraction failed: ", "更换素材": "Change media", "长视频：": "Long video: ", "检查更新": "Check for updates", "模型目录": "Model directory", "超分模型": "Upscaling model", "已合并：": "Merged: ", "切换中…": "Switching…", "添加片段": "Add clip", "参考图 ": "Reference image ", "手动指定": "Specify manually", "读取中…": "Loading…", "已截取：": "Trimmed: ", "截取片段": "Trim clip", "渲染中…": "Rendering…", "跟随视频": "Follow video", "视频库（": "Video library (", "采样方式": "Sampling method", "生成第 ": "Generating ", "> 第 ": "> #", "感谢 ": "Thanks to ", "未设置": "Not set", "安装到": "Install to", "种子 ": "Seed ", "片段 ": "Clip ", "实际：": "Actual: ", "已选择": "Selected ", "超分中": "Upscaling", "裁到 ": "Trim to ", "秒 到": "s to ", "尾帧-": "last-frame-", "关闭": "Close", "缺 ": "Missing ", "环境": "Environment", "保存": "Save", " 秒": " s", "音频": "Audio", " 张": " images", "倍率": "Scale", "帧率": "Frame rate", "底图": "Base image", "保持": "Keep", "刷新": "Refresh", "种子": "Seed", "尾帧": "Last frame", "把 RelayVSR 2x 模型放到 tela 安装文件夹下的 model\\upscale_models 里（或 ComfyUI 的 upscale_models 里，如果你填了 ComfyUI 目录）；也可以点「选择模型文件」指定。": "Put the RelayVSR 2x model in model\\upscale_models under the tela install folder (or ComfyUI's upscale_models if you set a ComfyUI folder); you can also click “Select model file” to choose it.", "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）": "· Video VAE: e.g. minimax_h3_video_vae_int8_convrot.safetensors (or minimax_h3_video_vae_fp16.safetensors)", "把 seedvr2 / relayvsr 权重放进 tela 模型根的 upscale_models\\ 目录，或 ComfyUI 的 models\\upscale_models\\ 下": "Put seedvr2 / relayvsr weights in the upscale_models\\ folder under tela's model root, or under ComfyUI's models\\upscale_models\\", "只有模型放在别的位置时才需要填（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 目录里）。新用户和 ComfyUI 用户都不用填。": "Only needed when models are somewhere else (neither in the model folder under the tela install folder nor in the ComfyUI folder). New users and ComfyUI users don't need to fill this in.", "自己下载模型，放到 tela 安装文件夹下的 model 文件夹（例如 D:\\Tela\\model），然后下面的输入框都不用填，点保存。": "Download the models yourself and put them in the model folder under the tela install folder (e.g. D:\\Tela\\model), then leave the fields below blank and click Save.", "自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。": "Auto-install puts ffmpeg.exe and ffprobe.exe in the bin folder under the tela install folder; put them there too if you download them manually.", "实测 · RTX 5060 Ti 16G + DDR5 32G · 15 秒 736×1312 · 耗时约 10 分钟": "Measured · RTX 5060 Ti 16G + DDR5 32G · 15 s at 736×1312 · about 10 minutes", "2. 按页面提示下载模型，放到「安装目录\\model」对应的子文件夹（也提供 HuggingFace 下载链接）。": "2. Download the models as prompted on the page and put them in the matching subfolders under “Install folder\\model” (HuggingFace download links are also provided).", "3. VAE 需要复制到「安装目录\\model\\vae」里，并且平铺不要放子文件夹；超分 VAE 也一样。": "3. VAE files must be copied into “Install folder\\model\\vae” flat, with no subfolders; same for the upscale VAE.", " 源文件来自视频库；在列表里选视频、选超分模型和倍率，开始超分。超分 VAE 要放在「模型目录\\vae」。": " Source files come from the video library; select a video in the list, choose the upscale model and scale, then start upscaling. Put the upscale VAE in “Model folder\\vae”.", "<Subject 1>: 你在 <Picture 1> 里画的人物（保持长相、发型、服装不变）。": "<Subject 1>: The person you drew in <Picture 1> (keep their face, hairstyle, and clothing unchanged).", "模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。": "Models come from tela's model folder and, if set, ComfyUI's model folder; if not found, enter the path manually.", "放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要放子文件夹）。": "Put it in model\\vae under the tela install folder (directly inside, no subfolders).", "人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。": "For person replacement / scene swap you only choose a model; the other settings (sampler, steps, audio, etc.) are the official fixed values and don't need changing.", "），用于指定说话人的音色。请在有对白的段落里用 <Audio N> 标注是谁在说话；": "), used to specify the speaker's voice. In dialogue segments, use <Audio N> to mark who is speaking;", "上次会话的超分进程仍在运行，等它结束再开始（或到任务管理器结束 tela.exe）": "An upscale process from the last session is still running; wait for it to finish before starting (or end tela.exe in Task Manager)", "它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。": "It generates each clip automatically, uses the last frame of the previous clip as the first frame of the next, and finally combines them into one long video.", "如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。": "If you like tela, feel free to Star the project page, report issues, or contribute.", "如果已经有 ComfyUI，在「路径设置」填 ComfyUI 模型目录。": "If you already have ComfyUI, enter the ComfyUI model folder in “Path settings”.", "引擎首次启动要读约 19 GB 权重，通常 20–30 秒，请勿重复点击": "The engine loads about 19 GB of weights on its first start; it usually takes 20–30 s, so don't click repeatedly", "底图只是拿去画：画好后上传到第 ③ 步，并在那张图的「钉帧」里填 ": "The base image is only for painting: once painted, upload it to step ③ and fill in that image's “pin frame” with ", "安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。": "Install the engine, configure models, generate videos, upscale, and save and manage finished clips without using the command line.", "· 左侧边栏点「Tela 工作台」图标：在主区域打开完整面板。": "· Click the “Tela Workbench” icon in the left sidebar to open the full panel in the main area.", "放人物 / 场景 / 道具图或参考视频，走 Ref2VA 管线": "Add character / scene / prop images or reference videos to use the Ref2VA pipeline", "把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致": "Send the first frame of clip 1 to the AI so clip 1's prompt matches this image", "没有找到放大模型（upscale_models 目录为空）": "No upscale models found (the upscale_models folder is empty)", "提取这条视频的最后一帧，在首尾帧页新建一个镜头并填成首帧": "Extract the last frame of this video, then create a new shot on the First/Last frame page and set it as the first frame", "ComfyUI 用户（模型已经在 ComfyUI 里）": "ComfyUI users (models already in ComfyUI)", "先在提示词框里写一句话，比如「两个人在夕阳下接吻」": "First write a sentence in the prompt box, e.g. “two people kissing at sunset”", "建议 3–12 秒，当前偏短或偏长（不影响提交）": "Recommended 3–12 s; current length is too short or too long (won't block submission)", "一键下载并安装 ffmpeg（约 35 MB）": "Download and install ffmpeg in one click (about 35 MB)", "先检查或手动修改长文，再设置全片共用的画面参数": "Review or edit the long text first, then set the visual settings shared by the whole film", "4. 「配置模型」里选好模型后启动引擎即可。": "4. Pick the models in “Configure models”, then start the engine.", "1–2 张：源视频某帧，背景已换成你要的样子": "1–2 images: a frame from the source video with the background changed to the look you want", "引擎正在运行，超分需要独占显存：请先停止引擎": "The engine is running; upscaling needs exclusive GPU memory, so stop the engine first", "发布页里没有找到 Windows 的压缩包": "No Windows archive found on the release page", "模型（sfumato-ai INT4）：": "Model (sfumato-ai INT4):", "放好以后关闭这个窗口，点「重新扫描」。": "Once it's in place, close this window and click “Rescan”.", "不会动：\n· 模型配置 / 路径设置\n": "Unaffected:\n· Model configuration / path settings\n", "留空 = 自动查找 tela.exe": "Leave blank = find tela.exe automatically", "已经装好了？选 tela.exe…": "Already installed? Select tela.exe…", "换过去，引擎会重启（约 30 秒）": " to switch; the engine will restart (about 30 s)", "压缩包里没有找到 tela.exe": "tela.exe not found in the archive", "tela 与模型目录（本机路径）": "tela and model folders (local paths)", "引擎没有在运行，先点「启动引擎」": "The engine isn't running; click “Start engine” first", "已请求停止：当前这段跑完后会停": "Stop requested: it will stop after the current clip finishes", "先做第 ③ 步（放一张目标帧）": "Do step ③ first (add a target frame)", "· 已安装的 tela 和模型": "· Installed tela and models", "· 主模型（首尾帧或参考图）": "· Main model (First/Last frame or Reference)", "tela 面板渲染失败：\n\n": "Failed to render the tela panel:\n\n", "只提交本片段任务，可重复提交": "Submits only this clip's job; you can submit again", "必须是 17n+5（最接近 ": "Must be 17n+5 (closest ", "tela 安装文件夹下的 ": "in the tela install folder: ", "草稿已清空，配置和文件没动": "Draft cleared; configuration and files are untouched", "（未选视频，按 9:16）": "(No video selected, using 9:16)", "（可能不是这个功能的模型）": "(may not be a model for this feature)", "没找到 tela.exe": "tela.exe not found", "放好以后点「重新扫描」。": "Once it's in place, click “Rescan”.", "先上传「第 1 段首帧」": "Upload the “first frame of clip 1” first", "换好人的成片，或原始视频": "A finished video with the person replacementped, or the original video", "找不到 LoRA 文件：": "LoRA file not found: ", " 要填文件，不是文件夹：": " must be a file, not a folder: ", "）。下一步：配置模型。": "). Next: configure models.", "没有可以放置音频的位置": "No place to put the audio", "完成后自动保存到视频库": "Save to the video library automatically when done", "先在下面选择或拖入视频": "Select or drag in a video below first", "先写第 ④ 步的提示词": "Write the prompt for step ④ first", "不支持的 GPU 上限": "Unsupported GPU limit", "（改完重启引擎生效）": "(restart the engine to apply changes)", "tela 已装好（v": "tela installed (v", "音频已存入输入文件夹": "Audio saved to the input folder", "启动（约 30 秒）": " to start (about 30 s)", "首尾帧（FL2VA）": "First/Last frame (FL2VA)", "读不到引导视频的帧数": "Couldn't read the guide video's frame count", "感谢 tela 团队": "Thanks to the tela team", "还有没保存的模型配置": "Unsaved model configuration", "已经有一条长视频在跑": "A long video is already running", "临时预览（未保存）": "Temporary preview (not saved)", "下载 ffmpeg": "Downloading ffmpeg", "分段长文与画面设置": "Segmented long text and visual settings", "先选择要超分的视频": "Select a video to upscale first", "已提交场景替换任务：": "Scene replacement job submitted: ", "安装 ffmpeg": "Installing ffmpeg", "图片没能发给模型：": "Couldn't send the image to the model: ", "文本编码器已更新": "Text encoder updated", "首帧图与整体想法": "First frame and overall idea", "底图已生成（第 ": "Base image generated (#", "太大可以重新压缩": "Too large? You can recompress", "手动选择模型文件": "Select model file manually", "模型没有返回内容": "The model returned no content", "各个功能怎么用": "How each feature works", "· 文本编码器": "· Text encoder", "已写好分段长文": "Segmented long text written", "清晰度（MP）": "Resolution (MP)", "已关闭自动保存": "Auto-save disabled", "选择模型文件…": "Select model file…", "压缩 / 转码": "Compress / transcode", "上传要改的视频": "Upload the video to modify", "文本编码器文件": "Text encoder file", "引擎连接中断：": "Engine connection lost: ", "读不到这个文件": "Couldn't read this file", "文本编码器：": "Text encoder:", "引擎启动成功": "Engine started", "已是最新 v": "Up to date, v", "首帧（可选）": "First frame (optional)", "×2（固定）": "×2 (fixed)", "上传引导视频": "Upload guide video", "已选好模型。": "Model selected. ", "没有生成文件": "No output file was generated", "模型调用失败": "Model call failed", "图片到这里": "Drop image here", "还没有模型": "No models yet", "打开发布页": "Open release page", "（当前 v": "(current v", "引擎加载中": "Engine loading", "AI 扩写": "Expand with AI", "输出文件夹": "Output folder", "未选择视频": "No video selected", "，最接近 ": ", closest ", "本页选中 ": "Selected on this page: ", " 条成片？": " clips?", "释放失败：": "Release failed: ", "处理失败：": "Processing failed: ", "上传图片": "Upload image", "参考图：": "Reference:", "路径设置": "Path settings", "自定义：": "Custom: ", "配置模型": "Configure models", "已保存：": "Saved: ", "各段不同": "Varies per clip", "片段列表": "Clip list", "（可选）": "(optional)", "未知模型": "Unknown model", "停止引擎": "Stop engine", "遗留进程": "Orphaned process", "生成模板": "Generate template", "渲染失败": "Render failed", "已删除 ": "Deleted ", "已选好「": "Selected “", "清空草稿": "Clear draft", " 段尾帧": " end frame", "删不掉：": "Couldn't delete: ", "顶栏：": "Top bar:", "安装中": "Installing", "验证中": "Verifying", " 分钟": " min", "无音频": "No audio", "首尾帧": "First/Last frame", "视频库": "Video library", "已取消": "Canceled", " 帧」": " frames”", "：要用": ": to use ", "删除 ": "Delete ", "取消": "Cancel", "出错": "Error", "完成": "Done", "预览": "Preview", "第 ": "#", "共 ": "Total ", " 个": " items", "约 ": "about ", "时长": "Duration", "抽帧": "Extract frame", "开始": "Start", "致谢": "Credits", "大小": "Size", "首帧": "First frame", "一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。": `One-click install downloads a ~500 MB archive into the tela-install folder next to the install directory, then extracts it to the folder you choose (~1.5 GB). It also downloads and installs ffmpeg/ffprobe automatically (~35 MB download, ~210 MB extracted). The archive is not deleted automatically; delete it yourself if you don't need it. You must choose the install location — pick a drive with plenty of free space. Possible issues: GitHub access is required, and a slow or blocked connection will make the install fail; you can use "Open release page" to download manually instead. The version is chosen automatically based on your GPU driver (CUDA 13.4 or 12.8), and drivers that are too old won't install. After installation, you still need to download models (new users) or configure models (ComfyUI users).`, "AI 写完后会出现在这里，也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...": "AI output will appear here when it's done; you can also write or edit it yourself:\nClip 1:\nintegrated_multimodal_description: ...\n\nClip 2:\n...", "具体文件名、放哪个文件夹，见 docs/INSTALL.md；国内下载慢可以设置 HF_ENDPOINT=https://hf-mirror.com。": "For exact filenames and where to put them, see docs/INSTALL.md; if downloads are slow in China, set HF_ENDPOINT=https://hf-mirror.com.", "缺少 SeedVR2 的 VAE（seedvr2_ema_vae_fp16.safetensors）：请放到模型根的 vae\\ 目录": "Missing SeedVR2 VAE (seedvr2_ema_vae_fp16.safetensors): put it in the vae\\ folder at the model root", " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「转 H3 格式」可整理提示词；提交后自动保存，可在视频库播放。": ' Enter a prompt: you can give only a start frame, only an end frame, both, or text only; click "Convert to H3 format" to organize the prompt; submissions are saved automatically and can be played from the video library.', "<Picture 1> (throughout [Shot 1]): 背景结构、家具、光线方向和色调来自这张目标帧。": "<Picture 1> (throughout [Shot 1]): The background structure, furniture, lighting direction, and color tone come from this target frame.", "只支持 图片 / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a": "Only supports images / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a", "<Subject 1> (throughout [Shot 1]): 外观完全来自 <Picture 1>。": "<Subject 1> (throughout [Shot 1]): The appearance comes entirely from <Picture 1>.", "顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。": "The order is the merge order; each clip's duration can be changed individually. Resolution, aspect ratio, and audio are shared by all clips; clips are automatically re-encoded when resolution or codec settings differ.", "<Subject 1>: 你在 <Picture 1> 里画的角色 —— 描述发型、脸、服装、体型。": "<Subject 1>: The character you drew in <Picture 1> — describe the hairstyle, face, clothing, and body type.", "RelayVSR 2x：一步式关键帧 + Flash 解码器，速度比 SeedVR2 快很多": "RelayVSR 2x: one-step keyframe + Flash decoder, much faster than SeedVR2", "<Video 1> (throughout [Shot 1]): 动作、构图与运镜逐帧保留。": "<Video 1> (throughout [Shot 1]): Motion, composition, and camera movement are preserved frame by frame.", " s: 逐帧跟随 <Video 1> 的动作，把人物替换为 <Subject 1>。": " s: Follow the motion in <Video 1> frame by frame and replace the person with <Subject 1>.", "4. 你的 tela 缓存、成片、输入、日志都在安装目录下，不占 C 盘用户目录。": "4. Your tela cache, finished videos, inputs, and logs all stay in the install directory, so nothing goes in the C: drive user folder.", "当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新扫描。": "The tela.exe currently in use. If you change the install location, you can pick the new one directly; it rescans automatically after saving.", "放到 tela 安装文件夹下的 model\\text_encoders 里。": "Place it in model\\text_encoders under the tela install folder.", "缺少 RelayVSR 的 VAE（relayvsr_flash_vae_x": "Missing RelayVSR VAE (relayvsr_flash_vae_x", "多段自动串行生成，最后拼成一条；需要引擎使用首尾帧 / FL2VA 预设": "Clips are generated automatically one after another and merged into one video at the end; the engine must use the First/Last frame / FL2VA preset", "视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。": 'The video library is empty. After a job finishes, click "Save" in the "Asset queue" and the file will appear here.', "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成": "New First/Last frame shot created (at the top): start frame = previous clip's end frame. Enter a prompt, then generate.", "只支持 wav / mp3 / flac / ogg / m4a": "Only supports wav / mp3 / flac / ogg / m4a", "没找到场景替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No model configuration found for scene replacement. Go to the Start engine section below, select the feature and model, and start the engine.", "硬性要求：24 fps、17n+5 帧；3–12 秒只是建议": "Hard requirements: 24 fps, 17n+5 frames; 3–12 s is only a suggestion", "整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。": "Shared across the whole workbench. Saving triggers an automatic rescan; changes take effect after starting or restarting the engine.", "释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复": "Frees the VRAM used by model weights while keeping the process running; the next render resumes in about 0.5 s", "（DSH 全局默认模型，更换需改 profile 配置）": "(DSH global default model; change it in the profile configuration)", "只读检查：读取本地版本并比对 GitHub 最新发布": "Read-only check: reads the local version and compares it with the latest GitHub release", "的模型配置，去启动引擎下方选择功能和模型，并启动引擎": " model configuration. Go to the Start engine section below, select the feature and model, and start the engine.", "显存已释放，进程保留；下次出片约 0.5 秒恢复": "VRAM released; the process stays running, and the next render resumes in about 0.5 s", "· 已经生成的视频和上传到 input 的素材\n": "· Videos already generated and assets uploaded to input\n", "输出到 tela 安装文件夹下的 output": "Output goes to the output folder in the tela install folder", "这个位置只收图片，参考视频请放到「参考图」槽": 'This slot only accepts images; put reference videos in the "Reference" slot', "· 长视频：整体想法、分段长文、片段提示词\n": "· Long video: overall idea, segmented long script, clip prompts\n", "帧数必须是 17n+5，去第 ② 步裁一下": "Frame count must be 17n+5 — trim it in step ②", "支持仅首帧、仅尾帧、首尾都给，或纯文本生成": "Supports start frame only, end frame only, both, or text-only generation", "点「生成模板」，然后按你的角色改一下描述": 'Click "Generate template", then adjust the description for your character', "tela 团队（sfumato-ai）": "tela team (sfumato-ai)", "已停止；已经完成的段落保留在视频库。": "Stopped; clips that already finished remain in the video library.", "尺寸（写成 宽x高，只能是字母 x）": "Size (write as widthxheight, using the letter x only)", "你听不到音频内容，不要描述声音本身。": "You can't hear the audio content; do not describe the sound itself.", "比如：雨夜街头；留空自动用时间命名": "e.g. rainy night street; leave empty to use the time as the name", "doctor 没有返回可解析的结果": "doctor returned no parseable result", "G）可能装不下，建议换更小的模型": "G) may not fit; a smaller model is recommended", "\n\n文件会从磁盘删除，不能撤销。": "\n\nFiles will be deleted from disk; this cannot be undone.", "，检查后点下面的「拆分到片段」": ', then review and click "Split into clips" below', "帧数必须是 17n+5（当前 ": "Frame count must be 17n+5 (current ", "正在安装 ffmpeg，请稍等": "Installing ffmpeg, please wait", "现在跑的不是这四个功能的模型": "The engine is currently running a model that isn't for any of these four features", "正在取消安装 ffmpeg…": "Cancelling ffmpeg installation…", "参考音频（可选） · 已放 ": "Reference audio (optional) · added ", "引擎还在加载权重，稍等它就绪": "The engine is still loading weights; wait for it to be ready", "ffmpeg（手动下载）：": "ffmpeg (manual download):", "（参数不一致，已重新编码）": "(parameters differed, re-encoded)", "已放弃这条，临时文件已删除": "Discarded this entry; temporary files deleted", "没有找到 tela.exe": "tela.exe not found", "tela 安装包/更新：": "tela installer/update:", "INT8 VAE 下载页": "INT8 VAE download page", "已选择 tela.exe": "tela.exe selected", "ComfyUI 模型目录": "ComfyUI models directory", "没有找到 ffmpeg：": "ffmpeg not found: ", "只能删除输出目录里的文件": "Only files in the output directory can be deleted", "路径设置（可指定文件）": "Path settings (files can be specified)", "引擎现在跑的是别的功能": "The engine is currently running another feature", "已开启：完成后自动保存": "Enabled: auto-save when done", "第 0 步：先启动引擎": "Step 0: Start the engine first", "放参考帧（你画的角色）": "Add reference frames (your drawn character)", "先在提示词框里写一句话": "Write a sentence in the prompt box first", "就绪 · 显存已释放": "Ready · VRAM released", "tela 已安装：v": "tela installed: v", "至少要有 2 个片段": "At least 2 clips are required", "片段数量（2–12）": "Number of clips (2–12)", "AI 根据首帧写长文": "AI long script from first frame", "钉帧必须是整数帧号：": "Pin frame must be an integer frame number: ", "提交后这里会显示结果": "Results will appear here after submitting", "至少需要 2 个视频": "At least 2 videos are required", "下载失败：HTTP ": "Download failed: HTTP ", "合并视频（按顺序）": "Merge videos (in order)", "缺少 ffmpeg": "ffmpeg missing", "还没有完成的长视频": "No finished long videos yet", "+ 添加下一个片段": "+ Add next clip", "清空页面里的草稿？": "Clear the drafts on this page?", "解压 ffmpeg": "Extracting ffmpeg", "不是支持的图片格式": "Unsupported image format", "正在处理，请稍等": "Processing, please wait", "已加入超分队列：": "Added to upscale queue: ", "已转成 mp4：": "Converted to mp4: ", "帧数跟随引导视频": "Frame count follows the guide video", "还缺少文本编码器": "Text encoder is still missing", "没有这条超分任务": "No such upscale job", "新用户怎么开始": "Getting started for new users", "已粘贴为参考帧": "Pasted as reference frame", "长视频开始生成": "Long video generation started", "拆分并编辑片段": "Split and edit clips", " · 已提交「": ' · Submitted "', "正在重新扫描…": "Rescanning…", "先做第 ③ 步": "Do step ③ first", "提交场景替换任务": "Submit scene replacement job", "（当前正在用）": "(currently in use)", " 段没有提示词": " has no prompt", "不在输出目录里": "Not in the output directory", "（还没配置）": "(not configured yet)", " 文件夹里。": " folder.", "引擎还没启动": "The engine hasn't started yet", "首帧：已上传": "Start frame: uploaded", " · 合计 ": " · Total ", "提示词是空的": "Prompt is empty", "删除本页选中": "Delete selected on this page", "没有生成图片": "No image was generated", "没有要改的项": "No changes to apply", "拖入或粘贴": "Drag in or paste", "显存 自动": "VRAM Auto", "显存已释放": "VRAM released", "切换并重启": "Switch and restart", " 帧 / ": " frames / ", "当前使用 ": "Currently using ", "已保存到 ": "Saved to ", "已截取片段": "Clip trimmed", "引擎未启动": "Engine not started", "选择文件…": "Choose file…", "一般不用填": "Usually leave blank", "未知页签：": "Unknown tab: ", "读不到帧数": "Couldn't read frame count", "开始合并": "Start merge", "首尾帧：": "First/Last frame:", "释放显存": "Release VRAM", "启动引擎": "Start engine", "续首尾帧": "Continue from last frame", "续参考图": "Continue reference", "画面比例": "Aspect ratio", "生成音频": "Generate audio", "转换中…": "Converting…", "扩写中…": "Expanding…", "开始超分": "Start upscale", "超分任务": "Upscale jobs", "生成结果": "Generated result", "渲染中 ": "Rendering ", "，失败 ": ", failed ", "说明文档": "Documentation", "退出码 ": "Exit code ", "提取第 ": "Extracting clip ", "帧数无效": "Invalid frame count", "超分：": "Upscale:", "下载中": "Downloading", "解压中": "Extracting", "长视频": "Long video", "没找到": "Missing ", "参考图": "Reference", "场景替换": "Scene replacement", "钉帧 ": "Pin frame ", "人物替换-": "person-replacement-", "文件名": "Filename", "分辨率": "Resolution", "上移": "Move up", "就绪": "Ready", "配置": "Config", "排队": "Queued", "视频": "Video", "模型": "Model", "撤销": "Undo", "超分": "Upscale", "体积": "Size", "帧号": "Frame", "留空": "Leave empty", " 条": " items", "操作": "Actions", "默认": "Default", "ComfyUI 用户：在「路径设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "ComfyUI users: after you set the ComfyUI models folder under “Path Settings,” the plugin will automatically use the text encoder from there, so no extra download is needed. If it cannot find it, you can also copy the text encoder file into model\\text_encoders under the tela install folder.", " 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。": " Manage the clips yourself. Pick the first frame for clip 1 (optional) → describe your overall idea → set the number of clips and duration per clip → click “Write long script with text-only AI” or “Write long script with AI from first frame” → review the script, then click “Split script into clips” → review each clip → click “Start long video generation”.", "更换方法：编辑 DSH profile 的 cordis.patch.yml 里 agent-default-model 的 provider / model，然后重启 DSH。": "To change it: edit the provider / model of agent-default-model in cordis.patch.yml in the DSH profile, then restart DSH.", "只有当 tela 找不到文本编码器时才填（默认它会自己找 tela 安装文件夹下的 model\\text_encoders 和 ComfyUI 目录）。": "Only fill this in if tela cannot find the text encoder (by default it looks in model\\text_encoders under the tela install folder and in the ComfyUI folder).", "下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。": "After downloading, put them in the diffusion_models, text_encoders, and vae folders under model in the tela install folder.", "没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。": "This plugin would not exist without the work of the tela team. Thanks also to the MiniMax H3 and Comfy-Org communities for their models and workflows.", " 上传引导视频，按页面步骤添加参考帧、底图、提示词，选好模型后提交。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video, add reference frames, a base image, and a prompt by following the steps on the page, then choose a model and submit. The ffmpeg tools alongside can change frame rate, trim, and transcode.", "1. 在「路径设置」的 tela.exe 一格直接选你现有的 tela.exe；插件会自动找到它旁边的模型和预设。": "1. In the tela.exe field under “Path Settings,” select your existing tela.exe; the plugin will automatically find the models and presets next to it.", "下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。": "After downloading, put them in model under the tela install folder; or set the ComfyUI models folder and the models there will be used automatically.", " 刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " Refresh only reloads the data and does not leave the current tab; Clear draft only clears what you entered on the page, without touching settings, models, or already generated files.", "· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。": "· Click the “Tela Workbench” button at the top of the conversation: it opens the same workbench in the right sidebar, so you can chat and generate videos side by side.", " s: 背景换成 <Picture 1> 的场景，人物与动作照 <Video 1> 保持不变。": " s: Replace the background with the scene in <Picture 1>, and keep the character and motion unchanged as in <Video 1>.", "放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。": "Put it in model\\text_encoders under the tela install folder (place it directly inside).", "3. 在「配置模型」里选择首尾帧/参考图/人物替换/场景替换的模型配置文件，然后启动引擎。": "3. Under “Configure Models,” select the model config file for first/last frame, reference image, face swap, or scene replacement, then start the engine.", "参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：": "Reference assets only support images / videos / audio (wav, mp3, flac, ogg, m4a):", "按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。": "Merge in the order below. If resolution and codec match, the merge is lossless; otherwise it will re-encode automatically and take longer.", "安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片": "Install and configure the engine, generate long videos / first/last frame / reference image / face swap / upscale, and manage finished videos", "这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe": "This process is left over from a previous session, and the panel cannot cancel it: please end tela.exe in Task Manager.", "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成": "Created a new reference-image shot (at the top): reference image 1 = last frame of the previous clip. Fill in the prompt, then generate.", "· 功能齐全：首尾帧、参考图、长视频、人物替换、场景替换、超分、视频库。": "· Full-featured: first/last frame, reference image, long video, face swap, scene replacement, upscale, and video library.", "3. 点「配置模型」选主模型；文本编码器可以自动查找，也可以手填。": "3. Click “Configure Models” to choose the main model; the text encoder can be found automatically or entered manually.", "会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n": "This will clear:\n· First/last frame / reference image: shots, images/videos, audio, prompts\n", "六段式，必须出现 <Picture 1> / <Video 1>": "Six-part format; <Picture 1> / <Video 1> must appear", "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1": "Extract the last frame of this video, create a new shot on the Reference Image tab, and fill it in as reference image 1", "首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效": "On first use, configure your local model settings first; changes take effect only after you restart the engine.", "· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。": "· Persistent engine: model weights are loaded only once, so you can generate repeatedly without reloading them.", "下载完成后会自动解压并放到 tela 的 bin 文件夹": "After downloading, it will be extracted automatically into tela's bin folder", " sections labelled 片段1 .. 片段": " sections labelled 片段1 .. 片段", "请先选择安装目录（建议选空间大的盘，比如 D 盘）": "Please choose an install directory first (we recommend a drive with plenty of free space, such as D:).", "显存已释放；下次出片会自动恢复（约 0.5 秒）": "VRAM released; it will be restored automatically on the next generation (about 0.5 s).", "没有找到「片段1：」「片段2：」这样的分段标记": 'No clip markers such as "片段1：" or "片段2：" were found', "视频只能放在「参考图」槽，切到参考图页签再粘贴": "Videos can only go in the “Reference Image” slot; switch to the Reference Image tab before pasting.", "缺少文本编码器（text_encoders）": "Text encoder (text_encoders) is missing", " 帧，Viggle 只接受 17n+5（如 ": " frames; Viggle only accepts 17n+5 (e.g. ", "需要 MiniMax H3 的文本编码器：": "A MiniMax H3 text encoder is required:", "查看 Tela 工作台的简单说明和下载地址": "View the quick guide and download links for Tela Workbench", "模型（INT8/ComfyUI 格式）：": "Models (INT8/ComfyUI format):", "· 本地运行：视频和提示词不离开本机。": "· Runs locally: videos and prompts never leave your machine.", "放完以后关闭这个窗口，点「重新扫描」。": "When done, close this window and click “Rescan”.", "帧数必须是 17n+5，先点「裁到 ": "Frame count must be 17n+5; click “Trim to ", "· 场景替换：源视频、目标帧、提示词\n": "· Scene replacement: source video, target frame, prompt\n", "参考图（Ref2VA） · 已放 ": "Reference image (Ref2VA) · added ", "沿用 <Video 1> 的原声。": "Keep the original audio from <Video 1>.", "点击上传，或把 mp4 拖到这里": "Click to upload, or drag an mp4 here", "现在跑的不是场景替换，去引擎卡切换": "You are not running scene replacement right now; switch to it in the Engine card.", "下面的列表会随生成进度自动更新": "The list below updates automatically as generation progresses", "请输入名称（默认用提示词开头）": "Enter a name (defaults to the start of the prompt)", "帧数必须是 17n+5，例如 ": "Frame count must be 17n+5, for example ", "模型（Comfy-Org）：": "Models (Comfy-Org):", " 段，填进下面的片段提示词框": " clips, placed in the clip prompt boxes below", "先把要转换的文字写进提示词框": "First enter the text you want to convert in the prompt box", "至少选择 2 个视频才能合并": "Select at least 2 videos to merge", "ComfyUI 用户怎么用": "How to use with ComfyUI", "读不到本地 tela 版本": "Could not read the local tela version", " 段的 H3 三段式提示词": " clips' H3 three-part prompt", "引擎还在加载权重，等它就绪": "The engine is still loading weights; wait until it is ready", "附加信息：本次提交还带有 ": "Additional info: this submission also includes ", "配置每个功能的模型和参数": "Configure the model and parameters for each feature", "台词保留原文语言，不翻译": "Keep dialogue in its original language; do not translate", "· 自动保存、显存设置\n": "· Auto-save, VRAM settings\n", "片段太多，最多 12 段": "Too many clips; the maximum is 12", "不是支持的视频或音频格式": "Unsupported video or audio format", "路径已保存，已重新扫描": "Path saved and rescanned", "首帧：自动接上一段尾帧": "First frame: automatically continues from the previous clip's last frame", "（引擎不支持中断渲染）": "(The engine does not support interrupting rendering)", "需要转成 24 fps": "Needs to be converted to 24 fps", "暂不配置（速度会很慢）": "Skip for now (will be very slow)", "上传失败 HTTP ": "Upload failed: HTTP ", "tela 项目主页：": "tela project page:", "ffmpeg 已安装": "ffmpeg installed", " 个连续片段的故事。": " connected clips telling one continuous story.", " 段 · 总时长约 ": " clips · total duration about ", "先上传第 1 段首帧": "Upload the first frame of clip 1 first", " 超出范围（总帧数 ": " is out of range (total frames ", "要用人物替换，点右边按钮": "To use face swap, click the button on the right", "没有选择要超分的文件": "No files selected for upscaling", "已经在安装了，请稍等": "Installation is already in progress, please wait", "人物替换 / 场景替换：": "Face swap / scene replacement:", "还没安装 tela": "tela is not installed yet", "这一段还没有提示词": "This clip has no prompt yet", "帧数（17n+5）": "Frame count (17n+5)", "[长视频] 完成 ": "[Long video] Completed ", "请先安装 tela": "Please install tela first", "Tela 工作台": "Tela Workbench", "INT8 下载页": "INT8 download page", "已存入输入文件夹": "Saved to the input folder", " 个，按顺序处理": " items, processed in order", "已提交人物替换任务：": "Face swap task submitted:", "至少放一张目标帧": "Add at least one target frame", "没有可用的下载源": "No download source available", "在文件夹中查看": "View in folder", "一键下载并安装": "Download and install in one click", "正在取消安装…": "Cancelling installation…", "每段时长（秒）": "Duration per clip (s)", "开始生成长视频": "Start generating long video", "像素量（MP）": "Megapixels (MP)", "在文件夹中显示": "Show in folder", "已放弃这次结果": "This result was discarded", "在文件夹中打开": "Open in folder", "找不到源文件：": "Source file not found:", " 个参考音频（": " reference audio files (", "提取尾帧失败：": "Failed to extract the last frame:", "没有读到文件": "No file was read", "已扩写 · ": "Expanded · ", "本片段的任务": "Task for this clip", "，已重新扫描": ", rescanned", "提示词与提交": "Prompt and submit", "提交人物替换任务": "Submit face swap task", " 段生成失败": " generation failed", "分块下载失败": "Chunked download failed", "播放 · ": "Play · ", "项目主页：": "Project page:", "手动下载页": "Manual download page", " 张图/帧": " images/frames", "当前任务 ": "Current task ", "播放长视频": "Play long video", "已超分 ×": "Upscaled ×", "引导视频 ": "Guide video ", "‹ 上一页": "‹ Previous", "清空草稿…": "Clear draft…", "引擎已停止": "Engine stopped", "合并长视频": "Merging long video", "音频不存在": "Audio not found", "▶ 播放": "▶ Play", "⏸ 暂停": "⏸ Pause", "静音": "Mute", "取消静音": "Unmute", "全屏": "Fullscreen", "播放进度": "Playback progress", "视频库：": "Video library:", "检查中…": "Checking…", "当前功能": "Current feature", "重新扫描": "Rescan", "已拆分 ": "Split into ", "：要用 ": ": to use ", "正在跑：": "Running:", "首尾帧-": "first-last-frame-", "提交任务": "Submit task", " 个文件": " files", "已压缩：": "Compressed:", "检查规格": "Check specs", "先选视频": "Select a video first", "选择视频": "Choose video", "合并所选": "Merge selected", "模型文件": "Model file", "保存第 ": "Saving ", "未知页签": "Unknown tab", "已停止": "Stopped", "未选择": "Not selected", "主模型": "Main model", "已保存": "Saved", "实际 ": "Actual ", "音频 ": "Audio ", "模型：": "Model:", "排队中": "Queued", "已压缩": "Compressed", "已放 ": "Added ", " 目录": " directory", "下载": "Download", "引擎": "Engine", "端口": "Port", "放弃": "Discard", " 帧": " frames", "删除": "Delete", " 段": " clips", "等待": "Waiting", "更换": "Replace", "比例": "Aspect ratio", "高度": "Height", "显存": "VRAM", "内存": "RAM", "分": "m", "秒": "s", " 最左边 English / 中文 切换界面语言；刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " The English / 中文 button at the far left switches the interface language; Refresh reloads data without leaving the current tab; Clear draft only clears what is filled in the page and never touches configuration, models, or generated files.", "· 左侧边栏点「Tela」图标：在主区域打开完整面板。": '· Click the "Tela" icon in the left sidebar to open the full panel in the main area.', "目前仅接入RelayVSR 2x，后续会接入其他超分模型": "Currently only RelayVSR 2x is integrated; other upscaling models will be added later", "模型目录看起来是 ComfyUI 的文件夹": "Model directory looks like a ComfyUI folder", "「模型目录」填的是 ComfyUI 的 models 文件夹。\n\n如果要用 ComfyUI 的模型，请把它填到「ComfyUI 模型目录」，并清空「模型目录」；否则 tela 只会识别这个目录 vae 根文件夹里的 VAE，不会识别 ComfyUI 子文件夹里的 VAE，可能会一直提示缺 vae。\n\n你可以让插件自动改填并保存，也可以按当前设置继续保存。": `The "Model directory" currently points to ComfyUI's models folder.
 
 If you want to use ComfyUI's models, enter that path under "ComfyUI model directory" and clear "Model directory". Otherwise tela only reads VAEs directly inside the model root's vae folder and will not see VAEs in ComfyUI subfolders, so it may keep reporting missing vae.
@@ -1344,53 +1180,141 @@ You can let the plugin move the path and save, or continue saving with the curre
     "图生图带参考图编辑时，Tela 需要 H3 视频 VAE 来编码参考图；留空会在提交参考图时报错（video VAE encoder not found）。": 'Image-to-image reference editing requires an H3 Video VAE to encode reference images; leaving it blank will fail with "video VAE encoder not found".',
     "当前使用的是官方备用 2D 图片 VAE；如有条件可换成 Tela 推荐的 ostris_h3_image_vae_fp16.safetensors。": "Using the official fallback 2D Image VAE; switch to Tela-recommended ostris_h3_image_vae_fp16.safetensors when available."
   });
+
+  // src/client/i18n/dynamic-rules.js
+  function createDynamicRules(translateString2) {
+    const DYNAMIC_RULES2 = [
+      [/^生成第 (\d+) 段$/, (match) => "Generating clip " + match[1]],
+      [/^保存第 (\d+) 段$/, (match) => "Saving clip " + match[1]],
+      [/^提取第 (\d+) 段尾帧$/, (match) => "Extracting the last frame of clip " + match[1]],
+      [/^第 (\d+) 段生成失败$/, (match) => "Clip " + match[1] + " failed to generate"],
+      [/^第 (\d+) 段还没有提示词$/, (match) => "Clip " + match[1] + " has no prompt yet"],
+      [/^第 (\d+) 段没有提示词$/, (match) => "Clip " + match[1] + " has no prompt"],
+      [/^第 (\d+) 段缺少尺寸或帧数$/, (match) => "Clip " + match[1] + " is missing size or frame count"],
+      [/^已合并：(.+?)（无损拼接）$/, (match) => "Merged: " + match[1] + " (lossless join)"],
+      [/^已合并：(.+?)（参数不一致，已重新编码）$/, (match) => "Merged: " + match[1] + " (re-encoded because parameters differed)"],
+      [/^已完成 (\d+) 段$/, (match) => "Completed " + match[1] + " clips"],
+      [/^正在上传 (.+)$/, (match) => "Uploading " + match[1]],
+      [/^正在跑：(.*?)（(\d+) \/ (\d+)）$/, (match) => "Running: " + translateString2(match[1], false) + " (" + match[2] + " / " + match[3] + ")"],
+      [/^正在跑：(.*)$/, (match) => "Running: " + translateString2(match[1], false)],
+      [/^第 (\d+) \/ (\d+) 页 · 共 (\d+) 条$/, (match) => "Page " + match[1] + " / " + match[2] + " · " + match[3] + " items"],
+      [/^本页选中 (\d+) 条$/, (match) => match[1] + " selected on this page"],
+      [/^删除 (\d+) 条成片？$/, (match) => "Delete " + match[1] + " clips?"],
+      [/^删除 (\d+) 条$/, (match) => "Delete " + match[1]],
+      [/^生成结果（(\d+)）$/, (match) => "Generated results (" + match[1] + ")"],
+      [/^图片库（(\d+)）$/, (match) => "Image library (" + match[1] + ")"],
+      [/^删除 (\d+) 张图片？$/, (match) => "Delete " + match[1] + " images?"],
+      [/^删除 (\d+) 张$/, (match) => "Delete " + match[1]],
+      [/^正在生成 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
+      [/^已扫到候选：(.+?)（刷新中…）$/, (match) => "Candidates found: " + translateString2(match[1], false) + " (refreshing…)"],
+      [/^已扫到候选：(.+)$/, (match) => "Candidates found: " + translateString2(match[1], false)],
+      [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => "Select from scan results (" + match[1] + " found)"],
+      [/^从扫描结果选择（(\d+) 个匹配候选 \/ (\d+) 个不推荐）$/, (match) => "Select from scan results (" + match[1] + " matching / " + match[2] + " not recommended)"],
+      [/^从扫描结果选择（(\d+) 个匹配候选）$/, (match) => "Select from scan results (" + match[1] + " matching)"],
+      [/^未扫到匹配候选（另有 (\d+) 个不兼容文件）$/, (match) => "No matching candidates (" + match[1] + " incompatible files found)"],
+      [/^缺 (\d+) 项$/, (match) => "Missing " + match[1]],
+      [/^缺少：(.+)$/, (match) => "Missing: " + translateString2(match[1], false)],
+      [/^对齐为 ([A-Z0-9]+) 编码器$/, (match) => "Align to " + match[1] + " encoder"],
+      [/^已按主模型自动补全配套：(.+?)；已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => "Auto-filled companions: " + translateString2(match[1], false) + "; switched " + match[2] + " LoRA(s) to branch (required for INT4/NVFP4)."],
+      [/^已按主模型自动补全配套：(.+?)。$/, (match) => "Auto-filled companions: " + translateString2(match[1], false) + "."],
+      [/^已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => "Switched " + match[1] + " LoRA(s) to branch (required for INT4/NVFP4)."],
+      [/^已一键填入「(.+?)」完整推荐套组，可直接点击「保存并检查」。$/, (match) => 'Filled complete "' + translateString2(match[1], false) + '" stack. Click "Save & check" to apply.'],
+      [/^已填入「(.+?)」本地已扫描到的 (\d+) 项；仍缺少：(.+?)（可手动选择或查看模型下载文档）。$/, (match) => "Filled " + match[2] + ' scanned item(s) for "' + translateString2(match[1], false) + '"; still missing: ' + translateString2(match[3], false) + "."],
+      [/^已将文本编码器切换为与主模型同档位的：(.+)$/, (match) => "Aligned text encoder to match checkpoint tier: " + match[1]],
+      [/^当前显卡（(.+?)）不支持 NVFP4（仅 RTX 50 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 INT8 或 INT4\/W4A8。$/, (match) => "Current GPU (" + match[1] + ") does not support NVFP4 (RTX 50 Blackwell / PRO 6000 / GB10 only); choose INT8 or INT4/W4A8."],
+      [/^当前组合已对齐：([A-Z0-9]+) 主模型 \+ ([A-Z0-9]+) 文本编码器(.*)。$/, (match) => "Stack aligned: " + match[1] + " checkpoint + " + match[2] + " text encoder" + translateString2(match[3], false) + "."],
+      [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => "Mixed tiers: " + match[1] + " checkpoint + " + match[2] + " text encoder (allowed by Tela, though matching tiers balance VRAM and speed better)."],
+      [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => "Split into " + match[1] + " clips and filled into the clip prompt boxes below"]
+    ];
+    return DYNAMIC_RULES2;
+  }
+  __name(createDynamicRules, "createDynamicRules");
+
+  // src/client/i18n/runtime.js
+  var rawH = react_default.createElement;
+  var LANG_KEY = "tela-workbench.lang.v1";
+  var uiLang = "zh";
+  try {
+    const savedLang = window.localStorage.getItem(LANG_KEY);
+    if (savedLang === "en" || savedLang === "zh") uiLang = savedLang;
+  } catch {
+  }
+  var langListeners = /* @__PURE__ */ new Set();
+  function setUiLang(next) {
+    if (next !== "zh" && next !== "en") return;
+    const changed = next !== uiLang;
+    uiLang = next;
+    try {
+      window.localStorage.setItem(LANG_KEY, next);
+    } catch {
+    }
+    if (changed) {
+      for (const listener of Array.from(langListeners)) {
+        try {
+          listener();
+        } catch {
+        }
+      }
+    }
+  }
+  __name(setUiLang, "setUiLang");
+  function useUiLang() {
+    const [, setTick] = react_default.useState(0);
+    react_default.useEffect(() => {
+      const listener = /* @__PURE__ */ __name(() => setTick((value) => value + 1), "listener");
+      langListeners.add(listener);
+      return () => {
+        langListeners.delete(listener);
+      };
+    }, []);
+    return uiLang;
+  }
+  __name(useUiLang, "useUiLang");
+  var HEADER_ENTRY_KEY = "tela-workbench.header-entry.v1";
+  var showHeaderEntry = true;
+  try {
+    const savedHeaderEntry = window.localStorage.getItem(HEADER_ENTRY_KEY);
+    if (savedHeaderEntry === "0" || savedHeaderEntry === "false") showHeaderEntry = false;
+  } catch {
+  }
+  var headerEntryListeners = /* @__PURE__ */ new Set();
+  function setShowHeaderEntry(next) {
+    const value = Boolean(next);
+    const changed = value !== showHeaderEntry;
+    showHeaderEntry = value;
+    try {
+      window.localStorage.setItem(HEADER_ENTRY_KEY, value ? "1" : "0");
+    } catch {
+    }
+    if (changed) {
+      for (const listener of Array.from(headerEntryListeners)) {
+        try {
+          listener();
+        } catch {
+        }
+      }
+    }
+  }
+  __name(setShowHeaderEntry, "setShowHeaderEntry");
+  function useShowHeaderEntry() {
+    const [, setTick] = react_default.useState(0);
+    react_default.useEffect(() => {
+      const listener = /* @__PURE__ */ __name(() => setTick((value) => value + 1), "listener");
+      headerEntryListeners.add(listener);
+      return () => {
+        headerEntryListeners.delete(listener);
+      };
+    }, []);
+    return showHeaderEntry;
+  }
+  __name(useShowHeaderEntry, "useShowHeaderEntry");
+  var brandTitle = /* @__PURE__ */ __name(() => uiLang === "en" ? "Tela Workbench" : "Tela 工作台", "brandTitle");
+  var brandDescription = /* @__PURE__ */ __name(() => uiLang === "en" ? "Install and configure the engine; generate long videos / first-last frame / reference / remake / upscale and manage clips" : "安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片", "brandDescription");
   var translationCache = /* @__PURE__ */ new Map();
   var phraseRegex = null;
   var phraseKeys = [];
   var escapeRegex = /* @__PURE__ */ __name((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegex");
-  var DYNAMIC_RULES = [
-    [/^生成第 (\d+) 段$/, (match) => "Generating clip " + match[1]],
-    [/^保存第 (\d+) 段$/, (match) => "Saving clip " + match[1]],
-    [/^提取第 (\d+) 段尾帧$/, (match) => "Extracting the last frame of clip " + match[1]],
-    [/^第 (\d+) 段生成失败$/, (match) => "Clip " + match[1] + " failed to generate"],
-    [/^第 (\d+) 段还没有提示词$/, (match) => "Clip " + match[1] + " has no prompt yet"],
-    [/^第 (\d+) 段没有提示词$/, (match) => "Clip " + match[1] + " has no prompt"],
-    [/^第 (\d+) 段缺少尺寸或帧数$/, (match) => "Clip " + match[1] + " is missing size or frame count"],
-    [/^已合并：(.+?)（无损拼接）$/, (match) => "Merged: " + match[1] + " (lossless join)"],
-    [/^已合并：(.+?)（参数不一致，已重新编码）$/, (match) => "Merged: " + match[1] + " (re-encoded because parameters differed)"],
-    [/^已完成 (\d+) 段$/, (match) => "Completed " + match[1] + " clips"],
-    [/^正在上传 (.+)$/, (match) => "Uploading " + match[1]],
-    [/^正在跑：(.*?)（(\d+) \/ (\d+)）$/, (match) => "Running: " + translateString(match[1], false) + " (" + match[2] + " / " + match[3] + ")"],
-    [/^正在跑：(.*)$/, (match) => "Running: " + translateString(match[1], false)],
-    [/^第 (\d+) \/ (\d+) 页 · 共 (\d+) 条$/, (match) => "Page " + match[1] + " / " + match[2] + " · " + match[3] + " items"],
-    [/^本页选中 (\d+) 条$/, (match) => match[1] + " selected on this page"],
-    [/^删除 (\d+) 条成片？$/, (match) => "Delete " + match[1] + " clips?"],
-    [/^删除 (\d+) 条$/, (match) => "Delete " + match[1]],
-    [/^生成结果（(\d+)）$/, (match) => "Generated results (" + match[1] + ")"],
-    [/^图片库（(\d+)）$/, (match) => "Image library (" + match[1] + ")"],
-    [/^删除 (\d+) 张图片？$/, (match) => "Delete " + match[1] + " images?"],
-    [/^删除 (\d+) 张$/, (match) => "Delete " + match[1]],
-    [/^正在生成 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
-    [/^已扫到候选：(.+?)（刷新中…）$/, (match) => "Candidates found: " + translateString(match[1], false) + " (refreshing…)"],
-    [/^已扫到候选：(.+)$/, (match) => "Candidates found: " + translateString(match[1], false)],
-    [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => "Select from scan results (" + match[1] + " found)"],
-    [/^从扫描结果选择（(\d+) 个匹配候选 \/ (\d+) 个不推荐）$/, (match) => "Select from scan results (" + match[1] + " matching / " + match[2] + " not recommended)"],
-    [/^从扫描结果选择（(\d+) 个匹配候选）$/, (match) => "Select from scan results (" + match[1] + " matching)"],
-    [/^未扫到匹配候选（另有 (\d+) 个不兼容文件）$/, (match) => "No matching candidates (" + match[1] + " incompatible files found)"],
-    [/^缺 (\d+) 项$/, (match) => "Missing " + match[1]],
-    [/^缺少：(.+)$/, (match) => "Missing: " + translateString(match[1], false)],
-    [/^对齐为 ([A-Z0-9]+) 编码器$/, (match) => "Align to " + match[1] + " encoder"],
-    [/^已按主模型自动补全配套：(.+?)；已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => "Auto-filled companions: " + translateString(match[1], false) + "; switched " + match[2] + " LoRA(s) to branch (required for INT4/NVFP4)."],
-    [/^已按主模型自动补全配套：(.+?)。$/, (match) => "Auto-filled companions: " + translateString(match[1], false) + "."],
-    [/^已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => "Switched " + match[1] + " LoRA(s) to branch (required for INT4/NVFP4)."],
-    [/^已一键填入「(.+?)」完整推荐套组，可直接点击「保存并检查」。$/, (match) => 'Filled complete "' + translateString(match[1], false) + '" stack. Click "Save & check" to apply.'],
-    [/^已填入「(.+?)」本地已扫描到的 (\d+) 项；仍缺少：(.+?)（可手动选择或查看模型下载文档）。$/, (match) => "Filled " + match[2] + ' scanned item(s) for "' + translateString(match[1], false) + '"; still missing: ' + translateString(match[3], false) + "."],
-    [/^已将文本编码器切换为与主模型同档位的：(.+)$/, (match) => "Aligned text encoder to match checkpoint tier: " + match[1]],
-    [/^当前显卡（(.+?)）不支持 NVFP4（仅 RTX 50 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 INT8 或 INT4\/W4A8。$/, (match) => "Current GPU (" + match[1] + ") does not support NVFP4 (RTX 50 Blackwell / PRO 6000 / GB10 only); choose INT8 or INT4/W4A8."],
-    [/^当前组合已对齐：([A-Z0-9]+) 主模型 \+ ([A-Z0-9]+) 文本编码器(.*)。$/, (match) => "Stack aligned: " + match[1] + " checkpoint + " + match[2] + " text encoder" + translateString(match[3], false) + "."],
-    [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => "Mixed tiers: " + match[1] + " checkpoint + " + match[2] + " text encoder (allowed by Tela, though matching tiers balance VRAM and speed better)."],
-    [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => "Split into " + match[1] + " clips and filled into the clip prompt boxes below"]
-  ];
+  var DYNAMIC_RULES = createDynamicRules(translateString);
   var protectText = /* @__PURE__ */ __name((text) => {
     const saved = [];
     const masked = text.replace(
@@ -1466,6 +1390,621 @@ You can let the plugin move the path and save, or continue saving with the curre
     const exactOnly = type === "pre";
     return rawH(type, nextProps, ...children.map((child) => translateChild(child, exactOnly)));
   }, "h");
+
+  // src/client/styles/workbench-styles.js
+  var STYLE_ID = "tela-workbench-style";
+  function ensureStyles() {
+    if (typeof document === "undefined") return;
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = [
+      ".tw-shell{position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}",
+      ".tw-shell-menu-layer{position:absolute;inset:0;z-index:500;pointer-events:none;overflow:hidden}",
+      ".tw-shell-menu-layer>*{pointer-events:auto}",
+      ".tw-panel-root{height:100%;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;box-sizing:border-box}",
+      ".tw-panel-root.is-locked{overflow:hidden}",
+      ".tw-panel{max-width:1128px;margin:0 auto;padding:20px 24px 40px;display:grid;gap:16px;box-sizing:border-box;min-width:0}",
+      ".tw-panel>*{min-width:0}",
+      ".tw-card{background:var(--dsw-alias-bg-layer-1);border-radius:14px;border:1px solid rgba(0,0,0,.06);min-width:0;box-sizing:border-box;",
+      "box-shadow:0 1px 2px rgba(0,0,0,.14),0 14px 32px -22px rgba(0,0,0,.55);",
+      "transition:box-shadow .18s ease,transform .18s ease,border-color .18s ease}",
+      // Outer surfaces carry depth only: no hover reaction, so they never read
+      // like a button and never steal attention from the controls inside.
+      "@media (hover:hover){.tw-lift:hover{transform:translateY(-1px)}}",
+      ".tw-inset{background:var(--dsw-alias-bg-layer-2);border-radius:12px;min-width:0;box-sizing:border-box;",
+      "box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 -1px 0 rgba(0,0,0,.08)}",
+      ".tw-btn{transition:border-color .15s ease,filter .15s ease,transform .08s ease}",
+      "@media (hover:hover){.tw-btn:hover:not(:disabled){filter:brightness(1.06)}}",
+      ".tw-btn:active:not(:disabled){transform:translateY(1px);filter:brightness(.97)}",
+      ".tw-btn:disabled{opacity:.55;cursor:default}",
+      // A thin pale outline was the real problem; hover then brightens that
+      // outline the same quiet way the cards do, instead of flashing.
+      ".tw-ghost{background:var(--dsw-alias-bg-layer-1);border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;",
+      "box-shadow:0 1px 2px rgba(0,0,0,.05)}",
+      "@media (hover:hover){.tw-ghost:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}}",
+      ".tw-ghost:disabled,.tw-soft:disabled{opacity:.55;cursor:default}",
+      ".tw-tab{transition:background-color .15s ease,color .15s ease}",
+      // Inside the header card now, so it carries no surface of its own.
+      ".tw-tabs{padding:0}",
+      "@media (hover:hover){.tw-tab:hover{background:var(--dsw-alias-bg-layer-2)}}",
+      // The active tab is a raised pill, so the bar reads as a container rather
+      // than a groove with a line under it.
+      ".tw-tab-on{background:var(--dsw-alias-bg-layer-2)!important;",
+      "box-shadow:0 1px 2px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.06)}",
+      ".tw-row{transition:background-color .14s ease}",
+      "@media (hover:hover){.tw-row:hover{background:var(--dsw-alias-bg-layer-2)}}",
+      ".tw-slot{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}",
+      "@media (hover:hover){.tw-slot:hover{filter:brightness(1.08)}}",
+      ".tw-slot-clear{position:absolute;top:5px;right:5px;width:22px;height:22px;padding:0;border-radius:999px;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:22px;cursor:pointer;display:grid;place-items:center}",
+      ".tw-add{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}",
+      "@media (hover:hover){.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}}",
+      ".tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:8px 12px;min-width:0;box-sizing:border-box}",
+      ".tw-strip-sys{display:contents}",
+      ".tw-strip-toggle{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding-left:12px;border-left:1px solid var(--dsw-alias-border-l1);flex:0 1 auto;min-width:0;max-width:100%;box-sizing:border-box}",
+      ".tw-strip.no-sys .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between}",
+      ".tw-strip-toggle-label{font-size:12.5px;font-weight:500;line-height:1.35;min-width:0;overflow-wrap:break-word}",
+      // Form controls share one calm surface, readable size, and crisp single focus ring.
+      ".tw-panel input:not([type=checkbox]):not([type=file]),",
+      ".tw-panel select,.tw-panel textarea,",
+      ".tw-cfg-card input:not([type=checkbox]):not([type=file]),",
+      ".tw-cfg-card select,.tw-cfg-card textarea,",
+      ".tw-form input:not([type=checkbox]):not([type=file]),",
+      ".tw-form select,.tw-form textarea{",
+      "border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);",
+      "background:var(--dsw-alias-bg-base);",
+      "color:var(--dsw-alias-label-primary);",
+      "border-radius:8px;box-sizing:border-box;",
+      "transition:border-color .15s ease,box-shadow .15s ease}",
+      "@media (hover:hover){",
+      ".tw-panel input:not([type=checkbox]):not([type=file]):hover,",
+      ".tw-panel select:hover,.tw-panel textarea:hover,",
+      ".tw-cfg-card input:not([type=checkbox]):not([type=file]):hover,",
+      ".tw-cfg-card select:hover,.tw-cfg-card textarea:hover,",
+      ".tw-form input:not([type=checkbox]):not([type=file]):hover,",
+      ".tw-form select:hover,.tw-form textarea:hover{",
+      "border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 38%,transparent)}}",
+      ".tw-panel input:not([type=checkbox]):not([type=file]):focus,",
+      ".tw-panel select:focus,.tw-panel textarea:focus,",
+      ".tw-cfg-card input:not([type=checkbox]):not([type=file]):focus,",
+      ".tw-cfg-card select:focus,.tw-cfg-card textarea:focus,",
+      ".tw-form input:not([type=checkbox]):not([type=file]):focus,",
+      ".tw-form select:focus,.tw-form textarea:focus{",
+      "outline:none;",
+      "border-color:var(--dsw-alias-brand-primary);",
+      "box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}",
+      // Proper dropdown globally so modals outside .tw-panel never collapse or lose their chevron.
+      "select.tw-select,select.tw-cfg-select{appearance:none;-webkit-appearance:none;height:36px;",
+      "line-height:34px;padding:0 32px 0 12px!important;font-size:13px;box-sizing:border-box;cursor:pointer;width:100%;min-width:0;",
+      "background-color:var(--dsw-alias-bg-base);",
+      `background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;`,
+      "background-repeat:no-repeat!important;background-position:right 10px center!important;",
+      "background-size:12px!important}",
+      "select.tw-select.tw-select-compact{height:34px;line-height:32px;width:auto;max-width:100%;font-size:12.5px;padding:0 28px 0 10px!important;background-position:right 8px center!important}",
+      // Dialog form containment.
+      ".tw-form{min-width:0}",
+      ".tw-form>*{min-width:0;box-sizing:border-box}",
+      ".tw-form label{min-width:0}",
+      ".tw-form select{max-width:100%}",
+      // Header utility bar: quiet links separated from actions.
+      ".tw-head-bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;min-width:0}",
+      ".tw-head-brand{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0;flex:1 1 200px}",
+      ".tw-head-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}",
+      "@media (max-width:600px){.tw-head-tools{justify-content:flex-start}}",
+      ".tw-head-link{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);height:32px;padding:0 10px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-head-link:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-head-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);height:32px;padding:0 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}",
+      "@media (hover:hover){.tw-head-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}.tw-head-btn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent)}}",
+      ".tw-head-sep{width:1px;height:16px;background:var(--dsw-alias-border-l2);margin:0 2px;flex:0 0 auto}",
+      ".tw-param-grid{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;align-items:end;min-width:0}",
+      ".tw-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;align-items:end}",
+      ".tw-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0;align-items:end}",
+      ".tw-shot-grid{display:flex;gap:18px;align-items:stretch;flex-wrap:wrap;min-width:0}",
+      ".tw-ref-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;width:588px;max-width:100%}",
+      ".tw-fl-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;max-width:100%}",
+      ".tw-ref-grid{display:grid;grid-template-columns:repeat(3,180px);gap:14px;min-width:0}",
+      ".tw-fl-slots{display:grid;grid-template-columns:repeat(2,180px);gap:18px;align-items:start;min-width:0;max-width:100%}",
+      ".tw-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px;min-width:0}",
+      ".tw-prompt-col{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-prompt-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0}",
+      ".tw-steps-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-width:0}",
+      ".tw-step-refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}",
+      ".tw-step-head{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}",
+      ".tw-spec-row{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}",
+      ".tw-job-top{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}",
+      ".tw-job-title{flex:1 1 160px;min-width:0;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".tw-job-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-width:0}",
+      ".tw-job-facts{flex:1 1 180px;min-width:0;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".tw-job-bar{flex:1 1 120px;max-width:160px;min-width:88px;display:grid;gap:3px}",
+      ".tw-job-error{flex:0 1 auto;max-width:100%;font-size:11px;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere;line-height:1.45}",
+      // Video library table (desktop) -> stacked cards (narrow container).
+      ".tw-lib-table{width:100%;min-width:0;display:grid;gap:0;overflow-x:auto}",
+      ".tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:26px minmax(140px,1fr) 54px 86px 86px 68px 98px minmax(220px,410px);gap:10px;align-items:center;min-width:0}",
+      ".tw-lib-head{padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}",
+      ".tw-lib-row{padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-lib-check{display:flex;align-items:center}",
+      ".tw-lib-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}",
+      ".tw-lib-stat{text-align:right;white-space:nowrap}",
+      ".tw-lib-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;min-width:0}",
+      ".tw-lib-stats{display:contents}",
+      "@media (max-width:780px){.tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}",
+      // Indeterminate stripe: tela gives no percentage when stderr is a pipe.
+      ".tw-indet{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border-radius:999px}",
+      '.tw-indet::after{content:"";position:absolute;top:0;bottom:0;width:38%;border-radius:999px;',
+      "background:linear-gradient(90deg,transparent,rgba(140,170,255,.85),transparent);",
+      "animation:tw-slide 1.3s linear infinite}",
+      "@keyframes tw-slide{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}",
+      // Tinted controls: inner buttons were reading as flat grey next to the
+      // elevated cards, so they get a colour wash keyed to their accent.
+      ".tw-soft{background:var(--dsw-alias-bg-layer-2);",
+      "border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;",
+      "box-shadow:0 1px 2px rgba(0,0,0,.05)}",
+      "@media (hover:hover){.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}}",
+      // AI expand action and its requirement selector read as one two-part control.
+      ".tw-ai-pair{display:inline-flex;align-items:stretch;flex:0 0 auto;max-width:100%;min-width:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
+      ".tw-ai-action{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:10px 0 0 10px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease}",
+      "@media (hover:hover){.tw-ai-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
+      ".tw-ai-action:disabled{opacity:.55;cursor:default}",
+      ".tw-ai-pick{appearance:none;-webkit-appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:2px 6px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11.5px;line-height:1.15;max-width:230px;min-width:0;white-space:nowrap;cursor:pointer;transition:background-color .15s ease}",
+      "@media (hover:hover){.tw-ai-pick:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
+      ".tw-prompt-action{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 52%,transparent);padding:5px 12px;border-radius:10px;font:inherit;font-size:12px;line-height:1.2;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);transition:background-color .15s ease,border-color .15s ease,opacity .15s ease}",
+      "@media (hover:hover){.tw-prompt-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 75%,transparent)}}",
+      ".tw-prompt-action:disabled{opacity:.55;cursor:default}",
+      ".tw-prompt-quiet{appearance:none;-webkit-appearance:none;border:none;flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease,opacity .15s ease}",
+      "@media (hover:hover){.tw-prompt-quiet:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-prompt-quiet:disabled{opacity:.55;cursor:default}",
+      ".tw-prompt-manage{appearance:none;-webkit-appearance:none;border:1px solid color-mix(in srgb,currentColor 28%,transparent);flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-prompt-manage:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,currentColor 55%,transparent);color:var(--dsw-alias-label-primary)}.tw-prompt-manage.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,transparent)}}",
+      ".tw-prompt-manage:disabled{opacity:.55;cursor:default}",
+      ".tw-badge{background:color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 18%,transparent);",
+      "border:1px solid color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 40%,transparent);",
+      "color:var(--tw-accent,var(--dsw-alias-brand-primary))}",
+      ".tw-dot{position:relative}",
+      '.tw-dot::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:1px solid currentColor;opacity:0;',
+      "animation:tw-breathe 2.6s ease-in-out infinite}",
+      "@keyframes tw-breathe{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:.45;transform:scale(1.15)}}",
+      // Navigation: the active tab and its model version read as one control.
+      ".tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:36px;min-width:0}",
+      ".tw-nav-scroll-wrap{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}",
+      ".tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:40px}",
+      ".tw-nav-scroll.has-fade-right{-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%)}",
+      ".tw-nav-scroll.has-fade-left{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%)}",
+      ".tw-nav-scroll.has-fade-left.has-fade-right{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%)}",
+      ".tw-nav-arrow{appearance:none;-webkit-appearance:none;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:26px;height:28px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 92%,transparent);color:var(--dsw-alias-label-secondary);box-shadow:0 2px 6px rgba(0,0,0,.08);display:grid;place-items:center;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
+      ".tw-nav-arrow.is-left{left:0}",
+      ".tw-nav-arrow.is-right{right:0}",
+      "@media (hover:hover){.tw-nav-arrow:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-nav-scroll::-webkit-scrollbar{display:none}",
+      ".tw-mask-stage{scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior:contain}",
+      ".tw-mask-stage::-webkit-scrollbar{display:block;width:14px;height:14px}",
+      ".tw-mask-stage::-webkit-scrollbar-track{background:#171717}",
+      ".tw-mask-stage::-webkit-scrollbar-thumb{background:#7d7d7d;border:3px solid #171717;border-radius:7px}",
+      "@media (hover:hover){.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}}",
+      ".tw-mask-stage::-webkit-scrollbar-corner{background:#171717}",
+      ".tw-nav-scroll>.tw-nav-tab,.tw-nav-scroll>.tw-nav-pair{flex:0 0 auto}",
+      ".tw-nav-tab{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
+      ".tw-nav-pair{position:relative;display:inline-flex;align-items:stretch;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
+      ".tw-nav-pair>.tw-nav-tab{background:transparent!important;box-shadow:none!important;border-radius:10px 0 0 10px;padding-right:8px}",
+      "@media (hover:hover){.tw-nav-pair>.tw-nav-tab:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)!important}}",
+      ".tw-nav-version{appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:7px 10px 7px 9px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;max-width:220px;cursor:pointer;transition:background-color .15s ease}",
+      "@media (hover:hover){.tw-nav-version:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
+      ".tw-nav-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-nav-chevron{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-1px);opacity:.6;flex:0 0 auto}",
+      ".tw-nav-warn{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}",
+      ".tw-nav-rule{width:1px;height:18px;background:var(--dsw-alias-border-l1);margin:0 4px}",
+      ".tw-nav-config{flex:0 0 auto;appearance:none;display:inline-grid;grid-template-columns:20px auto;grid-template-rows:auto auto;align-items:center;align-content:center;column-gap:8px;row-gap:1px;min-height:36px;padding:4px 11px 4px 9px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 46%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-label-primary);border-radius:10px;font:inherit;cursor:pointer;text-align:left;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}",
+      "@media (hover:hover){.tw-nav-config:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 68%,transparent);box-shadow:0 2px 8px color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}}",
+      ".tw-nav-config.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 48%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent)}",
+      "@media (hover:hover){.tw-nav-config.needs-config:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 68%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}}",
+      ".tw-nav-config-icon{grid-row:1 / 3;display:grid;place-items:center;width:20px;height:20px;color:var(--dsw-alias-brand-primary);flex:0 0 auto}",
+      ".tw-nav-config.needs-config .tw-nav-config-icon{color:var(--dsw-alias-state-warn-primary)}",
+      ".tw-nav-config-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);line-height:1.15}",
+      ".tw-nav-config-sub{font-size:11.5px;letter-spacing:.01em;color:var(--dsw-alias-label-secondary)}",
+      ".tw-nav-hint{min-width:0;min-height:20px;line-height:1.45;font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;box-sizing:border-box;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}",
+      ".tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}",
+      ".tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}",
+      "@media (hover:hover){.tw-menu-item:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}}",
+      ".tw-menu-item:disabled{opacity:.55;cursor:default}",
+      ".tw-menu-item.is-current{font-weight:600}",
+      ".tw-menu-check{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-brand-primary);font-size:11px;flex:0 0 auto}",
+      ".tw-menu-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-menu-pill{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);white-space:nowrap}",
+      ".tw-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:6px 6px}",
+      ".tw-menu-cascade{display:flex;align-items:flex-start;gap:4px;width:min(320px,calc(100vw - 16px));max-width:min(320px,calc(100vw - 16px));min-width:0;box-sizing:border-box;padding:0;background:transparent;border:none;box-shadow:none;pointer-events:none}",
+      ".tw-menu-pane{display:grid;gap:2px;align-content:start;align-self:flex-start;min-width:0;max-height:min(65dvh,520px);overflow-y:auto;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18);pointer-events:auto}",
+      ".tw-menu-pages{flex:0 0 96px;max-width:96px;min-width:0}",
+      ".tw-menu-versions{flex:1 1 0;min-width:0}",
+      ".tw-menu-arrow{flex:0 0 auto;font-size:14px;line-height:1;color:var(--dsw-alias-label-secondary);opacity:.65}",
+      ".tw-menu-item.is-open{background:var(--dsw-alias-bg-layer-2)}",
+      ".tw-menu-cascade .tw-menu-head{padding:2px 9px 4px}",
+      ".tw-menu-note{padding:6px 9px 3px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
+      ".tw-engine-model{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:12px;min-height:40px;padding:7px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;min-width:0;box-sizing:border-box}",
+      ".tw-engine-model-label{flex:0 0 auto;white-space:nowrap}",
+      ".tw-engine-model-current{flex:1 1 120px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;flex:0 1 auto}",
+      ".tw-engine-model-status{min-width:0;overflow-wrap:break-word}",
+      ".tw-engine-model>.tw-file-btn{flex:0 0 auto}",
+      ".tw-engine-model-state{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}",
+      ".tw-start-pair{position:relative;display:inline-flex;align-items:stretch;min-width:0;max-width:100%;flex:0 1 auto;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.12)}",
+      ".tw-start-main{appearance:none;border:none;height:34px;flex:1 0 auto;min-width:0;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}",
+      "@media (hover:hover){.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}}",
+      ".tw-start-main:disabled{opacity:.55;cursor:default}",
+      ".tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 180px;min-width:84px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}",
+      "@media (hover:hover){.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}}",
+      ".tw-start-pick:disabled{opacity:.55;cursor:default}",
+      ".tw-start-pick-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-submit-hint{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);min-width:0;box-sizing:border-box}",
+      ".tw-submit-hint-dot{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}",
+      ".tw-submit-hint-text{flex:1 1 auto;min-width:0;display:grid;gap:2px}",
+      ".tw-submit-hint-main{font-size:13px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary);overflow-wrap:break-word}",
+      ".tw-submit-hint-meta{font-size:12px;line-height:1.35;overflow-wrap:break-word}",
+      ".tw-submit-hint.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent)}",
+      ".tw-submit-hint.is-ok .tw-submit-hint-dot{background:var(--dsw-alias-state-success-primary)}",
+      ".tw-submit-hint.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,transparent)}",
+      ".tw-submit-hint.is-warn .tw-submit-hint-dot{background:var(--dsw-alias-state-warn-primary)}",
+      ".tw-submit-hint.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,transparent)}",
+      ".tw-submit-hint.is-error .tw-submit-hint-dot{background:var(--dsw-alias-state-error-primary)}",
+      // Three-level model configuration dialog.
+      ".tw-panel-overlay{position:absolute;inset:0;box-sizing:border-box;overscroll-behavior:contain}",
+      ".tw-cfg-overlay{position:absolute;inset:0;z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box;overscroll-behavior:contain}",
+      ".tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18);box-sizing:border-box}",
+      ".tw-prompt-style-card{width:min(900px,100%);height:860px;max-height:100%}",
+      ".tw-mask-modal{width:min(1700px,calc(100% - 48px));height:min(1100px,calc(100% - 48px));min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-sizing:border-box}",
+      ".tw-cfg-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}",
+      ".tw-cfg-title{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary);line-height:1.35}",
+      ".tw-cfg-subtitle{margin-top:4px;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary)}",
+      ".tw-cfg-close{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:18px;line-height:1;cursor:pointer;padding:6px;border-radius:8px;flex:0 0 auto}",
+      "@media (hover:hover){.tw-cfg-close:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-cfg-close:disabled{opacity:.55;cursor:default}",
+      ".tw-cfg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 22px 18px;display:grid;gap:12px;align-content:start}",
+      ".tw-cfg-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 22px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
+      ".tw-cfg-level{display:grid;gap:8px}",
+      ".tw-cfg-level-label{font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}",
+      ".tw-cfg-pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:4px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);align-self:start}",
+      ".tw-cfg-page{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 13px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}",
+      ".tw-cfg-page:disabled{cursor:default;opacity:.55}",
+      "@media (hover:hover){.tw-cfg-page:hover{color:var(--dsw-alias-label-primary)}}",
+      ".tw-cfg-page.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.14)}",
+      ".tw-cfg-versions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:8px;max-width:min(280px,100%);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}",
+      "@media (hover:hover){.tw-cfg-version:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}}",
+      ".tw-cfg-version.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}",
+      ".tw-cfg-version.is-add{border-style:dashed;color:var(--dsw-alias-label-secondary);background:transparent}",
+      "@media (hover:hover){.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}}",
+      ".tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}",
+      ".tw-cfg-version:disabled{cursor:default;opacity:.55}",
+      ".tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible,.tw-head-menu-item:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}",
+      ".tw-nav .tw-nav-arrow:focus-visible{outline-offset:1px}",
+      ".tw-cfg-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-cfg-pill{font-size:11.5px;line-height:20px;padding:0 8px;border-radius:999px;white-space:nowrap;flex:0 0 auto}",
+      ".tw-cfg-pill.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent)}",
+      ".tw-cfg-pill.warn{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}",
+      ".tw-cfg-pill.latent{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}",
+      ".tw-cfg-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}",
+      ".tw-cfg-toolbar-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-cfg-toolbar-title strong{color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-cfg-section{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);min-width:0}",
+      ".tw-cfg-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}",
+      ".tw-rule-row{display:grid;grid-template-columns:auto 130px minmax(0,1fr) auto;gap:8px;align-items:start;min-width:0}",
+      ".tw-llm-proto-grid{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:10px;min-width:0}",
+      ".tw-llm-model-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,1fr) auto auto;gap:6px;align-items:center;min-width:0}",
+      ".tw-preset-grid{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;min-width:0}",
+      "@media (max-width:560px){.tw-cfg-grid-2,.tw-llm-proto-grid,.tw-preset-grid{grid-template-columns:minmax(0,1fr)}}",
+      ".tw-cfg-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}",
+      ".tw-cfg-section-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}",
+      ".tw-cfg-section-hint{font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.5}",
+      ".tw-cfg-input,.tw-cfg-select{width:100%;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:34px;box-sizing:border-box;outline:none}",
+      ".tw-cfg-select{cursor:pointer;padding-right:32px}",
+      ".tw-cfg-card input[type=checkbox]{accent-color:var(--dsw-alias-brand-primary);width:15px;height:15px}",
+      ".tw-file-field{display:grid;gap:7px;min-width:0}",
+      ".tw-file-field+.tw-file-field{margin-top:6px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l1)}",
+      ".tw-file-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}",
+      ".tw-file-row{display:flex;align-items:center;gap:8px;min-width:0}",
+      ".tw-file-input{flex:1 1 0;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:34px;box-sizing:border-box;outline:none}",
+      ".tw-file-btn{appearance:none;flex:0 0 auto;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease}",
+      "@media (hover:hover){.tw-file-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}}",
+      ".tw-file-btn:disabled{opacity:.55;cursor:default}",
+      ".tw-file-msg{font-size:12.5px;line-height:1.55;color:var(--dsw-alias-state-error-primary)}",
+      ".tw-file-msg.warn{color:var(--dsw-alias-state-warn-primary)}",
+      ".tw-file-msg.ok{color:var(--dsw-alias-label-secondary)}",
+      ".tw-cfg-warning{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary);padding:10px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,transparent)}",
+      ".tw-cfg-error{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-error-primary)}",
+      ".tw-cfg-note{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
+      ".tw-cfg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".tw-stack-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}",
+      ".tw-stack-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}",
+      "@media (max-width:680px){.tw-stack-grid,.tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}}",
+      ".tw-stack-card{appearance:none;text-align:left;display:grid;gap:6px;align-content:start;padding:11px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;min-width:0;box-sizing:border-box;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}",
+      "@media (hover:hover){.tw-stack-card:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 4%,var(--dsw-alias-bg-layer-1))}}",
+      ".tw-stack-card.is-recommended{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}",
+      ".tw-stack-card.is-disabled{opacity:.58;cursor:not-allowed}",
+      ".tw-stack-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0}",
+      ".tw-stack-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);min-width:0}",
+      ".tw-stack-desc{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
+      ".tw-stack-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11.5px}",
+      ".tw-combo-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}",
+      ".tw-combo-banner.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 32%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}",
+      ".tw-combo-banner.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-warn-primary)}",
+      ".tw-combo-banner.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary)}",
+      ".tw-cfg-actions .tw-btn{height:34px!important;padding:0 12px!important;font-size:12.5px!important;border-radius:8px!important}",
+      ".tw-cfg-actions .tw-btn.danger{color:var(--dsw-alias-state-error-primary)!important}",
+      ".tw-lora-card{display:grid;gap:8px;padding:11px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}",
+      ".tw-lora-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".tw-lora-row>.tw-file-input{flex:1 1 180px}",
+      ".tw-lora-control{width:80px;height:34px;padding:0 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none}",
+      // Mobile-only chrome hidden on desktop (>680px).
+      ".tw-head-mobile-actions{display:none;align-items:center;gap:6px;position:relative;flex:0 0 auto}",
+      ".tw-head-icon-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);width:32px;height:32px;padding:0;border-radius:8px;display:grid;place-items:center;font:inherit;cursor:pointer;box-sizing:border-box}",
+      "@media (hover:hover){.tw-head-icon-btn:hover{background:var(--dsw-alias-bg-layer-2)}}",
+      ".tw-head-menu{position:absolute;z-index:200;box-sizing:border-box;min-width:176px;padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 18px 44px -14px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.12);display:grid;gap:2px}",
+      ".tw-head-menu-item{appearance:none;width:100%;box-sizing:border-box;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}",
+      "@media (hover:hover){.tw-head-menu-item:hover{background:var(--dsw-alias-bg-layer-2)}}",
+      ".tw-head-menu-item.is-danger{color:var(--dsw-alias-state-error-primary)}",
+      ".tw-head-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}",
+      ".tw-engine-env-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;font-size:12.5px}",
+      ".tw-nav-util-desktop{display:flex;gap:4px;align-items:center;flex-wrap:wrap}",
+      ".tw-slot-btn-short{display:none}",
+      ".tw-engine-mobile-bar{display:none}",
+      ".tw-engine-desktop-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
+      ".tw-engine-mobile-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-engine-mobile-toggle{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:2px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:0 0 auto}",
+      ".tw-engine-mobile-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}",
+      ".tw-nav-subbar{display:none;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);min-width:0}",
+      ".tw-nav-util-links{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}",
+      ".tw-nav-util-links::-webkit-scrollbar{display:none}",
+      ".tw-nav-util-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:5px 8px;border-radius:7px;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;flex:0 0 auto}",
+      ".tw-nav-util-btn.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:500}",
+      ".tw-nav-config-compact{appearance:none;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;height:30px;padding:0 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer}",
+      ".tw-nav-config-compact.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 52%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent);color:var(--dsw-alias-state-warn-primary)}",
+      ".tw-shot-actual{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 12px}",
+      ".tw-shot-submit{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}",
+      ".tw-llm-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".tw-llm-head-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}",
+      ".tw-llm-head-sub{font-size:11.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-llm-head-spacer{flex:1}",
+      // Panel-width driven narrow layouts via [data-tw-narrow] on .tw-shell
+      // updated by ResizeObserver. All overlays/menus live inside .tw-shell as
+      // position:absolute, immune to host transforms/containment and scroll.
+      '.tw-shell[data-tw-narrow~="680"] .tw-panel{padding:10px 12px 28px;gap:14px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-card{border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-inset{box-shadow:none;border-radius:10px;padding:10px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-shot-actual{border:none;background:var(--dsw-alias-bg-layer-2);padding:8px 10px;font-size:12px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-head-bar{flex-wrap:nowrap;gap:8px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-head-brand{flex:1 1 auto;align-items:center}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-head-brand h1{font-size:17px!important}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-head-brand>span{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-head-tools{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-head-mobile-actions{display:inline-flex}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-strip{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:8px 12px;font-size:12px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-strip-sys{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open .tw-strip-sys{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-bottom:8px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:0;border-top:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open:not(.no-sys) .tw-strip-toggle{padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card{padding:11px 12px!important}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-shell[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-shell[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-desktop-row{display:flex;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1);gap:8px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:block}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row{display:flex}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll-wrap{flex:1 1 100%;width:100%;min-height:34px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-arrow{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-config,.tw-shell[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-subbar{display:flex}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-ref-col,.tw-shell[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-head{display:none}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:20px minmax(0,1fr);gap:5px 8px;padding:12px 2px;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;border-radius:0;align-items:start}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-head + .tw-lib-row{border-top:none}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-check{grid-row:1;padding-top:2px}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere;font-size:12.5px;font-weight:500;line-height:1.4}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:2px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-stat{text-align:left}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
+      '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-strip:not(.no-sys) .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.tw-shell[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+      '.tw-shell[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-start-pick{flex:0 1 46%;min-width:0}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-grid-3{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-overlay,.tw-shell[data-tw-narrow~="560"] .tw-panel-overlay{padding:10px!important}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-head{padding:14px 14px 12px}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-body{padding:12px 14px 14px}',
+      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-foot{padding:10px 14px 12px}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-audio-grid,.tw-shell[data-tw-narrow~="540"] .tw-grid-2{grid-template-columns:minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%;gap:6px}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>button:first-child{width:100%;height:40px!important;font-size:13.5px!important}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>span{display:none}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>.tw-shot-submit-spacer{display:none}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-title{grid-column:1;grid-row:1}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-close{grid-column:2;grid-row:1;justify-self:end}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-sub{grid-column:1 / -1;grid-row:2}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-shell[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-shell[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-stack-grid,.tw-shell[data-tw-narrow~="680"] .tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row>button{justify-self:end}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-step-refs{gap:10px}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-slot-hint{display:none}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-upload-btn{padding:4px 8px!important;font-size:11px!important;max-width:100%;box-sizing:border-box}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-full{display:none}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-short{display:inline}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-nav-util-btn{padding:4px 5px;font-size:11.5px}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-nav-config-compact{height:28px;padding:0 8px;font-size:11.5px}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label{font-size:10.5px!important;line-height:1.3!important}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
+      '.tw-shell[data-tw-narrow~="320"] .tw-grid-3,.tw-shell[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
+      '.tw-shell[data-tw-narrow~="320"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}',
+      // Touch-device ergonomics: 16px input floor prevents iOS Safari auto-zoom,
+      // and compact controls grow slightly for finger targets.
+      "@media (pointer:coarse){",
+      ".tw-panel input:not([type=checkbox]):not([type=radio]):not([type=file]),",
+      ".tw-panel select,.tw-panel textarea,",
+      ".tw-cfg-card input:not([type=checkbox]):not([type=radio]):not([type=file]),",
+      ".tw-cfg-card select,.tw-cfg-card textarea,",
+      ".tw-form input:not([type=checkbox]):not([type=radio]):not([type=file]),",
+      ".tw-form select,.tw-form textarea{font-size:16px!important}",
+      ".tw-slot-clear{width:30px;height:30px;line-height:30px;font-size:16px}",
+      ".tw-head-link,.tw-head-btn,.tw-nav-tab,.tw-nav-version,.tw-file-btn,.tw-start-main,.tw-start-pick,.tw-head-icon-btn,.tw-nav-config-compact,.tw-nav-util-btn,.tw-engine-mobile-bar button{min-height:38px}",
+      ".tw-head-icon-btn{min-width:38px}",
+      ".tw-nav-arrow{min-width:32px;min-height:32px}",
+      ".tw-cfg-close{min-width:36px;min-height:36px;display:grid;place-items:center}",
+      "}",
+      // Conversation header utility button and shared header-entry setting switch.
+      ".tw-header-util-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);width:28px;height:28px;padding:0;border-radius:var(--dsw-radius-sm,8px);display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;transition:background-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-header-util-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}",
+      ".tw-header-util-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}",
+      ".tw-header-util-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}",
+      ".tw-plugin-config{display:flex;flex-direction:column;gap:10px;min-width:0}",
+      ".tw-plugin-config-title{font-size:14px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}",
+      ".tw-entry-setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-sizing:border-box;min-width:0}",
+      ".tw-entry-setting-text{display:grid;gap:3px;min-width:0}",
+      ".tw-entry-setting-title{font-size:13px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary)}",
+      ".tw-entry-setting-desc{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
+      ".tw-switch{position:relative;flex:0 0 auto;width:40px;height:22px;padding:2px;border:none;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 38%,transparent);cursor:pointer;box-sizing:border-box;transition:background-color .18s ease}",
+      ".tw-switch.is-on{background:var(--dsw-alias-brand-primary)}",
+      ".tw-switch-thumb{display:block;width:18px;height:18px;border-radius:999px;background:var(--dsw-alias-switch-thumb,#fff);box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .18s ease,background-color .18s ease;transform:translateX(0)}",
+      ".tw-switch.is-on .tw-switch-thumb{background:var(--dsw-alias-label-primary-foreground,#fff);transform:translateX(18px)}",
+      ".tw-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
+      // Settings dialogs: engine settings vs workbench settings disclosures and notices.
+      ".tw-cfg-disclosure{border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);padding:0;min-width:0}",
+      ".tw-cfg-disclosure>summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none}",
+      ".tw-cfg-disclosure>summary::-webkit-details-marker{display:none}",
+      '.tw-cfg-disclosure>summary::after{content:"";width:7px;height:7px;flex:0 0 auto;border-right:1.6px solid var(--dsw-alias-label-secondary);border-bottom:1.6px solid var(--dsw-alias-label-secondary);transform:translateY(-2px) rotate(45deg);transition:transform .15s ease;margin-right:4px}',
+      ".tw-cfg-disclosure[open]>summary::after{transform:translateY(1px) rotate(-135deg)}",
+      ".tw-cfg-disclosure>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:10px}",
+      ".tw-cfg-disclosure-body{padding:0 12px 12px;display:grid;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}",
+      ".tw-settings-section{border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px;display:grid;gap:10px;min-width:0}",
+      ".tw-settings-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}",
+      ".tw-settings-section-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary)}",
+      ".tw-settings-section-hint{font-size:11px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-settings-warn{padding:8px 10px;border-radius:8px;font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary,#b45309);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 10%,transparent);border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 35%,transparent)}",
+      ".tw-settings-note{padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.65}",
+      ".tw-settings-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
+      ".tw-settings-field{display:grid;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary);min-width:0}",
+      ".tw-settings-field-label{color:var(--dsw-alias-label-primary);font-weight:500;font-size:12px}",
+      ".tw-settings-input,.tw-settings-textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);outline:none}",
+      ".tw-settings-modal{display:flex;flex-direction:column;width:min(760px,100%);max-width:100%;max-height:100%;overflow:hidden;box-sizing:border-box;padding:0!important;word-break:break-word}",
+      ".tw-settings-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px;display:grid;gap:12px;align-content:start}",
+      ".tw-settings-modal-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
+      ".tw-settings-modal-foot{flex:0 0 auto;display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:12px 18px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
+      ".tw-settings-input:focus-visible,.tw-settings-select:focus-visible,.tw-settings-textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent);outline-offset:0}",
+      ".tw-settings-textarea{min-height:68px;resize:vertical;line-height:1.5}",
+      '.tw-shell[data-tw-narrow~="560"] .tw-settings-row{grid-template-columns:minmax(0,1fr)}'
+    ].join("");
+    const previous = document.getElementById(STYLE_ID);
+    if (previous) {
+      previous.textContent = style.textContent;
+      return;
+    }
+    document.head.appendChild(style);
+  }
+  __name(ensureStyles, "ensureStyles");
+
+  // src/client/api.js
+  var PROMPT_PREF_KEY = "tela-workbench.prompt-prefs.v1";
+  var PROMPT_GROUP_IDS = ["fl", "ref", "long"];
+  var PROMPT_GROUP_LABELS = { fl: "首尾帧", ref: "参考图", long: "长视频" };
+  var PROMPT_DEFAULT_IDS = {
+    fl: "default-fl-standard",
+    ref: "default-ref-standard",
+    long: "default-long-standard"
+  };
+  var PROMPT_DEFAULT_NAME = "标准 H3 提示词扩写";
+  var PROMPT_FIXED_REQUIREMENTS = {
+    fl: [
+      "H3 字段名与顺序：integrated_multimodal_description → overall_soundscape → non_diegetic_music。",
+      "FL2VA 官方指南一般偏好单镜头；用户明确要求，或故事/整体想法明确写了切镜头、镜头切换时，会使用多镜头并写 [Shot N]。若提供尾帧，尾帧必须在最后一个 [Shot N] 的结尾到达。",
+      "镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在片长内。",
+      "标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。",
+      "每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。",
+      "总时长必须匹配请求的片长；参考标签保持一致；优先具体视觉和声音细节；使用关键帧时说明首尾帧如何连接时间线。"
+    ],
+    ref: [
+      "H3 六段式字段名与顺序：subject_definitions → summary → retention_analysis → detailed_description → overall_soundscape → non_diegetic_music。",
+      "<Subject N> / <Picture N> / <Video N> / <Audio N> 标签在所有段落中保持同一含义；subject_definitions 定义引用内容，retention_analysis 说明保留或引用方式。",
+      "Ref2VA 可以使用一个或多个镜头；镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在片长内。",
+      "标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。",
+      "每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。",
+      "总时长必须匹配请求的片长；参考标签保持一致；优先具体视觉和声音细节。"
+    ],
+    long: [
+      "每个片段使用 H3 三段式字段名与顺序：integrated_multimodal_description → overall_soundscape → non_diegetic_music。",
+      "FL2VA 官方指南一般偏好单镜头；用户明确要求，或故事/整体想法明确写了切镜头、镜头切换时，会使用多镜头并写 [Shot N]。若提供尾帧，尾帧必须在最后一个 [Shot N] 的结尾到达。",
+      "每个片段的镜头标签和时间记法固定：[Shot 1] 无时间戳；后续用 [Shot N] At MM:SS.mmm, ...；切点严格递增并留在当前片段时长内。",
+      "标准 H3 的 rewrite sections 用英文；对白、歌词、画面可见文字保留原文，不翻译；对白使用 (S1) says <d>[语言] ...</d> 形式。",
+      "每个镜头写清构图、主体、环境、动作、摄影机、声音和参考内容出现位置；避免情节概述、未定义参考标签和时长不匹配。",
+      "每段总时长必须匹配该段时长；参考标签保持一致；优先具体视觉和声音细节；使用关键帧时说明衔接。"
+    ]
+  };
+  var PROMPT_PLUGIN_REQUIREMENTS = {
+    fl: [],
+    ref: [],
+    long: [
+      "长视频片段数量与每段时长由界面字段决定；输出使用 片段1：、片段2：… 标记。",
+      "后续片段自动接上一段最后一帧，保持人物、场景、光线和动作连续。"
+    ]
+  };
+  function defaultPromptPrefs() {
+    const out = {};
+    for (const group of PROMPT_GROUP_IDS) {
+      out[group] = { profileId: PROMPT_DEFAULT_IDS[group] };
+    }
+    return out;
+  }
+  __name(defaultPromptPrefs, "defaultPromptPrefs");
+  function loadPromptPrefs() {
+    const out = defaultPromptPrefs();
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(PROMPT_PREF_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        for (const group of PROMPT_GROUP_IDS) {
+          if (!raw[group] || typeof raw[group] !== "object") continue;
+          if (typeof raw[group].profileId === "string" && raw[group].profileId) out[group].profileId = raw[group].profileId;
+        }
+      }
+    } catch {
+    }
+    return out;
+  }
+  __name(loadPromptPrefs, "loadPromptPrefs");
+  function fallbackPromptProfiles() {
+    const out = {};
+    for (const group of PROMPT_GROUP_IDS) {
+      out[group] = [{
+        id: PROMPT_DEFAULT_IDS[group],
+        group,
+        name: PROMPT_DEFAULT_NAME,
+        rules: [],
+        extra: ""
+      }];
+    }
+    return out;
+  }
+  __name(fallbackPromptProfiles, "fallbackPromptProfiles");
+  var PROMPT_TAB_GROUP = { fl: "fl", ref: "ref", feature: "long" };
+  function promptGroupForTab(tab) {
+    return PROMPT_TAB_GROUP[tab] || "fl";
+  }
+  __name(promptGroupForTab, "promptGroupForTab");
   var PANEL_ID = "dsh-tela-workbench";
   var API = "/api/tela-workbench";
   var DRAFT_KEY = "tela-workbench.draft.v1";
@@ -1999,532 +2538,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     if (kind === "lastFrame") return en ? "last-frame-" : "尾帧-";
     return "";
   }, "defaultNamePrefix");
-  var STYLE_ID = "tela-workbench-style";
-  function ensureStyles() {
-    if (typeof document === "undefined") return;
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = [
-      ".tw-shell{position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}",
-      ".tw-shell-menu-layer{position:absolute;inset:0;z-index:500;pointer-events:none;overflow:hidden}",
-      ".tw-shell-menu-layer>*{pointer-events:auto}",
-      ".tw-panel-root{height:100%;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;box-sizing:border-box}",
-      ".tw-panel-root.is-locked{overflow:hidden}",
-      ".tw-panel{max-width:1128px;margin:0 auto;padding:20px 24px 40px;display:grid;gap:16px;box-sizing:border-box;min-width:0}",
-      ".tw-panel>*{min-width:0}",
-      ".tw-card{background:var(--dsw-alias-bg-layer-1);border-radius:14px;border:1px solid rgba(0,0,0,.06);min-width:0;box-sizing:border-box;",
-      "box-shadow:0 1px 2px rgba(0,0,0,.14),0 14px 32px -22px rgba(0,0,0,.55);",
-      "transition:box-shadow .18s ease,transform .18s ease,border-color .18s ease}",
-      // Outer surfaces carry depth only: no hover reaction, so they never read
-      // like a button and never steal attention from the controls inside.
-      "@media (hover:hover){.tw-lift:hover{transform:translateY(-1px)}}",
-      ".tw-inset{background:var(--dsw-alias-bg-layer-2);border-radius:12px;min-width:0;box-sizing:border-box;",
-      "box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 -1px 0 rgba(0,0,0,.08)}",
-      ".tw-btn{transition:border-color .15s ease,filter .15s ease,transform .08s ease}",
-      "@media (hover:hover){.tw-btn:hover:not(:disabled){filter:brightness(1.06)}}",
-      ".tw-btn:active:not(:disabled){transform:translateY(1px);filter:brightness(.97)}",
-      ".tw-btn:disabled{opacity:.55;cursor:default}",
-      // A thin pale outline was the real problem; hover then brightens that
-      // outline the same quiet way the cards do, instead of flashing.
-      ".tw-ghost{background:var(--dsw-alias-bg-layer-1);border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;",
-      "box-shadow:0 1px 2px rgba(0,0,0,.05)}",
-      "@media (hover:hover){.tw-ghost:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}}",
-      ".tw-ghost:disabled,.tw-soft:disabled{opacity:.55;cursor:default}",
-      ".tw-tab{transition:background-color .15s ease,color .15s ease}",
-      // Inside the header card now, so it carries no surface of its own.
-      ".tw-tabs{padding:0}",
-      "@media (hover:hover){.tw-tab:hover{background:var(--dsw-alias-bg-layer-2)}}",
-      // The active tab is a raised pill, so the bar reads as a container rather
-      // than a groove with a line under it.
-      ".tw-tab-on{background:var(--dsw-alias-bg-layer-2)!important;",
-      "box-shadow:0 1px 2px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.06)}",
-      ".tw-row{transition:background-color .14s ease}",
-      "@media (hover:hover){.tw-row:hover{background:var(--dsw-alias-bg-layer-2)}}",
-      ".tw-slot{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}",
-      "@media (hover:hover){.tw-slot:hover{filter:brightness(1.08)}}",
-      ".tw-slot-clear{position:absolute;top:5px;right:5px;width:22px;height:22px;padding:0;border-radius:999px;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:22px;cursor:pointer;display:grid;place-items:center}",
-      ".tw-add{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}",
-      "@media (hover:hover){.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}}",
-      ".tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:8px 12px;min-width:0;box-sizing:border-box}",
-      ".tw-strip-sys{display:contents}",
-      ".tw-strip-toggle{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding-left:12px;border-left:1px solid var(--dsw-alias-border-l1);flex:0 1 auto;min-width:0;max-width:100%;box-sizing:border-box}",
-      ".tw-strip.no-sys .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between}",
-      ".tw-strip-toggle-label{font-size:12.5px;font-weight:500;line-height:1.35;min-width:0;overflow-wrap:break-word}",
-      // Form controls share one calm surface, readable size, and crisp single focus ring.
-      ".tw-panel input:not([type=checkbox]):not([type=file]),",
-      ".tw-panel select,.tw-panel textarea,",
-      ".tw-cfg-card input:not([type=checkbox]):not([type=file]),",
-      ".tw-cfg-card select,.tw-cfg-card textarea,",
-      ".tw-form input:not([type=checkbox]):not([type=file]),",
-      ".tw-form select,.tw-form textarea{",
-      "border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);",
-      "background:var(--dsw-alias-bg-base);",
-      "color:var(--dsw-alias-label-primary);",
-      "border-radius:8px;box-sizing:border-box;",
-      "transition:border-color .15s ease,box-shadow .15s ease}",
-      "@media (hover:hover){",
-      ".tw-panel input:not([type=checkbox]):not([type=file]):hover,",
-      ".tw-panel select:hover,.tw-panel textarea:hover,",
-      ".tw-cfg-card input:not([type=checkbox]):not([type=file]):hover,",
-      ".tw-cfg-card select:hover,.tw-cfg-card textarea:hover,",
-      ".tw-form input:not([type=checkbox]):not([type=file]):hover,",
-      ".tw-form select:hover,.tw-form textarea:hover{",
-      "border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 38%,transparent)}}",
-      ".tw-panel input:not([type=checkbox]):not([type=file]):focus,",
-      ".tw-panel select:focus,.tw-panel textarea:focus,",
-      ".tw-cfg-card input:not([type=checkbox]):not([type=file]):focus,",
-      ".tw-cfg-card select:focus,.tw-cfg-card textarea:focus,",
-      ".tw-form input:not([type=checkbox]):not([type=file]):focus,",
-      ".tw-form select:focus,.tw-form textarea:focus{",
-      "outline:none;",
-      "border-color:var(--dsw-alias-brand-primary);",
-      "box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}",
-      // Proper dropdown globally so modals outside .tw-panel never collapse or lose their chevron.
-      "select.tw-select,select.tw-cfg-select{appearance:none;-webkit-appearance:none;height:36px;",
-      "line-height:34px;padding:0 32px 0 12px!important;font-size:13px;box-sizing:border-box;cursor:pointer;width:100%;min-width:0;",
-      "background-color:var(--dsw-alias-bg-base);",
-      `background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;`,
-      "background-repeat:no-repeat!important;background-position:right 10px center!important;",
-      "background-size:12px!important}",
-      "select.tw-select.tw-select-compact{height:34px;line-height:32px;width:auto;max-width:100%;font-size:12.5px;padding:0 28px 0 10px!important;background-position:right 8px center!important}",
-      // Dialog form containment.
-      ".tw-form{min-width:0}",
-      ".tw-form>*{min-width:0;box-sizing:border-box}",
-      ".tw-form label{min-width:0}",
-      ".tw-form select{max-width:100%}",
-      // Header utility bar: quiet links separated from actions.
-      ".tw-head-bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;min-width:0}",
-      ".tw-head-brand{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0;flex:1 1 200px}",
-      ".tw-head-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}",
-      "@media (max-width:600px){.tw-head-tools{justify-content:flex-start}}",
-      ".tw-head-link{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);height:32px;padding:0 10px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
-      "@media (hover:hover){.tw-head-link:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-head-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);height:32px;padding:0 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}",
-      "@media (hover:hover){.tw-head-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}.tw-head-btn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent)}}",
-      ".tw-head-sep{width:1px;height:16px;background:var(--dsw-alias-border-l2);margin:0 2px;flex:0 0 auto}",
-      ".tw-param-grid{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;align-items:end;min-width:0}",
-      ".tw-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;align-items:end}",
-      ".tw-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0;align-items:end}",
-      ".tw-shot-grid{display:flex;gap:18px;align-items:stretch;flex-wrap:wrap;min-width:0}",
-      ".tw-ref-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;width:588px;max-width:100%}",
-      ".tw-fl-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;max-width:100%}",
-      ".tw-ref-grid{display:grid;grid-template-columns:repeat(3,180px);gap:14px;min-width:0}",
-      ".tw-fl-slots{display:grid;grid-template-columns:repeat(2,180px);gap:18px;align-items:start;min-width:0;max-width:100%}",
-      ".tw-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px;min-width:0}",
-      ".tw-prompt-col{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-prompt-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0}",
-      ".tw-steps-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-width:0}",
-      ".tw-step-refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}",
-      ".tw-step-head{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}",
-      ".tw-spec-row{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}",
-      ".tw-job-top{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}",
-      ".tw-job-title{flex:1 1 160px;min-width:0;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".tw-job-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-width:0}",
-      ".tw-job-facts{flex:1 1 180px;min-width:0;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".tw-job-bar{flex:1 1 120px;max-width:160px;min-width:88px;display:grid;gap:3px}",
-      ".tw-job-error{flex:0 1 auto;max-width:100%;font-size:11px;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere;line-height:1.45}",
-      // Video library table (desktop) -> stacked cards (narrow container).
-      ".tw-lib-table{width:100%;min-width:0;display:grid;gap:0;overflow-x:auto}",
-      ".tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:26px minmax(140px,1fr) 54px 86px 86px 68px 98px minmax(220px,410px);gap:10px;align-items:center;min-width:0}",
-      ".tw-lib-head{padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}",
-      ".tw-lib-row{padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-lib-check{display:flex;align-items:center}",
-      ".tw-lib-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}",
-      ".tw-lib-stat{text-align:right;white-space:nowrap}",
-      ".tw-lib-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;min-width:0}",
-      ".tw-lib-stats{display:contents}",
-      "@media (max-width:780px){.tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}",
-      // Indeterminate stripe: tela gives no percentage when stderr is a pipe.
-      ".tw-indet{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border-radius:999px}",
-      '.tw-indet::after{content:"";position:absolute;top:0;bottom:0;width:38%;border-radius:999px;',
-      "background:linear-gradient(90deg,transparent,rgba(140,170,255,.85),transparent);",
-      "animation:tw-slide 1.3s linear infinite}",
-      "@keyframes tw-slide{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}",
-      // Tinted controls: inner buttons were reading as flat grey next to the
-      // elevated cards, so they get a colour wash keyed to their accent.
-      ".tw-soft{background:var(--dsw-alias-bg-layer-2);",
-      "border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent)!important;",
-      "box-shadow:0 1px 2px rgba(0,0,0,.05)}",
-      "@media (hover:hover){.tw-soft:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 36%,transparent)!important}}",
-      // AI expand action and its requirement selector read as one two-part control.
-      ".tw-ai-pair{display:inline-flex;align-items:stretch;flex:0 0 auto;max-width:100%;min-width:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
-      ".tw-ai-action{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:10px 0 0 10px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease}",
-      "@media (hover:hover){.tw-ai-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
-      ".tw-ai-action:disabled{opacity:.55;cursor:default}",
-      ".tw-ai-pick{appearance:none;-webkit-appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:2px 6px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11.5px;line-height:1.15;max-width:230px;min-width:0;white-space:nowrap;cursor:pointer;transition:background-color .15s ease}",
-      "@media (hover:hover){.tw-ai-pick:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
-      ".tw-prompt-action{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 52%,transparent);padding:5px 12px;border-radius:10px;font:inherit;font-size:12px;line-height:1.2;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);transition:background-color .15s ease,border-color .15s ease,opacity .15s ease}",
-      "@media (hover:hover){.tw-prompt-action:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 75%,transparent)}}",
-      ".tw-prompt-action:disabled{opacity:.55;cursor:default}",
-      ".tw-prompt-quiet{appearance:none;-webkit-appearance:none;border:none;flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease,opacity .15s ease}",
-      "@media (hover:hover){.tw-prompt-quiet:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-prompt-quiet:disabled{opacity:.55;cursor:default}",
-      ".tw-prompt-manage{appearance:none;-webkit-appearance:none;border:1px solid color-mix(in srgb,currentColor 28%,transparent);flex:0 0 auto;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
-      "@media (hover:hover){.tw-prompt-manage:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,currentColor 55%,transparent);color:var(--dsw-alias-label-primary)}.tw-prompt-manage.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,transparent)}}",
-      ".tw-prompt-manage:disabled{opacity:.55;cursor:default}",
-      ".tw-badge{background:color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 18%,transparent);",
-      "border:1px solid color-mix(in srgb,var(--tw-accent,var(--dsw-alias-brand-primary)) 40%,transparent);",
-      "color:var(--tw-accent,var(--dsw-alias-brand-primary))}",
-      ".tw-dot{position:relative}",
-      '.tw-dot::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:1px solid currentColor;opacity:0;',
-      "animation:tw-breathe 2.6s ease-in-out infinite}",
-      "@keyframes tw-breathe{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:.45;transform:scale(1.15)}}",
-      // Navigation: the active tab and its model version read as one control.
-      ".tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:36px;min-width:0}",
-      ".tw-nav-scroll-wrap{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}",
-      ".tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:40px}",
-      ".tw-nav-scroll.has-fade-right{-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%)}",
-      ".tw-nav-scroll.has-fade-left{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%)}",
-      ".tw-nav-scroll.has-fade-left.has-fade-right{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%)}",
-      ".tw-nav-arrow{appearance:none;-webkit-appearance:none;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:26px;height:28px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 92%,transparent);color:var(--dsw-alias-label-secondary);box-shadow:0 2px 6px rgba(0,0,0,.08);display:grid;place-items:center;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
-      ".tw-nav-arrow.is-left{left:0}",
-      ".tw-nav-arrow.is-right{right:0}",
-      "@media (hover:hover){.tw-nav-arrow:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-nav-scroll::-webkit-scrollbar{display:none}",
-      ".tw-mask-stage{scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior:contain}",
-      ".tw-mask-stage::-webkit-scrollbar{display:block;width:14px;height:14px}",
-      ".tw-mask-stage::-webkit-scrollbar-track{background:#171717}",
-      ".tw-mask-stage::-webkit-scrollbar-thumb{background:#7d7d7d;border:3px solid #171717;border-radius:7px}",
-      "@media (hover:hover){.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}}",
-      ".tw-mask-stage::-webkit-scrollbar-corner{background:#171717}",
-      ".tw-nav-scroll>.tw-nav-tab,.tw-nav-scroll>.tw-nav-pair{flex:0 0 auto}",
-      ".tw-nav-tab{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
-      "@media (hover:hover){.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
-      ".tw-nav-pair{position:relative;display:inline-flex;align-items:stretch;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
-      ".tw-nav-pair>.tw-nav-tab{background:transparent!important;box-shadow:none!important;border-radius:10px 0 0 10px;padding-right:8px}",
-      "@media (hover:hover){.tw-nav-pair>.tw-nav-tab:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)!important}}",
-      ".tw-nav-version{appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:7px 10px 7px 9px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;max-width:220px;cursor:pointer;transition:background-color .15s ease}",
-      "@media (hover:hover){.tw-nav-version:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
-      ".tw-nav-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-nav-chevron{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-1px);opacity:.6;flex:0 0 auto}",
-      ".tw-nav-warn{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}",
-      ".tw-nav-rule{width:1px;height:18px;background:var(--dsw-alias-border-l1);margin:0 4px}",
-      ".tw-nav-config{flex:0 0 auto;appearance:none;display:inline-grid;grid-template-columns:20px auto;grid-template-rows:auto auto;align-items:center;align-content:center;column-gap:8px;row-gap:1px;min-height:36px;padding:4px 11px 4px 9px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 46%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-label-primary);border-radius:10px;font:inherit;cursor:pointer;text-align:left;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}",
-      "@media (hover:hover){.tw-nav-config:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 68%,transparent);box-shadow:0 2px 8px color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}}",
-      ".tw-nav-config.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 48%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent)}",
-      "@media (hover:hover){.tw-nav-config.needs-config:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 68%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}}",
-      ".tw-nav-config-icon{grid-row:1 / 3;display:grid;place-items:center;width:20px;height:20px;color:var(--dsw-alias-brand-primary);flex:0 0 auto}",
-      ".tw-nav-config.needs-config .tw-nav-config-icon{color:var(--dsw-alias-state-warn-primary)}",
-      ".tw-nav-config-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);line-height:1.15}",
-      ".tw-nav-config-sub{font-size:11.5px;letter-spacing:.01em;color:var(--dsw-alias-label-secondary)}",
-      ".tw-nav-hint{min-width:0;min-height:20px;line-height:1.45;font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;box-sizing:border-box;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}",
-      ".tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}",
-      ".tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}",
-      "@media (hover:hover){.tw-menu-item:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}}",
-      ".tw-menu-item:disabled{opacity:.55;cursor:default}",
-      ".tw-menu-item.is-current{font-weight:600}",
-      ".tw-menu-check{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-brand-primary);font-size:11px;flex:0 0 auto}",
-      ".tw-menu-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-menu-pill{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);white-space:nowrap}",
-      ".tw-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:6px 6px}",
-      ".tw-menu-cascade{display:flex;align-items:flex-start;gap:4px;width:min(320px,calc(100vw - 16px));max-width:min(320px,calc(100vw - 16px));min-width:0;box-sizing:border-box;padding:0;background:transparent;border:none;box-shadow:none;pointer-events:none}",
-      ".tw-menu-pane{display:grid;gap:2px;align-content:start;align-self:flex-start;min-width:0;max-height:min(65dvh,520px);overflow-y:auto;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18);pointer-events:auto}",
-      ".tw-menu-pages{flex:0 0 96px;max-width:96px;min-width:0}",
-      ".tw-menu-versions{flex:1 1 0;min-width:0}",
-      ".tw-menu-arrow{flex:0 0 auto;font-size:14px;line-height:1;color:var(--dsw-alias-label-secondary);opacity:.65}",
-      ".tw-menu-item.is-open{background:var(--dsw-alias-bg-layer-2)}",
-      ".tw-menu-cascade .tw-menu-head{padding:2px 9px 4px}",
-      ".tw-menu-note{padding:6px 9px 3px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
-      ".tw-engine-model{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:12px;min-height:40px;padding:7px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;min-width:0;box-sizing:border-box}",
-      ".tw-engine-model-label{flex:0 0 auto;white-space:nowrap}",
-      ".tw-engine-model-current{flex:1 1 120px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;flex:0 1 auto}",
-      ".tw-engine-model-status{min-width:0;overflow-wrap:break-word}",
-      ".tw-engine-model>.tw-file-btn{flex:0 0 auto}",
-      ".tw-engine-model-state{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}",
-      ".tw-start-pair{position:relative;display:inline-flex;align-items:stretch;min-width:0;max-width:100%;flex:0 1 auto;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.12)}",
-      ".tw-start-main{appearance:none;border:none;height:34px;flex:1 0 auto;min-width:0;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}",
-      "@media (hover:hover){.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}}",
-      ".tw-start-main:disabled{opacity:.55;cursor:default}",
-      ".tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 180px;min-width:84px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}",
-      "@media (hover:hover){.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}}",
-      ".tw-start-pick:disabled{opacity:.55;cursor:default}",
-      ".tw-start-pick-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-submit-hint{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 75%,transparent);color:var(--dsw-alias-label-secondary);min-width:0;box-sizing:border-box}",
-      ".tw-submit-hint-dot{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}",
-      ".tw-submit-hint-text{flex:1 1 auto;min-width:0;display:grid;gap:2px}",
-      ".tw-submit-hint-main{font-size:13px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary);overflow-wrap:break-word}",
-      ".tw-submit-hint-meta{font-size:12px;line-height:1.35;overflow-wrap:break-word}",
-      ".tw-submit-hint.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,transparent)}",
-      ".tw-submit-hint.is-ok .tw-submit-hint-dot{background:var(--dsw-alias-state-success-primary)}",
-      ".tw-submit-hint.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,transparent)}",
-      ".tw-submit-hint.is-warn .tw-submit-hint-dot{background:var(--dsw-alias-state-warn-primary)}",
-      ".tw-submit-hint.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 36%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,transparent)}",
-      ".tw-submit-hint.is-error .tw-submit-hint-dot{background:var(--dsw-alias-state-error-primary)}",
-      // Three-level model configuration dialog.
-      ".tw-panel-overlay{position:absolute;inset:0;box-sizing:border-box;overscroll-behavior:contain}",
-      ".tw-cfg-overlay{position:absolute;inset:0;z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.52);box-sizing:border-box;overscroll-behavior:contain}",
-      ".tw-cfg-card{width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 28px 80px -20px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.18);box-sizing:border-box}",
-      ".tw-prompt-style-card{width:min(900px,100%);height:860px;max-height:100%}",
-      ".tw-mask-modal{width:min(1700px,calc(100% - 48px));height:min(1100px,calc(100% - 48px));min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-sizing:border-box}",
-      ".tw-cfg-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}",
-      ".tw-cfg-title{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary);line-height:1.35}",
-      ".tw-cfg-subtitle{margin-top:4px;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary)}",
-      ".tw-cfg-close{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:18px;line-height:1;cursor:pointer;padding:6px;border-radius:8px;flex:0 0 auto}",
-      "@media (hover:hover){.tw-cfg-close:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-cfg-close:disabled{opacity:.55;cursor:default}",
-      ".tw-cfg-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 22px 18px;display:grid;gap:12px;align-content:start}",
-      ".tw-cfg-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 22px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
-      ".tw-cfg-level{display:grid;gap:8px}",
-      ".tw-cfg-level-label{font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}",
-      ".tw-cfg-pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:4px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);align-self:start}",
-      ".tw-cfg-page{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 13px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;transition:background-color .12s ease,color .12s ease,box-shadow .12s ease}",
-      ".tw-cfg-page:disabled{cursor:default;opacity:.55}",
-      "@media (hover:hover){.tw-cfg-page:hover{color:var(--dsw-alias-label-primary)}}",
-      ".tw-cfg-page.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.14)}",
-      ".tw-cfg-versions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".tw-cfg-version{appearance:none;display:inline-flex;align-items:center;gap:8px;max-width:min(280px,100%);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}",
-      "@media (hover:hover){.tw-cfg-version:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}}",
-      ".tw-cfg-version.is-selected{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}",
-      ".tw-cfg-version.is-add{border-style:dashed;color:var(--dsw-alias-label-secondary);background:transparent}",
-      "@media (hover:hover){.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}}",
-      ".tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}",
-      ".tw-cfg-version:disabled{cursor:default;opacity:.55}",
-      ".tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible,.tw-head-menu-item:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}",
-      ".tw-nav .tw-nav-arrow:focus-visible{outline-offset:1px}",
-      ".tw-cfg-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-cfg-pill{font-size:11.5px;line-height:20px;padding:0 8px;border-radius:999px;white-space:nowrap;flex:0 0 auto}",
-      ".tw-cfg-pill.ok{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent)}",
-      ".tw-cfg-pill.warn{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}",
-      ".tw-cfg-pill.latent{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}",
-      ".tw-cfg-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}",
-      ".tw-cfg-toolbar-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-cfg-toolbar-title strong{color:var(--dsw-alias-label-primary);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-cfg-section{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);min-width:0}",
-      ".tw-cfg-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}",
-      ".tw-rule-row{display:grid;grid-template-columns:auto 130px minmax(0,1fr) auto;gap:8px;align-items:start;min-width:0}",
-      ".tw-llm-proto-grid{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:10px;min-width:0}",
-      ".tw-llm-model-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,1fr) auto auto;gap:6px;align-items:center;min-width:0}",
-      ".tw-preset-grid{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;min-width:0}",
-      "@media (max-width:560px){.tw-cfg-grid-2,.tw-llm-proto-grid,.tw-preset-grid{grid-template-columns:minmax(0,1fr)}}",
-      ".tw-cfg-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}",
-      ".tw-cfg-section-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}",
-      ".tw-cfg-section-hint{font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.5}",
-      ".tw-cfg-input,.tw-cfg-select{width:100%;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:34px;box-sizing:border-box;outline:none}",
-      ".tw-cfg-select{cursor:pointer;padding-right:32px}",
-      ".tw-cfg-card input[type=checkbox]{accent-color:var(--dsw-alias-brand-primary);width:15px;height:15px}",
-      ".tw-file-field{display:grid;gap:7px;min-width:0}",
-      ".tw-file-field+.tw-file-field{margin-top:6px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l1)}",
-      ".tw-file-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}",
-      ".tw-file-row{display:flex;align-items:center;gap:8px;min-width:0}",
-      ".tw-file-input{flex:1 1 0;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:34px;box-sizing:border-box;outline:none}",
-      ".tw-file-btn{appearance:none;flex:0 0 auto;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease}",
-      "@media (hover:hover){.tw-file-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}}",
-      ".tw-file-btn:disabled{opacity:.55;cursor:default}",
-      ".tw-file-msg{font-size:12.5px;line-height:1.55;color:var(--dsw-alias-state-error-primary)}",
-      ".tw-file-msg.warn{color:var(--dsw-alias-state-warn-primary)}",
-      ".tw-file-msg.ok{color:var(--dsw-alias-label-secondary)}",
-      ".tw-cfg-warning{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary);padding:10px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,transparent)}",
-      ".tw-cfg-error{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-error-primary)}",
-      ".tw-cfg-note{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
-      ".tw-cfg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".tw-stack-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}",
-      ".tw-stack-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}",
-      "@media (max-width:680px){.tw-stack-grid,.tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}}",
-      ".tw-stack-card{appearance:none;text-align:left;display:grid;gap:6px;align-content:start;padding:11px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;min-width:0;box-sizing:border-box;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}",
-      "@media (hover:hover){.tw-stack-card:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 4%,var(--dsw-alias-bg-layer-1))}}",
-      ".tw-stack-card.is-recommended{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}",
-      ".tw-stack-card.is-disabled{opacity:.58;cursor:not-allowed}",
-      ".tw-stack-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0}",
-      ".tw-stack-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);min-width:0}",
-      ".tw-stack-desc{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
-      ".tw-stack-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11.5px}",
-      ".tw-combo-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}",
-      ".tw-combo-banner.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 32%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}",
-      ".tw-combo-banner.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-warn-primary)}",
-      ".tw-combo-banner.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary)}",
-      ".tw-cfg-actions .tw-btn{height:34px!important;padding:0 12px!important;font-size:12.5px!important;border-radius:8px!important}",
-      ".tw-cfg-actions .tw-btn.danger{color:var(--dsw-alias-state-error-primary)!important}",
-      ".tw-lora-card{display:grid;gap:8px;padding:11px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}",
-      ".tw-lora-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".tw-lora-row>.tw-file-input{flex:1 1 180px}",
-      ".tw-lora-control{width:80px;height:34px;padding:0 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;box-sizing:border-box;outline:none}",
-      // Mobile-only chrome hidden on desktop (>680px).
-      ".tw-head-mobile-actions{display:none;align-items:center;gap:6px;position:relative;flex:0 0 auto}",
-      ".tw-head-icon-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);width:32px;height:32px;padding:0;border-radius:8px;display:grid;place-items:center;font:inherit;cursor:pointer;box-sizing:border-box}",
-      "@media (hover:hover){.tw-head-icon-btn:hover{background:var(--dsw-alias-bg-layer-2)}}",
-      ".tw-head-menu{position:absolute;z-index:200;box-sizing:border-box;min-width:176px;padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 18px 44px -14px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.12);display:grid;gap:2px}",
-      ".tw-head-menu-item{appearance:none;width:100%;box-sizing:border-box;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}",
-      "@media (hover:hover){.tw-head-menu-item:hover{background:var(--dsw-alias-bg-layer-2)}}",
-      ".tw-head-menu-item.is-danger{color:var(--dsw-alias-state-error-primary)}",
-      ".tw-head-menu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}",
-      ".tw-engine-env-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;font-size:12.5px}",
-      ".tw-nav-util-desktop{display:flex;gap:4px;align-items:center;flex-wrap:wrap}",
-      ".tw-slot-btn-short{display:none}",
-      ".tw-engine-mobile-bar{display:none}",
-      ".tw-engine-desktop-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
-      ".tw-engine-mobile-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-engine-mobile-toggle{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:2px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:0 0 auto}",
-      ".tw-engine-mobile-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}",
-      ".tw-nav-subbar{display:none;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);min-width:0}",
-      ".tw-nav-util-links{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}",
-      ".tw-nav-util-links::-webkit-scrollbar{display:none}",
-      ".tw-nav-util-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:5px 8px;border-radius:7px;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;flex:0 0 auto}",
-      ".tw-nav-util-btn.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:500}",
-      ".tw-nav-config-compact{appearance:none;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;height:30px;padding:0 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer}",
-      ".tw-nav-config-compact.needs-config{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 52%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent);color:var(--dsw-alias-state-warn-primary)}",
-      ".tw-shot-actual{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 12px}",
-      ".tw-shot-submit{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}",
-      ".tw-llm-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".tw-llm-head-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}",
-      ".tw-llm-head-sub{font-size:11.5px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-llm-head-spacer{flex:1}",
-      // Panel-width driven narrow layouts via [data-tw-narrow] on .tw-shell
-      // updated by ResizeObserver. All overlays/menus live inside .tw-shell as
-      // position:absolute, immune to host transforms/containment and scroll.
-      '.tw-shell[data-tw-narrow~="680"] .tw-panel{padding:10px 12px 28px;gap:14px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-card{border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-inset{box-shadow:none;border-radius:10px;padding:10px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-shot-actual{border:none;background:var(--dsw-alias-bg-layer-2);padding:8px 10px;font-size:12px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-head-bar{flex-wrap:nowrap;gap:8px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-head-brand{flex:1 1 auto;align-items:center}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-head-brand h1{font-size:17px!important}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-head-brand>span{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-head-tools{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-head-mobile-actions{display:inline-flex}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-strip{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:8px 12px;font-size:12px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-strip-sys{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open .tw-strip-sys{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-bottom:8px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:0;border-top:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-strip.is-open:not(.no-sys) .tw-strip-toggle{padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card{padding:11px 12px!important}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-shell[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-shell[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-desktop-row{display:flex;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1);gap:8px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:block}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row{display:flex}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll-wrap{flex:1 1 100%;width:100%;min-height:34px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-arrow{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-config,.tw-shell[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-subbar{display:flex}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-ref-col,.tw-shell[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-ref-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-model-current{flex:1 1 auto}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-model-session{width:100%;flex:1 1 100%;white-space:normal}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-head{display:none}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-row{grid-template-columns:20px minmax(0,1fr);gap:5px 8px;padding:12px 2px;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;border-radius:0;align-items:start}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-head + .tw-lib-row{border-top:none}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-check{grid-row:1;padding-top:2px}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-name{grid-column:2;white-space:normal;overflow-wrap:anywhere;font-size:12.5px;font-weight:500;line-height:1.4}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-stats{display:flex;flex-wrap:wrap;gap:2px 10px;grid-column:2;font-size:11px;color:var(--dsw-alias-label-secondary)}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-stat{text-align:left}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
-      '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
-      '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-strip:not(.no-sys) .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
-      '.tw-shell[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
-      '.tw-shell[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-start-pick{flex:0 1 46%;min-width:0}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-grid-3{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-overlay,.tw-shell[data-tw-narrow~="560"] .tw-panel-overlay{padding:10px!important}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-head{padding:14px 14px 12px}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-body{padding:12px 14px 14px}',
-      '.tw-shell[data-tw-narrow~="560"] .tw-cfg-foot{padding:10px 14px 12px}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-audio-grid,.tw-shell[data-tw-narrow~="540"] .tw-grid-2{grid-template-columns:minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-prompt-tools{margin-left:0;width:100%;gap:6px}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>button:first-child{width:100%;height:40px!important;font-size:13.5px!important}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>span{display:none}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-shot-submit>.tw-shot-submit-spacer{display:none}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-title{grid-column:1;grid-row:1}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-close{grid-column:2;grid-row:1;justify-self:end}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-sub{grid-column:1 / -1;grid-row:2}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-shell[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-shell[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-stack-grid,.tw-shell[data-tw-narrow~="680"] .tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row>button{justify-self:end}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-step-refs{gap:10px}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-slot-hint{display:none}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-upload-btn{padding:4px 8px!important;font-size:11px!important;max-width:100%;box-sizing:border-box}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-full{display:none}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-btn-short{display:inline}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-nav-util-btn{padding:4px 5px;font-size:11.5px}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-nav-config-compact{height:28px;padding:0 8px;font-size:11.5px}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label{font-size:10.5px!important;line-height:1.3!important}',
-      '.tw-shell[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
-      '.tw-shell[data-tw-narrow~="320"] .tw-grid-3,.tw-shell[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="320"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}',
-      // Touch-device ergonomics: 16px input floor prevents iOS Safari auto-zoom,
-      // and compact controls grow slightly for finger targets.
-      "@media (pointer:coarse){",
-      ".tw-panel input:not([type=checkbox]):not([type=radio]):not([type=file]),",
-      ".tw-panel select,.tw-panel textarea,",
-      ".tw-cfg-card input:not([type=checkbox]):not([type=radio]):not([type=file]),",
-      ".tw-cfg-card select,.tw-cfg-card textarea,",
-      ".tw-form input:not([type=checkbox]):not([type=radio]):not([type=file]),",
-      ".tw-form select,.tw-form textarea{font-size:16px!important}",
-      ".tw-slot-clear{width:30px;height:30px;line-height:30px;font-size:16px}",
-      ".tw-head-link,.tw-head-btn,.tw-nav-tab,.tw-nav-version,.tw-file-btn,.tw-start-main,.tw-start-pick,.tw-head-icon-btn,.tw-nav-config-compact,.tw-nav-util-btn,.tw-engine-mobile-bar button{min-height:38px}",
-      ".tw-head-icon-btn{min-width:38px}",
-      ".tw-nav-arrow{min-width:32px;min-height:32px}",
-      ".tw-cfg-close{min-width:36px;min-height:36px;display:grid;place-items:center}",
-      "}",
-      // Conversation header utility button and shared header-entry setting switch.
-      ".tw-header-util-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);width:28px;height:28px;padding:0;border-radius:var(--dsw-radius-sm,8px);display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;transition:background-color .15s ease,color .15s ease}",
-      "@media (hover:hover){.tw-header-util-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}",
-      ".tw-header-util-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}",
-      ".tw-header-util-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}",
-      ".tw-plugin-config{display:flex;flex-direction:column;gap:10px;min-width:0}",
-      ".tw-plugin-config-title{font-size:14px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}",
-      ".tw-entry-setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-sizing:border-box;min-width:0}",
-      ".tw-entry-setting-text{display:grid;gap:3px;min-width:0}",
-      ".tw-entry-setting-title{font-size:13px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary)}",
-      ".tw-entry-setting-desc{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
-      ".tw-switch{position:relative;flex:0 0 auto;width:40px;height:22px;padding:2px;border:none;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 38%,transparent);cursor:pointer;box-sizing:border-box;transition:background-color .18s ease}",
-      ".tw-switch.is-on{background:var(--dsw-alias-brand-primary)}",
-      ".tw-switch-thumb{display:block;width:18px;height:18px;border-radius:999px;background:var(--dsw-alias-switch-thumb,#fff);box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .18s ease,background-color .18s ease;transform:translateX(0)}",
-      ".tw-switch.is-on .tw-switch-thumb{background:var(--dsw-alias-label-primary-foreground,#fff);transform:translateX(18px)}",
-      ".tw-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
-      // Settings dialogs: engine settings vs workbench settings disclosures and notices.
-      ".tw-cfg-disclosure{border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);padding:0;min-width:0}",
-      ".tw-cfg-disclosure>summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none}",
-      ".tw-cfg-disclosure>summary::-webkit-details-marker{display:none}",
-      '.tw-cfg-disclosure>summary::after{content:"";width:7px;height:7px;flex:0 0 auto;border-right:1.6px solid var(--dsw-alias-label-secondary);border-bottom:1.6px solid var(--dsw-alias-label-secondary);transform:translateY(-2px) rotate(45deg);transition:transform .15s ease;margin-right:4px}',
-      ".tw-cfg-disclosure[open]>summary::after{transform:translateY(1px) rotate(-135deg)}",
-      ".tw-cfg-disclosure>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:10px}",
-      ".tw-cfg-disclosure-body{padding:0 12px 12px;display:grid;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}",
-      ".tw-settings-section{border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px;display:grid;gap:10px;min-width:0}",
-      ".tw-settings-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}",
-      ".tw-settings-section-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary)}",
-      ".tw-settings-section-hint{font-size:11px;color:var(--dsw-alias-label-secondary)}",
-      ".tw-settings-warn{padding:8px 10px;border-radius:8px;font-size:11.5px;line-height:1.6;color:var(--dsw-alias-state-warn-primary,#b45309);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 10%,transparent);border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 35%,transparent)}",
-      ".tw-settings-note{padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.65}",
-      ".tw-settings-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
-      ".tw-settings-field{display:grid;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary);min-width:0}",
-      ".tw-settings-field-label{color:var(--dsw-alias-label-primary);font-weight:500;font-size:12px}",
-      ".tw-settings-input,.tw-settings-textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);outline:none}",
-      ".tw-settings-modal{display:flex;flex-direction:column;width:min(760px,100%);max-width:100%;max-height:100%;overflow:hidden;box-sizing:border-box;padding:0!important;word-break:break-word}",
-      ".tw-settings-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px;display:grid;gap:12px;align-content:start}",
-      ".tw-settings-modal-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
-      ".tw-settings-modal-foot{flex:0 0 auto;display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:12px 18px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}",
-      ".tw-settings-input:focus-visible,.tw-settings-select:focus-visible,.tw-settings-textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent);outline-offset:0}",
-      ".tw-settings-textarea{min-height:68px;resize:vertical;line-height:1.5}",
-      '.tw-shell[data-tw-narrow~="560"] .tw-settings-row{grid-template-columns:minmax(0,1fr)}'
-    ].join("");
-    const previous = document.getElementById(STYLE_ID);
-    if (previous) {
-      previous.textContent = style.textContent;
-      return;
-    }
-    document.head.appendChild(style);
+  function setClientCtx(next) {
+    clientCtx = next;
   }
-  __name(ensureStyles, "ensureStyles");
+  __name(setClientCtx, "setClientCtx");
+  function getClientCtx() {
+    return clientCtx;
+  }
+  __name(getClientCtx, "getClientCtx");
   var ShellMenuContext = react_default.createContext(null);
   function computeShellMenuPos(triggerEl, shellEl, opts) {
     const rect = triggerEl.getBoundingClientRect();
@@ -2569,36 +2590,6 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(computeShellMenuPos, "computeShellMenuPos");
   var shotCounter = 0;
   var freshShotId = /* @__PURE__ */ __name(() => "s" + ++shotCounter + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), "freshShotId");
-  var newShot = /* @__PURE__ */ __name((audio = "auto") => ({
-    id: freshShotId(),
-    name: "",
-    first: "",
-    last: "",
-    prompt: "",
-    seconds: 15,
-    seed: "-1",
-    ratio: "9:16",
-    mp: 1,
-    audio,
-    manual: false,
-    sizeText: "",
-    framesText: "",
-    latentSplit: "4+2",
-    latentScale: "2",
-    ref1: "",
-    ref2: "",
-    ref3: "",
-    ref4: "",
-    ref5: "",
-    ref6: "",
-    ref7: "",
-    ref8: "",
-    ref9: "",
-    audio1: "",
-    audio2: "",
-    audio3: "",
-    audio4: ""
-  }), "newShot");
   var newLongSegment = /* @__PURE__ */ __name((seconds) => ({
     id: freshShotId(),
     prompt: "",
@@ -2713,23 +2704,6 @@ You can let the plugin move the path and save, or continue saving with the curre
     return snap(Number(match[1]) * factor) + "x" + snap(Number(match[2]) * factor);
   }
   __name(latentHighSizeFor, "latentHighSizeFor");
-  function Icon(owner) {
-    const size = owner && owner.size || 18;
-    return h(
-      "svg",
-      {
-        viewBox: "0 0 24 24",
-        width: size,
-        height: size,
-        "aria-hidden": true,
-        style: { display: "block", color: "currentColor" }
-      },
-      h("rect", { x: 2.5, y: 5, width: 19, height: 14, rx: 2.5, fill: "none", stroke: "currentColor", strokeWidth: 1.6 }),
-      h("path", { d: "M10 9.2 L15 12 L10 14.8 Z", fill: "currentColor" }),
-      h("path", { d: "M2.5 9 H21.5 M2.5 15 H21.5", stroke: "currentColor", strokeWidth: 1.1, opacity: 0.55 })
-    );
-  }
-  __name(Icon, "Icon");
   async function call(method, url, body) {
     const res = await fetch(API + url, {
       method,
@@ -2786,6 +2760,25 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
   }
   __name(uploadWithProgress, "uploadWithProgress");
+
+  // src/client/components/primitives.js
+  function Icon(owner) {
+    const size = owner && owner.size || 18;
+    return h(
+      "svg",
+      {
+        viewBox: "0 0 24 24",
+        width: size,
+        height: size,
+        "aria-hidden": true,
+        style: { display: "block", color: "currentColor" }
+      },
+      h("rect", { x: 2.5, y: 5, width: 19, height: 14, rx: 2.5, fill: "none", stroke: "currentColor", strokeWidth: 1.6 }),
+      h("path", { d: "M10 9.2 L15 12 L10 14.8 Z", fill: "currentColor" }),
+      h("path", { d: "M2.5 9 H21.5 M2.5 15 H21.5", stroke: "currentColor", strokeWidth: 1.1, opacity: 0.55 })
+    );
+  }
+  __name(Icon, "Icon");
   var chip = /* @__PURE__ */ __name((label, tone) => h("span", {
     style: {
       display: "inline-flex",
@@ -2899,6 +2892,505 @@ You can let the plugin move the path and save, or continue saving with the curre
     }));
   }
   __name(bar, "bar");
+  function ConfirmDialog({ title, detail, confirmLabel, cancelLabel, onConfirm, onCancel, extraLabel, onExtra }) {
+    react_default.useEffect(() => {
+      const onKey = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") onCancel();
+      }, "onKey");
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [onCancel]);
+    return h(
+      "div",
+      {
+        className: "tw-panel-overlay",
+        onClick: onCancel,
+        style: {
+          background: "rgba(0,0,0,0.55)",
+          zIndex: 1e4,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          cursor: "default"
+        }
+      },
+      h(
+        "div",
+        {
+          onClick: /* @__PURE__ */ __name((event) => event.stopPropagation(), "onClick"),
+          style: {
+            width: "min(460px, 100%)",
+            maxHeight: "100%",
+            overflowY: "auto",
+            boxSizing: "border-box",
+            background: c.layer1,
+            border: "1px solid " + c.borderStrong,
+            borderRadius: 12,
+            boxShadow: "0 24px 70px rgba(0,0,0,0.35)",
+            padding: 18,
+            display: "grid",
+            gap: 12
+          }
+        },
+        h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, title),
+        detail ? h("div", { style: { fontSize: 12, color: c.text2, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, detail) : null,
+        h(
+          "div",
+          { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" } },
+          h("button", {
+            type: "button",
+            onClick: onCancel,
+            style: {
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontSize: 13,
+              cursor: "pointer",
+              border: "1px solid " + c.borderStrong,
+              background: c.layer2,
+              color: c.text
+            }
+          }, cancelLabel || "取消"),
+          h("button", {
+            type: "button",
+            onClick: onConfirm,
+            style: {
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontSize: 13,
+              cursor: "pointer",
+              border: "1px solid " + (extraLabel ? c.borderStrong : "transparent"),
+              background: extraLabel ? c.layer2 : c.error,
+              color: extraLabel ? c.text : "var(--dsw-alias-bg-base)"
+            }
+          }, confirmLabel),
+          extraLabel ? h("button", {
+            type: "button",
+            onClick: onExtra,
+            style: {
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontSize: 13,
+              cursor: "pointer",
+              border: "1px solid transparent",
+              background: c.brand,
+              color: "var(--dsw-alias-bg-base)"
+            }
+          }, extraLabel) : null
+        )
+      )
+    );
+  }
+  __name(ConfirmDialog, "ConfirmDialog");
+  function MergeDialog({ paths, onMove, onRemove, onConfirm, onCancel }) {
+    react_default.useEffect(() => {
+      const onKey = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") onCancel();
+      }, "onKey");
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [onCancel]);
+    const tone = {
+      padding: "4px 9px",
+      borderRadius: 7,
+      fontSize: 11.5,
+      cursor: "pointer",
+      border: "1px solid " + c.borderStrong,
+      background: c.layer2,
+      color: c.text
+    };
+    return h(
+      "div",
+      {
+        className: "tw-panel-overlay",
+        onClick: onCancel,
+        style: {
+          background: "rgba(0,0,0,0.55)",
+          zIndex: 1e4,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          cursor: "default"
+        }
+      },
+      h(
+        "div",
+        {
+          onClick: /* @__PURE__ */ __name((event) => event.stopPropagation(), "onClick"),
+          style: {
+            width: "min(540px, 100%)",
+            maxHeight: "100%",
+            overflowY: "auto",
+            boxSizing: "border-box",
+            background: c.layer1,
+            border: "1px solid " + c.borderStrong,
+            borderRadius: 12,
+            boxShadow: "0 24px 70px rgba(0,0,0,0.35)",
+            padding: 18,
+            display: "grid",
+            gap: 12
+          }
+        },
+        h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, "合并视频（按顺序）"),
+        h(
+          "div",
+          { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
+          "按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。"
+        ),
+        h(
+          "div",
+          { style: { display: "grid", gap: 6, maxHeight: "46vh", overflow: "auto" } },
+          paths.map((file, index) => h(
+            "div",
+            {
+              key: file + "-" + index,
+              style: {
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "wrap",
+                padding: "6px 8px",
+                borderRadius: 8,
+                border: "1px solid " + c.border,
+                background: c.layer2,
+                fontSize: 12,
+                color: c.text
+              }
+            },
+            h("span", { style: { width: 22, fontFamily: mono, color: c.text2 } }, String(index + 1)),
+            h("span", {
+              title: file,
+              style: { flex: "1 1 160px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
+            }, String(file).split(/[\\/]/).pop()),
+            h("button", {
+              type: "button",
+              disabled: index === 0,
+              onClick: /* @__PURE__ */ __name(() => onMove(index, -1), "onClick"),
+              style: Object.assign({}, tone, { opacity: index === 0 ? 0.55 : 1, cursor: index === 0 ? "default" : "pointer" })
+            }, "上移"),
+            h("button", {
+              type: "button",
+              disabled: index === paths.length - 1,
+              onClick: /* @__PURE__ */ __name(() => onMove(index, 1), "onClick"),
+              style: Object.assign({}, tone, {
+                opacity: index === paths.length - 1 ? 0.55 : 1,
+                cursor: index === paths.length - 1 ? "default" : "pointer"
+              })
+            }, "下移"),
+            h("button", { type: "button", onClick: /* @__PURE__ */ __name(() => onRemove(index), "onClick"), style: tone }, "移除")
+          ))
+        ),
+        h(
+          "div",
+          { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" } },
+          h("button", {
+            type: "button",
+            onClick: onCancel,
+            style: {
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontSize: 13,
+              cursor: "pointer",
+              border: "1px solid " + c.borderStrong,
+              background: c.layer2,
+              color: c.text
+            }
+          }, "取消"),
+          h("button", {
+            type: "button",
+            onClick: onConfirm,
+            disabled: paths.length < 2,
+            style: {
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontSize: 13,
+              cursor: paths.length < 2 ? "default" : "pointer",
+              opacity: paths.length < 2 ? 0.55 : 1,
+              border: "1px solid transparent",
+              background: c.brand,
+              color: "var(--dsw-alias-bg-base)"
+            }
+          }, "开始合并")
+        )
+      )
+    );
+  }
+  __name(MergeDialog, "MergeDialog");
+  function Lightbox({ file, onClose }) {
+    const [view, setView] = react_default.useState({ scale: 1, x: 0, y: 0 });
+    const [dragging, setDragging] = react_default.useState(false);
+    const overlayRef = react_default.useRef(null);
+    const dragRef = react_default.useRef(null);
+    const dragMovedRef = react_default.useRef(false);
+    const suppressClickRef = react_default.useRef(false);
+    react_default.useEffect(() => {
+      const onKey = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") onClose();
+      }, "onKey");
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [onClose]);
+    react_default.useEffect(() => {
+      setView({ scale: 1, x: 0, y: 0 });
+      setDragging(false);
+      dragRef.current = null;
+      dragMovedRef.current = false;
+      suppressClickRef.current = false;
+    }, [file]);
+    react_default.useEffect(() => {
+      const node = overlayRef.current;
+      if (!node) return void 0;
+      const onWheel = /* @__PURE__ */ __name((event) => {
+        event.preventDefault();
+        const box = node.getBoundingClientRect();
+        const dx = event.clientX - (box.left + box.width / 2);
+        const dy = event.clientY - (box.top + box.height / 2);
+        const factor = Math.min(2, Math.max(0.5, Math.exp(-Number(event.deltaY || 0) * 2e-3)));
+        setView((prev) => {
+          const scale = Math.min(8, Math.max(1, prev.scale * factor));
+          if (scale === prev.scale) return prev;
+          if (scale <= 1) return { scale: 1, x: 0, y: 0 };
+          const k = scale / prev.scale;
+          return {
+            scale,
+            x: dx - k * (dx - prev.x),
+            y: dy - k * (dy - prev.y)
+          };
+        });
+      }, "onWheel");
+      node.addEventListener("wheel", onWheel, { passive: false });
+      return () => node.removeEventListener("wheel", onWheel);
+    }, []);
+    const startDrag = /* @__PURE__ */ __name((event) => {
+      if (view.scale <= 1 || event.button !== 0) return;
+      dragRef.current = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: view.x,
+        originY: view.y
+      };
+      dragMovedRef.current = false;
+      suppressClickRef.current = false;
+      setDragging(true);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+      }
+    }, "startDrag");
+    const moveDrag = /* @__PURE__ */ __name((event) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId || view.scale <= 1) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (Math.abs(dx) + Math.abs(dy) > 3) dragMovedRef.current = true;
+      setView((prev) => ({ scale: prev.scale, x: drag.originX + dx, y: drag.originY + dy }));
+    }, "moveDrag");
+    const endDrag = /* @__PURE__ */ __name((event) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      dragRef.current = null;
+      setDragging(false);
+      suppressClickRef.current = dragMovedRef.current;
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+      }
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+        dragMovedRef.current = false;
+      }, 60);
+    }, "endDrag");
+    const handleOverlayClick = /* @__PURE__ */ __name((event) => {
+      if (suppressClickRef.current) {
+        suppressClickRef.current = false;
+        event.stopPropagation();
+        return;
+      }
+      onClose();
+    }, "handleOverlayClick");
+    return h(
+      "div",
+      {
+        ref: overlayRef,
+        className: "tw-panel-overlay",
+        onClick: handleOverlayClick,
+        style: {
+          background: "rgba(0,0,0,0.72)",
+          zIndex: 9999,
+          overflow: "hidden",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          cursor: "zoom-out"
+        }
+      },
+      h("img", {
+        src: API + "/image?path=" + encodeURIComponent(file),
+        alt: "",
+        draggable: false,
+        onPointerDown: startDrag,
+        onPointerMove: moveDrag,
+        onPointerUp: endDrag,
+        onPointerCancel: endDrag,
+        onClick: /* @__PURE__ */ __name((event) => {
+          if (suppressClickRef.current || view.scale > 1 || dragging) {
+            event.stopPropagation();
+            if (!dragging) suppressClickRef.current = false;
+          }
+        }, "onClick"),
+        onDoubleClick: /* @__PURE__ */ __name((event) => {
+          event.stopPropagation();
+          setView({ scale: 1, x: 0, y: 0 });
+          setDragging(false);
+        }, "onDoubleClick"),
+        style: {
+          maxWidth: "100%",
+          maxHeight: "100%",
+          borderRadius: 10,
+          boxShadow: "0 16px 60px rgba(0,0,0,0.55)",
+          transform: "translate(" + view.x + "px, " + view.y + "px) scale(" + view.scale + ")",
+          transformOrigin: "center center",
+          cursor: view.scale > 1 ? dragging ? "grabbing" : "grab" : "zoom-out",
+          userSelect: "none",
+          touchAction: "none"
+        }
+      }),
+      h("div", {
+        style: {
+          position: "absolute",
+          bottom: 18,
+          left: 0,
+          right: 0,
+          textAlign: "center",
+          color: "#fff",
+          fontSize: 12,
+          opacity: 0.85,
+          fontFamily: mono,
+          padding: "0 24px",
+          wordBreak: "break-all"
+        }
+      }, file)
+    );
+  }
+  __name(Lightbox, "Lightbox");
+  function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
+    const done = job.status === "completed";
+    const failed = job.status === "failed";
+    const tone = done ? c.ok : failed ? c.error : c.brand;
+    const clock = /* @__PURE__ */ __name((ms) => {
+      if (!ms) return "—";
+      const d = new Date(ms);
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
+    }, "clock");
+    const elapsed = Math.round(job.elapsed || 0);
+    const took = elapsed >= 60 ? Math.floor(elapsed / 60) + "分" + String(elapsed % 60).padStart(2, "0") + "秒" : elapsed + "秒";
+    const actionButton = /* @__PURE__ */ __name((label, onClick, tone2) => h("button", {
+      type: "button",
+      onClick,
+      className: "tw-btn tw-soft",
+      style: {
+        padding: "6px 12px",
+        borderRadius: 8,
+        fontSize: 12,
+        cursor: "pointer",
+        whiteSpace: "nowrap",
+        border: "1px solid " + (tone2 === "primary" ? "transparent" : "transparent"),
+        background: tone2 === "primary" ? c.brand : void 0,
+        color: tone2 === "primary" ? "var(--dsw-alias-bg-base)" : tone2 === "danger" ? c.error : c.text,
+        fontWeight: tone2 === "primary" ? 600 : 500
+      }
+    }, label), "actionButton");
+    return h(
+      "div",
+      {
+        className: "tw-row",
+        style: {
+          display: "grid",
+          gap: 7,
+          padding: "10px 12px",
+          borderTop: "1px solid " + c.border,
+          borderRadius: 8
+        }
+      },
+      h(
+        "div",
+        { className: "tw-job-top" },
+        h("div", {
+          className: "tw-job-title",
+          title: job.name || job.promptHead || job.id
+        }, job.name || job.promptHead || job.id),
+        h(
+          "span",
+          { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: tone, flex: "0 0 auto" } },
+          h("span", { style: { width: 6, height: 6, borderRadius: 999, background: tone, flex: "0 0 auto" } }),
+          job.status === "in_progress" ? "渲染中" : done ? "完成" : failed ? "失败" : "排队"
+        ),
+        job.status === "queued" ? actionButton("取消", () => onDiscard(job.id), "danger") : null,
+        done && !job.savedTo ? actionButton("预览", () => onPreview(job), "neutral") : null,
+        done && !job.savedTo ? actionButton("保存", () => onSave(job.id), "primary") : null,
+        done && !job.savedTo ? actionButton("放弃", () => onDiscard(job.id), "danger") : null,
+        job.savedTo ? h("span", {
+          style: {
+            fontSize: 11,
+            color: c.ok,
+            whiteSpace: "nowrap",
+            flex: "0 0 auto",
+            padding: "2px 8px",
+            borderRadius: 999,
+            background: "color-mix(in srgb, " + c.ok + " 15%, transparent)",
+            border: "1px solid color-mix(in srgb, " + c.ok + " 35%, transparent)"
+          }
+        }, "已保存") : null,
+        job.savedTo ? actionButton("播放", () => onPreview(job), "neutral") : null,
+        job.savedTo ? actionButton("在文件夹中查看", () => onReveal(job), "neutral") : null,
+        job.savedTo ? actionButton("续首尾帧", () => onContinue(job.savedTo, "fl"), "neutral") : null,
+        job.savedTo ? actionButton("续参考图", () => onContinue(job.savedTo, "ref"), "neutral") : null,
+        failed ? actionButton("放弃", () => onDiscard(job.id), "danger") : null
+      ),
+      // Second line: facts on the left, the bar fills the rest, timings on the right.
+      h(
+        "div",
+        { className: "tw-job-meta" },
+        // The facts line gets the flexible width so a long seed is never cut for
+        // the sake of the bar; the bar itself stays a fixed, short block.
+        h("div", {
+          title: job.id,
+          className: "tw-job-facts",
+          style: { fontFamily: mono }
+        }, [
+          job.id.slice(0, 18),
+          job.size,
+          job.frames + " 帧",
+          job.seed ? "种子 " + job.seed : null
+        ].filter(Boolean).join("  ·  ")),
+        h(
+          "div",
+          { className: "tw-job-bar" },
+          bar(job.progress, tone)
+        ),
+        h(
+          "div",
+          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
+          Math.round(job.progress || 0) + "% · " + took
+        ),
+        h(
+          "div",
+          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
+          clock(job.createdAt) + (done && job.completedAt ? " → " + clock(job.completedAt) : "")
+        ),
+        failed && job.error ? h("span", {
+          title: job.error,
+          className: "tw-job-error"
+        }, job.error) : null
+      )
+    );
+  }
+  __name(JobRow, "JobRow");
+
+  // src/client/components/media-slots.js
   function ImageBox({ file, active, onFile, onOpen, onMeta, onClear, accept, fill }) {
     const [broken, setBroken] = react_default.useState(false);
     const [over, setOver] = react_default.useState(false);
@@ -3436,6 +3928,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ImageAddTile, "ImageAddTile");
+
+  // src/client/components/mask-editor.js
   var MASK_EDITOR_MAX_SIDE = 2048;
   function maskPxValue(raw) {
     const value = Number(raw);
@@ -4631,19 +5125,22 @@ You can let the plugin move the path and save, or continue saving with the curre
     )));
   }
   __name(MaskEditorModal, "MaskEditorModal");
-  function ConfirmDialog({ title, detail, confirmLabel, cancelLabel, onConfirm, onCancel, extraLabel, onExtra }) {
+
+  // src/client/components/docs.js
+  function DocModal({ title, onClose, children }) {
     react_default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") onCancel();
+        if (event.key === "Escape") onClose();
       }, "onKey");
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
-    }, [onCancel]);
+    }, [onClose]);
+    const closeClick = typeof onClose === "function" ? onClose : void 0;
     return h(
       "div",
       {
         className: "tw-panel-overlay",
-        onClick: onCancel,
+        onClick: closeClick,
         style: {
           background: "rgba(0,0,0,0.55)",
           zIndex: 1e4,
@@ -4655,72 +5152,2107 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       },
       h(
-        "div",
+        "section",
         {
           onClick: /* @__PURE__ */ __name((event) => event.stopPropagation(), "onClick"),
           style: {
-            width: "min(460px, 100%)",
+            width: "min(760px, 100%)",
             maxHeight: "100%",
-            overflowY: "auto",
-            boxSizing: "border-box",
+            overflow: "auto",
             background: c.layer1,
             border: "1px solid " + c.borderStrong,
             borderRadius: 12,
             boxShadow: "0 24px 70px rgba(0,0,0,0.35)",
-            padding: 18,
+            padding: 20,
             display: "grid",
-            gap: 12
+            gap: 10,
+            boxSizing: "border-box"
           }
         },
-        h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, title),
-        detail ? h("div", { style: { fontSize: 12, color: c.text2, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, detail) : null,
         h(
           "div",
-          { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" } },
+          { style: { display: "flex", alignItems: "center", gap: 10, position: "sticky", top: -20, background: c.layer1, padding: "4px 0 10px", borderBottom: "1px solid " + c.border } },
+          h("div", { style: { fontSize: 16, fontWeight: 600, color: c.text } }, title),
+          h("div", { style: { flex: 1 } }),
           h("button", {
             type: "button",
-            onClick: onCancel,
+            onClick: onClose,
             style: {
-              padding: "7px 16px",
+              padding: "5px 14px",
               borderRadius: 8,
-              fontSize: 13,
+              fontSize: 12.5,
               cursor: "pointer",
               border: "1px solid " + c.borderStrong,
               background: c.layer2,
               color: c.text
             }
-          }, cancelLabel || "取消"),
+          }, "关闭")
+        ),
+        children
+      )
+    );
+  }
+  __name(DocModal, "DocModal");
+  var docLink = /* @__PURE__ */ __name((href, label) => h("a", {
+    href,
+    target: "_blank",
+    rel: "noreferrer",
+    style: { color: c.brand, wordBreak: "break-all" }
+  }, label || href), "docLink");
+  var docHeading = /* @__PURE__ */ __name((text) => h("div", {
+    style: { fontSize: 13.5, fontWeight: 600, color: c.text, marginTop: 10 }
+  }, text), "docHeading");
+  var docLine = /* @__PURE__ */ __name((...children) => h("div", {
+    style: { fontSize: 12.5, color: c.text2, lineHeight: 1.85 }
+  }, ...children), "docLine");
+  var docList = /* @__PURE__ */ __name((items) => h("div", {
+    style: { display: "grid", gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.85 }
+  }, items.map((item, index) => h("div", { key: index }, item))), "docList");
+  var docLinkTable = /* @__PURE__ */ __name((rows) => {
+    const headStyle = {
+      padding: "7px 10px",
+      textAlign: "left",
+      fontSize: 11.5,
+      fontWeight: 600,
+      color: c.text2,
+      background: c.layer1,
+      borderBottom: "1px solid " + c.borderStrong
+    };
+    const cellStyle = {
+      padding: "7px 10px",
+      verticalAlign: "top",
+      fontSize: 12,
+      lineHeight: 1.55,
+      color: c.text2,
+      borderBottom: "1px solid " + c.border,
+      wordBreak: "break-word"
+    };
+    return h(
+      "div",
+      {
+        style: {
+          marginTop: 8,
+          border: "1px solid " + c.borderStrong,
+          borderRadius: 10,
+          overflow: "hidden",
+          background: c.layer2
+        }
+      },
+      h(
+        "table",
+        {
+          style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12 }
+        },
+        h(
+          "colgroup",
+          null,
+          h("col", { style: { width: "34%" } }),
+          h("col", null)
+        ),
+        h("thead", null, h(
+          "tr",
+          null,
+          h("th", { style: Object.assign({}, headStyle, { borderRight: "1px solid " + c.border }) }, "用途"),
+          h("th", { style: headStyle }, "下载地址")
+        )),
+        h("tbody", null, rows.map(([label, href], index) => {
+          const last = index === rows.length - 1;
+          return h(
+            "tr",
+            { key: href },
+            h("td", {
+              style: Object.assign({}, cellStyle, {
+                color: c.text,
+                borderRight: "1px solid " + c.border,
+                borderBottom: last ? "none" : "1px solid " + c.border
+              })
+            }, label),
+            h("td", {
+              style: Object.assign({}, cellStyle, {
+                fontFamily: mono,
+                fontSize: 11.5,
+                borderBottom: last ? "none" : "1px solid " + c.border
+              })
+            }, docLink(href))
+          );
+        }))
+      )
+    );
+  }, "docLinkTable");
+  function GuideDoc({ onModels }) {
+    return h(
+      "div",
+      {
+        style: {
+          padding: "10px 12px",
+          borderRadius: 10,
+          border: "1px solid " + c.borderStrong,
+          background: c.layer2,
+          fontSize: 12.5,
+          color: c.text2,
+          lineHeight: 1.85
+        }
+      },
+      docLine(
+        h("b", { style: { color: c.text } }, "Tela 工作台"),
+        " 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。"
+      ),
+      docList([
+        uiLang === "en" ? "· Local generation: videos are rendered by the local tela engine; long-video AI planning, AI prompt writing, person-replacement and similar chat-model features send the necessary text and first/last-frame images to the configured DSH model provider." : "· 本地生成：视频由本机 tela 引擎生成；长视频 AI 规划、AI 写提示词、人物替换等对话模型功能会把必要的文字、首帧/尾帧图片发给当前 DSH 模型提供方。",
+        "· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。",
+        "· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。",
+        "· 功能齐全：首尾帧、参考图、文生图、图生图、重绘、长视频、人物替换、场景替换、超分、图片库、视频库。",
+        "· 提示词辅助：规范提示词、AI 扩写（能否读参考图取决于当前 DSH 模型）。AI 扩写旁可选择提示词风格。"
+      ]),
+      docHeading("怎么打开这个面板"),
+      docList([
+        "· 左侧边栏点「Tela」图标：在主区域打开完整面板。",
+        "· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。",
+        "· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。"
+      ]),
+      docHeading("新用户怎么开始"),
+      docList([
+        "1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。",
+        "2. 点顶栏「说明文档」旁的「模型下载」，按显存档位下载模型；里面每个文件都有国内（HF 镜像）和国外（Hugging Face）地址。模型可以放到「安装目录\\model」对应子文件夹，也可以选择任意已有路径。",
+        "3. 点页签栏右边醒目的「修改模型配置」，打开模型配置主页；主页列出各个功能和功能下的模型版本，可以新增、修改、删除或切换当前版本。进入某个版本后填写文件路径和参数，路径可以直接输入，也可以点「选择文件」。版本名字自己起，例如 Pika H3、Pi-H3 1.5（DWD）。",
+        "4. 点「保存并检查」；必填项没填完或文件检查未通过时不能保存，只能返回修改或取消。保存通过后新版本会自动设为当前版本，之后在页签旁切换版本并提交视频即可。",
+        "5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也会列在这里，可直接跳到超分功能并修改超分配置，但超分不需要启动生成引擎。模型配置未完成时，主按钮会变成「先完成模型配置」。"
+      ]),
+      docHeading("ComfyUI 用户怎么用"),
+      docList([
+        "1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。在对应版本里可从候选下拉选择，也可以直接填写或选择任意文件。",
+        "2. 主模型、LoRA、文本编码器和 VAE 都可以留在 ComfyUI 原来的目录里，不需要复制；VAE 也可以直接选嵌套子文件夹里的文件。",
+        "3. 「修改模型配置」里每个文件都有地址输入框、「选择文件」按钮和候选下拉；文件选择器会从当前路径附近开始。",
+        "4. 保存并检查通过后，在页签旁选择版本并提交生成。",
+        "5. 生图（H3-Image）不能直接用 ComfyUI 里普通的 NVFP4 主模型；必须使用顶栏「模型下载」里列出的 Tela 支持版本（Comfy-Org H3-Image INT8 convrot、Sfumato INT4 或 Sfumato NVFP4）。"
+      ]),
+      docHeading("原来就用 tela 的用户"),
+      docList([
+        "1. 插件升级后的首次加载会读取旧配置和固定预设，生成「首尾帧 / 参考图 / 人物替换 / 场景替换 / 超分」各功能的初始版本（长视频共用首尾帧版本），并自动备份旧配置。",
+        "2. 旧的模型预设文件不会被修改。迁移出来的版本会带「请确认」标记；打开「修改模型配置」，核对文件路径和参数并勾选确认，之后才能用于启动引擎。",
+        "3. 如果旧预设引用的文件找不到，可以在版本配置里直接输入或选择新的文件。同一个功能可以保存多个版本（例如 Pika H3、Pi-H3 1.5（DWD）），在页签旁的下拉里切换；新增版本时可以自己填写名字和类型。",
+        "4. 你的 tela 缓存、成片、输入、日志仍在安装目录下；显存释放、停止引擎等原有控制保留。"
+      ]),
+      docHeading("提示词风格"),
+      docList([
+        "· AI 扩写旁的提示词风格按钮用来选择当前使用的提示词风格；菜单底部是「管理提示词风格…」。",
+        "· 管理窗口按「首尾帧 / 参考图 / 长视频」分页。每个分页是风格列表，可以新建风格、复制或删除；点风格进入详情。当前使用哪个风格仍在 AI 扩写旁的提示词风格按钮里切换。",
+        "· 标准 H3 按官方视频 skill h3-prompt-writing：标准风格不预置额外的可选要求；H3 字段、结构、标签、时间格式和原文保留规则只读。可选要求由你在风格里自行添加。",
+        "· 详情里的可选要求可以勾选、改名、改内容、增加或移除；额外的 skill 要求可以直接粘贴。长视频的片段标记和续帧属于插件固定约定，与 H3 官方要求分开显示。",
+        "· 故事/整体想法里明确写了切镜头或镜头切换时，标准 H3 也会使用多镜头并写 [Shot N]。自定义风格可以调整内容、风格和镜头偏好；所有视频模式的扩写正文固定为英文（旁白、对白、招牌、画面文字等原文保留），风格里的要求不能把正文换成其他语言。H3 字段、结构、标签和时间格式不能改。「规范提示词」不套用这些风格。"
+      ]),
+      docHeading("各个功能怎么用"),
+      docList([
+        h("b", { style: { color: c.text } }, "首尾帧："),
+        " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。",
+        h("b", { style: { color: c.text } }, "参考图："),
+        " 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。",
+        h("b", { style: { color: c.text } }, "文生图 / 图生图 / 重绘："),
+        " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；图生图版本可再选一个视频 VAE（用来编码参考图），LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。",
+        h("b", { style: { color: c.text } }, "长视频："),
+        uiLang === "en" ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining." : " 默认是 AI 动态模式：选第 1 段首帧（可不选）→ 写整体想法 → 点「纯文字 AI 规划」或「AI 根据首帧规划」→ 检查 AI 决定的段数和每段帧数 → 点「开始生成长视频」。每段提示词会在生成时按上一段真实最后一帧（首帧模式的首段用首帧）逐段写出。切到「手动分镜」可以自己写片段提示词；手动模式仍然使用选中的 FL2VA 引擎和同样的尾帧续接。",
+        h("b", { style: { color: c.text } }, "人物替换 / 场景替换："),
+        " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。",
+        h("b", { style: { color: c.text } }, "超分："),
+        " 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（支持 RelayVSR 与 SeedVR2），在「修改模型配置」里设置。",
+        h("b", { style: { color: c.text } }, "视频库："),
+        " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。",
+        h("b", { style: { color: c.text } }, "顶栏："),
+        uiLang === "en" ? " The top bar has English / 中文, Documentation, Model downloads, Credits, Refresh, and Clear draft. Refresh only reloads data and does not leave the current tab; Clear draft removes what was filled in the workbench, completed upscale records, and Person replacement results, and does not touch configurations, models, or generated files." : " 顶栏有 English / 中文、说明文档、模型下载、致谢、刷新和清空草稿。刷新只重新读取数据，不会离开当前页签；清空草稿只清掉工作台里填的内容、已完成的超分任务记录和人物替换页的生成结果，不会动配置、模型和已生成的文件。"
+      ]),
+      docHeading("下载地址"),
+      docLinkTable([
+        ["tela 安装包 / 更新", "https://github.com/sfumato-ai/tela/releases/latest"],
+        ["tela 项目主页", "https://github.com/sfumato-ai/tela"],
+        ["ffmpeg（手动下载）", "https://www.gyan.dev/ffmpeg/builds/"]
+      ]),
+      h(
+        "div",
+        {
+          style: { marginTop: 8, fontSize: 11.5, color: c.text2, lineHeight: 1.7, opacity: 0.85 }
+        },
+        "模型地址已经单独整理到顶栏「模型下载」：每个文件都有国内（HF 镜像）和国外（Hugging Face）两个直链，按功能分组。",
+        h("br"),
+        "生图（文生图 / 图生图）必须使用 Tela 支持的 H3-Image 模型；普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。NVFP4 只支持 Blackwell 显卡。"
+      ),
+      typeof onModels === "function" ? h("button", {
+        type: "button",
+        className: "tw-btn tw-ghost",
+        onClick: onModels,
+        style: {
+          marginTop: 10,
+          padding: "5px 12px",
+          borderRadius: 8,
+          fontSize: 12,
+          cursor: "pointer",
+          color: c.text
+        }
+      }, "打开模型下载地址") : null
+    );
+  }
+  __name(GuideDoc, "GuideDoc");
+  function ModelDownloadDoc() {
+    const mirrorBase = "https://hf-mirror.com";
+    const hfBase = "https://huggingface.co";
+    const groups = [
+      {
+        category: "公共模型",
+        title: "文本编码器",
+        folder: "model\\text_encoders\\",
+        rows: [
+          { name: "INT8 · 默认", repo: "Comfy-Org/MiniMax-H3", path: "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", note: "27.14 GB；配 INT8 主模型。" },
+          { name: "INT4 · 低内存", repo: "sfumato-ai/MiniMax-H3-INT4", path: "text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors", note: "14.73 GB；配 INT4/W4A8 主模型。" },
+          { name: "NVFP4-AWQ · 仅 Blackwell", repo: "Comfy-Org/MiniMax-H3", path: "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", note: "15.69 GB；配 NVFP4 主模型。" }
+        ]
+      },
+      {
+        category: "公共模型",
+        title: "VAE",
+        folder: "model\\vae\\",
+        rows: [
+          { name: "视频 VAE", repo: "Comfy-Org/MiniMax-H3", path: "vae/minimax_h3_video_vae_int8_convrot.safetensors" },
+          { name: "音频 VAE", repo: "Comfy-Org/MiniMax-H3", path: "vae/minimax_h3_audio_vae_fp32.safetensors" },
+          { name: "图片 VAE · 推荐（2D）", repo: "ostris/ostris_h3_image_vae", path: "ostris_h3_image_vae_fp16.safetensors" },
+          { name: "图片 VAE · 官方备用（2D）", repo: "Comfy-Org/MiniMax-H3-Image", path: "vae/minimax_h3_image_vae_fp16.safetensors" }
+        ]
+      },
+      {
+        category: "主模型",
+        title: "首尾帧 / 长视频（FL2VA）",
+        folder: "model\\diffusion_models\\",
+        rows: [
+          { name: "INT8", repo: "Comfy-Org/MiniMax-H3", path: "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", note: "21 GB。" },
+          { name: "INT4/W4A8", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-fl2va-int4.safetensors", note: "11.78 GB。" },
+          { name: "NVFP4 · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-fl2va-nvfp4.safetensors", note: "12.83 GB。" }
+        ]
+      },
+      {
+        category: "主模型",
+        title: "参考图 / 重绘（Ref2VA）",
+        folder: "model\\diffusion_models\\",
+        rows: [
+          { name: "INT8 · 官方基础版", repo: "Comfy-Org/MiniMax-H3", path: "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", note: "21 GB。" },
+          { name: "INT8 · Singularity 社区版（二选一）", repo: "WarmBloodAban/Minimax-h3_Singularity", path: "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors", note: "21 GB；旧安装说明沿用这个版本。" },
+          { name: "INT4/W4A8", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-ref2va-int4.safetensors", note: "11.77 GB。" },
+          { name: "NVFP4 · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-ref2va-nvfp4.safetensors", note: "12.83 GB。" }
+        ]
+      },
+      {
+        category: "主模型",
+        title: "文生图 / 图生图（H3-Image）",
+        folder: "model\\diffusion_models\\",
+        rows: [
+          { name: "INT8 · Comfy-Org", repo: "Comfy-Org/MiniMax-H3-Image", path: "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", note: "21 GB；Tela 支持的 Comfy-Org 版本。" },
+          { name: "INT4/W4A8 · Sfumato", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-image-int4.safetensors", note: "11.78 GB；Tela 校准版。" },
+          { name: "NVFP4 · Sfumato · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-image-nvfp4.safetensors", note: "12.83 GB；Tela 校准版。" }
+        ]
+      },
+      {
+        category: "主模型",
+        title: "人物替换 / 场景替换（Viggle Remake）",
+        folder: "model\\diffusion_models\\",
+        rows: [
+          { name: "人物替换 · INT8（推荐）", repo: "Viggle/Viggle-Remake", path: "int8/viggle_remake_swap_pruned_int8_convrot.safetensors" },
+          { name: "场景替换 · INT8（推荐）", repo: "Viggle/Viggle-Remake", path: "int8/viggle_remake_edit_pruned_int8_convrot.safetensors" },
+          { name: "人物替换 · INT4/W4A8", repo: "sfumato-ai/Viggle-Remake-INT4", path: "dit/viggle-remake-swap-int4.safetensors" },
+          { name: "场景替换 · INT4/W4A8", repo: "sfumato-ai/Viggle-Remake-INT4", path: "dit/viggle-remake-edit-int4.safetensors" },
+          { name: "人物替换 · NVFP4 · 仅 Blackwell", repo: "sfumato-ai/Viggle-Remake-NVFP4", path: "dit/viggle-remake-swap-nvfp4.safetensors" },
+          { name: "场景替换 · NVFP4 · 仅 Blackwell", repo: "sfumato-ai/Viggle-Remake-NVFP4", path: "dit/viggle-remake-edit-nvfp4.safetensors" }
+        ]
+      },
+      {
+        category: "超分",
+        title: "RelayVSR 2x（可选）",
+        folder: "model\\upscale_models\\ + model\\vae\\",
+        rows: [
+          { name: "超分模型", repo: "Comfy-Org/RelayVSR", path: "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", note: "放 model\\upscale_models\\。" },
+          { name: "超分 VAE", repo: "Comfy-Org/RelayVSR", path: "vae/relayvsr_flash_vae_x2_fp32.safetensors", note: "放 model\\vae\\；必须与 2x 模型匹配。" }
+        ]
+      },
+      {
+        category: "可选组件",
+        title: "LoRA 与 DWD 适配器",
+        folder: "model\\loras\\",
+        rows: [
+          { name: "首尾帧 6 步 LoRA", repo: "Comfy-Org/MiniMax-H3", path: "loras/pika_h3_flex_fl2va_v1_bf16.safetensors" },
+          { name: "参考图 6 步 LoRA", repo: "Comfy-Org/MiniMax-H3", path: "loras/pika_h3_flex_ref2va_v1_bf16.safetensors" },
+          { name: "Pi-H3 1.5 DWD 适配器（4 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors" },
+          { name: "Pi-H3 1.5 DWD 适配器（2 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors" }
+        ]
+      }
+    ];
+    const warningStyle = {
+      padding: "8px 10px",
+      borderRadius: 8,
+      border: "1px solid color-mix(in srgb, " + c.warn + " 45%, transparent)",
+      background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
+      color: c.text,
+      fontSize: 11.5,
+      lineHeight: 1.65,
+      marginTop: 8
+    };
+    const tableHeadStyle = {
+      padding: "7px 9px",
+      textAlign: "left",
+      verticalAlign: "bottom",
+      fontSize: 10.5,
+      fontWeight: 600,
+      color: c.text2,
+      background: c.layer2,
+      borderBottom: "1px solid " + c.borderStrong,
+      whiteSpace: "normal"
+    };
+    const tableCellStyle = {
+      padding: "7px 9px",
+      verticalAlign: "top",
+      fontSize: 11.5,
+      color: c.text2,
+      borderBottom: "1px solid " + c.border,
+      wordBreak: "break-word"
+    };
+    const choiceCards = [
+      {
+        title: "INT8 · 画质优先",
+        desc: "RTX 30 / 40 / 50 系\n24GB 显存左右最舒服"
+      },
+      {
+        title: "INT4/W4A8 · 省显存",
+        desc: "RTX 30 / 40 / 50 系\n16GB 或更低优先"
+      },
+      {
+        title: "NVFP4 · Blackwell 专用",
+        desc: "RTX 50 系 / RTX PRO 6000 / GB10\n必须用 Sfumato Tela 校准版"
+      }
+    ];
+    return h(
+      "div",
+      {
+        style: {
+          padding: "10px 12px",
+          borderRadius: 10,
+          border: "1px solid " + c.borderStrong,
+          background: c.layer2,
+          fontSize: 12.5,
+          color: c.text2,
+          lineHeight: 1.8
+        }
+      },
+      docLine("模型文件由上游发布，插件不附带。每个模型都同时列出国内（hf-mirror.com 镜像）和国外（Hugging Face）直链，两边是同一个文件。文件名不要改。也可以去魔搭上自行下载。"),
+      h("div", { style: { marginTop: 8, fontSize: 13.5, fontWeight: 600, color: c.text } }, "先选一套"),
+      h(
+        "div",
+        {
+          style: {
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+            gap: 8,
+            marginTop: 6
+          }
+        },
+        choiceCards.map((card, index) => h(
+          "div",
+          {
+            key: index,
+            style: {
+              padding: "8px 10px",
+              borderRadius: 9,
+              border: "1px solid " + c.borderStrong,
+              background: c.layer1,
+              display: "grid",
+              gap: 3
+            }
+          },
+          h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, card.title),
+          h("div", {
+            style: { fontSize: 10.5, lineHeight: 1.55, color: c.text2, whiteSpace: "pre-wrap" }
+          }, card.desc)
+        ))
+      ),
+      h(
+        "div",
+        { style: { marginTop: 6, fontSize: 11, lineHeight: 1.6, color: c.text2 } },
+        "主模型和文本编码器要按同档配套：INT8 配 INT8、INT4 配 INT4、NVFP4 配 NVFP4-AWQ；VAE 三套通用；LoRA 可选。人物替换 / 场景替换还需要文本编码器、视频 VAE、音频 VAE。"
+      ),
+      h(
+        "div",
+        { style: warningStyle },
+        h("div", { style: { fontWeight: 600, color: c.text } }, "⚠ 生图 H3-Image 特别注意"),
+        h(
+          "div",
+          null,
+          "普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。例如 ",
+          h("span", { style: { fontFamily: mono, fontSize: 11 } }, "Comfy-Org/MiniMax-H3-Image"),
+          " 的 ",
+          h("span", { style: { fontFamily: mono, fontSize: 11 } }, "diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors"),
+          "。"
+        ),
+        h(
+          "div",
+          null,
+          "文生图 / 图生图只能用：Comfy-Org 的 H3-Image INT8 convrot、Sfumato 的 INT4/W4A8，或 Sfumato 的 NVFP4（仅 Blackwell）。重绘使用 Ref2VA + 图片 VAE，不要选成 H3-Image。"
+        ),
+        h(
+          "div",
+          null,
+          "Comfy-Org 的 NVFP4-AWQ 文本编码器在 Tela 支持清单里，可以用；不能用的是普通 ComfyUI 的 NVFP4 生图主模型。"
+        )
+      ),
+      groups.map((group, groupIndex) => h(
+        "div",
+        {
+          key: groupIndex,
+          style: { display: "grid", gap: 4, marginTop: 6 }
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap"
+            }
+          },
+          h(
+            "div",
+            { style: { display: "flex", alignItems: "baseline", gap: 7, flexWrap: "wrap", minWidth: 0 } },
+            h("span", {
+              style: {
+                padding: "1px 6px",
+                borderRadius: 999,
+                background: "color-mix(in srgb, " + c.text2 + " 9%, transparent)",
+                fontSize: 10,
+                fontWeight: 600,
+                color: c.text2,
+                whiteSpace: "nowrap"
+              }
+            }, group.category),
+            h("span", { style: { fontSize: 13.5, fontWeight: 600, color: c.text } }, group.title)
+          ),
+          group.folder ? h("span", {
+            style: { fontFamily: mono, fontSize: 10, color: c.text2, wordBreak: "break-all" }
+          }, group.folder) : null
+        ),
+        h(
+          "div",
+          {
+            style: {
+              border: "1px solid " + c.borderStrong,
+              borderRadius: 10,
+              overflowX: "auto",
+              overflowY: "hidden",
+              background: c.layer1
+            }
+          },
+          h(
+            "table",
+            {
+              style: {
+                width: "100%",
+                minWidth: 620,
+                borderCollapse: "collapse",
+                tableLayout: "fixed",
+                fontSize: 11.5
+              }
+            },
+            h(
+              "colgroup",
+              null,
+              h("col", { style: { width: "25%" } }),
+              h("col", { style: { width: "41%" } }),
+              h("col", { style: { width: "17%" } }),
+              h("col", { style: { width: "17%" } })
+            ),
+            h("thead", null, h(
+              "tr",
+              null,
+              h("th", { style: tableHeadStyle, scope: "col" }, "版本 / 来源"),
+              h("th", { style: tableHeadStyle, scope: "col" }, "文件"),
+              h("th", { style: tableHeadStyle, scope: "col" }, "国内（hf-mirror）"),
+              h("th", { style: tableHeadStyle, scope: "col" }, "国外（Hugging Face）")
+            )),
+            h("tbody", null, group.rows.map((item, index) => {
+              const mirrorUrl = mirrorBase + "/" + item.repo + "/resolve/main/" + item.path;
+              const hfUrl = hfBase + "/" + item.repo + "/resolve/main/" + item.path;
+              const last = index === group.rows.length - 1;
+              const cellStyle = Object.assign({}, tableCellStyle, {
+                borderBottom: last ? "none" : tableCellStyle.borderBottom
+              });
+              return h(
+                "tr",
+                {
+                  key: index,
+                  style: {
+                    background: index % 2 === 1 ? "color-mix(in srgb, " + c.text2 + " 4%, transparent)" : "transparent"
+                  }
+                },
+                h(
+                  "td",
+                  { style: cellStyle },
+                  h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text } }, item.name),
+                  h("div", {
+                    style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2, wordBreak: "break-all" }
+                  }, item.repo)
+                ),
+                h(
+                  "td",
+                  { style: cellStyle },
+                  h("div", {
+                    style: { fontFamily: mono, fontSize: 10.5, lineHeight: 1.45, color: c.text, wordBreak: "break-all" }
+                  }, item.path.split("/").pop()),
+                  item.note ? h("div", {
+                    style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2 }
+                  }, item.note) : null
+                ),
+                h("td", { style: cellStyle }, docLink(mirrorUrl, "下载")),
+                h("td", { style: cellStyle }, docLink(hfUrl, "下载"))
+              );
+            }))
+          )
+        )
+      )),
+      docLine(
+        "更详细的模型说明见项目里的 docs/MODELS.md；Tela 官方支持清单：",
+        docLink("https://github.com/sfumato-ai/tela/blob/main/docs/cli.md", "tela CLI 文档")
+      )
+    );
+  }
+  __name(ModelDownloadDoc, "ModelDownloadDoc");
+  function ThanksDoc() {
+    return h(
+      "div",
+      {
+        style: {
+          padding: "10px 12px",
+          borderRadius: 10,
+          border: "1px solid " + c.borderStrong,
+          background: c.layer2,
+          fontSize: 12.5,
+          color: c.text2,
+          lineHeight: 1.9
+        }
+      },
+      docLine(
+        "感谢 ",
+        h("b", { style: { color: c.text } }, "tela 团队（sfumato-ai）"),
+        " 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。"
+      ),
+      docLine("没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。"),
+      docHeading("tela 项目地址"),
+      docList([
+        h("div", null, "项目主页：", docLink("https://github.com/sfumato-ai/tela")),
+        h("div", null, "版本发布：", docLink("https://github.com/sfumato-ai/tela/releases/latest")),
+        h("div", null, "模型（Comfy-Org）：", docLink("https://huggingface.co/Comfy-Org/MiniMax-H3")),
+        h("div", null, "模型（sfumato-ai INT4）：", docLink("https://huggingface.co/sfumato-ai/MiniMax-H3-INT4"))
+      ]),
+      docLine(h(
+        "span",
+        { style: { fontSize: 11.5, opacity: 0.8 } },
+        "如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。"
+      ))
+    );
+  }
+  __name(ThanksDoc, "ThanksDoc");
+
+  // src/client/components/engine-controls.js
+  function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning, mobileExpanded, onToggleMobileExpanded, mobileSysSummary, mobileModelLabel, mobileAlert, mobileNeedsConfig, onMobileConfigure }) {
+    const [installDir, setInstallDir] = react_default.useState("");
+    const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = react_default.useState("");
+    const installRoot = String(engine.exe || "").replace(/[\\/]bin[\\/]tela\.exe$/i, "");
+    const relPath = /* @__PURE__ */ __name((value) => {
+      const text = String(value || "");
+      if (!text) return "";
+      if (installRoot && text.toLowerCase().startsWith(installRoot.toLowerCase() + "\\")) {
+        return "tela 安装文件夹下的 " + text.slice(installRoot.length + 1);
+      }
+      return text;
+    }, "relPath");
+    const parked = Boolean(engine.parked) && engine.status === "ready";
+    const selectStyle = {
+      height: 34,
+      fontSize: 12.5,
+      width: "auto",
+      minWidth: 96
+    };
+    const tone = engine.status === "ready" ? parked ? c.text2 : c.ok : engine.status === "starting" ? c.warn : engine.status === "error" ? c.error : c.idle;
+    const label = engine.status === "ready" ? parked ? "就绪 · 显存已释放" : "就绪" : engine.status === "starting" ? "启动中…" : engine.status === "error" ? "出错" : "已停止";
+    const health = engine.health;
+    const detected = engine.detected || null;
+    const effective = detected && detected.effective ? detected.effective : null;
+    const missing = effective && Array.isArray(effective.missing) ? effective.missing : [];
+    const noModels = Boolean(effective && effective.mainModels === 0);
+    const mediaMissing = Boolean(effective && (effective.mediaFfmpeg === false || effective.mediaFfprobe === false));
+    const envTone = !detected || !detected.exe ? c.error : mediaMissing ? c.warn : c.ok;
+    const envText = !detected ? "未检测" : !detected.exe ? "没找到 tela.exe" : mediaMissing ? "缺少 ffmpeg / ffprobe" : "环境就绪";
+    const installState = engine.install || null;
+    const installRunning = Boolean(installState && installState.running);
+    const installStage = installState ? String(installState.stage || "") : "";
+    const installDownloading = /^下载中/.test(installStage);
+    const installCancelBlocked = installStage === "覆盖文件" || installStage === "验证中";
+    const installStageLabel = uiLang === "en" ? installStage === "准备中" ? "Preparing" : installStage === "下载中" ? "Downloading" : installStage === "下载中（备用镜像）" ? "Downloading (mirror)" : installStage === "解压中" ? "Extracting" : installStage === "停止引擎中" ? "Stopping engine" : installStage === "覆盖文件" ? "Replacing files" : installStage === "验证中" ? "Verifying" : installStage === "下载并安装 ffmpeg" ? "Installing ffmpeg" : installStage || "Installing" : installStage || "安装中";
+    const installErrorKey = installState && !installState.running && installState.error ? String(installState.finishedAt || "") + ":" + String(installState.error) : "";
+    const showInstallError = Boolean(installErrorKey && installErrorKey !== dismissedInstallErrorKey);
+    const hasUpdate = Boolean(updateInfo && updateInfo.hasUpdate);
+    const renderInstallProgress = /* @__PURE__ */ __name((fallbackHint) => {
+      const hint = installStage === "解压中" ? uiLang === "en" ? "Extracting archive (may take tens of seconds)" : "正在解压（可能要几十秒）" : installStage === "停止引擎中" ? uiLang === "en" ? "Stopping the running engine before replacing binaries" : "正在停止运行中的引擎，以便安全覆盖文件" : installStage === "覆盖文件" ? uiLang === "en" ? "Copying updated files into place (cannot cancel mid-copy)" : "正在覆盖更新文件（当前步骤完成前无法取消）" : installStage === "验证中" ? uiLang === "en" ? "Verifying installed version" : "正在验证版本" : installStage === "下载并安装 ffmpeg" ? uiLang === "en" ? "Installing ffmpeg/ffprobe" : "正在下载并安装 ffmpeg/ffprobe" : fallbackHint;
+      return h(
+        "div",
+        { style: { display: "grid", gap: 6 } },
+        h(
+          "div",
+          { style: { display: "flex", gap: "4px 10px", alignItems: "center", flexWrap: "wrap", fontSize: 12, color: c.text2 } },
+          h("span", { style: { color: c.text } }, installStageLabel + "…"),
+          h("div", { style: { flex: 1 } }),
+          h(
+            "span",
+            { style: { fontFamily: mono, color: c.text } },
+            installDownloading ? (installState.percent || 0) + "% · " + Math.round((installState.received || 0) / 1048576) + " / " + Math.round((installState.total || 0) / 1048576) + " MB" : ""
+          )
+        ),
+        h(
+          "div",
+          { style: { height: 6, borderRadius: 999, overflow: "hidden", background: c.layer2 } },
+          h("div", { style: { width: (installDownloading ? installState.percent || 0 : 100) + "%", height: "100%", background: c.brand, transition: "width .3s ease" } })
+        ),
+        h(
+          "div",
+          { style: { display: "flex", gap: 8, alignItems: "center" } },
+          h("span", { style: { fontSize: 11, color: c.text2 } }, hint),
+          h("div", { style: { flex: 1 } }),
+          onCancelInstall ? button(uiLang === "en" ? "Cancel" : "取消安装", onCancelInstall, {
+            disabled: installCancelBlocked,
+            title: installCancelBlocked ? uiLang === "en" ? "Wait for the current step to finish" : "当前步骤完成前无法取消" : void 0,
+            style: { height: 32, fontSize: 12 }
+          }) : null
+        )
+      );
+    }, "renderInstallProgress");
+    const hasMobileAlert = Boolean(mobileAlert || engine.status === "error" || detected && !detected.exe || hasUpdate || showInstallError || installRunning || mediaMissing);
+    return h(
+      "section",
+      {
+        className: "tw-card tw-engine-card" + (mobileExpanded ? " is-open" : ""),
+        style: { padding: 16 }
+      },
+      h(
+        "div",
+        { className: "tw-engine-mobile-bar" },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 } },
+          h("span", { style: { width: 7, height: 7, borderRadius: 999, background: tone, flex: "0 0 auto" } }),
+          h("span", { style: { fontSize: 13, fontWeight: 600, color: c.text, flex: "0 0 auto", whiteSpace: "nowrap" } }, label),
+          mobileModelLabel ? h("span", {
+            title: mobileModelLabel,
+            style: { flex: "1 1 auto", minWidth: 0, fontSize: 12, color: c.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
+          }, mobileModelLabel) : h("div", { style: { flex: 1 } }),
+          engine.status === "ready" ? button(uiLang === "en" ? "Stop" : "停止", onStop, { disabled: busy, style: { height: 30, padding: "0 12px", fontSize: 12, flex: "0 0 auto" } }) : mobileNeedsConfig && onMobileConfigure ? button(uiLang === "en" ? "Configure" : "去配置", onMobileConfigure, {
+            primary: true,
+            disabled: Boolean(busy),
+            title: uiLang === "en" ? "Complete model configuration first" : "请先完成模型配置",
+            style: { height: 30, padding: "0 12px", fontSize: 12, flex: "0 0 auto" }
+          }) : button(engine.status === "starting" ? uiLang === "en" ? "Starting…" : "启动中…" : uiLang === "en" ? "Start" : "启动", onStart, {
+            primary: true,
+            disabled: Boolean(startDisabled || busy || engine.status === "starting" || workRunning),
+            title: workRunning ? uiLang === "en" ? "Finish active jobs before starting or switching engine" : "当前有任务运行，完成后再启动或切换引擎" : startTitle,
+            style: { height: 30, padding: "0 14px", fontSize: 12, flex: "0 0 auto" }
+          })
+        ),
+        h(
+          "div",
+          { className: "tw-engine-mobile-meta" },
+          h(
+            "span",
+            { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: mono } },
+            mobileSysSummary || envText
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "tw-engine-mobile-toggle",
+              "aria-expanded": Boolean(mobileExpanded),
+              onClick: onToggleMobileExpanded
+            },
+            hasMobileAlert ? h("span", { className: "tw-engine-mobile-dot", "aria-hidden": true }) : null,
+            h("span", null, mobileExpanded ? uiLang === "en" ? "Hide details" : "收起详情" : uiLang === "en" ? "Engine & stats" : "引擎与监控"),
+            h("span", { "aria-hidden": true, style: { fontSize: 10, opacity: 0.7 } }, mobileExpanded ? "▴" : "▾")
+          )
+        )
+      ),
+      h(
+        "div",
+        { className: "tw-engine-desktop-row" },
+        h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, "引擎"),
+        chip(label, tone),
+        // Resource caps sit beside the status because they describe how the engine
+        // is allowed to behave, and they only apply on the next start.
+        h("select", {
+          className: "tw-select tw-select-compact",
+          value: resources.vramBudget,
+          onChange: /* @__PURE__ */ __name((event) => onResources({ vramBudget: event.target.value }), "onChange"),
+          title: "显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）",
+          style: selectStyle
+        }, (() => {
+          const total = vramTotalMB ? vramTotalMB / 1024 : 0;
+          const steps = [3, 4, 6, 8, 12, 16, 24, 32, 40, 48, 64, 80];
+          const usable = total ? steps.filter((size) => size < total + 0.5) : steps;
+          return [h("option", { key: "auto", value: "auto" }, "显存 自动")].concat(
+            usable.map((size) => h("option", { key: size, value: size + "gb" }, "显存 " + size + "G"))
+          );
+        })()),
+        h("select", {
+          className: "tw-select tw-select-compact",
+          value: String(resources.gpuLimit),
+          onChange: /* @__PURE__ */ __name((event) => onResources({ gpuLimit: Number(event.target.value) }), "onChange"),
+          title: "GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）",
+          style: selectStyle
+        }, [[100, "GPU 100%"], [80, "GPU 80%"], [60, "GPU 60%"], [40, "GPU 40%"]].map(([value, text]) => h("option", { key: value, value: String(value) }, text))),
+        health ? h(
+          "span",
+          { style: { fontSize: 12, color: c.text2 } },
+          "显存 " + Math.round((health.vram_total_mb - health.vram_free_mb) / 1024 * 10) / 10 + " / " + Math.round(health.vram_total_mb / 1024 * 10) / 10 + " GB"
+        ) : null,
+        h("div", { style: { flex: 1 } }),
+        engine.version ? h(
+          "span",
+          {
+            style: { fontSize: 12, color: c.text2, fontFamily: mono }
+          },
+          h("a", {
+            href: "https://github.com/sfumato-ai/tela",
+            target: "_blank",
+            rel: "noreferrer noopener",
+            title: "打开 tela 官方项目主页",
+            style: { color: c.brand, textDecoration: "none" }
+          }, "tela"),
+          " 版本 v" + engine.version
+        ) : null,
+        h("button", {
+          type: "button",
+          onClick: onCheck,
+          disabled: checking,
+          className: "tw-btn tw-ghost",
+          title: "只读检查：读取本地版本并比对 GitHub 最新发布",
+          style: {
+            height: 34,
+            padding: "0 12px",
+            borderRadius: 8,
+            fontSize: 12.5,
+            cursor: checking ? "default" : "pointer",
+            opacity: checking ? 0.55 : 1,
+            color: c.text
+          }
+        }, checking ? "检查中…" : "检查更新"),
+        onSettings ? h("button", {
+          type: "button",
+          onClick: onSettings,
+          className: "tw-btn tw-ghost",
+          title: uiLang === "en" ? "Configure tela.exe, model directories, port, VRAM/GPU limits, quantization, encoding, and native flags" : "配置 tela.exe、模型目录、端口、显存/GPU、量化、编码及 Tela 原生启动参数",
+          style: { height: 34, padding: "0 12px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", color: c.text }
+        }, uiLang === "en" ? "Engine Settings" : "引擎设置") : null,
+        // Same idea as ComfyUI's "free model and node cache": give the VRAM back
+        // without paying a 20–40 s reload, because the process stays warm.
+        engine.status === "ready" ? h("button", {
+          type: "button",
+          onClick: onFree,
+          disabled: busy || parked,
+          className: "tw-btn tw-ghost",
+          title: parked ? "显存已释放；下次出片会自动恢复（约 0.5 秒）" : "释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复",
+          style: {
+            height: 34,
+            padding: "0 12px",
+            borderRadius: 8,
+            fontSize: 12.5,
+            cursor: busy || parked ? "default" : "pointer",
+            opacity: busy || parked ? 0.55 : 1,
+            color: c.text
+          }
+        }, parked ? "显存已释放" : "释放显存") : null,
+        engine.status === "ready" ? button("停止", onStop, { disabled: busy, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : startControl || (startDisabled ? button("启动引擎", onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : button("启动引擎", onStart, { primary: true, disabled: busy || engine.status === "starting", style: { height: 34, padding: "0 12px", fontSize: 12.5 } }))
+      ),
+      modelStatus ? h("div", { className: "tw-engine-model-wrap", style: { width: "100%" } }, modelStatus) : null,
+      // Discovery: which binary we found, and whether the model layout it sees
+      // is complete. This is the row a first-time user reads first.
+      detected && !detected.exe ? h(
+        "div",
+        {
+          style: {
+            marginTop: 10,
+            padding: 12,
+            borderRadius: 10,
+            display: "grid",
+            gap: 10,
+            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
+          }
+        },
+        h("div", { style: { fontSize: 13, fontWeight: 600, color: c.warn } }, "还没安装 tela"),
+        h(
+          "div",
+          { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
+          "tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。"
+        ),
+        installRunning ? renderInstallProgress(uiLang === "en" ? "If download stalls, cancel and open the release page manually" : "很慢或卡住可以取消，改用「打开发布页」手动下载") : h(
+          "div",
+          { style: { display: "grid", gap: 8 } },
+          h(
+            "div",
+            { style: { display: "flex", gap: 8, alignItems: "center", fontSize: 12, flexWrap: "wrap" } },
+            h("span", { style: { color: c.text2 } }, "安装到"),
+            h("input", {
+              value: installDir,
+              placeholder: "请选择安装目录（必须选；建议放在空间大的盘）",
+              onChange: /* @__PURE__ */ __name((event) => setInstallDir(event.target.value), "onChange"),
+              style: {
+                flex: "1 1 260px",
+                minWidth: 0,
+                padding: "6px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                fontFamily: mono,
+                color: c.text,
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                outline: "none"
+              }
+            }),
+            h("button", {
+              type: "button",
+              className: "tw-btn tw-ghost",
+              onClick: /* @__PURE__ */ __name(async () => {
+                const out = await call("POST", "/pick-file", { kind: "folder" });
+                if (out && out.path) setInstallDir(out.path);
+              }, "onClick"),
+              style: { padding: "6px 12px", borderRadius: 8, fontSize: 12, cursor: "pointer", color: c.text }
+            }, "选择文件夹…")
+          ),
+          h(
+            "div",
+            { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+            onInstallTela ? button("一键下载并安装", () => onInstallTela(installDir.trim() || void 0), {
+              primary: true,
+              disabled: Boolean(installingTela) || !String(installDir || "").trim(),
+              style: { height: 36 }
+            }) : null,
+            h("a", {
+              href: "https://github.com/sfumato-ai/tela/releases/latest",
+              target: "_blank",
+              rel: "noreferrer noopener",
+              style: {
+                padding: "8px 14px",
+                borderRadius: 8,
+                fontSize: 13,
+                textDecoration: "none",
+                border: "1px solid " + c.borderStrong,
+                background: c.layer2,
+                color: c.text
+              }
+            }, "打开发布页"),
+            onPickTela ? button("已经装好了？选 tela.exe…", onPickTela, { style: { height: 36 } }) : null
+          )
+        ),
+        engine.install && !engine.install.running && engine.install.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, "安装失败：" + engine.install.error) : null,
+        h(
+          "div",
+          { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
+          "一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。"
+        )
+      ) : null,
+      detected && detected.exe && (installRunning || hasUpdate || showInstallError) ? h(
+        "div",
+        {
+          style: {
+            marginTop: 10,
+            padding: 12,
+            borderRadius: 10,
+            display: "grid",
+            gap: 8,
+            border: "1px solid color-mix(in srgb, " + (showInstallError && !installRunning ? c.error : c.brand) + " 40%, transparent)",
+            background: "color-mix(in srgb, " + (showInstallError && !installRunning ? c.error : c.brand) + " 8%, transparent)"
+          }
+        },
+        installRunning ? renderInstallProgress(uiLang === "en" ? "Verifying with SHA-256; if download stalls, cancel and update manually" : "下载经 SHA-256 校验；很慢或卡住可取消，改用「打开发布页」手动更新") : h(
+          "div",
+          { style: { display: "grid", gap: 8 } },
+          hasUpdate ? h(
+            "div",
+            { style: { fontSize: 13, fontWeight: 600, color: c.text } },
+            uiLang === "en" ? "New tela version available: v" + updateInfo.latest + " (current v" + (updateInfo.installed || engine.version || "?") + ")" : "发现 tela 新版本：v" + updateInfo.latest + "（当前 v" + (updateInfo.installed || engine.version || "?") + "）"
+          ) : h(
+            "div",
+            { style: { fontSize: 13, fontWeight: 600, color: c.error } },
+            uiLang === "en" ? "tela update failed" : "tela 更新失败"
+          ),
+          hasUpdate ? h(
+            "div",
+            { style: { fontSize: 12, color: c.text2, lineHeight: 1.6 } },
+            uiLang === "en" ? "Updates download the SHA-256 verified archive (mirrors first, GitHub fallback), extract to staging first, then stop the engine right before replacing binaries." : "一键更新会下载经 SHA-256 校验的最新版压缩包（镜像优先、GitHub 回退），先解压校验，再在覆盖前自动停止运行中的引擎并替换到当前目录。"
+          ) : null,
+          showInstallError ? h(
+            "div",
+            { style: { fontSize: 11.5, color: c.error, lineHeight: 1.6 } },
+            (uiLang === "en" ? "Error: " : "更新失败：") + installState.error
+          ) : null,
+          h(
+            "div",
+            { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+            (hasUpdate || showInstallError) && onInstallTela ? button(
+              showInstallError ? uiLang === "en" ? "Retry update" : "重试更新" : uiLang === "en" ? "One-click update" : "一键更新",
+              () => onInstallTela(),
+              {
+                primary: true,
+                disabled: Boolean(installingTela || workRunning),
+                title: workRunning ? uiLang === "en" ? "Finish active jobs before updating tela" : "请先等当前任务完成后再更新 tela" : uiLang === "en" ? "Download and replace the current tela installation" : "下载并覆盖更新当前 tela 安装",
+                style: { height: 34, fontSize: 12.5 }
+              }
+            ) : null,
+            h("a", {
+              href: updateInfo && updateInfo.url || "https://github.com/sfumato-ai/tela/releases/latest",
+              target: "_blank",
+              rel: "noreferrer noopener",
+              style: {
+                padding: "6px 12px",
+                borderRadius: 8,
+                fontSize: 12.5,
+                textDecoration: "none",
+                border: "1px solid " + c.borderStrong,
+                background: c.layer2,
+                color: c.text
+              }
+            }, uiLang === "en" ? "Open releases" : "打开发布页"),
+            h("button", {
+              type: "button",
+              className: "tw-btn tw-ghost",
+              onClick: /* @__PURE__ */ __name(() => {
+                if (installErrorKey) setDismissedInstallErrorKey(installErrorKey);
+                if (onDismissUpdate) onDismissUpdate();
+              }, "onClick"),
+              style: { height: 34, padding: "0 12px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", color: c.text2 }
+            }, uiLang === "en" ? "Dismiss" : "关闭")
+          )
+        )
+      ) : null,
+      h(
+        "div",
+        {
+          className: "tw-engine-env-row",
+          style: {
+            borderTop: "1px solid " + c.border
+          }
+        },
+        h("span", { style: { color: c.text2, flex: "0 0 auto" } }, "环境"),
+        h("span", { style: { color: envTone, flex: "0 0 auto" } }, envText),
+        detected && detected.exe ? h("span", {
+          title: detected.exe,
+          style: {
+            fontFamily: mono,
+            color: c.text2,
+            maxWidth: 260,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap"
+          }
+        }, detected.exe) : null,
+        false ? h(
+          "span",
+          { style: { color: c.text2 } },
+          "· VAE " + effective.vaes + " · 主模型 " + effective.checkpoints + " · LoRA " + effective.loras
+        ) : null,
+        h("div", { style: { flex: 1 } }),
+        utilityTabs && utilityTabs.length ? h("div", {
+          className: "tw-nav-util-desktop"
+        }, utilityTabs.map(([id, label2]) => h("button", {
+          key: id,
+          type: "button",
+          className: "tw-nav-tab" + (activeTab === id ? " is-active" : ""),
+          "aria-current": activeTab === id ? "page" : void 0,
+          title: label2,
+          onClick: /* @__PURE__ */ __name(() => onSetTab && onSetTab(id), "onClick")
+        }, label2))) : null
+      ),
+      false ? h(
+        "div",
+        {
+          style: {
+            marginTop: 10,
+            padding: "10px 12px",
+            borderRadius: 10,
+            display: "grid",
+            gap: 6,
+            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
+            fontSize: 11.5,
+            color: c.text2,
+            lineHeight: 1.7
+          }
+        },
+        h("div", { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } }, "还没有模型"),
+        h("div", null, "tela 本身不带模型。至少需要："),
+        h("div", null, "· 主模型（首尾帧或参考图）"),
+        h("div", null, "· 文本编码器"),
+        h("div", null, "· 视频 / 音频 VAE"),
+        h("div", null, "下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。"),
+        h("div", null, "如果已经有 ComfyUI，在「引擎设置」填 ComfyUI 模型目录。"),
+        h("div", null, "放好以后点「重新扫描」。"),
+        h(
+          "div",
+          { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+          h("a", {
+            href: "https://huggingface.co/Comfy-Org/MiniMax-H3",
+            target: "_blank",
+            rel: "noreferrer noopener",
+            style: { color: c.brand, textDecoration: "none" }
+          }, "INT8 模型下载页"),
+          h("a", {
+            href: "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4",
+            target: "_blank",
+            rel: "noreferrer noopener",
+            style: { color: c.brand, textDecoration: "none" }
+          }, "INT4 模型下载页"),
+          h("span", { style: { flex: 1 } }),
+          onSettings ? h("button", {
+            type: "button",
+            onClick: onSettings,
+            className: "tw-btn tw-ghost",
+            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: "pointer", color: c.text }
+          }, "引擎设置") : null,
+          onScan ? h("button", {
+            type: "button",
+            onClick: onScan,
+            disabled: scanning,
+            className: "tw-btn tw-ghost",
+            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
+          }, scanning ? "扫描中…" : "重新扫描") : null
+        )
+      ) : null,
+      (() => {
+        const other = [];
+        if (!detected || !detected.exe || !other.length) return null;
+        const names = { vae: "VAE（视频/音频）", loras: "LoRA", diffusion_models: "主模型", upscale_models: "超分模型" };
+        return h(
+          "div",
+          {
+            style: {
+              marginTop: 10,
+              padding: "10px 12px",
+              borderRadius: 10,
+              display: "grid",
+              gap: 6,
+              border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+              background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
+              fontSize: 11.5,
+              color: c.text2,
+              lineHeight: 1.7
+            }
+          },
+          h(
+            "div",
+            { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } },
+            "缺少：" + other.map((m) => names[m] || m).join("、")
+          ),
+          other.includes("vae") ? h(
+            "div",
+            { style: { display: "grid", gap: 2 } },
+            h("div", null, "需要 MiniMax H3 的视频 VAE 和音频 VAE："),
+            h("div", null, "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）"),
+            h("div", null, "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors"),
+            h("div", null, "放到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae；直接放进去，不要放子文件夹）。"),
+            h("div", null, "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae）。"),
+            h("div", null, "注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空（只有模型放在别处才填）；VAE 要平铺放在当前模型目录的 vae 里。"),
+            h("div", null, "放完以后点下面「重新扫描」。")
+          ) : null,
+          other.filter((m) => m !== "vae").map((m) => h(
+            "div",
+            { key: m },
+            "缺 " + (names[m] || m) + "：把对应文件放到模型目录的 " + m + " 文件夹里。"
+          )),
+          other.includes("vae") ? h(
+            "div",
+            { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+            h("a", {
+              href: "https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/vae",
+              target: "_blank",
+              rel: "noreferrer noopener",
+              style: { color: c.brand, textDecoration: "none" }
+            }, "INT8 VAE 下载页"),
+            h("a", {
+              href: "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/tree/main/vae",
+              target: "_blank",
+              rel: "noreferrer noopener",
+              style: { color: c.brand, textDecoration: "none" }
+            }, "INT4 VAE 下载页"),
+            h("span", { style: { flex: 1 } }),
+            onScan ? h("button", {
+              type: "button",
+              onClick: onScan,
+              disabled: scanning,
+              className: "tw-btn tw-ghost",
+              style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
+            }, scanning ? "扫描中…" : "重新扫描") : null
+          ) : null
+        );
+      })(),
+      false ? h(
+        "div",
+        {
+          style: {
+            marginTop: 10,
+            padding: "10px 12px",
+            borderRadius: 10,
+            display: "grid",
+            gap: 6,
+            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
+            fontSize: 11.5,
+            color: c.text2,
+            lineHeight: 1.7
+          }
+        },
+        h("div", { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } }, "缺少文本编码器（text_encoders）"),
+        h("div", null, "需要 MiniMax H3 的文本编码器："),
+        h("div", null, "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）"),
+        h("div", null, "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）"),
+        h("div", null, "放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。"),
+        h("div", null, "ComfyUI 用户：在「引擎设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。"),
+        h("div", null, "放好以后点「重新扫描」。"),
+        h(
+          "div",
+          { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+          h("a", {
+            href: "https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/text_encoders",
+            target: "_blank",
+            rel: "noreferrer noopener",
+            style: { color: c.brand, textDecoration: "none" }
+          }, "INT8 下载页"),
+          h("a", {
+            href: "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/tree/main/text_encoders",
+            target: "_blank",
+            rel: "noreferrer noopener",
+            style: { color: c.brand, textDecoration: "none" }
+          }, "INT4 下载页"),
+          h("span", { style: { flex: 1 } }),
+          onSettings ? h("button", {
+            type: "button",
+            onClick: onSettings,
+            className: "tw-btn tw-ghost",
+            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: "pointer", color: c.text }
+          }, "引擎设置") : null,
+          onScan ? h("button", {
+            type: "button",
+            onClick: onScan,
+            disabled: scanning,
+            className: "tw-btn tw-ghost",
+            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
+          }, scanning ? "扫描中…" : "重新扫描") : null
+        )
+      ) : null,
+      detected && detected.exe && effective && (effective.mediaFfmpeg === false || effective.mediaFfprobe === false) ? h(
+        "div",
+        {
+          style: {
+            marginTop: 10,
+            padding: "10px 12px",
+            borderRadius: 10,
+            display: "grid",
+            gap: 6,
+            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
+            fontSize: 11.5,
+            color: c.text2,
+            lineHeight: 1.7
+          }
+        },
+        h("div", { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } }, "缺少 ffmpeg"),
+        h("div", null, "tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。"),
+        engine.ffmpegInstall && engine.ffmpegInstall.running ? h(
+          "div",
+          { style: { display: "grid", gap: 6 } },
+          h(
+            "div",
+            { style: { display: "flex", gap: 10, alignItems: "center", fontSize: 12, color: c.text2 } },
+            h("span", { style: { color: c.text } }, (engine.ffmpegInstall.stage || "安装中") + "…"),
+            h("div", { style: { flex: 1 } }),
+            h(
+              "span",
+              { style: { fontFamily: mono, color: c.text } },
+              engine.ffmpegInstall.stage === "下载 ffmpeg" ? (engine.ffmpegInstall.percent || 0) + "% · " + Math.round((engine.ffmpegInstall.received || 0) / 1048576) + " / " + Math.round((engine.ffmpegInstall.total || 0) / 1048576) + " MB" : ""
+            )
+          ),
+          h(
+            "div",
+            { style: { height: 6, borderRadius: 999, overflow: "hidden", background: c.layer2 } },
+            h("div", { style: { width: (engine.ffmpegInstall.stage === "下载 ffmpeg" ? engine.ffmpegInstall.percent || 0 : 100) + "%", height: "100%", background: c.brand, transition: "width .3s ease" } })
+          ),
+          h(
+            "div",
+            { style: { display: "flex", gap: 8, alignItems: "center" } },
+            h(
+              "span",
+              { style: { fontSize: 11, color: c.text2 } },
+              engine.ffmpegInstall.stage === "下载 ffmpeg" ? "下载完成后会自动解压并放到 tela 的 bin 文件夹" : "正在处理，请稍等"
+            ),
+            h("div", { style: { flex: 1 } }),
+            onCancelFfmpeg ? button("取消安装", onCancelFfmpeg, { style: { height: 32, fontSize: 12 } }) : null
+          )
+        ) : h(
+          "div",
+          { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+          onInstallFfmpeg ? button("一键下载并安装 ffmpeg（约 35 MB）", onInstallFfmpeg, { primary: true, style: { height: 34, fontSize: 12 } }) : null,
+          onScan ? h("button", {
+            type: "button",
+            onClick: onScan,
+            disabled: scanning,
+            className: "tw-btn tw-ghost",
+            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
+          }, scanning ? "扫描中…" : "重新扫描") : null,
+          h("a", {
+            href: "https://www.gyan.dev/ffmpeg/builds/",
+            target: "_blank",
+            rel: "noreferrer noopener",
+            style: { color: c.brand, textDecoration: "none" }
+          }, "手动下载页")
+        ),
+        engine.ffmpegInstall && !engine.ffmpegInstall.running && engine.ffmpegInstall.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, "安装失败：" + engine.ffmpegInstall.error) : null,
+        h(
+          "div",
+          { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
+          "自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。"
+        )
+      ) : null,
+      false ? h(
+        "div",
+        {
+          style: {
+            marginTop: 10,
+            padding: "8px 12px",
+            borderRadius: 10,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+            fontSize: 12,
+            color: c.ok,
+            border: "1px solid color-mix(in srgb, " + c.ok + " 40%, transparent)",
+            background: "color-mix(in srgb, " + c.ok + " 8%, transparent)"
+          }
+        },
+        h("span", null, "tela 已装好（v" + (engine.install.version || detected.version || "?") + "）。下一步：配置模型。"),
+        h("div", { style: { flex: 1 } }),
+        onPresetConfig ? button("配置模型", onPresetConfig, { primary: true, style: { height: 32, fontSize: 12 } }) : null
+      ) : null,
+      false ? h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            gap: 10,
+            alignItems: "center",
+            flexWrap: "wrap",
+            marginTop: 8,
+            fontSize: 11.5,
+            color: c.text2
+          }
+        },
+        h("span", { style: { flex: "0 0 auto" } }, "配置"),
+        onPresetConfig ? h("button", {
+          type: "button",
+          onClick: onPresetConfig,
+          className: "tw-btn",
+          title: "配置每个功能的模型和参数",
+          style: {
+            padding: "7px 18px",
+            borderRadius: 9,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: "pointer",
+            border: "1px solid transparent",
+            background: c.brand,
+            color: "var(--dsw-alias-bg-base)"
+          }
+        }, "配置模型") : null,
+        h("span", { style: { flex: "1 1 auto" } }, "首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效")
+      ) : null
+    );
+  }
+  __name(EngineCard, "EngineCard");
+  function PreflightModal({ preflight, onClose, onOpenConfig }) {
+    const details = preflight && preflight.details || {};
+    const errors = Array.isArray(details.errors) ? details.errors : [];
+    const confirmRequired = Array.isArray(details.confirmRequired) ? details.confirmRequired : [];
+    const warnings = Array.isArray(details.warnings) ? details.warnings : [];
+    const label = /* @__PURE__ */ __name((item) => MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role || "", "label");
+    return h(
+      "div",
+      {
+        className: "tw-panel-overlay",
+        style: { background: "rgba(0,0,0,0.55)", zIndex: 10003, display: "grid", placeItems: "center", padding: 18 },
+        onClick: /* @__PURE__ */ __name((event) => {
+          if (event.target === event.currentTarget) onClose();
+        }, "onClick")
+      },
+      h(
+        "section",
+        {
+          className: "tw-card tw-form",
+          style: { padding: 18, display: "grid", gap: 12, width: "min(700px, 100%)", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box" }
+        },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 10 } },
+          h("div", { style: { fontSize: 14, fontWeight: 600 } }, "模型配置检查未通过"),
+          h("div", { style: { flex: 1 } }),
           h("button", {
             type: "button",
-            onClick: onConfirm,
-            style: {
-              padding: "7px 16px",
-              borderRadius: 8,
-              fontSize: 13,
-              cursor: "pointer",
-              border: "1px solid " + (extraLabel ? c.borderStrong : "transparent"),
-              background: extraLabel ? c.layer2 : c.error,
-              color: extraLabel ? c.text : "var(--dsw-alias-bg-base)"
-            }
-          }, confirmLabel),
-          extraLabel ? h("button", {
-            type: "button",
-            onClick: onExtra,
-            style: {
-              padding: "7px 16px",
-              borderRadius: 8,
-              fontSize: 13,
-              cursor: "pointer",
-              border: "1px solid transparent",
-              background: c.brand,
-              color: "var(--dsw-alias-bg-base)"
-            }
-          }, extraLabel) : null
+            onClick: onClose,
+            title: "关闭",
+            style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
+          }, "✕")
+        ),
+        h(
+          "div",
+          { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
+          "当前功能还没有满足启动条件。请打开对应版本的配置，补齐、修正或确认文件后再试。"
+        ),
+        details.migrationPending ? h("div", { style: { fontSize: 12, color: c.warn } }, "旧配置已经迁移，还需要在版本配置里确认。") : null,
+        errors.length ? h(
+          "div",
+          { style: { display: "grid", gap: 5 } },
+          errors.map((item, index) => h(
+            "div",
+            { key: "pf-err-" + index, style: { fontSize: 12, color: c.error, lineHeight: 1.6 } },
+            "✕ " + label(item) + "：" + (item.message || "文件不可用")
+          ))
+        ) : null,
+        confirmRequired.length ? h(
+          "div",
+          { style: { display: "grid", gap: 5 } },
+          confirmRequired.map((item, index) => h(
+            "div",
+            { key: "pf-confirm-" + index, style: { fontSize: 12, color: c.warn, lineHeight: 1.6 } },
+            "! " + label(item) + "：" + (item.message || "需要确认") + " — " + (item.path || "")
+          ))
+        ) : null,
+        warnings.length ? h(
+          "div",
+          { style: { display: "grid", gap: 5 } },
+          warnings.map((item, index) => h(
+            "div",
+            { key: "pf-warn-" + index, style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
+            "· " + label(item) + "：" + item.message
+          ))
+        ) : null,
+        h(
+          "div",
+          { style: { display: "flex", gap: 10, justifyContent: "flex-end" } },
+          button("关闭", onClose),
+          onOpenConfig ? button("打开配置", () => onOpenConfig(preflight.pageId, preflight.versionId), {
+            primary: true,
+            disabled: !preflight.pageId
+          }) : null
         )
       )
     );
   }
-  __name(ConfirmDialog, "ConfirmDialog");
+  __name(PreflightModal, "PreflightModal");
+  function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+    const shellMenu = react_default.useContext(ShellMenuContext);
+    const menuIdRef = react_default.useRef("nav-" + id);
+    const [open, setOpen] = react_default.useState(false);
+    const [menuPos, setMenuPos] = react_default.useState(null);
+    const wrapRef = react_default.useRef(null);
+    const versionRef = react_default.useRef(null);
+    const menuElRef = react_default.useRef(null);
+    const menuNodeRef = react_default.useRef(null);
+    react_default.useEffect(() => {
+      if (!open) return void 0;
+      const closeOnOutside = /* @__PURE__ */ __name((event) => {
+        const target = event.target;
+        if (wrapRef.current && wrapRef.current.contains(target)) return;
+        if (menuElRef.current && menuElRef.current.contains(target)) return;
+        setOpen(false);
+      }, "closeOnOutside");
+      const closeOnEscape = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") {
+          setOpen(false);
+          if (versionRef.current && typeof versionRef.current.focus === "function") versionRef.current.focus({ preventScroll: true });
+        }
+      }, "closeOnEscape");
+      const closeOnScroll = /* @__PURE__ */ __name((event) => {
+        const target = event.target;
+        if (menuElRef.current && menuElRef.current.contains(target)) return;
+        setOpen(false);
+      }, "closeOnScroll");
+      let observer = null;
+      const shellEl = panelRef && panelRef.current;
+      if (shellEl && typeof ResizeObserver === "function") {
+        const prevW = shellEl.clientWidth;
+        const prevH = shellEl.clientHeight;
+        observer = new ResizeObserver(() => {
+          if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setOpen(false);
+        });
+        observer.observe(shellEl);
+      }
+      document.addEventListener("pointerdown", closeOnOutside, true);
+      document.addEventListener("keydown", closeOnEscape);
+      document.addEventListener("scroll", closeOnScroll, true);
+      return () => {
+        document.removeEventListener("pointerdown", closeOnOutside, true);
+        document.removeEventListener("keydown", closeOnEscape);
+        document.removeEventListener("scroll", closeOnScroll, true);
+        if (observer) observer.disconnect();
+      };
+    }, [open, panelRef]);
+    react_default.useEffect(() => {
+      if (!active) setOpen(false);
+    }, [active]);
+    react_default.useEffect(() => {
+      if (!shellMenu) return void 0;
+      const mid = menuIdRef.current;
+      if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
+      else shellMenu.hide(mid);
+      return void 0;
+    }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
+    react_default.useEffect(() => () => {
+      if (shellMenu) shellMenu.hide(menuIdRef.current);
+    }, [shellMenu]);
+    if (!active || !pageId || !pageInfo) {
+      menuNodeRef.current = null;
+      return h("button", {
+        type: "button",
+        onClick: /* @__PURE__ */ __name(() => onSetTab(id), "onClick"),
+        className: "tw-nav-tab" + (active ? " is-active" : ""),
+        "aria-current": active ? "page" : void 0,
+        title: label
+      }, label);
+    }
+    const versions = pageInfo && pageInfo.versions || [];
+    const currentVersion = versions.find((item) => item.id === pageInfo.activeVersionId) || null;
+    const summary = pageInfo && pageInfo.summary || {};
+    const versionName = currentVersion && currentVersion.name || summary.versionName || "未配置";
+    const attention = summary.migrationPending || summary.visibleOk === false;
+    const attentionTitle = summary.migrationPending ? "旧配置已迁移，需要确认" : "当前模型配置需要检查";
+    const selectVersion = /* @__PURE__ */ __name((versionId) => {
+      setOpen(false);
+      if (versionId === pageInfo.activeVersionId) return;
+      onActivate(pageId, versionId);
+    }, "selectVersion");
+    const openConfig = /* @__PURE__ */ __name((versionId) => {
+      setOpen(false);
+      onOpenConfig(pageId, versionId);
+    }, "openConfig");
+    const addVersion = /* @__PURE__ */ __name(() => {
+      setOpen(false);
+      onNewVersion(pageId);
+    }, "addVersion");
+    const toggleMenu = /* @__PURE__ */ __name(() => {
+      if (open) {
+        setOpen(false);
+        return;
+      }
+      const button2 = versionRef.current;
+      if (button2) {
+        const pos = computeShellMenuPos(button2, panelRef && panelRef.current, {
+          minWidth: 180,
+          maxWidth: 300,
+          align: "left",
+          minFlip: 160,
+          maxHeight: 420
+        });
+        setMenuPos({
+          position: "absolute",
+          top: pos.top,
+          bottom: pos.bottom,
+          left: pos.left,
+          right: "auto",
+          width: pos.width,
+          minWidth: 0,
+          maxWidth: "none",
+          maxHeight: pos.maxHeight,
+          overflowY: "auto"
+        });
+      } else {
+        setMenuPos(null);
+      }
+      setOpen(true);
+    }, "toggleMenu");
+    const menuNode = open ? h(
+      "div",
+      { ref: menuElRef, className: "tw-menu", role: "menu", style: menuPos || void 0 },
+      h("div", { className: "tw-menu-head" }, "模型版本"),
+      versions.length ? versions.map((version) => h(
+        "button",
+        {
+          key: version.id,
+          type: "button",
+          role: "menuitemradio",
+          "aria-checked": version.id === pageInfo.activeVersionId,
+          className: "tw-menu-item" + (version.id === pageInfo.activeVersionId ? " is-current" : ""),
+          disabled: Boolean(busy || workRunning) && version.id !== pageInfo.activeVersionId,
+          onClick: /* @__PURE__ */ __name(() => selectVersion(version.id), "onClick"),
+          title: version.name
+        },
+        h("span", { className: "tw-menu-check" }, version.id === pageInfo.activeVersionId ? "✓" : ""),
+        h("span", { className: "tw-menu-name" }, version.name),
+        version.kind === "latent" ? h("span", { className: "tw-cfg-pill latent" }, "二采") : null,
+        version.id === pageInfo.activeVersionId ? h("span", { className: "tw-cfg-pill ok" }, "当前") : null,
+        version.migrationPending ? h("span", { className: "tw-menu-pill" }, "待确认") : null
+      )) : h("div", { className: "tw-menu-note" }, "还没有模型版本"),
+      workRunning ? h("div", { className: "tw-menu-note" }, "任务运行中，暂不能切换版本；可以继续查看或修改模型配置。") : null,
+      h("div", { className: "tw-menu-sep" }),
+      h("button", {
+        type: "button",
+        className: "tw-menu-item",
+        role: "menuitem",
+        onClick: /* @__PURE__ */ __name(() => openConfig(pageInfo.activeVersionId || ""), "onClick")
+      }, "修改模型配置…"),
+      h("button", {
+        type: "button",
+        className: "tw-menu-item",
+        role: "menuitem",
+        onClick: addVersion
+      }, "＋ 新增模型版本")
+    ) : null;
+    menuNodeRef.current = menuNode;
+    return h(
+      "div",
+      { ref: wrapRef, className: "tw-nav-pair" },
+      h("button", {
+        type: "button",
+        className: "tw-nav-tab is-active",
+        onClick: /* @__PURE__ */ __name(() => {
+          setOpen(false);
+          onSetTab(id);
+        }, "onClick"),
+        "aria-current": "page",
+        title: label
+      }, label),
+      h(
+        "button",
+        {
+          ref: versionRef,
+          type: "button",
+          className: "tw-nav-version",
+          onClick: toggleMenu,
+          "aria-haspopup": "menu",
+          "aria-expanded": open,
+          "aria-label": "切换" + label + "的模型版本：" + versionName,
+          title: "模型版本：" + versionName + "；点击切换或修改模型配置"
+        },
+        attention ? h("span", { className: "tw-nav-warn", title: attentionTitle }) : null,
+        h("span", { className: "tw-nav-version-name" }, versionName),
+        h("span", { className: "tw-nav-chevron", "aria-hidden": "true" })
+      ),
+      !shellMenu ? menuNode : null
+    );
+  }
+  __name(ModelNavTab, "ModelNavTab");
+  function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
+    const pageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab];
+    const functionInfo = FUNCTION_BY_TAB[tab] || null;
+    const status = engine && engine.status || "stopped";
+    const starting = status === "starting";
+    const ready = status === "ready";
+    const renderBar = /* @__PURE__ */ __name((label, currentLabel2, stateText2, tone2, switchButton, currentTitle) => h(
+      "div",
+      {
+        className: "tw-engine-model"
+      },
+      h("span", { className: "tw-engine-model-label" }, label),
+      h("strong", {
+        className: "tw-engine-model-current",
+        title: currentTitle || currentLabel2
+      }, currentLabel2),
+      h(
+        "span",
+        { className: "tw-engine-model-session", title: stateText2 },
+        h("span", { className: "tw-engine-model-state", style: { background: tone2 } }),
+        h("span", { className: "tw-engine-model-status" }, stateText2)
+      ),
+      switchButton || null
+    ), "renderBar");
+    const isModelPage = Boolean(pageId && pageId !== "upscale");
+    if (!isModelPage) {
+      const tabLabel = tab === "outputs" ? "视频库" : tab === "images" ? "图片库" : tab === "logs" ? "引擎日志" : MODEL_PAGE_LABELS[pageId] || "当前功能";
+      const viewLabel = pageId ? "当前功能" : "当前页签";
+      let tone2 = c.idle;
+      let stateText2 = tab === "upscale" ? "超分不需要启动生成引擎" : "引擎未启动";
+      if (starting) {
+        tone2 = c.warn;
+        stateText2 = "引擎启动中…";
+      } else if (ready) {
+        if (tab === "upscale") {
+          tone2 = c.warn;
+          stateText2 = "开始超分前请先停止生成引擎";
+        } else {
+          tone2 = c.ok;
+          const sessionInfo = engineSessionText(pages, engine);
+          stateText2 = sessionInfo.text ? "引擎正在使用：" + sessionInfo.text + (engine && engine.parked ? " · 显存已释放" : "") : engine && engine.parked ? "引擎就绪 · 显存已释放" : "引擎就绪";
+        }
+      } else if (status === "error" && tab !== "upscale") {
+        tone2 = c.error;
+        stateText2 = "引擎出错";
+      }
+      return renderBar(viewLabel, tabLabel, stateText2, tone2, null, viewLabel + "：" + tabLabel);
+    }
+    const info = pageEngineMatch(pageId, pages, engine);
+    if (!info) {
+      const pageLabel = functionInfo && functionInfo.label || MODEL_PAGE_LABELS[pageId] || pageId;
+      let tone2 = c.idle;
+      let stateText2 = "正在读取模型配置…";
+      if (status === "error") {
+        tone2 = c.error;
+        stateText2 = "引擎出错";
+      } else if (ready) {
+        tone2 = c.ok;
+        stateText2 = "引擎就绪";
+      } else if (starting) {
+        tone2 = c.warn;
+        stateText2 = "引擎启动中…";
+      }
+      return renderBar("当前模型", pageLabel + " · 正在读取…", stateText2, tone2, null);
+    }
+    const needsConfig = pageModelNeedsConfig(info.page);
+    const migrationPending = Boolean(info.summary.migrationPending);
+    let tone = needsConfig ? migrationPending ? c.warn : c.error : c.idle;
+    let stateText = needsConfig ? migrationPending ? "旧配置待确认 · 请修改并确认" : "模型配置未完成 · 请先完成配置" : "引擎未启动 · 提交时自动启动";
+    if (starting) {
+      tone = c.warn;
+      stateText = "引擎启动中…";
+    } else if (needsConfig) {
+      tone = migrationPending ? c.warn : c.error;
+      stateText = migrationPending ? "旧配置待确认 · 请修改并确认" : "模型配置未完成 · 请先完成配置";
+    } else if (info.ready) {
+      if (info.matches) {
+        tone = c.ok;
+        stateText = "引擎已加载此模型";
+      } else if (info.stale) {
+        tone = c.warn;
+        stateText = "引擎加载的是这个版本的旧配置";
+      } else {
+        tone = c.warn;
+        stateText = info.engineModel ? "引擎正在使用：" + info.engineModel : "引擎正在使用未知模型";
+      }
+    } else if (status === "error") {
+      tone = c.error;
+      stateText = "引擎出错";
+    }
+    const showSwitch = info.ready && !info.matches && !info.starting && !needsConfig;
+    const currentLabel = functionInfo ? functionInfo.label + " · " + info.versionName : info.currentLabel;
+    return renderBar(
+      "当前模型",
+      currentLabel,
+      stateText,
+      tone,
+      showSwitch && onSwitch ? h("button", {
+        type: "button",
+        className: "tw-file-btn",
+        disabled: Boolean(busy || workRunning),
+        title: workRunning ? "当前有任务运行，完成后再切换引擎" : "切换到当前功能的模型",
+        onClick: /* @__PURE__ */ __name(() => onSwitch(pageId), "onClick"),
+        style: { padding: "4px 9px", fontSize: 11.5 }
+      }, "切换并重启") : null
+    );
+  }
+  __name(EngineModelBar, "EngineModelBar");
+  function SubmitEngineHint({ pageId, taskLabel, pages, engine, workRunning }) {
+    const info = pageId ? pageEngineMatch(pageId, pages, engine) : null;
+    const taskName = taskLabel || info && info.pageLabel || (pageId ? MODEL_PAGE_LABELS[pageId] || pageId : "");
+    let tone = "idle";
+    let headline = "正在读取模型配置…";
+    let meta = "请稍候";
+    if (info) {
+      const inUse = info.engineModel || "其他模型";
+      const taskMeta = "当前任务：" + taskName;
+      if (pageModelNeedsConfig(info.page)) {
+        const migration = Boolean(info.summary.migrationPending);
+        tone = migration ? "warn" : "error";
+        headline = migration ? "旧配置待确认，暂时不能提交" : "模型配置未通过，暂时不能提交";
+        meta = taskMeta + " · 请先点上方「修改模型配置」" + (migration ? "并确认" : "");
+      } else if (info.status === "error") {
+        tone = "error";
+        headline = "引擎出错，请先查看「引擎日志」再提交";
+        meta = taskMeta;
+      } else if (info.starting) {
+        tone = "warn";
+        headline = "引擎正在启动，提交后会继续等待";
+        meta = taskMeta + " · 引擎启动中";
+      } else if (workRunning && !(info.ready && info.matches)) {
+        tone = "warn";
+        headline = info.ready ? "当前有任务正在运行，完成后再切换引擎" : "当前有任务正在运行，完成后再启动或切换引擎";
+        meta = taskMeta + " · 引擎" + (info.ready ? "正在使用：" + inUse : "未启动");
+      } else if (info.ready) {
+        if (info.matches) {
+          tone = "ok";
+          headline = "引擎已加载此配置，可直接提交";
+          meta = taskMeta + " · 引擎正在使用：" + (info.engineModel || inUse);
+        } else if (info.stale) {
+          tone = "warn";
+          headline = "提交任务将重启引擎加载最新配置，需要等待几秒";
+          meta = taskMeta + " · 引擎加载的是该版本的旧配置";
+        } else {
+          tone = "warn";
+          headline = "提交任务将切换并重启引擎，需要等待几秒";
+          meta = taskMeta + " · 引擎正在使用：" + inUse;
+        }
+      } else {
+        headline = "提交任务将启动引擎，需要等待几秒";
+        meta = taskMeta + " · 引擎未启动";
+      }
+    }
+    const fullText = meta ? headline + "。" + meta : headline;
+    return h(
+      "div",
+      {
+        className: "tw-submit-hint" + (tone === "idle" ? "" : " is-" + tone),
+        title: fullText,
+        "aria-label": fullText
+      },
+      h("span", { className: "tw-submit-hint-dot" }),
+      h(
+        "span",
+        { className: "tw-submit-hint-text" },
+        h("span", { className: "tw-submit-hint-main" }, headline),
+        h("span", { className: "tw-submit-hint-meta" }, meta)
+      )
+    );
+  }
+  __name(SubmitEngineHint, "SubmitEngineHint");
+  function EngineStartControl({ pageId, functionId, pages, engine, busy, workRunning, onStart, onChooseVersion, onConfigure, panelRef }) {
+    const [open, setOpen] = react_default.useState(false);
+    const shellMenu = react_default.useContext(ShellMenuContext);
+    const menuIdRef = react_default.useRef("engine-start");
+    const menuElRef = react_default.useRef(null);
+    const menuNodeRef = react_default.useRef(null);
+    const [groupFunction, setGroupFunction] = react_default.useState(functionId || "fl");
+    const [menuPos, setMenuPos] = react_default.useState(null);
+    const wrapRef = react_default.useRef(null);
+    react_default.useEffect(() => {
+      if (!open) return void 0;
+      const onPointer = /* @__PURE__ */ __name((event) => {
+        const target = event.target;
+        if (wrapRef.current && wrapRef.current.contains(target)) return;
+        if (menuElRef.current && menuElRef.current.contains(target)) return;
+        setOpen(false);
+      }, "onPointer");
+      const onKey = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") setOpen(false);
+      }, "onKey");
+      const onScroll = /* @__PURE__ */ __name((event) => {
+        const target = event.target;
+        if (menuElRef.current && menuElRef.current.contains(target)) return;
+        setOpen(false);
+      }, "onScroll");
+      let observer = null;
+      const panel = panelRef && panelRef.current;
+      if (panel && typeof ResizeObserver === "function") {
+        const panelWidth = panel.clientWidth;
+        const panelHeight = panel.clientHeight;
+        observer = new ResizeObserver(() => {
+          const current = panelRef && panelRef.current;
+          if (!current) return;
+          if (current.clientWidth !== panelWidth || current.clientHeight !== panelHeight) setOpen(false);
+        });
+        observer.observe(panel);
+      }
+      document.addEventListener("pointerdown", onPointer, true);
+      document.addEventListener("keydown", onKey);
+      document.addEventListener("scroll", onScroll, true);
+      return () => {
+        document.removeEventListener("pointerdown", onPointer, true);
+        document.removeEventListener("keydown", onKey);
+        document.removeEventListener("scroll", onScroll, true);
+        if (observer) observer.disconnect();
+      };
+    }, [open, panelRef]);
+    react_default.useEffect(() => () => {
+      if (shellMenu) shellMenu.hide(menuIdRef.current);
+    }, [shellMenu]);
+    const page = pages && pages[pageId];
+    const currentFunction = FUNCTION_BY_ID[functionId] || null;
+    const pageLabel = currentFunction && currentFunction.label || page && page.label || MODEL_PAGE_LABELS[pageId] || pageId || "当前功能";
+    const versionName = page && page.summary && page.summary.versionName ? page.summary.versionName : "未配置";
+    const currentLabel = pageLabel + " · " + versionName;
+    const starting = Boolean(engine && engine.status === "starting");
+    const blocked = Boolean(busy || starting || workRunning);
+    const needsConfig = pageModelNeedsConfig(page);
+    const blockReason = starting ? "引擎正在启动" : busy ? "正在处理其他操作" : workRunning ? "当前有任务在运行，完成后再启动或切换引擎" : "";
+    const mainTitle = blockReason || (needsConfig ? "打开模型配置，补全当前功能的模型文件" : "使用当前功能选中的模型版本启动引擎");
+    const pickerTitle = blockReason || "选择要启动的功能和模型版本（当前：" + currentLabel + "）";
+    const positionMenu = /* @__PURE__ */ __name(() => {
+      const trigger = wrapRef.current;
+      if (!trigger) return null;
+      return computeShellMenuPos(trigger, panelRef && panelRef.current, {
+        minWidth: 160,
+        maxWidth: 320,
+        align: "right",
+        minFlip: 220,
+        maxHeight: 520
+      });
+    }, "positionMenu");
+    const toggleMenu = /* @__PURE__ */ __name(() => {
+      if (!open) {
+        setGroupFunction(functionId || "fl");
+        setMenuPos(positionMenu());
+      }
+      setOpen((value) => !value);
+    }, "toggleMenu");
+    const menuStyle = menuPos ? {
+      position: "absolute",
+      left: menuPos.left,
+      width: menuPos.width,
+      maxWidth: menuPos.width,
+      minWidth: 0,
+      right: "auto",
+      top: menuPos.top,
+      bottom: menuPos.bottom
+    } : void 0;
+    const submenuFunction = FUNCTION_BY_ID[groupFunction] || START_FUNCTIONS[0];
+    const submenuPageId = submenuFunction.pageId;
+    const submenuMeta = pages && pages[submenuPageId];
+    const submenuUpscale = submenuFunction.id === "upscale";
+    const submenuFeature = submenuFunction.id === "feature";
+    const submenuPageLabel = submenuFunction.label;
+    const submenuHead = submenuUpscale ? "超分 · 模型配置" : submenuFeature ? "长视频 · 共用首尾帧版本" : submenuPageLabel + " · 模型版本";
+    const submenuVersions = submenuMeta && Array.isArray(submenuMeta.versions) ? submenuMeta.versions : [];
+    const versionRow = /* @__PURE__ */ __name((version) => h(
+      "button",
+      {
+        key: submenuFunction.id + ":" + version.id,
+        type: "button",
+        role: "menuitem",
+        className: "tw-menu-item" + (submenuMeta && submenuMeta.activeVersionId === version.id ? " is-current" : ""),
+        disabled: blocked,
+        "aria-label": submenuPageLabel + " · " + version.name + (submenuMeta && submenuMeta.activeVersionId === version.id ? "，当前版本" : "") + (version.migrationPending ? "，待确认" : ""),
+        title: submenuUpscale ? "选择超分功能 · " + version.name + "（不需要启动引擎）" : "选择 " + submenuPageLabel + " · " + version.name + "（不会自动启动）",
+        onClick: /* @__PURE__ */ __name(() => {
+          if (blocked) return;
+          setOpen(false);
+          onChooseVersion(submenuFunction.id, version.id);
+        }, "onClick")
+      },
+      h(
+        "span",
+        { className: "tw-menu-check" },
+        submenuMeta && submenuMeta.activeVersionId === version.id ? "✓" : ""
+      ),
+      h("span", { className: "tw-menu-name" }, version.name),
+      version.kind === "latent" ? h("span", { className: "tw-cfg-pill latent" }, "二采") : null,
+      version.migrationPending ? h("span", { className: "tw-menu-pill" }, "待确认") : null
+    ), "versionRow");
+    const menuNode = open ? h(
+      "div",
+      {
+        ref: menuElRef,
+        className: "tw-menu tw-menu-cascade",
+        role: "menu",
+        style: menuStyle
+      },
+      h(
+        "div",
+        {
+          className: "tw-menu-pane tw-menu-pages",
+          style: menuPos ? { maxHeight: menuPos.paneHeight + "px" } : void 0
+        },
+        h("div", { className: "tw-menu-head" }, "功能选择"),
+        START_FUNCTIONS.map((item) => h(
+          "button",
+          {
+            key: item.id,
+            type: "button",
+            role: "menuitem",
+            className: "tw-menu-item" + (item.id === groupFunction ? " is-open" : ""),
+            "aria-haspopup": "menu",
+            "aria-expanded": item.id === groupFunction,
+            title: "查看 " + item.label + " 的模型版本",
+            onClick: /* @__PURE__ */ __name(() => setGroupFunction(item.id), "onClick")
+          },
+          h("span", { className: "tw-menu-name" }, item.label),
+          h("span", { className: "tw-menu-arrow", "aria-hidden": "true" }, "›")
+        ))
+      ),
+      h(
+        "div",
+        {
+          className: "tw-menu-pane tw-menu-versions",
+          style: menuPos ? { maxHeight: menuPos.paneHeight + "px" } : void 0
+        },
+        h("div", { className: "tw-menu-head" }, submenuHead),
+        submenuVersions.length ? submenuVersions.map((version) => versionRow(version)) : h("div", { className: "tw-menu-note" }, "还没有模型版本"),
+        submenuUpscale ? h(
+          "button",
+          {
+            type: "button",
+            role: "menuitem",
+            className: "tw-menu-item",
+            disabled: blocked,
+            title: "打开超分模型配置",
+            onClick: /* @__PURE__ */ __name(() => {
+              if (blocked) return;
+              setOpen(false);
+              if (onConfigure) onConfigure("upscale", true);
+            }, "onClick")
+          },
+          h("span", { className: "tw-menu-check" }, ""),
+          h("span", { className: "tw-menu-name" }, "修改超分模型配置…")
+        ) : null,
+        h("div", { className: "tw-menu-note" }, submenuUpscale ? "无需启动引擎；选版本只切功能。" : "选版本不启动，选好后点启动按钮。"),
+        workRunning ? h(
+          "div",
+          { className: "tw-menu-note" },
+          "任务运行中，暂不能切换。"
+        ) : null
+      )
+    ) : null;
+    react_default.useEffect(() => {
+      if (!shellMenu) return void 0;
+      const mid = menuIdRef.current;
+      if (open && menuNode) shellMenu.show(mid, menuNode, () => setOpen(false));
+      else shellMenu.hide(mid);
+      return void 0;
+    }, [open, menuPos, groupFunction, pages, engine, busy, workRunning, functionId, shellMenu]);
+    return h(
+      "div",
+      { ref: wrapRef, className: "tw-start-pair" },
+      h("button", {
+        type: "button",
+        className: "tw-start-main",
+        disabled: blocked,
+        title: mainTitle,
+        onClick: /* @__PURE__ */ __name(() => {
+          if (blocked) return;
+          setOpen(false);
+          if (needsConfig) {
+            if (onConfigure) onConfigure(pageId);
+            return;
+          }
+          onStart(pageId, false);
+        }, "onClick")
+      }, starting ? "引擎启动中…" : needsConfig ? "先完成模型配置" : "启动当前功能引擎"),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "tw-start-pick",
+          disabled: blocked,
+          "aria-haspopup": "menu",
+          "aria-expanded": open,
+          "aria-label": "选择功能和模型版本",
+          title: pickerTitle,
+          onClick: toggleMenu
+        },
+        h("span", { className: "tw-start-pick-label" }, currentLabel),
+        h("span", { className: "tw-nav-chevron", "aria-hidden": "true" })
+      ),
+      !shellMenu ? menuNode : null
+    );
+  }
+  __name(EngineStartControl, "EngineStartControl");
+
+  // src/client/components/dsh-slots.js
+  function OpenInSidebar() {
+    const lang = useUiLang();
+    const visible = useShowHeaderEntry();
+    if (!visible) return null;
+    const label = lang === "en" ? "Open Tela Workbench in the right sidebar" : "在右侧栏打开 Tela 工作台";
+    const open = /* @__PURE__ */ __name(() => {
+      try {
+        const right = getClientCtx() && (getClientCtx().sidebarRight || getClientCtx().get("sidebarRight"));
+        if (!right || typeof right.openTab !== "function") return;
+        right.openTab(WORKBENCH_KIND);
+      } catch (error) {
+        console.error("[tela-workbench] open failed:", error && error.message);
+      }
+    }, "open");
+    return rawH("button", {
+      type: "button",
+      className: "tw-header-util-btn",
+      onClick: open,
+      title: label,
+      "aria-label": label
+    }, rawH(Icon, { size: 15 }));
+  }
+  __name(OpenInSidebar, "OpenInSidebar");
+  function HeaderEntrySetting2() {
+    const lang = useUiLang();
+    const visible = useShowHeaderEntry();
+    const isEn = lang === "en";
+    const title = isEn ? "Conversation header shortcut icon" : "对话右上角快捷图标";
+    const desc = isEn ? "Show the compact Tela icon in the conversation top-right bar to open the workbench in the right sidebar. When hidden, you can still open it from the left sidebar or the right-sidebar guide. Takes effect immediately." : "在对话右上角显示 Tela 单图标，点击即可在右侧栏打开工作台。隐藏后仍可从左侧栏 Tela 或右侧栏引导页打开；切换后立即生效。";
+    const label = isEn ? visible ? "Hide conversation header shortcut icon" : "Show conversation header shortcut icon" : visible ? "隐藏对话右上角快捷图标" : "显示对话右上角快捷图标";
+    return rawH(
+      "div",
+      { className: "tw-entry-setting" },
+      rawH(
+        "div",
+        { className: "tw-entry-setting-text" },
+        rawH("div", { className: "tw-entry-setting-title" }, title),
+        rawH("div", { className: "tw-entry-setting-desc" }, desc)
+      ),
+      rawH("button", {
+        type: "button",
+        role: "switch",
+        "aria-checked": visible,
+        "aria-label": label,
+        title: label,
+        className: "tw-switch" + (visible ? " is-on" : ""),
+        onClick: /* @__PURE__ */ __name(() => setShowHeaderEntry(!visible), "onClick")
+      }, rawH("span", { className: "tw-switch-thumb", "aria-hidden": true }))
+    );
+  }
+  __name(HeaderEntrySetting2, "HeaderEntrySetting");
+  function PluginBundleConfig(props) {
+    const lang = useUiLang();
+    if (props && props.view && props.view !== "page") return null;
+    return rawH(
+      "div",
+      { className: "tw-plugin-config" },
+      rawH("div", { className: "tw-plugin-config-title" }, lang === "en" ? "Interface" : "界面显示"),
+      rawH(HeaderEntrySetting2)
+    );
+  }
+  __name(PluginBundleConfig, "PluginBundleConfig");
+  var PanelBoundary = class extends react_default.Component {
+    static {
+      __name(this, "PanelBoundary");
+    }
+    constructor(props) {
+      super(props);
+      this.state = { error: null };
+    }
+    static getDerivedStateFromError(error) {
+      return { error };
+    }
+    componentDidCatch(error) {
+      try {
+        fetch(API + "/diag", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: "render crash: " + String(error && error.stack || error).slice(0, 900) })
+        }).catch(() => void 0);
+      } catch {
+      }
+    }
+    render() {
+      if (this.state.error) {
+        return h("div", {
+          style: {
+            padding: 20,
+            fontFamily: mono,
+            fontSize: 12,
+            lineHeight: 1.6,
+            color: c.error,
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word"
+          }
+        }, "tela 面板渲染失败：\n\n" + String(this.state.error && this.state.error.stack || this.state.error));
+      }
+      return this.props.children;
+    }
+  };
+
+  // src/client/modals/prompt-modals.js
   function PromptProfileMenuButton({ group, profile, profiles, onSelectProfile, onManage, panelRef, leadingAction, unified }) {
     const shellMenu = react_default.useContext(ShellMenuContext);
     const menuIdRef = react_default.useRef("prompt-" + Math.random().toString(36).slice(2, 9));
@@ -5975,1648 +8507,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ImagePromptTemplateModal, "ImagePromptTemplateModal");
-  function MergeDialog({ paths, onMove, onRemove, onConfirm, onCancel }) {
-    react_default.useEffect(() => {
-      const onKey = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") onCancel();
-      }, "onKey");
-      window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
-    }, [onCancel]);
-    const tone = {
-      padding: "4px 9px",
-      borderRadius: 7,
-      fontSize: 11.5,
-      cursor: "pointer",
-      border: "1px solid " + c.borderStrong,
-      background: c.layer2,
-      color: c.text
-    };
-    return h(
-      "div",
-      {
-        className: "tw-panel-overlay",
-        onClick: onCancel,
-        style: {
-          background: "rgba(0,0,0,0.55)",
-          zIndex: 1e4,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          cursor: "default"
-        }
-      },
-      h(
-        "div",
-        {
-          onClick: /* @__PURE__ */ __name((event) => event.stopPropagation(), "onClick"),
-          style: {
-            width: "min(540px, 100%)",
-            maxHeight: "100%",
-            overflowY: "auto",
-            boxSizing: "border-box",
-            background: c.layer1,
-            border: "1px solid " + c.borderStrong,
-            borderRadius: 12,
-            boxShadow: "0 24px 70px rgba(0,0,0,0.35)",
-            padding: 18,
-            display: "grid",
-            gap: 12
-          }
-        },
-        h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, "合并视频（按顺序）"),
-        h(
-          "div",
-          { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
-          "按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。"
-        ),
-        h(
-          "div",
-          { style: { display: "grid", gap: 6, maxHeight: "46vh", overflow: "auto" } },
-          paths.map((file, index) => h(
-            "div",
-            {
-              key: file + "-" + index,
-              style: {
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                flexWrap: "wrap",
-                padding: "6px 8px",
-                borderRadius: 8,
-                border: "1px solid " + c.border,
-                background: c.layer2,
-                fontSize: 12,
-                color: c.text
-              }
-            },
-            h("span", { style: { width: 22, fontFamily: mono, color: c.text2 } }, String(index + 1)),
-            h("span", {
-              title: file,
-              style: { flex: "1 1 160px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-            }, String(file).split(/[\\/]/).pop()),
-            h("button", {
-              type: "button",
-              disabled: index === 0,
-              onClick: /* @__PURE__ */ __name(() => onMove(index, -1), "onClick"),
-              style: Object.assign({}, tone, { opacity: index === 0 ? 0.55 : 1, cursor: index === 0 ? "default" : "pointer" })
-            }, "上移"),
-            h("button", {
-              type: "button",
-              disabled: index === paths.length - 1,
-              onClick: /* @__PURE__ */ __name(() => onMove(index, 1), "onClick"),
-              style: Object.assign({}, tone, {
-                opacity: index === paths.length - 1 ? 0.55 : 1,
-                cursor: index === paths.length - 1 ? "default" : "pointer"
-              })
-            }, "下移"),
-            h("button", { type: "button", onClick: /* @__PURE__ */ __name(() => onRemove(index), "onClick"), style: tone }, "移除")
-          ))
-        ),
-        h(
-          "div",
-          { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" } },
-          h("button", {
-            type: "button",
-            onClick: onCancel,
-            style: {
-              padding: "7px 16px",
-              borderRadius: 8,
-              fontSize: 13,
-              cursor: "pointer",
-              border: "1px solid " + c.borderStrong,
-              background: c.layer2,
-              color: c.text
-            }
-          }, "取消"),
-          h("button", {
-            type: "button",
-            onClick: onConfirm,
-            disabled: paths.length < 2,
-            style: {
-              padding: "7px 16px",
-              borderRadius: 8,
-              fontSize: 13,
-              cursor: paths.length < 2 ? "default" : "pointer",
-              opacity: paths.length < 2 ? 0.55 : 1,
-              border: "1px solid transparent",
-              background: c.brand,
-              color: "var(--dsw-alias-bg-base)"
-            }
-          }, "开始合并")
-        )
-      )
-    );
-  }
-  __name(MergeDialog, "MergeDialog");
-  function DocModal({ title, onClose, children }) {
-    react_default.useEffect(() => {
-      const onKey = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") onClose();
-      }, "onKey");
-      window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
-    }, [onClose]);
-    const closeClick = typeof onClose === "function" ? onClose : void 0;
-    return h(
-      "div",
-      {
-        className: "tw-panel-overlay",
-        onClick: closeClick,
-        style: {
-          background: "rgba(0,0,0,0.55)",
-          zIndex: 1e4,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          cursor: "default"
-        }
-      },
-      h(
-        "section",
-        {
-          onClick: /* @__PURE__ */ __name((event) => event.stopPropagation(), "onClick"),
-          style: {
-            width: "min(760px, 100%)",
-            maxHeight: "100%",
-            overflow: "auto",
-            background: c.layer1,
-            border: "1px solid " + c.borderStrong,
-            borderRadius: 12,
-            boxShadow: "0 24px 70px rgba(0,0,0,0.35)",
-            padding: 20,
-            display: "grid",
-            gap: 10,
-            boxSizing: "border-box"
-          }
-        },
-        h(
-          "div",
-          { style: { display: "flex", alignItems: "center", gap: 10, position: "sticky", top: -20, background: c.layer1, padding: "4px 0 10px", borderBottom: "1px solid " + c.border } },
-          h("div", { style: { fontSize: 16, fontWeight: 600, color: c.text } }, title),
-          h("div", { style: { flex: 1 } }),
-          h("button", {
-            type: "button",
-            onClick: onClose,
-            style: {
-              padding: "5px 14px",
-              borderRadius: 8,
-              fontSize: 12.5,
-              cursor: "pointer",
-              border: "1px solid " + c.borderStrong,
-              background: c.layer2,
-              color: c.text
-            }
-          }, "关闭")
-        ),
-        children
-      )
-    );
-  }
-  __name(DocModal, "DocModal");
-  var docLink = /* @__PURE__ */ __name((href, label) => h("a", {
-    href,
-    target: "_blank",
-    rel: "noreferrer",
-    style: { color: c.brand, wordBreak: "break-all" }
-  }, label || href), "docLink");
-  var docHeading = /* @__PURE__ */ __name((text) => h("div", {
-    style: { fontSize: 13.5, fontWeight: 600, color: c.text, marginTop: 10 }
-  }, text), "docHeading");
-  var docLine = /* @__PURE__ */ __name((...children) => h("div", {
-    style: { fontSize: 12.5, color: c.text2, lineHeight: 1.85 }
-  }, ...children), "docLine");
-  var docList = /* @__PURE__ */ __name((items) => h("div", {
-    style: { display: "grid", gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.85 }
-  }, items.map((item, index) => h("div", { key: index }, item))), "docList");
-  var docLinkTable = /* @__PURE__ */ __name((rows) => {
-    const headStyle = {
-      padding: "7px 10px",
-      textAlign: "left",
-      fontSize: 11.5,
-      fontWeight: 600,
-      color: c.text2,
-      background: c.layer1,
-      borderBottom: "1px solid " + c.borderStrong
-    };
-    const cellStyle = {
-      padding: "7px 10px",
-      verticalAlign: "top",
-      fontSize: 12,
-      lineHeight: 1.55,
-      color: c.text2,
-      borderBottom: "1px solid " + c.border,
-      wordBreak: "break-word"
-    };
-    return h(
-      "div",
-      {
-        style: {
-          marginTop: 8,
-          border: "1px solid " + c.borderStrong,
-          borderRadius: 10,
-          overflow: "hidden",
-          background: c.layer2
-        }
-      },
-      h(
-        "table",
-        {
-          style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12 }
-        },
-        h(
-          "colgroup",
-          null,
-          h("col", { style: { width: "34%" } }),
-          h("col", null)
-        ),
-        h("thead", null, h(
-          "tr",
-          null,
-          h("th", { style: Object.assign({}, headStyle, { borderRight: "1px solid " + c.border }) }, "用途"),
-          h("th", { style: headStyle }, "下载地址")
-        )),
-        h("tbody", null, rows.map(([label, href], index) => {
-          const last = index === rows.length - 1;
-          return h(
-            "tr",
-            { key: href },
-            h("td", {
-              style: Object.assign({}, cellStyle, {
-                color: c.text,
-                borderRight: "1px solid " + c.border,
-                borderBottom: last ? "none" : "1px solid " + c.border
-              })
-            }, label),
-            h("td", {
-              style: Object.assign({}, cellStyle, {
-                fontFamily: mono,
-                fontSize: 11.5,
-                borderBottom: last ? "none" : "1px solid " + c.border
-              })
-            }, docLink(href))
-          );
-        }))
-      )
-    );
-  }, "docLinkTable");
-  function GuideDoc({ onModels }) {
-    return h(
-      "div",
-      {
-        style: {
-          padding: "10px 12px",
-          borderRadius: 10,
-          border: "1px solid " + c.borderStrong,
-          background: c.layer2,
-          fontSize: 12.5,
-          color: c.text2,
-          lineHeight: 1.85
-        }
-      },
-      docLine(
-        h("b", { style: { color: c.text } }, "Tela 工作台"),
-        " 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。"
-      ),
-      docList([
-        uiLang === "en" ? "· Local generation: videos are rendered by the local tela engine; long-video AI planning, AI prompt writing, person-replacement and similar chat-model features send the necessary text and first/last-frame images to the configured DSH model provider." : "· 本地生成：视频由本机 tela 引擎生成；长视频 AI 规划、AI 写提示词、人物替换等对话模型功能会把必要的文字、首帧/尾帧图片发给当前 DSH 模型提供方。",
-        "· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。",
-        "· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。",
-        "· 功能齐全：首尾帧、参考图、文生图、图生图、重绘、长视频、人物替换、场景替换、超分、图片库、视频库。",
-        "· 提示词辅助：规范提示词、AI 扩写（能否读参考图取决于当前 DSH 模型）。AI 扩写旁可选择提示词风格。"
-      ]),
-      docHeading("怎么打开这个面板"),
-      docList([
-        "· 左侧边栏点「Tela」图标：在主区域打开完整面板。",
-        "· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。",
-        "· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。"
-      ]),
-      docHeading("新用户怎么开始"),
-      docList([
-        "1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。",
-        "2. 点顶栏「说明文档」旁的「模型下载」，按显存档位下载模型；里面每个文件都有国内（HF 镜像）和国外（Hugging Face）地址。模型可以放到「安装目录\\model」对应子文件夹，也可以选择任意已有路径。",
-        "3. 点页签栏右边醒目的「修改模型配置」，打开模型配置主页；主页列出各个功能和功能下的模型版本，可以新增、修改、删除或切换当前版本。进入某个版本后填写文件路径和参数，路径可以直接输入，也可以点「选择文件」。版本名字自己起，例如 Pika H3、Pi-H3 1.5（DWD）。",
-        "4. 点「保存并检查」；必填项没填完或文件检查未通过时不能保存，只能返回修改或取消。保存通过后新版本会自动设为当前版本，之后在页签旁切换版本并提交视频即可。",
-        "5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也会列在这里，可直接跳到超分功能并修改超分配置，但超分不需要启动生成引擎。模型配置未完成时，主按钮会变成「先完成模型配置」。"
-      ]),
-      docHeading("ComfyUI 用户怎么用"),
-      docList([
-        "1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。在对应版本里可从候选下拉选择，也可以直接填写或选择任意文件。",
-        "2. 主模型、LoRA、文本编码器和 VAE 都可以留在 ComfyUI 原来的目录里，不需要复制；VAE 也可以直接选嵌套子文件夹里的文件。",
-        "3. 「修改模型配置」里每个文件都有地址输入框、「选择文件」按钮和候选下拉；文件选择器会从当前路径附近开始。",
-        "4. 保存并检查通过后，在页签旁选择版本并提交生成。",
-        "5. 生图（H3-Image）不能直接用 ComfyUI 里普通的 NVFP4 主模型；必须使用顶栏「模型下载」里列出的 Tela 支持版本（Comfy-Org H3-Image INT8 convrot、Sfumato INT4 或 Sfumato NVFP4）。"
-      ]),
-      docHeading("原来就用 tela 的用户"),
-      docList([
-        "1. 插件升级后的首次加载会读取旧配置和固定预设，生成「首尾帧 / 参考图 / 人物替换 / 场景替换 / 超分」各功能的初始版本（长视频共用首尾帧版本），并自动备份旧配置。",
-        "2. 旧的模型预设文件不会被修改。迁移出来的版本会带「请确认」标记；打开「修改模型配置」，核对文件路径和参数并勾选确认，之后才能用于启动引擎。",
-        "3. 如果旧预设引用的文件找不到，可以在版本配置里直接输入或选择新的文件。同一个功能可以保存多个版本（例如 Pika H3、Pi-H3 1.5（DWD）），在页签旁的下拉里切换；新增版本时可以自己填写名字和类型。",
-        "4. 你的 tela 缓存、成片、输入、日志仍在安装目录下；显存释放、停止引擎等原有控制保留。"
-      ]),
-      docHeading("提示词风格"),
-      docList([
-        "· AI 扩写旁的提示词风格按钮用来选择当前使用的提示词风格；菜单底部是「管理提示词风格…」。",
-        "· 管理窗口按「首尾帧 / 参考图 / 长视频」分页。每个分页是风格列表，可以新建风格、复制或删除；点风格进入详情。当前使用哪个风格仍在 AI 扩写旁的提示词风格按钮里切换。",
-        "· 标准 H3 按官方视频 skill h3-prompt-writing：标准风格不预置额外的可选要求；H3 字段、结构、标签、时间格式和原文保留规则只读。可选要求由你在风格里自行添加。",
-        "· 详情里的可选要求可以勾选、改名、改内容、增加或移除；额外的 skill 要求可以直接粘贴。长视频的片段标记和续帧属于插件固定约定，与 H3 官方要求分开显示。",
-        "· 故事/整体想法里明确写了切镜头或镜头切换时，标准 H3 也会使用多镜头并写 [Shot N]。自定义风格可以调整内容、风格和镜头偏好；所有视频模式的扩写正文固定为英文（旁白、对白、招牌、画面文字等原文保留），风格里的要求不能把正文换成其他语言。H3 字段、结构、标签和时间格式不能改。「规范提示词」不套用这些风格。"
-      ]),
-      docHeading("各个功能怎么用"),
-      docList([
-        h("b", { style: { color: c.text } }, "首尾帧："),
-        " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。",
-        h("b", { style: { color: c.text } }, "参考图："),
-        " 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。",
-        h("b", { style: { color: c.text } }, "文生图 / 图生图 / 重绘："),
-        " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；图生图版本可再选一个视频 VAE（用来编码参考图），LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。",
-        h("b", { style: { color: c.text } }, "长视频："),
-        uiLang === "en" ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining." : " 默认是 AI 动态模式：选第 1 段首帧（可不选）→ 写整体想法 → 点「纯文字 AI 规划」或「AI 根据首帧规划」→ 检查 AI 决定的段数和每段帧数 → 点「开始生成长视频」。每段提示词会在生成时按上一段真实最后一帧（首帧模式的首段用首帧）逐段写出。切到「手动分镜」可以自己写片段提示词；手动模式仍然使用选中的 FL2VA 引擎和同样的尾帧续接。",
-        h("b", { style: { color: c.text } }, "人物替换 / 场景替换："),
-        " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。",
-        h("b", { style: { color: c.text } }, "超分："),
-        " 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（支持 RelayVSR 与 SeedVR2），在「修改模型配置」里设置。",
-        h("b", { style: { color: c.text } }, "视频库："),
-        " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。",
-        h("b", { style: { color: c.text } }, "顶栏："),
-        uiLang === "en" ? " The top bar has English / 中文, Documentation, Model downloads, Credits, Refresh, and Clear draft. Refresh only reloads data and does not leave the current tab; Clear draft removes what was filled in the workbench, completed upscale records, and Person replacement results, and does not touch configurations, models, or generated files." : " 顶栏有 English / 中文、说明文档、模型下载、致谢、刷新和清空草稿。刷新只重新读取数据，不会离开当前页签；清空草稿只清掉工作台里填的内容、已完成的超分任务记录和人物替换页的生成结果，不会动配置、模型和已生成的文件。"
-      ]),
-      docHeading("下载地址"),
-      docLinkTable([
-        ["tela 安装包 / 更新", "https://github.com/sfumato-ai/tela/releases/latest"],
-        ["tela 项目主页", "https://github.com/sfumato-ai/tela"],
-        ["ffmpeg（手动下载）", "https://www.gyan.dev/ffmpeg/builds/"]
-      ]),
-      h(
-        "div",
-        {
-          style: { marginTop: 8, fontSize: 11.5, color: c.text2, lineHeight: 1.7, opacity: 0.85 }
-        },
-        "模型地址已经单独整理到顶栏「模型下载」：每个文件都有国内（HF 镜像）和国外（Hugging Face）两个直链，按功能分组。",
-        h("br"),
-        "生图（文生图 / 图生图）必须使用 Tela 支持的 H3-Image 模型；普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。NVFP4 只支持 Blackwell 显卡。"
-      ),
-      typeof onModels === "function" ? h("button", {
-        type: "button",
-        className: "tw-btn tw-ghost",
-        onClick: onModels,
-        style: {
-          marginTop: 10,
-          padding: "5px 12px",
-          borderRadius: 8,
-          fontSize: 12,
-          cursor: "pointer",
-          color: c.text
-        }
-      }, "打开模型下载地址") : null
-    );
-  }
-  __name(GuideDoc, "GuideDoc");
-  function ModelDownloadDoc() {
-    const mirrorBase = "https://hf-mirror.com";
-    const hfBase = "https://huggingface.co";
-    const groups = [
-      {
-        category: "公共模型",
-        title: "文本编码器",
-        folder: "model\\text_encoders\\",
-        rows: [
-          { name: "INT8 · 默认", repo: "Comfy-Org/MiniMax-H3", path: "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", note: "27.14 GB；配 INT8 主模型。" },
-          { name: "INT4 · 低内存", repo: "sfumato-ai/MiniMax-H3-INT4", path: "text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors", note: "14.73 GB；配 INT4/W4A8 主模型。" },
-          { name: "NVFP4-AWQ · 仅 Blackwell", repo: "Comfy-Org/MiniMax-H3", path: "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", note: "15.69 GB；配 NVFP4 主模型。" }
-        ]
-      },
-      {
-        category: "公共模型",
-        title: "VAE",
-        folder: "model\\vae\\",
-        rows: [
-          { name: "视频 VAE", repo: "Comfy-Org/MiniMax-H3", path: "vae/minimax_h3_video_vae_int8_convrot.safetensors" },
-          { name: "音频 VAE", repo: "Comfy-Org/MiniMax-H3", path: "vae/minimax_h3_audio_vae_fp32.safetensors" },
-          { name: "图片 VAE · 推荐（2D）", repo: "ostris/ostris_h3_image_vae", path: "ostris_h3_image_vae_fp16.safetensors" },
-          { name: "图片 VAE · 官方备用（2D）", repo: "Comfy-Org/MiniMax-H3-Image", path: "vae/minimax_h3_image_vae_fp16.safetensors" }
-        ]
-      },
-      {
-        category: "主模型",
-        title: "首尾帧 / 长视频（FL2VA）",
-        folder: "model\\diffusion_models\\",
-        rows: [
-          { name: "INT8", repo: "Comfy-Org/MiniMax-H3", path: "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", note: "21 GB。" },
-          { name: "INT4/W4A8", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-fl2va-int4.safetensors", note: "11.78 GB。" },
-          { name: "NVFP4 · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-fl2va-nvfp4.safetensors", note: "12.83 GB。" }
-        ]
-      },
-      {
-        category: "主模型",
-        title: "参考图 / 重绘（Ref2VA）",
-        folder: "model\\diffusion_models\\",
-        rows: [
-          { name: "INT8 · 官方基础版", repo: "Comfy-Org/MiniMax-H3", path: "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", note: "21 GB。" },
-          { name: "INT8 · Singularity 社区版（二选一）", repo: "WarmBloodAban/Minimax-h3_Singularity", path: "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors", note: "21 GB；旧安装说明沿用这个版本。" },
-          { name: "INT4/W4A8", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-ref2va-int4.safetensors", note: "11.77 GB。" },
-          { name: "NVFP4 · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-ref2va-nvfp4.safetensors", note: "12.83 GB。" }
-        ]
-      },
-      {
-        category: "主模型",
-        title: "文生图 / 图生图（H3-Image）",
-        folder: "model\\diffusion_models\\",
-        rows: [
-          { name: "INT8 · Comfy-Org", repo: "Comfy-Org/MiniMax-H3-Image", path: "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", note: "21 GB；Tela 支持的 Comfy-Org 版本。" },
-          { name: "INT4/W4A8 · Sfumato", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-image-int4.safetensors", note: "11.78 GB；Tela 校准版。" },
-          { name: "NVFP4 · Sfumato · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-image-nvfp4.safetensors", note: "12.83 GB；Tela 校准版。" }
-        ]
-      },
-      {
-        category: "主模型",
-        title: "人物替换 / 场景替换（Viggle Remake）",
-        folder: "model\\diffusion_models\\",
-        rows: [
-          { name: "人物替换 · INT8（推荐）", repo: "Viggle/Viggle-Remake", path: "int8/viggle_remake_swap_pruned_int8_convrot.safetensors" },
-          { name: "场景替换 · INT8（推荐）", repo: "Viggle/Viggle-Remake", path: "int8/viggle_remake_edit_pruned_int8_convrot.safetensors" },
-          { name: "人物替换 · INT4/W4A8", repo: "sfumato-ai/Viggle-Remake-INT4", path: "dit/viggle-remake-swap-int4.safetensors" },
-          { name: "场景替换 · INT4/W4A8", repo: "sfumato-ai/Viggle-Remake-INT4", path: "dit/viggle-remake-edit-int4.safetensors" },
-          { name: "人物替换 · NVFP4 · 仅 Blackwell", repo: "sfumato-ai/Viggle-Remake-NVFP4", path: "dit/viggle-remake-swap-nvfp4.safetensors" },
-          { name: "场景替换 · NVFP4 · 仅 Blackwell", repo: "sfumato-ai/Viggle-Remake-NVFP4", path: "dit/viggle-remake-edit-nvfp4.safetensors" }
-        ]
-      },
-      {
-        category: "超分",
-        title: "RelayVSR 2x（可选）",
-        folder: "model\\upscale_models\\ + model\\vae\\",
-        rows: [
-          { name: "超分模型", repo: "Comfy-Org/RelayVSR", path: "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", note: "放 model\\upscale_models\\。" },
-          { name: "超分 VAE", repo: "Comfy-Org/RelayVSR", path: "vae/relayvsr_flash_vae_x2_fp32.safetensors", note: "放 model\\vae\\；必须与 2x 模型匹配。" }
-        ]
-      },
-      {
-        category: "可选组件",
-        title: "LoRA 与 DWD 适配器",
-        folder: "model\\loras\\",
-        rows: [
-          { name: "首尾帧 6 步 LoRA", repo: "Comfy-Org/MiniMax-H3", path: "loras/pika_h3_flex_fl2va_v1_bf16.safetensors" },
-          { name: "参考图 6 步 LoRA", repo: "Comfy-Org/MiniMax-H3", path: "loras/pika_h3_flex_ref2va_v1_bf16.safetensors" },
-          { name: "Pi-H3 1.5 DWD 适配器（4 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors" },
-          { name: "Pi-H3 1.5 DWD 适配器（2 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors" }
-        ]
-      }
-    ];
-    const warningStyle = {
-      padding: "8px 10px",
-      borderRadius: 8,
-      border: "1px solid color-mix(in srgb, " + c.warn + " 45%, transparent)",
-      background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
-      color: c.text,
-      fontSize: 11.5,
-      lineHeight: 1.65,
-      marginTop: 8
-    };
-    const tableHeadStyle = {
-      padding: "7px 9px",
-      textAlign: "left",
-      verticalAlign: "bottom",
-      fontSize: 10.5,
-      fontWeight: 600,
-      color: c.text2,
-      background: c.layer2,
-      borderBottom: "1px solid " + c.borderStrong,
-      whiteSpace: "normal"
-    };
-    const tableCellStyle = {
-      padding: "7px 9px",
-      verticalAlign: "top",
-      fontSize: 11.5,
-      color: c.text2,
-      borderBottom: "1px solid " + c.border,
-      wordBreak: "break-word"
-    };
-    const choiceCards = [
-      {
-        title: "INT8 · 画质优先",
-        desc: "RTX 30 / 40 / 50 系\n24GB 显存左右最舒服"
-      },
-      {
-        title: "INT4/W4A8 · 省显存",
-        desc: "RTX 30 / 40 / 50 系\n16GB 或更低优先"
-      },
-      {
-        title: "NVFP4 · Blackwell 专用",
-        desc: "RTX 50 系 / RTX PRO 6000 / GB10\n必须用 Sfumato Tela 校准版"
-      }
-    ];
-    return h(
-      "div",
-      {
-        style: {
-          padding: "10px 12px",
-          borderRadius: 10,
-          border: "1px solid " + c.borderStrong,
-          background: c.layer2,
-          fontSize: 12.5,
-          color: c.text2,
-          lineHeight: 1.8
-        }
-      },
-      docLine("模型文件由上游发布，插件不附带。每个模型都同时列出国内（hf-mirror.com 镜像）和国外（Hugging Face）直链，两边是同一个文件。文件名不要改。也可以去魔搭上自行下载。"),
-      h("div", { style: { marginTop: 8, fontSize: 13.5, fontWeight: 600, color: c.text } }, "先选一套"),
-      h(
-        "div",
-        {
-          style: {
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
-            gap: 8,
-            marginTop: 6
-          }
-        },
-        choiceCards.map((card, index) => h(
-          "div",
-          {
-            key: index,
-            style: {
-              padding: "8px 10px",
-              borderRadius: 9,
-              border: "1px solid " + c.borderStrong,
-              background: c.layer1,
-              display: "grid",
-              gap: 3
-            }
-          },
-          h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, card.title),
-          h("div", {
-            style: { fontSize: 10.5, lineHeight: 1.55, color: c.text2, whiteSpace: "pre-wrap" }
-          }, card.desc)
-        ))
-      ),
-      h(
-        "div",
-        { style: { marginTop: 6, fontSize: 11, lineHeight: 1.6, color: c.text2 } },
-        "主模型和文本编码器要按同档配套：INT8 配 INT8、INT4 配 INT4、NVFP4 配 NVFP4-AWQ；VAE 三套通用；LoRA 可选。人物替换 / 场景替换还需要文本编码器、视频 VAE、音频 VAE。"
-      ),
-      h(
-        "div",
-        { style: warningStyle },
-        h("div", { style: { fontWeight: 600, color: c.text } }, "⚠ 生图 H3-Image 特别注意"),
-        h(
-          "div",
-          null,
-          "普通的 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。例如 ",
-          h("span", { style: { fontFamily: mono, fontSize: 11 } }, "Comfy-Org/MiniMax-H3-Image"),
-          " 的 ",
-          h("span", { style: { fontFamily: mono, fontSize: 11 } }, "diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors"),
-          "。"
-        ),
-        h(
-          "div",
-          null,
-          "文生图 / 图生图只能用：Comfy-Org 的 H3-Image INT8 convrot、Sfumato 的 INT4/W4A8，或 Sfumato 的 NVFP4（仅 Blackwell）。重绘使用 Ref2VA + 图片 VAE，不要选成 H3-Image。"
-        ),
-        h(
-          "div",
-          null,
-          "Comfy-Org 的 NVFP4-AWQ 文本编码器在 Tela 支持清单里，可以用；不能用的是普通 ComfyUI 的 NVFP4 生图主模型。"
-        )
-      ),
-      groups.map((group, groupIndex) => h(
-        "div",
-        {
-          key: groupIndex,
-          style: { display: "grid", gap: 4, marginTop: 6 }
-        },
-        h(
-          "div",
-          {
-            style: {
-              display: "flex",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              gap: 8,
-              flexWrap: "wrap"
-            }
-          },
-          h(
-            "div",
-            { style: { display: "flex", alignItems: "baseline", gap: 7, flexWrap: "wrap", minWidth: 0 } },
-            h("span", {
-              style: {
-                padding: "1px 6px",
-                borderRadius: 999,
-                background: "color-mix(in srgb, " + c.text2 + " 9%, transparent)",
-                fontSize: 10,
-                fontWeight: 600,
-                color: c.text2,
-                whiteSpace: "nowrap"
-              }
-            }, group.category),
-            h("span", { style: { fontSize: 13.5, fontWeight: 600, color: c.text } }, group.title)
-          ),
-          group.folder ? h("span", {
-            style: { fontFamily: mono, fontSize: 10, color: c.text2, wordBreak: "break-all" }
-          }, group.folder) : null
-        ),
-        h(
-          "div",
-          {
-            style: {
-              border: "1px solid " + c.borderStrong,
-              borderRadius: 10,
-              overflowX: "auto",
-              overflowY: "hidden",
-              background: c.layer1
-            }
-          },
-          h(
-            "table",
-            {
-              style: {
-                width: "100%",
-                minWidth: 620,
-                borderCollapse: "collapse",
-                tableLayout: "fixed",
-                fontSize: 11.5
-              }
-            },
-            h(
-              "colgroup",
-              null,
-              h("col", { style: { width: "25%" } }),
-              h("col", { style: { width: "41%" } }),
-              h("col", { style: { width: "17%" } }),
-              h("col", { style: { width: "17%" } })
-            ),
-            h("thead", null, h(
-              "tr",
-              null,
-              h("th", { style: tableHeadStyle, scope: "col" }, "版本 / 来源"),
-              h("th", { style: tableHeadStyle, scope: "col" }, "文件"),
-              h("th", { style: tableHeadStyle, scope: "col" }, "国内（hf-mirror）"),
-              h("th", { style: tableHeadStyle, scope: "col" }, "国外（Hugging Face）")
-            )),
-            h("tbody", null, group.rows.map((item, index) => {
-              const mirrorUrl = mirrorBase + "/" + item.repo + "/resolve/main/" + item.path;
-              const hfUrl = hfBase + "/" + item.repo + "/resolve/main/" + item.path;
-              const last = index === group.rows.length - 1;
-              const cellStyle = Object.assign({}, tableCellStyle, {
-                borderBottom: last ? "none" : tableCellStyle.borderBottom
-              });
-              return h(
-                "tr",
-                {
-                  key: index,
-                  style: {
-                    background: index % 2 === 1 ? "color-mix(in srgb, " + c.text2 + " 4%, transparent)" : "transparent"
-                  }
-                },
-                h(
-                  "td",
-                  { style: cellStyle },
-                  h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text } }, item.name),
-                  h("div", {
-                    style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2, wordBreak: "break-all" }
-                  }, item.repo)
-                ),
-                h(
-                  "td",
-                  { style: cellStyle },
-                  h("div", {
-                    style: { fontFamily: mono, fontSize: 10.5, lineHeight: 1.45, color: c.text, wordBreak: "break-all" }
-                  }, item.path.split("/").pop()),
-                  item.note ? h("div", {
-                    style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2 }
-                  }, item.note) : null
-                ),
-                h("td", { style: cellStyle }, docLink(mirrorUrl, "下载")),
-                h("td", { style: cellStyle }, docLink(hfUrl, "下载"))
-              );
-            }))
-          )
-        )
-      )),
-      docLine(
-        "更详细的模型说明见项目里的 docs/MODELS.md；Tela 官方支持清单：",
-        docLink("https://github.com/sfumato-ai/tela/blob/main/docs/cli.md", "tela CLI 文档")
-      )
-    );
-  }
-  __name(ModelDownloadDoc, "ModelDownloadDoc");
-  function ThanksDoc() {
-    return h(
-      "div",
-      {
-        style: {
-          padding: "10px 12px",
-          borderRadius: 10,
-          border: "1px solid " + c.borderStrong,
-          background: c.layer2,
-          fontSize: 12.5,
-          color: c.text2,
-          lineHeight: 1.9
-        }
-      },
-      docLine(
-        "感谢 ",
-        h("b", { style: { color: c.text } }, "tela 团队（sfumato-ai）"),
-        " 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。"
-      ),
-      docLine("没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。"),
-      docHeading("tela 项目地址"),
-      docList([
-        h("div", null, "项目主页：", docLink("https://github.com/sfumato-ai/tela")),
-        h("div", null, "版本发布：", docLink("https://github.com/sfumato-ai/tela/releases/latest")),
-        h("div", null, "模型（Comfy-Org）：", docLink("https://huggingface.co/Comfy-Org/MiniMax-H3")),
-        h("div", null, "模型（sfumato-ai INT4）：", docLink("https://huggingface.co/sfumato-ai/MiniMax-H3-INT4"))
-      ]),
-      docLine(h(
-        "span",
-        { style: { fontSize: 11.5, opacity: 0.8 } },
-        "如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。"
-      ))
-    );
-  }
-  __name(ThanksDoc, "ThanksDoc");
-  function Lightbox({ file, onClose }) {
-    const [view, setView] = react_default.useState({ scale: 1, x: 0, y: 0 });
-    const [dragging, setDragging] = react_default.useState(false);
-    const overlayRef = react_default.useRef(null);
-    const dragRef = react_default.useRef(null);
-    const dragMovedRef = react_default.useRef(false);
-    const suppressClickRef = react_default.useRef(false);
-    react_default.useEffect(() => {
-      const onKey = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") onClose();
-      }, "onKey");
-      window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
-    }, [onClose]);
-    react_default.useEffect(() => {
-      setView({ scale: 1, x: 0, y: 0 });
-      setDragging(false);
-      dragRef.current = null;
-      dragMovedRef.current = false;
-      suppressClickRef.current = false;
-    }, [file]);
-    react_default.useEffect(() => {
-      const node = overlayRef.current;
-      if (!node) return void 0;
-      const onWheel = /* @__PURE__ */ __name((event) => {
-        event.preventDefault();
-        const box = node.getBoundingClientRect();
-        const dx = event.clientX - (box.left + box.width / 2);
-        const dy = event.clientY - (box.top + box.height / 2);
-        const factor = Math.min(2, Math.max(0.5, Math.exp(-Number(event.deltaY || 0) * 2e-3)));
-        setView((prev) => {
-          const scale = Math.min(8, Math.max(1, prev.scale * factor));
-          if (scale === prev.scale) return prev;
-          if (scale <= 1) return { scale: 1, x: 0, y: 0 };
-          const k = scale / prev.scale;
-          return {
-            scale,
-            x: dx - k * (dx - prev.x),
-            y: dy - k * (dy - prev.y)
-          };
-        });
-      }, "onWheel");
-      node.addEventListener("wheel", onWheel, { passive: false });
-      return () => node.removeEventListener("wheel", onWheel);
-    }, []);
-    const startDrag = /* @__PURE__ */ __name((event) => {
-      if (view.scale <= 1 || event.button !== 0) return;
-      dragRef.current = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: view.x,
-        originY: view.y
-      };
-      dragMovedRef.current = false;
-      suppressClickRef.current = false;
-      setDragging(true);
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-      }
-    }, "startDrag");
-    const moveDrag = /* @__PURE__ */ __name((event) => {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId || view.scale <= 1) return;
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      if (Math.abs(dx) + Math.abs(dy) > 3) dragMovedRef.current = true;
-      setView((prev) => ({ scale: prev.scale, x: drag.originX + dx, y: drag.originY + dy }));
-    }, "moveDrag");
-    const endDrag = /* @__PURE__ */ __name((event) => {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      dragRef.current = null;
-      setDragging(false);
-      suppressClickRef.current = dragMovedRef.current;
-      try {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      } catch {
-      }
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-        dragMovedRef.current = false;
-      }, 60);
-    }, "endDrag");
-    const handleOverlayClick = /* @__PURE__ */ __name((event) => {
-      if (suppressClickRef.current) {
-        suppressClickRef.current = false;
-        event.stopPropagation();
-        return;
-      }
-      onClose();
-    }, "handleOverlayClick");
-    return h(
-      "div",
-      {
-        ref: overlayRef,
-        className: "tw-panel-overlay",
-        onClick: handleOverlayClick,
-        style: {
-          background: "rgba(0,0,0,0.72)",
-          zIndex: 9999,
-          overflow: "hidden",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          cursor: "zoom-out"
-        }
-      },
-      h("img", {
-        src: API + "/image?path=" + encodeURIComponent(file),
-        alt: "",
-        draggable: false,
-        onPointerDown: startDrag,
-        onPointerMove: moveDrag,
-        onPointerUp: endDrag,
-        onPointerCancel: endDrag,
-        onClick: /* @__PURE__ */ __name((event) => {
-          if (suppressClickRef.current || view.scale > 1 || dragging) {
-            event.stopPropagation();
-            if (!dragging) suppressClickRef.current = false;
-          }
-        }, "onClick"),
-        onDoubleClick: /* @__PURE__ */ __name((event) => {
-          event.stopPropagation();
-          setView({ scale: 1, x: 0, y: 0 });
-          setDragging(false);
-        }, "onDoubleClick"),
-        style: {
-          maxWidth: "100%",
-          maxHeight: "100%",
-          borderRadius: 10,
-          boxShadow: "0 16px 60px rgba(0,0,0,0.55)",
-          transform: "translate(" + view.x + "px, " + view.y + "px) scale(" + view.scale + ")",
-          transformOrigin: "center center",
-          cursor: view.scale > 1 ? dragging ? "grabbing" : "grab" : "zoom-out",
-          userSelect: "none",
-          touchAction: "none"
-        }
-      }),
-      h("div", {
-        style: {
-          position: "absolute",
-          bottom: 18,
-          left: 0,
-          right: 0,
-          textAlign: "center",
-          color: "#fff",
-          fontSize: 12,
-          opacity: 0.85,
-          fontFamily: mono,
-          padding: "0 24px",
-          wordBreak: "break-all"
-        }
-      }, file)
-    );
-  }
-  __name(Lightbox, "Lightbox");
-  function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning, mobileExpanded, onToggleMobileExpanded, mobileSysSummary, mobileModelLabel, mobileAlert, mobileNeedsConfig, onMobileConfigure }) {
-    const [installDir, setInstallDir] = react_default.useState("");
-    const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = react_default.useState("");
-    const installRoot = String(engine.exe || "").replace(/[\\/]bin[\\/]tela\.exe$/i, "");
-    const relPath = /* @__PURE__ */ __name((value) => {
-      const text = String(value || "");
-      if (!text) return "";
-      if (installRoot && text.toLowerCase().startsWith(installRoot.toLowerCase() + "\\")) {
-        return "tela 安装文件夹下的 " + text.slice(installRoot.length + 1);
-      }
-      return text;
-    }, "relPath");
-    const parked = Boolean(engine.parked) && engine.status === "ready";
-    const selectStyle = {
-      height: 34,
-      fontSize: 12.5,
-      width: "auto",
-      minWidth: 96
-    };
-    const tone = engine.status === "ready" ? parked ? c.text2 : c.ok : engine.status === "starting" ? c.warn : engine.status === "error" ? c.error : c.idle;
-    const label = engine.status === "ready" ? parked ? "就绪 · 显存已释放" : "就绪" : engine.status === "starting" ? "启动中…" : engine.status === "error" ? "出错" : "已停止";
-    const health = engine.health;
-    const detected = engine.detected || null;
-    const effective = detected && detected.effective ? detected.effective : null;
-    const missing = effective && Array.isArray(effective.missing) ? effective.missing : [];
-    const noModels = Boolean(effective && effective.mainModels === 0);
-    const mediaMissing = Boolean(effective && (effective.mediaFfmpeg === false || effective.mediaFfprobe === false));
-    const envTone = !detected || !detected.exe ? c.error : mediaMissing ? c.warn : c.ok;
-    const envText = !detected ? "未检测" : !detected.exe ? "没找到 tela.exe" : mediaMissing ? "缺少 ffmpeg / ffprobe" : "环境就绪";
-    const installState = engine.install || null;
-    const installRunning = Boolean(installState && installState.running);
-    const installStage = installState ? String(installState.stage || "") : "";
-    const installDownloading = /^下载中/.test(installStage);
-    const installCancelBlocked = installStage === "覆盖文件" || installStage === "验证中";
-    const installStageLabel = uiLang === "en" ? installStage === "准备中" ? "Preparing" : installStage === "下载中" ? "Downloading" : installStage === "下载中（备用镜像）" ? "Downloading (mirror)" : installStage === "解压中" ? "Extracting" : installStage === "停止引擎中" ? "Stopping engine" : installStage === "覆盖文件" ? "Replacing files" : installStage === "验证中" ? "Verifying" : installStage === "下载并安装 ffmpeg" ? "Installing ffmpeg" : installStage || "Installing" : installStage || "安装中";
-    const installErrorKey = installState && !installState.running && installState.error ? String(installState.finishedAt || "") + ":" + String(installState.error) : "";
-    const showInstallError = Boolean(installErrorKey && installErrorKey !== dismissedInstallErrorKey);
-    const hasUpdate = Boolean(updateInfo && updateInfo.hasUpdate);
-    const renderInstallProgress = /* @__PURE__ */ __name((fallbackHint) => {
-      const hint = installStage === "解压中" ? uiLang === "en" ? "Extracting archive (may take tens of seconds)" : "正在解压（可能要几十秒）" : installStage === "停止引擎中" ? uiLang === "en" ? "Stopping the running engine before replacing binaries" : "正在停止运行中的引擎，以便安全覆盖文件" : installStage === "覆盖文件" ? uiLang === "en" ? "Copying updated files into place (cannot cancel mid-copy)" : "正在覆盖更新文件（当前步骤完成前无法取消）" : installStage === "验证中" ? uiLang === "en" ? "Verifying installed version" : "正在验证版本" : installStage === "下载并安装 ffmpeg" ? uiLang === "en" ? "Installing ffmpeg/ffprobe" : "正在下载并安装 ffmpeg/ffprobe" : fallbackHint;
-      return h(
-        "div",
-        { style: { display: "grid", gap: 6 } },
-        h(
-          "div",
-          { style: { display: "flex", gap: "4px 10px", alignItems: "center", flexWrap: "wrap", fontSize: 12, color: c.text2 } },
-          h("span", { style: { color: c.text } }, installStageLabel + "…"),
-          h("div", { style: { flex: 1 } }),
-          h(
-            "span",
-            { style: { fontFamily: mono, color: c.text } },
-            installDownloading ? (installState.percent || 0) + "% · " + Math.round((installState.received || 0) / 1048576) + " / " + Math.round((installState.total || 0) / 1048576) + " MB" : ""
-          )
-        ),
-        h(
-          "div",
-          { style: { height: 6, borderRadius: 999, overflow: "hidden", background: c.layer2 } },
-          h("div", { style: { width: (installDownloading ? installState.percent || 0 : 100) + "%", height: "100%", background: c.brand, transition: "width .3s ease" } })
-        ),
-        h(
-          "div",
-          { style: { display: "flex", gap: 8, alignItems: "center" } },
-          h("span", { style: { fontSize: 11, color: c.text2 } }, hint),
-          h("div", { style: { flex: 1 } }),
-          onCancelInstall ? button(uiLang === "en" ? "Cancel" : "取消安装", onCancelInstall, {
-            disabled: installCancelBlocked,
-            title: installCancelBlocked ? uiLang === "en" ? "Wait for the current step to finish" : "当前步骤完成前无法取消" : void 0,
-            style: { height: 32, fontSize: 12 }
-          }) : null
-        )
-      );
-    }, "renderInstallProgress");
-    const hasMobileAlert = Boolean(mobileAlert || engine.status === "error" || detected && !detected.exe || hasUpdate || showInstallError || installRunning || mediaMissing);
-    return h(
-      "section",
-      {
-        className: "tw-card tw-engine-card" + (mobileExpanded ? " is-open" : ""),
-        style: { padding: 16 }
-      },
-      h(
-        "div",
-        { className: "tw-engine-mobile-bar" },
-        h(
-          "div",
-          { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 } },
-          h("span", { style: { width: 7, height: 7, borderRadius: 999, background: tone, flex: "0 0 auto" } }),
-          h("span", { style: { fontSize: 13, fontWeight: 600, color: c.text, flex: "0 0 auto", whiteSpace: "nowrap" } }, label),
-          mobileModelLabel ? h("span", {
-            title: mobileModelLabel,
-            style: { flex: "1 1 auto", minWidth: 0, fontSize: 12, color: c.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-          }, mobileModelLabel) : h("div", { style: { flex: 1 } }),
-          engine.status === "ready" ? button(uiLang === "en" ? "Stop" : "停止", onStop, { disabled: busy, style: { height: 30, padding: "0 12px", fontSize: 12, flex: "0 0 auto" } }) : mobileNeedsConfig && onMobileConfigure ? button(uiLang === "en" ? "Configure" : "去配置", onMobileConfigure, {
-            primary: true,
-            disabled: Boolean(busy),
-            title: uiLang === "en" ? "Complete model configuration first" : "请先完成模型配置",
-            style: { height: 30, padding: "0 12px", fontSize: 12, flex: "0 0 auto" }
-          }) : button(engine.status === "starting" ? uiLang === "en" ? "Starting…" : "启动中…" : uiLang === "en" ? "Start" : "启动", onStart, {
-            primary: true,
-            disabled: Boolean(startDisabled || busy || engine.status === "starting" || workRunning),
-            title: workRunning ? uiLang === "en" ? "Finish active jobs before starting or switching engine" : "当前有任务运行，完成后再启动或切换引擎" : startTitle,
-            style: { height: 30, padding: "0 14px", fontSize: 12, flex: "0 0 auto" }
-          })
-        ),
-        h(
-          "div",
-          { className: "tw-engine-mobile-meta" },
-          h(
-            "span",
-            { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: mono } },
-            mobileSysSummary || envText
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "tw-engine-mobile-toggle",
-              "aria-expanded": Boolean(mobileExpanded),
-              onClick: onToggleMobileExpanded
-            },
-            hasMobileAlert ? h("span", { className: "tw-engine-mobile-dot", "aria-hidden": true }) : null,
-            h("span", null, mobileExpanded ? uiLang === "en" ? "Hide details" : "收起详情" : uiLang === "en" ? "Engine & stats" : "引擎与监控"),
-            h("span", { "aria-hidden": true, style: { fontSize: 10, opacity: 0.7 } }, mobileExpanded ? "▴" : "▾")
-          )
-        )
-      ),
-      h(
-        "div",
-        { className: "tw-engine-desktop-row" },
-        h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, "引擎"),
-        chip(label, tone),
-        // Resource caps sit beside the status because they describe how the engine
-        // is allowed to behave, and they only apply on the next start.
-        h("select", {
-          className: "tw-select tw-select-compact",
-          value: resources.vramBudget,
-          onChange: /* @__PURE__ */ __name((event) => onResources({ vramBudget: event.target.value }), "onChange"),
-          title: "显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）",
-          style: selectStyle
-        }, (() => {
-          const total = vramTotalMB ? vramTotalMB / 1024 : 0;
-          const steps = [3, 4, 6, 8, 12, 16, 24, 32, 40, 48, 64, 80];
-          const usable = total ? steps.filter((size) => size < total + 0.5) : steps;
-          return [h("option", { key: "auto", value: "auto" }, "显存 自动")].concat(
-            usable.map((size) => h("option", { key: size, value: size + "gb" }, "显存 " + size + "G"))
-          );
-        })()),
-        h("select", {
-          className: "tw-select tw-select-compact",
-          value: String(resources.gpuLimit),
-          onChange: /* @__PURE__ */ __name((event) => onResources({ gpuLimit: Number(event.target.value) }), "onChange"),
-          title: "GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）",
-          style: selectStyle
-        }, [[100, "GPU 100%"], [80, "GPU 80%"], [60, "GPU 60%"], [40, "GPU 40%"]].map(([value, text]) => h("option", { key: value, value: String(value) }, text))),
-        health ? h(
-          "span",
-          { style: { fontSize: 12, color: c.text2 } },
-          "显存 " + Math.round((health.vram_total_mb - health.vram_free_mb) / 1024 * 10) / 10 + " / " + Math.round(health.vram_total_mb / 1024 * 10) / 10 + " GB"
-        ) : null,
-        h("div", { style: { flex: 1 } }),
-        engine.version ? h(
-          "span",
-          {
-            style: { fontSize: 12, color: c.text2, fontFamily: mono }
-          },
-          h("a", {
-            href: "https://github.com/sfumato-ai/tela",
-            target: "_blank",
-            rel: "noreferrer noopener",
-            title: "打开 tela 官方项目主页",
-            style: { color: c.brand, textDecoration: "none" }
-          }, "tela"),
-          " 版本 v" + engine.version
-        ) : null,
-        h("button", {
-          type: "button",
-          onClick: onCheck,
-          disabled: checking,
-          className: "tw-btn tw-ghost",
-          title: "只读检查：读取本地版本并比对 GitHub 最新发布",
-          style: {
-            height: 34,
-            padding: "0 12px",
-            borderRadius: 8,
-            fontSize: 12.5,
-            cursor: checking ? "default" : "pointer",
-            opacity: checking ? 0.55 : 1,
-            color: c.text
-          }
-        }, checking ? "检查中…" : "检查更新"),
-        onSettings ? h("button", {
-          type: "button",
-          onClick: onSettings,
-          className: "tw-btn tw-ghost",
-          title: uiLang === "en" ? "Configure tela.exe, model directories, port, VRAM/GPU limits, quantization, encoding, and native flags" : "配置 tela.exe、模型目录、端口、显存/GPU、量化、编码及 Tela 原生启动参数",
-          style: { height: 34, padding: "0 12px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", color: c.text }
-        }, uiLang === "en" ? "Engine Settings" : "引擎设置") : null,
-        // Same idea as ComfyUI's "free model and node cache": give the VRAM back
-        // without paying a 20–40 s reload, because the process stays warm.
-        engine.status === "ready" ? h("button", {
-          type: "button",
-          onClick: onFree,
-          disabled: busy || parked,
-          className: "tw-btn tw-ghost",
-          title: parked ? "显存已释放；下次出片会自动恢复（约 0.5 秒）" : "释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复",
-          style: {
-            height: 34,
-            padding: "0 12px",
-            borderRadius: 8,
-            fontSize: 12.5,
-            cursor: busy || parked ? "default" : "pointer",
-            opacity: busy || parked ? 0.55 : 1,
-            color: c.text
-          }
-        }, parked ? "显存已释放" : "释放显存") : null,
-        engine.status === "ready" ? button("停止", onStop, { disabled: busy, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : startControl || (startDisabled ? button("启动引擎", onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : button("启动引擎", onStart, { primary: true, disabled: busy || engine.status === "starting", style: { height: 34, padding: "0 12px", fontSize: 12.5 } }))
-      ),
-      modelStatus ? h("div", { className: "tw-engine-model-wrap", style: { width: "100%" } }, modelStatus) : null,
-      // Discovery: which binary we found, and whether the model layout it sees
-      // is complete. This is the row a first-time user reads first.
-      detected && !detected.exe ? h(
-        "div",
-        {
-          style: {
-            marginTop: 10,
-            padding: 12,
-            borderRadius: 10,
-            display: "grid",
-            gap: 10,
-            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
-          }
-        },
-        h("div", { style: { fontSize: 13, fontWeight: 600, color: c.warn } }, "还没安装 tela"),
-        h(
-          "div",
-          { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
-          "tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。"
-        ),
-        installRunning ? renderInstallProgress(uiLang === "en" ? "If download stalls, cancel and open the release page manually" : "很慢或卡住可以取消，改用「打开发布页」手动下载") : h(
-          "div",
-          { style: { display: "grid", gap: 8 } },
-          h(
-            "div",
-            { style: { display: "flex", gap: 8, alignItems: "center", fontSize: 12, flexWrap: "wrap" } },
-            h("span", { style: { color: c.text2 } }, "安装到"),
-            h("input", {
-              value: installDir,
-              placeholder: "请选择安装目录（必须选；建议放在空间大的盘）",
-              onChange: /* @__PURE__ */ __name((event) => setInstallDir(event.target.value), "onChange"),
-              style: {
-                flex: "1 1 260px",
-                minWidth: 0,
-                padding: "6px 10px",
-                borderRadius: 8,
-                fontSize: 12,
-                fontFamily: mono,
-                color: c.text,
-                background: c.layer1,
-                border: "1px solid " + c.borderStrong,
-                outline: "none"
-              }
-            }),
-            h("button", {
-              type: "button",
-              className: "tw-btn tw-ghost",
-              onClick: /* @__PURE__ */ __name(async () => {
-                const out = await call("POST", "/pick-file", { kind: "folder" });
-                if (out && out.path) setInstallDir(out.path);
-              }, "onClick"),
-              style: { padding: "6px 12px", borderRadius: 8, fontSize: 12, cursor: "pointer", color: c.text }
-            }, "选择文件夹…")
-          ),
-          h(
-            "div",
-            { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-            onInstallTela ? button("一键下载并安装", () => onInstallTela(installDir.trim() || void 0), {
-              primary: true,
-              disabled: Boolean(installingTela) || !String(installDir || "").trim(),
-              style: { height: 36 }
-            }) : null,
-            h("a", {
-              href: "https://github.com/sfumato-ai/tela/releases/latest",
-              target: "_blank",
-              rel: "noreferrer noopener",
-              style: {
-                padding: "8px 14px",
-                borderRadius: 8,
-                fontSize: 13,
-                textDecoration: "none",
-                border: "1px solid " + c.borderStrong,
-                background: c.layer2,
-                color: c.text
-              }
-            }, "打开发布页"),
-            onPickTela ? button("已经装好了？选 tela.exe…", onPickTela, { style: { height: 36 } }) : null
-          )
-        ),
-        engine.install && !engine.install.running && engine.install.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, "安装失败：" + engine.install.error) : null,
-        h(
-          "div",
-          { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
-          "一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。"
-        )
-      ) : null,
-      detected && detected.exe && (installRunning || hasUpdate || showInstallError) ? h(
-        "div",
-        {
-          style: {
-            marginTop: 10,
-            padding: 12,
-            borderRadius: 10,
-            display: "grid",
-            gap: 8,
-            border: "1px solid color-mix(in srgb, " + (showInstallError && !installRunning ? c.error : c.brand) + " 40%, transparent)",
-            background: "color-mix(in srgb, " + (showInstallError && !installRunning ? c.error : c.brand) + " 8%, transparent)"
-          }
-        },
-        installRunning ? renderInstallProgress(uiLang === "en" ? "Verifying with SHA-256; if download stalls, cancel and update manually" : "下载经 SHA-256 校验；很慢或卡住可取消，改用「打开发布页」手动更新") : h(
-          "div",
-          { style: { display: "grid", gap: 8 } },
-          hasUpdate ? h(
-            "div",
-            { style: { fontSize: 13, fontWeight: 600, color: c.text } },
-            uiLang === "en" ? "New tela version available: v" + updateInfo.latest + " (current v" + (updateInfo.installed || engine.version || "?") + ")" : "发现 tela 新版本：v" + updateInfo.latest + "（当前 v" + (updateInfo.installed || engine.version || "?") + "）"
-          ) : h(
-            "div",
-            { style: { fontSize: 13, fontWeight: 600, color: c.error } },
-            uiLang === "en" ? "tela update failed" : "tela 更新失败"
-          ),
-          hasUpdate ? h(
-            "div",
-            { style: { fontSize: 12, color: c.text2, lineHeight: 1.6 } },
-            uiLang === "en" ? "Updates download the SHA-256 verified archive (mirrors first, GitHub fallback), extract to staging first, then stop the engine right before replacing binaries." : "一键更新会下载经 SHA-256 校验的最新版压缩包（镜像优先、GitHub 回退），先解压校验，再在覆盖前自动停止运行中的引擎并替换到当前目录。"
-          ) : null,
-          showInstallError ? h(
-            "div",
-            { style: { fontSize: 11.5, color: c.error, lineHeight: 1.6 } },
-            (uiLang === "en" ? "Error: " : "更新失败：") + installState.error
-          ) : null,
-          h(
-            "div",
-            { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-            (hasUpdate || showInstallError) && onInstallTela ? button(
-              showInstallError ? uiLang === "en" ? "Retry update" : "重试更新" : uiLang === "en" ? "One-click update" : "一键更新",
-              () => onInstallTela(),
-              {
-                primary: true,
-                disabled: Boolean(installingTela || workRunning),
-                title: workRunning ? uiLang === "en" ? "Finish active jobs before updating tela" : "请先等当前任务完成后再更新 tela" : uiLang === "en" ? "Download and replace the current tela installation" : "下载并覆盖更新当前 tela 安装",
-                style: { height: 34, fontSize: 12.5 }
-              }
-            ) : null,
-            h("a", {
-              href: updateInfo && updateInfo.url || "https://github.com/sfumato-ai/tela/releases/latest",
-              target: "_blank",
-              rel: "noreferrer noopener",
-              style: {
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontSize: 12.5,
-                textDecoration: "none",
-                border: "1px solid " + c.borderStrong,
-                background: c.layer2,
-                color: c.text
-              }
-            }, uiLang === "en" ? "Open releases" : "打开发布页"),
-            h("button", {
-              type: "button",
-              className: "tw-btn tw-ghost",
-              onClick: /* @__PURE__ */ __name(() => {
-                if (installErrorKey) setDismissedInstallErrorKey(installErrorKey);
-                if (onDismissUpdate) onDismissUpdate();
-              }, "onClick"),
-              style: { height: 34, padding: "0 12px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", color: c.text2 }
-            }, uiLang === "en" ? "Dismiss" : "关闭")
-          )
-        )
-      ) : null,
-      h(
-        "div",
-        {
-          className: "tw-engine-env-row",
-          style: {
-            borderTop: "1px solid " + c.border
-          }
-        },
-        h("span", { style: { color: c.text2, flex: "0 0 auto" } }, "环境"),
-        h("span", { style: { color: envTone, flex: "0 0 auto" } }, envText),
-        detected && detected.exe ? h("span", {
-          title: detected.exe,
-          style: {
-            fontFamily: mono,
-            color: c.text2,
-            maxWidth: 260,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap"
-          }
-        }, detected.exe) : null,
-        false ? h(
-          "span",
-          { style: { color: c.text2 } },
-          "· VAE " + effective.vaes + " · 主模型 " + effective.checkpoints + " · LoRA " + effective.loras
-        ) : null,
-        h("div", { style: { flex: 1 } }),
-        utilityTabs && utilityTabs.length ? h("div", {
-          className: "tw-nav-util-desktop"
-        }, utilityTabs.map(([id, label2]) => h("button", {
-          key: id,
-          type: "button",
-          className: "tw-nav-tab" + (activeTab === id ? " is-active" : ""),
-          "aria-current": activeTab === id ? "page" : void 0,
-          title: label2,
-          onClick: /* @__PURE__ */ __name(() => onSetTab && onSetTab(id), "onClick")
-        }, label2))) : null
-      ),
-      false ? h(
-        "div",
-        {
-          style: {
-            marginTop: 10,
-            padding: "10px 12px",
-            borderRadius: 10,
-            display: "grid",
-            gap: 6,
-            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
-            fontSize: 11.5,
-            color: c.text2,
-            lineHeight: 1.7
-          }
-        },
-        h("div", { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } }, "还没有模型"),
-        h("div", null, "tela 本身不带模型。至少需要："),
-        h("div", null, "· 主模型（首尾帧或参考图）"),
-        h("div", null, "· 文本编码器"),
-        h("div", null, "· 视频 / 音频 VAE"),
-        h("div", null, "下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。"),
-        h("div", null, "如果已经有 ComfyUI，在「引擎设置」填 ComfyUI 模型目录。"),
-        h("div", null, "放好以后点「重新扫描」。"),
-        h(
-          "div",
-          { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-          h("a", {
-            href: "https://huggingface.co/Comfy-Org/MiniMax-H3",
-            target: "_blank",
-            rel: "noreferrer noopener",
-            style: { color: c.brand, textDecoration: "none" }
-          }, "INT8 模型下载页"),
-          h("a", {
-            href: "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4",
-            target: "_blank",
-            rel: "noreferrer noopener",
-            style: { color: c.brand, textDecoration: "none" }
-          }, "INT4 模型下载页"),
-          h("span", { style: { flex: 1 } }),
-          onSettings ? h("button", {
-            type: "button",
-            onClick: onSettings,
-            className: "tw-btn tw-ghost",
-            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: "pointer", color: c.text }
-          }, "引擎设置") : null,
-          onScan ? h("button", {
-            type: "button",
-            onClick: onScan,
-            disabled: scanning,
-            className: "tw-btn tw-ghost",
-            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
-          }, scanning ? "扫描中…" : "重新扫描") : null
-        )
-      ) : null,
-      (() => {
-        const other = [];
-        if (!detected || !detected.exe || !other.length) return null;
-        const names = { vae: "VAE（视频/音频）", loras: "LoRA", diffusion_models: "主模型", upscale_models: "超分模型" };
-        return h(
-          "div",
-          {
-            style: {
-              marginTop: 10,
-              padding: "10px 12px",
-              borderRadius: 10,
-              display: "grid",
-              gap: 6,
-              border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-              background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
-              fontSize: 11.5,
-              color: c.text2,
-              lineHeight: 1.7
-            }
-          },
-          h(
-            "div",
-            { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } },
-            "缺少：" + other.map((m) => names[m] || m).join("、")
-          ),
-          other.includes("vae") ? h(
-            "div",
-            { style: { display: "grid", gap: 2 } },
-            h("div", null, "需要 MiniMax H3 的视频 VAE 和音频 VAE："),
-            h("div", null, "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）"),
-            h("div", null, "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors"),
-            h("div", null, "放到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae；直接放进去，不要放子文件夹）。"),
-            h("div", null, "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae）。"),
-            h("div", null, "注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空（只有模型放在别处才填）；VAE 要平铺放在当前模型目录的 vae 里。"),
-            h("div", null, "放完以后点下面「重新扫描」。")
-          ) : null,
-          other.filter((m) => m !== "vae").map((m) => h(
-            "div",
-            { key: m },
-            "缺 " + (names[m] || m) + "：把对应文件放到模型目录的 " + m + " 文件夹里。"
-          )),
-          other.includes("vae") ? h(
-            "div",
-            { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-            h("a", {
-              href: "https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/vae",
-              target: "_blank",
-              rel: "noreferrer noopener",
-              style: { color: c.brand, textDecoration: "none" }
-            }, "INT8 VAE 下载页"),
-            h("a", {
-              href: "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/tree/main/vae",
-              target: "_blank",
-              rel: "noreferrer noopener",
-              style: { color: c.brand, textDecoration: "none" }
-            }, "INT4 VAE 下载页"),
-            h("span", { style: { flex: 1 } }),
-            onScan ? h("button", {
-              type: "button",
-              onClick: onScan,
-              disabled: scanning,
-              className: "tw-btn tw-ghost",
-              style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
-            }, scanning ? "扫描中…" : "重新扫描") : null
-          ) : null
-        );
-      })(),
-      false ? h(
-        "div",
-        {
-          style: {
-            marginTop: 10,
-            padding: "10px 12px",
-            borderRadius: 10,
-            display: "grid",
-            gap: 6,
-            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
-            fontSize: 11.5,
-            color: c.text2,
-            lineHeight: 1.7
-          }
-        },
-        h("div", { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } }, "缺少文本编码器（text_encoders）"),
-        h("div", null, "需要 MiniMax H3 的文本编码器："),
-        h("div", null, "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）"),
-        h("div", null, "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）"),
-        h("div", null, "放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。"),
-        h("div", null, "ComfyUI 用户：在「引擎设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。"),
-        h("div", null, "放好以后点「重新扫描」。"),
-        h(
-          "div",
-          { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-          h("a", {
-            href: "https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/text_encoders",
-            target: "_blank",
-            rel: "noreferrer noopener",
-            style: { color: c.brand, textDecoration: "none" }
-          }, "INT8 下载页"),
-          h("a", {
-            href: "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/tree/main/text_encoders",
-            target: "_blank",
-            rel: "noreferrer noopener",
-            style: { color: c.brand, textDecoration: "none" }
-          }, "INT4 下载页"),
-          h("span", { style: { flex: 1 } }),
-          onSettings ? h("button", {
-            type: "button",
-            onClick: onSettings,
-            className: "tw-btn tw-ghost",
-            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: "pointer", color: c.text }
-          }, "引擎设置") : null,
-          onScan ? h("button", {
-            type: "button",
-            onClick: onScan,
-            disabled: scanning,
-            className: "tw-btn tw-ghost",
-            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
-          }, scanning ? "扫描中…" : "重新扫描") : null
-        )
-      ) : null,
-      detected && detected.exe && effective && (effective.mediaFfmpeg === false || effective.mediaFfprobe === false) ? h(
-        "div",
-        {
-          style: {
-            marginTop: 10,
-            padding: "10px 12px",
-            borderRadius: 10,
-            display: "grid",
-            gap: 6,
-            border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-            background: "color-mix(in srgb, " + c.warn + " 8%, transparent)",
-            fontSize: 11.5,
-            color: c.text2,
-            lineHeight: 1.7
-          }
-        },
-        h("div", { style: { fontSize: 12.5, fontWeight: 600, color: c.warn } }, "缺少 ffmpeg"),
-        h("div", null, "tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。"),
-        engine.ffmpegInstall && engine.ffmpegInstall.running ? h(
-          "div",
-          { style: { display: "grid", gap: 6 } },
-          h(
-            "div",
-            { style: { display: "flex", gap: 10, alignItems: "center", fontSize: 12, color: c.text2 } },
-            h("span", { style: { color: c.text } }, (engine.ffmpegInstall.stage || "安装中") + "…"),
-            h("div", { style: { flex: 1 } }),
-            h(
-              "span",
-              { style: { fontFamily: mono, color: c.text } },
-              engine.ffmpegInstall.stage === "下载 ffmpeg" ? (engine.ffmpegInstall.percent || 0) + "% · " + Math.round((engine.ffmpegInstall.received || 0) / 1048576) + " / " + Math.round((engine.ffmpegInstall.total || 0) / 1048576) + " MB" : ""
-            )
-          ),
-          h(
-            "div",
-            { style: { height: 6, borderRadius: 999, overflow: "hidden", background: c.layer2 } },
-            h("div", { style: { width: (engine.ffmpegInstall.stage === "下载 ffmpeg" ? engine.ffmpegInstall.percent || 0 : 100) + "%", height: "100%", background: c.brand, transition: "width .3s ease" } })
-          ),
-          h(
-            "div",
-            { style: { display: "flex", gap: 8, alignItems: "center" } },
-            h(
-              "span",
-              { style: { fontSize: 11, color: c.text2 } },
-              engine.ffmpegInstall.stage === "下载 ffmpeg" ? "下载完成后会自动解压并放到 tela 的 bin 文件夹" : "正在处理，请稍等"
-            ),
-            h("div", { style: { flex: 1 } }),
-            onCancelFfmpeg ? button("取消安装", onCancelFfmpeg, { style: { height: 32, fontSize: 12 } }) : null
-          )
-        ) : h(
-          "div",
-          { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-          onInstallFfmpeg ? button("一键下载并安装 ffmpeg（约 35 MB）", onInstallFfmpeg, { primary: true, style: { height: 34, fontSize: 12 } }) : null,
-          onScan ? h("button", {
-            type: "button",
-            onClick: onScan,
-            disabled: scanning,
-            className: "tw-btn tw-ghost",
-            style: { padding: "4px 12px", borderRadius: 8, fontSize: 11.5, cursor: scanning ? "default" : "pointer", color: c.text }
-          }, scanning ? "扫描中…" : "重新扫描") : null,
-          h("a", {
-            href: "https://www.gyan.dev/ffmpeg/builds/",
-            target: "_blank",
-            rel: "noreferrer noopener",
-            style: { color: c.brand, textDecoration: "none" }
-          }, "手动下载页")
-        ),
-        engine.ffmpegInstall && !engine.ffmpegInstall.running && engine.ffmpegInstall.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, "安装失败：" + engine.ffmpegInstall.error) : null,
-        h(
-          "div",
-          { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
-          "自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。"
-        )
-      ) : null,
-      false ? h(
-        "div",
-        {
-          style: {
-            marginTop: 10,
-            padding: "8px 12px",
-            borderRadius: 10,
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-            fontSize: 12,
-            color: c.ok,
-            border: "1px solid color-mix(in srgb, " + c.ok + " 40%, transparent)",
-            background: "color-mix(in srgb, " + c.ok + " 8%, transparent)"
-          }
-        },
-        h("span", null, "tela 已装好（v" + (engine.install.version || detected.version || "?") + "）。下一步：配置模型。"),
-        h("div", { style: { flex: 1 } }),
-        onPresetConfig ? button("配置模型", onPresetConfig, { primary: true, style: { height: 32, fontSize: 12 } }) : null
-      ) : null,
-      false ? h(
-        "div",
-        {
-          style: {
-            display: "flex",
-            gap: 10,
-            alignItems: "center",
-            flexWrap: "wrap",
-            marginTop: 8,
-            fontSize: 11.5,
-            color: c.text2
-          }
-        },
-        h("span", { style: { flex: "0 0 auto" } }, "配置"),
-        onPresetConfig ? h("button", {
-          type: "button",
-          onClick: onPresetConfig,
-          className: "tw-btn",
-          title: "配置每个功能的模型和参数",
-          style: {
-            padding: "7px 18px",
-            borderRadius: 9,
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: "pointer",
-            border: "1px solid transparent",
-            background: c.brand,
-            color: "var(--dsw-alias-bg-base)"
-          }
-        }, "配置模型") : null,
-        h("span", { style: { flex: "1 1 auto" } }, "首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效")
-      ) : null
-    );
-  }
-  __name(EngineCard, "EngineCard");
+
+  // src/client/modals/model-config-home-modal.js
   function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
     const [pendingDelete, setPendingDelete] = react_default.useState("");
     const [scanDirs, setScanDirs] = react_default.useState(null);
@@ -7882,678 +8774,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ModelConfigHomeModal, "ModelConfigHomeModal");
-  function PreflightModal({ preflight, onClose, onOpenConfig }) {
-    const details = preflight && preflight.details || {};
-    const errors = Array.isArray(details.errors) ? details.errors : [];
-    const confirmRequired = Array.isArray(details.confirmRequired) ? details.confirmRequired : [];
-    const warnings = Array.isArray(details.warnings) ? details.warnings : [];
-    const label = /* @__PURE__ */ __name((item) => MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role || "", "label");
-    return h(
-      "div",
-      {
-        className: "tw-panel-overlay",
-        style: { background: "rgba(0,0,0,0.55)", zIndex: 10003, display: "grid", placeItems: "center", padding: 18 },
-        onClick: /* @__PURE__ */ __name((event) => {
-          if (event.target === event.currentTarget) onClose();
-        }, "onClick")
-      },
-      h(
-        "section",
-        {
-          className: "tw-card tw-form",
-          style: { padding: 18, display: "grid", gap: 12, width: "min(700px, 100%)", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box" }
-        },
-        h(
-          "div",
-          { style: { display: "flex", alignItems: "center", gap: 10 } },
-          h("div", { style: { fontSize: 14, fontWeight: 600 } }, "模型配置检查未通过"),
-          h("div", { style: { flex: 1 } }),
-          h("button", {
-            type: "button",
-            onClick: onClose,
-            title: "关闭",
-            style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
-          }, "✕")
-        ),
-        h(
-          "div",
-          { style: { fontSize: 12, color: c.text2, lineHeight: 1.7 } },
-          "当前功能还没有满足启动条件。请打开对应版本的配置，补齐、修正或确认文件后再试。"
-        ),
-        details.migrationPending ? h("div", { style: { fontSize: 12, color: c.warn } }, "旧配置已经迁移，还需要在版本配置里确认。") : null,
-        errors.length ? h(
-          "div",
-          { style: { display: "grid", gap: 5 } },
-          errors.map((item, index) => h(
-            "div",
-            { key: "pf-err-" + index, style: { fontSize: 12, color: c.error, lineHeight: 1.6 } },
-            "✕ " + label(item) + "：" + (item.message || "文件不可用")
-          ))
-        ) : null,
-        confirmRequired.length ? h(
-          "div",
-          { style: { display: "grid", gap: 5 } },
-          confirmRequired.map((item, index) => h(
-            "div",
-            { key: "pf-confirm-" + index, style: { fontSize: 12, color: c.warn, lineHeight: 1.6 } },
-            "! " + label(item) + "：" + (item.message || "需要确认") + " — " + (item.path || "")
-          ))
-        ) : null,
-        warnings.length ? h(
-          "div",
-          { style: { display: "grid", gap: 5 } },
-          warnings.map((item, index) => h(
-            "div",
-            { key: "pf-warn-" + index, style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
-            "· " + label(item) + "：" + item.message
-          ))
-        ) : null,
-        h(
-          "div",
-          { style: { display: "flex", gap: 10, justifyContent: "flex-end" } },
-          button("关闭", onClose),
-          onOpenConfig ? button("打开配置", () => onOpenConfig(preflight.pageId, preflight.versionId), {
-            primary: true,
-            disabled: !preflight.pageId
-          }) : null
-        )
-      )
-    );
-  }
-  __name(PreflightModal, "PreflightModal");
-  function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
-    const shellMenu = react_default.useContext(ShellMenuContext);
-    const menuIdRef = react_default.useRef("nav-" + id);
-    const [open, setOpen] = react_default.useState(false);
-    const [menuPos, setMenuPos] = react_default.useState(null);
-    const wrapRef = react_default.useRef(null);
-    const versionRef = react_default.useRef(null);
-    const menuElRef = react_default.useRef(null);
-    const menuNodeRef = react_default.useRef(null);
-    react_default.useEffect(() => {
-      if (!open) return void 0;
-      const closeOnOutside = /* @__PURE__ */ __name((event) => {
-        const target = event.target;
-        if (wrapRef.current && wrapRef.current.contains(target)) return;
-        if (menuElRef.current && menuElRef.current.contains(target)) return;
-        setOpen(false);
-      }, "closeOnOutside");
-      const closeOnEscape = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") {
-          setOpen(false);
-          if (versionRef.current && typeof versionRef.current.focus === "function") versionRef.current.focus({ preventScroll: true });
-        }
-      }, "closeOnEscape");
-      const closeOnScroll = /* @__PURE__ */ __name((event) => {
-        const target = event.target;
-        if (menuElRef.current && menuElRef.current.contains(target)) return;
-        setOpen(false);
-      }, "closeOnScroll");
-      let observer = null;
-      const shellEl = panelRef && panelRef.current;
-      if (shellEl && typeof ResizeObserver === "function") {
-        const prevW = shellEl.clientWidth;
-        const prevH = shellEl.clientHeight;
-        observer = new ResizeObserver(() => {
-          if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setOpen(false);
-        });
-        observer.observe(shellEl);
-      }
-      document.addEventListener("pointerdown", closeOnOutside, true);
-      document.addEventListener("keydown", closeOnEscape);
-      document.addEventListener("scroll", closeOnScroll, true);
-      return () => {
-        document.removeEventListener("pointerdown", closeOnOutside, true);
-        document.removeEventListener("keydown", closeOnEscape);
-        document.removeEventListener("scroll", closeOnScroll, true);
-        if (observer) observer.disconnect();
-      };
-    }, [open, panelRef]);
-    react_default.useEffect(() => {
-      if (!active) setOpen(false);
-    }, [active]);
-    react_default.useEffect(() => {
-      if (!shellMenu) return void 0;
-      const mid = menuIdRef.current;
-      if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
-      else shellMenu.hide(mid);
-      return void 0;
-    }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
-    react_default.useEffect(() => () => {
-      if (shellMenu) shellMenu.hide(menuIdRef.current);
-    }, [shellMenu]);
-    if (!active || !pageId || !pageInfo) {
-      menuNodeRef.current = null;
-      return h("button", {
-        type: "button",
-        onClick: /* @__PURE__ */ __name(() => onSetTab(id), "onClick"),
-        className: "tw-nav-tab" + (active ? " is-active" : ""),
-        "aria-current": active ? "page" : void 0,
-        title: label
-      }, label);
-    }
-    const versions = pageInfo && pageInfo.versions || [];
-    const currentVersion = versions.find((item) => item.id === pageInfo.activeVersionId) || null;
-    const summary = pageInfo && pageInfo.summary || {};
-    const versionName = currentVersion && currentVersion.name || summary.versionName || "未配置";
-    const attention = summary.migrationPending || summary.visibleOk === false;
-    const attentionTitle = summary.migrationPending ? "旧配置已迁移，需要确认" : "当前模型配置需要检查";
-    const selectVersion = /* @__PURE__ */ __name((versionId) => {
-      setOpen(false);
-      if (versionId === pageInfo.activeVersionId) return;
-      onActivate(pageId, versionId);
-    }, "selectVersion");
-    const openConfig = /* @__PURE__ */ __name((versionId) => {
-      setOpen(false);
-      onOpenConfig(pageId, versionId);
-    }, "openConfig");
-    const addVersion = /* @__PURE__ */ __name(() => {
-      setOpen(false);
-      onNewVersion(pageId);
-    }, "addVersion");
-    const toggleMenu = /* @__PURE__ */ __name(() => {
-      if (open) {
-        setOpen(false);
-        return;
-      }
-      const button2 = versionRef.current;
-      if (button2) {
-        const pos = computeShellMenuPos(button2, panelRef && panelRef.current, {
-          minWidth: 180,
-          maxWidth: 300,
-          align: "left",
-          minFlip: 160,
-          maxHeight: 420
-        });
-        setMenuPos({
-          position: "absolute",
-          top: pos.top,
-          bottom: pos.bottom,
-          left: pos.left,
-          right: "auto",
-          width: pos.width,
-          minWidth: 0,
-          maxWidth: "none",
-          maxHeight: pos.maxHeight,
-          overflowY: "auto"
-        });
-      } else {
-        setMenuPos(null);
-      }
-      setOpen(true);
-    }, "toggleMenu");
-    const menuNode = open ? h(
-      "div",
-      { ref: menuElRef, className: "tw-menu", role: "menu", style: menuPos || void 0 },
-      h("div", { className: "tw-menu-head" }, "模型版本"),
-      versions.length ? versions.map((version) => h(
-        "button",
-        {
-          key: version.id,
-          type: "button",
-          role: "menuitemradio",
-          "aria-checked": version.id === pageInfo.activeVersionId,
-          className: "tw-menu-item" + (version.id === pageInfo.activeVersionId ? " is-current" : ""),
-          disabled: Boolean(busy || workRunning) && version.id !== pageInfo.activeVersionId,
-          onClick: /* @__PURE__ */ __name(() => selectVersion(version.id), "onClick"),
-          title: version.name
-        },
-        h("span", { className: "tw-menu-check" }, version.id === pageInfo.activeVersionId ? "✓" : ""),
-        h("span", { className: "tw-menu-name" }, version.name),
-        version.kind === "latent" ? h("span", { className: "tw-cfg-pill latent" }, "二采") : null,
-        version.id === pageInfo.activeVersionId ? h("span", { className: "tw-cfg-pill ok" }, "当前") : null,
-        version.migrationPending ? h("span", { className: "tw-menu-pill" }, "待确认") : null
-      )) : h("div", { className: "tw-menu-note" }, "还没有模型版本"),
-      workRunning ? h("div", { className: "tw-menu-note" }, "任务运行中，暂不能切换版本；可以继续查看或修改模型配置。") : null,
-      h("div", { className: "tw-menu-sep" }),
-      h("button", {
-        type: "button",
-        className: "tw-menu-item",
-        role: "menuitem",
-        onClick: /* @__PURE__ */ __name(() => openConfig(pageInfo.activeVersionId || ""), "onClick")
-      }, "修改模型配置…"),
-      h("button", {
-        type: "button",
-        className: "tw-menu-item",
-        role: "menuitem",
-        onClick: addVersion
-      }, "＋ 新增模型版本")
-    ) : null;
-    menuNodeRef.current = menuNode;
-    return h(
-      "div",
-      { ref: wrapRef, className: "tw-nav-pair" },
-      h("button", {
-        type: "button",
-        className: "tw-nav-tab is-active",
-        onClick: /* @__PURE__ */ __name(() => {
-          setOpen(false);
-          onSetTab(id);
-        }, "onClick"),
-        "aria-current": "page",
-        title: label
-      }, label),
-      h(
-        "button",
-        {
-          ref: versionRef,
-          type: "button",
-          className: "tw-nav-version",
-          onClick: toggleMenu,
-          "aria-haspopup": "menu",
-          "aria-expanded": open,
-          "aria-label": "切换" + label + "的模型版本：" + versionName,
-          title: "模型版本：" + versionName + "；点击切换或修改模型配置"
-        },
-        attention ? h("span", { className: "tw-nav-warn", title: attentionTitle }) : null,
-        h("span", { className: "tw-nav-version-name" }, versionName),
-        h("span", { className: "tw-nav-chevron", "aria-hidden": "true" })
-      ),
-      !shellMenu ? menuNode : null
-    );
-  }
-  __name(ModelNavTab, "ModelNavTab");
-  function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
-    const pageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab];
-    const functionInfo = FUNCTION_BY_TAB[tab] || null;
-    const status = engine && engine.status || "stopped";
-    const starting = status === "starting";
-    const ready = status === "ready";
-    const renderBar = /* @__PURE__ */ __name((label, currentLabel2, stateText2, tone2, switchButton, currentTitle) => h(
-      "div",
-      {
-        className: "tw-engine-model"
-      },
-      h("span", { className: "tw-engine-model-label" }, label),
-      h("strong", {
-        className: "tw-engine-model-current",
-        title: currentTitle || currentLabel2
-      }, currentLabel2),
-      h(
-        "span",
-        { className: "tw-engine-model-session", title: stateText2 },
-        h("span", { className: "tw-engine-model-state", style: { background: tone2 } }),
-        h("span", { className: "tw-engine-model-status" }, stateText2)
-      ),
-      switchButton || null
-    ), "renderBar");
-    const isModelPage = Boolean(pageId && pageId !== "upscale");
-    if (!isModelPage) {
-      const tabLabel = tab === "outputs" ? "视频库" : tab === "images" ? "图片库" : tab === "logs" ? "引擎日志" : MODEL_PAGE_LABELS[pageId] || "当前功能";
-      const viewLabel = pageId ? "当前功能" : "当前页签";
-      let tone2 = c.idle;
-      let stateText2 = tab === "upscale" ? "超分不需要启动生成引擎" : "引擎未启动";
-      if (starting) {
-        tone2 = c.warn;
-        stateText2 = "引擎启动中…";
-      } else if (ready) {
-        if (tab === "upscale") {
-          tone2 = c.warn;
-          stateText2 = "开始超分前请先停止生成引擎";
-        } else {
-          tone2 = c.ok;
-          const sessionInfo = engineSessionText(pages, engine);
-          stateText2 = sessionInfo.text ? "引擎正在使用：" + sessionInfo.text + (engine && engine.parked ? " · 显存已释放" : "") : engine && engine.parked ? "引擎就绪 · 显存已释放" : "引擎就绪";
-        }
-      } else if (status === "error" && tab !== "upscale") {
-        tone2 = c.error;
-        stateText2 = "引擎出错";
-      }
-      return renderBar(viewLabel, tabLabel, stateText2, tone2, null, viewLabel + "：" + tabLabel);
-    }
-    const info = pageEngineMatch(pageId, pages, engine);
-    if (!info) {
-      const pageLabel = functionInfo && functionInfo.label || MODEL_PAGE_LABELS[pageId] || pageId;
-      let tone2 = c.idle;
-      let stateText2 = "正在读取模型配置…";
-      if (status === "error") {
-        tone2 = c.error;
-        stateText2 = "引擎出错";
-      } else if (ready) {
-        tone2 = c.ok;
-        stateText2 = "引擎就绪";
-      } else if (starting) {
-        tone2 = c.warn;
-        stateText2 = "引擎启动中…";
-      }
-      return renderBar("当前模型", pageLabel + " · 正在读取…", stateText2, tone2, null);
-    }
-    const needsConfig = pageModelNeedsConfig(info.page);
-    const migrationPending = Boolean(info.summary.migrationPending);
-    let tone = needsConfig ? migrationPending ? c.warn : c.error : c.idle;
-    let stateText = needsConfig ? migrationPending ? "旧配置待确认 · 请修改并确认" : "模型配置未完成 · 请先完成配置" : "引擎未启动 · 提交时自动启动";
-    if (starting) {
-      tone = c.warn;
-      stateText = "引擎启动中…";
-    } else if (needsConfig) {
-      tone = migrationPending ? c.warn : c.error;
-      stateText = migrationPending ? "旧配置待确认 · 请修改并确认" : "模型配置未完成 · 请先完成配置";
-    } else if (info.ready) {
-      if (info.matches) {
-        tone = c.ok;
-        stateText = "引擎已加载此模型";
-      } else if (info.stale) {
-        tone = c.warn;
-        stateText = "引擎加载的是这个版本的旧配置";
-      } else {
-        tone = c.warn;
-        stateText = info.engineModel ? "引擎正在使用：" + info.engineModel : "引擎正在使用未知模型";
-      }
-    } else if (status === "error") {
-      tone = c.error;
-      stateText = "引擎出错";
-    }
-    const showSwitch = info.ready && !info.matches && !info.starting && !needsConfig;
-    const currentLabel = functionInfo ? functionInfo.label + " · " + info.versionName : info.currentLabel;
-    return renderBar(
-      "当前模型",
-      currentLabel,
-      stateText,
-      tone,
-      showSwitch && onSwitch ? h("button", {
-        type: "button",
-        className: "tw-file-btn",
-        disabled: Boolean(busy || workRunning),
-        title: workRunning ? "当前有任务运行，完成后再切换引擎" : "切换到当前功能的模型",
-        onClick: /* @__PURE__ */ __name(() => onSwitch(pageId), "onClick"),
-        style: { padding: "4px 9px", fontSize: 11.5 }
-      }, "切换并重启") : null
-    );
-  }
-  __name(EngineModelBar, "EngineModelBar");
-  function SubmitEngineHint({ pageId, taskLabel, pages, engine, workRunning }) {
-    const info = pageId ? pageEngineMatch(pageId, pages, engine) : null;
-    const taskName = taskLabel || info && info.pageLabel || (pageId ? MODEL_PAGE_LABELS[pageId] || pageId : "");
-    let tone = "idle";
-    let headline = "正在读取模型配置…";
-    let meta = "请稍候";
-    if (info) {
-      const inUse = info.engineModel || "其他模型";
-      const taskMeta = "当前任务：" + taskName;
-      if (pageModelNeedsConfig(info.page)) {
-        const migration = Boolean(info.summary.migrationPending);
-        tone = migration ? "warn" : "error";
-        headline = migration ? "旧配置待确认，暂时不能提交" : "模型配置未通过，暂时不能提交";
-        meta = taskMeta + " · 请先点上方「修改模型配置」" + (migration ? "并确认" : "");
-      } else if (info.status === "error") {
-        tone = "error";
-        headline = "引擎出错，请先查看「引擎日志」再提交";
-        meta = taskMeta;
-      } else if (info.starting) {
-        tone = "warn";
-        headline = "引擎正在启动，提交后会继续等待";
-        meta = taskMeta + " · 引擎启动中";
-      } else if (workRunning && !(info.ready && info.matches)) {
-        tone = "warn";
-        headline = info.ready ? "当前有任务正在运行，完成后再切换引擎" : "当前有任务正在运行，完成后再启动或切换引擎";
-        meta = taskMeta + " · 引擎" + (info.ready ? "正在使用：" + inUse : "未启动");
-      } else if (info.ready) {
-        if (info.matches) {
-          tone = "ok";
-          headline = "引擎已加载此配置，可直接提交";
-          meta = taskMeta + " · 引擎正在使用：" + (info.engineModel || inUse);
-        } else if (info.stale) {
-          tone = "warn";
-          headline = "提交任务将重启引擎加载最新配置，需要等待几秒";
-          meta = taskMeta + " · 引擎加载的是该版本的旧配置";
-        } else {
-          tone = "warn";
-          headline = "提交任务将切换并重启引擎，需要等待几秒";
-          meta = taskMeta + " · 引擎正在使用：" + inUse;
-        }
-      } else {
-        headline = "提交任务将启动引擎，需要等待几秒";
-        meta = taskMeta + " · 引擎未启动";
-      }
-    }
-    const fullText = meta ? headline + "。" + meta : headline;
-    return h(
-      "div",
-      {
-        className: "tw-submit-hint" + (tone === "idle" ? "" : " is-" + tone),
-        title: fullText,
-        "aria-label": fullText
-      },
-      h("span", { className: "tw-submit-hint-dot" }),
-      h(
-        "span",
-        { className: "tw-submit-hint-text" },
-        h("span", { className: "tw-submit-hint-main" }, headline),
-        h("span", { className: "tw-submit-hint-meta" }, meta)
-      )
-    );
-  }
-  __name(SubmitEngineHint, "SubmitEngineHint");
-  function EngineStartControl({ pageId, functionId, pages, engine, busy, workRunning, onStart, onChooseVersion, onConfigure, panelRef }) {
-    const [open, setOpen] = react_default.useState(false);
-    const shellMenu = react_default.useContext(ShellMenuContext);
-    const menuIdRef = react_default.useRef("engine-start");
-    const menuElRef = react_default.useRef(null);
-    const menuNodeRef = react_default.useRef(null);
-    const [groupFunction, setGroupFunction] = react_default.useState(functionId || "fl");
-    const [menuPos, setMenuPos] = react_default.useState(null);
-    const wrapRef = react_default.useRef(null);
-    react_default.useEffect(() => {
-      if (!open) return void 0;
-      const onPointer = /* @__PURE__ */ __name((event) => {
-        const target = event.target;
-        if (wrapRef.current && wrapRef.current.contains(target)) return;
-        if (menuElRef.current && menuElRef.current.contains(target)) return;
-        setOpen(false);
-      }, "onPointer");
-      const onKey = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") setOpen(false);
-      }, "onKey");
-      const onScroll = /* @__PURE__ */ __name((event) => {
-        const target = event.target;
-        if (menuElRef.current && menuElRef.current.contains(target)) return;
-        setOpen(false);
-      }, "onScroll");
-      let observer = null;
-      const panel = panelRef && panelRef.current;
-      if (panel && typeof ResizeObserver === "function") {
-        const panelWidth = panel.clientWidth;
-        const panelHeight = panel.clientHeight;
-        observer = new ResizeObserver(() => {
-          const current = panelRef && panelRef.current;
-          if (!current) return;
-          if (current.clientWidth !== panelWidth || current.clientHeight !== panelHeight) setOpen(false);
-        });
-        observer.observe(panel);
-      }
-      document.addEventListener("pointerdown", onPointer, true);
-      document.addEventListener("keydown", onKey);
-      document.addEventListener("scroll", onScroll, true);
-      return () => {
-        document.removeEventListener("pointerdown", onPointer, true);
-        document.removeEventListener("keydown", onKey);
-        document.removeEventListener("scroll", onScroll, true);
-        if (observer) observer.disconnect();
-      };
-    }, [open, panelRef]);
-    react_default.useEffect(() => () => {
-      if (shellMenu) shellMenu.hide(menuIdRef.current);
-    }, [shellMenu]);
-    const page = pages && pages[pageId];
-    const currentFunction = FUNCTION_BY_ID[functionId] || null;
-    const pageLabel = currentFunction && currentFunction.label || page && page.label || MODEL_PAGE_LABELS[pageId] || pageId || "当前功能";
-    const versionName = page && page.summary && page.summary.versionName ? page.summary.versionName : "未配置";
-    const currentLabel = pageLabel + " · " + versionName;
-    const starting = Boolean(engine && engine.status === "starting");
-    const blocked = Boolean(busy || starting || workRunning);
-    const needsConfig = pageModelNeedsConfig(page);
-    const blockReason = starting ? "引擎正在启动" : busy ? "正在处理其他操作" : workRunning ? "当前有任务在运行，完成后再启动或切换引擎" : "";
-    const mainTitle = blockReason || (needsConfig ? "打开模型配置，补全当前功能的模型文件" : "使用当前功能选中的模型版本启动引擎");
-    const pickerTitle = blockReason || "选择要启动的功能和模型版本（当前：" + currentLabel + "）";
-    const positionMenu = /* @__PURE__ */ __name(() => {
-      const trigger = wrapRef.current;
-      if (!trigger) return null;
-      return computeShellMenuPos(trigger, panelRef && panelRef.current, {
-        minWidth: 160,
-        maxWidth: 320,
-        align: "right",
-        minFlip: 220,
-        maxHeight: 520
-      });
-    }, "positionMenu");
-    const toggleMenu = /* @__PURE__ */ __name(() => {
-      if (!open) {
-        setGroupFunction(functionId || "fl");
-        setMenuPos(positionMenu());
-      }
-      setOpen((value) => !value);
-    }, "toggleMenu");
-    const menuStyle = menuPos ? {
-      position: "absolute",
-      left: menuPos.left,
-      width: menuPos.width,
-      maxWidth: menuPos.width,
-      minWidth: 0,
-      right: "auto",
-      top: menuPos.top,
-      bottom: menuPos.bottom
-    } : void 0;
-    const submenuFunction = FUNCTION_BY_ID[groupFunction] || START_FUNCTIONS[0];
-    const submenuPageId = submenuFunction.pageId;
-    const submenuMeta = pages && pages[submenuPageId];
-    const submenuUpscale = submenuFunction.id === "upscale";
-    const submenuFeature = submenuFunction.id === "feature";
-    const submenuPageLabel = submenuFunction.label;
-    const submenuHead = submenuUpscale ? "超分 · 模型配置" : submenuFeature ? "长视频 · 共用首尾帧版本" : submenuPageLabel + " · 模型版本";
-    const submenuVersions = submenuMeta && Array.isArray(submenuMeta.versions) ? submenuMeta.versions : [];
-    const versionRow = /* @__PURE__ */ __name((version) => h(
-      "button",
-      {
-        key: submenuFunction.id + ":" + version.id,
-        type: "button",
-        role: "menuitem",
-        className: "tw-menu-item" + (submenuMeta && submenuMeta.activeVersionId === version.id ? " is-current" : ""),
-        disabled: blocked,
-        "aria-label": submenuPageLabel + " · " + version.name + (submenuMeta && submenuMeta.activeVersionId === version.id ? "，当前版本" : "") + (version.migrationPending ? "，待确认" : ""),
-        title: submenuUpscale ? "选择超分功能 · " + version.name + "（不需要启动引擎）" : "选择 " + submenuPageLabel + " · " + version.name + "（不会自动启动）",
-        onClick: /* @__PURE__ */ __name(() => {
-          if (blocked) return;
-          setOpen(false);
-          onChooseVersion(submenuFunction.id, version.id);
-        }, "onClick")
-      },
-      h(
-        "span",
-        { className: "tw-menu-check" },
-        submenuMeta && submenuMeta.activeVersionId === version.id ? "✓" : ""
-      ),
-      h("span", { className: "tw-menu-name" }, version.name),
-      version.kind === "latent" ? h("span", { className: "tw-cfg-pill latent" }, "二采") : null,
-      version.migrationPending ? h("span", { className: "tw-menu-pill" }, "待确认") : null
-    ), "versionRow");
-    const menuNode = open ? h(
-      "div",
-      {
-        ref: menuElRef,
-        className: "tw-menu tw-menu-cascade",
-        role: "menu",
-        style: menuStyle
-      },
-      h(
-        "div",
-        {
-          className: "tw-menu-pane tw-menu-pages",
-          style: menuPos ? { maxHeight: menuPos.paneHeight + "px" } : void 0
-        },
-        h("div", { className: "tw-menu-head" }, "功能选择"),
-        START_FUNCTIONS.map((item) => h(
-          "button",
-          {
-            key: item.id,
-            type: "button",
-            role: "menuitem",
-            className: "tw-menu-item" + (item.id === groupFunction ? " is-open" : ""),
-            "aria-haspopup": "menu",
-            "aria-expanded": item.id === groupFunction,
-            title: "查看 " + item.label + " 的模型版本",
-            onClick: /* @__PURE__ */ __name(() => setGroupFunction(item.id), "onClick")
-          },
-          h("span", { className: "tw-menu-name" }, item.label),
-          h("span", { className: "tw-menu-arrow", "aria-hidden": "true" }, "›")
-        ))
-      ),
-      h(
-        "div",
-        {
-          className: "tw-menu-pane tw-menu-versions",
-          style: menuPos ? { maxHeight: menuPos.paneHeight + "px" } : void 0
-        },
-        h("div", { className: "tw-menu-head" }, submenuHead),
-        submenuVersions.length ? submenuVersions.map((version) => versionRow(version)) : h("div", { className: "tw-menu-note" }, "还没有模型版本"),
-        submenuUpscale ? h(
-          "button",
-          {
-            type: "button",
-            role: "menuitem",
-            className: "tw-menu-item",
-            disabled: blocked,
-            title: "打开超分模型配置",
-            onClick: /* @__PURE__ */ __name(() => {
-              if (blocked) return;
-              setOpen(false);
-              if (onConfigure) onConfigure("upscale", true);
-            }, "onClick")
-          },
-          h("span", { className: "tw-menu-check" }, ""),
-          h("span", { className: "tw-menu-name" }, "修改超分模型配置…")
-        ) : null,
-        h("div", { className: "tw-menu-note" }, submenuUpscale ? "无需启动引擎；选版本只切功能。" : "选版本不启动，选好后点启动按钮。"),
-        workRunning ? h(
-          "div",
-          { className: "tw-menu-note" },
-          "任务运行中，暂不能切换。"
-        ) : null
-      )
-    ) : null;
-    react_default.useEffect(() => {
-      if (!shellMenu) return void 0;
-      const mid = menuIdRef.current;
-      if (open && menuNode) shellMenu.show(mid, menuNode, () => setOpen(false));
-      else shellMenu.hide(mid);
-      return void 0;
-    }, [open, menuPos, groupFunction, pages, engine, busy, workRunning, functionId, shellMenu]);
-    return h(
-      "div",
-      { ref: wrapRef, className: "tw-start-pair" },
-      h("button", {
-        type: "button",
-        className: "tw-start-main",
-        disabled: blocked,
-        title: mainTitle,
-        onClick: /* @__PURE__ */ __name(() => {
-          if (blocked) return;
-          setOpen(false);
-          if (needsConfig) {
-            if (onConfigure) onConfigure(pageId);
-            return;
-          }
-          onStart(pageId, false);
-        }, "onClick")
-      }, starting ? "引擎启动中…" : needsConfig ? "先完成模型配置" : "启动当前功能引擎"),
-      h(
-        "button",
-        {
-          type: "button",
-          className: "tw-start-pick",
-          disabled: blocked,
-          "aria-haspopup": "menu",
-          "aria-expanded": open,
-          "aria-label": "选择功能和模型版本",
-          title: pickerTitle,
-          onClick: toggleMenu
-        },
-        h("span", { className: "tw-start-pick-label" }, currentLabel),
-        h("span", { className: "tw-nav-chevron", "aria-hidden": "true" })
-      ),
-      !shellMenu ? menuNode : null
-    );
-  }
-  __name(EngineStartControl, "EngineStartControl");
+
+  // src/client/modals/model-config-modal.js
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
     const [pageId, setPageId] = react_default.useState(initialPageId || "fl");
     const [data, setData] = react_default.useState(null);
@@ -10463,219 +10685,202 @@ You can let the plugin move the path and save, or continue saving with the curre
     return shell(body, footer);
   }
   __name(ModelConfigModal, "ModelConfigModal");
-  function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
-    const done = job.status === "completed";
-    const failed = job.status === "failed";
-    const tone = done ? c.ok : failed ? c.error : c.brand;
-    const clock = /* @__PURE__ */ __name((ms) => {
-      if (!ms) return "—";
-      const d = new Date(ms);
-      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
-    }, "clock");
-    const elapsed = Math.round(job.elapsed || 0);
-    const took = elapsed >= 60 ? Math.floor(elapsed / 60) + "分" + String(elapsed % 60).padStart(2, "0") + "秒" : elapsed + "秒";
-    const actionButton = /* @__PURE__ */ __name((label, onClick, tone2) => h("button", {
-      type: "button",
-      onClick,
-      className: "tw-btn tw-soft",
-      style: {
-        padding: "6px 12px",
-        borderRadius: 8,
-        fontSize: 12,
-        cursor: "pointer",
-        whiteSpace: "nowrap",
-        border: "1px solid " + (tone2 === "primary" ? "transparent" : "transparent"),
-        background: tone2 === "primary" ? c.brand : void 0,
-        color: tone2 === "primary" ? "var(--dsw-alias-bg-base)" : tone2 === "danger" ? c.error : c.text,
-        fontWeight: tone2 === "primary" ? 600 : 500
+
+  // src/client/tool-views/image-tool-view.js
+  function telaToolImageUrl(filePath) {
+    return API + "/image?path=" + encodeURIComponent(String(filePath || ""));
+  }
+  __name(telaToolImageUrl, "telaToolImageUrl");
+  function TelaToolImage(props) {
+    const attachment = props && props.attachment;
+    const fallbackSrc = props && props.fallbackSrc ? props.fallbackSrc : "";
+    const loadImage = props && props.loadImage;
+    const alt = props && props.alt ? props.alt : "";
+    const [src, setSrc] = react_default.useState(() => {
+      if (attachment && loadImage && typeof loadImage.peek === "function") {
+        try {
+          return loadImage.peek(attachment) || "";
+        } catch {
+          return "";
+        }
       }
-    }, label), "actionButton");
+      return "";
+    });
+    const [failed, setFailed] = react_default.useState(false);
+    react_default.useEffect(() => {
+      let alive = true;
+      if (src) return () => {
+        alive = false;
+      };
+      if (!attachment || !loadImage) {
+        if (fallbackSrc) setSrc(fallbackSrc);
+        else setFailed(true);
+        return () => {
+          alive = false;
+        };
+      }
+      Promise.resolve().then(() => loadImage(attachment)).then((loaded) => {
+        if (!alive) return;
+        if (loaded) setSrc(loaded);
+        else if (fallbackSrc) setSrc(fallbackSrc);
+        else setFailed(true);
+      }).catch(() => {
+        if (!alive) return;
+        if (fallbackSrc) setSrc(fallbackSrc);
+        else setFailed(true);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [src, attachment, loadImage, fallbackSrc]);
+    const emptyStyle = {
+      marginTop: "8px",
+      padding: "28px 12px",
+      borderRadius: "10px",
+      background: "var(--dsw-alias-bg-base)",
+      color: "var(--dsw-alias-label-secondary)",
+      fontSize: "12px",
+      textAlign: "center"
+    };
+    if (failed) {
+      return h("div", { style: emptyStyle }, uiLang === "en" ? "Image unavailable" : "图片无法显示");
+    }
+    if (!src) {
+      return h("div", { style: emptyStyle }, uiLang === "en" ? "Loading image…" : "正在加载图片…");
+    }
+    return h("a", {
+      href: src,
+      target: "_blank",
+      rel: "noreferrer",
+      style: { display: "block", marginTop: "8px", lineHeight: 0 }
+    }, h("img", {
+      src,
+      alt: alt || (uiLang === "en" ? "Tela generated image" : "Tela 生成的图片"),
+      style: {
+        display: "block",
+        maxWidth: "100%",
+        height: "auto",
+        maxHeight: "560px",
+        borderRadius: "10px",
+        background: "var(--dsw-alias-bg-base)"
+      },
+      onError: /* @__PURE__ */ __name(() => {
+        if (fallbackSrc && src !== fallbackSrc) setSrc(fallbackSrc);
+        else setFailed(true);
+      }, "onError")
+    }));
+  }
+  __name(TelaToolImage, "TelaToolImage");
+  function TelaImageToolView(props) {
+    useUiLang();
+    const phase = props && props.phase;
+    const block = props && props.block;
+    const isEdit = props && props.toolName === "tela_edit_image";
+    const title = uiLang === "en" ? isEdit ? "Tela image edit" : "Tela image generation" : isEdit ? "Tela 改图" : "Tela 生图";
+    const result = phase === "result" ? block : null;
+    const content = result && Array.isArray(result.content) ? result.content : [];
+    const imageParts = [];
+    const textParts = [];
+    for (const part of content) {
+      if (!part) continue;
+      if (part.type === "image" && part.attachment) imageParts.push(part.attachment);
+      else if (part.type === "text" && typeof part.text === "string") textParts.push(part.text);
+    }
+    const meta = result && result.meta && typeof result.meta === "object" ? result.meta : null;
+    const metaImages = meta && Array.isArray(meta.images) ? meta.images.filter((item) => item && typeof item.path === "string") : [];
+    const summary = textParts.join("\n") || (meta && typeof meta.summary === "string" ? meta.summary : "") || (result && typeof result.error === "string" ? result.error : "");
+    const isError = phase === "result" && Boolean(result && result.isError);
+    const body = [];
+    if (phase === "result") {
+      if (isError) {
+        body.push(h("div", {
+          key: "error",
+          style: {
+            padding: "10px 0 0",
+            color: "var(--dsw-alias-state-error-primary)",
+            fontSize: "12px",
+            lineHeight: 1.55,
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere"
+          }
+        }, summary || (uiLang === "en" ? "Image tool failed" : "图片工具执行失败")));
+      } else {
+        const count = Math.max(imageParts.length, metaImages.length);
+        if (count > 0) {
+          const tiles = [];
+          for (let index = 0; index < count; index += 1) {
+            const attachment = imageParts[index];
+            const metaImage = metaImages[index] || null;
+            tiles.push(h(TelaToolImage, {
+              key: "tela-image-" + index,
+              attachment,
+              fallbackSrc: metaImage && metaImage.path ? telaToolImageUrl(metaImage.path) : "",
+              loadImage: props.loadImage,
+              alt: metaImage && metaImage.name || ""
+            }));
+          }
+          body.push(h("div", { key: "images", style: { display: "flex", flexDirection: "column" } }, tiles));
+        }
+        if (summary) {
+          body.push(h("div", {
+            key: "summary",
+            style: {
+              marginTop: "8px",
+              color: "var(--dsw-alias-label-secondary)",
+              fontSize: "12px",
+              lineHeight: 1.55,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere"
+            }
+          }, summary));
+        }
+        if (!body.length) {
+          body.push(h("div", {
+            key: "empty",
+            style: { paddingTop: "8px", color: "var(--dsw-alias-label-secondary)", fontSize: "12px" }
+          }, uiLang === "en" ? "No result returned" : "没有返回结果"));
+        }
+      }
+    }
+    const statusText = phase !== "result" ? uiLang === "en" ? "Generating…" : "正在生成…" : isError ? uiLang === "en" ? "Failed" : "失败" : "";
+    const dotColor = phase !== "result" ? "var(--dsw-alias-state-idle-primary)" : isError ? "var(--dsw-alias-state-error-primary)" : "var(--dsw-alias-state-success-primary)";
     return h(
       "div",
       {
-        className: "tw-row",
+        role: "group",
+        "aria-label": title,
         style: {
-          display: "grid",
-          gap: 7,
-          padding: "10px 12px",
-          borderTop: "1px solid " + c.border,
-          borderRadius: 8
+          margin: "10px 0",
+          maxWidth: "820px",
+          overflow: "hidden",
+          border: "1px solid var(--dsw-alias-border-l1)",
+          borderRadius: "14px",
+          background: "var(--dsw-alias-bg-layer-1)"
         }
       },
       h(
         "div",
-        { className: "tw-job-top" },
-        h("div", {
-          className: "tw-job-title",
-          title: job.name || job.promptHead || job.id
-        }, job.name || job.promptHead || job.id),
-        h(
-          "span",
-          { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: tone, flex: "0 0 auto" } },
-          h("span", { style: { width: 6, height: 6, borderRadius: 999, background: tone, flex: "0 0 auto" } }),
-          job.status === "in_progress" ? "渲染中" : done ? "完成" : failed ? "失败" : "排队"
-        ),
-        job.status === "queued" ? actionButton("取消", () => onDiscard(job.id), "danger") : null,
-        done && !job.savedTo ? actionButton("预览", () => onPreview(job), "neutral") : null,
-        done && !job.savedTo ? actionButton("保存", () => onSave(job.id), "primary") : null,
-        done && !job.savedTo ? actionButton("放弃", () => onDiscard(job.id), "danger") : null,
-        job.savedTo ? h("span", {
+        {
           style: {
-            fontSize: 11,
-            color: c.ok,
-            whiteSpace: "nowrap",
-            flex: "0 0 auto",
-            padding: "2px 8px",
-            borderRadius: 999,
-            background: "color-mix(in srgb, " + c.ok + " 15%, transparent)",
-            border: "1px solid color-mix(in srgb, " + c.ok + " 35%, transparent)"
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            padding: "10px 12px",
+            color: "var(--dsw-alias-label-primary)",
+            fontSize: "13px",
+            lineHeight: 1.4
           }
-        }, "已保存") : null,
-        job.savedTo ? actionButton("播放", () => onPreview(job), "neutral") : null,
-        job.savedTo ? actionButton("在文件夹中查看", () => onReveal(job), "neutral") : null,
-        job.savedTo ? actionButton("续首尾帧", () => onContinue(job.savedTo, "fl"), "neutral") : null,
-        job.savedTo ? actionButton("续参考图", () => onContinue(job.savedTo, "ref"), "neutral") : null,
-        failed ? actionButton("放弃", () => onDiscard(job.id), "danger") : null
+        },
+        h("span", { "aria-hidden": true, style: { width: "7px", height: "7px", borderRadius: "50%", background: dotColor, flex: "0 0 auto" } }),
+        h("span", { style: { fontWeight: 600 } }, title),
+        statusText ? h("span", { style: { color: dotColor, fontSize: "12px" } }, statusText) : null
       ),
-      // Second line: facts on the left, the bar fills the rest, timings on the right.
-      h(
-        "div",
-        { className: "tw-job-meta" },
-        // The facts line gets the flexible width so a long seed is never cut for
-        // the sake of the bar; the bar itself stays a fixed, short block.
-        h("div", {
-          title: job.id,
-          className: "tw-job-facts",
-          style: { fontFamily: mono }
-        }, [
-          job.id.slice(0, 18),
-          job.size,
-          job.frames + " 帧",
-          job.seed ? "种子 " + job.seed : null
-        ].filter(Boolean).join("  ·  ")),
-        h(
-          "div",
-          { className: "tw-job-bar" },
-          bar(job.progress, tone)
-        ),
-        h(
-          "div",
-          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
-          Math.round(job.progress || 0) + "% · " + took
-        ),
-        h(
-          "div",
-          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
-          clock(job.createdAt) + (done && job.completedAt ? " → " + clock(job.completedAt) : "")
-        ),
-        failed && job.error ? h("span", {
-          title: job.error,
-          className: "tw-job-error"
-        }, job.error) : null
-      )
+      body.length ? h("div", { style: { padding: "0 12px 12px" } }, body) : null
     );
   }
-  __name(JobRow, "JobRow");
-  function OpenInSidebar() {
-    const lang = useUiLang();
-    const visible = useShowHeaderEntry();
-    if (!visible) return null;
-    const label = lang === "en" ? "Open Tela Workbench in the right sidebar" : "在右侧栏打开 Tela 工作台";
-    const open = /* @__PURE__ */ __name(() => {
-      try {
-        const right = clientCtx && (clientCtx.sidebarRight || clientCtx.get("sidebarRight"));
-        if (!right || typeof right.openTab !== "function") return;
-        right.openTab(WORKBENCH_KIND);
-      } catch (error) {
-        console.error("[tela-workbench] open failed:", error && error.message);
-      }
-    }, "open");
-    return rawH("button", {
-      type: "button",
-      className: "tw-header-util-btn",
-      onClick: open,
-      title: label,
-      "aria-label": label
-    }, rawH(Icon, { size: 15 }));
-  }
-  __name(OpenInSidebar, "OpenInSidebar");
-  function HeaderEntrySetting() {
-    const lang = useUiLang();
-    const visible = useShowHeaderEntry();
-    const isEn = lang === "en";
-    const title = isEn ? "Conversation header shortcut icon" : "对话右上角快捷图标";
-    const desc = isEn ? "Show the compact Tela icon in the conversation top-right bar to open the workbench in the right sidebar. When hidden, you can still open it from the left sidebar or the right-sidebar guide. Takes effect immediately." : "在对话右上角显示 Tela 单图标，点击即可在右侧栏打开工作台。隐藏后仍可从左侧栏 Tela 或右侧栏引导页打开；切换后立即生效。";
-    const label = isEn ? visible ? "Hide conversation header shortcut icon" : "Show conversation header shortcut icon" : visible ? "隐藏对话右上角快捷图标" : "显示对话右上角快捷图标";
-    return rawH(
-      "div",
-      { className: "tw-entry-setting" },
-      rawH(
-        "div",
-        { className: "tw-entry-setting-text" },
-        rawH("div", { className: "tw-entry-setting-title" }, title),
-        rawH("div", { className: "tw-entry-setting-desc" }, desc)
-      ),
-      rawH("button", {
-        type: "button",
-        role: "switch",
-        "aria-checked": visible,
-        "aria-label": label,
-        title: label,
-        className: "tw-switch" + (visible ? " is-on" : ""),
-        onClick: /* @__PURE__ */ __name(() => setShowHeaderEntry(!visible), "onClick")
-      }, rawH("span", { className: "tw-switch-thumb", "aria-hidden": true }))
-    );
-  }
-  __name(HeaderEntrySetting, "HeaderEntrySetting");
-  function PluginBundleConfig(props) {
-    const lang = useUiLang();
-    if (props && props.view && props.view !== "page") return null;
-    return rawH(
-      "div",
-      { className: "tw-plugin-config" },
-      rawH("div", { className: "tw-plugin-config-title" }, lang === "en" ? "Interface" : "界面显示"),
-      rawH(HeaderEntrySetting)
-    );
-  }
-  __name(PluginBundleConfig, "PluginBundleConfig");
-  var PanelBoundary = class extends react_default.Component {
-    static {
-      __name(this, "PanelBoundary");
-    }
-    constructor(props) {
-      super(props);
-      this.state = { error: null };
-    }
-    static getDerivedStateFromError(error) {
-      return { error };
-    }
-    componentDidCatch(error) {
-      try {
-        fetch(API + "/diag", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: "render crash: " + String(error && error.stack || error).slice(0, 900) })
-        }).catch(() => void 0);
-      } catch {
-      }
-    }
-    render() {
-      if (this.state.error) {
-        return h("div", {
-          style: {
-            padding: 20,
-            fontFamily: mono,
-            fontSize: 12,
-            lineHeight: 1.6,
-            color: c.error,
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word"
-          }
-        }, "tela 面板渲染失败：\n\n" + String(this.state.error && this.state.error.stack || this.state.error));
-      }
-      return this.props.children;
-    }
-  };
+  __name(TelaImageToolView, "TelaImageToolView");
+
+  // src/client/entry.js
   function PanelSafe() {
     return h(PanelBoundary, null, h(Panel));
   }
@@ -20867,202 +21072,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(Panel, "Panel");
-  function telaToolImageUrl(filePath) {
-    return API + "/image?path=" + encodeURIComponent(String(filePath || ""));
-  }
-  __name(telaToolImageUrl, "telaToolImageUrl");
-  function TelaToolImage(props) {
-    const attachment = props && props.attachment;
-    const fallbackSrc = props && props.fallbackSrc ? props.fallbackSrc : "";
-    const loadImage = props && props.loadImage;
-    const alt = props && props.alt ? props.alt : "";
-    const [src, setSrc] = react_default.useState(() => {
-      if (attachment && loadImage && typeof loadImage.peek === "function") {
-        try {
-          return loadImage.peek(attachment) || "";
-        } catch {
-          return "";
-        }
-      }
-      return "";
-    });
-    const [failed, setFailed] = react_default.useState(false);
-    react_default.useEffect(() => {
-      let alive = true;
-      if (src) return () => {
-        alive = false;
-      };
-      if (!attachment || !loadImage) {
-        if (fallbackSrc) setSrc(fallbackSrc);
-        else setFailed(true);
-        return () => {
-          alive = false;
-        };
-      }
-      Promise.resolve().then(() => loadImage(attachment)).then((loaded) => {
-        if (!alive) return;
-        if (loaded) setSrc(loaded);
-        else if (fallbackSrc) setSrc(fallbackSrc);
-        else setFailed(true);
-      }).catch(() => {
-        if (!alive) return;
-        if (fallbackSrc) setSrc(fallbackSrc);
-        else setFailed(true);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [src, attachment, loadImage, fallbackSrc]);
-    const emptyStyle = {
-      marginTop: "8px",
-      padding: "28px 12px",
-      borderRadius: "10px",
-      background: "var(--dsw-alias-bg-base)",
-      color: "var(--dsw-alias-label-secondary)",
-      fontSize: "12px",
-      textAlign: "center"
-    };
-    if (failed) {
-      return h("div", { style: emptyStyle }, uiLang === "en" ? "Image unavailable" : "图片无法显示");
-    }
-    if (!src) {
-      return h("div", { style: emptyStyle }, uiLang === "en" ? "Loading image…" : "正在加载图片…");
-    }
-    return h("a", {
-      href: src,
-      target: "_blank",
-      rel: "noreferrer",
-      style: { display: "block", marginTop: "8px", lineHeight: 0 }
-    }, h("img", {
-      src,
-      alt: alt || (uiLang === "en" ? "Tela generated image" : "Tela 生成的图片"),
-      style: {
-        display: "block",
-        maxWidth: "100%",
-        height: "auto",
-        maxHeight: "560px",
-        borderRadius: "10px",
-        background: "var(--dsw-alias-bg-base)"
-      },
-      onError: /* @__PURE__ */ __name(() => {
-        if (fallbackSrc && src !== fallbackSrc) setSrc(fallbackSrc);
-        else setFailed(true);
-      }, "onError")
-    }));
-  }
-  __name(TelaToolImage, "TelaToolImage");
-  function TelaImageToolView(props) {
-    useUiLang();
-    const phase = props && props.phase;
-    const block = props && props.block;
-    const isEdit = props && props.toolName === "tela_edit_image";
-    const title = uiLang === "en" ? isEdit ? "Tela image edit" : "Tela image generation" : isEdit ? "Tela 改图" : "Tela 生图";
-    const result = phase === "result" ? block : null;
-    const content = result && Array.isArray(result.content) ? result.content : [];
-    const imageParts = [];
-    const textParts = [];
-    for (const part of content) {
-      if (!part) continue;
-      if (part.type === "image" && part.attachment) imageParts.push(part.attachment);
-      else if (part.type === "text" && typeof part.text === "string") textParts.push(part.text);
-    }
-    const meta = result && result.meta && typeof result.meta === "object" ? result.meta : null;
-    const metaImages = meta && Array.isArray(meta.images) ? meta.images.filter((item) => item && typeof item.path === "string") : [];
-    const summary = textParts.join("\n") || (meta && typeof meta.summary === "string" ? meta.summary : "") || (result && typeof result.error === "string" ? result.error : "");
-    const isError = phase === "result" && Boolean(result && result.isError);
-    const body = [];
-    if (phase === "result") {
-      if (isError) {
-        body.push(h("div", {
-          key: "error",
-          style: {
-            padding: "10px 0 0",
-            color: "var(--dsw-alias-state-error-primary)",
-            fontSize: "12px",
-            lineHeight: 1.55,
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere"
-          }
-        }, summary || (uiLang === "en" ? "Image tool failed" : "图片工具执行失败")));
-      } else {
-        const count = Math.max(imageParts.length, metaImages.length);
-        if (count > 0) {
-          const tiles = [];
-          for (let index = 0; index < count; index += 1) {
-            const attachment = imageParts[index];
-            const metaImage = metaImages[index] || null;
-            tiles.push(h(TelaToolImage, {
-              key: "tela-image-" + index,
-              attachment,
-              fallbackSrc: metaImage && metaImage.path ? telaToolImageUrl(metaImage.path) : "",
-              loadImage: props.loadImage,
-              alt: metaImage && metaImage.name || ""
-            }));
-          }
-          body.push(h("div", { key: "images", style: { display: "flex", flexDirection: "column" } }, tiles));
-        }
-        if (summary) {
-          body.push(h("div", {
-            key: "summary",
-            style: {
-              marginTop: "8px",
-              color: "var(--dsw-alias-label-secondary)",
-              fontSize: "12px",
-              lineHeight: 1.55,
-              whiteSpace: "pre-wrap",
-              overflowWrap: "anywhere"
-            }
-          }, summary));
-        }
-        if (!body.length) {
-          body.push(h("div", {
-            key: "empty",
-            style: { paddingTop: "8px", color: "var(--dsw-alias-label-secondary)", fontSize: "12px" }
-          }, uiLang === "en" ? "No result returned" : "没有返回结果"));
-        }
-      }
-    }
-    const statusText = phase !== "result" ? uiLang === "en" ? "Generating…" : "正在生成…" : isError ? uiLang === "en" ? "Failed" : "失败" : "";
-    const dotColor = phase !== "result" ? "var(--dsw-alias-state-idle-primary)" : isError ? "var(--dsw-alias-state-error-primary)" : "var(--dsw-alias-state-success-primary)";
-    return h(
-      "div",
-      {
-        role: "group",
-        "aria-label": title,
-        style: {
-          margin: "10px 0",
-          maxWidth: "820px",
-          overflow: "hidden",
-          border: "1px solid var(--dsw-alias-border-l1)",
-          borderRadius: "14px",
-          background: "var(--dsw-alias-bg-layer-1)"
-        }
-      },
-      h(
-        "div",
-        {
-          style: {
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 12px",
-            color: "var(--dsw-alias-label-primary)",
-            fontSize: "13px",
-            lineHeight: 1.4
-          }
-        },
-        h("span", { "aria-hidden": true, style: { width: "7px", height: "7px", borderRadius: "50%", background: dotColor, flex: "0 0 auto" } }),
-        h("span", { style: { fontWeight: 600 } }, title),
-        statusText ? h("span", { style: { color: dotColor, fontSize: "12px" } }, statusText) : null
-      ),
-      body.length ? h("div", { style: { padding: "0 12px 12px" } }, body) : null
-    );
-  }
-  __name(TelaImageToolView, "TelaImageToolView");
   var entry_default = {
     inject: ["slots", "sidebarRight", "sidebarRightTabs"],
     apply(ctx) {
-      clientCtx = ctx;
+      setClientCtx(ctx);
       ensureStyles();
       const rightTabs = ctx.sidebarRightTabs || ctx.get("sidebarRightTabs");
       if (rightTabs && typeof rightTabs.register === "function") {
