@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import os from 'node:os'
+import path from 'node:path'
+import { promises as fsp } from 'node:fs'
+import { Readable } from 'node:stream'
 import { compareVersions, parseSemverParts } from '../src/server/installer.js'
 import {
   defaultPromptProfile,
@@ -14,6 +18,39 @@ import {
   resolveReferenceAudioMode,
   validatePromptReferenceTags,
 } from '../src/server/media-ffmpeg.js'
+import { createServerContext } from '../src/server/context.js'
+import { createUpscaleService } from '../src/server/upscale.js'
+import { createEngineService } from '../src/server/engine.js'
+import { __handleForTest } from '../index.js'
+
+async function invokeRoute(method, urlPath, body) {
+  const payload = body === undefined ? '' : JSON.stringify(body)
+  const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : [])
+  req.method = method
+  req.url = '/api/tela-workbench' + urlPath
+  req.headers = { 'content-type': 'application/json' }
+  const chunks = []
+  const res = {
+    statusCode: 0,
+    headers: {},
+    headersSent: false,
+    writeHead(code, headers = {}) {
+      this.statusCode = code
+      this.headers = headers
+      this.headersSent = true
+    },
+    write(chunk) { chunks.push(Buffer.from(chunk)) },
+    end(chunk) {
+      if (chunk !== undefined) chunks.push(Buffer.from(chunk))
+      this.ended = true
+    },
+  }
+  await __handleForTest(req, res, { ctx: null })
+  const raw = Buffer.concat(chunks).toString('utf8')
+  let json = null
+  try { json = JSON.parse(raw) } catch { /* non-json */ }
+  return { statusCode: res.statusCode, raw, json }
+}
 
 test('installer semver parser & comparator handles stable and prerelease versions', () => {
   assert.deepEqual(parseSemverParts('v0.5.20-rc.1'), { major: 0, minor: 5, patch: 20, pre: 'rc.1' })
@@ -64,4 +101,80 @@ test('media-ffmpeg validates Ref2VA reference tags and audio modes', () => {
   assert.equal(okIssues.length, 0)
   const badIssues = validatePromptReferenceTags('Show <Picture 9> from 参考视频1 (S1)', refMap, 'forced')
   assert.equal(badIssues.length, 3)
+})
+
+test('upscaleStateFile resolves lazily after state.DIAG_FILE is populated', () => {
+  const prevEnv = process.env.TELA_WORKBENCH_UPSCALE_STATE
+  delete process.env.TELA_WORKBENCH_UPSCALE_STATE
+  try {
+    const ctx = createServerContext()
+    ctx.state.DIAG_FILE = ''
+    const upscale = createUpscaleService(ctx)
+    assert.equal(upscale.upscaleStateFile(), '')
+    ctx.state.DIAG_FILE = path.join('D:', 'TelaBase', 'tela-workbench.log')
+    assert.equal(upscale.upscaleStateFile(), path.join('D:', 'TelaBase', 'tela-upscale-run.json'))
+  } finally {
+    if (prevEnv !== undefined) process.env.TELA_WORKBENCH_UPSCALE_STATE = prevEnv
+  }
+})
+
+test('writeRuntimePreset falls back to os.tmpdir() when profileDir() is empty', async () => {
+  const ctx = createServerContext()
+  ctx.services.configStore = { profileDir: () => '' }
+  ctx.services.modelConfig = {
+    MODEL_PATH_KEYS: ['checkpoint', 'text-encoder'],
+    normalizeKnotText: (v) => String(v || ''),
+  }
+  const engineSvc = createEngineService(ctx)
+  const presetFile = await engineSvc.writeRuntimePreset('fl', {
+    id: 'test-fallback-preset',
+    name: 'Test',
+    kind: 'pika',
+    files: { checkpoint: 'D:/models/a.safetensors' },
+    params: { sampler: 'euler' },
+  })
+  try {
+    assert.ok(presetFile.startsWith(path.join(os.tmpdir(), 'dsh-tela-runtime')))
+    const body = await fsp.readFile(presetFile, 'utf8')
+    assert.match(body, /checkpoint=D:\/models\/a\.safetensors/)
+  } finally {
+    await fsp.rm(presetFile, { force: true }).catch(() => undefined)
+  }
+})
+
+test('modularized HTTP routes dispatch cleanly across route groups', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-route-test-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  try {
+    const stateRes = await invokeRoute('GET', '/state')
+    assert.equal(stateRes.statusCode, 200)
+    assert.ok(stateRes.json && stateRes.json.engine)
+
+    const cfgRes = await invokeRoute('GET', '/model-config?page=fl')
+    assert.equal(cfgRes.statusCode, 200)
+    assert.equal(cfgRes.json.pageId, 'fl')
+
+    const settingsRes = await invokeRoute('GET', '/settings')
+    assert.equal(settingsRes.statusCode, 200)
+
+    const ppRes = await invokeRoute('GET', '/prompt-profiles')
+    assert.equal(ppRes.statusCode, 200)
+
+    const upRes = await invokeRoute('GET', '/upscalers')
+    assert.equal(upRes.statusCode, 200)
+
+    // Verify /preview reaches validation (400 missing id) without throwing ReferenceError on os
+    const prevMissing = await invokeRoute('GET', '/preview')
+    assert.equal(prevMissing.statusCode, 400)
+
+    // Verify unknown route falls through all 6 route modules to 404
+    const notFound = await invokeRoute('GET', '/does-not-exist-route')
+    assert.equal(notFound.statusCode, 404)
+    assert.equal(notFound.json.error, 'unknown route')
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
 })

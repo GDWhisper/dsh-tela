@@ -3,8 +3,9 @@ import { promises as fsp } from 'node:fs'
 import path from 'node:path'
 
 export function createLongFilmService(ctx) {
-  const { engineBase, jobs, state, services } = ctx
+  const { engineBase, jobs, services } = ctx
 
+  // Long film = run the 首尾帧 shots in order, chaining each clip's last frame
   // into the next shot's first frame, then merge the saved clips.
   const longFilm = {
     running: false, stage: '', index: 0, total: 0, currentJobId: '', error: '',
@@ -135,9 +136,9 @@ export function createLongFilmService(ctx) {
           }
           const current = jobs.get(record.id)
           if (!current) throw new Error(en ? 'The job was removed' : '任务已被移除')
-          const state = current.snapshot && current.snapshot.status
-          if (state === 'failed') throw new Error(current.snapshot.error || (en ? 'Clip ' + (i + 1) + ' generation failed' : '第 ' + (i + 1) + ' 段生成失败'))
-          if (state === 'completed') break
+          const jobStatus = current.snapshot && current.snapshot.status
+          if (jobStatus === 'failed') throw new Error(current.snapshot.error || (en ? 'Clip ' + (i + 1) + ' generation failed' : '第 ' + (i + 1) + ' 段生成失败'))
+          if (jobStatus === 'completed') break
         }
         longFilm.stage = en ? 'Saving clip ' + (i + 1) : '保存第 ' + (i + 1) + ' 段'
         services.telemetry.pushState(true)

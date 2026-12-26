@@ -2,9 +2,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync, promises as fsp } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { Readable } from 'node:stream'
 
 export function parseSemverParts(input) {
   const clean = String(input || '').trim().replace(/^v/i, '')

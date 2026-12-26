@@ -1,9 +1,10 @@
 // HTTP routes for release checks, diagnostics logging, binary rescan, native pickers, and one-click installers.
 import { existsSync, promises as fsp } from 'node:fs'
+import path from 'node:path'
 import { compareVersions } from '../installer.js'
 
 export function createRoutes(ctx) {
-  const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
+  const { runOnce, env, paths, state, sendJson, readJsonBody, services } = ctx
   const { MODEL_ROOT } = env
   const { installedVersion, detectTela, detectionSummary, latestRelease } = services.configStore
   const { pushState, diag } = services.telemetry

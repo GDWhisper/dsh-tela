@@ -1931,8 +1931,8 @@ export function createModelConfigService(ctx) {
 
   function hasActiveWork() {
     const jobRunning = [...jobs.values()].some((job) => {
-      const state = job.snapshot && job.snapshot.status
-      return state !== 'completed' && state !== 'failed'
+      const jobStatus = job.snapshot && job.snapshot.status
+      return jobStatus !== 'completed' && jobStatus !== 'failed'
     })
     const upscaleRunning = services.upscale.upscaleQueue.length > 0
       || [...services.upscale.upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')

@@ -117,8 +117,8 @@ export function createTelemetry(ctx) {
   async function idleTick() {
     if (!engine.child) return
     const unfinished = [...jobs.values()].some((job) => {
-      const state = job.snapshot && job.snapshot.status
-      return state !== 'completed' && state !== 'failed'
+      const jobStatus = job.snapshot && job.snapshot.status
+      return jobStatus !== 'completed' && jobStatus !== 'failed'
     })
     if (unfinished) return
     const idleMinutes = (Date.now() - state.lastAction) / 60000
@@ -141,6 +141,7 @@ export function createTelemetry(ctx) {
 
   // Written next to the engine, so a failure survives the page that produced it.
   function diag(line) {
+    if (!state.DIAG_FILE) return
     try {
       appendFile(state.DIAG_FILE, `${new Date().toISOString()} ${line}\n`, () => undefined)
     } catch { /* diagnostics never break the request */ }

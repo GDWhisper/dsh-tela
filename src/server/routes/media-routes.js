@@ -1,11 +1,12 @@
 // HTTP routes for media uploads, library listing/deletion, ffmpeg tools, frame extraction, concat, and Range streaming.
 import { spawn } from 'node:child_process'
 import { createReadStream, existsSync, promises as fsp } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { streamFileWithRange } from '../media-ffmpeg.js'
 
 export function createRoutes(ctx) {
-  const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
+  const { runOnce, state, jobs, engineBase, sendJson, readJsonBody, services } = ctx
   const { pushState, diag } = services.telemetry
   const { pollJob, safeStem, cleanStem, uniqueFile, videoOutputDir, imageOutputDir, listImagesPage, writeIndexEntry } = services.engine
   const { saveJob, listOutputsPage } = services.longfilm

@@ -12,7 +12,6 @@ import {
   renderRemakeSections,
 } from '../../../remake-harness.js'
 import {
-  DEFAULT_PI_AI_NS,
   SUPPORTED_PI_AI_PROTOCOLS,
   deriveKeyRef,
   extractPiAiProviders,

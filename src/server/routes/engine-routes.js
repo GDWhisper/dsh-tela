@@ -4,13 +4,11 @@ import path from 'node:path'
 import {
   VRAM_CHOICES,
   GPU_CHOICES,
-  IMAGE_OUTPUT_FORMATS,
   DEFAULT_ENGINE_OPTIONS,
   normalizeEngineOptions,
   validateEngineOptions,
   validatePort,
   validateIdleMinutes,
-  engineLaunchSignature,
   parseExtraArgs,
 } from '../../../engine-settings.js'
 
@@ -82,8 +80,8 @@ export function createRoutes(ctx) {
       // here: nothing else asks the engine for progress, and a cached snapshot
       // would freeze every row at "排队 0%" while the render actually finishes.
       const unfinished = [...jobs.values()].filter((job) => {
-        const state = job.snapshot && job.snapshot.status
-        return state !== 'completed' && state !== 'failed'
+        const jobStatus = job.snapshot && job.snapshot.status
+        return jobStatus !== 'completed' && jobStatus !== 'failed'
       })
       if (live) {
         await Promise.all(unfinished.slice(0, 12).map((job) => pollJob(job.id).catch(() => undefined)))
@@ -491,8 +489,6 @@ export function createRoutes(ctx) {
         })
       }
     }
-
-    // One rough idea in, one H3-shaped prompt out, using the model this DSH is
 
     return false
   }

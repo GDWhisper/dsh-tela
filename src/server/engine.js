@@ -2,6 +2,7 @@
 // video job queue, H3-Image execution, and library output index.
 import { spawn } from 'node:child_process'
 import { existsSync, promises as fsp } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {
   VRAM_CHOICES,
@@ -302,7 +303,8 @@ export function createEngineService(ctx) {
   }
 
   async function writeRuntimePreset(pageId, version) {
-    const dir = path.join(services.configStore.profileDir() ? path.join(services.configStore.profileDir(), 'tela-runtime') : path.join(os.tmpdir(), 'dsh-tela-runtime'))
+    const profDir = services.configStore.profileDir()
+    const dir = profDir ? path.join(profDir, 'tela-runtime') : path.join(os.tmpdir(), 'dsh-tela-runtime')
     await fsp.mkdir(dir, { recursive: true })
     const safeId = String(version.id || 'version').replace(/[^A-Za-z0-9_.-]/g, '_')
     const file = path.join(dir, `${pageId}-${safeId}.txt`)
@@ -653,8 +655,8 @@ export function createEngineService(ctx) {
   function failUnfinishedJobs(message) {
     let changed = false
     for (const job of jobs.values()) {
-      const state = job.snapshot && job.snapshot.status
-      if (state === 'completed' || state === 'failed') continue
+      const jobStatus = job.snapshot && job.snapshot.status
+      if (jobStatus === 'completed' || jobStatus === 'failed') continue
       job.snapshot = Object.assign({}, job.snapshot || {}, {
         status: 'failed',
         error: message,

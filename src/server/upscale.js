@@ -1,7 +1,6 @@
 // Super-resolution (RelayVSR / SeedVR2) queue, standalone `tela render` runner, and orphan recovery.
 import { spawn } from 'node:child_process'
 import { existsSync, promises as fsp } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildEngineRenderArgs } from '../../engine-settings.js'
 
@@ -15,8 +14,10 @@ export function createUpscaleService(ctx) {
   const upscales = new Map()
   // Survives a plugin reload: without it a running render becomes an untracked
   // orphan and the panel silently forgets it was ever started.
-  const UPSCALE_STATE_FILE = process.env.TELA_WORKBENCH_UPSCALE_STATE
-    || path.join(path.dirname(state.DIAG_FILE), 'tela-upscale-run.json')
+  function upscaleStateFile() {
+    if (process.env.TELA_WORKBENCH_UPSCALE_STATE) return process.env.TELA_WORKBENCH_UPSCALE_STATE
+    return state.DIAG_FILE ? path.join(path.dirname(state.DIAG_FILE), 'tela-upscale-run.json') : ''
+  }
 
   function upscaleStem(base, factor, kind = 'video') {
     // Keep generated names readable even when the source came from a long upload
@@ -76,11 +77,13 @@ export function createUpscaleService(ctx) {
     return ['render', '-i', file, '--upscaler', spec, '-o', output]
   }
 
-  async function rememberUpscaleRun(state) {
+  async function rememberUpscaleRun(runState) {
+    const targetFile = upscaleStateFile()
+    if (!targetFile) return
     try {
-      await fsp.mkdir(path.dirname(UPSCALE_STATE_FILE), { recursive: true })
-      if (!state) await fsp.rm(UPSCALE_STATE_FILE, { force: true })
-      else await fsp.writeFile(UPSCALE_STATE_FILE, JSON.stringify(state, null, 2), 'utf8')
+      await fsp.mkdir(path.dirname(targetFile), { recursive: true })
+      if (!runState) await fsp.rm(targetFile, { force: true })
+      else await fsp.writeFile(targetFile, JSON.stringify(runState, null, 2), 'utf8')
     } catch { /* best effort */ }
   }
 
@@ -100,9 +103,11 @@ export function createUpscaleService(ctx) {
 
   // Called once on load: adopt the record of a render that outlived the last Host.
   async function recoverUpscaleRun() {
+    const targetFile = upscaleStateFile()
+    if (!targetFile) return
     let saved = null
     try {
-      saved = JSON.parse(await fsp.readFile(UPSCALE_STATE_FILE, 'utf8'))
+      saved = JSON.parse(await fsp.readFile(targetFile, 'utf8'))
     } catch {
       return
     }
@@ -646,6 +651,7 @@ export function createUpscaleService(ctx) {
     upscaleFamilyLabel,
     upscaleModelInfo,
     upscaleLaunchArgs,
+    upscaleStateFile,
     recoverUpscaleRun,
     refreshOrphanUpscales,
     isSeedvrParentDir,

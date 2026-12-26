@@ -139,11 +139,6 @@ export function apply(ctx) {
   const { setHostCtx, attachToolsService, loadImageToolsPreference, telaImageToolsModelNote } = services.imageTools
 
   setHostCtx(ctx)
-  ensureProfileDir().catch(() => undefined)
-
-  // A render left over from the previous Host is adopted (never killed): the user
-  // must still be able to see that something is running.
-  recoverUpscaleRun().catch(() => undefined)
 
   // Discovery runs once at load in the background: the panel asks for /state
   // immediately and should not wait on two child processes.
@@ -153,7 +148,10 @@ export function apply(ctx) {
     await loadRuntimeSettingsFromConfig()
     await ensureConfigMigrated()
     await loadImageToolsPreference()
-    return detectTela()
+    await detectTela()
+    // A render left over from the previous Host is adopted (never killed): run
+    // after applyProfileDirs()/detectTela() so state.DIAG_FILE points to the real base.
+    await recoverUpscaleRun()
   }).catch((error) => diag(`detect failed: ${String((error && error.message) || error)}`))
 
   // Stop the engine when the plugin unloads: an orphaned `tela serve` keeps

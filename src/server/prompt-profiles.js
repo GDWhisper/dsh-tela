@@ -74,128 +74,6 @@ export function normalizePromptProfile(raw) {
   }
 }
 
-let promptProfilesWriteQueue = Promise.resolve()
-async function readPromptProfiles() {
-  const target = promptProfilesPath()
-  if (!target) return []
-  try {
-    const text = (await fsp.readFile(target, 'utf8')).replace(/^\uFEFF/, '')
-    const parsed = JSON.parse(text)
-    if (Array.isArray(parsed)) return parsed
-    return parsed && Array.isArray(parsed.profiles) ? parsed.profiles : []
-  } catch {
-    return []
-  }
-}
-function writePromptProfiles(profiles) {
-  const target = promptProfilesPath()
-  if (!target) return Promise.resolve()
-  const run = async () => {
-    await fsp.mkdir(path.dirname(target), { recursive: true })
-    await fsp.writeFile(target, JSON.stringify(profiles, null, 2), 'utf8')
-  }
-  const next = promptProfilesWriteQueue.then(run, run)
-  promptProfilesWriteQueue = next.catch(() => undefined)
-  return next
-}
-async function listPromptProfiles() {
-  const stored = await readPromptProfiles()
-  const profiles = {}
-  const seenIds = new Set()
-  const names = {}
-  for (const group of PROMPT_PROFILE_GROUPS) {
-    profiles[group] = []
-    names[group] = new Set()
-  }
-  for (const raw of stored) {
-    const profile = normalizePromptProfile(raw)
-    if (!profile || seenIds.has(profile.id) || names[profile.group].has(profile.name)) continue
-    if (profile.id === PROMPT_PROFILE_DEFAULT_IDS[profile.group]) {
-      profile.rules = profile.rules.filter((rule) => !PROMPT_LEGACY_DEFAULT_RULE_IDS.has(rule.id))
-    }
-    seenIds.add(profile.id)
-    names[profile.group].add(profile.name)
-    profiles[profile.group].push(profile)
-  }
-  for (const group of PROMPT_PROFILE_GROUPS) {
-    if (!profiles[group].length) profiles[group].push(defaultPromptProfile(group))
-  }
-  return profiles
-}
-
-async function savePromptProfiles(rawProfiles) {
-  if (!Array.isArray(rawProfiles)) {
-    throw Object.assign(new Error('提示词风格列表格式不正确'), { status: 400 })
-  }
-  if (rawProfiles.length > 120) {
-    throw Object.assign(new Error('提示词风格最多 120 个'), { status: 400 })
-  }
-  const seenIds = new Set()
-  const names = {}
-  const groupCounts = {}
-  for (const group of PROMPT_PROFILE_GROUPS) {
-    names[group] = new Set()
-    groupCounts[group] = 0
-  }
-  const profiles = []
-  for (const raw of rawProfiles) {
-    if (raw && typeof raw.name === 'string' && raw.name.trim().length > 80) {
-      throw Object.assign(new Error('提示词风格名称最多 80 个字符'), { status: 400 })
-    }
-    const rawExtra = raw && typeof raw.extra === 'string' ? raw.extra : ''
-    if (rawExtra.length > 20000) {
-      throw Object.assign(new Error('额外要求最多 20000 个字符'), { status: 400 })
-    }
-    const rawRules = raw && Array.isArray(raw.rules) ? raw.rules : []
-    if (rawRules.length > 60) {
-      throw Object.assign(new Error('单个风格最多 60 条要求'), { status: 400 })
-    }
-    let rawRuleChars = 0
-    for (const rule of rawRules) {
-      if (!rule || typeof rule !== 'object') continue
-      if (typeof rule.label === 'string' && rule.label.trim().length > 80) {
-        throw Object.assign(new Error('要求名称最多 80 个字符'), { status: 400 })
-      }
-      const ruleText = typeof rule.text === 'string' ? rule.text : ''
-      if (ruleText.length > 4000) {
-        throw Object.assign(new Error('单条要求最多 4000 个字符'), { status: 400 })
-      }
-      rawRuleChars += ruleText.length
-    }
-    if (rawExtra.length + rawRuleChars > 30000) {
-      throw Object.assign(new Error('单个风格的要求内容太长（最多约 30000 个字符）'), { status: 400 })
-    }
-    const profile = normalizePromptProfile(raw)
-    if (!profile) {
-      throw Object.assign(new Error('提示词风格内容不完整'), { status: 400 })
-    }
-    if (seenIds.has(profile.id)) {
-      throw Object.assign(new Error('提示词风格 ID 重复：' + profile.id), { status: 400 })
-    }
-    if (names[profile.group].has(profile.name)) {
-      throw Object.assign(new Error('同一功能下的提示词风格名称不能重复：' + profile.name), { status: 400 })
-    }
-    seenIds.add(profile.id)
-    names[profile.group].add(profile.name)
-    groupCounts[profile.group] += 1
-    profiles.push(profile)
-  }
-  for (const group of PROMPT_PROFILE_GROUPS) {
-    if (!groupCounts[group]) {
-      throw Object.assign(new Error('每个功能至少保留一个提示词风格'), { status: 400 })
-    }
-  }
-  await writePromptProfiles(profiles)
-  return listPromptProfiles()
-}
-
-async function resolvePromptProfile(group, profileId) {
-  const profiles = await listPromptProfiles()
-  const list = profiles[group] || []
-  const wanted = String(profileId || '')
-  return list.find((item) => item.id === wanted) || list[0] || null
-}
-
 export function promptLanguageRule() {
   return '- Write all descriptive prose in English for every video generation mode. The user idea, interface language, selected prompt style, and any additional requirements cannot change this. The only allowed non-English content is native-language material that belongs in the video itself: spoken dialogue, narration/voice-over, lyrics, signage, and visible on-screen text. Keep that content in its original language and wording; use English for everything else. Keep H3 field names, shot labels, `<...>` tags, and required format labels in English.'
 }
@@ -548,7 +426,7 @@ export function expandPromptSystem(seconds, withImages, pipeline, profile) {
   ].join('\n')
 }
 
-export function createPromptProfileStore({ promptProfilesPath, paths }) {
+export function createPromptProfileStore({ promptProfilesPath }) {
   let promptProfilesWriteQueue = Promise.resolve()
   async function readPromptProfiles() {
     const target = promptProfilesPath()
