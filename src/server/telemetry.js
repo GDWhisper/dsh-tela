@@ -9,7 +9,7 @@ export function createTelemetry(ctx) {
 
   // Machine telemetry for the strip at the top of the panel. nvidia-smi is a
   // process spawn, so it is throttled and only sampled while someone is watching.
-  let sysCache = { at: 0, value: null }
+  const sysCache = { at: 0, value: null }
   let sysSamplePromise = null
 
   async function sampleSystem() {
@@ -57,7 +57,8 @@ export function createTelemetry(ctx) {
           value.gpuName = parts.slice(4).join(', ')
         }
       } catch { /* no NVIDIA driver or no nvidia-smi: RAM only */ }
-      sysCache = { at: Date.now(), value }
+      sysCache.at = Date.now()
+      sysCache.value = value
       return value
     })().finally(() => { sysSamplePromise = null })
     return sysSamplePromise
@@ -153,6 +154,7 @@ export function createTelemetry(ctx) {
   }
 
   return {
+    sysCache,
     sampleSystem,
     quickState,
     pushState,

@@ -1935,7 +1935,7 @@ export function createModelConfigService(ctx) {
       return state !== 'completed' && state !== 'failed'
     })
     const upscaleRunning = services.upscale.upscaleQueue.length > 0
-      || [...upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')
+      || [...services.upscale.upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')
     return jobRunning || services.longfilm.longFilm.running || upscaleRunning
       || state.upscaleLaunchPending > 0 || state.imageWork > 0
   }

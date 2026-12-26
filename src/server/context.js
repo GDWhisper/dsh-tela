@@ -26,6 +26,7 @@ export function sendJson(res, code, value) {
   const body = JSON.stringify(value)
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   res.end(body)
+  return true
 }
 
 export async function readJsonBody(req) {

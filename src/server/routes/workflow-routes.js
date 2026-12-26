@@ -1,0 +1,335 @@
+// HTTP routes for video/image generation jobs, long-film planning/runs, and super-resolution queues.
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { validateLongVideoPlan, longVideoFramesToSeconds } from '../../../longfilm-harness.js'
+
+export function createRoutes(ctx) {
+  const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
+  const { readConfig } = services.configStore
+  const { sysCache, pushState, diag } = services.telemetry
+  const { health, submitJob, executeImageWork } = services.engine
+  const { upscales, upscaleQueue, findRelayVae, findUpscalers, startUpscale, upscaleSnapshot, clearFinishedUpscales, enqueueUpscales, pumpUpscale } = services.upscale
+  const { longFilm, longFilmSnapshot, startLongFilm } = services.longfilm
+  const { pageConfigFor, pageVersionFor, validateVersion } = services.modelConfig
+  const { resolvePromptProfile } = services.promptProfiles
+  const { isSelectionBackendAvailable, resolveActiveLlm, trFor, noModelMessage, noVisionMessage, LONG_VIDEO_IMAGE_EXTS, prepareLongVideoStyleProfile, generateLongVideoPlan } = services.llmBridge
+  const { telaInstall } = services.installer
+
+  return async function route(req, res, host, url, sub, method) {
+    if (sub === '/jobs' && method === 'POST') {
+      if (telaInstall.running) {
+        return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再提交任务' })
+      }
+      // An adopted engine has no child handle but is perfectly usable.
+      const live = Boolean(engine.child || engine.adopted)
+      const snapshot = live ? await health() : null
+      if (!snapshot || !snapshot.ready) {
+        diag(`jobs rejected child=${Boolean(engine.child)} adopted=${Boolean(engine.adopted)} health=${Boolean(snapshot)}`)
+        return sendJson(res, 409, {
+          error: live ? '引擎还在加载权重，稍等它就绪' : '引擎没有在运行，先点「启动当前功能引擎」',
+        })
+      }
+      const body = await readJsonBody(req)
+      diag(`jobs submit first=${body.first || '-'} last=${body.last || '-'} size=${body.size} frames=${body.frames} prompt=${String(body.prompt || '').length}ch`)
+    try {
+      const record = await submitJob(body)
+      diag(`jobs accepted id=${record.id}`)
+      return sendJson(res, 200, record)
+    } catch (error) {
+      diag(`jobs failed: ${String(error && error.message || error)}`)
+      if (error && error.statusCode === 400) {
+        return sendJson(res, 400, { error: String(error.message || error) })
+      }
+      throw error
+    }
+    }
+
+    // Synchronous image work. Unlike a video job there is no queue id to poll:
+    // the engine returns the finished bytes in this request. The three routes
+    // share one lock because only one request may use the engine at a time.
+    const imageRoute = sub === '/image/generate'
+      ? 'text'
+      : (sub === '/image/edit' ? 'edit' : (sub === '/image/redraw' ? 'redraw' : ''))
+    if (imageRoute && method === 'POST') {
+      try {
+        const body = await readJsonBody(req).catch(() => ({}))
+        const result = await executeImageWork(imageRoute, body)
+        return sendJson(res, 200, result)
+      } catch (error) {
+        const message = String(error && error.message || error)
+        diag(`image generation failed: ${message}`)
+        const videoVaeHint = imageRoute !== 'text' && /video VAE encoder not found/i.test(message)
+          ? '。图生图/改图需要视频 VAE：请在对应的图片模型版本里选择「视频 VAE」'
+          : ''
+        return sendJson(res, error.status || 400, { error: message + videoVaeHint })
+      }
+    }
+
+    // Long-video dynamic plan: the model decides the segment count and each
+    // segment's frame count before any final prompt is written. Segment prompts
+    // are written later, during the long-film run, from the real first frames.
+    if (sub === '/long-video/plan' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const language = body.language === 'en' ? 'en' : 'zh'
+      const mode = body.mode === 'firstframe' ? 'firstframe' : 'text'
+      const idea = String(body.idea || '').trim()
+      const firstFile = String(body.first || '').trim()
+      const tr = (zh, en) => (language === 'en' ? en : zh)
+      if (mode === 'text' && !idea) {
+        return sendJson(res, 400, { error: tr('先写整体想法', 'Write the overall story idea first.') })
+      }
+      if (mode === 'firstframe') {
+        if (!firstFile) {
+          return sendJson(res, 400, { error: tr('先上传第 1 段首帧', 'Upload the first frame for the first clip first.') })
+        }
+        if (!existsSync(firstFile) || !LONG_VIDEO_IMAGE_EXTS.has(path.extname(firstFile).toLowerCase())) {
+          return sendJson(res, 400, { error: tr('首帧图片不存在或格式不支持', 'The first-frame image is missing or not a supported image file.') })
+        }
+      }
+      const llm = host && host.ctx ? host.ctx.get('llm') : undefined
+      const selection = await resolveActiveLlm(host)
+      const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
+      if (!selection || !isSelectionBackendAvailable(host, selection)) {
+        return sendJson(res, 503, { error: noModelMessage(selection, language) })
+      }
+      if (mode === 'firstframe' && selection.source !== 'ntr' && !attachments) {
+        return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
+      }
+      try {
+        const result = await generateLongVideoPlan({
+          host, llm, selection, attachments, mode, idea, firstFile,
+        })
+        const totalFrames = result.plan.segments.reduce((sum, segment) => sum + segment.frames, 0)
+        diag(`long-video plan ${selection.provider}${selection.model ? '/' + selection.model : ''} mode=${mode} segments=${result.plan.segments.length} frames=${totalFrames} images=${mode === 'firstframe' ? 1 : 0} repairs=${result.retries}`)
+        return sendJson(res, 200, {
+          plan: result.plan,
+          mode,
+          provider: selection.provider,
+          model: selection.model,
+          images: mode === 'firstframe' ? 1 : 0,
+          retries: result.retries,
+          totalFrames,
+          totalSeconds: Number(longVideoFramesToSeconds(totalFrames).toFixed(3)),
+        })
+      } catch (error) {
+        const issues = Array.isArray(error && error.details) ? error.details : []
+        const message = issues.length
+          ? tr('AI 长视频计划未通过校验：' + issues.join('；'), 'The AI long-video plan failed validation: ' + issues.join('; '))
+          : tr('生成 AI 长视频计划失败：' + String((error && error.message) || error), 'Failed to generate the AI long-video plan: ' + String((error && error.message) || error))
+        diag(`long-video plan failed: ${message}`)
+        return sendJson(res, Number(error && error.status) || 502, {
+          error: message,
+          details: issues.length ? issues : null,
+        })
+      }
+    }
+
+    // Long video: run the segment list in order, chaining the last frame of each
+    // clip into the next shot's first frame, then merge everything at the end.
+    if (sub === '/long-film/start' && method === 'POST') {
+      if (telaInstall.running) {
+        return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再开始长视频' })
+      }
+      const live = Boolean(engine.child || engine.adopted)
+      const snapshot = live ? await health() : null
+      if (!snapshot || !snapshot.ready) {
+        return sendJson(res, 409, {
+          error: live ? '引擎还在加载权重，等它就绪' : '引擎没有在运行，先点「启动当前功能引擎」',
+        })
+      }
+      if (longFilm.running) return sendJson(res, 409, { error: '已经有一条长视频在跑' })
+      const longConfig = await readConfig()
+      const longFl = pageVersionFor(longConfig, 'fl', pageConfigFor(longConfig, 'fl') && pageConfigFor(longConfig, 'fl').activeVersionId)
+      if ((longFl && longFl.kind === 'latent')
+        || (engine.session && engine.session.kind === 'latent')) {
+      return sendJson(res, 400, { error: '长视频暂不支持二采；请先在首尾帧页切换回 Pika H3 或其他 H3。' })
+      }
+      const body = await readJsonBody(req)
+      const shots = Array.isArray(body.shots) ? body.shots : []
+      const language = body.lang === 'en' ? 'en' : 'zh'
+      const tr = (zh, en) => (language === 'en' ? en : zh)
+      const dynamicInput = body.dynamic && typeof body.dynamic === 'object' && !Array.isArray(body.dynamic)
+        ? body.dynamic
+        : null
+      let dynamic = null
+      if (dynamicInput) {
+        const checkedPlan = validateLongVideoPlan(dynamicInput.plan)
+        if (!checkedPlan.ok) {
+          return sendJson(res, 400, {
+            error: tr(
+              'AI 长视频计划无效：' + checkedPlan.issues.join('；'),
+              'Invalid AI long-video plan: ' + checkedPlan.issues.join('; '),
+            ),
+            details: checkedPlan.issues,
+          })
+        }
+        const plan = checkedPlan.plan
+        if (shots.length !== plan.segments.length) {
+          return sendJson(res, 400, {
+            error: tr(
+              '片段列表与 AI 计划数量不一致，请重新生成 AI 计划',
+              'The shot list does not match the AI plan. Regenerate the AI plan.',
+            ),
+          })
+        }
+        const mode = dynamicInput.mode === 'firstframe' ? 'firstframe' : 'text'
+        if (mode === 'firstframe') {
+          const firstFrame = String(shots[0] && shots[0].first || '').trim()
+          if (!firstFrame) {
+            return sendJson(res, 400, {
+              error: tr('先上传第 1 段首帧', 'Upload the first frame for the first clip first.'),
+            })
+          }
+          if (!existsSync(firstFrame) || !LONG_VIDEO_IMAGE_EXTS.has(path.extname(firstFrame).toLowerCase())) {
+            return sendJson(res, 400, {
+              error: tr('首帧图片不存在或格式不支持', 'The first-frame image is missing or not a supported image file.'),
+            })
+          }
+        }
+        for (let i = 0; i < shots.length; i += 1) {
+          if (!shots[i].size) {
+            return sendJson(res, 400, {
+              error: tr('第 ' + (i + 1) + ' 段缺少尺寸', 'Clip ' + (i + 1) + ' is missing its size.'),
+            })
+          }
+          shots[i].frames = plan.segments[i].frames
+          shots[i].prompt = ''
+        }
+        // Text-only plans promise that clip 1 has no real starting image. Never
+        // let an uploaded first frame leak into that mode; first-frame plans are
+        // the only dynamic mode that uses it.
+        if (mode === 'text' && shots[0]) shots[0].first = ''
+        const llm = host && host.ctx ? host.ctx.get('llm') : undefined
+        const selection = await resolveActiveLlm(host)
+        const attachments = host && host.ctx ? host.ctx.get('attachments') : undefined
+        if (!selection || !isSelectionBackendAvailable(host, selection)) {
+          return sendJson(res, 503, { error: noModelMessage(selection, language) })
+        }
+        if (selection.source !== 'ntr' && !attachments) {
+          return sendJson(res, 503, { error: tr('这个 DSH 里没有可用的附件服务', 'No DSH attachment service is available.') })
+        }
+        const profile = prepareLongVideoStyleProfile(
+          await resolvePromptProfile('long', dynamicInput.promptProfileId),
+        )
+        dynamic = {
+          plan,
+          mode,
+          idea: String(dynamicInput.idea || body.idea || '').trim(),
+          profile,
+          host,
+          llm,
+          selection,
+          attachments,
+        }
+      } else {
+        if (shots.length < 2) return sendJson(res, 400, { error: '至少需要 2 个片段，每段都要有提示词' })
+        for (let i = 0; i < shots.length; i += 1) {
+          if (!String(shots[i].prompt || '').trim()) {
+            return sendJson(res, 400, { error: '第 ' + (i + 1) + ' 段没有提示词' })
+          }
+          if (!shots[i].size || !shots[i].frames) {
+            return sendJson(res, 400, { error: '第 ' + (i + 1) + ' 段缺少尺寸或帧数' })
+          }
+        }
+      }
+      const result = await startLongFilm(shots, String(body.name || '').trim(), body.lang, dynamic)
+      return sendJson(res, 200, result)
+    }
+
+    if (sub === '/long-film/cancel' && method === 'POST') {
+      if (!longFilm.running) return sendJson(res, 400, { error: '现在没有在跑长视频' })
+      longFilm.cancelRequested = true
+      pushState(true)
+      return sendJson(res, 200, longFilmSnapshot())
+    }
+
+
+    if (sub === '/upscalers' && method === 'GET') {
+      const config = await readConfig().catch(() => ({}))
+      const upscalePage = pageConfigFor(config, 'upscale')
+      const active = pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
+      const vaePath = (active && active.files && active.files.upscalerVae) || findRelayVae(2) || ''
+      return sendJson(res, 200, {
+        items: await findUpscalers(),
+        vae: {
+          path: vaePath,
+          expected: vaePath,
+        },
+        configured: {
+          model: (active && active.files && active.files.upscaler) || config.upscaleModel || '',
+          modelsDir: paths.models || '',
+        },
+        vramTotalMB: sysCache.value ? sysCache.value.vramTotalMB : null,
+      })
+    }
+
+    if (sub === '/upscale' && method === 'POST') {
+      const body = await readJsonBody(req)
+      try {
+        const started = await enqueueUpscales({
+          sources: body.sources || body.source,
+        })
+        return sendJson(res, 200, started)
+      } catch (error) {
+        return sendJson(res, error.status || 500, {
+          error: String((error && error.message) || error),
+          code: error.code || null,
+          pageId: error.pageId || null,
+          versionId: error.versionId || null,
+          details: error.details || null,
+        })
+      }
+    }
+
+    if (sub === '/upscale/clear' && method === 'POST') {
+      const removed = clearFinishedUpscales()
+      if (removed) pushState(true)
+      return sendJson(res, 200, { removed })
+    }
+
+    // "Clear draft" clears finished Person replacement results. Active/queued jobs are
+    // left alone: the engine cannot interrupt them, and they have their own list
+    // in the panel. Hidden completed/failed jobs stay in memory for auto-save but
+    // are omitted from the state lists.
+    if (sub === '/jobs/clear' && method === 'POST') {
+      const body = await readJsonBody(req)
+      if (String(body.kind || '') !== 'remake') {
+        return sendJson(res, 400, { error: 'Unsupported result kind.' })
+      }
+      let cleared = 0
+      for (const job of jobs.values()) {
+        if (job.hidden) continue
+        if (!/^(?:人物替换|换人|person-replacement-|person-swap-)/i.test(job.name || '')) continue
+        const status = (job.snapshot && job.snapshot.status) || 'queued'
+        if (status !== 'completed' && status !== 'failed') continue
+        job.hidden = true
+        cleared += 1
+      }
+      if (cleared) pushState(true)
+      return sendJson(res, 200, { kind: 'remake', cleared })
+    }
+
+    if (sub === '/upscale/cancel' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const record = upscales.get(String(body.id || ''))
+      if (!record) return sendJson(res, 404, { error: '没有这条超分任务' })
+      // An adopted orphan has no handle here; marking it failed would lie while the
+      // GPU keeps working.
+      if (record.status === 'orphan' || !record.child) {
+        if (record.status === 'orphan') {
+          return sendJson(res, 409, { error: '这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe' })
+        }
+      }
+      if (record.child) {
+        try { record.child.kill() } catch { /* already gone */ }
+      }
+      record.cancelled = true
+      record.status = 'failed'
+      record.error = '已取消'
+      pushState(true)
+      return sendJson(res, 200, { id: record.id, status: record.status })
+    }
+
+    return false
+  }
+}

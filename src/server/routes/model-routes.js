@@ -1,0 +1,155 @@
+// HTTP routes for page-scoped model versions, candidate scanning, companion suggestion, prompt profiles, and legacy presets.
+import {
+  classifyGpuProfile,
+  suggestCompanionsForCheckpoint,
+  rankCandidatesForPage,
+  detectPrecisionTier,
+} from '../../../model-recipes.js'
+
+export function createRoutes(ctx) {
+  const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
+  const { sampleSystem } = services.telemetry
+  const { TARGET_PRESET_NAMES } = services.engine
+  const { PAGE_DEFS, presetConfigFor, savePresetFromForm, normaliseVersion, validateVersion, scanModelCandidates, rescanModelCandidates, modelConfigPayload, saveModelVersion, setActiveModelVersion, deleteModelVersion, duplicateModelVersion, hasActiveWork } = services.modelConfig
+  const { listPromptProfiles, savePromptProfiles } = services.promptProfiles
+
+  return async function route(req, res, host, url, sub, method) {
+  if (sub === '/model-config' && method === 'GET') {
+      const pageId = String(url.searchParams.get('page') || 'fl')
+      if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    const payload = await modelConfigPayload(pageId)
+    return sendJson(res, 200, payload)
+  }
+
+  if (sub === '/model-candidates' && (method === 'GET' || method === 'POST')) {
+    const [candidates, sys] = await Promise.all([
+      method === 'POST' ? rescanModelCandidates() : scanModelCandidates(),
+      sampleSystem(),
+    ])
+    return sendJson(res, 200, {
+      candidates,
+      gpuProfile: classifyGpuProfile(sys),
+      scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
+    })
+  }
+
+  if (sub === '/model-config/suggest-companions' && method === 'POST') {
+    const body = await readJsonBody(req)
+    const pageId = String(body.page || '')
+    if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+    const validKinds = PAGE_DEFS[pageId].kinds.map((k) => k.id)
+    const rawKind = String(body.kind || '')
+    const kind = validKinds.includes(rawKind) ? rawKind : (validKinds[0] || '')
+    const checkpointPath = String(body.checkpoint || '')
+    const currentFiles = body.files && typeof body.files === 'object' ? body.files : {}
+    const currentLoras = Array.isArray(body.loras) ? body.loras : []
+    const [candidates, sys] = await Promise.all([scanModelCandidates(), sampleSystem()])
+    const gpuProfile = classifyGpuProfile(sys)
+    const suggestion = suggestCompanionsForCheckpoint(
+      pageId, kind, checkpointPath, currentFiles, currentLoras, candidates, gpuProfile,
+    )
+    const targetTier = detectPrecisionTier(checkpointPath) || gpuProfile.recommendedTier
+    const rankedCandidates = rankCandidatesForPage(pageId, kind, candidates, {
+      targetTier,
+      gpu: gpuProfile,
+    })
+    return sendJson(res, 200, { ok: true, suggestion, rankedCandidates, gpuProfile })
+  }
+
+  if (sub === '/model-config/save' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const pageId = String(body.page || '')
+      if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+      try {
+        const result = await saveModelVersion(pageId, body)
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/model-config/check' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const pageId = String(body.page || '')
+      if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+      try {
+        const result = await saveModelVersion(pageId, body, { dryRun: true })
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/prompt-profiles' && method === 'GET') {
+      return sendJson(res, 200, { promptProfiles: await listPromptProfiles() })
+    }
+
+    if (sub === '/prompt-profiles/save' && method === 'POST') {
+      const body = await readJsonBody(req)
+      try {
+        const promptProfiles = await savePromptProfiles(body && body.profiles)
+        return sendJson(res, 200, { ok: true, promptProfiles })
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/model-config/active' && method === 'POST') {
+      if (hasActiveWork()) return sendJson(res, 409, { error: '当前有任务正在运行，完成后再切换模型版本' })
+      const body = await readJsonBody(req)
+      const pageId = String(body.page || '')
+      if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+      try {
+        const result = await setActiveModelVersion(pageId, String(body.versionId || ''))
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/model-config/delete' && method === 'POST') {
+      if (hasActiveWork()) return sendJson(res, 409, { error: '当前有任务正在运行，完成后再删除模型版本' })
+      const body = await readJsonBody(req)
+      const pageId = String(body.page || '')
+      if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+      try {
+        const result = await deleteModelVersion(pageId, String(body.versionId || ''))
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/model-config/duplicate' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const pageId = String(body.page || '')
+      if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+      try {
+        const result = await duplicateModelVersion(pageId, String(body.versionId || ''))
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/preset-config' && method === 'GET') {
+      const target = String(url.searchParams.get('target') || 'fl')
+      if (!TARGET_PRESET_NAMES[target]) return sendJson(res, 400, { error: '未知页签：' + target })
+      return sendJson(res, 200, await presetConfigFor(target))
+    }
+
+    if (sub === '/preset-save' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const target = String(body.target || '')
+      try {
+        const saved = await savePresetFromForm(target, body)
+        return sendJson(res, 200, { ok: true, ...saved })
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+
+    return false
+  }
+}
