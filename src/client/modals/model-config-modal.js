@@ -39,7 +39,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   const suggestSeqRef = React.useRef(0)
   const mountedRef = React.useRef(true)
   const autoActivateRef = React.useRef(Boolean(startNew))
-  const autoFilledNameRef = React.useRef('')
+  const autoFilledRef = React.useRef(null)
   React.useEffect(() => () => {
     mountedRef.current = false
     suggestSeqRef.current += 1
@@ -64,7 +64,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   function resetTransient() {
     suggestSeqRef.current += 1
-    autoFilledNameRef.current = ''
+    autoFilledRef.current = null
     setDirty(false)
     setError('')
     setNotice('')
@@ -276,6 +276,14 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     } catch { /* non-fatal: manual selection still works */ }
   }
 
+  function suggestedNameForKind(targetKind, tier, label) {
+    const baseName = String((data && data.defaults && data.defaults[targetKind] && data.defaults[targetKind].name) || '').trim()
+    if (pageId === 'upscale') return baseName || String(label || '').trim()
+    if (!baseName) return ''
+    const tierText = String(tier || '').trim().toUpperCase()
+    return tierText ? baseName + ' (' + tierText + ')' : baseName
+  }
+
   function applyRecommendedStack(stack) {
     if (!draft || !stack || !stack.supported || saving) return
     suggestSeqRef.current += 1
@@ -304,15 +312,13 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     }
     let nextName = draft.name
     const currentName = String(draft.name || '').trim()
+    const autoFilled = autoFilledRef.current
     // Keep updating the suggested name when switching stacks until the user enters one manually.
-    if (!draft.id && (!currentName || (autoFilledNameRef.current && currentName === autoFilledNameRef.current))) {
-      const baseName = String((data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name) || '').trim()
-      let suggestedName = ''
-      if (pageId === 'upscale') suggestedName = baseName || String(stack.label || '').trim()
-      else if (baseName) suggestedName = baseName + ' (' + String(stack.tier || '').toUpperCase() + ')'
+    if (!draft.id && (!currentName || (autoFilled && currentName === autoFilled.name))) {
+      const suggestedName = suggestedNameForKind(nextKind, stack.tier, stack.label)
       if (suggestedName) {
         nextName = suggestedName
-        autoFilledNameRef.current = suggestedName
+        autoFilledRef.current = { name: suggestedName, tier: String(stack.tier || '').trim() }
       }
     }
     const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras })
@@ -381,8 +387,18 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       }
       for (const [key, value] of Object.entries(defaults)) params[key] = value
     }
+    let nextName = draft.name
+    const currentName = String(draft.name || '').trim()
+    const autoFilled = autoFilledRef.current
+    if (!draft.id && kind !== draft.kind && autoFilled && currentName === autoFilled.name) {
+      const suggestedName = suggestedNameForKind(kind, autoFilled.tier, '')
+      if (suggestedName) {
+        nextName = suggestedName
+        autoFilledRef.current = { name: suggestedName, tier: pageId === 'upscale' ? kind : autoFilled.tier }
+      }
+    }
     touch(Object.assign({}, draft, {
-      kind, files, params,
+      kind, name: nextName, files, params,
       latentPlan: '',
       latentCustomSteps: '',
       latentRecipe: '',
@@ -531,7 +547,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         activeVersionId: (out && out.activeVersionId) || prev.activeVersionId,
       })
     })
-    autoFilledNameRef.current = ''
+    autoFilledRef.current = null
     setDirty(false)
     setConfirmRoles({})
     setConfirmMigration(false)
@@ -1580,7 +1596,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     className: 'tw-cfg-input', value: draft.name || '', placeholder: '例如：Pika H3、Pi-H3 1.5（DWD）',
           disabled: saving, autoFocus: isNewDraft,
           onChange: (event) => {
-            autoFilledNameRef.current = ''
+            autoFilledRef.current = null
             touch(Object.assign({}, draft, { name: event.target.value }))
           },
         })),

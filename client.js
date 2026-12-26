@@ -10078,7 +10078,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const suggestSeqRef = import_react13.default.useRef(0);
     const mountedRef = import_react13.default.useRef(true);
     const autoActivateRef = import_react13.default.useRef(Boolean(startNew));
-    const autoFilledNameRef = import_react13.default.useRef("");
+    const autoFilledRef = import_react13.default.useRef(null);
     import_react13.default.useEffect(() => () => {
       mountedRef.current = false;
       suggestSeqRef.current += 1;
@@ -10102,7 +10102,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(runWithDiscard, "runWithDiscard");
     function resetTransient() {
       suggestSeqRef.current += 1;
-      autoFilledNameRef.current = "";
+      autoFilledRef.current = null;
       setDirty(false);
       setError("");
       setNotice("");
@@ -10306,6 +10306,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }
     __name(autoPairAfterCheckpoint, "autoPairAfterCheckpoint");
+    function suggestedNameForKind(targetKind, tier, label) {
+      const baseName2 = String(data && data.defaults && data.defaults[targetKind] && data.defaults[targetKind].name || "").trim();
+      if (pageId === "upscale") return baseName2 || String(label || "").trim();
+      if (!baseName2) return "";
+      const tierText = String(tier || "").trim().toUpperCase();
+      return tierText ? baseName2 + " (" + tierText + ")" : baseName2;
+    }
+    __name(suggestedNameForKind, "suggestedNameForKind");
     function applyRecommendedStack(stack) {
       if (!draft || !stack || !stack.supported || saving) return;
       suggestSeqRef.current += 1;
@@ -10333,14 +10341,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       let nextName = draft.name;
       const currentName = String(draft.name || "").trim();
-      if (!draft.id && (!currentName || autoFilledNameRef.current && currentName === autoFilledNameRef.current)) {
-        const baseName2 = String(data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name || "").trim();
-        let suggestedName = "";
-        if (pageId === "upscale") suggestedName = baseName2 || String(stack.label || "").trim();
-        else if (baseName2) suggestedName = baseName2 + " (" + String(stack.tier || "").toUpperCase() + ")";
+      const autoFilled = autoFilledRef.current;
+      if (!draft.id && (!currentName || autoFilled && currentName === autoFilled.name)) {
+        const suggestedName = suggestedNameForKind(nextKind, stack.tier, stack.label);
         if (suggestedName) {
           nextName = suggestedName;
-          autoFilledNameRef.current = suggestedName;
+          autoFilledRef.current = { name: suggestedName, tier: String(stack.tier || "").trim() };
         }
       }
       const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras });
@@ -10409,8 +10415,19 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
         for (const [key, value] of Object.entries(defaults)) params[key] = value;
       }
+      let nextName = draft.name;
+      const currentName = String(draft.name || "").trim();
+      const autoFilled = autoFilledRef.current;
+      if (!draft.id && kind !== draft.kind && autoFilled && currentName === autoFilled.name) {
+        const suggestedName = suggestedNameForKind(kind, autoFilled.tier, "");
+        if (suggestedName) {
+          nextName = suggestedName;
+          autoFilledRef.current = { name: suggestedName, tier: pageId === "upscale" ? kind : autoFilled.tier };
+        }
+      }
       touch(Object.assign({}, draft, {
         kind,
+        name: nextName,
         files,
         params,
         latentPlan: "",
@@ -10559,7 +10576,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           activeVersionId: out && out.activeVersionId || prev.activeVersionId
         });
       });
-      autoFilledNameRef.current = "";
+      autoFilledRef.current = null;
       setDirty(false);
       setConfirmRoles({});
       setConfirmMigration(false);
@@ -11882,7 +11899,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               disabled: saving,
               autoFocus: isNewDraft,
               onChange: /* @__PURE__ */ __name((event) => {
-                autoFilledNameRef.current = "";
+                autoFilledRef.current = null;
                 touch(Object.assign({}, draft, { name: event.target.value }));
               }, "onChange")
             })),
