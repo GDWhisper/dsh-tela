@@ -10078,6 +10078,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const suggestSeqRef = import_react13.default.useRef(0);
     const mountedRef = import_react13.default.useRef(true);
     const autoActivateRef = import_react13.default.useRef(Boolean(startNew));
+    const autoFilledNameRef = import_react13.default.useRef("");
     import_react13.default.useEffect(() => () => {
       mountedRef.current = false;
       suggestSeqRef.current += 1;
@@ -10101,6 +10102,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(runWithDiscard, "runWithDiscard");
     function resetTransient() {
       suggestSeqRef.current += 1;
+      autoFilledNameRef.current = "";
       setDirty(false);
       setError("");
       setNotice("");
@@ -10330,10 +10332,16 @@ You can let the plugin move the path and save, or continue saving with the curre
         loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.loraApply || "fold" }];
       }
       let nextName = draft.name;
-      if (!draft.id && !String(draft.name || "").trim()) {
-        const baseName2 = data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name || "";
-        if (pageId === "upscale") nextName = baseName2 || stack.label;
-        else if (baseName2) nextName = baseName2 + " (" + String(stack.tier || "").toUpperCase() + ")";
+      const currentName = String(draft.name || "").trim();
+      if (!draft.id && (!currentName || autoFilledNameRef.current && currentName === autoFilledNameRef.current)) {
+        const baseName2 = String(data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name || "").trim();
+        let suggestedName = "";
+        if (pageId === "upscale") suggestedName = baseName2 || String(stack.label || "").trim();
+        else if (baseName2) suggestedName = baseName2 + " (" + String(stack.tier || "").toUpperCase() + ")";
+        if (suggestedName) {
+          nextName = suggestedName;
+          autoFilledNameRef.current = suggestedName;
+        }
       }
       const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras });
       touch(nextDraft);
@@ -10551,6 +10559,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           activeVersionId: out && out.activeVersionId || prev.activeVersionId
         });
       });
+      autoFilledNameRef.current = "";
       setDirty(false);
       setConfirmRoles({});
       setConfirmMigration(false);
@@ -11872,7 +11881,10 @@ You can let the plugin move the path and save, or continue saving with the curre
               placeholder: "例如：Pika H3、Pi-H3 1.5（DWD）",
               disabled: saving,
               autoFocus: isNewDraft,
-              onChange: /* @__PURE__ */ __name((event) => touch(Object.assign({}, draft, { name: event.target.value })), "onChange")
+              onChange: /* @__PURE__ */ __name((event) => {
+                autoFilledNameRef.current = "";
+                touch(Object.assign({}, draft, { name: event.target.value }));
+              }, "onChange")
             })),
             kinds.length > 1 ? field("模型类型", h("select", {
               className: "tw-cfg-select",

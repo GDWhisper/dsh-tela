@@ -39,6 +39,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   const suggestSeqRef = React.useRef(0)
   const mountedRef = React.useRef(true)
   const autoActivateRef = React.useRef(Boolean(startNew))
+  const autoFilledNameRef = React.useRef('')
   React.useEffect(() => () => {
     mountedRef.current = false
     suggestSeqRef.current += 1
@@ -63,6 +64,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   function resetTransient() {
     suggestSeqRef.current += 1
+    autoFilledNameRef.current = ''
     setDirty(false)
     setError('')
     setNotice('')
@@ -301,10 +303,17 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.loraApply || 'fold' }]
     }
     let nextName = draft.name
-    if (!draft.id && !String(draft.name || '').trim()) {
-      const baseName = (data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name) || ''
-      if (pageId === 'upscale') nextName = baseName || stack.label
-      else if (baseName) nextName = baseName + ' (' + String(stack.tier || '').toUpperCase() + ')'
+    const currentName = String(draft.name || '').trim()
+    // Keep updating the suggested name when switching stacks until the user enters one manually.
+    if (!draft.id && (!currentName || (autoFilledNameRef.current && currentName === autoFilledNameRef.current))) {
+      const baseName = String((data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name) || '').trim()
+      let suggestedName = ''
+      if (pageId === 'upscale') suggestedName = baseName || String(stack.label || '').trim()
+      else if (baseName) suggestedName = baseName + ' (' + String(stack.tier || '').toUpperCase() + ')'
+      if (suggestedName) {
+        nextName = suggestedName
+        autoFilledNameRef.current = suggestedName
+      }
     }
     const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras })
     touch(nextDraft)
@@ -522,6 +531,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         activeVersionId: (out && out.activeVersionId) || prev.activeVersionId,
       })
     })
+    autoFilledNameRef.current = ''
     setDirty(false)
     setConfirmRoles({})
     setConfirmMigration(false)
@@ -1569,7 +1579,10 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         field('版本名称', h('input', {
     className: 'tw-cfg-input', value: draft.name || '', placeholder: '例如：Pika H3、Pi-H3 1.5（DWD）',
           disabled: saving, autoFocus: isNewDraft,
-          onChange: (event) => touch(Object.assign({}, draft, { name: event.target.value })),
+          onChange: (event) => {
+            autoFilledNameRef.current = ''
+            touch(Object.assign({}, draft, { name: event.target.value }))
+          },
         })),
         kinds.length > 1 ? field('模型类型', h('select', {
           className: 'tw-cfg-select', value: draft.kind, disabled: saving,
