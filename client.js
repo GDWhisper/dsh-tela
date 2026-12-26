@@ -2329,8 +2329,8 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-cfg-disclosure{border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);padding:0;min-width:0}',
         '.tw-cfg-disclosure>summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none}',
         '.tw-cfg-disclosure>summary::-webkit-details-marker{display:none}',
-        '.tw-cfg-disclosure>summary::after{content:"▾";font-size:11px;color:var(--dsw-alias-label-secondary);transition:transform .15s ease}',
-        '.tw-cfg-disclosure[open]>summary::after{transform:rotate(180deg)}',
+        '.tw-cfg-disclosure>summary::after{content:"";width:7px;height:7px;flex:0 0 auto;border-right:1.6px solid var(--dsw-alias-label-secondary);border-bottom:1.6px solid var(--dsw-alias-label-secondary);transform:translateY(-2px) rotate(45deg);transition:transform .15s ease;margin-right:4px}',
+        '.tw-cfg-disclosure[open]>summary::after{transform:translateY(1px) rotate(-135deg)}',
         '.tw-cfg-disclosure>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:10px}',
         '.tw-cfg-disclosure-body{padding:0 12px 12px;display:grid;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}',
         '.tw-settings-section{border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px;display:grid;gap:10px;min-width:0}',
@@ -2342,7 +2342,11 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-settings-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
         '.tw-settings-field{display:grid;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary);min-width:0}',
         '.tw-settings-field-label{color:var(--dsw-alias-label-primary);font-weight:500;font-size:12px}',
-        '.tw-settings-input,.tw-settings-select,.tw-settings-textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);outline:none}',
+        '.tw-settings-input,.tw-settings-textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);outline:none}',
+        '.tw-settings-modal{display:flex;flex-direction:column;width:min(760px,100%);max-width:100%;max-height:100%;overflow:hidden;box-sizing:border-box;padding:0!important;word-break:break-word}',
+        '.tw-settings-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px;display:grid;gap:12px;align-content:start}',
+        '.tw-settings-modal-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
+        '.tw-settings-modal-foot{flex:0 0 auto;display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:12px 18px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
         '.tw-settings-input:focus-visible,.tw-settings-select:focus-visible,.tw-settings-textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent);outline-offset:0}',
         '.tw-settings-textarea{min-height:68px;resize:vertical;line-height:1.5}',
         '.tw-shell[data-tw-narrow~="560"] .tw-settings-row{grid-template-columns:minmax(0,1fr)}',
@@ -16404,7 +16408,7 @@ const normalizeRefSlots = (refs, limit) => {
             control,
             hint ? rawH('span', { style: { fontSize: 11, color: c.text2, lineHeight: 1.5 } }, hint) : null)
           const optSelect = (key, options, fallbackLabel) => rawH('select', {
-            className: 'tw-settings-select',
+            className: 'tw-cfg-select',
             value: opts[key] || '',
             disabled: settingsForm.saving,
             onChange: (event) => setOpt(key, event.target.value),
@@ -16417,19 +16421,19 @@ const normalizeRefSlots = (refs, limit) => {
             onClick: (event) => { if (event.target === event.currentTarget) setSettingsForm(null) },
           },
           rawH('section', {
-            className: 'tw-card tw-form',
+            className: 'tw-card tw-form tw-settings-modal',
             role: 'dialog',
             'aria-modal': true,
             'aria-label': st('引擎设置', 'Engine Settings'),
-            style: { padding: 18, display: 'grid', gap: 12, width: 'min(760px, 100%)', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', alignContent: 'start', wordBreak: 'break-word' },
           },
-          rawH('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+          rawH('div', { className: 'tw-settings-modal-head' },
             rawH('div', { style: { fontSize: 15, fontWeight: 500, color: c.text } }, st('引擎设置', 'Engine Settings')),
             rawH('div', { style: { flex: 1 } }),
             rawH('button', {
               type: 'button', onClick: () => setSettingsForm(null), title: st('关闭', 'Close'), 'aria-label': st('关闭', 'Close'),
               style: { border: 'none', background: 'transparent', color: c.text2, fontSize: 15, cursor: 'pointer', padding: 4, lineHeight: 1 },
             }, '✕')),
+          rawH('div', { className: 'tw-settings-modal-body' },
           rawH('div', { className: 'tw-settings-note' },
             st('所有改动统一在点击「保存」后写入配置；「取消」会丢弃本次修改。标记「重启生效」的项目将在下次启动引擎时生效。界面显示偏好请点击顶栏的「工作台设置」。',
               'All changes are persisted only when you click Save; Cancel discards edits. Items marked "restart required" apply on the next engine start. For UI preferences, open Workbench Settings in the header.')),
@@ -16519,14 +16523,14 @@ const normalizeRefSlots = (refs, limit) => {
               rawH('div', { className: 'tw-settings-section-hint' }, st('超分同样应用显存与 GPU 上限', 'VRAM & GPU caps also apply to upscaling'))),
             rawH('div', { className: 'tw-settings-row' },
               sField(st('显存上限（--vram-budget）', 'VRAM budget (--vram-budget)'), rawH('select', {
-                className: 'tw-settings-select',
+                className: 'tw-cfg-select',
                 value: settingsForm.vramBudget || 'auto',
                 disabled: settingsForm.saving,
                 onChange: (event) => setField('vramBudget', event.target.value),
               }, [rawH('option', { key: 'auto', value: 'auto' }, st('自动', 'Auto'))].concat(
                 usableVram.map((size) => rawH('option', { key: size, value: size + 'gb' }, size + ' GB'))))),
               sField(st('GPU 上限（--gpu-limit）', 'GPU limit (--gpu-limit)'), rawH('select', {
-                className: 'tw-settings-select',
+                className: 'tw-cfg-select',
                 value: String(settingsForm.gpuLimit ?? 100),
                 disabled: settingsForm.saving,
                 onChange: (event) => setField('gpuLimit', event.target.value),
@@ -16612,8 +16616,8 @@ const normalizeRefSlots = (refs, limit) => {
                     Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH('div', { key: i }, '· ' + w)))
                 : null)),
 
-          settingsForm.error ? rawH('div', { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null,
-          rawH('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
+          settingsForm.error ? rawH('div', { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null),
+          rawH('div', { className: 'tw-settings-modal-foot' },
             button(st('取消', 'Cancel'), () => setSettingsForm(null), { disabled: settingsForm.saving }),
             button(settingsForm.saving ? st('保存中…', 'Saving…') : st('保存', 'Save'), saveSettings, { primary: true, disabled: settingsForm.saving }))))
         })() : null,
