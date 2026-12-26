@@ -8932,8 +8932,8 @@ const normalizeRefSlots = (refs, limit) => {
     }
 
     function PluginBundleConfig(props) {
-      if (props && props.view && props.view !== 'page') return null
       const lang = useUiLang()
+      if (props && props.view && props.view !== 'page') return null
       return rawH('div', { className: 'tw-plugin-config' },
         rawH('div', { className: 'tw-plugin-config-title' }, lang === 'en' ? 'Interface' : '界面显示'),
         rawH(HeaderEntrySetting))
@@ -9170,27 +9170,6 @@ const normalizeRefSlots = (refs, limit) => {
       React.useEffect(() => {
         try { window.localStorage.setItem(TAB_KEY, tab) } catch { /* storage blocked */ }
       }, [tab])
-      React.useEffect(() => {
-        const container = navScrollRef.current
-        if (!container) return
-        const active = container.querySelector('.tw-nav-tab.is-active')
-        if (active) {
-          const target = active.closest('.tw-nav-pair') || active
-          const view = container.getBoundingClientRect()
-          const item = target.getBoundingClientRect()
-          const leftPad = container.scrollLeft > 1 ? 40 : 8
-          const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8
-          if (item.left < view.left + leftPad) {
-            container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item.left))
-          } else if (item.right > view.right - rightPad) {
-            const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth)
-            container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item.right - (view.right - rightPad)))
-          }
-        }
-        syncNavOverflow()
-        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(syncNavOverflow) : null
-        return () => { if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
-      }, [tab, uiLang, modelPages, syncNavOverflow])
       React.useEffect(() => {
         const container = navScrollRef.current
         if (!container) return undefined
@@ -11580,7 +11559,29 @@ const normalizeRefSlots = (refs, limit) => {
       const jobs = state ? state.jobs : []
       const outputs = state ? state.outputs : []
       const log = state ? state.log : []
-      const modelPages = (state && state.modelPages) || {}
+      const modelPagesState = state && state.modelPages
+      const modelPages = modelPagesState || {}
+      React.useEffect(() => {
+        const container = navScrollRef.current
+        if (!container) return
+        const active = container.querySelector('.tw-nav-tab.is-active')
+        if (active) {
+          const target = active.closest('.tw-nav-pair') || active
+          const view = container.getBoundingClientRect()
+          const item = target.getBoundingClientRect()
+          const leftPad = container.scrollLeft > 1 ? 40 : 8
+          const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8
+          if (item.left < view.left + leftPad) {
+            container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item.left))
+          } else if (item.right > view.right - rightPad) {
+            const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth)
+            container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item.right - (view.right - rightPad)))
+          }
+        }
+        syncNavOverflow()
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(syncNavOverflow) : null
+        return () => { if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
+      }, [tab, uiLang, modelPagesState, syncNavOverflow])
 
       const longFilmInfo = (state && state.longFilm) || {
         running: false, stage: '', index: 0, total: 0, clips: [], error: '',
