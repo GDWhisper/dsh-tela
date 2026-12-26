@@ -1251,6 +1251,40 @@ window.__ModuleLoader__.load({
       '按官方 H3-Image 提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）': 'Expand with AI using the official H3-Image prompt requirements and the model in LLM Settings',
       '按官方 H3-Image 重绘提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）': 'Expand with AI using the official H3-Image redraw prompt requirements and the model in LLM Settings',
       '按官方 H3-Image 参考图编辑提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）': 'Expand with AI using the official H3-Image reference-edit prompt requirements and the model in LLM Settings',
+      '推荐套组（一键填入本地文件）': 'Recommended Stacks (One-Click Fill)',
+      '点击卡片可一次性填入同档位主模型、文本编码器与默认 VAE；之后仍可自由微调': 'Click a card to fill a matching checkpoint, text encoder, and default VAEs at once; you can still tweak any field afterwards',
+      '本机推荐': 'Recommended',
+      '本机齐全': 'Ready',
+      '未下载': 'Not found',
+      '显卡不支持': 'Unsupported GPU',
+      '仅 RTX 50 / Blackwell': 'RTX 50 / Blackwell only',
+      '点击一键填入 →': 'Click to fill →',
+      '目录未扫到该档位文件': 'No files scanned for this tier',
+      '★ 推荐 / 配套': '★ Recommended / Matching',
+      '其他可用候选': 'Other usable candidates',
+      '⚠ 不匹配或不兼容（慎选）': '⚠ Mismatched or incompatible',
+      '当前选中的 H3-Image NVFP4 属于 ComfyUI / Comfy-Org 格式，Tela 不支持；请换用 Sfumato 校准版（minimax-h3-image-nvfp4.safetensors）或 INT8 / INT4。': 'Selected H3-Image NVFP4 uses the ComfyUI / Comfy-Org format, which Tela does not support. Use the Sfumato calibrated file (minimax-h3-image-nvfp4.safetensors) or INT8 / INT4 instead.',
+      '官方默认': 'Official default',
+      '官方备用': 'Official fallback',
+      'Tela 推荐': 'Tela recommended',
+      'Pika 推荐': 'Pika recommended',
+      'FP16 可选': 'FP16 optional',
+      '仅 Blackwell': 'Blackwell only',
+      '需 Plato Key': 'Needs Plato Key',
+      'ComfyUI 格式': 'ComfyUI format',
+      '不匹配': 'Mismatch',
+      '未知系列': 'Unknown family',
+      '非 32B': 'Not 32B',
+      '推荐 · ': 'Recommended · ',
+      '配套 · ': 'Matching · ',
+      '配套': 'Matching',
+      '4 步': '4-step',
+      '2 步': '2-step',
+      '（LoRA 可用 fold）': ' (LoRA supports fold)',
+      '（LoRA 请用 branch）': ' (LoRA must use branch)',
+      '超分模型和超分 VAE 不属于同一系列（RelayVSR 与 SeedVR2 不能混配）。': 'Upscaler model and VAE belong to different families (cannot mix RelayVSR and SeedVR2).',
+      '图生图带参考图编辑时，Tela 需要 H3 视频 VAE 来编码参考图；留空会在提交参考图时报错（video VAE encoder not found）。': 'Image-to-image reference editing requires an H3 Video VAE to encode reference images; leaving it blank will fail with "video VAE encoder not found".',
+      '当前使用的是官方备用 2D 图片 VAE；如有条件可换成 Tela 推荐的 ostris_h3_image_vae_fp16.safetensors。': 'Using the official fallback 2D Image VAE; switch to Tela-recommended ostris_h3_image_vae_fp16.safetensors when available.',
     })
     const translationCache = new Map()
     let phraseRegex = null
@@ -1283,6 +1317,21 @@ window.__ModuleLoader__.load({
       [/^已扫到候选：(.+?)（刷新中…）$/, (match) => 'Candidates found: ' + translateString(match[1], false) + ' (refreshing…)'],
       [/^已扫到候选：(.+)$/, (match) => 'Candidates found: ' + translateString(match[1], false)],
       [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => 'Select from scan results (' + match[1] + ' found)'],
+      [/^从扫描结果选择（(\d+) 个匹配候选 \/ (\d+) 个不推荐）$/, (match) => 'Select from scan results (' + match[1] + ' matching / ' + match[2] + ' not recommended)'],
+      [/^从扫描结果选择（(\d+) 个匹配候选）$/, (match) => 'Select from scan results (' + match[1] + ' matching)'],
+      [/^未扫到匹配候选（另有 (\d+) 个不兼容文件）$/, (match) => 'No matching candidates (' + match[1] + ' incompatible files found)'],
+      [/^缺 (\d+) 项$/, (match) => 'Missing ' + match[1]],
+      [/^缺少：(.+)$/, (match) => 'Missing: ' + translateString(match[1], false)],
+      [/^对齐为 ([A-Z0-9]+) 编码器$/, (match) => 'Align to ' + match[1] + ' encoder'],
+      [/^已按主模型自动补全配套：(.+?)；已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => 'Auto-filled companions: ' + translateString(match[1], false) + '; switched ' + match[2] + ' LoRA(s) to branch (required for INT4/NVFP4).'],
+      [/^已按主模型自动补全配套：(.+?)。$/, (match) => 'Auto-filled companions: ' + translateString(match[1], false) + '.'],
+      [/^已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => 'Switched ' + match[1] + ' LoRA(s) to branch (required for INT4/NVFP4).'],
+      [/^已一键填入「(.+?)」完整推荐套组，可直接点击「保存并检查」。$/, (match) => 'Filled complete "' + translateString(match[1], false) + '" stack. Click "Save & check" to apply.'],
+      [/^已填入「(.+?)」本地已扫描到的 (\d+) 项；仍缺少：(.+?)（可手动选择或查看模型下载文档）。$/, (match) => 'Filled ' + match[2] + ' scanned item(s) for "' + translateString(match[1], false) + '"; still missing: ' + translateString(match[3], false) + '.'],
+      [/^已将文本编码器切换为与主模型同档位的：(.+)$/, (match) => 'Aligned text encoder to match checkpoint tier: ' + match[1]],
+      [/^当前显卡（(.+?)）不支持 NVFP4（仅 RTX 50 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 INT8 或 INT4\/W4A8。$/, (match) => 'Current GPU (' + match[1] + ') does not support NVFP4 (RTX 50 Blackwell / PRO 6000 / GB10 only); choose INT8 or INT4/W4A8.'],
+      [/^当前组合已对齐：([A-Z0-9]+) 主模型 \+ ([A-Z0-9]+) 文本编码器(.*)。$/, (match) => 'Stack aligned: ' + match[1] + ' checkpoint + ' + match[2] + ' text encoder' + translateString(match[3], false) + '.'],
+      [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => 'Mixed tiers: ' + match[1] + ' checkpoint + ' + match[2] + ' text encoder (allowed by Tela, though matching tiers balance VRAM and speed better).'],
       [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => 'Split into ' + match[1] + ' clips and filled into the clip prompt boxes below'],
     ]
     const protectText = (text) => {
@@ -1343,7 +1392,8 @@ window.__ModuleLoader__.load({
     const h = (type, props, ...children) => {
       let nextProps = props
       if (uiLang === 'en' && props && typeof props === 'object') {
-        for (const key of ['placeholder', 'title', 'aria-label']) {
+        const attrKeys = type === 'optgroup' ? ['placeholder', 'title', 'aria-label', 'label'] : ['placeholder', 'title', 'aria-label']
+        for (const key of attrKeys) {
           const value = props[key]
           if (typeof value === 'string' && /[\u4e00-\u9fff]/.test(value)) {
             const translated = translateString(value, false)
@@ -2170,6 +2220,21 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-cfg-error{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-state-error-primary)}',
         '.tw-cfg-note{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
         '.tw-cfg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+        '.tw-stack-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}',
+        '.tw-stack-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}',
+        '@media (max-width:680px){.tw-stack-grid,.tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}}',
+        '.tw-stack-card{appearance:none;text-align:left;display:grid;gap:6px;align-content:start;padding:11px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;min-width:0;box-sizing:border-box;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}',
+        '@media (hover:hover){.tw-stack-card:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 4%,var(--dsw-alias-bg-layer-1))}}',
+        '.tw-stack-card.is-recommended{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}',
+        '.tw-stack-card.is-disabled{opacity:.58;cursor:not-allowed}',
+        '.tw-stack-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0}',
+        '.tw-stack-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);min-width:0}',
+        '.tw-stack-desc{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+        '.tw-stack-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11.5px}',
+        '.tw-combo-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
+        '.tw-combo-banner.is-ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 32%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}',
+        '.tw-combo-banner.is-warn{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-warn-primary)}',
+        '.tw-combo-banner.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary)}',
         '.tw-cfg-actions .tw-btn{height:34px!important;padding:0 12px!important;font-size:12.5px!important;border-radius:8px!important}',
         '.tw-cfg-actions .tw-btn.danger{color:var(--dsw-alias-state-error-primary)!important}',
         '.tw-lora-card{display:grid;gap:8px;padding:11px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}',
@@ -2278,6 +2343,7 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-spacer{display:none}',
         '.tw-shell[data-tw-narrow~="540"] .tw-llm-head-refresh{grid-column:1 / -1;grid-row:3;justify-self:start;margin-top:2px}',
         '.tw-shell[data-tw-narrow~="540"] .tw-cfg-grid-2,.tw-shell[data-tw-narrow~="540"] .tw-llm-proto-grid,.tw-shell[data-tw-narrow~="540"] .tw-preset-grid{grid-template-columns:minmax(0,1fr)}',
+        '.tw-shell[data-tw-narrow~="680"] .tw-stack-grid,.tw-shell[data-tw-narrow~="680"] .tw-stack-grid.cols-2{grid-template-columns:minmax(0,1fr)}',
         '.tw-shell[data-tw-narrow~="540"] .tw-rule-row{grid-template-columns:auto minmax(0,1fr) auto}',
         '.tw-shell[data-tw-narrow~="540"] .tw-rule-row>textarea{grid-column:1 / -1}',
         '.tw-shell[data-tw-narrow~="540"] .tw-llm-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
@@ -6362,6 +6428,7 @@ const normalizeRefSlots = (refs, limit) => {
       const [pendingDelete, setPendingDelete] = React.useState('')
       const [scanDirs, setScanDirs] = React.useState(null)
       const [candidateCounts, setCandidateCounts] = React.useState(null)
+      const [gpuProfile, setGpuProfile] = React.useState(null)
       const [scanning, setScanning] = React.useState(true)
       const [scanError, setScanError] = React.useState('')
       const scanReqRef = React.useRef(0)
@@ -6376,6 +6443,7 @@ const normalizeRefSlots = (refs, limit) => {
           const out = await call(rescan ? 'POST' : 'GET', '/model-candidates')
           if (!mountedRef.current || scanReqRef.current !== reqId) return
           setScanDirs((out && out.scanDirs) || null)
+          setGpuProfile((out && out.gpuProfile) || null)
           const rawCandidates = (out && out.candidates) || null
           if (rawCandidates && typeof rawCandidates === 'object') {
             const counts = {}
@@ -6533,6 +6601,10 @@ const normalizeRefSlots = (refs, limit) => {
           candidateSummaryText
             ? h('div', { style: { color: candidateTotal > 0 ? c.text : c.text2, wordBreak: 'break-word' } },
                 candidateSummaryText)
+            : null,
+          gpuProfile && (gpuProfile.gpuName || gpuProfile.vramGB)
+            ? h('div', { style: { color: c.text, wordBreak: 'break-word' } },
+                uiLang === 'en' ? gpuProfile.reasonEn : gpuProfile.reason)
             : null,
           h('div', { style: { fontSize: 12, opacity: 0.9 } },
             '扫描结果只是候选；点下方功能右上角「＋ 新增版本」或「修改」后才能选中并填入模型路径，仍要「保存并检查」。')),
@@ -7613,13 +7685,21 @@ const normalizeRefSlots = (refs, limit) => {
       const [confirmRoles, setConfirmRoles] = React.useState({})
       const [confirmMigration, setConfirmMigration] = React.useState(false)
       const [picking, setPicking] = React.useState('')
+      const [pairingNote, setPairingNote] = React.useState('')
+      const [liveRanked, setLiveRanked] = React.useState(null)
       const [confirmDialog, setConfirmDialog] = React.useState(null)
       const initialSelectionRef = React.useRef(startNew
         ? { mode: 'new', kind: startKind || '' }
         : { mode: 'existing', versionId: initialVersionId || '' })
       const lastSelectionRef = React.useRef(initialSelectionRef.current)
       const seqRef = React.useRef(0)
+      const suggestSeqRef = React.useRef(0)
+      const mountedRef = React.useRef(true)
       const autoActivateRef = React.useRef(Boolean(startNew))
+      React.useEffect(() => () => {
+        mountedRef.current = false
+        suggestSeqRef.current += 1
+      }, [])
 
       function runWithDiscard(action) {
         if (!dirty) {
@@ -7639,9 +7719,12 @@ const normalizeRefSlots = (refs, limit) => {
       }
 
       function resetTransient() {
+        suggestSeqRef.current += 1
         setDirty(false)
         setError('')
         setNotice('')
+        setPairingNote('')
+        setLiveRanked(null)
         setConfirmRoles({})
         setConfirmMigration(false)
       }
@@ -7767,9 +7850,150 @@ const normalizeRefSlots = (refs, limit) => {
         setNotice('')
       }
 
+      function formatBytesShort(bytes) {
+        const n = Number(bytes)
+        if (!Number.isFinite(n) || n <= 0) return ''
+        if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(1) + ' GB'
+        if (n >= 1024 * 1024) return Math.round(n / (1024 * 1024)) + ' MB'
+        return ''
+      }
+
+      function clientDetectTier(file) {
+        const name = pathName(file).toLowerCase()
+        if (!name) return ''
+        if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return 'nvfp4'
+        if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'int4'
+        if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return 'int8'
+        if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return 'bf16'
+        return ''
+      }
+
+      function clientIsBadComfyImageNvfp4(file) {
+        const name = pathName(file).toLowerCase()
+        if (!name) return false
+        if (!/h3[_-]?image|image[_-]?h3/.test(name) || clientDetectTier(name) !== 'nvfp4') return false
+        if (name === 'minimax-h3-image-nvfp4.safetensors') return false
+        if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false
+        return /pruned|comfy/.test(name)
+      }
+
+      async function autoPairAfterCheckpoint(nextDraft, checkpointPath) {
+        if (!checkpointPath) return
+        const reqId = ++suggestSeqRef.current
+        const reqPageId = pageId
+        const reqKind = nextDraft.kind
+        try {
+          const out = await call('POST', '/model-config/suggest-companions', {
+            page: reqPageId,
+            kind: reqKind,
+            checkpoint: checkpointPath,
+            files: nextDraft.files || {},
+            loras: nextDraft.loras || [],
+          })
+          if (!mountedRef.current || reqId !== suggestSeqRef.current) return
+          if (out && out.rankedCandidates) setLiveRanked(out.rankedCandidates)
+          const suggestion = out && out.suggestion
+          if (!suggestion) return
+          const changedRoles = (suggestion.changes || []).map((item) => MODEL_ROLE_LABELS[item.role] || item.role)
+          const loraAdjusted = Number(suggestion.loraAdjusted) || 0
+          if (!changedRoles.length && !loraAdjusted) return
+          let applied = false
+          setDraft((prev) => {
+            if (!prev || prev.kind !== reqKind) return prev
+            const prevCkpt = reqPageId === 'upscale'
+              ? String((prev.files && prev.files.upscaler) || '')
+              : String((prev.files && prev.files.checkpoint) || '')
+            if (prevCkpt !== checkpointPath) return prev
+            const mergedFiles = Object.assign({}, prev.files)
+            for (const item of suggestion.changes || []) {
+              if (!String(mergedFiles[item.role] || '').trim()) {
+                mergedFiles[item.role] = item.path
+                applied = true
+              }
+            }
+            let mergedLoras = prev.loras
+            if (loraAdjusted > 0 && Array.isArray(prev.loras)) {
+              mergedLoras = prev.loras.map((row) => (
+                row && String(row.apply || 'fold').toLowerCase() === 'fold'
+                  ? (applied = true, Object.assign({}, row, { apply: 'branch' }))
+                  : row
+              ))
+            }
+            if (!applied) return prev
+            return Object.assign({}, prev, { files: mergedFiles, loras: mergedLoras })
+          })
+          setValidation(null)
+          const notes = []
+          const listSep = uiLang === 'en' ? ', ' : '、'
+          if (changedRoles.length) notes.push('已按主模型自动补全配套：' + changedRoles.join(listSep))
+          if (loraAdjusted > 0) notes.push('已将 ' + loraAdjusted + ' 个 LoRA 应用方式切换为 branch（INT4/NVFP4 必需）')
+          setPairingNote(notes.join('；') + '。')
+        } catch { /* non-fatal: manual selection still works */ }
+      }
+
+      function applyRecommendedStack(stack) {
+        if (!draft || !stack || !stack.supported || saving) return
+        suggestSeqRef.current += 1
+        const nextKind = (pageId === 'upscale' && stack.kind) ? stack.kind : draft.kind
+        const files = Object.assign({}, draft.files)
+        const filledRoles = []
+        for (const [role, filePath] of Object.entries(stack.files || {})) {
+          if (filePath) {
+            files[role] = filePath
+            filledRoles.push(MODEL_ROLE_LABELS[role] || role)
+          } else {
+            // Clear stale file from a previous tier/family so a partial stack never leaves an incompatible leftover.
+            files[role] = ''
+          }
+        }
+        let loras = (draft.loras || []).map((row) => {
+          if (!row) return row
+          if ((stack.loraApply === 'branch') && String(row.apply || 'fold').toLowerCase() === 'fold') {
+            return Object.assign({}, row, { apply: 'branch' })
+          }
+          return Object.assign({}, row)
+        })
+        const needsPika = nextKind === 'pika' || (nextKind === 'latent' && draft.latentRecipe === 'pika')
+        if (stack.recommendedLora && (needsPika || pageId === 'repaint') && !loras.some((r) => r && r.path)) {
+          loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.loraApply || 'fold' }]
+        }
+        let nextName = draft.name
+        if (!draft.id && !String(draft.name || '').trim()) {
+          const baseName = (data && data.defaults && data.defaults[nextKind] && data.defaults[nextKind].name) || ''
+          if (pageId === 'upscale') nextName = baseName || stack.label
+          else if (baseName) nextName = baseName + ' (' + String(stack.tier || '').toUpperCase() + ')'
+        }
+        const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras })
+        touch(nextDraft)
+        setLiveRanked(null)
+        const stackLabel = uiLang === 'en' ? (stack.labelEn || stack.label) : stack.label
+        const missingLabels = (stack.missingRoles || []).map((r) => MODEL_ROLE_LABELS[r] || r)
+        const listSep = uiLang === 'en' ? ', ' : '、'
+        if (missingLabels.length) {
+          setPairingNote('已填入「' + stackLabel + '」本地已扫描到的 ' + filledRoles.length + ' 项；仍缺少：' + missingLabels.join(listSep) + '（可手动选择或查看模型下载文档）。')
+        } else {
+          setPairingNote('已一键填入「' + stackLabel + '」完整推荐套组，可直接点击「保存并检查」。')
+        }
+      }
+
+      function alignTextEncoderToCheckpoint(targetPath) {
+        if (!draft || !targetPath || saving) return
+        const files = Object.assign({}, draft.files, { textEncoder: targetPath })
+        touch(Object.assign({}, draft, { files }))
+        setPairingNote('已将文本编码器切换为与主模型同档位的：' + pathName(targetPath))
+      }
+
       function setFile(role, value) {
         const files = Object.assign({}, draft.files, { [role]: value })
-        touch(Object.assign({}, draft, { files }))
+        const nextDraft = Object.assign({}, draft, { files })
+        setPairingNote('')
+        touch(nextDraft)
+        if (role === 'checkpoint' || role === 'upscaler') {
+          suggestSeqRef.current += 1
+          const trimmed = String(value || '').trim()
+          if (trimmed) autoPairAfterCheckpoint(nextDraft, trimmed)
+          else setLiveRanked(null)
+        }
       }
 
       function setDwdStep(step) {
@@ -7784,6 +8008,9 @@ const normalizeRefSlots = (refs, limit) => {
       }
 
       function changeKind(kind) {
+        suggestSeqRef.current += 1
+        setLiveRanked(null)
+        setPairingNote('')
         const files = Object.assign({}, draft.files)
         for (const item of editorFileRoles(pageId, kind)) {
           if (files[item.role] === undefined) files[item.role] = ''
@@ -8233,25 +8460,162 @@ const normalizeRefSlots = (refs, limit) => {
       }
 
       const candidates = data.candidates || {}
+      const gpuProfile = data.gpuProfile || null
+      const recommendedStacks = (data.recommendedStacksByKind && data.recommendedStacksByKind[draft.kind]) || []
+      const rankedCandidates = liveRanked
+        || (data.rankedCandidatesByKind && data.rankedCandidatesByKind[draft.kind])
+        || candidates
+      const ckptPath = String((draft.files && draft.files.checkpoint) || '')
+      const textEncPath = String((draft.files && draft.files.textEncoder) || '')
+      const ckptTier = clientDetectTier(ckptPath)
+      const textTier = clientDetectTier(textEncPath)
       const candidateRowsFor = (role, current) => {
-        const list = ((candidates && candidates[role]) || []).slice()
+        const list = ((rankedCandidates && rankedCandidates[role]) || (candidates && candidates[role]) || []).slice()
         if (current && !list.some((row) => String(row.path).toLowerCase() === String(current).toLowerCase())) {
-          list.unshift({ name: pathName(current) + '（当前）', path: current })
+          list.unshift({ name: pathName(current) + '（当前）', path: current, compatible: 'ok', badge: '' })
         }
         return list
       }
+      const optionLabel = (row) => {
+        const tags = []
+        if (row.badge) tags.push(row.badge)
+        const sz = formatBytesShort(row.bytes)
+        if (sz) tags.push(sz)
+        return tags.length ? row.name + '  [' + tags.join(' · ') + ']' : row.name
+      }
       const candidateSelect = (role, current, onChoose) => {
         const rows = candidateRowsFor(role, current)
+        const recommendedRows = rows.filter((r) => r.compatible === 'recommended')
+        const okRows = rows.filter((r) => r.compatible !== 'recommended' && r.compatible !== 'wrong' && r.compatible !== 'caution')
+        const otherRows = rows.filter((r) => r.compatible === 'caution' || r.compatible === 'wrong')
+        const usableCount = recommendedRows.length + okRows.length
+        const hasGroups = recommendedRows.length > 0 || otherRows.length > 0
+        const optionNodes = [
+          h('option', { key: 'empty', value: '' },
+            rows.length
+              ? (usableCount > 0
+                ? '从扫描结果选择（' + usableCount + ' 个匹配候选' + (otherRows.length ? ' / ' + otherRows.length + ' 个不推荐' : '') + '）'
+                : '未扫到匹配候选（另有 ' + otherRows.length + ' 个不兼容文件）')
+              : '没有扫描到候选；可手动填写'),
+        ]
+        if (hasGroups) {
+          if (recommendedRows.length) {
+            optionNodes.push(h('optgroup', { key: 'g-rec', label: '★ 推荐 / 配套' },
+              recommendedRows.map((row) => h('option', { key: row.path, value: row.path }, optionLabel(row)))))
+          }
+          if (okRows.length) {
+            optionNodes.push(h('optgroup', { key: 'g-ok', label: '其他可用候选' },
+              okRows.map((row) => h('option', { key: row.path, value: row.path }, optionLabel(row)))))
+          }
+          if (otherRows.length) {
+            optionNodes.push(h('optgroup', { key: 'g-other', label: '⚠ 不匹配或不兼容（慎选）' },
+              otherRows.map((row) => h('option', { key: row.path, value: row.path }, optionLabel(row)))))
+          }
+        } else {
+          for (const row of rows) optionNodes.push(h('option', { key: row.path, value: row.path }, optionLabel(row)))
+        }
+        const matchedRow = current
+          ? rows.find((row) => String(row.path).toLowerCase() === String(current).toLowerCase())
+          : null
         return h('select', {
           className: 'tw-cfg-select tw-select',
-          value: rows.some((row) => String(row.path).toLowerCase() === String(current).toLowerCase()) ? current : '',
+          value: matchedRow ? matchedRow.path : '',
           disabled: saving,
           title: '从扫描结果中选择文件（也可以继续手动填写）',
           onChange: (event) => onChoose(event.target.value),
-        }, [h('option', { key: 'empty', value: '' },
-          rows.length ? '从扫描结果选择（共 ' + rows.length + ' 个候选）' : '没有扫描到候选；可手动填写')].concat(
-          rows.map((row) => h('option', { key: row.path, value: row.path }, row.name))))
+        }, optionNodes)
       }
+
+      // Live client-side compatibility hint (updates immediately while editing before Save).
+      const liveCombo = (() => {
+        if (pageId === 'upscale') return null
+        if ((pageId === 'image' || pageId === 'imgedit') && ckptPath && clientIsBadComfyImageNvfp4(ckptPath)) {
+          return {
+            tone: 'is-error',
+            text: '当前选中的 H3-Image NVFP4 属于 ComfyUI / Comfy-Org 格式，Tela 不支持；请换用 Sfumato 校准版（minimax-h3-image-nvfp4.safetensors）或 INT8 / INT4。',
+          }
+        }
+        if (gpuProfile && gpuProfile.supportsNvfp4 === false && (ckptTier === 'nvfp4' || textTier === 'nvfp4')) {
+          return {
+            tone: 'is-error',
+            text: '当前显卡（' + (gpuProfile.gpuName || gpuProfile.arch) + '）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 INT4/W4A8。',
+          }
+        }
+        if (ckptTier && textTier && ['int8', 'int4', 'nvfp4'].includes(ckptTier) && ['int8', 'int4', 'nvfp4'].includes(textTier)) {
+          if (ckptTier === textTier) {
+            return {
+              tone: 'is-ok',
+              text: '当前组合已对齐：' + ckptTier.toUpperCase() + ' 主模型 + ' + textTier.toUpperCase() + ' 文本编码器' + (ckptTier === 'int8' ? '（LoRA 可用 fold）' : '（LoRA 请用 branch）') + '。',
+            }
+          }
+          const matchingEncoder = ((rankedCandidates && rankedCandidates.textEncoder) || [])
+            .find((r) => r.compatible !== 'wrong' && r.tier === ckptTier)
+          return {
+            tone: 'is-warn',
+            text: '当前为跨档位混配：主模型 ' + ckptTier.toUpperCase() + ' + 文本编码器 ' + textTier.toUpperCase() + '（Tela 允许混配，但同档位配套显存与速度更均衡）。',
+            alignEncoder: matchingEncoder || null,
+          }
+        }
+        return null
+      })()
+
+      const recommendedStackSection = recommendedStacks.length ? h('div', { className: 'tw-cfg-section' },
+        h('div', { className: 'tw-cfg-section-head' },
+          h('div', { className: 'tw-cfg-section-title' }, '推荐套组（一键填入本地文件）'),
+          h('div', { className: 'tw-cfg-section-hint' }, gpuProfile && (gpuProfile.gpuName || gpuProfile.vramGB)
+            ? (uiLang === 'en' ? gpuProfile.reasonEn : gpuProfile.reason)
+            : '点击卡片可一次性填入同档位主模型、文本编码器与默认 VAE；之后仍可自由微调')),
+        h('div', { className: 'tw-stack-grid' + (recommendedStacks.length === 2 ? ' cols-2' : '') },
+          recommendedStacks.map((stack) => {
+            const missingLabels = (stack.missingRoles || []).map((r) => MODEL_ROLE_LABELS[r] || r)
+            const statusPill = !stack.supported
+              ? h('span', { className: 'tw-cfg-pill warn' }, '显卡不支持')
+              : (stack.ready
+                ? h('span', { className: 'tw-cfg-pill ok' }, '本机齐全')
+                : (stack.partial
+                  ? h('span', { className: 'tw-cfg-pill warn' }, '缺 ' + missingLabels.length + ' 项')
+                  : h('span', { className: 'tw-cfg-pill' }, '未下载')))
+            const actionHint = !stack.supported
+              ? '仅 RTX 50 / Blackwell'
+              : (stack.ready
+                ? '点击一键填入 →'
+                : (stack.partial
+                  ? '缺少：' + missingLabels.join(uiLang === 'en' ? ', ' : '、')
+                  : '目录未扫到该档位文件'))
+            const disabled = saving || !stack.supported || (!stack.ready && !stack.partial)
+            return h('button', {
+              key: 'stack-' + stack.id,
+              type: 'button',
+              disabled,
+              className: 'tw-stack-card' + (stack.recommended ? ' is-recommended' : '') + (disabled ? ' is-disabled' : ''),
+              title: uiLang === 'en' ? stack.summaryEn : stack.summary,
+              onClick: () => applyRecommendedStack(stack),
+            },
+            h('div', { className: 'tw-stack-head' },
+              h('span', { className: 'tw-stack-title' }, uiLang === 'en' ? stack.labelEn : stack.label),
+              stack.recommended ? h('span', { className: 'tw-cfg-pill latent' }, '本机推荐') : null),
+            h('div', { className: 'tw-stack-desc' }, uiLang === 'en' ? stack.summaryEn : stack.summary),
+            h('div', { className: 'tw-stack-foot' },
+              statusPill,
+              h('span', { style: { color: stack.ready ? c.brand : c.text2 } }, actionHint)))
+          })),
+        pairingNote
+          ? h('div', { className: 'tw-combo-banner is-ok' }, pairingNote)
+          : null,
+        liveCombo && !(pairingNote && liveCombo.tone === 'is-ok')
+          ? h('div', { className: 'tw-combo-banner ' + liveCombo.tone },
+              h('span', { style: { flex: '1 1 220px' } }, liveCombo.text),
+              liveCombo.alignEncoder
+                ? h('button', {
+                    type: 'button',
+                    className: 'tw-file-btn',
+                    style: { height: 28, padding: '0 10px', fontSize: 12 },
+                    disabled: saving,
+                    onClick: () => alignTextEncoderToCheckpoint(liveCombo.alignEncoder.path),
+                  }, '对齐为 ' + ckptTier.toUpperCase() + ' 编码器')
+                : null)
+          : null)
+        : null
 
       const roleField = (item) => {
         const role = item.role
@@ -8896,6 +9260,7 @@ const normalizeRefSlots = (refs, limit) => {
             h('div', { style: { color: c.text2 } },
               '二采是可选的模型类型；不需要时可以不创建、删除或改成其他类型。'))
             : null,
+          recommendedStackSection,
           h('div', { className: 'tw-cfg-section' },
             h('div', { className: 'tw-cfg-section-head' },
           h('div', { className: 'tw-cfg-section-title' }, '模型文件'),

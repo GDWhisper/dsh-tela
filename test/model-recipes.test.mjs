@@ -1,0 +1,300 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  parseComputeCap,
+  classifyGpuProfile,
+  detectPrecisionTier,
+  isUnsupportedComfyImageNvfp4,
+  checkpointMatchesPage,
+  scoreCandidateForContext,
+  buildRecommendedStacks,
+  suggestCompanionsForCheckpoint,
+  analyzeVersionCompatibility,
+  rankCandidatesForPage,
+} from '../model-recipes.js'
+
+const SAMPLE_CANDIDATES = {
+  checkpoint: [
+    { name: 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', path: 'D:/m/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors', bytes: 21e9 },
+    { name: 'minimax-h3-fl2va-int4.safetensors', path: 'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors', bytes: 11.8e9 },
+    { name: 'minimax-h3-fl2va-nvfp4.safetensors', path: 'D:/m/diffusion_models/minimax-h3-fl2va-nvfp4.safetensors', bytes: 12.8e9 },
+    { name: 'minimax_h3_ref2va_pruned_int8_convrot.safetensors', path: 'D:/m/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors', bytes: 21e9 },
+    { name: 'minimax_h3_image_pruned_int8_convrot.safetensors', path: 'D:/m/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors', bytes: 21e9 },
+    { name: 'minimax_h3_image_pruned_nvfp4.safetensors', path: 'D:/m/diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors', bytes: 12e9 },
+    { name: 'minimax-h3-image-nvfp4.safetensors', path: 'D:/m/diffusion_models/minimax-h3-image-nvfp4.safetensors', bytes: 12.8e9 },
+  ],
+  textEncoder: [
+    { name: 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors', path: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors', bytes: 27.1e9 },
+    { name: 'qwen3vl_32b_minimax_h3_int4.safetensors', path: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors', bytes: 14.7e9 },
+    { name: 'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', path: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', bytes: 15.7e9 },
+    { name: 'qwen3vl_8b_int8_convrot.safetensors', path: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors', bytes: 8.8e9 },
+  ],
+  videoVae: [
+    { name: 'minimax_h3_video_vae_fp16.safetensors', path: 'D:/m/vae/minimax_h3_video_vae_fp16.safetensors', bytes: 5.2e9 },
+    { name: 'minimax_h3_video_vae_int8_convrot.safetensors', path: 'D:/m/vae/minimax_h3_video_vae_int8_convrot.safetensors', bytes: 2.8e9 },
+  ],
+  audioVae: [
+    { name: 'minimax_h3_audio_vae_fp32.safetensors', path: 'D:/m/vae/minimax_h3_audio_vae_fp32.safetensors', bytes: 605e6 },
+  ],
+  imageVae: [
+    { name: 'minimax_h3_image_vae_fp16.safetensors', path: 'D:/m/vae/minimax_h3_image_vae_fp16.safetensors', bytes: 1.1e9 },
+    { name: 'ostris_h3_image_vae_fp16.safetensors', path: 'D:/m/vae/ostris_h3_image_vae_fp16.safetensors', bytes: 1.1e9 },
+  ],
+  lora: [
+    { name: 'pika_h3_flex_fl2va_v1_bf16.safetensors', path: 'D:/m/loras/pika_h3_flex_fl2va_v1_bf16.safetensors', bytes: 500e6 },
+    { name: 'pika_h3_flex_ref2va_v1_bf16.safetensors', path: 'D:/m/loras/pika_h3_flex_ref2va_v1_bf16.safetensors', bytes: 500e6 },
+  ],
+  upscaler: [
+    { name: 'relayvsr_x2_lightx2v_int8_convrot.safetensors', path: 'D:/m/upscale_models/relayvsr_x2_lightx2v_int8_convrot.safetensors', bytes: 1e9 },
+    { name: 'seedvr2_3b_int8_convrot.safetensors', path: 'D:/m/upscale_models/seedvr2_3b_int8_convrot.safetensors', bytes: 3e9 },
+  ],
+  upscalerVae: [
+    { name: 'relayvsr_flash_vae_x2_fp32.safetensors', path: 'D:/m/vae/relayvsr_flash_vae_x2_fp32.safetensors', bytes: 500e6 },
+    { name: 'seedvr2_ema_vae_fp16.safetensors', path: 'D:/m/vae/seedvr2_ema_vae_fp16.safetensors', bytes: 500e6 },
+  ],
+}
+
+test('classifyGpuProfile distinguishes Ada/Ampere/Blackwell and VRAM tiers', () => {
+  assert.deepEqual(parseComputeCap('12.0'), { major: 12, minor: 0, sm: 120, text: '12.0' })
+  assert.equal(parseComputeCap('bad'), null)
+
+  const rtx4090 = classifyGpuProfile({ gpuName: 'NVIDIA GeForce RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  assert.equal(rtx4090.arch, 'ada')
+  assert.equal(rtx4090.supportsNvfp4, false)
+  assert.equal(rtx4090.recommendedTier, 'int8')
+
+  const rtx4060ti = classifyGpuProfile({ gpuName: 'NVIDIA GeForce RTX 4060 Ti', vramTotalMB: 16380, computeCap: '8.9' })
+  assert.equal(rtx4060ti.supportsNvfp4, false)
+  assert.equal(rtx4060ti.recommendedTier, 'int4')
+
+  const rtx5070ti = classifyGpuProfile({ gpuName: 'NVIDIA GeForce RTX 5070 Ti', vramTotalMB: 16303, computeCap: '12.0' })
+  assert.equal(rtx5070ti.arch, 'blackwell')
+  assert.equal(rtx5070ti.supportsNvfp4, true)
+  assert.equal(rtx5070ti.recommendedTier, 'nvfp4')
+
+  const rtx5090 = classifyGpuProfile({ gpuName: 'NVIDIA GeForce RTX 5090', vramTotalMB: 32607, computeCap: '12.0' })
+  assert.equal(rtx5090.supportsNvfp4, true)
+  assert.equal(rtx5090.recommendedTier, 'int8')
+
+  // Fallback name inference when computeCap is unavailable
+  const fallback3090 = classifyGpuProfile({ gpuName: 'NVIDIA GeForce RTX 3090', vramTotalMB: 24576 })
+  assert.equal(fallback3090.arch, 'ampere')
+  assert.equal(fallback3090.supportsNvfp4, false)
+
+  // RTX 5000 Ada Generation must NEVER be misclassified as Blackwell
+  const rtx5000Ada = classifyGpuProfile({ gpuName: 'NVIDIA RTX 5000 Ada Generation', vramTotalMB: 32768 })
+  assert.equal(rtx5000Ada.arch, 'ada')
+  assert.equal(rtx5000Ada.supportsNvfp4, false)
+  assert.equal(rtx5000Ada.recommendedTier, 'int8')
+
+  // Datacenter Blackwell (sm_100) and GB10 / RTX PRO 6000
+  const b200 = classifyGpuProfile({ gpuName: 'NVIDIA B200', vramTotalMB: 180000, computeCap: '10.0' })
+  assert.equal(b200.supportsNvfp4, true)
+  const gb10 = classifyGpuProfile({ gpuName: 'NVIDIA GB10', vramTotalMB: 128000, computeCap: '[N/A]' })
+  assert.equal(gb10.supportsNvfp4, true)
+  const unknownGpu = classifyGpuProfile(null)
+  assert.equal(unknownGpu.supportsNvfp4, null)
+  assert.equal(unknownGpu.recommendedTier, 'int8')
+})
+
+test('detectPrecisionTier and isUnsupportedComfyImageNvfp4 catch Comfy-Org H3-Image NVFP4', () => {
+  assert.equal(detectPrecisionTier('minimax_h3_fl2va_pruned_int8_convrot.safetensors'), 'int8')
+  assert.equal(detectPrecisionTier('minimax-h3-fl2va-int4.safetensors'), 'int4')
+  assert.equal(detectPrecisionTier('minimax-h3-fl2va-w4a4.safetensors'), 'int4')
+  assert.equal(detectPrecisionTier('qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors'), 'nvfp4')
+  assert.equal(isUnsupportedComfyImageNvfp4('minimax_h3_image_pruned_nvfp4.safetensors'), true)
+  assert.equal(isUnsupportedComfyImageNvfp4('minimax-h3-image-pruned-nvfp4.safetensors'), true)
+  assert.equal(isUnsupportedComfyImageNvfp4('comfy_h3_image_nvfp4.safetensors'), true)
+  assert.equal(isUnsupportedComfyImageNvfp4('minimax-h3-image-nvfp4.safetensors'), false)
+  assert.equal(isUnsupportedComfyImageNvfp4('minimax_h3_image_nvfp4.safetensors'), false)
+  assert.equal(isUnsupportedComfyImageNvfp4('sfumato_h3_image_nvfp4.safetensors'), false)
+  assert.equal(isUnsupportedComfyImageNvfp4('minimax_h3_image_pruned_int8_convrot.safetensors'), false)
+  assert.equal(checkpointMatchesPage('fl', 'minimax_h3_ref2va_pruned_int8_convrot.safetensors'), 'wrong')
+  assert.equal(checkpointMatchesPage('repaint', 'minimax_h3_ref2va_pruned_int8_convrot.safetensors'), 'match')
+})
+
+test('buildRecommendedStacks matches GPU support and picks Ostris image VAE and int8 convrot video VAE', () => {
+  const rtx4090 = classifyGpuProfile({ gpuName: 'RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  const flStacks = buildRecommendedStacks('fl', 'pika', SAMPLE_CANDIDATES, rtx4090)
+  assert.equal(flStacks.length, 3)
+  const int8 = flStacks.find((s) => s.id === 'int8')
+  const int4 = flStacks.find((s) => s.id === 'int4')
+  const nvfp4 = flStacks.find((s) => s.id === 'nvfp4')
+  assert.equal(int8.recommended, true)
+  assert.equal(int8.ready, true)
+  assert.match(int8.files.checkpoint, /fl2va_pruned_int8_convrot/)
+  assert.match(int8.files.textEncoder, /int8_convrot/)
+  assert.match(int8.files.videoVae, /video_vae_int8_convrot/)
+  assert.equal(int8.loraApply, 'fold')
+  assert.match(int8.recommendedLora.name, /pika_h3_flex_fl2va/)
+  assert.equal(int4.ready, true)
+  assert.equal(int4.loraApply, 'branch')
+  assert.equal(nvfp4.supported, false)
+  assert.equal(nvfp4.ready, false)
+
+  const rtx5070ti = classifyGpuProfile({ gpuName: 'RTX 5070 Ti', vramTotalMB: 16303, computeCap: '12.0' })
+  const imgStacks = buildRecommendedStacks('image', 'image', SAMPLE_CANDIDATES, rtx5070ti)
+  const imgNvfp4 = imgStacks.find((s) => s.id === 'nvfp4')
+  assert.equal(imgNvfp4.recommended, true)
+  assert.equal(imgNvfp4.ready, true)
+  // Must pick Sfumato calibrated file, never Comfy-Org pruned nvfp4
+  assert.match(imgNvfp4.files.checkpoint, /minimax-h3-image-nvfp4\.safetensors$/)
+  assert.match(imgNvfp4.files.imageVae, /ostris_h3_image_vae_fp16/)
+
+  // imgedit requires videoVae for readiness
+  const imgeditNoVideoVae = buildRecommendedStacks('imgedit', 'image', {
+    ...SAMPLE_CANDIDATES,
+    videoVae: [],
+  }, rtx4090)
+  const imgeditInt8 = imgeditNoVideoVae.find((s) => s.id === 'int8')
+  assert.equal(imgeditInt8.ready, false)
+  assert.equal(imgeditInt8.partial, true)
+  assert.deepEqual(imgeditInt8.missingRoles, ['videoVae'])
+
+  // upscale stacks
+  const upStacks = buildRecommendedStacks('upscale', 'relayvsr', SAMPLE_CANDIDATES, rtx4090)
+  assert.equal(upStacks.length, 2)
+  assert.equal(upStacks[0].id, 'relayvsr')
+  assert.equal(upStacks[0].ready, true)
+  assert.equal(upStacks[1].id, 'seedvr2')
+  assert.equal(upStacks[1].ready, true)
+})
+
+test('suggestCompanionsForCheckpoint fills empty companion slots and flips fold LoRAs to branch for INT4', () => {
+  const rtx4090 = classifyGpuProfile({ gpuName: 'RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  const res = suggestCompanionsForCheckpoint(
+    'fl', 'pika',
+    'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors',
+    { checkpoint: 'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors', textEncoder: '', videoVae: '', audioVae: '' },
+    [{ path: 'D:/m/loras/pika_h3_flex_fl2va_v1_bf16.safetensors', strength: 1, apply: 'fold' }],
+    SAMPLE_CANDIDATES, rtx4090,
+  )
+  assert.match(res.files.textEncoder, /qwen3vl_32b_minimax_h3_int4/)
+  assert.match(res.files.videoVae, /video_vae_int8_convrot/)
+  assert.match(res.files.audioVae, /audio_vae_fp32/)
+  assert.equal(res.loraAdjusted, 1)
+  assert.equal(res.loras[0].apply, 'branch')
+
+  // Existing non-empty textEncoder is preserved, not overwritten
+  const preserved = suggestCompanionsForCheckpoint(
+    'fl', 'pika',
+    'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors',
+    { checkpoint: 'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors', textEncoder: 'D:/custom/qwen3vl_32b_minimax_h3_int8_convrot.safetensors', videoVae: '', audioVae: '' },
+    [], SAMPLE_CANDIDATES, rtx4090,
+  )
+  assert.equal(preserved.files.textEncoder, 'D:/custom/qwen3vl_32b_minimax_h3_int8_convrot.safetensors')
+
+  // Upscale companion respects chosen upscaler family even if kind has not been switched yet
+  const upMismatchKind = suggestCompanionsForCheckpoint(
+    'upscale', 'relayvsr',
+    'D:/m/upscale_models/seedvr2_3b_int8_convrot.safetensors',
+    { upscaler: 'D:/m/upscale_models/seedvr2_3b_int8_convrot.safetensors', upscalerVae: '' },
+    [], SAMPLE_CANDIDATES, rtx4090,
+  )
+  assert.match(upMismatchKind.files.upscalerVae, /seedvr2_ema_vae_fp16/)
+})
+
+test('analyzeVersionCompatibility blocks Comfy-Org NVFP4 H3-Image, non-Blackwell NVFP4, and upscale family mismatch', () => {
+  const rtx4090 = classifyGpuProfile({ gpuName: 'RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  const rtx5070ti = classifyGpuProfile({ gpuName: 'RTX 5070 Ti', vramTotalMB: 16303, computeCap: '12.0' })
+
+  const badComfy = analyzeVersionCompatibility('image', {
+    kind: 'image',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors',
+      imageVae: 'D:/m/vae/ostris_h3_image_vae_fp16.safetensors',
+    },
+  }, rtx5070ti)
+  assert.equal(badComfy.errors.length, 1)
+  assert.match(badComfy.errors[0].message, /ComfyUI|Comfy-Org/)
+
+  const badGpu = analyzeVersionCompatibility('fl', {
+    kind: 'pika',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/minimax-h3-fl2va-nvfp4.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(badGpu.errors.length, 2)
+  assert.equal(badGpu.combo.status, 'incompatible')
+
+  const badUpscale = analyzeVersionCompatibility('upscale', {
+    kind: 'relayvsr',
+    files: {
+      upscaler: 'D:/m/upscale_models/relayvsr_x2_lightx2v_int8_convrot.safetensors',
+      upscalerVae: 'D:/m/vae/seedvr2_ema_vae_fp16.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(badUpscale.errors.length, 1)
+  assert.match(badUpscale.errors[0].message, /RelayVSR.*SeedVR2/)
+
+  // Soft warnings: mixed precision + wrong LoRA variant + missing imgedit videoVae
+  const mixed = analyzeVersionCompatibility('fl', {
+    kind: 'pika',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors',
+    },
+    loras: [{ path: 'D:/m/loras/pika_h3_flex_ref2va_v1_bf16.safetensors', strength: 1, apply: 'branch' }],
+  }, rtx4090)
+  assert.equal(mixed.errors.length, 0)
+  assert.equal(mixed.combo.status, 'mixed')
+  assert.ok(mixed.warnings.some((w) => /档位不一致/.test(w.message)))
+  assert.ok(mixed.warnings.some((w) => /Ref2VA/.test(w.message)))
+
+  const imgEditNoVideoVae = analyzeVersionCompatibility('imgedit', {
+    kind: 'image',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/minimax_h3_image_vae_fp16.safetensors',
+      videoVae: '',
+    },
+  }, rtx4090)
+  assert.equal(imgEditNoVideoVae.errors.length, 0)
+  assert.ok(imgEditNoVideoVae.warnings.some((w) => /video VAE encoder not found/.test(w.message)))
+  assert.ok(imgEditNoVideoVae.warnings.some((w) => /ostris/.test(w.message)))
+})
+
+test('rankCandidatesForPage puts recommended page matches first and incompatible files last', () => {
+  const rtx4090 = classifyGpuProfile({ gpuName: 'RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  const ranked = rankCandidatesForPage('fl', 'pika', SAMPLE_CANDIDATES, { targetTier: 'int8', gpu: rtx4090 })
+  assert.equal(ranked.checkpoint[0].name, 'minimax_h3_fl2va_pruned_int8_convrot.safetensors')
+  assert.equal(ranked.checkpoint[0].compatible, 'recommended')
+  // Unrelated ComfyUI checkpoints (e.g. Flux/Wan) must be demoted to caution, never mixed into matching candidates
+  assert.equal(scoreCandidateForContext('fl', 'pika', 'checkpoint', 'wan2.2_t2v_high_noise_bf16.safetensors').compatible, 'caution')
+  assert.equal(scoreCandidateForContext('fl', 'pika', 'textEncoder', 't5xxl_fp16.safetensors').compatible, 'caution')
+  const wrongOnes = ranked.checkpoint.filter((r) => r.compatible === 'wrong').map((r) => r.name)
+  assert.ok(wrongOnes.includes('minimax_h3_ref2va_pruned_int8_convrot.safetensors'))
+  assert.ok(wrongOnes.includes('minimax-h3-fl2va-nvfp4.safetensors'))
+  assert.equal(ranked.textEncoder[0].name, 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors')
+  assert.equal(ranked.textEncoder[ranked.textEncoder.length - 1].compatible, 'wrong')
+  assert.equal(ranked.videoVae[0].name, 'minimax_h3_video_vae_int8_convrot.safetensors')
+  assert.equal(ranked.imageVae[0].name, 'ostris_h3_image_vae_fp16.safetensors')
+  assert.equal(ranked.lora[0].name, 'pika_h3_flex_fl2va_v1_bf16.safetensors')
+  assert.equal(scoreCandidateForContext('fl', 'pika', 'lora', 'pika_h3_flex_ref2va_v1_bf16.safetensors').compatible, 'caution')
+  assert.equal(scoreCandidateForContext('fl', 'pika', 'lora', 'custom_ref-2v_lora.safetensors').compatible, 'caution')
+  assert.equal(scoreCandidateForContext('repaint', 'ref2va', 'lora', 'custom_fl_2v_lora.safetensors').compatible, 'caution')
+
+  // SeedVR2 ema_vae only matches when immediate parent dir contains seedvr
+  assert.equal(scoreCandidateForContext('upscale', 'seedvr2', 'upscalerVae', 'D:/m/SEEDVR2/ema_vae_fp16.safetensors').compatible, 'recommended')
+  assert.equal(scoreCandidateForContext('upscale', 'relayvsr', 'upscalerVae', 'D:/seedvr_backup/other/ema_vae_fp16.safetensors').compatible, 'ok')
+  assert.equal(scoreCandidateForContext('upscale', 'relayvsr', 'upscalerVae', 'D:/m/SEEDVR2/ema_vae_fp16.safetensors').compatible, 'wrong')
+})
+
+test('analyzeVersionCompatibility warns on full INT8 with <= 16GB VRAM and repaint FL2VA LoRA', () => {
+  const rtx4060ti = classifyGpuProfile({ gpuName: 'RTX 4060 Ti', vramTotalMB: 16380, computeCap: '8.9' })
+  const res = analyzeVersionCompatibility('repaint', {
+    kind: 'ref2va',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/ostris_h3_image_vae_fp16.safetensors',
+    },
+    loras: [{ path: 'D:/m/loras/pika_h3_flex_fl2va_v1_bf16.safetensors', strength: 1, apply: 'fold' }],
+  }, rtx4060ti)
+  assert.equal(res.errors.length, 0)
+  assert.ok(res.warnings.some((w) => /频繁卸载/.test(w.message)))
+  assert.ok(res.warnings.some((w) => /重绘/.test(w.message)))
+})

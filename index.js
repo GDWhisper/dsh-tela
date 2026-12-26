@@ -64,6 +64,14 @@ import {
   engineLaunchSignature,
   parseExtraArgs,
 } from './engine-settings.js'
+import {
+  classifyGpuProfile,
+  buildRecommendedStacks,
+  suggestCompanionsForCheckpoint,
+  analyzeVersionCompatibility,
+  rankCandidatesForPage,
+  detectPrecisionTier,
+} from './model-recipes.js'
 
 const runOnce = promisify(execFile)
 
@@ -276,31 +284,57 @@ let lastPushed = ''
 // Machine telemetry for the strip at the top of the panel. nvidia-smi is a
 // process spawn, so it is throttled and only sampled while someone is watching.
 let sysCache = { at: 0, value: null }
+let sysSamplePromise = null
 
 async function sampleSystem() {
   if (Date.now() - sysCache.at < 3000 && sysCache.value) return sysCache.value
-  const value = {
-    ramTotalMB: Math.round(os.totalmem() / 1048576),
-    ramFreeMB: Math.round(os.freemem() / 1048576),
-    vramTotalMB: null, vramUsedMB: null, gpuUtil: null, gpuTempC: null, gpuName: '',
-  }
-  try {
-    const { stdout } = await runOnce('nvidia-smi.exe', [
-      '--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,name',
-      '--format=csv,noheader,nounits',
-    ], { timeout: 5000 })
-    const first = String(stdout).trim().split(/\r?\n/)[0] || ''
-    const parts = first.split(',').map((part) => part.trim())
-    if (parts.length >= 4) {
-      value.gpuUtil = Number(parts[0])
-      value.gpuTempC = Number(parts[1])
-      value.vramUsedMB = Number(parts[2])
-      value.vramTotalMB = Number(parts[3])
-      value.gpuName = parts.slice(4).join(', ')
+  if (sysSamplePromise) return sysSamplePromise
+  sysSamplePromise = (async () => {
+    const value = {
+      ramTotalMB: Math.round(os.totalmem() / 1048576),
+      ramFreeMB: Math.round(os.freemem() / 1048576),
+      vramTotalMB: null, vramUsedMB: null, gpuUtil: null, gpuTempC: null, computeCap: '', gpuName: '',
     }
-  } catch { /* no NVIDIA driver or no nvidia-smi: RAM only */ }
-  sysCache = { at: Date.now(), value }
-  return value
+    try {
+      let stdout = ''
+      let hasComputeCap = true
+      try {
+        ({ stdout } = await runOnce('nvidia-smi.exe', [
+          '--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,compute_cap,name',
+          '--format=csv,noheader,nounits',
+        ], { timeout: 5000 }))
+      } catch (err) {
+        const msg = String((err && (err.stderr || err.message)) || '')
+        const isMissingOrHung = Boolean(err && (err.code === 'ENOENT' || err.killed || err.signal))
+        const unsupportedField = /compute_cap|not a valid|field/i.test(msg)
+        if (isMissingOrHung || !unsupportedField) throw err
+        hasComputeCap = false
+        ({ stdout } = await runOnce('nvidia-smi.exe', [
+          '--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,name',
+          '--format=csv,noheader,nounits',
+        ], { timeout: 5000 }))
+      }
+      const first = String(stdout).trim().split(/\r?\n/)[0] || ''
+      const parts = first.split(',').map((part) => part.trim())
+      if (hasComputeCap && parts.length >= 6) {
+        value.gpuUtil = Number(parts[0])
+        value.gpuTempC = Number(parts[1])
+        value.vramUsedMB = Number(parts[2])
+        value.vramTotalMB = Number(parts[3])
+        value.computeCap = parts[4]
+        value.gpuName = parts.slice(5).join(', ')
+      } else if (!hasComputeCap && parts.length >= 5) {
+        value.gpuUtil = Number(parts[0])
+        value.gpuTempC = Number(parts[1])
+        value.vramUsedMB = Number(parts[2])
+        value.vramTotalMB = Number(parts[3])
+        value.gpuName = parts.slice(4).join(', ')
+      }
+    } catch { /* no NVIDIA driver or no nvidia-smi: RAM only */ }
+    sysCache = { at: Date.now(), value }
+    return value
+  })().finally(() => { sysSamplePromise = null })
+  return sysSamplePromise
 }
 
 function quickState() {
@@ -876,7 +910,7 @@ function scheduleModeFromLegacy(params) {
 
 function prequantizedCheckpointLabel(file) {
   const name = path.basename(String(file || '')).toLowerCase()
-  if (/(?:^|[^a-z0-9])(?:int4|w4a8)(?:[^a-z0-9]|$)/.test(name)) return 'INT4/W4A8'
+  if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'INT4/W4A8'
   if (/(?:^|[^a-z0-9])nvfp4(?:[^a-z0-9]|$)/.test(name)) return 'NVFP4'
   return ''
 }
@@ -5977,6 +6011,31 @@ async function validateVersion(pageId, version) {
       path: '',
     })
   }
+  const sys = await sampleSystem()
+  const gpuProfile = classifyGpuProfile(sys)
+  const compat = analyzeVersionCompatibility(pageId, version, gpuProfile)
+  for (const item of compat.errors) {
+    const existing = results[item.role]
+    if (existing && (existing.state === 'missing' || existing.state === 'invalid')) continue
+    if (existing) {
+      if (existing.state === 'confirm') {
+        for (let i = confirmRequired.length - 1; i >= 0; i -= 1) {
+          if (confirmRequired[i].role === item.role) confirmRequired.splice(i, 1)
+        }
+      }
+      results[item.role].state = 'invalid'
+      results[item.role].message = item.message
+    }
+    errors.push(item)
+  }
+  for (const item of compat.warnings) {
+    const existing = results[item.role]
+    if (existing && (existing.state === 'missing' || existing.state === 'invalid')) continue
+    if (existing && existing.state === 'ok' && !existing.warning) {
+      results[item.role].warning = item.message
+    }
+    warnings.push(item)
+  }
   const visibleRoleResults = visible.map((role) => results[role] || roleResultBase(role, '', required.has(role)))
   const visibleOk = visibleRoleResults.every((item) => item.state === 'ok' || item.state === 'empty') && loraOk
   const migrationPending = Boolean(version.migrationPending)
@@ -5994,6 +6053,7 @@ async function validateVersion(pageId, version) {
     warnings,
     confirmRequired,
     migrationPending,
+    combo: compat.combo,
     visibleOk,
     ok,
   }
@@ -6242,10 +6302,21 @@ async function modelConfigPayload(pageId) {
   const config = await readConfig()
   const rawPage = config && config.pageConfigs ? config.pageConfigs[pageId] : null
   const page = rawPage && Array.isArray(rawPage.versions) ? rawPage : null
+  const [candidates, sys] = await Promise.all([scanModelCandidates(), sampleSystem()])
+  const gpuProfile = classifyGpuProfile(sys)
   const versions = []
   for (const version of (page ? page.versions : [])) {
     const validation = await validateVersion(pageId, version)
     versions.push(Object.assign(publicVersion(version), { validation }))
+  }
+  const recommendedStacksByKind = {}
+  const rankedCandidatesByKind = {}
+  for (const kind of PAGE_DEFS[pageId].kinds) {
+    recommendedStacksByKind[kind.id] = buildRecommendedStacks(pageId, kind.id, candidates, gpuProfile)
+    rankedCandidatesByKind[kind.id] = rankCandidatesForPage(pageId, kind.id, candidates, {
+      targetTier: gpuProfile.recommendedTier,
+      gpu: gpuProfile,
+    })
   }
   return {
     pageId,
@@ -6255,12 +6326,15 @@ async function modelConfigPayload(pageId) {
     activeVersionId: page && page.activeVersionId || '',
     versions,
     defaults: modelConfigDefaults()[pageId],
-    candidates: await scanModelCandidates(),
+    candidates,
+    rankedCandidatesByKind,
+    recommendedStacksByKind,
+    gpuProfile,
     scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
   }
 }
 
-function confirmationForRole(roleResult, file, info) {
+function confirmationForRole(role, file, info) {
   return {
     path: file,
     size: info.size,
@@ -7473,13 +7547,38 @@ if (sub === '/model-config' && method === 'GET') {
 }
 
 if (sub === '/model-candidates' && (method === 'GET' || method === 'POST')) {
-  const candidates = method === 'POST'
-    ? await rescanModelCandidates()
-    : await scanModelCandidates()
+  const [candidates, sys] = await Promise.all([
+    method === 'POST' ? rescanModelCandidates() : scanModelCandidates(),
+    sampleSystem(),
+  ])
   return sendJson(res, 200, {
     candidates,
+    gpuProfile: classifyGpuProfile(sys),
     scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
   })
+}
+
+if (sub === '/model-config/suggest-companions' && method === 'POST') {
+  const body = await readJsonBody(req)
+  const pageId = String(body.page || '')
+  if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+  const validKinds = PAGE_DEFS[pageId].kinds.map((k) => k.id)
+  const rawKind = String(body.kind || '')
+  const kind = validKinds.includes(rawKind) ? rawKind : (validKinds[0] || '')
+  const checkpointPath = String(body.checkpoint || '')
+  const currentFiles = body.files && typeof body.files === 'object' ? body.files : {}
+  const currentLoras = Array.isArray(body.loras) ? body.loras : []
+  const [candidates, sys] = await Promise.all([scanModelCandidates(), sampleSystem()])
+  const gpuProfile = classifyGpuProfile(sys)
+  const suggestion = suggestCompanionsForCheckpoint(
+    pageId, kind, checkpointPath, currentFiles, currentLoras, candidates, gpuProfile,
+  )
+  const targetTier = detectPrecisionTier(checkpointPath) || gpuProfile.recommendedTier
+  const rankedCandidates = rankCandidatesForPage(pageId, kind, candidates, {
+    targetTier,
+    gpu: gpuProfile,
+  })
+  return sendJson(res, 200, { ok: true, suggestion, rankedCandidates, gpuProfile })
 }
 
 if (sub === '/model-config/save' && method === 'POST') {
