@@ -11,7 +11,7 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 ## UI entry points and the right sidebar
 
 - **Left sidebar icon**: registered in `sidebar.panellist` with `label` fixed to `Tela`; clicking it shows the full panel in the main area
-- **Conversation header button**: registered in `conversation.session.header.utilities`; clicking it calls `ctx.sidebarRight.openTab('tela-workbench')` and opens the same workbench in the right sidebar, so you can watch the conversation and generate at the same time
+- **Conversation header shortcut icon**: registered in `conversation.session.header.utilities` as a borderless single icon button (tooltip: "Open Tela Workbench in the right sidebar"); clicking it calls `ctx.sidebarRight.openTab('tela-workbench')` to open the same workbench in the right sidebar. Visibility can be toggled in the workbench "Engine settings" modal or on the DSH plugin detail page (`plugins.bundle.config`); enabled by default, takes effect immediately, and is stored in `localStorage['tela-workbench.header-entry.v1']`
 - **Right sidebar tab**: the type is registered through `ctx.sidebarRightTabs.register({ id: 'dsh-tela-workbench/workbench', kind: 'tela-workbench', title, guide, keepMounted: true })`; the body is registered in `sidebar.right.pane.tab` (the key must equal the definition's `id`)
 - The client plugin must declare injection of `['slots', 'sidebarRight', 'sidebarRightTabs']`; without `sidebarRightTabs`, neither the tab type nor the body is registered, and without `sidebarRight`, the header button cannot open
 - The right-side guide card uses the current API's `guide` structure: `{ order, title(), description() }`

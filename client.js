@@ -30,6 +30,33 @@ window.__ModuleLoader__.load({
       }, [])
       return uiLang
     }
+    const HEADER_ENTRY_KEY = 'tela-workbench.header-entry.v1'
+    let showHeaderEntry = true
+    try {
+      const savedHeaderEntry = window.localStorage.getItem(HEADER_ENTRY_KEY)
+      if (savedHeaderEntry === '0' || savedHeaderEntry === 'false') showHeaderEntry = false
+    } catch { /* storage blocked */ }
+    const headerEntryListeners = new Set()
+    function setShowHeaderEntry(next) {
+      const value = Boolean(next)
+      const changed = value !== showHeaderEntry
+      showHeaderEntry = value
+      try { window.localStorage.setItem(HEADER_ENTRY_KEY, value ? '1' : '0') } catch { /* storage blocked */ }
+      if (changed) {
+        for (const listener of Array.from(headerEntryListeners)) {
+          try { listener() } catch { /* ignore */ }
+        }
+      }
+    }
+    function useShowHeaderEntry() {
+      const [, setTick] = React.useState(0)
+      React.useEffect(() => {
+        const listener = () => setTick((value) => value + 1)
+        headerEntryListeners.add(listener)
+        return () => { headerEntryListeners.delete(listener) }
+      }, [])
+      return showHeaderEntry
+    }
     const brandTitle = () => (uiLang === 'en' ? 'Tela Workbench' : 'Tela 工作台')
     const brandDescription = () => (uiLang === 'en'
       ? 'Install and configure the engine; generate long videos / first-last frame / reference / remake / upscale and manage clips'
@@ -666,7 +693,7 @@ window.__ModuleLoader__.load({
       "模型版本：": "Model version: ",
       "模型地址已经单独整理到顶栏「模型下载」：每个文件都有国内（HF 镜像）和国外（Hugging Face）两个直链，按功能分组。": "Model links have been collected separately under \"Model downloads\" in the top bar: each file has both a domestic (HF mirror) and an international (Hugging Face) direct link, grouped by feature.",
       "模型类型": "Model type",
-      "模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；这里仍只保存 tela.exe。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。": "Model directory scanning is at the top of the \"Edit model configuration\" page: the Tela model directory is scanned automatically, and you can also add a ComfyUI model directory and rescan; this page still saves only tela.exe. Each model version stores the absolute paths it needs, so to change models, just edit the corresponding version.",
+      "模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；引擎路径这里只保存 tela.exe，下方的显示选项会立即生效。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。": "Model directory scanning is at the top of the \"Edit model configuration\" page: the Tela model directory is scanned automatically, and you can also add a ComfyUI model directory and rescan; engine settings save only tela.exe, and the display option below takes effect immediately. Each model version stores the absolute paths it needs, so to change models, just edit the corresponding version.",
       "模型配置检查未通过": "Model configuration check failed",
       "模型配置未通过，暂时不能提交": "Model configuration failed; submission is temporarily unavailable",
       "模型配置未通过检查，本次没有保存；请补齐必填项或修正错误后再保存。": "Model configuration failed validation and was not saved; complete required fields or fix the errors, then save again.",
@@ -2282,6 +2309,22 @@ const normalizeRefSlots = (refs, limit) => {
         '.tw-nav-arrow{min-width:32px;min-height:32px}',
         '.tw-cfg-close{min-width:36px;min-height:36px;display:grid;place-items:center}',
         '}',
+        // Conversation header utility button and shared header-entry setting switch.
+        '.tw-header-util-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);width:28px;height:28px;padding:0;border-radius:var(--dsw-radius-sm,8px);display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;transition:background-color .15s ease,color .15s ease}',
+        '@media (hover:hover){.tw-header-util-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}',
+        '.tw-header-util-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}',
+        '.tw-header-util-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+        '.tw-plugin-config{display:flex;flex-direction:column;gap:10px;min-width:0}',
+        '.tw-plugin-config-title{font-size:14px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}',
+        '.tw-entry-setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-sizing:border-box;min-width:0}',
+        '.tw-entry-setting-text{display:grid;gap:3px;min-width:0}',
+        '.tw-entry-setting-title{font-size:13px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary)}',
+        '.tw-entry-setting-desc{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+        '.tw-switch{position:relative;flex:0 0 auto;width:40px;height:22px;padding:2px;border:none;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 38%,transparent);cursor:pointer;box-sizing:border-box;transition:background-color .18s ease}',
+        '.tw-switch.is-on{background:var(--dsw-alias-brand-primary)}',
+        '.tw-switch-thumb{display:block;width:18px;height:18px;border-radius:999px;background:var(--dsw-alias-switch-thumb,#fff);box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .18s ease,background-color .18s ease;transform:translateX(0)}',
+        '.tw-switch.is-on .tw-switch-thumb{background:var(--dsw-alias-label-primary-foreground,#fff);transform:translateX(18px)}',
+        '.tw-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
       ].join('')
       // Hot reload keeps the old <style> around; refresh it in place instead of
       // bailing out, otherwise CSS edits never reach a live page.
@@ -8838,7 +8881,12 @@ const normalizeRefSlots = (refs, limit) => {
     // Lives in the conversation header: one click puts the workbench beside the
     // conversation, where a page tab is allowed to open.
     function OpenInSidebar() {
-      useUiLang()
+      const lang = useUiLang()
+      const visible = useShowHeaderEntry()
+      if (!visible) return null
+      const label = lang === 'en'
+        ? 'Open Tela Workbench in the right sidebar'
+        : '在右侧栏打开 Tela 工作台'
       const open = () => {
         try {
           const right = clientCtx && (clientCtx.sidebarRight || clientCtx.get('sidebarRight'))
@@ -8848,14 +8896,47 @@ const normalizeRefSlots = (refs, limit) => {
           console.error('[tela-workbench] open failed:', error && error.message)
         }
       }
-      return h('button', {
-          type: 'button', onClick: open, title: '在右侧栏打开 Tela 工作台',
-        style: {
-          display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px',
-          borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap',
-          border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
-        },
-      }, h(Icon, { size: 14 }), brandTitle())
+      return rawH('button', {
+        type: 'button',
+        className: 'tw-header-util-btn',
+        onClick: open,
+        title: label,
+        'aria-label': label,
+      }, rawH(Icon, { size: 15 }))
+    }
+
+    function HeaderEntrySetting() {
+      const lang = useUiLang()
+      const visible = useShowHeaderEntry()
+      const isEn = lang === 'en'
+      const title = isEn ? 'Conversation header shortcut icon' : '对话右上角快捷图标'
+      const desc = isEn
+        ? 'Show the compact Tela icon in the conversation top-right bar to open the workbench in the right sidebar. When hidden, you can still open it from the left sidebar or the right-sidebar guide. Takes effect immediately.'
+        : '在对话右上角显示 Tela 单图标，点击即可在右侧栏打开工作台。隐藏后仍可从左侧栏 Tela 或右侧栏引导页打开；切换后立即生效。'
+      const label = isEn
+        ? (visible ? 'Hide conversation header shortcut icon' : 'Show conversation header shortcut icon')
+        : (visible ? '隐藏对话右上角快捷图标' : '显示对话右上角快捷图标')
+      return rawH('div', { className: 'tw-entry-setting' },
+        rawH('div', { className: 'tw-entry-setting-text' },
+          rawH('div', { className: 'tw-entry-setting-title' }, title),
+          rawH('div', { className: 'tw-entry-setting-desc' }, desc)),
+        rawH('button', {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': visible,
+          'aria-label': label,
+          title: label,
+          className: 'tw-switch' + (visible ? ' is-on' : ''),
+          onClick: () => setShowHeaderEntry(!visible),
+        }, rawH('span', { className: 'tw-switch-thumb', 'aria-hidden': true })))
+    }
+
+    function PluginBundleConfig(props) {
+      if (props && props.view && props.view !== 'page') return null
+      const lang = useUiLang()
+      return rawH('div', { className: 'tw-plugin-config' },
+        rawH('div', { className: 'tw-plugin-config-title' }, lang === 'en' ? 'Interface' : '界面显示'),
+        rawH(HeaderEntrySetting))
     }
 
     // A render crash used to leave a blank panel with no clue. Show the stack and
@@ -16207,7 +16288,7 @@ const normalizeRefSlots = (refs, limit) => {
           style: { padding: '8px 10px', borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.8 },
         },
         h('div', { style: { color: c.text, fontWeight: 600 } }, '模型文件在页签栏右侧的「修改模型配置」里逐个选择'),
-        h('div', null, '模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；这里仍只保存 tela.exe。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。')),
+        h('div', null, '模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；引擎路径这里只保存 tela.exe，下方的显示选项会立即生效。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。')),
         h('div', { style: { display: 'grid', gap: 5, fontSize: 12, color: c.text2 } },
           h('span', { style: { color: c.text, fontWeight: 600 } }, 'tela.exe'),
           h('div', { style: { display: 'flex', gap: 8 } },
@@ -16231,6 +16312,9 @@ const normalizeRefSlots = (refs, limit) => {
               style: { padding: '7px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', color: c.text },
             }, '选择文件…')),
           h('span', { style: { fontSize: 11, color: c.text2 } }, '当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新检测。')),
+        h('div', { style: { borderTop: '1px solid ' + c.border, paddingTop: 12, display: 'grid', gap: 8 } },
+          rawH('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, uiLang === 'en' ? 'Interface' : '界面显示'),
+          rawH(HeaderEntrySetting)),
         settingsForm.error ? h('div', { style: { fontSize: 11.5, color: c.error } }, settingsForm.error) : null,
         h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, paddingBottom: 2, position: 'sticky', bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
           button('取消', () => setSettingsForm(null), { disabled: settingsForm.saving }),
@@ -17221,18 +17305,35 @@ const normalizeRefSlots = (refs, limit) => {
           }, 'tela-workbench: sidebar workbench tab')
         }
 
-        // A one-click entry in the conversation header, so the workbench can be
+        // A one-click icon entry in the conversation header, so the workbench can be
         // opened beside the script without hunting through the guide.
-        try {
-          ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
-            name: 'conversation.session.header.utilities',
-            id: 'tela-workbench-open',
-            order: 60,
-            label: brandTitle,
-          }, OpenInSidebar))
-        } catch (error) {
-          console.error('[tela-workbench] header entry failed:', error && error.message)
-        }
+        ctx.effect(() => {
+          const offs = []
+          try {
+            offs.push(ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+              name: 'conversation.session.header.utilities',
+              id: 'tela-workbench-open',
+              order: 60,
+              label: brandTitle,
+            }, OpenInSidebar)))
+          } catch (error) {
+            console.error('[tela-workbench] header entry failed:', error && error.message)
+          }
+          try {
+            offs.push(ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+              name: 'plugins.bundle.config',
+              key: 'dsh-tela',
+            }, PluginBundleConfig)))
+          } catch (error) {
+            console.error('[tela-workbench] plugin config section failed:', error && error.message)
+          }
+          return () => {
+            for (const off of offs) {
+              if (typeof off !== 'function') continue
+              try { off() } catch { /* already disposed */ }
+            }
+          }
+        }, 'tela-workbench: header entry + plugin config')
 
 
         // `main` and `sidebar.panellist` are declared lazily by the layout

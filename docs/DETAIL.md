@@ -10,7 +10,7 @@
 ## 界面入口与右侧边栏
 
 - **左侧边栏图标**：注册在 `sidebar.panellist`，`label` 固定为 `Tela`，点击后在主区域显示完整面板
-- **对话顶部按钮**：注册在 `conversation.session.header.utilities`，点击后调用 `ctx.sidebarRight.openTab('tela-workbench')`，在右侧边栏打开同一个工作台，方便一边看对话一边生成
+- **对话顶部快捷图标**：注册在 `conversation.session.header.utilities`，显示为无边框单图标（悬停显示「在右侧栏打开 Tela 工作台」），点击后调用 `ctx.sidebarRight.openTab('tela-workbench')`，在右侧边栏打开同一个工作台；可在工作台「引擎设置」弹窗或 DSH 插件详情页（`plugins.bundle.config`）开关显示，默认开启，切换后立即生效并保存在 `localStorage['tela-workbench.header-entry.v1']`
 - **右侧边栏页签**：通过 `ctx.sidebarRightTabs.register({ id: 'dsh-tela-workbench/workbench', kind: 'tela-workbench', title, guide, keepMounted: true })` 注册类型，正文注册在 `sidebar.right.pane.tab`（key 必须等于定义 `id`）
 - 客户端插件需声明注入 `['slots', 'sidebarRight', 'sidebarRightTabs']`；缺少 `sidebarRightTabs` 会导致页签类型和正文都不注册，缺少 `sidebarRight` 会导致顶部按钮打不开
 - 右侧引导页卡片使用当前 API 的 `guide` 结构：`{ order, title(), description() }`
