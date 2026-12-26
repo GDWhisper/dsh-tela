@@ -9261,7 +9261,6 @@ const normalizeRefSlots = (refs, limit) => {
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('guide') } }, uiLang === 'en' ? 'Documentation' : '说明文档'),
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('models') } }, uiLang === 'en' ? 'Model downloads' : '模型下载'),
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('thanks') } }, uiLang === 'en' ? 'Credits' : '致谢'),
-        h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setUiLang(uiLang === 'zh' ? 'en' : 'zh') } }, uiLang === 'zh' ? 'Switch to English' : '切换到中文'),
         h('div', { className: 'tw-head-menu-sep' }),
         h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item is-danger', onClick: () => { close(); mobileMenuActionsRef.current.setClearOpen(true) } }, uiLang === 'en' ? 'Clear drafts…' : '清空草稿…'))
         shellMenuApi.show(mobileMenuIdRef.current, node, close)
@@ -10581,7 +10580,7 @@ const normalizeRefSlots = (refs, limit) => {
         setLlmModal(draft)
         void loadLlmModalData(sessionId)
       }
-      mobileMenuActionsRef.current = { openLlmModal, setWorkbenchSettingsOpen, setHelpModal, setUiLang, setClearOpen }
+      mobileMenuActionsRef.current = { openLlmModal, setWorkbenchSettingsOpen, setHelpModal, setClearOpen }
 
       const llmModalSessionId = llmModal ? llmModal.sessionId : 0
       const llmModalTab = llmModal ? llmModal.tab : ''
@@ -12361,20 +12360,6 @@ const normalizeRefSlots = (refs, limit) => {
               h('span', { style: { fontSize: 11, color: c.text2 } }, '点击或拖入')))
       }
 
-      // Global auto-save switch, reused by every tab that creates jobs.
-      const autoSaveToggle = (text) => h('label', {
-        style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: c.text2, cursor: 'pointer' },
-        title: '开启后，任务完成会自动下载到视频库，不用手动点保存',
-      },
-      h('input', {
-        type: 'checkbox',
-        checked: Boolean(state && state.autoSave),
-        onChange: (event) => run(async () => {
-          await call('POST', '/autosave', { enabled: event.target.checked })
-          flash(event.target.checked ? '已开启：完成后自动保存' : '已关闭自动保存', c.ok)
-        }),
-      }),
-      text || '完成后自动保存到视频库')
       // One card per clip: its own keyframes, prompt, duration and seed. Ratio and
       // pixel budget stay global because a batch is normally delivered in one format.
       const shotCard = (shot, index, mode) => {
@@ -12798,10 +12783,7 @@ const normalizeRefSlots = (refs, limit) => {
           : '手动帧数会按 17n+5 对齐为 ' + frames + ' 帧提交。') : null,
         h('div', { className: 'tw-shot-submit' },
           button('提交任务', () => submitShot(shot), { primary: true, disabled: busy }),
-          h('span', { style: { fontSize: 12.5, color: c.text2 } }, '只提交本片段任务'),
-          h('div', { className: 'tw-shot-submit-spacer', style: { flex: 1 } }),
-          autoSaveToggle(),
-          null),
+          h('span', { style: { fontSize: 12.5, color: c.text2 } }, '只提交本片段任务')),
         h(SubmitEngineHint, {
           pageId: mode === 'ref' ? 'ref' : 'fl',
           pages: modelPages,
@@ -14894,9 +14876,7 @@ const normalizeRefSlots = (refs, limit) => {
             smallBtn('提交人物替换任务', submit, { primary: true, disabled: !ready || remakePromptBusy }),
             h('span', {
               style: { fontSize: 11.5, color: ready && !remakePromptBusy ? c.ok : c.text2 },
-            }, submitHint),
-            h('div', { style: { flex: 1 } }),
-            autoSaveToggle()),
+            }, submitHint)),
           h(SubmitEngineHint, {
             pageId: 'remake', pages: modelPages, engine, workRunning: workInProgress,
           }))
@@ -15262,9 +15242,7 @@ const normalizeRefSlots = (refs, limit) => {
           }),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
             tiny('提交场景替换任务', submit, { primary: true, disabled: !ready }),
-            h('span', { style: { fontSize: 11.5, color: ready ? c.ok : c.text2 } }, blockReason),
-            h('div', { style: { flex: 1 } }),
-            autoSaveToggle()),
+            h('span', { style: { fontSize: 11.5, color: ready ? c.ok : c.text2 } }, blockReason)),
           h(SubmitEngineHint, {
             pageId: 'scene', pages: modelPages, engine, workRunning: workInProgress,
           }))
@@ -15581,13 +15559,7 @@ const normalizeRefSlots = (refs, limit) => {
                   ? 'Clear the workbench drafts, Person replacement results, and completed/failed upscale records; configuration and generated files are untouched'
                   : '清空工作台里填写的草稿、人物替换结果和已完成/已失败的超分记录（不会动配置和已生成的文件）',
                 onClick: () => setClearOpen(true),
-              }, '清空草稿…'),
-              h('button', {
-                type: 'button',
-                className: 'tw-head-btn',
-                title: uiLang === 'zh' ? '切换到英文 / Switch to English' : '切换到中文 / Switch to Chinese',
-                onClick: () => setUiLang(uiLang === 'zh' ? 'en' : 'zh'),
-              }, uiLang === 'zh' ? 'English' : '中文')),
+              }, '清空草稿…')),
             h('div', { className: 'tw-head-mobile-actions' },
               h('button', {
                 type: 'button',
@@ -15613,132 +15585,35 @@ const normalizeRefSlots = (refs, limit) => {
                 h('circle', { cx: 5, cy: 12, r: 1.8 }),
                 h('circle', { cx: 12, cy: 12, r: 1.8 }),
                 h('circle', { cx: 19, cy: 12, r: 1.8 }))))),
-          // Machine telemetry (collapsible on narrow screens) and DSH image-tools switch (always visible).
+          // Machine telemetry (collapsible on narrow screens). The DSH image-tools
+          // switch lives exclusively in Workbench Settings; anomalies still show below.
           (() => {
             const sys = state && state.sys
-            const info = state && state.imageTools ? state.imageTools : null
-            if (!sys && !info) return null
+            if (!sys) return null
             const gb = (mb) => (mb === null || mb === undefined ? '—' : (mb / 1024).toFixed(1) + 'G')
             const cell = (label, value, tone) => h('span', { style: { whiteSpace: 'nowrap' } },
               h('span', { style: { color: c.text2 } }, label + ' '),
               h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value))
-            const sysRow = sys ? (() => {
-              const vramRatio = sys.vramUsedMB && sys.vramTotalMB ? sys.vramUsedMB / sys.vramTotalMB : 0
-              const ramRatio = sys.ramTotalMB ? (sys.ramTotalMB - sys.ramFreeMB) / sys.ramTotalMB : 0
-              const vramTone = vramRatio >= 0.9 ? c.error : vramRatio >= 0.7 ? c.warn : (vramRatio >= 0.15 ? c.brand : c.text)
-              const gpuTone = sys.gpuUtil === null ? c.text : sys.gpuUtil >= 90 ? c.error : sys.gpuUtil >= 60 ? c.warn : sys.gpuUtil >= 10 ? c.brand : c.text
-              const tempTone = sys.gpuTempC === null ? c.text : sys.gpuTempC >= 85 ? c.error : sys.gpuTempC >= 72 ? c.warn : c.text
-              const ramTone = ramRatio >= 0.9 ? c.error : ramRatio >= 0.75 ? c.warn : c.text
-              return h('div', { className: 'tw-strip-sys' },
-                cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
-                cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
-                cell('温度', sys.gpuTempC === null ? '—' : sys.gpuTempC + '°C', tempTone),
-                cell('内存', gb(sys.ramTotalMB - sys.ramFreeMB) + ' / ' + gb(sys.ramTotalMB), ramTone),
-                h('span', {
-                  style: {
-                    color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    flex: '0 1 auto', minWidth: 0,
-                  },
-                }, sys.gpuName || ''))
-            })() : null
+            const vramRatio = sys.vramUsedMB && sys.vramTotalMB ? sys.vramUsedMB / sys.vramTotalMB : 0
+            const ramRatio = sys.ramTotalMB ? (sys.ramTotalMB - sys.ramFreeMB) / sys.ramTotalMB : 0
+            const vramTone = vramRatio >= 0.9 ? c.error : vramRatio >= 0.7 ? c.warn : (vramRatio >= 0.15 ? c.brand : c.text)
+            const gpuTone = sys.gpuUtil === null ? c.text : sys.gpuUtil >= 90 ? c.error : sys.gpuUtil >= 60 ? c.warn : sys.gpuUtil >= 10 ? c.brand : c.text
+            const tempTone = sys.gpuTempC === null ? c.text : sys.gpuTempC >= 85 ? c.error : sys.gpuTempC >= 72 ? c.warn : c.text
+            const ramTone = ramRatio >= 0.9 ? c.error : ramRatio >= 0.75 ? c.warn : c.text
             return h('div', {
-              className: 'tw-strip' + (mobileEngineOpen ? ' is-open' : '') + (!sys ? ' no-sys' : ''),
+              className: 'tw-strip' + (mobileEngineOpen ? ' is-open' : ''),
             },
-            sysRow,
-            (() => {
-              const enabled = Boolean(info && info.enabled)
-              const ready = Boolean(info && info.ready)
-              const readyPages = Array.isArray(info && info.readyPages) ? info.readyPages : []
-              const partial = Boolean(enabled && ready && (info.partial || readyPages.length === 1))
-              const hasText = readyPages.includes('image')
-              const checking = Boolean(info && info.checking)
-              const unready = enabled && !ready && !checking
-              const error = info && info.error ? String(info.error) : ''
-              const detail = info && info.errorDetail ? String(info.errorDetail) : error
-              const disabled = busy || checking || !info
-              const label = uiLang === 'en'
-                ? 'DSH local image generation / editing capability'
-                : 'DSH 本地生图 / 改图能力'
-              const switchLabel = uiLang === 'en'
-                ? 'DSH local image generation / editing capability switch'
-                : 'DSH 本地生图 / 改图能力开关'
-              const activeLabel = uiLang === 'en'
-                ? (hasText ? 'text to image' : 'image edit')
-                : (hasText ? '文生图' : '图生图')
-              const missingLabel = uiLang === 'en'
-                ? (hasText ? 'image edit' : 'text to image')
-                : (hasText ? '图生图' : '文生图')
-              const title = partial
-                ? (uiLang === 'en'
-                    ? ('Only ' + activeLabel + ' is enabled (' + missingLabel + ' not ready' + (error ? ': ' + detail : '') + '). Click to turn off; the engine is not stopped.')
-                    : ('当前仅开启' + activeLabel + '（' + missingLabel + '未就绪' + (error ? '：' + detail : '') + '）。点击关闭；不会停止引擎。'))
-                : (error
-                    ? (uiLang === 'en'
-                        ? 'Chat image capability unavailable: ' + detail
-                        : '聊天生图 / 改图能力当前不可用：' + detail)
-                    : (unready
-                        ? (uiLang === 'en'
-                            ? 'Chat image tools are not ready. Click to turn off and retry.'
-                            : '聊天生图 / 改图工具未就绪，请点击关闭后重试。')
-                        : (enabled
-                        ? (uiLang === 'en'
-                            ? 'Chat image capability is on. Click to turn it off; the engine is not stopped.'
-                            : '聊天生图 / 改图能力当前已开启。点击关闭；不会停止引擎。')
-                        : (uiLang === 'en'
-                            ? 'Chat image capability is off. Click to turn it on; the engine is not started.'
-                            : '聊天生图 / 改图能力当前已关闭。点击开启；不会启动引擎。'))))
-              const segmentStyle = {
-                position: 'relative', zIndex: 1, width: 46, padding: '3px 0',
-                textAlign: 'center', fontSize: 12, fontWeight: 600, lineHeight: 1.4, whiteSpace: 'nowrap',
-              }
-              return h('div', {
-                title,
-                className: 'tw-strip-toggle',
-              },
+            h('div', { className: 'tw-strip-sys' },
+              cell('显存', gb(sys.vramUsedMB) + ' / ' + gb(sys.vramTotalMB), vramTone),
+              cell('GPU', sys.gpuUtil === null ? '—' : sys.gpuUtil + '%', gpuTone),
+              cell('温度', sys.gpuTempC === null ? '—' : sys.gpuTempC + '°C', tempTone),
+              cell('内存', gb(sys.ramTotalMB - sys.ramFreeMB) + ' / ' + gb(sys.ramTotalMB), ramTone),
               h('span', {
-                className: 'tw-strip-toggle-label',
                 style: {
-                  color: error || unready || partial ? c.warn : c.text,
+                  color: c.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  flex: '0 1 auto', minWidth: 0,
                 },
-              }, label),
-              h('button', {
-                type: 'button',
-                role: 'switch',
-                'aria-checked': enabled,
-                'aria-label': switchLabel + (uiLang === 'en'
-                  ? (enabled ? ', currently on' : ', currently off')
-                  : (enabled ? '，当前已开启' : '，当前已关闭')),
-                onClick: toggleImageTools,
-                disabled,
-                title,
-                style: {
-                  position: 'relative', display: 'inline-flex', alignItems: 'center', flex: '0 0 auto',
-                  padding: 3, borderRadius: 999, border: '1px solid ' + c.borderStrong,
-                  background: c.layer2, cursor: disabled ? 'default' : 'pointer',
-                  opacity: disabled ? 0.55 : 1, font: 'inherit', boxSizing: 'border-box',
-                },
-              },
-              h('span', {
-                'aria-hidden': true,
-                style: {
-                  position: 'absolute', top: 3, bottom: 3, left: 3,
-                  width: 'calc(50% - 3px)', borderRadius: 999,
-                  background: enabled ? (unready || partial ? c.warn : c.ok) : c.error,
-                  transition: 'transform .18s ease',
-                  transform: enabled ? 'translateX(0)' : 'translateX(100%)',
-                },
-              }),
-              h('span', {
-                style: Object.assign({}, segmentStyle, {
-                  color: enabled ? 'var(--dsw-alias-bg-base)' : c.text2,
-                }),
-              }, uiLang === 'en' ? 'On' : (enabled ? '已开启' : '开启')),
-              h('span', {
-                style: Object.assign({}, segmentStyle, {
-                  color: enabled ? c.text2 : 'var(--dsw-alias-bg-base)',
-                }),
-              }, uiLang === 'en' ? 'Off' : (enabled ? '关闭' : '已关闭'))))
-            })())
+              }, sys.gpuName || '')))
           })(),
           (() => {
             const info = state && state.imageTools ? state.imageTools : null
@@ -16801,20 +16676,36 @@ const normalizeRefSlots = (refs, limit) => {
               }))),
           switchRow(
             wt('默认自动保存生成结果', 'Auto-save generated outputs'),
-            wt('视频任务完成后自动下载保存到本地输出目录；与各生成页内的勾选框同步。', 'Automatically download finished video jobs to the local output folder; synced with the checkbox in each tab.'),
+            wt('视频任务完成后自动下载保存到本地输出目录。', 'Automatically download finished video jobs to the local output folder.'),
             autoSaveOn,
             wt('切换默认自动保存', 'Toggle auto-save'),
             () => run(async () => {
               await call('POST', '/autosave', { enabled: !autoSaveOn })
               await refresh()
             })),
-          switchRow(
-            wt('DSH 本地生图 / 改图能力', 'DSH local image generation / editing'),
-            wt('允许 DSH 对话代理调用本机 Tela 生成或编辑图片；与顶部硬件监控条右侧开关同步。', 'Allow DSH agents to invoke local Tela image generation and editing tools; synced with the toggle in the hardware strip.'),
-            imgToolsEnabled,
-            wt('切换 DSH 本地生图 / 改图能力', 'Toggle DSH local image tools'),
-            () => toggleImageTools(),
-            imgToolsBusy),
+          (() => {
+            const ready = Boolean(imgToolsInfo && imgToolsInfo.ready)
+            const readyPages = Array.isArray(imgToolsInfo && imgToolsInfo.readyPages) ? imgToolsInfo.readyPages : []
+            const partial = Boolean(imgToolsEnabled && ready && (imgToolsInfo.partial || readyPages.length === 1))
+            const checking = Boolean(imgToolsInfo && imgToolsInfo.checking)
+            const unready = imgToolsEnabled && !ready && !checking
+            const errMsg = imgToolsInfo && imgToolsInfo.error ? String(imgToolsInfo.errorDetail || imgToolsInfo.error) : ''
+            const desc = partial
+              ? wt('允许 DSH 调用本机 Tela；当前仅部分功能就绪' + (errMsg ? '：' + errMsg : ''),
+                  'Allow DSH to invoke local Tela; only partially ready' + (errMsg ? ': ' + errMsg : ''))
+              : (errMsg
+                  ? wt('当前不可用：' + errMsg, 'Currently unavailable: ' + errMsg)
+                  : (unready
+                      ? wt('工具尚未就绪，可尝试关闭后重新开启。', 'Tools are not ready yet; try toggling off and back on.')
+                      : wt('允许 DSH 对话代理调用本机 Tela 生成或编辑图片。', 'Allow DSH agents to invoke local Tela image generation and editing tools.')))
+            return switchRow(
+              wt('DSH 本地生图 / 改图能力', 'DSH local image generation / editing'),
+              desc,
+              imgToolsEnabled,
+              wt('切换 DSH 本地生图 / 改图能力', 'Toggle DSH local image tools'),
+              () => toggleImageTools(),
+              busy || checking || !imgToolsInfo || imgToolsBusy)
+          })(),
           rawH('div', { style: { display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12 } },
             button(wt('完成', 'Done'), () => setWorkbenchSettingsOpen(false), { primary: true }))))
         })() : null,
