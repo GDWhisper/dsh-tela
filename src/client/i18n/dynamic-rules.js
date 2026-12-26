@@ -24,8 +24,6 @@ export function createDynamicRules(translateString) {
     [/^删除 (\d+) 张图片？$/, (match) => 'Delete ' + match[1] + ' images?'],
     [/^删除 (\d+) 张$/, (match) => 'Delete ' + match[1]],
     [/^正在生成 (\d+) \/ (\d+)…$/, (match) => 'Generating ' + match[1] + ' / ' + match[2] + '…'],
-    [/^已扫到候选：(.+?)（刷新中…）$/, (match) => 'Candidates found: ' + translateString(match[1], false) + ' (refreshing…)'],
-    [/^已扫到候选：(.+)$/, (match) => 'Candidates found: ' + translateString(match[1], false)],
     [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => 'Select from scan results (' + match[1] + ' found)'],
     [/^从扫描结果选择（(\d+) 个匹配候选 \/ (\d+) 个不推荐）$/, (match) => 'Select from scan results (' + match[1] + ' matching / ' + match[2] + ' not recommended)'],
     [/^从扫描结果选择（(\d+) 个匹配候选）$/, (match) => 'Select from scan results (' + match[1] + ' matching)'],

@@ -35,10 +35,17 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
   const [candidateCounts, setCandidateCounts] = React.useState(null)
   const [gpuProfile, setGpuProfile] = React.useState(null)
   const [scanning, setScanning] = React.useState(true)
+  const [scanFailed, setScanFailed] = React.useState(false)
   const [scanError, setScanError] = React.useState('')
   const scanReqRef = React.useRef(0)
   const mountedRef = React.useRef(true)
-  React.useEffect(() => () => { mountedRef.current = false }, [])
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      scanReqRef.current += 1
+    }
+  }, [])
   const loadScanInfo = async (rescan) => {
     const reqId = scanReqRef.current + 1
     scanReqRef.current = reqId
@@ -47,6 +54,7 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
     try {
       const out = await call(rescan ? 'POST' : 'GET', '/model-candidates')
       if (!mountedRef.current || scanReqRef.current !== reqId) return
+      setScanFailed(false)
       setScanDirs((out && out.scanDirs) || null)
       setGpuProfile((out && out.gpuProfile) || null)
       const rawCandidates = (out && out.candidates) || null
@@ -61,7 +69,7 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
       }
     } catch (error) {
       if (!mountedRef.current || scanReqRef.current !== reqId) return
-      setCandidateCounts(null)
+      setScanFailed(true)
       setScanError(String((error && error.message) || error))
     } finally {
       if (mountedRef.current && scanReqRef.current === reqId) setScanning(false)
@@ -69,18 +77,21 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
   }
   React.useEffect(() => { loadScanInfo(false) }, [])
   const addComfyDirectory = async () => {
-    setScanError('')
     try {
       const picked = await call('POST', '/pick-file', {
         kind: 'folder', description: '选择 ComfyUI 的 models 模型目录',
       })
+      if (!mountedRef.current) return
       if (!picked || !picked.path) {
         if (picked && picked.error) setScanError(String(picked.error))
         return
       }
+      setScanError('')
       await call('POST', '/settings', { comfyDir: picked.path })
+      if (!mountedRef.current) return
       await loadScanInfo(true)
     } catch (error) {
+      if (!mountedRef.current) return
       setScanError(String((error && error.message) || error))
     }
   }
@@ -201,10 +212,10 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
     h('div', { className: 'tw-scan-dirs' },
       h('span', { className: 'tw-scan-dir-label' }, 'Tela 模型目录'),
       h('span', { className: 'tw-scan-dir-value' + (telaDir ? '' : ' is-muted') },
-        telaDir || (scanning ? '正在读取…' : '未找到（请先安装 tela）')),
+        telaDir || (scanning ? '正在读取…' : (scanFailed && !scanDirs ? '读取失败' : '未找到（请先安装 tela）'))),
       h('span', { className: 'tw-scan-dir-label' }, 'ComfyUI 模型目录'),
       h('span', { className: 'tw-scan-dir-value' + (comfyDir ? '' : ' is-muted') },
-        comfyDir || (scanning ? '正在读取…' : '未添加'))),
+        comfyDir || (scanning ? '正在读取…' : (scanFailed && !scanDirs ? '读取失败' : '未添加')))),
     (scanning && !candidateCounts) || candidateCounts
       ? h('div', { className: 'tw-scan-group' },
           candidateCounts && (candidateChips.length > 0 || scanning)

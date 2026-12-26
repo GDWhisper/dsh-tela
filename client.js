@@ -1215,7 +1215,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     "推荐 NVFP4": "NVFP4 recommended",
     "推荐 INT8": "INT8 recommended",
     "推荐 INT4/W4A8": "INT4/W4A8 recommended",
-    "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查": 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check'
+    "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查": 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check',
+    "读取失败": "Failed to load"
   });
 
   // src/client/i18n/dynamic-rules.js
@@ -1243,8 +1244,6 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^删除 (\d+) 张图片？$/, (match) => "Delete " + match[1] + " images?"],
       [/^删除 (\d+) 张$/, (match) => "Delete " + match[1]],
       [/^正在生成 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
-      [/^已扫到候选：(.+?)（刷新中…）$/, (match) => "Candidates found: " + translateString2(match[1], false) + " (refreshing…)"],
-      [/^已扫到候选：(.+)$/, (match) => "Candidates found: " + translateString2(match[1], false)],
       [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => "Select from scan results (" + match[1] + " found)"],
       [/^从扫描结果选择（(\d+) 个匹配候选 \/ (\d+) 个不推荐）$/, (match) => "Select from scan results (" + match[1] + " matching / " + match[2] + " not recommended)"],
       [/^从扫描结果选择（(\d+) 个匹配候选）$/, (match) => "Select from scan results (" + match[1] + " matching)"],
@@ -9772,11 +9771,16 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [candidateCounts, setCandidateCounts] = import_react12.default.useState(null);
     const [gpuProfile, setGpuProfile] = import_react12.default.useState(null);
     const [scanning, setScanning] = import_react12.default.useState(true);
+    const [scanFailed, setScanFailed] = import_react12.default.useState(false);
     const [scanError, setScanError] = import_react12.default.useState("");
     const scanReqRef = import_react12.default.useRef(0);
     const mountedRef = import_react12.default.useRef(true);
-    import_react12.default.useEffect(() => () => {
-      mountedRef.current = false;
+    import_react12.default.useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+        scanReqRef.current += 1;
+      };
     }, []);
     const loadScanInfo = /* @__PURE__ */ __name(async (rescan) => {
       const reqId = scanReqRef.current + 1;
@@ -9786,6 +9790,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       try {
         const out = await call(rescan ? "POST" : "GET", "/model-candidates");
         if (!mountedRef.current || scanReqRef.current !== reqId) return;
+        setScanFailed(false);
         setScanDirs(out && out.scanDirs || null);
         setGpuProfile(out && out.gpuProfile || null);
         const rawCandidates = out && out.candidates || null;
@@ -9800,7 +9805,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       } catch (error) {
         if (!mountedRef.current || scanReqRef.current !== reqId) return;
-        setCandidateCounts(null);
+        setScanFailed(true);
         setScanError(String(error && error.message || error));
       } finally {
         if (mountedRef.current && scanReqRef.current === reqId) setScanning(false);
@@ -9810,19 +9815,22 @@ You can let the plugin move the path and save, or continue saving with the curre
       loadScanInfo(false);
     }, []);
     const addComfyDirectory = /* @__PURE__ */ __name(async () => {
-      setScanError("");
       try {
         const picked = await call("POST", "/pick-file", {
           kind: "folder",
           description: "选择 ComfyUI 的 models 模型目录"
         });
+        if (!mountedRef.current) return;
         if (!picked || !picked.path) {
           if (picked && picked.error) setScanError(String(picked.error));
           return;
         }
+        setScanError("");
         await call("POST", "/settings", { comfyDir: picked.path });
+        if (!mountedRef.current) return;
         await loadScanInfo(true);
       } catch (error) {
+        if (!mountedRef.current) return;
         setScanError(String(error && error.message || error));
       }
     }, "addComfyDirectory");
@@ -9961,13 +9969,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "span",
           { className: "tw-scan-dir-value" + (telaDir ? "" : " is-muted") },
-          telaDir || (scanning ? "正在读取…" : "未找到（请先安装 tela）")
+          telaDir || (scanning ? "正在读取…" : scanFailed && !scanDirs ? "读取失败" : "未找到（请先安装 tela）")
         ),
         h("span", { className: "tw-scan-dir-label" }, "ComfyUI 模型目录"),
         h(
           "span",
           { className: "tw-scan-dir-value" + (comfyDir ? "" : " is-muted") },
-          comfyDir || (scanning ? "正在读取…" : "未添加")
+          comfyDir || (scanning ? "正在读取…" : scanFailed && !scanDirs ? "读取失败" : "未添加")
         )
       ),
       scanning && !candidateCounts || candidateCounts ? h(

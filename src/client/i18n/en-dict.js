@@ -1156,6 +1156,7 @@ Object.assign(EN_DICT, {
   '推荐 INT8': 'INT8 recommended',
   '推荐 INT4/W4A8': 'INT4/W4A8 recommended',
   '仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查': 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check',
+  '读取失败': 'Failed to load',
 })
 
 export { EN_DICT }
