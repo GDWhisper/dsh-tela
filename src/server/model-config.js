@@ -1,0 +1,2009 @@
+// Legacy preset builder and Schema v2 page-scoped model configuration,
+// safetensors inspection, candidate scanning, validation, migration, and version CRUD.
+import { existsSync, promises as fsp } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {
+  classifyGpuProfile,
+  buildRecommendedStacks,
+  analyzeVersionCompatibility,
+  rankCandidatesForPage,
+} from '../../model-recipes.js'
+
+export function createModelConfigService(ctx) {
+  const { env, paths, engine, jobs, state, services } = ctx
+  const { TELA_EXE, MODEL_ROOT } = env
+
+  // ---------------------------------------------------------------------------
+  // Path settings + preset builder
+  // ---------------------------------------------------------------------------
+  const SETTINGS_KEYS = ['exe', 'modelsDir', 'comfyDir', 'textEncoder', 'upscaleModel']
+    const TARGET_SWAP_KNOTS = '1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0'
+    const TARGET_EDIT_KNOTS = '1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0'
+    const TARGET_REFINE_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0'
+  const PREFERRED_PIPELINE = { fl: 'FL2VA', ref: 'Ref2VA', remake: '', scene: '' }
+
+  function presetDirNow() {
+    const exe = state.detection.exe || TELA_EXE
+    if (!exe) throw Object.assign(new Error('还没有安装 tela：先点「一键下载并安装」'), { status: 400 })
+    return path.join(path.dirname(exe), '..', 'presets')
+  }
+
+  async function walkSafetensors(dir, out, depth = 0, limit = 1200) {
+    if (depth > 6 || out.length >= limit) return
+    let entries = []
+    try { entries = await fsp.readdir(dir, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      if (out.length >= limit) return
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) await walkSafetensors(full, out, depth + 1, limit)
+      else if (entry.isFile() && /\.safetensors$/i.test(entry.name)) out.push(full)
+    }
+  }
+
+  function rootPos(file, root) {
+    if (!root) return false
+    const a = path.resolve(file).toLowerCase()
+    const b = path.resolve(root).toLowerCase()
+    return a === b || a.startsWith(b + path.sep)
+  }
+
+  async function listSafetensors(kind) {
+    const sub = kind === 'lora' ? 'loras' : 'diffusion_models'
+    const roots = [paths.models, paths.comfy].filter(Boolean)
+    const seen = new Set()
+    const rows = []
+    for (const root of roots) {
+      const files = []
+      await walkSafetensors(path.join(root, sub), files)
+      for (const file of files) {
+        const key = file.toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+        let bytes = 0
+        try { bytes = (await fsp.stat(file)).size } catch { /* unreadable */ }
+        rows.push({
+          name: path.basename(file),
+          path: file,
+          root: rootPos(file, paths.models) ? 'tela' : 'comfy',
+          bytes,
+        })
+      }
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name))
+    return rows
+  }
+
+  // Values written with a bare filename travel between machines; absolute paths
+  // only survive on this one, so we prefer filenames whenever the file lives in a
+  // known model root.
+  function portableValue(file) {
+    // Only tela's own model root is guaranteed to be scanned by tela; files in a
+    // ComfyUI root stay absolute (the directory is machine-specific anyway).
+    if (paths.models && rootPos(file, paths.models)) return path.basename(file)
+    return file
+  }
+
+  function parsePresetText(text) {
+    const keys = {}
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      const at = line.indexOf('=')
+      if (at < 1) continue
+      keys[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+    return keys
+  }
+
+  function normalizeKnotText(value) {
+    const parts = String(value === undefined || value === null ? '' : value)
+      .split(',')
+      .map((item) => item.trim())
+    // Tela splits on commas and then parses every item, including an empty tail.
+    // Reject empties here and normalize accepted numeric spellings for the preset.
+    if (parts.length < 2 || parts.some((item) => !/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(item))) {
+      return ''
+    }
+    const numbers = parts.map((item) => Number(item))
+    if (numbers.some((n) => !Number.isFinite(n))) return ''
+    return numbers.map((n) => String(n)).join(',')
+  }
+
+  function knotsValid(value) {
+    const normalized = normalizeKnotText(value)
+    if (!normalized) return false
+    const parts = normalized.split(',').map((item) => Number(item))
+    if (parts.length < 2 || parts.some((n) => !Number.isFinite(n) || n < 0 || n > 1)) return false
+    if (Math.abs(parts[parts.length - 1]) > 1e-9) return false
+    for (let i = 1; i < parts.length; i += 1) if (!(parts[i] < parts[i - 1])) return false
+    return true
+  }
+
+  function buildPresetText(target, keys) {
+    const order = ['remake', 'checkpoint', 'lora', 'sampler', 'cfg', 'knots', 'audio', 'megapixels', 'keyframe-until', 'spark']
+    const lines = ['# name: ' + services.engine.TARGET_LABELS[target] + '（dsh 工作台）', '# 由插件的预设配置生成，可直接修改']
+    const done = new Set()
+    for (const key of order) {
+      if (keys[key] === undefined) continue
+      lines.push(key + '=' + keys[key])
+      done.add(key)
+    }
+    for (const key of Object.keys(keys)) {
+      if (done.has(key)) continue
+      lines.push(key + '=' + keys[key])
+    }
+    return lines.join('\r\n') + '\r\n'
+  }
+
+  async function presetConfigFor(target) {
+    const file = await resolveTargetFile(target)
+    let keys = {}
+    if (file && existsSync(file)) {
+      try { keys = parsePresetText(await fsp.readFile(file, 'utf8')) } catch { /* keep empty */ }
+    }
+    const models = await listSafetensors('model')
+    const loras = await listSafetensors('lora')
+    // `lora=path:strength:fold` — Windows drive colons mean we must split from
+    // the right, not on every colon.
+    let loraFile = 'none'
+    let loraStrength = '1.0'
+    const loraRaw = String(keys.lora || 'none')
+    if (loraRaw !== 'none') {
+      const match = /^(.+):([0-9.]+)(?::[A-Za-z]+)?$/.exec(loraRaw)
+      if (match) { loraFile = match[1]; loraStrength = match[2] } else { loraFile = loraRaw }
+    }
+    const preferred = PREFERRED_PIPELINE[target]
+    const hintName = preferred.toLowerCase()
+    for (const row of models) {
+      const name = row.name.toLowerCase()
+      row.looksLike = preferred
+        ? name.includes(hintName)
+        : (target === 'remake' ? /viggle/i.test(name) && /swap/i.test(name)
+          : /viggle/i.test(name) && /edit/i.test(name))
+    }
+    return {
+      target,
+      label: services.engine.TARGET_LABELS[target],
+      file,
+      exists: Boolean(file && existsSync(file)),
+      keys,
+      loraFile,
+      loraStrength,
+      models,
+      loras,
+      textEncoder: paths.text || '',
+      fixed: target === 'remake' || target === 'scene',
+    }
+  }
+
+  async function resolveTargetFile(target) {
+    const names = services.engine.TARGET_PRESET_NAMES[target]
+    if (!names) return ''
+    const targets = await services.engine.resolveTargets()
+    const row = targets.find((item) => item.id === target)
+    if (row && row.preset) return row.preset
+    return path.join(presetDirNow(), names[0])
+  }
+
+  async function savePresetFromForm(target, body) {
+    const names = services.engine.TARGET_PRESET_NAMES[target]
+    if (!names) throw Object.assign(new Error('未知页签'), { status: 400 })
+    const file = await resolveTargetFile(target)
+    let checkpoint = String(body.checkpoint || '').trim()
+    if (!checkpoint) throw Object.assign(new Error('请选择模型'), { status: 400 })
+    let checkpointFile = checkpoint
+    if (!existsSync(checkpointFile)) {
+      const models = await listSafetensors('model')
+      const found = models.find((row) => row.path.toLowerCase() === checkpoint.toLowerCase())
+        || models.find((row) => row.name.toLowerCase() === path.basename(checkpoint).toLowerCase())
+      if (!found) throw Object.assign(new Error('找不到模型文件：' + checkpoint), { status: 400 })
+      checkpointFile = found.path
+    }
+    const keys = {}
+    keys.checkpoint = body.keepAbsolute ? checkpointFile : portableValue(checkpointFile)
+    if (target === 'remake' || target === 'scene') {
+      keys.remake = 'on'
+      keys.lora = 'none'
+      keys.sampler = 'euler'
+      keys.cfg = '1.0'
+      keys.knots = target === 'remake' ? TARGET_SWAP_KNOTS : TARGET_EDIT_KNOTS
+      keys.audio = 'forced'
+      keys.megapixels = '0.38'
+      keys['keyframe-until'] = '0.9'
+      keys.spark = 'on'
+    } else {
+      const lora = String(body.lora === undefined ? '' : body.lora).trim()
+      if (lora && lora !== 'none') {
+        let loraFile = lora
+        if (!existsSync(loraFile)) {
+          const loras = await listSafetensors('lora')
+          const found = loras.find((row) => row.path.toLowerCase() === lora.toLowerCase())
+            || loras.find((row) => row.name.toLowerCase() === path.basename(lora).toLowerCase())
+          if (!found) throw Object.assign(new Error('找不到 LoRA 文件：' + lora), { status: 400 })
+          loraFile = found.path
+        }
+        const strength = Number(body.loraStrength)
+        const strengthText = Number.isFinite(strength) && strength > 0 ? String(strength) : '1.0'
+        keys.lora = portableValue(loraFile) + ':' + strengthText + ':fold'
+      } else if (body.lora === 'none') {
+        keys.lora = 'none'
+      }
+      if (body.sampler) keys.sampler = String(body.sampler)
+      if (body.cfg !== undefined && String(body.cfg).trim() !== '' && Number.isFinite(Number(body.cfg))) {
+        keys.cfg = String(Number(body.cfg))
+      }
+      if (body.knots !== undefined && String(body.knots).trim() !== '') {
+        if (!knotsValid(body.knots)) throw Object.assign(new Error('knots 格式不对：必须递减并以 0 结尾'), { status: 400 })
+        keys.knots = String(body.knots).replace(/\s+/g, '')
+      }
+      if (body.spark !== undefined) keys.spark = body.spark ? 'on' : 'off'
+    }
+    // Keep unrelated existing keys (e.g. shift) so power users do not lose them.
+    const previous = existsSync(file) ? parsePresetText(await fsp.readFile(file, 'utf8')) : {}
+    for (const key of Object.keys(previous)) {
+      if (keys[key] === undefined && !['remake', 'checkpoint', 'lora', 'sampler', 'cfg', 'knots', 'audio', 'megapixels', 'keyframe-until', 'spark'].includes(key)) {
+        keys[key] = previous[key]
+      }
+    }
+    await fsp.mkdir(path.dirname(file), { recursive: true })
+    await fsp.writeFile(file, buildPresetText(target, keys), 'utf8')
+    services.telemetry.diag('preset saved target=' + target + ' file=' + file)
+    return { file, keys }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Page-scoped explicit model versions (schema 2)
+  // ---------------------------------------------------------------------------
+  //
+  // A version is a complete, named recipe for one page: every model file is an
+  // absolute path, and the runtime writes a private preset that carries the
+  // sampling options while the model paths are passed as explicit CLI flags.
+  // Nothing below falls back to a flat model root when a version is missing a
+  // file: an incomplete version is a preflight error, not a silent substitution.
+
+  const CONFIG_SCHEMA_VERSION = 2
+  const PAGE_IDS = ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']
+  const PAGE_DEFS = {
+    fl: {
+      label: '首尾帧',
+      pipeline: 'fl2va',
+      kinds: [
+        { id: 'pika', label: 'Pika H3' },
+        { id: 'dwd', label: 'Pi-H3 1.5（DWD）' },
+        { id: 'latent', label: '二采' },
+        { id: 'standard', label: '其他 H3' },
+      ],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'dwdAdapter', 'latentUpscaler'],
+    },
+    ref: {
+      label: '参考图',
+      pipeline: 'ref2va',
+      kinds: [
+        { id: 'pika', label: 'Pika H3' },
+        { id: 'latent', label: '二采' },
+        { id: 'standard', label: '其他 H3' },
+      ],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler'],
+    },
+    image: {
+      label: '文生图',
+      pipeline: 'image',
+      kinds: [{ id: 'image', label: 'H3-Image' }],
+      roles: ['checkpoint', 'textEncoder', 'imageVae'],
+    },
+    imgedit: {
+      label: '图生图',
+      pipeline: 'image',
+      kinds: [{ id: 'image', label: 'H3-Image' }],
+      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
+    },
+    repaint: {
+      label: '重绘',
+      pipeline: 'image',
+      kinds: [{ id: 'ref2va', label: 'Ref2VA' }],
+      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
+    },
+    remake: {
+      label: '人物替换',
+      pipeline: 'remake',
+      kinds: [{ id: 'standard', label: 'Viggle' }],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
+    },
+    scene: {
+      label: '场景替换',
+      pipeline: 'scene',
+      kinds: [{ id: 'standard', label: 'Viggle' }],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
+    },
+    upscale: {
+      label: '超分',
+      pipeline: 'upscale',
+      kinds: [
+        { id: 'relayvsr', label: 'RelayVSR' },
+        { id: 'seedvr2', label: 'SeedVR2' },
+      ],
+      roles: ['upscaler', 'upscalerVae'],
+    },
+  }
+  const ROLE_LABELS = {
+    checkpoint: '大模型',
+    textEncoder: '文本编码器',
+    videoVae: '视频 VAE',
+    audioVae: '音频 VAE',
+    imageVae: '图片 VAE',
+    dwdAdapter: 'DWD Adapter',
+    latentUpscaler: '潜空间放大器',
+    upscaler: '超分模型',
+    upscalerVae: '超分 VAE',
+  }
+  const MODEL_PATH_KEYS = [
+    'checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode',
+    'audio-vae', 'image-vae', 'upscaler', 'dwd-adapter', 'controlnet', 'refmod',
+  ]
+  const CANDIDATE_ROLES = [
+    'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'upscaler', 'upscalerVae', 'lora',
+  ]
+  const LATENT_UPSCALER_FOLDER = 'latent_upscale_models'
+  const LATENT_DEFAULT_STEPS = 6
+  let modelCandidateCache = { at: 0, key: '', value: null }
+  let modelCandidatePromise = null
+  let configMigrationPromise = null
+
+  function newModelVersionId() {
+    return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+  }
+
+  function defaultParamsFor(pageId, kind) {
+    if (pageId === 'upscale') return {}
+    if (pageId === 'image' || pageId === 'imgedit') return {}
+    if (pageId === 'repaint') {
+      return { sampler: 'lcm', knots: TARGET_REFINE_KNOTS, cfg: '1.0', spark: 'on' }
+    }
+    if (pageId === 'remake') {
+      return {
+        remake: 'on', sampler: 'euler', cfg: '1.0', knots: TARGET_SWAP_KNOTS,
+        audio: 'forced', megapixels: '0.38', 'keyframe-until': '0.9', spark: 'on',
+      }
+    }
+    if (pageId === 'scene') {
+      return {
+        remake: 'on', sampler: 'euler', cfg: '1.0', knots: TARGET_EDIT_KNOTS,
+        audio: 'forced', megapixels: '0.38', 'keyframe-until': '0.9', spark: 'on',
+      }
+    }
+    if (pageId === 'fl' && kind === 'dwd') {
+      return { sampler: 'piflow', shift: '12/3', spark: 'on' }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && kind === 'latent') {
+      return { spark: 'on' }
+    }
+    return { spark: 'on' }
+  }
+
+  function defaultVersionName(pageId, kind) {
+    if (pageId === 'fl') {
+      if (kind === 'pika') return 'Pika H3'
+      if (kind === 'dwd') return 'Pi-H3 1.5（DWD）'
+      return kind === 'latent' ? '二采' : '其他 H3'
+    }
+    if (pageId === 'ref') {
+      if (kind === 'pika') return 'Pika H3'
+      return kind === 'latent' ? '二采' : '其他 H3'
+    }
+    if (pageId === 'image' || pageId === 'imgedit') return 'H3-Image'
+    if (pageId === 'repaint') return 'Ref2VA 官方重绘'
+    if (pageId === 'remake') return '默认人物替换'
+    if (pageId === 'scene') return '默认场景替换'
+    if (pageId === 'upscale') return kind === 'seedvr2' ? 'SeedVR2' : 'RelayVSR'
+    return '默认'
+  }
+
+  function normaliseLora(raw) {
+    if (!raw) return null
+    const item = typeof raw === 'string' ? { path: raw } : raw
+    const file = String(item.path || '').trim()
+    if (!file) return null
+    const strength = Number(item.strength)
+    const apply = ['fold', 'branch', 'ref'].includes(String(item.apply || '').toLowerCase())
+      ? String(item.apply).toLowerCase()
+      : 'fold'
+    return { path: file, strength: Number.isFinite(strength) && strength > 0 ? strength : 1, apply }
+  }
+
+  function normaliseVersion(pageId, raw) {
+    const def = PAGE_DEFS[pageId]
+    const source = raw && typeof raw === 'object' ? raw : {}
+    const kinds = def.kinds.map((item) => item.id)
+    let kind = kinds.includes(String(source.kind || ''))
+      ? String(source.kind)
+      : (kinds.includes('standard') ? 'standard' : kinds[0])
+    const files = {}
+    const sourceFiles = source.files && typeof source.files === 'object' ? source.files : {}
+    for (const role of def.roles) {
+      files[role] = typeof sourceFiles[role] === 'string' ? sourceFiles[role].trim() : ''
+    }
+    const loras = (Array.isArray(source.loras) ? source.loras : [])
+      .map(normaliseLora)
+      .filter(Boolean)
+    let params
+    if (source.params && typeof source.params === 'object' && !Array.isArray(source.params)) {
+      params = {}
+      for (const [key, value] of Object.entries(source.params)) {
+        if (MODEL_PATH_KEYS.includes(key)) continue
+        if (value === undefined || value === null) continue
+        const text = typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value).trim()
+        if (text) params[key] = text
+      }
+    } else {
+      params = defaultParamsFor(pageId, kind)
+    }
+    let latentPlan = ''
+    let latentCustomSteps = ''
+    let latentRecipe = ''
+    if (kind === 'latent') {
+      if (Object.prototype.hasOwnProperty.call(source, 'latentPlan')) {
+        latentPlan = services.engine.normaliseLatentPlan(source.latentPlan)
+        latentCustomSteps = String(source.latentCustomSteps === undefined
+          || source.latentCustomSteps === null ? '' : source.latentCustomSteps).trim()
+      } else {
+        // Old configurations stored their two-stage total in steps/knots. Derive
+        // a plan once so the form can show the new radios immediately.
+        const legacyTotal = services.engine.legacyLatentStepCountFromParams(params)
+        if (legacyTotal === 6) latentPlan = '6'
+        else if (legacyTotal === 8) latentPlan = '8'
+        else if (legacyTotal >= 2) {
+          latentPlan = 'custom'
+          latentCustomSteps = String(legacyTotal)
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(source, 'latentRecipe')) {
+        latentRecipe = services.engine.normaliseLatentRecipe(source.latentRecipe)
+      } else if (latentPlan === '6' && services.engine.versionHasPikaLora({ loras })) {
+        latentRecipe = 'pika'
+      } else {
+        latentRecipe = 'h3'
+      }
+      if (latentRecipe === 'pika') {
+        latentPlan = '6'
+        latentCustomSteps = ''
+        for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
+      }
+      // For latent versions the plan is the single source of truth for the total.
+      // Keep knots as an optional custom Sigma list, but never leave a raw steps
+      // value around that could silently contradict the plan.
+      delete params.steps
+    }
+    if (pageId === 'fl' && kind === 'dwd') {
+      // Pi-H3 1.5 DWD uses a fixed recipe and the step count comes from the
+      // 2step/4step adapter filename. Do not keep a stale Tela steps field.
+      delete params.steps
+    }
+    let scheduleMode = ''
+    if ((pageId === 'fl' || pageId === 'ref') && kind === 'standard') {
+      scheduleMode = Object.prototype.hasOwnProperty.call(source, 'scheduleMode')
+        ? services.engine.normaliseScheduleMode(source.scheduleMode)
+        : services.engine.scheduleModeFromLegacy(params)
+    }
+    if (kind === 'pika') {
+      // Pika H3 is fixed to Tela's Pika six-step default. Keep only parameters
+      // that are independent of that sampling recipe (for example spark).
+      for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
+      scheduleMode = ''
+    }
+    const confirmations = {}
+    if (source.confirmations && typeof source.confirmations === 'object') {
+      for (const [role, record] of Object.entries(source.confirmations)) {
+        if (!record || typeof record !== 'object' || !record.path) continue
+        confirmations[role] = {
+          path: String(record.path),
+          size: Number(record.size) || 0,
+          mtimeMs: Number(record.mtimeMs) || 0,
+          at: Number(record.at) || Date.now(),
+        }
+      }
+    }
+    return {
+      id: String(source.id || '').trim() || newModelVersionId(),
+      name: String(source.name || '').trim() || defaultVersionName(pageId, kind),
+      kind,
+      files,
+      loras,
+      params,
+      latentPlan,
+      latentCustomSteps,
+      latentRecipe,
+      scheduleMode,
+      confirmations,
+      migrationPending: Boolean(source.migrationPending),
+    }
+  }
+
+  function ensurePageConfigsInConfig(config, options = {}) {
+    if (!config.pageConfigs || typeof config.pageConfigs !== 'object') config.pageConfigs = {}
+    for (const pageId of PAGE_IDS) {
+      let raw = config.pageConfigs[pageId]
+      if (!raw || typeof raw !== 'object') raw = {}
+      const versions = (Array.isArray(raw.versions) ? raw.versions : [])
+        .map((item) => normaliseVersion(pageId, item))
+        .filter((item) => item && item.id)
+      const seenIds = new Set()
+      for (const version of versions) {
+        while (seenIds.has(version.id)) version.id = newModelVersionId()
+        seenIds.add(version.id)
+      }
+      const wanted = raw.activeVersionId && versions.some((item) => item.id === raw.activeVersionId)
+        ? raw.activeVersionId
+        : (versions[0] ? versions[0].id : '')
+      const next = { activeVersionId: wanted, versions }
+      if (options.pending) {
+        for (const version of next.versions) version.migrationPending = true
+      }
+      config.pageConfigs[pageId] = next
+    }
+
+    config.schemaVersion = CONFIG_SCHEMA_VERSION
+    return config
+  }
+
+  async function writeConfigFile(config) {
+    return services.configStore.withConfigMutationLock(() => services.configStore.writeConfigFileUnlocked(config))
+  }
+
+  function pageConfigFor(config, pageId) {
+    const page = config && config.pageConfigs ? config.pageConfigs[pageId] : null
+    return page && Array.isArray(page.versions) && page.versions.length ? page : null
+  }
+
+  function pageVersionFor(config, pageId, versionId) {
+    const page = pageConfigFor(config, pageId)
+    if (!page) return null
+    if (versionId) return page.versions.find((item) => item.id === versionId) || null
+    return page.versions.find((item) => item.id === page.activeVersionId) || page.versions[0] || null
+  }
+
+  function requiredRolesFor(pageId, version) {
+    if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
+    if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
+      return ['checkpoint', 'textEncoder', 'imageVae']
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+    }
+    if (pageId === 'fl' && version.kind === 'dwd') {
+      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
+    }
+    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+  }
+
+  function visibleRolesFor(pageId, version) {
+    if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
+    if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
+    if (pageId === 'imgedit' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+    }
+    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+  }
+
+  function pageUsesLoras(pageId) {
+    return pageId !== 'upscale'
+  }
+
+  function migrationSearchRoots(raw) {
+    const installRoot = state.detection.exe
+      ? path.dirname(path.dirname(state.detection.exe))
+      : (raw.installDir || (raw.exe ? path.dirname(path.dirname(raw.exe)) : ''))
+    const modelRoot = services.configStore.firstExisting([
+      raw.modelsDir,
+      installRoot ? path.join(installRoot, 'model') : '',
+      installRoot ? path.join(installRoot, 'models') : '',
+      path.join(os.homedir(), '.tela', 'models'),
+      MODEL_ROOT,
+    ]) || raw.modelsDir || (installRoot ? path.join(installRoot, 'model') : path.join(os.homedir(), '.tela', 'models'))
+    const comfyRoot = raw.comfyDir
+      || (process.env.COMFYUI_MODELS && process.env.COMFYUI_MODELS !== 'none' ? process.env.COMFYUI_MODELS : '')
+      || services.configStore.firstExisting([path.join(os.homedir(), 'ComfyUI', 'models')])
+      || ''
+    return { installRoot, modelRoot, comfyRoot }
+  }
+
+  function migrationPresetDirs(raw) {
+    const dirs = []
+    const exe = state.detection.exe || raw.exe || TELA_EXE
+    if (exe) dirs.push(path.join(path.dirname(exe), '..', 'presets'))
+    const userDir = services.configStore.userPresetsDir()
+    if (userDir) dirs.push(userDir)
+    return [...new Set(dirs.filter(Boolean))]
+  }
+
+  function legacyPresetPath(raw, pageId) {
+    const names = services.engine.TARGET_PRESET_NAMES[pageId] || []
+    const dirs = migrationPresetDirs(raw)
+    for (const name of names) {
+      for (const dir of dirs) {
+        const candidate = path.join(dir, name)
+        if (existsSync(candidate)) return candidate
+      }
+    }
+    return ''
+  }
+
+  function splitLegacyLoraSpec(value, resolve) {
+    const raw = String(value || '').trim()
+    if (!raw || /^(none|off)$/i.test(raw)) return null
+    let rest = raw
+    let apply = 'fold'
+    const applyMatch = /^(.*):(fold|branch|ref)$/i.exec(rest)
+    if (applyMatch) {
+      rest = applyMatch[1]
+      apply = applyMatch[2].toLowerCase()
+    }
+    let strength = 1
+    const strengthMatch = /^(.*):([0-9]*\.?[0-9]+)$/.exec(rest)
+    if (strengthMatch) {
+      rest = strengthMatch[1]
+      strength = Number(strengthMatch[2]) || 1
+    }
+    return { path: resolve(rest), strength, apply }
+  }
+
+  function renameLegacyVersionNames(config) {
+    const mapping = {
+      'pika fl2va': 'Pika H3',
+      'pika ref2va': 'Pika H3',
+      '默认 fl2va': '其他 H3',
+      '默认 ref2va': '其他 H3',
+      'pi-h3 dwd': 'Pi-H3 1.5（DWD）',
+    }
+    let changed = false
+    for (const pageId of PAGE_IDS) {
+      const page = pageConfigFor(config, pageId)
+      if (!page) continue
+      for (const version of page.versions) {
+        const current = String(version.name || '')
+        const next = mapping[current.trim().toLowerCase()]
+        if (!next || next === current) continue
+        const taken = page.versions.some((other) => other.id !== version.id
+          && String(other.name || '').trim().toLowerCase() === next.toLowerCase())
+        if (taken) continue
+        version.name = next
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  // The old single image page served both text-to-image and image-to-image.
+  // Keep it as 文生图 and give 图生图 one editable copy of its base files so an
+  // existing setup keeps working without a copy button.
+  function seedImageEditConfigFromImage(config) {
+    if (!config || !config.pageConfigs) return false
+    const image = config.pageConfigs.image
+    if (!image || !Array.isArray(image.versions) || !image.versions.length) return false
+    const existing = config.pageConfigs.imgedit
+    if (existing && Array.isArray(existing.versions) && existing.versions.length) return false
+    const sourceRaw = image.versions.find((item) => item && item.id === image.activeVersionId)
+      || image.versions.find(Boolean)
+    if (!sourceRaw) return false
+    const sourceFiles = sourceRaw.files && typeof sourceRaw.files === 'object' ? sourceRaw.files : {}
+    const files = {}
+    for (const role of ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']) {
+      if (typeof sourceFiles[role] === 'string' && sourceFiles[role].trim()) {
+        files[role] = sourceFiles[role].trim()
+      }
+    }
+    const confirmations = {}
+    if (sourceRaw.confirmations && typeof sourceRaw.confirmations === 'object') {
+      for (const role of ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']) {
+        const record = sourceRaw.confirmations[role]
+        if (record && record.path) confirmations[role] = record
+      }
+    }
+    const version = normaliseVersion('imgedit', {
+      id: newModelVersionId(),
+      name: sourceRaw.name || '',
+      kind: sourceRaw.kind || 'image',
+      files,
+      loras: [],
+      params: sourceRaw.params,
+      migrationPending: Boolean(sourceRaw.migrationPending),
+      confirmations,
+    })
+    if (!config.pageConfigs.imgedit || typeof config.pageConfigs.imgedit !== 'object') {
+      config.pageConfigs.imgedit = {}
+    }
+    config.pageConfigs.imgedit = { activeVersionId: version.id, versions: [version] }
+    return true
+  }
+
+  async function migrateConfigOnce() {
+    const target = services.configStore.configPath()
+    if (!target) return {}
+    let raw = {}
+    let rawText = ''
+    let existed = false
+    try {
+      rawText = await fsp.readFile(target, 'utf8')
+      existed = true
+      raw = JSON.parse(rawText.replace(/^\uFEFF/, ''))
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
+    } catch (error) {
+      if (existed) {
+        // Never discard an unreadable config silently. Preserve the text in the
+        // normal backup and start from defaults; the user can inspect the backup.
+        raw = {}
+      }
+    }
+
+    if (Number(raw.schemaVersion) === CONFIG_SCHEMA_VERSION && raw.pageConfigs) {
+      const before = JSON.stringify(raw.pageConfigs)
+      const splitPending = !raw.imageEditSplitDone
+      if (splitPending) seedImageEditConfigFromImage(raw)
+      ensurePageConfigsInConfig(raw)
+      if (splitPending) raw.imageEditSplitDone = true
+      const renamed = renameLegacyVersionNames(raw)
+      if (renamed || splitPending || JSON.stringify(raw.pageConfigs) !== before) {
+        await services.configStore.writeConfigFileUnlocked(raw)
+      }
+      return raw
+    }
+
+    // An existing pre-schema-2 config is a migration. A missing config is a
+    // fresh install and must not ask the user to "confirm" empty defaults.
+    const legacy = existed
+    if (!legacy) {
+      const pageConfigs = {}
+      for (const pageId of PAGE_IDS) pageConfigs[pageId] = { activeVersionId: '', versions: [] }
+      const fresh = { schemaVersion: CONFIG_SCHEMA_VERSION, imageEditSplitDone: true, pageConfigs }
+      await services.configStore.writeConfigFileUnlocked(fresh)
+      services.telemetry.diag('config initialized without model versions')
+      return fresh
+    }
+    let backupName = ''
+    if (existed) {
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+      backupName = path.basename(target).replace(/\.json$/i, '') + `.v1-backup-${stamp}.json`
+      await fsp.copyFile(target, path.join(path.dirname(target), backupName))
+    }
+
+    const roots = migrationSearchRoots(raw)
+    const files = []
+    const seen = new Set()
+    for (const root of [roots.modelRoot, roots.comfyRoot].filter(Boolean)) {
+      const found = []
+      await walkSafetensors(root, found)
+      for (const file of found) {
+        const key = path.resolve(file).toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+        files.push(file)
+      }
+    }
+    const byBase = new Map()
+    for (const file of files) {
+      const base = path.basename(file).toLowerCase()
+      if (!byBase.has(base)) byBase.set(base, file)
+    }
+    const resolveFile = (value) => {
+      const text = String(value || '').trim().replace(/^"(.*)"$/, '$1')
+      if (!text) return ''
+      if (path.isAbsolute(text) || /^[A-Za-z]:[\\/]/.test(text)) return text
+      const base = path.basename(text).toLowerCase()
+      if (byBase.has(base)) return byBase.get(base)
+      for (const root of [roots.modelRoot, roots.comfyRoot].filter(Boolean)) {
+        const candidate = path.join(root, text)
+        if (existsSync(candidate)) return candidate
+      }
+      return text
+    }
+    const firstMatching = (regex) => files.find((file) => regex.test(path.basename(file))) || ''
+    const sharedText = (raw.textEncoder && resolveFile(raw.textEncoder))
+      || (paths.text && existsSync(paths.text) ? paths.text : '')
+      || firstMatching(/qwen3vl.*32b|qwen3-vl.*32b/i)
+      || firstMatching(/qwen3vl|qwen3-vl/i)
+    const sharedVideoVae = firstMatching(/minimax_h3_video_vae.*int8/i)
+      || firstMatching(/minimax_h3_video_vae/i)
+    const sharedAudioVae = firstMatching(/minimax_h3_audio_vae/i)
+
+    const pages = {}
+    for (const pageId of ['fl', 'ref', 'remake', 'scene']) {
+      const presetPath = legacyPresetPath(raw, pageId)
+      let keys = {}
+      if (presetPath) {
+        try { keys = parsePresetText(await fsp.readFile(presetPath, 'utf8')) } catch { keys = {} }
+      }
+      const loras = []
+      const lora = splitLegacyLoraSpec(keys.lora, resolveFile)
+      if (lora && lora.path) loras.push(lora)
+      const params = {}
+      for (const [key, value] of Object.entries(keys)) {
+        if (key === 'checkpoint' || key === 'lora') continue
+        if (value !== undefined && value !== null && String(value).trim()) params[key] = String(value)
+      }
+      const allFiles = Object.assign(
+        {
+          checkpoint: resolveFile(keys.checkpoint),
+          textEncoder: sharedText,
+          videoVae: sharedVideoVae,
+          audioVae: sharedAudioVae,
+        },
+        pageId === 'fl' ? { dwdAdapter: '' } : {},
+      )
+      const pika = loras.some((item) => /pika/i.test(path.basename(item.path || '')))
+      let name = defaultVersionName(pageId, 'standard')
+      if ((pageId === 'fl' || pageId === 'ref') && pika) name = 'Pika H3'
+      const version = normaliseVersion(pageId, {
+        name, kind: 'standard', files: allFiles, loras, params, migrationPending: legacy,
+      })
+      pages[pageId] = { activeVersionId: version.id, versions: [version] }
+    }
+
+    const upscaler = resolveFile(raw.upscaleModel)
+      || files.find((file) => /relayvsr/i.test(path.basename(file)) && !/vae/i.test(path.basename(file)))
+      || ''
+    const relayVae = firstMatching(/relayvsr.*vae|relayvsr_flash_vae/i)
+      || firstMatching(/relayvsr_flash_vae/i)
+      || ''
+    const upscaleVersion = normaliseVersion('upscale', {
+      name: 'RelayVSR', kind: 'relayvsr',
+      files: { upscaler, upscalerVae: relayVae }, params: {}, migrationPending: legacy,
+    })
+    pages.upscale = { activeVersionId: upscaleVersion.id, versions: [upscaleVersion] }
+
+    const migrated = Object.assign({}, raw, {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      imageEditSplitDone: true,
+      pageConfigs: pages,
+    })
+    ensurePageConfigsInConfig(migrated)
+    if (legacy) {
+      migrated.migration = {
+        from: Number(raw.schemaVersion) || 1,
+        at: Date.now(),
+        backup: backupName || null,
+      }
+    }
+    await services.configStore.writeConfigFileUnlocked(migrated)
+    services.telemetry.diag(`config migrated schema=${migrated.schemaVersion} backup=${backupName || '-'} root=${roots.modelRoot || '-'} comfy=${roots.comfyRoot || '-'}`)
+    return migrated
+  }
+
+  function ensureConfigMigrated() {
+    if (!configMigrationPromise) {
+      configMigrationPromise = services.configStore.withConfigMutationLock(() => migrateConfigOnce()).catch((error) => {
+        configMigrationPromise = null
+        throw error
+      })
+    }
+    return configMigrationPromise
+  }
+
+  function assertAbsoluteModelFile(file) {
+    const value = String(file || '').trim()
+    return Boolean(value && (path.isAbsolute(value) || /^[A-Za-z]:[\\/]/.test(value)))
+  }
+
+  async function inspectSafetensors(file) {
+    let stats
+    try {
+      stats = await fsp.stat(file)
+    } catch {
+      return { ok: false, code: 'missing', message: '文件不存在或无法访问' }
+    }
+    if (!stats.isFile()) return { ok: false, code: 'not-file', message: '路径不是文件' }
+    if (!/\.safetensors$/i.test(file)) return { ok: false, code: 'not-safetensors', message: '不是 .safetensors 文件' }
+    if (stats.size < 9) return { ok: false, code: 'empty', message: '文件为空或损坏' }
+    let handle = null
+    try {
+      handle = await fsp.open(file, 'r')
+      const sizeBytes = Buffer.alloc(8)
+      const { bytesRead } = await handle.read(sizeBytes, 0, 8, 0)
+      if (bytesRead !== 8) return { ok: false, code: 'bad-header', message: '无法读取 safetensors 文件头' }
+      const headerLength = Number(sizeBytes.readBigUInt64LE(0))
+      if (!Number.isFinite(headerLength) || headerLength < 2 || headerLength > 64 * 1024 * 1024
+        || headerLength > stats.size - 8) {
+        return { ok: false, code: 'bad-header', message: 'safetensors 文件头长度异常' }
+      }
+      const buffer = Buffer.alloc(headerLength)
+      const headerRead = await handle.read(buffer, 0, headerLength, 8)
+      if (headerRead.bytesRead !== headerLength) return { ok: false, code: 'bad-header', message: 'safetensors 文件头不完整' }
+      let header
+      try { header = JSON.parse(buffer.toString('utf8')) } catch { return { ok: false, code: 'bad-header', message: 'safetensors 文件头不是合法 JSON' } }
+      if (!header || typeof header !== 'object' || Array.isArray(header)) {
+        return { ok: false, code: 'bad-header', message: 'safetensors 文件头格式不对' }
+      }
+      const tensorCount = Object.keys(header).filter((key) => key !== '__metadata__').length
+      if (!tensorCount) return { ok: false, code: 'empty', message: 'safetensors 文件里没有张量' }
+      return {
+        ok: true, size: stats.size, mtimeMs: stats.mtimeMs, tensorCount,
+        headerKeys: Object.keys(header).slice(0, 12),
+      }
+    } catch (error) {
+      return { ok: false, code: 'unreadable', message: '读取失败：' + String((error && error.message) || error) }
+    } finally {
+      if (handle) await handle.close().catch(() => undefined)
+    }
+  }
+
+  function recogniseFileRole(pageId, version, role, file) {
+    const name = path.basename(file).toLowerCase()
+    const isH3Fl = /fl2va|fl_2va/.test(name)
+    const isH3Ref = /ref2va|ref_2va/.test(name)
+    if (role === 'checkpoint') {
+      if (pageId === 'fl') {
+        if (isH3Fl) return { state: 'ok' }
+        if (isH3Ref || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FL2VA 主模型（功能需要 FL2VA 系列）' }
+        return { state: 'unknown', message: '无法从文件名确认这是 FL2VA 主模型' }
+      }
+      if (pageId === 'ref') {
+        if (isH3Ref) return { state: 'ok' }
+        if (isH3Fl || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 Ref2VA 主模型（功能需要 Ref2VA 系列）' }
+        return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
+      }
+      if (pageId === 'remake') {
+        if (/viggle/.test(name) && /swap/.test(name)) return { state: 'ok' }
+        if (/viggle/.test(name) && /edit/.test(name)) return { state: 'wrong', message: '这是场景替换模型，不是人物替换模型' }
+        if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Swap 模型' }
+        return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Swap 模型' }
+      }
+      if (pageId === 'scene') {
+        if (/viggle/.test(name) && /edit/.test(name)) return { state: 'ok' }
+        if (/viggle/.test(name) && /swap/.test(name)) return { state: 'wrong', message: '这是人物替换模型，不是场景替换模型' }
+        if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Edit 模型' }
+        return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Edit 模型' }
+      }
+      if (pageId === 'image' || pageId === 'imgedit') {
+        if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
+          return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
+        }
+        if (/h3[_-]?image|image[_-]?h3/.test(name)) return { state: 'ok' }
+        if (isH3Fl || isH3Ref || /viggle/.test(name)) {
+          return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
+        }
+        return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3-Image 主模型' }
+      }
+      if (pageId === 'repaint') {
+        if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
+          return { state: 'wrong', message: '这不是 Ref2VA 主模型（重绘需要 Ref2VA 系列）' }
+        }
+        if (isH3Ref) return { state: 'ok' }
+        if (isH3Fl || /h3[_-]?image|viggle/.test(name)) {
+          return { state: 'wrong', message: '这不是 Ref2VA 主模型（重绘需要 Ref2VA 系列）' }
+        }
+        return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
+      }
+    }
+    if (role === 'textEncoder') {
+      if (/qwen3[_-]?vl/.test(name)) {
+        if (/32b/.test(name)) return { state: 'ok' }
+        if (/(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/.test(name)) {
+          return { state: 'wrong', message: '这个功能需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，插件暂未支持' }
+        }
+        return { state: 'unknown', message: '这不是常见的 Qwen3-VL 32B 文本编码器；小型编码器可能还需要 Plato Key' }
+      }
+      if (/vae|fl2va|ref2va|viggle|relayvsr|seedvr|dwd/.test(name)) {
+        return { state: 'wrong', message: '这不是 Qwen3-VL 文本编码器' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 Qwen3-VL 文本编码器' }
+    }
+    if (role === 'videoVae') {
+      if (/audio[_-]?vae|image[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
+        return { state: 'wrong', message: '这不是 MiniMax-H3 视频 VAE' }
+      }
+      if (/video[_-]?vae|minimax_h3_video_vae|h3_video_vae/.test(name)) return { state: 'ok' }
+      return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 视频 VAE' }
+    }
+    if (role === 'audioVae') {
+      if (/video[_-]?vae|image[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
+        return { state: 'wrong', message: '这不是 MiniMax-H3 音频 VAE' }
+      }
+      if (/audio[_-]?vae|minimax_h3_audio_vae|h3_audio_vae/.test(name)) return { state: 'ok' }
+      return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 音频 VAE' }
+    }
+    if (role === 'imageVae') {
+      if (/video[_-]?vae|audio[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
+        return { state: 'wrong', message: '这不是 MiniMax-H3 图片 VAE' }
+      }
+      if (/image[_-]?vae|h3[_-]?image[_-]?vae/.test(name)) return { state: 'ok' }
+      return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 图片 VAE' }
+    }
+    if (role === 'dwdAdapter') {
+      if (/dwd/.test(name) && /(adapter|pi[_-]?h3|dwd)/.test(name)) return { state: 'ok' }
+      if (/vae|fl2va|ref2va|pika|relayvsr|seedvr/.test(name)) {
+        return { state: 'wrong', message: '这不是 pi-H3 DWD Adapter' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 pi-H3 DWD Adapter' }
+    }
+    if (role === 'upscaler') {
+      if (/vae/.test(name)) return { state: 'wrong', message: '这是 VAE，不是超分模型' }
+      if (/latent[_-]?upscaler/.test(name)) return { state: 'wrong', message: '这是潜空间放大器，不是像素超分模型' }
+      if (/seedvr|relayvsr|relay[_-]?vsr/.test(name)) return { state: 'ok' }
+      if (/minimax_h3|fl2va|ref2va|pika/.test(name)) return { state: 'wrong', message: '这不是可用的超分模型' }
+      return { state: 'unknown', message: '无法从文件名确认这是 RelayVSR 或 SeedVR2 超分模型' }
+    }
+    if (role === 'upscalerVae') {
+      if (/seedvr.*vae|relayvsr.*vae|relayvsr_flash_vae|flash[_-]?vae/.test(name)) return { state: 'ok' }
+      if (/^ema[_-]?vae/.test(name) && services.upscale.isSeedvrParentDir(file)) return { state: 'ok' }
+      if (/minimax_h3|flux2|qwen/.test(name)) return { state: 'wrong', message: '这不是超分 VAE' }
+      if (/seedvr|relayvsr|relay[_-]?vsr/.test(name)) {
+        return { state: 'wrong', message: '这是超分模型，不是配套 VAE' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 RelayVSR 或 SeedVR2 的配套 VAE' }
+    }
+    if (role === 'latentUpscaler') {
+      if (/latent[_-]?upscaler/i.test(name)) return { state: 'ok' }
+      if (/vae|fl2va|ref2va|pika|relayvsr|seedvr/.test(name)) {
+        return { state: 'wrong', message: '这不是 Minimax H3 潜空间放大器模型' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 Minimax H3 潜空间放大器' }
+    }
+    return { state: 'unknown', message: '无法确认这个文件的角色' }
+  }
+
+  function confirmationMatches(version, role, file, stats) {
+    const record = version.confirmations && version.confirmations[role]
+    if (!record) return false
+    return String(record.path || '').toLowerCase() === String(file || '').toLowerCase()
+      && Number(record.size) === Number(stats.size)
+      && Number(record.mtimeMs) === Number(stats.mtimeMs)
+  }
+
+  function roleResultBase(role, file, required) {
+    return {
+      role,
+      path: file || '',
+      name: file ? path.basename(file) : '',
+      required: Boolean(required),
+      state: required ? 'missing' : 'empty',
+      value: '无',
+      title: file || '',
+    }
+  }
+
+  async function validateRole(pageId, version, role, file, required) {
+    const base = roleResultBase(role, file, required)
+    if (!file) {
+      if (required) base.message = '还没有配置这个文件'
+      return base
+    }
+    if (!assertAbsoluteModelFile(file)) {
+      return Object.assign(base, {
+        state: 'invalid',
+        value: path.basename(file) || file,
+        title: file,
+        message: '必须使用绝对路径：' + file,
+      })
+    }
+    if (role === 'latentUpscaler' && path.basename(path.dirname(file)).toLowerCase() !== LATENT_UPSCALER_FOLDER) {
+      return Object.assign(base, {
+        state: 'invalid',
+        value: path.basename(file) || file,
+        title: file,
+        message: '潜空间放大器必须放在 ' + LATENT_UPSCALER_FOLDER + ' 目录下（例如 ComfyUI/models/' + LATENT_UPSCALER_FOLDER + '）',
+      })
+    }
+    const info = await inspectSafetensors(file)
+    if (!info.ok) {
+      return Object.assign(base, {
+        state: 'invalid',
+        value: path.basename(file) || file,
+        title: file,
+        message: info.message || '文件无法读取',
+      })
+    }
+    const recognition = recogniseFileRole(pageId, version, role, file)
+    if (recognition.state === 'wrong') {
+      return Object.assign(base, {
+        state: 'invalid',
+        value: path.basename(file),
+        title: file,
+        message: recognition.message || '文件角色不匹配',
+      })
+    }
+    if (recognition.state === 'unknown') {
+      if (confirmationMatches(version, role, file, info)) {
+        return Object.assign(base, {
+          state: 'ok',
+          value: path.basename(file),
+          title: file,
+          warning: (recognition.message || '文件角色无法确认') + '（已确认使用）',
+          stats: { size: info.size, mtimeMs: info.mtimeMs },
+        })
+      }
+      return Object.assign(base, {
+        state: 'confirm',
+        value: path.basename(file),
+        title: file,
+        message: recognition.message || '无法确认文件角色，请确认是否使用此文件',
+        stats: { size: info.size, mtimeMs: info.mtimeMs },
+      })
+    }
+    return Object.assign(base, {
+      state: 'ok',
+      value: path.basename(file),
+      title: file,
+      stats: { size: info.size, mtimeMs: info.mtimeMs },
+    })
+  }
+
+  async function validateVersion(pageId, version) {
+    const required = new Set(requiredRolesFor(pageId, version))
+    const visible = visibleRolesFor(pageId, version)
+    const rolesToCheck = new Set([...visible, ...required])
+    if (pageId === 'fl' && version.kind === 'standard') rolesToCheck.delete('dwdAdapter')
+    const results = {}
+    const errors = []
+    const warnings = []
+    const confirmRequired = []
+    const addMessage = (target, role, message) => {
+      target.push({
+        role,
+        roleLabel: ROLE_LABELS[role] || role,
+        message: String(message || ''),
+        path: (version.files && version.files[role]) || '',
+      })
+    }
+    for (const role of rolesToCheck) {
+      if (!PAGE_DEFS[pageId].roles.includes(role)) continue
+      // A pi-H3 DWD version deliberately bypasses the video VAE. Keep showing
+      // the slot as empty rather than flagging a required file that is not used.
+      if (role === 'videoVae' && pageId === 'fl' && version.kind === 'dwd') {
+        results[role] = Object.assign(roleResultBase(role, '', false), {
+          value: '无',
+          state: 'empty',
+          message: 'pi-H3 DWD 版本不使用视频 VAE',
+        })
+        continue
+      }
+      const file = version.files ? version.files[role] : ''
+      const result = await validateRole(pageId, version, role, file, required.has(role))
+      results[role] = result
+      if (result.state === 'missing' || result.state === 'invalid') {
+        addMessage(errors, role, result.message || (result.state === 'missing' ? '未配置' : '文件无效'))
+      } else if (result.state === 'confirm') {
+        addMessage(confirmRequired, role, result.message || '需要确认文件')
+      } else if (result.state === 'ok' && result.warning) {
+        addMessage(warnings, role, result.warning)
+      }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'standard') {
+      const mode = services.engine.normaliseScheduleMode(version.scheduleMode)
+      const stepsText = String(version.params && version.params.steps !== undefined
+        && version.params.steps !== null ? version.params.steps : '').trim()
+      const knotsText = String(version.params && version.params.knots !== undefined
+        && version.params.knots !== null ? version.params.knots : '').trim()
+      const stepsNumber = Number(stepsText)
+      const stepsFormatOk = !stepsText || (/^\d+$/.test(stepsText)
+        && Number.isInteger(stepsNumber) && stepsNumber > 0 && stepsNumber <= 2147483647)
+      if (!mode) {
+        errors.push({
+          role: 'scheduleMode',
+          roleLabel: '调度方案',
+          message: '请选择调度方案：按步数或手动 Sigma',
+          path: '',
+        })
+      } else if (mode === 'steps') {
+        if (!stepsText) {
+          errors.push({
+            role: 'scheduleMode',
+            roleLabel: '调度方案',
+            message: '按步数调度需要填写步数',
+            path: '',
+          })
+        } else if (!stepsFormatOk) {
+          errors.push({
+            role: 'scheduleMode',
+            roleLabel: '调度方案',
+            message: '步数必须是 1 到 2147483647 的整数',
+            path: '',
+          })
+        }
+        if (knotsText) {
+          warnings.push({
+            role: 'scheduleMode',
+            roleLabel: '调度方案',
+            message: '当前调度方案按步数运行，已填写的 Sigma 值会被忽略',
+            path: '',
+          })
+        }
+      } else if (mode === 'sigma') {
+        if (!knotsText) {
+          errors.push({
+            role: 'scheduleMode',
+            roleLabel: '调度方案',
+            message: '手动 Sigma 需要填写 Sigma 值列表',
+            path: '',
+          })
+        } else if (!knotsValid(knotsText)) {
+          errors.push({
+            role: 'scheduleMode',
+            roleLabel: '调度方案',
+            message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）',
+            path: '',
+          })
+        }
+        if (stepsText) {
+          warnings.push({
+            role: 'scheduleMode',
+            roleLabel: '调度方案',
+            message: '当前调度方案使用手动 Sigma，步数会被忽略',
+            path: '',
+          })
+        }
+      }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+      const recipe = services.engine.normaliseLatentRecipe(version.latentRecipe)
+      const plan = services.engine.normaliseLatentPlan(version.latentPlan)
+      const planCustomText = String(version.latentCustomSteps === undefined
+        || version.latentCustomSteps === null ? '' : version.latentCustomSteps).trim()
+      const planSteps = services.engine.latentPlanTotal(version)
+      const knotsText = services.engine.latentKnotsText(version)
+      const knotsOk = !knotsText || knotsValid(knotsText)
+      if (!recipe) {
+        errors.push({
+          role: 'latentRecipe',
+          roleLabel: '二采配方',
+          message: '请选择二采配方：Pika 二采或 其他 H3 二采',
+          path: '',
+        })
+      }
+      if (recipe === 'pika' && plan !== '6') {
+        errors.push({
+          role: 'latentRecipe',
+          roleLabel: '二采配方',
+          message: 'Pika 二采固定为 6 步，不能改成其他总步数',
+          path: '',
+        })
+      }
+      if (!plan) {
+        errors.push({
+          role: 'latentSteps',
+          roleLabel: '二采步数方案',
+          message: '请选择二采总步数方案：6步二采、8步二采，或自定义步数',
+          path: '',
+        })
+      }
+      if (plan === 'custom') {
+        const customNumber = Number(planCustomText)
+        if (!/^\d+$/.test(planCustomText) || !Number.isInteger(customNumber)
+          || customNumber < 2 || customNumber > 2147483647) {
+          errors.push({
+            role: 'latentSteps',
+            roleLabel: '二采步数方案',
+            message: '自定义二采总步数必须是 2 到 2147483647 的整数',
+            path: '',
+          })
+        }
+      }
+      if (!knotsOk) {
+        errors.push({
+          role: 'latentSteps',
+          roleLabel: '二采步数方案',
+          message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）',
+          path: '',
+        })
+      }
+      if (knotsOk && knotsText && planSteps >= 2) {
+        const normalized = normalizeKnotText(knotsText)
+        const sigmaSteps = normalized ? normalized.split(',').length - 1 : 0
+        if (sigmaSteps !== planSteps) {
+          errors.push({
+            role: 'latentSteps',
+            roleLabel: '二采步数方案',
+            message: 'Sigma 值列表对应 ' + sigmaSteps + ' 步，与总步数方案 ' + planSteps
+              + ' 步不一致；请清空 Sigma 值让 Tela 自动生成，或改成对应步数的列表',
+            path: '',
+          })
+        }
+      }
+      if (recipe !== 'pika' && plan === '8') {
+        warnings.push({
+          role: 'latentSteps',
+          roleLabel: '二采步数方案',
+          message: '8步二采只把总步数设为 8；Tela 不会自动识别 8步 LoRA 的采样器和 Sigma 值。'
+            + '如有专用采样方案，请在下方「Sigma 值」按该 LoRA 的说明填写（8步对应 9 个值）。',
+          path: '',
+        })
+      }
+    }
+    if (pageId === 'fl' && version.kind === 'dwd') {
+      const dwdSteps = services.engine.dwdAdapterStepCount(version)
+      if (!dwdSteps) {
+        warnings.push({
+          role: 'steps',
+          roleLabel: 'DWD 步数',
+          message: '无法从 DWD 适配器文件名识别步数；Pi-H3 1.5 请选择文件名包含 2step 或 4step 的适配器。',
+          path: '',
+        })
+      }
+    }
+    if (pageId === 'remake' || pageId === 'scene' || pageId === 'repaint') {
+      const p = version.params || {}
+      if (p.knots && !normalizeKnotText(p.knots)) {
+        errors.push({ role: 'knots', roleLabel: 'Sigma 值', message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）', path: '' })
+      }
+      if (p.cfg !== undefined && String(p.cfg).trim() !== '' && !(Number.isFinite(Number(p.cfg)) && Number(p.cfg) >= 0)) {
+        errors.push({ role: 'cfg', roleLabel: 'CFG', message: 'CFG 必须是非负数字', path: '' })
+      }
+      if (p['keyframe-until'] !== undefined && String(p['keyframe-until']).trim() !== ''
+        && !(Number.isFinite(Number(p['keyframe-until'])) && Number(p['keyframe-until']) >= 0 && Number(p['keyframe-until']) <= 1)) {
+        errors.push({ role: 'keyframe-until', roleLabel: 'keyframe-until', message: 'keyframe-until 必须在 0 到 1 之间', path: '' })
+      }
+      if (p.megapixels !== undefined && String(p.megapixels).trim() !== ''
+        && !(Number.isFinite(Number(p.megapixels)) && Number(p.megapixels) > 0)) {
+        errors.push({ role: 'megapixels', roleLabel: 'megapixels', message: 'megapixels 必须是大于 0 的数字', path: '' })
+      }
+      if (p.audio && !['forced', 'generate', 'none'].includes(String(p.audio).trim())) {
+        errors.push({ role: 'audio', roleLabel: 'audio', message: 'audio 仅支持 forced、generate 或 none', path: '' })
+      }
+    }
+    // Upscaler and its VAE are a pair; a mismatch would only fail after model
+    // loading, so catch it before the engine is allowed to start.
+    if (pageId === 'upscale') {
+      const up = results.upscaler && results.upscaler.path ? path.basename(results.upscaler.path).toLowerCase() : ''
+      const vae = results.upscalerVae && results.upscalerVae.path ? path.basename(results.upscalerVae.path).toLowerCase() : ''
+      if (up && vae) {
+        const upScale = services.upscale.upscaleScaleDetected(up)
+        const vaeScale = services.upscale.upscaleScaleDetected(vae)
+        // SeedVR2 filenames often do not carry an x2 marker.  Only reject a
+        // mismatch when both files explicitly advertise a different factor.
+        if (upScale && vaeScale && upScale !== vaeScale) {
+          const message = '超分模型和超分 VAE 的倍率不一致（例如 x2 配 x4）'
+          results.upscaler.state = 'invalid'
+          results.upscaler.message = message
+          addMessage(errors, 'upscaler', message)
+        }
+      }
+    }
+    const loras = []
+    if (pageUsesLoras(pageId)) {
+      const prequantized = services.engine.prequantizedCheckpointLabel(version.files && version.files.checkpoint)
+      for (const item of version.loras || []) {
+        if (!item || !item.path) continue
+        const file = item.path
+        const result = {
+          role: 'lora', path: file, name: path.basename(file),
+          strength: item.strength, apply: item.apply,
+        }
+        if (!assertAbsoluteModelFile(file)) {
+          result.state = 'invalid'; result.message = 'LoRA 必须使用绝对路径：' + file
+        } else {
+          const info = await inspectSafetensors(file)
+          if (!info.ok) {
+            result.state = 'invalid'; result.message = info.message || 'LoRA 文件无法读取'
+          } else {
+            result.state = 'ok'
+            if (/dwd/i.test(path.basename(file))) {
+              result.warning = '这个文件看起来像 DWD Adapter，不要把它当普通 LoRA 使用'
+              addMessage(warnings, 'lora', result.warning + '：' + path.basename(file))
+            }
+          }
+        }
+        if (result.state === 'ok' && prequantized
+          && String(result.apply || 'fold').toLowerCase() === 'fold') {
+          result.state = 'invalid'
+          result.message = '主模型是 ' + prequantized
+            + ' 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch'
+        }
+        loras.push(result)
+        if (result.state !== 'ok') addMessage(errors, 'lora', (result.message || 'LoRA 无效') + '：' + path.basename(file))
+      }
+    }
+    let loraOk = loras.every((item) => item.state === 'ok')
+    const needsPikaLora = version.kind === 'pika'
+      || (version.kind === 'latent' && services.engine.normaliseLatentRecipe(version.latentRecipe) === 'pika')
+    if ((pageId === 'fl' || pageId === 'ref') && needsPikaLora
+      && !services.engine.versionHasPikaLora(version)) {
+      loraOk = false
+      errors.push({
+        role: 'pikaLora',
+        roleLabel: 'Pika LoRA',
+        message: (version.kind === 'pika' ? 'Pika H3' : 'Pika 二采')
+          + ' 需要至少一个 Pika LoRA（文件名需要包含 Pika）',
+        path: '',
+      })
+    }
+    const sys = await services.telemetry.sampleSystem()
+    const gpuProfile = classifyGpuProfile(sys)
+    const compat = analyzeVersionCompatibility(pageId, version, gpuProfile)
+    for (const item of compat.errors) {
+      const existing = results[item.role]
+      if (existing && (existing.state === 'missing' || existing.state === 'invalid')) continue
+      if (existing) {
+        if (existing.state === 'confirm') {
+          for (let i = confirmRequired.length - 1; i >= 0; i -= 1) {
+            if (confirmRequired[i].role === item.role) confirmRequired.splice(i, 1)
+          }
+        }
+        results[item.role].state = 'invalid'
+        results[item.role].message = item.message
+      }
+      errors.push(item)
+    }
+    for (const item of compat.warnings) {
+      const existing = results[item.role]
+      if (existing && (existing.state === 'missing' || existing.state === 'invalid')) continue
+      if (existing && existing.state === 'ok' && !existing.warning) {
+        results[item.role].warning = item.message
+      }
+      warnings.push(item)
+    }
+    const visibleRoleResults = visible.map((role) => results[role] || roleResultBase(role, '', required.has(role)))
+    const visibleOk = visibleRoleResults.every((item) => item.state === 'ok' || item.state === 'empty') && loraOk
+    const migrationPending = Boolean(version.migrationPending)
+    const ok = errors.length === 0 && confirmRequired.length === 0 && !migrationPending
+    return {
+      pageId,
+      versionId: version.id,
+      kind: version.kind,
+      requiredRoles: [...required],
+      visibleRoles: visible,
+      results,
+      loras,
+      loraOk,
+      errors,
+      warnings,
+      confirmRequired,
+      migrationPending,
+      combo: compat.combo,
+      visibleOk,
+      ok,
+    }
+  }
+
+  function loraSummary(version) {
+    const rows = (version.loras || []).filter((item) => item && item.path)
+    if (!rows.length) return { value: '无', state: 'empty', title: '' }
+    const first = path.basename(rows[0].path)
+    if (rows.length === 1) {
+      return {
+        value: first,
+        state: 'ok',
+        title: rows[0].path,
+      }
+    }
+    return {
+      value: first + ' +' + (rows.length - 1),
+      state: 'ok',
+      title: rows.map((item) => item.path + ' · ' + item.strength + ' · ' + item.apply).join('\n'),
+    }
+  }
+
+  function summaryFieldsFor(pageId, version, validation) {
+    const fields = []
+    fields.push({
+      label: '模型版本',
+      value: version.name,
+      title: PAGE_DEFS[pageId].label + ' · ' + (PAGE_DEFS[pageId].kinds.find((item) => item.id === version.kind) || {}).label,
+      state: version.migrationPending ? 'warning' : 'ok',
+      role: '__version',
+    })
+    if (pageId === 'upscale') {
+      fields.push({ label: ROLE_LABELS.upscaler, value: validation.results.upscaler?.value || '无', title: validation.results.upscaler?.title || '', state: validation.results.upscaler?.state || 'empty', role: 'upscaler' })
+      fields.push({ label: ROLE_LABELS.upscalerVae, value: validation.results.upscalerVae?.value || '无', title: validation.results.upscalerVae?.title || '', state: validation.results.upscalerVae?.state || 'empty', role: 'upscalerVae' })
+      while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
+      return fields
+    }
+    if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
+      for (const role of ['checkpoint', 'textEncoder', 'imageVae']) {
+        const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
+        fields.push({
+          label: ROLE_LABELS[role],
+          value: result.value || '无',
+          title: result.title || '',
+          state: result.state,
+          role,
+        })
+      }
+      const lora = loraSummary(version)
+      let loraState = lora.state
+      if (lora.state !== 'empty' && !validation.loraOk) loraState = 'invalid'
+      fields.push({ label: 'LoRA', value: lora.value, title: lora.title, state: loraState, role: 'lora' })
+      while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
+      return fields
+    }
+    const videoRoles = version.kind === 'latent'
+      ? ['checkpoint', 'textEncoder', 'videoVae', 'latentUpscaler']
+      : ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+    for (const role of videoRoles) {
+      const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
+      const fieldState = role === 'videoVae' && version.kind === 'dwd' ? 'empty' : result.state
+      fields.push({
+        label: ROLE_LABELS[role],
+        value: result.value || '无',
+        title: result.title || '',
+        state: fieldState,
+        role,
+      })
+    }
+    const lora = loraSummary(version)
+    let loraState = lora.state
+    if (lora.state !== 'empty' && !validation.loraOk) loraState = 'invalid'
+    fields.push({ label: 'LoRA', value: lora.value, title: lora.title, state: loraState, role: 'lora' })
+    while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
+    return fields.slice(0, 6)
+  }
+
+  function publicVersion(version) {
+    const copy = JSON.parse(JSON.stringify(version))
+    return copy
+  }
+
+  async function modelPageSnapshot(config, pageId) {
+    const page = pageConfigFor(config, pageId)
+    const version = pageVersionFor(config, pageId, page && page.activeVersionId)
+    if (!page || !version) {
+      return {
+        pageId,
+        label: PAGE_DEFS[pageId].label,
+        activeVersionId: '',
+        versions: page ? page.versions.map((item) => ({
+          id: item.id, name: item.name, kind: item.kind,
+          migrationPending: Boolean(item.migrationPending),
+        })) : [],
+        summary: {
+          versionId: '',
+          versionName: '',
+          kind: '',
+          latentSteps: null,
+          fingerprint: '',
+          migrationPending: false,
+          visibleOk: false,
+          ok: false,
+          fields: [],
+        },
+      }
+    }
+    const validation = await validateVersion(pageId, version)
+    return {
+      pageId,
+      label: PAGE_DEFS[pageId].label,
+      activeVersionId: version.id,
+      versions: page.versions.map((item) => ({
+        id: item.id, name: item.name, kind: item.kind,
+        migrationPending: Boolean(item.migrationPending),
+      })),
+      summary: {
+        versionId: version.id,
+          versionName: version.name,
+          kind: version.kind,
+          latentSteps: version.kind === 'latent' ? services.engine.latentStepCount(version) : null,
+          fingerprint: services.engine.versionFingerprint(pageId, version),
+        migrationPending: validation.migrationPending,
+        visibleOk: validation.visibleOk,
+        ok: validation.ok,
+        fields: summaryFieldsFor(pageId, version, validation),
+      },
+    }
+  }
+
+  async function modelPagesSnapshot() {
+    const config = await services.configStore.readConfig()
+    const pages = {}
+    for (const pageId of PAGE_IDS) pages[pageId] = await modelPageSnapshot(config, pageId)
+    return pages
+  }
+
+  function classifyCandidate(role, file) {
+    const name = path.basename(file).toLowerCase()
+    if (role === 'checkpoint') {
+      if (/vae|qwen3|text.encoder|dwd|relay[_-]?vsr|seedvr|upscaler/i.test(name)) return false
+      if (/seedvr|esrgan/i.test(name)) return false
+      return /fl2va|ref2va|viggle|h3[_-]?image|fasth3|anyflow|minimax|turbo|singularity|pruned|int4|nvfp4|int8|bf16/i.test(name)
+    }
+    if (role === 'textEncoder') return /qwen3[_-]?vl|qwen3vl|text[_-]?encoder/i.test(name)
+        if (role === 'videoVae') return /video[_-]?vae|minimax_h3_video_vae|h3_video_vae/i.test(name)
+        if (role === 'audioVae') return /audio[_-]?vae|minimax_h3_audio_vae|h3_audio_vae/i.test(name)
+    if (role === 'imageVae') return /image[_-]?vae|h3[_-]?image[_-]?vae/i.test(name) && !/video[_-]?vae|audio[_-]?vae/i.test(name)
+    if (role === 'dwdAdapter') return /dwd/i.test(name) && /adapter|pi[_-]?h3/i.test(name)
+    if (role === 'latentUpscaler') return /latent[_-]?upscaler/i.test(name) && /\.safetensors$/i.test(name)
+    if (role === 'upscalerVae') {
+      if (/(relayvsr|relay[_-]?vsr|seedvr2?).*vae|flash[_-]?vae/i.test(name)) return true
+      return /^ema[_-]?vae/i.test(name) && services.upscale.isSeedvrParentDir(file)
+    }
+    if (role === 'upscaler') return /relayvsr|relay[_-]?vsr|seedvr|upscal|esrgan/i.test(name) && !/vae|latent[_-]?upscaler/i.test(name)
+    if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name)
+    return false
+  }
+
+  async function scanModelCandidates() {
+    const config = await services.configStore.readConfig()
+    const roots = [...new Set([paths.models, paths.comfy, config.modelsDir, config.comfyDir].filter(Boolean))]
+    const cacheKey = roots.join('|').toLowerCase()
+    if (modelCandidateCache.value && modelCandidateCache.key === cacheKey && Date.now() - modelCandidateCache.at < 30000) {
+      return modelCandidateCache.value
+    }
+    if (modelCandidatePromise) return modelCandidatePromise
+    modelCandidatePromise = (async () => {
+      const out = {}
+      for (const role of CANDIDATE_ROLES) out[role] = []
+      const seenByRole = new Map()
+      const add = (role, file) => {
+        if (!classifyCandidate(role, file)) return
+        const key = path.resolve(file).toLowerCase()
+        if (!seenByRole.has(role)) seenByRole.set(role, new Set())
+        if (seenByRole.get(role).has(key)) return
+        seenByRole.get(role).add(key)
+        out[role].push({
+          name: path.basename(file),
+          path: file,
+          bytes: 0,
+        })
+      }
+          const subdirs = {
+            checkpoint: ['diffusion_models'],
+            textEncoder: ['text_encoders'],
+            videoVae: ['vae'],
+            audioVae: ['vae'],
+            imageVae: ['vae'],
+        dwdAdapter: ['loras', 'model_patches'],
+        latentUpscaler: ['latent_upscale_models'],
+        upscalerVae: ['vae', 'SEEDVR2', 'upscale_models', 'diffusion_models'],
+        upscaler: ['upscale_models', 'SEEDVR2', 'diffusion_models'],
+        lora: ['loras'],
+      }
+      for (const root of roots) {
+        const walked = new Map()
+        for (const role of CANDIDATE_ROLES) {
+          for (const sub of subdirs[role]) {
+            const dir = path.join(root, sub)
+            const walkKey = path.resolve(dir).toLowerCase()
+            let files = walked.get(walkKey)
+            if (!files) {
+              files = []
+              await walkSafetensors(dir, files)
+              walked.set(walkKey, files)
+            }
+            for (const file of files) add(role, file)
+          }
+        }
+      }
+      for (const role of CANDIDATE_ROLES) {
+        for (const row of out[role]) {
+          try { row.bytes = (await fsp.stat(row.path)).size } catch { /* keep 0 */ }
+        }
+        out[role].sort((a, b) => a.name.localeCompare(b.name))
+      }
+      modelCandidateCache = { at: Date.now(), key: cacheKey, value: out }
+      return out
+    })().finally(() => { modelCandidatePromise = null })
+    return modelCandidatePromise
+  }
+
+  async function rescanModelCandidates() {
+    if (modelCandidatePromise) await modelCandidatePromise.catch(() => undefined)
+    modelCandidateCache = { at: 0, key: '', value: null }
+    return scanModelCandidates()
+  }
+
+  function modelConfigDefaults() {
+    const defaults = {}
+    for (const pageId of PAGE_IDS) {
+      defaults[pageId] = {}
+      for (const kind of PAGE_DEFS[pageId].kinds) {
+        defaults[pageId][kind.id] = {
+          name: defaultVersionName(pageId, kind.id),
+          params: defaultParamsFor(pageId, kind.id),
+        }
+      }
+    }
+    return defaults
+  }
+
+  async function modelConfigPayload(pageId) {
+    const config = await services.configStore.readConfig()
+    const rawPage = config && config.pageConfigs ? config.pageConfigs[pageId] : null
+    const page = rawPage && Array.isArray(rawPage.versions) ? rawPage : null
+    const [candidates, sys] = await Promise.all([scanModelCandidates(), services.telemetry.sampleSystem()])
+    const gpuProfile = classifyGpuProfile(sys)
+    const versions = []
+    for (const version of (page ? page.versions : [])) {
+      const validation = await validateVersion(pageId, version)
+      versions.push(Object.assign(publicVersion(version), { validation }))
+    }
+    const recommendedStacksByKind = {}
+    const rankedCandidatesByKind = {}
+    for (const kind of PAGE_DEFS[pageId].kinds) {
+      recommendedStacksByKind[kind.id] = buildRecommendedStacks(pageId, kind.id, candidates, gpuProfile)
+      rankedCandidatesByKind[kind.id] = rankCandidatesForPage(pageId, kind.id, candidates, {
+        targetTier: gpuProfile.recommendedTier,
+        gpu: gpuProfile,
+      })
+    }
+    return {
+      pageId,
+      label: PAGE_DEFS[pageId].label,
+      pipeline: PAGE_DEFS[pageId].pipeline,
+      kinds: PAGE_DEFS[pageId].kinds,
+      activeVersionId: page && page.activeVersionId || '',
+      versions,
+      defaults: modelConfigDefaults()[pageId],
+      candidates,
+      rankedCandidatesByKind,
+      recommendedStacksByKind,
+      gpuProfile,
+      scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
+    }
+  }
+
+  function confirmationForRole(role, file, info) {
+    return {
+      path: file,
+      size: info.size,
+      mtimeMs: info.mtimeMs,
+      at: Date.now(),
+      role,
+    }
+  }
+
+  async function saveModelVersionUnlocked(pageId, body, options = {}) {
+    const config = await services.configStore.readConfigForWrite()
+    const page = config && config.pageConfigs ? config.pageConfigs[pageId] : null
+    if (!page || !Array.isArray(page.versions)) {
+      throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+    }
+    const raw = body && body.version && typeof body.version === 'object' ? body.version : {}
+    const previousId = String(raw.id || '').trim()
+    const previous = previousId ? page.versions.find((item) => item.id === previousId) || null : null
+    const wantedName = String(raw.name || '').trim()
+    if (!wantedName) {
+      throw Object.assign(new Error('请填写模型版本名称'), { status: 400 })
+    }
+    if (page.versions.some((item) => item.id !== previousId
+      && String(item.name || '').trim().toLowerCase() === wantedName.toLowerCase())) {
+      throw Object.assign(new Error('同一功能下的模型版本名称不能重复：' + wantedName), { status: 400 })
+    }
+    if (hasActiveWork()) {
+      if (body && body.activate) {
+        throw Object.assign(new Error('当前有任务正在运行，完成后再切换模型版本'), { status: 409 })
+      }
+      if (previous && page.activeVersionId === previous.id) {
+        throw Object.assign(new Error('当前有任务正在运行，完成后再修改当前使用的模型版本'), { status: 409 })
+      }
+    }
+    const next = normaliseVersion(pageId, raw)
+    if ((pageId === 'fl' || pageId === 'ref') && next.kind === 'standard'
+      && !Object.prototype.hasOwnProperty.call(raw, 'scheduleMode')) {
+      throw Object.assign(new Error('请选择调度方案：按步数或手动 Sigma'), { status: 400 })
+    }
+    if (next.kind === 'latent' && !Object.prototype.hasOwnProperty.call(raw, 'latentRecipe')) {
+      throw Object.assign(new Error('请选择二采配方：Pika 二采 或 其他 H3 二采'), { status: 400 })
+    }
+    if (next.kind === 'latent' && services.engine.normaliseLatentRecipe(next.latentRecipe) !== 'pika'
+      && !Object.prototype.hasOwnProperty.call(raw, 'latentPlan')) {
+      // Existing legacy configs are converted once on startup by normaliseVersion.
+      // A save request, however, must explicitly choose the new step plan.
+      throw Object.assign(new Error('请选择二采总步数方案：6步二采、8步二采，或自定义步数'), { status: 400 })
+    }
+    if (previous) next.id = previous.id
+    if (!previous && raw.id) next.id = raw.id
+    // Keep a prior unknown-file confirmation only when the same path is still in
+    // the same slot. Any path change removes the old acknowledgement.
+    if (previous && previous.confirmations) {
+      for (const [role, record] of Object.entries(previous.confirmations)) {
+        if (!record || !record.path) continue
+        const now = next.files[role]
+        if (now && String(now).toLowerCase() === String(record.path).toLowerCase()) {
+          next.confirmations[role] = Object.assign({}, record)
+        }
+      }
+    }
+    if (previous) {
+      next.migrationPending = body && body.confirmMigration ? false : Boolean(previous.migrationPending)
+    } else {
+      next.migrationPending = false
+    }
+    let validation = await validateVersion(pageId, next)
+    const confirmRoles = Array.isArray(body && body.confirmRoles) ? body.confirmRoles.map(String) : []
+    if (confirmRoles.length) {
+      // Acceptance is only allowed for files whose role was not identified. A
+      // clearly wrong role (e.g. a SeedVR2 VAE in the video VAE slot) can never be
+      // acknowledged into validity.
+      const withoutConfirmations = normaliseVersion(pageId, Object.assign({}, next, { confirmations: {} }))
+      const base = await validateVersion(pageId, withoutConfirmations)
+      for (const role of confirmRoles) {
+        const result = base.results[role]
+        if (!result || result.state !== 'confirm' || !result.path) continue
+        const info = await inspectSafetensors(result.path)
+        if (!info.ok) continue
+        next.confirmations[role] = confirmationForRole(role, result.path, info)
+      }
+      validation = await validateVersion(pageId, next)
+    }
+    if (options.dryRun) {
+      return {
+        ok: true,
+        saved: false,
+        version: Object.assign(publicVersion(next), { validation }),
+        activeVersionId: page.activeVersionId,
+        versions: page.versions.map((item) => ({ id: item.id, name: item.name, kind: item.kind })),
+      }
+    }
+    if (!validation.ok) {
+      const parts = []
+      for (const error of validation.errors || []) {
+        parts.push((error.roleLabel || error.role) + '：' + error.message)
+      }
+      for (const item of validation.confirmRequired || []) {
+        parts.push((item.roleLabel || item.role) + '：需要确认使用的文件')
+      }
+      if (validation.migrationPending) parts.push('旧版本迁移的配置尚未确认')
+      throw Object.assign(
+        new Error('模型配置未通过检查，不能保存' + (parts.length ? '：' + parts.join('；') : '')),
+        { status: 400, code: 'MODEL_CONFIG_INVALID', pageId, versionId: next.id, details: validation },
+      )
+    }
+    const versions = page.versions.slice()
+    const at = versions.findIndex((item) => item.id === next.id)
+    if (at >= 0) versions[at] = next
+    else versions.push(next)
+    let activeVersionId = page.activeVersionId
+    if (!versions.some((item) => item.id === activeVersionId)) activeVersionId = next.id
+    if (body && body.activate) activeVersionId = next.id
+    config.pageConfigs[pageId] = { activeVersionId, versions }
+    await services.configStore.writeConfigFileUnlocked(config)
+    const saved = await modelConfigPayload(pageId)
+    return {
+      ok: true,
+      saved: true,
+      version: Object.assign(publicVersion(next), { validation }),
+      activeVersionId,
+      versions: saved ? saved.versions.map((item) => ({ id: item.id, name: item.name, kind: item.kind })) : [],
+    }
+  }
+
+  async function setActiveModelVersionUnlocked(pageId, versionId) {
+    const config = await services.configStore.readConfigForWrite()
+    const page = pageConfigFor(config, pageId)
+    if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+    if (!page.versions.some((item) => item.id === versionId)) {
+      throw Object.assign(new Error('版本不存在'), { status: 404 })
+    }
+    config.pageConfigs[pageId].activeVersionId = versionId
+    await services.configStore.writeConfigFileUnlocked(config)
+    return { ok: true, pageId, activeVersionId: versionId }
+  }
+
+  async function deleteModelVersionUnlocked(pageId, versionId) {
+    const config = await services.configStore.readConfigForWrite()
+    const page = pageConfigFor(config, pageId)
+    if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+    if (page.versions.length <= 1) {
+      throw Object.assign(new Error('至少要保留一个模型版本'), { status: 400 })
+    }
+    const target = page.versions.find((item) => item.id === versionId)
+    if (!target) throw Object.assign(new Error('版本不存在'), { status: 404 })
+    const versions = page.versions.filter((item) => item.id !== versionId)
+    if (versions.length === page.versions.length) {
+      throw Object.assign(new Error('版本不存在'), { status: 404 })
+    }
+    const activeVersionId = versions.some((item) => item.id === page.activeVersionId)
+      ? page.activeVersionId
+      : versions[0].id
+    config.pageConfigs[pageId] = { activeVersionId, versions }
+    await services.configStore.writeConfigFileUnlocked(config)
+    return { ok: true, pageId, activeVersionId, versions: versions.map((item) => ({ id: item.id, name: item.name, kind: item.kind })) }
+  }
+
+  async function duplicateModelVersionUnlocked(pageId, versionId) {
+    const config = await services.configStore.readConfigForWrite()
+    const page = pageConfigFor(config, pageId)
+    if (!page) throw Object.assign(new Error('未知功能：' + pageId), { status: 400 })
+    const source = page.versions.find((item) => item.id === versionId)
+    if (!source) throw Object.assign(new Error('版本不存在'), { status: 404 })
+    const copy = normaliseVersion(pageId, Object.assign({}, source, {
+      id: '', name: source.name + ' 副本', migrationPending: source.migrationPending,
+    }))
+    page.versions.push(copy)
+    await services.configStore.writeConfigFileUnlocked(config)
+    return { ok: true, pageId, versionId: copy.id, version: publicVersion(copy) }
+  }
+
+  // Model edits read, validate, and rewrite the whole config. Hold the config
+  // mutation lock across that sequence, then re-run image-tool checks after the
+  // write (which itself needs the config lock). This avoids both lost updates and
+  // a lock cycle with imageToolsLock.
+  async function saveModelVersion(pageId, body, options = {}) {
+    const result = await services.configStore.withConfigMutationLock(() => saveModelVersionUnlocked(pageId, body, options))
+    if (!options.dryRun) await services.imageTools.recheckImageToolsForPage(pageId)
+    return result
+  }
+
+  async function setActiveModelVersion(pageId, versionId) {
+    const result = await services.configStore.withConfigMutationLock(() => setActiveModelVersionUnlocked(pageId, versionId))
+    await services.imageTools.recheckImageToolsForPage(pageId)
+    return result
+  }
+
+  async function deleteModelVersion(pageId, versionId) {
+    const result = await services.configStore.withConfigMutationLock(() => deleteModelVersionUnlocked(pageId, versionId))
+    await services.imageTools.recheckImageToolsForPage(pageId)
+    return result
+  }
+
+  async function duplicateModelVersion(pageId, versionId) {
+    const result = await services.configStore.withConfigMutationLock(() => duplicateModelVersionUnlocked(pageId, versionId))
+    await services.imageTools.recheckImageToolsForPage(pageId)
+    return result
+  }
+
+  function hasActiveWork() {
+    const jobRunning = [...jobs.values()].some((job) => {
+      const state = job.snapshot && job.snapshot.status
+      return state !== 'completed' && state !== 'failed'
+    })
+    const upscaleRunning = services.upscale.upscaleQueue.length > 0
+      || [...upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')
+    return jobRunning || services.longfilm.longFilm.running || upscaleRunning
+      || state.upscaleLaunchPending > 0 || state.imageWork > 0
+  }
+
+  function makeConfigPreflightError(pageId, version, validation) {
+    const messageParts = []
+    if (validation.migrationPending) messageParts.push('旧版本迁移的配置尚未确认')
+    for (const error of validation.errors) messageParts.push((error.roleLabel || error.role) + '：' + error.message)
+    for (const item of validation.confirmRequired) messageParts.push((item.roleLabel || item.role) + '：需要确认使用的文件')
+    const error = new Error('当前功能的模型配置未通过检查：' + (messageParts.join('；') || '请打开配置检查'))
+    error.status = 400
+    error.code = 'MODEL_CONFIG_INVALID'
+    error.pageId = pageId
+    error.versionId = version.id
+    error.details = {
+      pageId,
+      versionId: version.id,
+      versionName: version.name,
+      migrationPending: validation.migrationPending,
+      errors: validation.errors,
+      warnings: validation.warnings,
+      confirmRequired: validation.confirmRequired,
+    }
+    return error
+  }
+
+  // ---------------------------------------------------------------------------
+  // End of page-scoped model helpers
+  // ---------------------------------------------------------------------------
+
+  return {
+    SETTINGS_KEYS,
+    CONFIG_SCHEMA_VERSION,
+    PAGE_IDS,
+    PAGE_DEFS,
+    ROLE_LABELS,
+    MODEL_PATH_KEYS,
+    CANDIDATE_ROLES,
+    LATENT_UPSCALER_FOLDER,
+    LATENT_DEFAULT_STEPS,
+    walkSafetensors,
+    listSafetensors,
+    normalizeKnotText,
+    knotsValid,
+    presetConfigFor,
+    savePresetFromForm,
+    normaliseLora,
+    normaliseVersion,
+    ensurePageConfigsInConfig,
+    writeConfigFile,
+    pageConfigFor,
+    pageVersionFor,
+    requiredRolesFor,
+    visibleRolesFor,
+    pageUsesLoras,
+    ensureConfigMigrated,
+    validateVersion,
+    modelPageSnapshot,
+    modelPagesSnapshot,
+    scanModelCandidates,
+    rescanModelCandidates,
+    modelConfigDefaults,
+    modelConfigPayload,
+    saveModelVersion,
+    setActiveModelVersion,
+    deleteModelVersion,
+    duplicateModelVersion,
+    hasActiveWork,
+    makeConfigPreflightError,
+  }
+}

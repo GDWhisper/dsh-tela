@@ -1,0 +1,1471 @@
+// Tela engine process supervisor, runtime preset writer, latent/DWD job specs,
+// video job queue, H3-Image execution, and library output index.
+import { spawn } from 'node:child_process'
+import { existsSync, promises as fsp } from 'node:fs'
+import path from 'node:path'
+import {
+  VRAM_CHOICES,
+  GPU_CHOICES,
+  IMAGE_OUTPUT_FORMATS,
+  DEFAULT_ENGINE_OPTIONS,
+  normalizeEngineOptions,
+  validatePort,
+  validateIdleMinutes,
+  buildEngineServeArgs,
+  engineLaunchSignature,
+} from '../../engine-settings.js'
+import { resolveReferenceAudioMode } from './media-ffmpeg.js'
+
+export function createEngineService(ctx) {
+  const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
+  const { TELA_EXE, MODEL_ROOT, PRESET_FILE, DEFAULT_PORT, DEFAULT_IDLE_FREE_MIN, DEFAULT_IDLE_STOP_MIN } = env
+
+  function childEnv(extraEnv) {
+    const env = {
+      ...process.env,
+      TELA_MODELS: paths.models || MODEL_ROOT,
+      // Only point tela at ComfyUI when we actually know a directory; otherwise
+      // leave tela's own fallback alone instead of forcing it off.
+      ...(paths.comfy ? { COMFYUI_MODELS: paths.comfy } : {}),
+      // Keep tela's own prompt/quant/spill cache on the same drive as the install
+      // instead of defaulting to ~/.cache/tela on C.
+      ...(state.CACHE_DIR ? { TELA_CACHE: state.CACHE_DIR } : {}),
+      TELA_SPILL_DIR: state.SPILL_DIR,
+      NO_COLOR: '1',
+    }
+    // tela 0.5.x finds ffmpeg/ffprobe through PATH on Windows (even its own bin
+    // folder is not enough). Put the tela bin folder first so the binaries our
+    // installer drops there are visible to `serve` and `render`.
+    const exe = state.detection.exe || TELA_EXE
+    const binDir = exe ? path.dirname(exe) : ''
+    if (binDir) {
+      const current = env.PATH || env.Path || ''
+      delete env.Path
+      env.PATH = current ? binDir + path.delimiter + current : binDir
+    }
+    // One process may need a different ComfyUI root than the one found during
+    // startup (currently the latent upscaler lives under a ComfyUI models tree).
+    Object.assign(env, extraEnv || {})
+    return env
+  }
+
+  // Kill whatever is listening on our port. Windows has no parent-child kill here:
+  // an engine left behind by a previous DSH process has no handle to call.
+  async function listenerPids(port) {
+    try {
+      const { stdout } = await runOnce('netstat.exe', ['-ano', '-p', 'TCP'], { timeout: 15000 })
+      const pids = new Set()
+      for (const line of String(stdout).split(/\r?\n/)) {
+        if (!/LISTENING/i.test(line)) continue
+        if (!new RegExp('[:.]' + port + '\\s').test(line)) continue
+        const pid = line.trim().split(/\s+/).pop()
+        if (/^\d+$/.test(pid) && pid !== '0') pids.add(pid)
+      }
+      return [...pids]
+    } catch {
+      return null
+    }
+  }
+
+  async function killByPort(port) {
+    const pids = (await listenerPids(port)) || []
+    for (const pid of pids) {
+      await runOnce('taskkill.exe', ['/PID', pid, '/F'], { timeout: 10000 }).catch(() => undefined)
+    }
+    return pids
+  }
+
+  function isTelaHealth(value) {
+    return Boolean(value && typeof value === 'object' && !Array.isArray(value)
+      && typeof value.ready === 'boolean'
+      && typeof value.version === 'string'
+      && typeof value.abi_version === 'number')
+  }
+
+  async function health() {
+    try {
+      const res = await fetch(`${engineBase()}/health`, { signal: AbortSignal.timeout(2500) })
+      if (!res.ok) return null
+      const data = await res.json()
+      // Another local service may also answer /health. Treat the Tela-specific
+      // shape as the identity check before ever adopting or killing a port owner.
+      return isTelaHealth(data) ? data : null
+    } catch {
+      return null
+    }
+  }
+
+  async function waitReady(expectedChild = null, timeoutMs = 180000) {
+    const started = Date.now()
+    const assertChild = () => {
+      if (!engine.child || (expectedChild && engine.child !== expectedChild)
+        || (expectedChild && (expectedChild.exitCode !== null || expectedChild.signalCode !== null))) {
+        throw new Error(engine.error || 'engine process exited before it became ready')
+      }
+    }
+    while (Date.now() - started < timeoutMs) {
+      assertChild()
+      const snapshot = await health()
+      // A slow /health response must not make a process that died meanwhile look ready.
+      assertChild()
+      if (snapshot && snapshot.ready) {
+        if (expectedChild && expectedChild.pid) {
+          const pids = await listenerPids(state.PORT)
+          // netstat can be unavailable in a stripped environment; only enforce a
+          // positive mismatch. This catches a different tela process owning the port.
+          if (pids && pids.length && !pids.includes(String(expectedChild.pid))) {
+            throw new Error('the port is served by another tela process (pid ' + pids.join(',') + ')')
+          }
+          assertChild()
+        }
+        engine.status = 'ready'
+        engine.readyAt = Date.now()
+        services.telemetry.pushLog(`[engine] ready (${snapshot.version}) in ${Math.round((engine.readyAt - engine.startedAt) / 1000)}s`)
+        return { status: 'ready', health: snapshot }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+    engine.status = 'error'
+    engine.error = 'engine did not become ready'
+    throw new Error(engine.error)
+  }
+
+  // Presets: the plugin ships quickstart (official INT4) and a ComfyUI example;
+  // tela's own preset folder is listed too. The picked one is remembered.
+  // A filename alone says nothing. Read the preset and summarise what it will
+  // actually load: pipeline, precision, and whether a distillation LoRA is used.
+  async function describePreset(file) {
+    try {
+      const text = (await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, '')
+      const map = {}
+      for (const line of text.split(/\r?\n/)) {
+        const trimmed = line.trim()
+        if (!trimmed || trimmed.startsWith('#')) continue
+        const index = trimmed.indexOf('=')
+        if (index < 0) continue
+        map[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim()
+      }
+      const checkpoint = map.checkpoint || ''
+      const lora = map.lora || ''
+      // A preset may name itself in Chinese via a leading `# 名称: ...` comment, so
+      // the picker can stay readable while the filename stays ASCII.
+      const titleLine = text.split(/\r?\n/).find((line) => /^#\s*(名称|名字|title|name)\s*[:：=]/.test(line.trim()))
+      const title = titleLine ? titleLine.replace(/^#\s*(名称|名字|title|name)\s*[:：=]\s*/i, '').trim() : ''
+      // Absolute paths only work on the machine that wrote them.
+      const localPath = /^[A-Za-z]:[\\/]/.test(checkpoint) || /^[A-Za-z]:[\\/]/.test(lora)
+      const pipeline = /ref2va/i.test(checkpoint) ? 'Ref2VA' : (/fl2va/i.test(checkpoint) ? 'FL2VA' : 'Unknown')
+      const precision = /int4|w4a8/i.test(checkpoint)
+        ? 'INT4'
+        : (/int8/i.test(checkpoint) ? 'INT8' : (/nvfp4/i.test(checkpoint) ? 'NVFP4' : '?'))
+      // Step count: the filename wins when it says so, then the knots ladder, then
+      // the known distillation families (pika ships 6-step, AnyFlow2 ships 4-step).
+      let steps = '25 steps (base)'
+      if (lora && !/^(none|off)$/i.test(lora)) {
+        const named = /(\d+)step/i.exec(lora)
+        const knots = String(map.knots || '').split(',').map((part) => part.trim()).filter(Boolean)
+        if (named) steps = named[1] + ' steps'
+        else if (knots.length > 1) steps = (knots.length - 1) + ' steps'
+        else if (/pika/i.test(lora)) steps = '6 steps'
+        else if (/anyflow2/i.test(lora)) steps = '4 steps'
+        else steps = 'LoRA'
+      }
+      return {
+        pipeline, precision, steps, title, localPath,
+        summary: (title ? '' : pipeline + ' ' + precision + ' · ' + steps),
+      }
+    } catch {
+      return {}
+    }
+  }
+
+  async function listPresets() {
+    const rows = []
+    const scan = async (dir, source, prefix) => {
+      let names = []
+      try { names = await fsp.readdir(dir) } catch { return }
+      for (const name of names) {
+        if (!name.toLowerCase().endsWith('.txt')) continue
+        if (prefix && !name.toLowerCase().startsWith(prefix)) {
+          const known = Object.values(TARGET_PRESET_NAMES).some((names) => names.includes(name.toLowerCase()))
+          if (!known) continue
+        }
+        const full = path.join(dir, name)
+        rows.push({ name, path: full, source, ...(await describePreset(full)) })
+      }
+    }
+    const userDir = services.configStore.userPresetsDir()
+    if (userDir) await scan(userDir, 'custom')
+    // Presets that live next to tela itself are picked up only when they carry our
+    // dsh- names, so tela's own shipped presets never pollute the picker.
+    const telaDir = telaPresetsDir()
+    if (telaDir) await scan(telaDir, 'custom', 'dsh-')
+    // tela's own presets are deliberately not listed: they are tuned for other
+    // pipelines (Viggle, AnyFlow) and only made the picker look wrong. A preset
+    // chosen from outside is still shown, because the select must match the value.
+    const current = await resolvePreset()
+    if (current && !rows.some((row) => row.path === current) && existsSync(current)) {
+      rows.push({ name: path.basename(current), path: current, source: 'custom', ...(await describePreset(current)) })
+    }
+    // The same file can arrive twice (scan used backslashes, the stored config used
+    // forward slashes); collapse those so the picker never lists one preset twice.
+    const seen = new Set()
+    return rows.filter((row) => {
+      const key = String(row.path).toLowerCase().replace(/\//g, '\\')
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
+
+  // One fixed preset file per feature tab, so a page and its weights cannot drift
+  // apart. Order matters: tela's own folder first, then the profile folder.
+  const TARGET_PRESET_NAMES = {
+    fl: ['dsh-fl2va.txt'],
+    ref: ['dsh-ref2va.txt'],
+    remake: ['dsh-viggle-swap.txt'],
+    scene: ['dsh-viggle-edit.txt'],
+  }
+  const TARGET_LABELS = { fl: '首尾帧', ref: '参考图', remake: '人物替换', scene: '场景替换' }
+
+  function telaPresetsDir() {
+    const exe = state.detection.exe || TELA_EXE
+    return exe ? path.join(path.dirname(exe), '..', 'presets') : ''
+  }
+
+  async function resolveTargets() {
+    const dirs = []
+    const telaDir = telaPresetsDir()
+    if (existsSync(telaDir)) dirs.push(telaDir)
+    const userDir = services.configStore.userPresetsDir()
+    if (userDir) dirs.push(userDir)
+    const rows = []
+    for (const id of ['fl', 'ref', 'remake', 'scene']) {
+      let found = ''
+      for (const name of TARGET_PRESET_NAMES[id]) {
+        for (const dir of dirs) {
+          const candidate = path.join(dir, name)
+          if (existsSync(candidate)) { found = candidate; break }
+        }
+        if (found) break
+      }
+      rows.push({ id, label: TARGET_LABELS[id], preset: found, exists: Boolean(found) })
+    }
+    return rows
+  }
+  async function resolvePreset() {
+    const config = await services.configStore.readConfig()
+    // A saved preset must belong to the current tela install or the profile
+    // folder; an old install path surviving on disk must not shadow a new one.
+    const inside = (value, dir) => {
+      if (!value || !dir) return false
+      const full = path.resolve(value).toLowerCase()
+      const base = path.resolve(dir).toLowerCase().replace(/[\\/]+$/, '')
+      return full.startsWith(base + path.sep)
+    }
+    const allowed = (value) => Boolean(value) && existsSync(value)
+      && (inside(value, telaPresetsDir()) || inside(value, services.configStore.userPresetsDir()))
+    if (allowed(config.preset)) return config.preset
+    const fromEnv = process.env.TELA_WORKBENCH_PRESET
+    if (fromEnv && existsSync(fromEnv)) return fromEnv
+    if (existsSync(PRESET_FILE)) return PRESET_FILE
+    // No bundled presets any more: fall back to the first fixed target that
+    // actually exists on disk.
+    const targets = await resolveTargets()
+    const first = targets.find((item) => item.exists)
+    return first && first.preset ? first.preset : ''
+  }
+
+  // Finished jobs are downloaded automatically unless the user turns this off.
+
+  // Resource caps and native engine flags are start-up options stored in the
+  // profile config and applied on the next engine start.
+
+  async function resolveResources() {
+    const config = await services.configStore.readConfig()
+    const vramBudget = VRAM_CHOICES.includes(config.vramBudget) ? config.vramBudget : 'auto'
+    const gpuLimit = GPU_CHOICES.includes(Number(config.gpuLimit)) ? Number(config.gpuLimit) : 100
+    return { vramBudget, gpuLimit }
+  }
+
+  async function resolveEngineOptions() {
+    const config = await services.configStore.readConfig()
+    return normalizeEngineOptions(config.engineOptions || DEFAULT_ENGINE_OPTIONS)
+  }
+
+  async function loadRuntimeSettingsFromConfig() {
+    const config = await services.configStore.readConfig().catch(() => ({}))
+    if (typeof config.autoSave === 'boolean') state.autoSaveEnabled = config.autoSave
+    try { state.configuredPort = validatePort(config.port, DEFAULT_PORT) } catch { state.configuredPort = DEFAULT_PORT }
+    if (!engine.child && !engine.adopted) state.PORT = state.configuredPort
+    try { state.IDLE_FREE_MIN = validateIdleMinutes(config.idleFreeMin, '闲置释放显存时间', DEFAULT_IDLE_FREE_MIN) } catch { state.IDLE_FREE_MIN = DEFAULT_IDLE_FREE_MIN }
+    try { state.IDLE_STOP_MIN = validateIdleMinutes(config.idleStopMin, '闲置自动停止时间', DEFAULT_IDLE_STOP_MIN) } catch { state.IDLE_STOP_MIN = DEFAULT_IDLE_STOP_MIN }
+  }
+
+  async function writeRuntimePreset(pageId, version) {
+    const dir = path.join(services.configStore.profileDir() ? path.join(services.configStore.profileDir(), 'tela-runtime') : path.join(os.tmpdir(), 'dsh-tela-runtime'))
+    await fsp.mkdir(dir, { recursive: true })
+    const safeId = String(version.id || 'version').replace(/[^A-Za-z0-9_.-]/g, '_')
+    const file = path.join(dir, `${pageId}-${safeId}.txt`)
+    const lines = [
+      '# generated by dsh-tela; page=' + pageId + ' version=' + version.name,
+      '# model paths are passed explicitly on the command line',
+      'checkpoint=' + String(version.files.checkpoint || '').replace(/\r?\n/g, ' '),
+    ]
+    const latentKnots = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
+      ? latentKnotsText(version)
+      : ''
+    const latent = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
+    const latentPlan = latent ? normaliseLatentPlan(version.latentPlan) : ''
+    const latentPlanSteps = latent ? latentPlanTotal(version) : 0
+    const latentRecipe = latent ? normaliseLatentRecipe(version.latentRecipe) : ''
+    const latentPika = latent && latentRecipe === 'pika'
+    const dwd = pageId === 'fl' && version.kind === 'dwd'
+    const pikaH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'pika'
+    const ordinaryH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'standard'
+    const ordinaryScheduleMode = ordinaryH3 ? normaliseScheduleMode(version.scheduleMode) : ''
+    let hasStepSetting = false
+    for (const [key, value] of Object.entries(version.params || {})) {
+      if (services.modelConfig.MODEL_PATH_KEYS.includes(key)) continue
+        let text = String(value === undefined || value === null ? '' : value).replace(/\r?\n/g, ' ').trim()
+        if (text) {
+          // The two-stage total is controlled by latentPlan, not by a raw steps
+          // parameter left in an old config or hidden from the form.
+          if ((latent || dwd) && key === 'steps') continue
+          // Pi-H3 DWD always runs the fixed pi-H3 1.5 recipe. Sampling
+          // parameters left in older configs are deliberately ignored.
+          if (dwd && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+          // Pika H3 deliberately uses Tela's built-in Pika default. Ignore any
+          // sampling parameters left over from an old ordinary-H3 version.
+          if (pikaH3 && (key === 'steps' || key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+          // Pika 二采 uses the same fixed Tela Pika default. Ignore stale
+          // sampling parameters from old generic two-stage versions.
+          if (latentPika && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+          if (ordinaryH3 && key === 'steps' && ordinaryScheduleMode === 'sigma') continue
+          if (ordinaryH3 && key === 'knots' && ordinaryScheduleMode === 'steps') continue
+          // Tela parses each knot with std::from_chars, which rejects the spaces
+          // many users put after commas. The host accepts those, so normalize.
+          if ((latentKnots || (ordinaryH3 && ordinaryScheduleMode === 'sigma')) && key === 'knots') {
+            text = services.modelConfig.normalizeKnotText(text) || text.replace(/\s+/g, '')
+          }
+          lines.push(key + '=' + text)
+        if (key === 'steps' || key === 'knots') hasStepSetting = true
+      }
+    }
+    if (latent && !latentPika && !hasStepSetting && latentPlanSteps >= 2) {
+      // Other-H3 二采 must not fall back to Tela's Pika default, so write an
+      // explicit step schedule for 6, 8, and custom totals when no Sigma list was
+      // supplied. Pika 二采 deliberately leaves the scheduling fields absent.
+      lines.push('steps=' + String(latentPlanSteps))
+    }
+    if (dwd) {
+      // Pi-H3 1.5 DWD has a fixed recipe: piflow, CFG 1.0, shift 12/3, a Sigma
+      // schedule generated by piflow, and the step count belonging to the 2step /
+      // 4step adapter. The user-facing form only chooses the adapter/step; these
+      // values must still be sent to Tela explicitly.
+      lines.push('sampler=piflow')
+      lines.push('cfg=1.0')
+      lines.push('shift=12/3')
+      const dwdSteps = dwdAdapterStepCount(version)
+      if (dwdSteps >= 1) lines.push('steps=' + String(dwdSteps))
+    }
+    await fsp.writeFile(file, lines.join('\r\n') + '\r\n', 'utf8')
+    return file
+  }
+
+  function loraSpecValue(item) {
+    const strength = Number(item.strength)
+    const apply = ['fold', 'branch', 'ref'].includes(String(item.apply || '').toLowerCase())
+      ? String(item.apply).toLowerCase()
+      : 'fold'
+    return `${item.path}:${Number.isFinite(strength) && strength > 0 ? strength : 1}:${apply}`
+  }
+
+  function videoDecodeQuant(version) {
+    const name = path.basename(String(version.files.videoVae || '')).toLowerCase()
+    if (/fp16|f16|float16/.test(name)) return 'fp16'
+    return /int4|w4a4/.test(name) ? 'int4' : 'int8'
+  }
+
+  function latentUpscalerInfo(version) {
+    if (!version || version.kind !== 'latent') return null
+    const file = String((version.files && version.files.latentUpscaler) || '').trim()
+    if (!file) return null
+    const parent = path.dirname(file)
+    const folderOk = path.basename(parent).toLowerCase() === services.modelConfig.LATENT_UPSCALER_FOLDER
+    return {
+      file,
+      id: path.basename(file),
+      root: folderOk ? path.dirname(parent) : '',
+      folderOk,
+      exists: existsSync(file),
+    }
+  }
+
+  function latentKnotsText(version) {
+    const params = (version && version.params) || {}
+    return String(params.knots === undefined || params.knots === null ? '' : params.knots).trim()
+  }
+
+  function normaliseLatentPlan(value) {
+    const text = String(value === undefined || value === null ? '' : value).trim()
+    return text === '6' || text === '8' || text === 'custom' ? text : ''
+  }
+
+  function normaliseLatentRecipe(value) {
+    const text = String(value === undefined || value === null ? '' : value).trim()
+    return text === 'pika' || text === 'h3' ? text : ''
+  }
+
+  function legacyLatentStepCountFromParams(params) {
+    const source = params && typeof params === 'object' ? params : {}
+    const knots = String(source.knots === undefined || source.knots === null ? '' : source.knots).trim()
+    if (knots) {
+      const normalized = services.modelConfig.normalizeKnotText(knots)
+      if (!normalized) return 0
+      const parts = normalized.split(',')
+      return parts.length > 1 ? parts.length - 1 : 0
+    }
+    if (source.steps !== undefined) {
+      const raw = String(source.steps === undefined || source.steps === null ? '' : source.steps).trim()
+      if (!raw) return services.modelConfig.LATENT_DEFAULT_STEPS
+      if (!/^\d+$/.test(raw)) return 0
+      const steps = Number(raw)
+      return Number.isInteger(steps) && steps > 0 && steps <= 2147483647 ? steps : 0
+    }
+    return services.modelConfig.LATENT_DEFAULT_STEPS
+  }
+
+  function latentPlanTotal(version) {
+    const plan = normaliseLatentPlan(version && version.latentPlan)
+    if (plan === '6') return 6
+    if (plan === '8') return 8
+    if (plan === 'custom') {
+      const raw = String(version && version.latentCustomSteps !== undefined
+        && version.latentCustomSteps !== null ? version.latentCustomSteps : '').trim()
+      if (!/^\d+$/.test(raw)) return 0
+      const steps = Number(raw)
+      return Number.isInteger(steps) && steps >= 2 && steps <= 2147483647 ? steps : 0
+    }
+    return 0
+  }
+
+  function dwdAdapterStepCount(version) {
+    const file = String(version && version.files && version.files.dwdAdapter || '').trim()
+    if (!file) return 0
+    const name = path.basename(file).toLowerCase()
+    const matches = [...name.matchAll(/(\d+)[\s_-]*step/gi)]
+    if (!matches.length) return 0
+    const steps = Number(matches[matches.length - 1][1])
+    return Number.isInteger(steps) && steps >= 1 && steps <= 64 ? steps : 0
+  }
+
+  function normaliseScheduleMode(value) {
+    const text = String(value === undefined || value === null ? '' : value).trim()
+    return text === 'steps' || text === 'sigma' ? text : ''
+  }
+
+  function versionHasPikaLora(version) {
+    return ((version && version.loras) || [])
+      .some((item) => /pika/i.test(path.basename(String((item && item.path) || ''))))
+  }
+
+  function scheduleModeFromLegacy(params) {
+    const source = params && typeof params === 'object' ? params : {}
+    const knots = String(source.knots === undefined || source.knots === null ? '' : source.knots).trim()
+    if (knots) return 'sigma'
+    const steps = String(source.steps === undefined || source.steps === null ? '' : source.steps).trim()
+    if (steps) return 'steps'
+    return ''
+  }
+
+  function prequantizedCheckpointLabel(file) {
+    const name = path.basename(String(file || '')).toLowerCase()
+    if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'INT4/W4A8'
+    if (/(?:^|[^a-z0-9])nvfp4(?:[^a-z0-9]|$)/.test(name)) return 'NVFP4'
+    return ''
+  }
+
+  function latentStepCount(version) {
+    if (version && Object.prototype.hasOwnProperty.call(version, 'latentPlan')) {
+      return latentPlanTotal(version)
+    }
+    // Old configs without the plan field used the old steps/knots fallback.
+    return legacyLatentStepCountFromParams((version && version.params) || {})
+  }
+
+  function parseLatentSplit(value) {
+    const match = /^(\d+)\+(\d+)$/.exec(String(value || '').trim())
+    if (!match) return null
+    const s1 = Number(match[1])
+    const s2 = Number(match[2])
+    if (!Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 1 || s2 < 1) return null
+    return { s1, s2 }
+  }
+
+  function latentDefaultSplit(total) {
+    if (!Number.isInteger(total) || total < 2) return null
+    const s2 = Math.max(1, Math.floor(total / 3))
+    return { s1: total - s2, s2 }
+  }
+
+  function latentScaleValue(value) {
+    const scale = Number(value)
+    if (!Number.isFinite(scale)) return 2
+    return Math.min(4, Math.max(1, scale))
+  }
+
+  function latentHighSize(lowSize, scale) {
+    const match = /^(\d+)x(\d+)$/i.exec(String(lowSize || '').trim())
+    if (!match) return ''
+    const snap = (value) => Math.max(32, Math.round(value / 32) * 32)
+    return snap(Number(match[1]) * scale) + 'x' + snap(Number(match[2]) * scale)
+  }
+
+  async function buildLatentJobSpec(session, size, input) {
+    if (!session || !session.pageId) return ''
+    const config = await services.configStore.readConfig()
+    const version = services.modelConfig.pageVersionFor(config, session.pageId, session.versionId)
+    if (!version || version.kind !== 'latent') return ''
+    const totalSteps = latentStepCount(version)
+    if (!Number.isInteger(totalSteps) || totalSteps < 2) {
+      throw new Error('二采的步数方案无效；请在模型配置的「二采步数方案」里选择 6步、8步或自定义步数')
+    }
+    const info = latentUpscalerInfo(version)
+    if (!info || !info.folderOk) {
+      throw new Error('潜空间放大器必须放在 ' + services.modelConfig.LATENT_UPSCALER_FOLDER + ' 目录下')
+    }
+    if (!info.exists) throw new Error('潜空间放大器文件不存在：' + info.file)
+    const provided = input && input.latentSplit
+    let split = parseLatentSplit(provided)
+    if (!split && provided !== undefined && provided !== null && String(provided).trim() !== '') {
+      throw new Error('二采拆分格式应为“一采步数+二采步数”，例如 6+2')
+    }
+    if (!split) split = latentDefaultSplit(totalSteps)
+    if (!split || split.s1 + split.s2 !== totalSteps) {
+      throw new Error('二采拆分 ' + (split ? split.s1 + '+' + split.s2 : String(provided || ''))
+        + ' 与当前模型总步数 ' + totalSteps + ' 不一致，请重新选择拆分')
+    }
+    const scale = latentScaleValue(input && input.latentScale)
+    const high = latentHighSize(size, scale)
+    return info.id + ':' + split.s1 + '+' + split.s2 + (high ? ':size=' + high : ':x' + scale)
+  }
+
+  function versionFingerprint(pageId, version) {
+    const files = {}
+    for (const role of (services.modelConfig.PAGE_DEFS[pageId] && services.modelConfig.PAGE_DEFS[pageId].roles) || []) {
+      files[role] = String((version.files && version.files[role]) || '').toLowerCase()
+    }
+    const loras = (version.loras || [])
+      .filter((item) => item && item.path)
+      .map((item) => [
+        String(item.path).toLowerCase(),
+        Number.isFinite(Number(item.strength)) ? Number(item.strength) : 1,
+        String(item.apply || 'fold').toLowerCase(),
+      ])
+    const params = {}
+    for (const key of Object.keys(version.params || {}).sort()) {
+      params[key] = String(version.params[key])
+    }
+    return JSON.stringify({
+      pageId, kind: version.kind || '',
+      scheduleMode: normaliseScheduleMode(version.scheduleMode),
+      latentRecipe: normaliseLatentRecipe(version.latentRecipe),
+      latentPlan: normaliseLatentPlan(version.latentPlan),
+      latentCustomSteps: String(version.latentCustomSteps === undefined || version.latentCustomSteps === null
+        ? '' : version.latentCustomSteps).trim(),
+      files, loras, params,
+    })
+  }
+
+  function buildServeArgs(pageId, version, runtimePreset, resources, engineOptions = DEFAULT_ENGINE_OPTIONS) {
+    const opts = normalizeEngineOptions(engineOptions)
+    const args = [
+      'serve',
+      '--preset', runtimePreset,
+      '--quant', 'text=' + (opts.quantText || 'auto'),
+    ]
+    const imagePage = services.modelConfig.PAGE_DEFS[pageId] && services.modelConfig.PAGE_DEFS[pageId].pipeline === 'image'
+    if (imagePage) {
+      // H3-Image uses the 2D image VAE instead of the video/audio pair.
+      args.push('--image-vae', version.files.imageVae)
+      // Reference images (image-to-image / redraw) are still encoded through the
+      // H3 video VAE encoder. Pass it explicitly so nested ComfyUI folders work.
+      if (version.files.videoVae) args.push('--video-vae', version.files.videoVae)
+    } else {
+      if (version.kind !== 'dwd') {
+        args.push('--quant', 'vae-video-dec=' + (opts.quantVaeVideoDec || videoDecodeQuant(version)))
+        args.push('--video-vae', version.files.videoVae)
+        // The decoder is a separate path inside Tela. Passing the selected VAE
+        // explicitly avoids Tela falling back to a bare filename under its own
+        // model root, which fails for models kept in nested ComfyUI folders.
+        args.push('--video-vae-decode', version.files.videoVae)
+      }
+      args.push('--audio-vae', version.files.audioVae)
+    }
+    args.push('--text-encoder', version.files.textEncoder)
+    args.push('--listen', `127.0.0.1:${state.PORT}`)
+    if (version.kind === 'dwd') args.push('--dwd-adapter', version.files.dwdAdapter)
+    for (const lora of version.loras || []) {
+      if (lora && lora.path) args.push('--lora', loraSpecValue(lora))
+    }
+    if (resources.vramBudget !== 'auto') args.push('--vram-budget', resources.vramBudget)
+    if (resources.gpuLimit < 100) args.push('--gpu-limit', String(resources.gpuLimit) + '%')
+    args.push(...buildEngineServeArgs(opts, resources))
+    return args
+  }
+
+  async function resolveEngineTarget(pageId, versionId) {
+    const config = await services.configStore.readConfig()
+    const page = services.modelConfig.pageConfigFor(config, pageId)
+    if (!page) {
+      const pageWithoutVersions = config && config.pageConfigs && config.pageConfigs[pageId]
+      const message = pageWithoutVersions && Array.isArray(pageWithoutVersions.versions)
+        ? '这个功能还没有模型版本，请先在「修改模型配置」中新增版本'
+        : '未知功能：' + pageId
+      throw Object.assign(new Error(message), { status: 400 })
+    }
+    const version = services.modelConfig.pageVersionFor(config, pageId, versionId)
+    if (!version) throw Object.assign(new Error('这个功能还没有模型版本'), { status: 400 })
+    if (pageId === 'upscale') {
+      throw Object.assign(new Error('超分使用独立的渲染进程，不需要启动生成引擎'), { status: 400 })
+    }
+    const validation = await services.modelConfig.validateVersion(pageId, version)
+    if (!validation.ok) throw services.modelConfig.makeConfigPreflightError(pageId, version, validation)
+    const runtimePreset = await writeRuntimePreset(pageId, version)
+    const latent = latentUpscalerInfo(version)
+    return {
+      pageId,
+      versionId: version.id,
+      versionName: version.name,
+      kind: version.kind,
+      version,
+      validation,
+      runtimePreset,
+      pipeline: services.modelConfig.PAGE_DEFS[pageId].pipeline,
+      checkpoint: path.basename(version.files.checkpoint || ''),
+      latentRoot: latent && latent.folderOk ? latent.root : '',
+      fingerprint: versionFingerprint(pageId, version),
+    }
+  }
+
+  let engineStartChain = Promise.resolve()
+
+  function failUnfinishedJobs(message) {
+    let changed = false
+    for (const job of jobs.values()) {
+      const state = job.snapshot && job.snapshot.status
+      if (state === 'completed' || state === 'failed') continue
+      job.snapshot = Object.assign({}, job.snapshot || {}, {
+        status: 'failed',
+        error: message,
+        progress: (job.snapshot && job.snapshot.progress) || 0,
+      })
+      changed = true
+    }
+    return changed
+  }
+
+  async function spawnEngineForTarget(target) {
+    await fsp.mkdir(state.OUTPUT_DIR, { recursive: true })
+    await fsp.mkdir(state.SPILL_DIR, { recursive: true })
+    const exe = state.detection.exe || TELA_EXE
+    if (!exe) {
+      const error = new Error('还没有安装 tela：先点「一键下载并安装」')
+      error.status = 400
+      throw error
+    }
+    const resources = await resolveResources()
+    const engineOptions = await resolveEngineOptions()
+    // A start may have been queued or validated while an upscale was admitted.
+    // Re-check immediately before spawning so the two GPU clients cannot overlap.
+    if (services.modelConfig.hasActiveWork()) {
+      const error = new Error('当前还有任务或超分在使用显卡，等完成后再启动引擎')
+      error.status = 409
+      throw error
+    }
+    const args = buildServeArgs(target.pageId, target.version, target.runtimePreset, resources, engineOptions)
+    const session = {
+      preset: target.runtimePreset,
+      checkpoint: target.checkpoint,
+      pipeline: target.pipeline,
+      pageId: target.pageId,
+      versionId: target.versionId,
+      versionName: target.versionName,
+      kind: target.kind,
+      fingerprint: target.fingerprint,
+      launchSignature: engineLaunchSignature(resources, engineOptions),
+      startedAt: Date.now(),
+      served: '',
+    }
+    engine.session = session
+    services.telemetry.pushLog(`[engine] ${exe} ${args.join(' ')}`)
+    services.telemetry.diag(`engine start page=${target.pageId} version=${target.versionId} kind=${target.kind} resources vram=${resources.vramBudget} gpu=${resources.gpuLimit}%`)
+    const child = spawn(exe, args, {
+      env: childEnv(target.latentRoot ? { COMFYUI_MODELS: target.latentRoot } : undefined),
+      windowsHide: true,
+    })
+    engine.child = child
+    engine.parked = false
+    engine.adopted = false
+    services.telemetry.pushState(true)
+    engine.status = 'starting'
+    engine.startedAt = Date.now()
+    engine.readyAt = 0
+    engine.error = null
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', services.telemetry.pushLog)
+    child.stderr.on('data', services.telemetry.pushLog)
+    child.on('error', (error) => {
+      const message = String((error && error.message) || error || 'unknown error')
+      services.telemetry.pushLog(`[engine] error: ${message}`)
+      services.telemetry.diag(`engine error: ${message}`)
+      if (engine.child !== child) return
+      engine.child = null
+      engine.readyAt = 0
+      engine.status = 'error'
+      engine.error = 'engine failed: ' + message
+      failUnfinishedJobs('引擎进程错误：' + message)
+      services.telemetry.pushState(true)
+    })
+    child.on('exit', (code) => {
+      services.telemetry.pushLog(`[engine] exited with code ${code}`)
+      if (engine.child === child) {
+        engine.child = null
+        engine.readyAt = 0
+        if (engine.status !== 'stopped') engine.status = 'stopped'
+        failUnfinishedJobs('引擎进程意外退出（退出码 ' + code + '）')
+        services.telemetry.pushState(true)
+      }
+    })
+    return waitReady(child)
+  }
+
+  async function startEngineLocked(pageId = 'fl', versionId = '') {
+    if (services.installer.telaInstall.running) {
+      const error = new Error('正在安装或更新 tela，请完成后再启动引擎')
+      error.status = 409
+      throw error
+    }
+    await services.configStore.refreshPaths().catch(() => undefined)
+    await services.modelConfig.ensureConfigMigrated()
+    const target = await resolveEngineTarget(pageId, versionId)
+    const live = Boolean(engine.child || engine.adopted)
+    if (live) {
+      const nextResources = await resolveResources()
+      const nextEngineOptions = await resolveEngineOptions()
+      const nextLaunchSignature = engineLaunchSignature(nextResources, nextEngineOptions)
+      const sameTarget = state.configuredPort === state.PORT
+        && engine.session && engine.session.pageId === target.pageId
+        && engine.session.versionId === target.versionId
+        && engine.session.fingerprint === target.fingerprint
+        && engine.session.launchSignature === nextLaunchSignature
+      if (sameTarget) {
+        const snapshot = await health()
+        if ((snapshot && snapshot.ready) || engine.status === 'ready' || engine.readyAt) {
+          engine.status = 'ready'
+          if (!engine.readyAt) engine.readyAt = Date.now()
+          return { status: 'ready', session: engine.session, health: snapshot }
+        }
+        if (engine.status === 'starting') {
+          await waitReady(engine.child)
+          return { status: 'ready', session: engine.session }
+        }
+      }
+      if (services.modelConfig.hasActiveWork()) {
+        const error = new Error('当前有生成任务正在运行，完成后再切换引擎模型')
+        error.status = 409
+        throw error
+      }
+      await stopEngine().catch(() => undefined)
+      state.PORT = state.configuredPort
+    } else {
+      state.PORT = state.configuredPort
+      if (services.modelConfig.hasActiveWork()) {
+        const error = new Error('当前还有生成任务或超分在使用显卡，等完成后再启动引擎')
+        error.status = 409
+        throw error
+      }
+      // A crash of the previous Host can leave a tela process on the port. Adopt
+      // it only long enough to stop it, so the page's explicit version is what
+      // this Host actually runs. If tracked work exists, never replace it.
+      const orphan = await health()
+      // A health response means something is already listening on our port, even
+      // if that tela is still loading. It is not tracked by this Host, so replace
+      // it; otherwise the new child would race it for the port and health checks
+      // could be answered by the wrong process.
+      if (orphan) {
+        engine.adopted = true
+        engine.status = orphan.ready ? 'ready' : 'starting'
+        engine.readyAt = Date.now()
+        engine.parked = false
+        engine.session = { preset: '', checkpoint: '', pipeline: 'unknown', pageId: '', versionId: '', versionName: '', kind: '', fingerprint: '', startedAt: 0, served: '' }
+        services.telemetry.diag(`found orphan engine ready=${Boolean(orphan.ready)}; replacing with explicit page version`)
+        services.telemetry.pushState(true)
+        if (services.modelConfig.hasActiveWork()) {
+          const error = new Error('检测到已有 tela 引擎在运行，且当前有任务进行中；完成后再切换模型')
+          error.status = 409
+          throw error
+        }
+        await stopEngine().catch(() => undefined)
+      } else {
+        // health() returning null may mean "nothing listening" or "something that
+        // is not Tela". Never kill a foreign service on our port; report it instead.
+        const portPids = await listenerPids(state.PORT)
+        if (portPids && portPids.length) {
+          const error = new Error(`端口 ${state.PORT} 正被其他程序占用（PID ${portPids.join(', ')}）；关闭该程序后再启动引擎`)
+          error.status = 409
+          throw error
+        }
+      }
+    }
+    const result = await spawnEngineForTarget(target)
+    return Object.assign({ pageId: target.pageId, versionId: target.versionId }, result)
+  }
+
+  function startEngine(pageId = 'fl', versionId = '') {
+    state.engineStartPending += 1
+    const run = async () => {
+      try { return await startEngineLocked(pageId, versionId) }
+      finally { state.engineStartPending = Math.max(0, state.engineStartPending - 1) }
+    }
+    const next = engineStartChain.then(run, run)
+    engineStartChain = next.catch(() => undefined)
+    return next
+  }
+
+  async function stopEngine() {
+    const child = engine.child
+    engine.status = 'stopped'
+    engine.readyAt = 0
+    failUnfinishedJobs('引擎已停止')
+    // An adopted engine was not spawned here, so there is no child handle to kill:
+    // find whatever owns the port and terminate that.
+    if (engine.adopted) {
+      engine.adopted = false
+      const pids = await killByPort(state.PORT)
+      services.telemetry.diag(`stopped adopted engine pids=${pids.join(',') || 'none'}`)
+      services.telemetry.pushState(true)
+      return { status: 'stopped', pids }
+    }
+    if (!child) {
+      services.telemetry.pushState(true)
+      return { status: 'stopped' }
+    }
+    engine.child = null
+    try { child.kill() } catch { /* already gone */ }
+    services.telemetry.pushLog('[engine] stop requested')
+    services.telemetry.pushState(true)
+    return { status: 'stopped' }
+  }
+
+  async function submitJob(input) {
+    engine.parked = false
+    const form = new FormData()
+    form.set('prompt', String(input.prompt || ''))
+    // Accept the multiplication sign people actually type: tela only parses "x".
+    const size = String(input.size || '736x1312').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
+    form.set('size', size)
+    const latentSpec = await buildLatentJobSpec(engine.session, size, input)
+    if (latentSpec) form.set('latent_upscaler', latentSpec)
+    form.set('frames', String(input.frames || 362))
+    // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
+    // keep it, so the clip can be reproduced later. Any other value is literal.
+    const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
+    const randomSeed = rawSeed === '' || rawSeed === '-1'
+    const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
+    form.set('seed', seed)
+    for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
+      if (!file) continue
+      const bytes = await fsp.readFile(file)
+      form.append(field, new Blob([bytes]), path.basename(file))
+    }
+    // Reference images (Ref2VA). The engine refuses local paths over HTTP, so each
+    // one is uploaded as a repeatable `ref` part.
+    const refs = Array.isArray(input.refs) ? input.refs.filter(Boolean).slice(0, 9) : []
+    // Reference audio is a `ref` too, but it is a voice guide: without audio
+    // generation it would be treated as a soundtrack to copy.
+    const audios = Array.isArray(input.audios) ? input.audios.filter(Boolean).slice(0, 4) : []
+    let audioMode = String(input.audio || 'generate').trim().toLowerCase()
+    if (String(input.page || '') === 'ref') {
+      // Auto/forced are only resolved for the Ref2VA page. Other callers keep
+      // their historical explicit audio values.
+      const referenceMap = await services.mediaFfmpeg.buildReferenceMap(refs, audios)
+      try {
+        audioMode = resolveReferenceAudioMode(audioMode, referenceMap)
+      } catch (error) {
+        if (error && typeof error === 'object') error.statusCode = 400
+        throw error
+      }
+    } else {
+      if (audioMode === 'auto') audioMode = 'generate'
+      if (audios.length) audioMode = 'generate'
+    }
+    if (!['forced', 'generate', 'none'].includes(audioMode)) audioMode = 'generate'
+    // Tela's multipart parser treats a form field named "audio" as an audio ref
+    // file, not as the audio mode. Pass the mode through its options list instead.
+    form.set('options', JSON.stringify(['audio=' + audioMode]))
+    // `pins` pins each reference image to an output frame; one entry per image,
+    // `none` leaves that image unpinned (tela rejects a mismatch).
+    const pinsValue = String(input.pins || '').trim()
+    if (pinsValue) form.set('pins', pinsValue)
+    const uploadedRefs = []
+    for (const file of refs.concat(audios)) {
+      const ext = path.extname(file).toLowerCase()
+      const isVideo = ['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v', '.wmv', '.flv', '.ts'].includes(ext)
+      const isAudio = ['.wav', '.mp3', '.flac', '.ogg', '.m4a'].includes(ext)
+      if (!isVideo && !isAudio && !['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+        throw new Error('参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：' + path.basename(file))
+      }
+      const bytes = await fsp.readFile(file)
+      const AUDIO_TYPES = {
+        '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.flac': 'audio/flac',
+        '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
+      }
+      const type = AUDIO_TYPES[ext]
+        || (isVideo
+          ? (ext === '.webm' ? 'video/webm' : 'video/mp4')
+          : (ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')))
+      form.append('ref', new Blob([bytes], { type }), path.basename(file))
+      uploadedRefs.push(path.basename(file))
+    }
+    const res = await fetch(`${engineBase()}/v1/videos`, { method: 'POST', body: form })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
+    const record = {
+      id: payload.id,
+      source: String(input.source || ''),
+      name: String(input.name || '').trim() || String(input.prompt || '').replace(/\s+/g, ' ').slice(0, 60),
+      size: payload.size,
+      frames: payload.frames,
+      seconds: payload.seconds,
+      seed,
+      seedRandom: randomSeed,
+      promptHead: String(input.prompt || '').slice(0, 90),
+      first: input.first || '',
+      last: input.last || '',
+      refs: uploadedRefs,
+      createdAt: Date.now(),
+      savedTo: null,
+      snapshot: payload,
+    }
+    jobs.set(payload.id, record)
+    services.telemetry.pushState(true)
+    return record
+  }
+
+  async function pollJob(id) {
+    const res = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(10000) })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
+    // The engine reports errors as an object; flatten it so the panel can show text.
+    if (payload && payload.error && typeof payload.error === 'object') {
+      payload.error = String(payload.error.message || payload.error.code || JSON.stringify(payload.error))
+    }
+    const record = jobs.get(id)
+    if (record) record.snapshot = payload
+    return payload
+  }
+
+  // Windows-safe file stem: no reserved characters, no trailing dots or spaces,
+  // and short enough to stay usable in Explorer.
+  function safeStem(text) {
+    const cleaned = String(text || '')
+      .replace(/[\\/:*?"<>|\r\n\t]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[. ]+$/, '')
+    return cleaned.slice(0, 60) || ''
+  }
+
+  // Uploaded files carry `<epoch>-<original>` chains; strip those prefixes so tool
+  // output stays readable instead of compounding timestamps.
+  function cleanStem(name) {
+    const base = path.basename(String(name || ''), path.extname(String(name || '')))
+    return safeStem(base.replace(/^(\d+-)+/, '')) || 'clip'
+  }
+
+  // Append `_2`, `_3` … until the target name is free.
+  async function uniqueFile(dir, stem, ext) {
+    await fsp.mkdir(dir, { recursive: true })
+    let target = path.join(dir, stem + ext)
+    let counter = 2
+    for (;;) {
+      try {
+        await fsp.access(target)
+        target = path.join(dir, `${stem}_${counter}${ext}`)
+        counter += 1
+      } catch {
+        return target
+      }
+    }
+  }
+
+  // Generated media is separated by kind inside the output root. These folders
+  // are created as soon as the plugin resolves the tela install (see
+  // refreshPaths), so both libraries work before the first render.
+  function videoOutputDir() {
+    return state.OUTPUT_DIR ? path.join(state.OUTPUT_DIR, 'video') : ''
+  }
+
+  function imageOutputDir() {
+    return state.OUTPUT_DIR ? path.join(state.OUTPUT_DIR, 'image') : ''
+  }
+
+  async function listImages(limit = 200) {
+    const dir = imageOutputDir()
+    if (!dir) return []
+    try {
+      const names = await fsp.readdir(dir)
+      const rows = []
+      for (const entry of names) {
+        if (!/\.(?:png|jpe?g|webp)$/i.test(entry)) continue
+        const full = path.join(dir, entry)
+        const info = await fsp.stat(full)
+        if (info.isFile()) rows.push({ name: entry, path: full, bytes: info.size, at: info.mtimeMs })
+      }
+      rows.sort((a, b) => b.at - a.at)
+      const index = await readIndex()
+      const withMeta = rows.map((row) => Object.assign({}, row, { meta: index[row.name] || null }))
+      return Number.isFinite(Number(limit)) ? withMeta.slice(0, Number(limit)) : withMeta
+    } catch {
+      return []
+    }
+  }
+
+  async function listImagesPage(page, size) {
+    const rows = await listImages(Infinity)
+    const total = rows.length
+    const pages = Math.max(1, Math.ceil(total / size))
+    const current = Math.min(Math.max(1, page), pages)
+    return {
+      images: rows.slice((current - 1) * size, current * size),
+      total,
+      page: current,
+      pages,
+      size,
+      dir: imageOutputDir(),
+    }
+  }
+
+  function imageBytesFromDataUrl(value) {
+    const match = /^data:image\/[a-z0-9.+-]+;base64,(.+)$/i.exec(String(value || ''))
+    if (!match) return null
+    return Buffer.from(match[1], 'base64')
+  }
+
+  async function decodeImageResult(payload) {
+    const items = Array.isArray(payload && payload.data) ? payload.data : []
+    const outputs = []
+    for (const item of items) {
+      if (!item) continue
+      if (item.b64_json) {
+        outputs.push(Buffer.from(String(item.b64_json), 'base64'))
+        continue
+      }
+      if (item.url) {
+        const embedded = imageBytesFromDataUrl(item.url)
+        if (embedded) {
+          outputs.push(embedded)
+          continue
+        }
+        if (/^https?:\/\//i.test(String(item.url))) {
+          const response = await fetch(item.url, { signal: AbortSignal.timeout(120000) })
+          if (!response.ok) throw new Error('下载生成的图片失败：HTTP ' + response.status)
+          outputs.push(Buffer.from(await response.arrayBuffer()))
+        }
+      }
+    }
+    return outputs
+  }
+
+  function imageUploadType(filePath) {
+    const ext = path.extname(String(filePath || '')).toLowerCase()
+    if (ext === '.png') return 'image/png'
+    if (ext === '.webp') return 'image/webp'
+    return 'image/jpeg'
+  }
+
+  function pngImageDimensions(buffer) {
+    if (!buffer || buffer.length < 24) return null
+    if (buffer.readUInt32BE(0) !== 0x89504e47 || buffer.readUInt32BE(4) !== 0x0d0a1a0a) return null
+    if (buffer.toString('ascii', 12, 16) !== 'IHDR') return null
+    const width = buffer.readUInt32BE(16)
+    const height = buffer.readUInt32BE(20)
+    return width > 0 && height > 0 ? { width, height } : null
+  }
+
+  async function pngFileDimensions(file) {
+    let handle = null
+    try {
+      handle = await fsp.open(file, 'r')
+      const buffer = Buffer.alloc(24)
+      const { bytesRead } = await handle.read(buffer, 0, 24, 0)
+      return bytesRead === 24 ? pngImageDimensions(buffer) : null
+    } catch {
+      return null
+    } finally {
+      if (handle) await handle.close().catch(() => undefined)
+    }
+  }
+
+  async function readSourceImage(filePath, label) {
+    const supplied = String(filePath || '').trim()
+    if (!supplied) {
+      throw Object.assign(new Error('请先上传' + (label || '图片')), { status: 400 })
+    }
+    const resolved = path.resolve(supplied)
+    if (!['.png', '.jpg', '.jpeg', '.webp'].includes(path.extname(resolved).toLowerCase())) {
+      throw Object.assign(new Error((label || '输入') + '只支持 PNG / JPG / JPEG / WebP'), { status: 400 })
+    }
+    let bytes
+    try {
+      bytes = await fsp.readFile(resolved)
+    } catch {
+      throw Object.assign(new Error('找不到' + (label || '图片') + '：' + path.basename(resolved)), { status: 400 })
+    }
+    if (!bytes.length) throw Object.assign(new Error((label || '图片') + '是空文件'), { status: 400 })
+    return {
+      path: resolved,
+      name: path.basename(resolved),
+      type: imageUploadType(resolved),
+      bytes,
+    }
+  }
+
+  const IMAGE_EDIT_MAX_REFS = 16
+
+  // Tela's image endpoints are synchronous, so the panel saves the returned
+  // bytes immediately and gives the user file paths it can show and reopen.
+  async function generateImage(input) {
+    const mode = input.mode === 'edit' || input.mode === 'redraw' ? input.mode : 'text'
+    const prompt = String(input.prompt || '').trim()
+    if (!prompt) throw Object.assign(new Error('请先写图片提示词'), { status: 400 })
+    // Tela 0.5.21 supports exactly one image per synchronous request.
+    if (Number(input.n === undefined || input.n === null ? 1 : input.n) !== 1) {
+      throw Object.assign(new Error('当前引擎一次只支持生成 1 张图片'), { status: 400 })
+    }
+    const rawSize = String(input.size || '').trim().replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
+    const size = mode === 'redraw' ? '' : (rawSize || (mode === 'text' ? '1024x1024' : ''))
+    if (size && !/^\d{2,5}x\d{2,5}$/i.test(size)) {
+      throw Object.assign(new Error('图片尺寸格式不对，应为 宽x高'), { status: 400 })
+    }
+    const engineOpts = await resolveEngineOptions()
+    const rawFormat = String(input.outputFormat || engineOpts.imageOutputFormat || '').toLowerCase()
+    const outputFormat = IMAGE_OUTPUT_FORMATS.includes(rawFormat) ? rawFormat : 'png'
+    const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
+    const randomSeed = rawSeed === '' || rawSeed === '-1'
+    if (!randomSeed && !/^\d+$/.test(rawSeed)) {
+      throw Object.assign(new Error('种子必须是整数，留空或 -1 表示随机'), { status: 400 })
+    }
+    const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
+    const fields = {
+      prompt,
+      n: 1,
+      seed: Number(seed),
+      output_format: outputFormat,
+      response_format: 'b64_json',
+    }
+    if (size) fields.size = size
+    let response
+    let sources = []
+    let denoise = null
+    let mask = null
+    let maskGrow = 0
+    let maskFeather = 0
+    let maskInvert = false
+    let extraRefs = []
+    let facefix = false
+    if (mode === 'text') {
+      response = await fetch(`${engineBase()}/v1/images/generations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields),
+        signal: AbortSignal.timeout(600000),
+      })
+    } else {
+      if (mode === 'edit') {
+        const rawPaths = Array.isArray(input.images)
+          ? input.images
+          : (Array.isArray(input.refs) ? input.refs : [input.image || input.ref || input.canvas || ''])
+        const paths = rawPaths.filter((item) => typeof item === 'string' && item.trim())
+        if (!paths.length) throw Object.assign(new Error('请先上传参考图'), { status: 400 })
+        if (paths.length > IMAGE_EDIT_MAX_REFS) {
+          throw Object.assign(new Error('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张参考图'), { status: 400 })
+        }
+        for (const file of paths) sources.push(await readSourceImage(file, '参考图'))
+      } else {
+        sources = [await readSourceImage(
+          input.image || input.ref || input.canvas || '',
+          '底图',
+        )]
+      }
+      if (mode === 'redraw') {
+        const rawDenoise = input.denoise === undefined || input.denoise === null || String(input.denoise).trim() === ''
+          ? '0.65' : String(input.denoise).trim()
+        denoise = Number(rawDenoise)
+        if (!Number.isFinite(denoise) || denoise <= 0 || denoise > 1) {
+          throw Object.assign(new Error('降噪必须在 0 到 1 之间（不能为 0）'), { status: 400 })
+        }
+        if (input.mask) mask = await readSourceImage(input.mask, '遮罩')
+        const maskPx = (value, label) => {
+          if (value === undefined || value === null || String(value).trim() === '') return 0
+          const number = Number(value)
+          if (!Number.isInteger(number) || number < 0 || number > 256) {
+            throw Object.assign(new Error(label + '必须是 0 到 256 的整数'), { status: 400 })
+          }
+          return number
+        }
+        maskGrow = maskPx(input.maskGrow, '遮罩扩张')
+        maskFeather = maskPx(input.maskFeather, '遮罩羽化')
+        maskInvert = input.maskInvert === true || input.maskInvert === 'on'
+          || input.maskInvert === 'true' || input.maskInvert === 1
+        if (!mask && (maskGrow > 0 || maskFeather > 0 || maskInvert)) {
+          throw Object.assign(new Error('遮罩修饰需要先绘制遮罩'), { status: 400 })
+        }
+        facefix = input.facefix === true || input.facefix === 'on'
+          || input.facefix === 'true' || input.facefix === 1
+        if (facefix && !mask) {
+          throw Object.assign(new Error('facefix 需要先绘制遮罩'), { status: 400 })
+        }
+        const rawRefs = Array.isArray(input.refs) ? input.refs : []
+        const refPaths = rawRefs.filter((item) => typeof item === 'string' && item.trim())
+        if (refPaths.length > IMAGE_EDIT_MAX_REFS) {
+          throw Object.assign(new Error('最多支持 ' + IMAGE_EDIT_MAX_REFS + ' 张额外参考图'), { status: 400 })
+        }
+        for (const file of refPaths) extraRefs.push(await readSourceImage(file, '参考图'))
+      }
+      if (mode === 'redraw') {
+        // Tela's multipart /v1/images/edits requires at least one image/ref
+        // upload. A redraw can legitimately have no extra reference images, so
+        // use the JSON form, where a canvas-only edit is accepted.
+        const imageDataUri = (image) => 'data:' + (image.type || 'image/png') + ';base64,'
+          + Buffer.from(image.bytes).toString('base64')
+        const body = { ...fields, canvas: imageDataUri(sources[0]) }
+        if (denoise !== null) body.denoise = denoise
+        if (facefix) body.facefix = true
+        if (mask) {
+          body.mask = imageDataUri(mask)
+          body.mask_grow = maskGrow
+          body.mask_feather = maskFeather
+          body.mask_invert = maskInvert
+        }
+        if (extraRefs.length) body.refs = extraRefs.map(imageDataUri)
+        response = await fetch(`${engineBase()}/v1/images/edits`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(600000),
+        })
+      } else {
+        const form = new FormData()
+        for (const [key, value] of Object.entries(fields)) {
+          if (Array.isArray(value)) {
+            for (const item of value) form.append(key, String(item))
+          } else {
+            form.set(key, String(value))
+          }
+        }
+        for (const source of sources) {
+          form.append('image', new Blob([source.bytes], { type: source.type }), source.name)
+        }
+        response = await fetch(`${engineBase()}/v1/images/edits`, {
+          method: 'POST',
+          body: form,
+          signal: AbortSignal.timeout(600000),
+        })
+      }
+    }
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const message = payload && (payload.error?.message || payload.error || payload.message)
+      throw new Error(message ? String(message) : `图片生成失败 HTTP ${response.status}`)
+    }
+    const buffers = await decodeImageResult(payload)
+    if (!buffers.length) throw new Error('引擎没有返回图片')
+    const dir = imageOutputDir()
+    if (!dir) throw new Error('还没有输出目录')
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    const fallbackPrefix = mode === 'edit' ? 'image-edit' : (mode === 'redraw' ? 'redraw' : 'image')
+    const stemBase = safeStem(input.name) || `${fallbackPrefix}-${stamp}`
+    const requestedDimensions = size ? size.split('x').map(Number) : [0, 0]
+    const saved = []
+    for (let index = 0; index < buffers.length; index += 1) {
+      const suffix = buffers.length > 1 ? '-' + String(index + 1).padStart(2, '0') : ''
+      const target = await uniqueFile(dir, stemBase + suffix, '.' + outputFormat)
+      await fsp.writeFile(target, buffers[index])
+      const info = await fsp.stat(target)
+      const fileName = path.basename(target)
+      const actual = pngImageDimensions(buffers[index])
+      const imageWidth = actual ? actual.width : requestedDimensions[0]
+      const imageHeight = actual ? actual.height : requestedDimensions[1]
+      const imageSize = imageWidth && imageHeight ? `${imageWidth}x${imageHeight}` : size
+      const indexEntry = {
+        file: fileName,
+        kind: 'image',
+        name: stemBase,
+        job: '',
+        source: sources.map((item) => item.name).join(', '),
+        promptHead: prompt.slice(0, 160),
+        seed: Number(seed),
+        seedRandom: randomSeed,
+        size: imageSize || '',
+        width: imageWidth,
+        height: imageHeight,
+        format: outputFormat,
+        model: engine.session && engine.session.versionName ? engine.session.versionName : '',
+        savedAt: Date.now(),
+        mode,
+      }
+      if (denoise !== null) indexEntry.denoise = denoise
+      await writeIndexEntry(indexEntry).catch((error) => services.telemetry.diag(`image index write failed: ${String((error && error.message) || error)}`))
+      const resultRow = {
+        name: fileName,
+        path: target,
+        bytes: info.size,
+        at: info.mtimeMs,
+        seed: Number(seed),
+        seedRandom: randomSeed,
+        promptHead: prompt.slice(0, 160),
+        size: imageSize || '',
+        width: imageWidth,
+        height: imageHeight,
+        format: outputFormat,
+        mode,
+      }
+      if (denoise !== null) resultRow.denoise = denoise
+      saved.push(resultRow)
+    }
+    const resultSize = saved.length ? saved[0].size : (size || '')
+    services.telemetry.diag(`image generated mode=${mode} n=${saved.length} size=${resultSize} seed=${seed} format=${outputFormat}`)
+    return { images: saved, seed: Number(seed), seedRandom: randomSeed, size: resultSize, n: saved.length, format: outputFormat, mode }
+  }
+
+  function imagePageIdForMode(mode) {
+    if (mode === 'redraw') return 'repaint'
+    if (mode === 'edit') return 'imgedit'
+    return 'image'
+  }
+
+  // One image operation shared by the image page routes and the chat tools. The
+  // page route requires the engine to be ready already; the tools ask for it to
+  // be started/switched first, but only when there is no other active work.
+  async function executeImageWork(mode, input, options = {}) {
+    if (services.installer.telaInstall.running) {
+      throw Object.assign(new Error('正在安装或更新 tela，请完成后再生成图片'), { status: 409 })
+    }
+    const pageId = imagePageIdForMode(mode)
+    if (options.ensure) {
+      if (services.modelConfig.hasActiveWork()) {
+        throw Object.assign(new Error('当前有生成任务正在运行，完成后再生成图片'), { status: 409 })
+      }
+      await startEngine(pageId)
+    }
+    if (state.imageWork > 0) {
+      throw Object.assign(new Error('已有一张图片正在生成，完成后再试'), { status: 409 })
+    }
+    state.imageWork += 1
+    try {
+      services.telemetry.pushState(true)
+      const live = Boolean(engine.child || engine.adopted)
+      const snapshot = live ? await health() : null
+      if (!snapshot || !snapshot.ready) {
+        throw Object.assign(new Error(live
+          ? '引擎还在加载' + (mode === 'redraw' ? '重绘模型' : 'H3-Image 模型') + '，稍等它就绪'
+          : (mode === 'redraw'
+            ? '引擎没有在运行，请先在「重绘」页启动 Ref2VA 模型'
+            : '引擎没有在运行，请先在「文生图」或「图生图」页启动 H3-Image 模型')), { status: 409 })
+      }
+      if (!engine.session || engine.session.pageId !== pageId) {
+        throw Object.assign(new Error(mode === 'redraw'
+          ? '当前引擎不是重绘模型；请先在「重绘」页启动对应 Ref2VA 模型版本'
+          : '当前引擎不是 H3-Image 模型；请先在图片页启动对应模型版本'), { status: 409 })
+      }
+      return await generateImage({ ...(input || {}), mode })
+    } finally {
+      state.imageWork = Math.max(0, state.imageWork - 1)
+      services.telemetry.pushState(true)
+    }
+  }
+
+
+  async function readIndex() {
+    try {
+      return JSON.parse(await fsp.readFile(state.INDEX_FILE, 'utf8'))
+    } catch {
+      return {}
+    }
+  }
+
+  async function writeIndexEntry(entry) {
+    const index = await readIndex()
+    index[entry.file] = entry
+    await fsp.mkdir(path.dirname(state.INDEX_FILE), { recursive: true })
+    await fsp.writeFile(state.INDEX_FILE, JSON.stringify(index, null, 2), 'utf8')
+  }
+
+  return {
+    TARGET_PRESET_NAMES,
+    TARGET_LABELS,
+    IMAGE_EDIT_MAX_REFS,
+    childEnv,
+    listenerPids,
+    killByPort,
+    isTelaHealth,
+    health,
+    waitReady,
+    describePreset,
+    listPresets,
+    telaPresetsDir,
+    resolveTargets,
+    resolvePreset,
+    resolveResources,
+    resolveEngineOptions,
+    loadRuntimeSettingsFromConfig,
+    writeRuntimePreset,
+    loraSpecValue,
+    videoDecodeQuant,
+    latentUpscalerInfo,
+    latentKnotsText,
+    normaliseLatentPlan,
+    normaliseLatentRecipe,
+    legacyLatentStepCountFromParams,
+    latentPlanTotal,
+    dwdAdapterStepCount,
+    normaliseScheduleMode,
+    versionHasPikaLora,
+    scheduleModeFromLegacy,
+    prequantizedCheckpointLabel,
+    latentStepCount,
+    parseLatentSplit,
+    latentDefaultSplit,
+    latentScaleValue,
+    latentHighSize,
+    buildLatentJobSpec,
+    versionFingerprint,
+    buildServeArgs,
+    resolveEngineTarget,
+    failUnfinishedJobs,
+    spawnEngineForTarget,
+    startEngineLocked,
+    startEngine,
+    stopEngine,
+    submitJob,
+    pollJob,
+    safeStem,
+    cleanStem,
+    uniqueFile,
+    videoOutputDir,
+    imageOutputDir,
+    listImages,
+    listImagesPage,
+    imageUploadType,
+    pngFileDimensions,
+    readSourceImage,
+    generateImage,
+    imagePageIdForMode,
+    executeImageWork,
+    readIndex,
+    writeIndexEntry,
+  }
+}
