@@ -1,7 +1,16 @@
 // Media upload slots and video preview modal components.
 import React from 'react'
 import { h, uiLang, useUiLang } from '../i18n/runtime.js'
-import { API, c, EMPTY_SLOT_BG, EMPTY_SLOT_BORDER, SLOT_BUTTON_BORDER, mono, BOX, isVideoPath, pathName } from '../api.js'
+import {
+  API,
+  c,
+  EMPTY_SLOT_BG,
+  EMPTY_SLOT_BORDER,
+  SLOT_BUTTON_BORDER,
+  mono,
+  BOX,
+  pathName,
+} from '../api.js'
 import { button } from './primitives.js'
 
 // ComfyUI's LoadImage shape: one square, a plus when empty, the picture when

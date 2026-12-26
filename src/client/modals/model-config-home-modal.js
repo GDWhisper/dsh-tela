@@ -1,15 +1,8 @@
 // Model configuration overview modal: GPU profile, scan directories, and per-page version cards.
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
-import {
-  c,
-  mono,
-  MODEL_PAGES,
-  MODEL_VERSION_KINDS,
-  MODEL_ROLE_LABELS,
-  call,
-} from '../api.js'
-import { button, ConfirmDialog } from '../components/primitives.js'
+import { c, MODEL_PAGES, MODEL_VERSION_KINDS, call } from '../api.js'
+import { button } from '../components/primitives.js'
 
 function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
   const [pendingDelete, setPendingDelete] = React.useState('')

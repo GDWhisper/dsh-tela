@@ -1,7 +1,7 @@
 // DSH host integration wrappers: conversation header entry button, plugin settings toggles, and error boundary.
 import React from 'react'
 import { rawH, h, useUiLang, useShowHeaderEntry, setShowHeaderEntry } from '../i18n/runtime.js'
-import { API, WORKBENCH_TAB_ID, WORKBENCH_KIND, getClientCtx, c, mono } from '../api.js'
+import { API, WORKBENCH_KIND, getClientCtx, c, mono } from '../api.js'
 import { Icon } from './primitives.js'
 
 // Lives in the conversation header: one click puts the workbench beside the
@@ -15,7 +15,8 @@ function OpenInSidebar() {
     : '在右侧栏打开 Tela 工作台'
   const open = () => {
     try {
-      const right = getClientCtx() && (getClientCtx().sidebarRight || getClientCtx().get('sidebarRight'))
+      const currentCtx = getClientCtx()
+      const right = currentCtx && (currentCtx.sidebarRight || currentCtx.get('sidebarRight'))
       if (!right || typeof right.openTab !== 'function') return
       right.openTab(WORKBENCH_KIND)
     } catch (error) {

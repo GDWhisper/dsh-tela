@@ -5,7 +5,7 @@ import { button } from '../components/primitives.js'
 import { HeaderEntrySetting } from '../components/dsh-slots.js'
 
 export function renderEngineSettingsModal(ctx) {
-  const { DEFAULT_ENGINE_OPTS, active, run, saveSettings, setSettingsForm, settingsForm, state } = ctx
+  const { DEFAULT_ENGINE_OPTS, run, saveSettings, setSettingsForm, settingsForm, state } = ctx
   if (settingsForm) {
       const st = (zh, en) => (uiLang === 'en' ? en : zh)
       const opts = settingsForm.engineOptions || DEFAULT_ENGINE_OPTS

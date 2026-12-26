@@ -1,7 +1,7 @@
 // Redraw inpainting mask slot and full-featured brush/eraser/lasso/hole-fill canvas editor.
 import React from 'react'
-import { h, uiLang } from '../i18n/runtime.js'
-import { API, c, EMPTY_SLOT_BG, EMPTY_SLOT_BORDER, SLOT_BUTTON_BORDER, mono, BOX } from '../api.js'
+import { h } from '../i18n/runtime.js'
+import { API, c, BOX } from '../api.js'
 import { button } from './primitives.js'
 
 const MASK_EDITOR_MAX_SIDE = 2048

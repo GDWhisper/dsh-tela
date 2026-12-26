@@ -4,7 +4,7 @@ import { c, mono } from '../api.js'
 import { chip, button } from '../components/primitives.js'
 
 export function renderLlmModal(ctx) {
-  const { closeLlmModal, discoverCustomModels, emptyProviderDraft, llmModal, loadLlmModalData, nextLlmRowKey, patch, saveCustomProvider, saveLlmSelection, setLlmDeleteConfirm, setLlmModal, suggestLlmRoute, updateProviderDraft } = ctx
+  const { closeLlmModal, discoverCustomModels, emptyProviderDraft, llmModal, loadLlmModalData, nextLlmRowKey, saveCustomProvider, saveLlmSelection, setLlmDeleteConfirm, setLlmModal, suggestLlmRoute, updateProviderDraft } = ctx
   if (!llmModal) return null
       const lt = (zh, en) => (uiLang === 'en' ? en : zh)
       const snap = llmModal.snapshot

@@ -1,7 +1,7 @@
 // DSH chat tool card view for tela_generate_image and tela_edit_image.
 import React from 'react'
 import { h, uiLang, useUiLang } from '../i18n/runtime.js'
-import { API, c, mono, pathName } from '../api.js'
+import { API } from '../api.js'
 
 function telaToolImageUrl(filePath) {
   return API + '/image?path=' + encodeURIComponent(String(filePath || ''))

@@ -4,11 +4,20 @@ window.__ModuleLoader__.load({
   factory(require) {
     const __dshRequire = require
 var __dshTelaPlugin = (() => {
+  var __create = Object.create;
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
   var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+  var __commonJS = (cb, mod) => function __require() {
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
+  };
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -21,16 +30,32 @@ var __dshTelaPlugin = (() => {
     }
     return to;
   };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // dsh-external-react:react
+  var require_react = __commonJS({
+    "dsh-external-react:react"(exports, module) {
+      module.exports = __dshRequire("react");
+    }
+  });
 
   // src/client/entry.js
   var entry_exports = {};
   __export(entry_exports, {
     default: () => entry_default
   });
+  var import_react16 = __toESM(require_react(), 1);
 
-  // dsh-external-react:react
-  var react_default = __dshRequire("react");
+  // src/client/i18n/runtime.js
+  var import_react = __toESM(require_react(), 1);
 
   // src/client/i18n/en-dict.js
   var EN_DICT = { "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到 tela 安装文件夹下的 model\\vae 里。": "ComfyUI users: open ComfyUI's vae folder and copy minimax_h3_video_vae_*.safetensors and minimax_h3_audio_vae_fp32.safetensors into model\\vae in the tela installation folder.", "ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "Once ComfyUI users set the ComfyUI model directory, those models are used automatically and don't need to be downloaded; if you can't find them there, you can also copy the text encoder files into model\\text_encoders in the tela installation folder.", " 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。": " developed the local MiniMax-H3 video generation engine. Tela Workbench just wraps it as an easier-to-use panel in DSH; the actual inference, models, presets, and video generation all come from tela.", " 放参考图（最多 9 张）、参考视频、参考音频，写六段式提示词；参考图会按顺序对应 <Picture 1>、<Picture 2> 等标签。": " add reference images (up to 9), reference videos, and reference audio, then write a six-part prompt; reference images correspond in order to <Picture 1>, <Picture 2>, etc.", "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）": "· INT8 main model: qwen3vl_32b_minimax_h3_int8_convrot.safetensors (about 27 GB)", "模型放在别的位置（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 里）？那就填「模型目录」那一格。": 'Models stored elsewhere (neither in model under the tela installation folder nor in ComfyUI)? Then fill in the "Model directory" field.', "1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，保存后会自动扫描。": `1. Open "Path settings" and enter ComfyUI's models folder in "ComfyUI model directory"; it will scan automatically after saving.`, "1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。": '1. In the engine section, click "One-click download and install" and choose an installation folder (drive D recommended). The plugin will automatically install tela and ffmpeg.', " 里 agent-default-model 的 provider / model 两行，然后重启 DSH。": " and set the agent-default-model provider / model lines, then restart DSH.", " 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成": " connects the local tela (the local video generation engine for MiniMax-H3) to DSH. After installation, you can do the following in the panel with just mouse clicks: ", "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors": "· Audio VAE: e.g. minimax_h3_audio_vae_fp32.safetensors", "采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）": "Sampling steps table (defaults to 6-step sampling for the pika H3 build; leave empty to use the default; any custom values must decrease and end with 0)", "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。": "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below.", "「钉帧」把这张固定到某一帧；留空表示不固定。参考帧必须是画过的角色，不是原视频的截图。": '"Pin frame" holds this image at a specific frame; leave empty for no pin. Reference frames must be drawn characters, not screenshots from the original video.', "2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的；不需要复制。": "2. The main model, LoRA, and text encoder can be reused directly from ComfyUI; no need to copy them.", "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）": "(Width and height are rounded to the nearest multiple of 32, same as ComfyUI; frame count follows 17n+5 as required by the H3 model)", "提示词里用 <Audio 1> 指定说话人；有音频时提交会自动切到「生成音频」": 'Use <Audio 1> in the prompt to specify the speaker; when audio is present, submitting automatically switches to "Generate audio"', "tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。": "tela is the underlying video/audio generation engine and must be installed separately first (about 500 MB).", "4. 点「启动引擎」，等它显示就绪，去首尾帧页或参考图页提交第一条视频。": '4. Click "Start engine", wait until it shows ready, then go to the First/Last Frames tab or Reference Images tab to submit your first video.', "新用户（没用过 ComfyUI，本机也没安装 MiniMax 相关模型）": "New users (never used ComfyUI and no MiniMax models installed locally)", "后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量": "Later segments still have prompts; clear or delete them in the segment list first, then reduce the number of segments", "重新查找 tela.exe 并读取 tela doctor 报告": "Find tela.exe again and read the tela doctor report", "六段式提示词：说明人物保留、背景按 <Picture 1> 替换": "Six-part prompt: explain that the person is kept and the background is replaced with <Picture 1>", "需要 MiniMax H3 的视频 VAE 和音频 VAE：": "Requires the MiniMax H3 video VAE and audio VAE:", "上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库）": "An upscale process left over from the previous session is still running (the file will appear in the video library when it finishes)", "显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）": "VRAM limit: cap engine usage to leave room for other programs (takes effect after restarting the engine)", "取一段做新的引导视频（Viggle 建议 3–12 秒）": "Take a segment as the new guide video (Viggle recommends 3–12 s)", "2. 如果模型放在别处，把实际路径填进「模型目录」。": '2. If the models are stored elsewhere, enter the actual path in "Model directory".', "$d.Description = '选择安装文件夹'": "$d.Description = 'Select installation folder'", "清空页面里填写的草稿（不会动配置和已生成的文件）": "Clear the draft entered on this page (configuration and generated files are not affected)", "很慢或卡住可以取消，改用「打开发布页」手动下载": `If it's very slow or stuck, you can cancel and use "Open release page" to download manually`, "分段长文（每段以「片段1：」「片段2：」开头）": "Segmented script (each clip starts with 片段1： or 片段2：)", "_fp32.safetensors）：请放到 ": "_fp32.safetensors): please place it in ", "还没有安装 tela：先点「一键下载并安装」": `tela isn't installed yet: click "One-click download and install" first`, "把长文拆成片段，检查后一次性生成整条长视频": "Split the script into segments, review them, then generate the whole long video in one go", "关闭之后这些修改（包括文本编码器）会丢掉。": "Closing will discard these changes (including the text encoder).", "点一下，自动拆成片段并填到下面的提示词框": "Click to automatically split into segments and fill them into the prompt boxes below", "第 0 步：先切到「场景替换」并启动引擎": 'Step 0: first switch to "Scene replacement" and start the engine', "模型（INT4，16G 显存推荐）：": "Models (INT4, recommended for 16G VRAM):", "第 0 步：先切到「人物替换」并启动引擎": 'Step 0: first switch to "Person replacement" and start the engine', "# 由插件的预设配置生成，可直接修改": "# Generated from the plugin's preset configuration; you can edit it directly", " · 已请求停止（当前段跑完后停）": " · Stop requested (will stop after the current segment finishes)", "还没有配置模型，先去点「配置模型」": 'No models configured yet; click "Configure models" first', " 帧），请在第 ② 步点「裁到 ": ' frames); in Step ②, click "Trim to ', "还没选择（列表里能找到就不用选）": "Not selected yet (no need if you can find it in the list)", "整体想法（你写一句或一段故事）": "Overall idea (write a sentence or a short story)", "视频库是空的，先出片或拖入文件": "The video library is empty; generate a video or drag files in first", "当前模型不支持读图，只用了文字": "The current model doesn't support image input, so only text was used", "打开 tela 官方项目主页": "Open the official tela project page", "根据第 1 段首帧画面，写 ": "Using the first frame of segment 1, write ", " 秒；提示词时间范围要写到 ": " s; the prompt's time range must reach ", "所有文件 (*.*)|*.*": "All files (*.*)|*.*", "原来就用 tela 的用户": "Existing tela users", "长视频至少需要 2 个片段": "Long videos need at least 2 segments", "正在生成 / 已完成的视频": "Videos generating / completed", "下载 ffmpeg 失败：": "Failed to download ffmpeg: ", "至少需要 2 个存在的视频": "At least 2 existing videos are required", "INT4 VAE 下载页": "INT4 VAE download page", "首帧：不用（纯文字开头）": "First frame: none (text-only start)", "· 视频库：勾选状态\n\n": "· Video library: selection state\n\n", "没有附件服务，只用了文字": "No attachment service available; only text was used", "结束时间必须大于开始时间": "End time must be later than start time", "至少要拆出 2 个片段": "Must split into at least 2 segments", "第 1 段首帧（可选）": "Segment 1 first frame (optional)", "只能拖入 mp4 文件": "Only mp4 files can be dropped here", "先做第 ④ 步的提示词": "Complete the prompt in Step ④ first", "加速开关（spark）": "Acceleration switch (spark)", "只能合并视频库里的视频": "Only videos from the video library can be merged", "INT4 模型下载页": "INT4 model download page", "已上传第 1 段首帧": "Segment 1 first frame uploaded", "环境就绪：tela ": "Environment ready: tela ", "纯文字 AI 写长文": "Text-only AI long script", "拖入 mp4 也可以": "You can also drop an mp4 here", " 秒（跟随引导视频）": " s (follows guide video)", "cfg（一般不用改）": "cfg (usually no need to change)", "GitHub 返回 ": "GitHub returned ", "引擎没有返回这个视频": "The engine did not return this video", "tela 项目地址": "tela project URL", "（已读取首帧图片）": " (first frame image read)", "。更换方法：编辑 ": ". To change this, edit ", "已转成 24fps": "Converted to 24fps", "（dsh 工作台）": " (dsh Workbench)", "现在没有在跑长视频": "No long video is running right now", "怎么打开这个面板": "How to open this panel", "INT4 下载页": "INT4 download page", "没有找到放大模型": "No upscale models found", "源文件（视频库）": "Source file (video library)", "已保存到视频库：": "Saved to video library: ", "或把视频拖到这里": "or drag a video here", "不支持的显存上限": "Unsupported VRAM limit", "上传图片/视频": "Upload image/video", "已粘贴为目标帧": "Pasted as target frame", "已刷新当前数据": "Current data refreshed", "拆分长文到片段": "Split script into clips", "已完成的长视频": "Completed long videos", "⚠ 这块显卡（": "⚠ This GPU (", "先做第 ① 步": "Complete Step ① first", " 页 · 共 ": " page · total ", "（引擎未启动）": " (engine not started)", "引擎没有在运行": "The engine is not running", "收到 0 字节": "Received 0 bytes", "正在验证版本": "Verifying version", "选择文件夹…": "Choose folder…", "，点右边按钮": ", click the button on the right", "名称（可选）": "Name (optional)", "跟随引导视频": "Match guide video", "先选引导视频": "Select a guide video first", "没有种子记录": "No seed recorded", "不保存，关闭": "Close without saving", "太大（上限 ": " too large (limit ", "路径不存在：": "Path does not exist: ", " 版本 v": " version v", "草稿里有 ": "The draft has ", "时长（秒）": "Duration (s)", "停止长视频": "Stop long video", " 帧 · ": " frames · ", "可以提交了": "Ready to submit", "打开文件夹": "Open folder", "下一页 ›": "Next page ›", "文本编码器": "Text encoder", "合并失败：": "Merge failed: ", "文件不存在": "File not found", "上传超时": "Upload timed out", "放大查看": "View larger", "启动中…": "Starting…", "环境就绪": "Environment ready", "取消安装": "Cancel installation", "扫描中…": "Scanning…", "未知类型": "unknown type", "，但缺 ": ", but missing ", "已完成 ": "Completed ", "参考图-": "Reference image-", "引擎日志": "Engine logs", "已加入 ": "Added ", " 帧）：": "):", "参考帧 ": "Reference frame ", "已生成：": "Generated: ", "场景替换-": "scene-replacement-", "取消选中": "Deselect", "保存时间": "Saved at", "长视频-": "Long video-", "  片段": "  片段", "未检测": "Not detected", "显存 ": "VRAM ", "缺少：": "Missing: ", "渲染中": "Rendering", "失败：": "Failed: ", "文件夹": "Folder", "已选 ": "Selected ", "预计 ": "Est. ", "（第 ": " (frame ", " 帧）": ")", "清除": "Clear", "移除": "Remove", "下移": "Move down", "停止": "Stop", "失败": "Failed", "播放": "Play", "图片": "Image", "准备": "Preparing", "人物替换": "Person replacement", "钉帧": "Pin frame", "帧数": "Frames", "像素": "px", "可选": "Optional", "温度": "Temp", "强度": "Strength", "从": "From", 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).': 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).', "把 VAE（relayvsr_flash_vae_x2_fp32.safetensors）放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要子文件夹），然后重新扫描。": "Put the VAE (relayvsr_flash_vae_x2_fp32.safetensors) into model\\vae under the tela installation folder (place it directly there, not in a subfolder), then rescan.", "[reference generation] 把 <Video 1> 的背景和场景替换成 <Picture 1> 里的样子，人物、动作、镜头和原声保持不变。": "[reference generation] Replace the background and setting of <Video 1> with those in <Picture 1>, keeping the people, motion, camera, and original audio unchanged.", " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。": ` Play, open in folder, delete; select multiple to "Merge selected" and adjust the order; each row's "Continue from first/last frame" and "Continue with reference image" puts this video's last frame into a new shot.`, "[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。": "[reference generation] Replace the person in <Video 1> with <Subject 1>, keeping the motion, camera, and timing unchanged.", "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）": "· INT4 main model: qwen3vl_32b_minimax_h3_int4.safetensors (approx. 14.7 GB)", "在下面「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，其他都不用填，点保存；模型不用复制。": `Under "ComfyUI model directory" below, enter ComfyUI's models folder; nothing else needs to be filled in. Click Save; you don't need to copy the models.`, " 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长": " s; each clip 0.2–60 s (5–15 s recommended); the AI writes according to the number of clips and durations set here, so don't repeat the clip count or total duration in the overall idea", "做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；钉帧填这张图取自第几帧，留空也行。": "How to: extract a frame from the video → Photoshop the background into the target setting (keep the people as they are) → upload; for the pinned frame, enter which frame this image was taken from, or leave it blank.", "可选：不传图就是纯文字生成。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。": "Optional: no image means text-only generation. Drag and drop, click to upload, or paste with Ctrl+V; later clips automatically continue from the previous clip's last frame.", "<Video 1> (throughout [Shot 1]): 表演、运镜、剪辑与音轨逐帧保留。": "<Video 1> (throughout [Shot 1]): preserve the performance, camera movement, editing, and audio track frame by frame.", "模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*": "Models (*.safetensors)|*.safetensors|All Files (*.*)|*.*", "· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。": `· The guide page in the right sidebar also has a "Tela Workbench" card; close and reopen the tab if it's already open.`, "· 提示词辅助：转 H3 格式、AI 扩写（能否读参考图取决于当前 DSH 模型）。": "· Prompt helpers: convert to H3 format and AI expand (whether reference images can be read depends on the current DSH model).", "新用户：不用填。ComfyUI 用户：填 ComfyUI 的 models 文件夹。": "New users: leave blank. ComfyUI users: enter ComfyUI's models folder.", "留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找": "Leave blank = search the model directory and ComfyUI's text_encoders automatically", "第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧": "Clip 1 can be text only or start from an image; later clips automatically continue from the previous clip's last frame", "标准 H3 三段式提示词；可用上面的 AI 写成长文再拆分，也可以直接粘贴": "Standard H3 three-part prompt; use the AI above to write a long version and split it, or paste it directly", "· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。": "· Managed automatically: tela, ffmpeg, the working directory, and cache are all stored on the drive you choose for installation.", "tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。": "tela needs ffmpeg and ffprobe to read videos, extract frames, and transcode.", "GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）": "GPU limit: lowering usage lets you use the computer while jobs run, at the cost of speed (takes effect after restarting the engine)", "下载包里没有找到 ffmpeg.exe / ffprobe.exe": "ffmpeg.exe / ffprobe.exe not found in the download package", "比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。": "For example: a girl waits on a rainy street at night, sees a boy walk toward her, and the two turn and walk away together.", "没找到人物替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No face-swap model configuration found. Choose a feature and model under Start Engine, then start the engine", "种子（留空或 -1 = 每次随机；填数字 = 固定可复现）": "Seed (blank or -1 = random each time; enter a number = fixed and reproducible)", "六段式，用 <Picture 1> / <Video 1>": "Six-part format, using <Picture 1> / <Video 1>", "新用户留空；ComfyUI 用户填 models 文件夹": "New users leave blank; ComfyUI users enter the models folder", "重新读取引擎状态、视频库和超分列表（不会离开当前页签）": "Reload engine status, video library, and upscaling list (without leaving the current tab)", "开启后，任务完成会自动下载到视频库，不用手动点保存": "When on, finished jobs are automatically downloaded to the video library; no need to click Save manually", "超分需要先关闭生成模型（引擎正在运行，占着显存）": "Upscaling requires stopping the generation model first (the engine is running and using VRAM)", " 个文件已不在（目录变了或被删了），已自动去掉": " files are no longer there (the folder changed or they were deleted) and have been removed automatically", "没有找到 tela.exe，请先安装 tela": "tela.exe not found. Please install tela first.", "请选择安装目录（必须选；建议放在空间大的盘）": "Choose an install directory (required; a drive with plenty of free space is recommended)", "重新编码成更小的文件；高度留空则保持原分辨率": "Re-encode to a smaller file; leave height blank to keep the original resolution", "knots 格式不对：必须递减并以 0 结尾": "Invalid knots format: must be decreasing and end with 0", "· 人物替换：引导视频、参考帧、底图、提示词\n": "· Face swap: guide video, reference frames, base image, prompt\n", "。第一次用的话，先点上面的「配置模型」。": '. First time? Click "Configure Models" above first.', "硬性要求：24 fps、17n+5 帧": "Requirements: 24 fps, 17n+5 frames", "至少需要 2 个片段，每段都要有提示词": "At least 2 clips are required, each with a prompt", "目标帧（painted frame）": "Target frame (painted frame)", "tela 本身不带模型。至少需要：": "tela doesn't include models. You need at least:", "先在「整体想法」里写一句或一段故事": 'Write a sentence or paragraph in "Overall idea" first', "这个 DSH 里没有可用的对话模型": "No chat model is available in this DSH", "$d.Title = '选择文件'": "$d.Title = 'Select File'", "超分模型（RelayVSR）：": "Upscaling model (RelayVSR):", "在右侧栏打开 Tela 工作台": "Open Tela Workbench in the right sidebar", "MiniMax-H3 本地引擎": "MiniMax-H3 local engine", "· 超分：勾选和拖入的源文件\n": "· Upscaling: checked and dragged-in source files\n", "放完以后点下面「重新扫描」。": 'After placing them, click "Rescan" below.', "：把对应文件放到模型目录的 ": ": put the corresponding file in the model directory's ", "引擎已停止，现在可以开始超分": "Engine stopped. You can start upscaling now.", "把 mp4 拖到这里加入列表": "Drag mp4 files here to add them to the list", "请选择要启动的功能和模型：": "Choose the feature and model to start:", "· 视频 / 音频 VAE": "· Video / Audio VAE", "要人物替换的那段，3–12 秒": "The segment to face-swap, 3–12 s", "至少 1 张，最多 4 张": "At least 1, up to 4 images", "这个功能还没有配置过模型": "No models have been configured for this feature yet", "正在解压（可能要几十秒）": "Extracting (this may take several dozen seconds)", "已转成 H3 格式 · ": "Converted to H3 format · ", "：要用场景替换，点右边按钮": ": to use scene replacement, click the button on the right", "下载并安装 ffmpeg": "Download and install ffmpeg", " 要填文件夹，不是文件：": " must be a folder, not a file: ", "已粘贴为第 1 段首帧": "Pasted as the first frame of clip 1", "没有可以放置图片的位置": "No place to put the image", "提示词（H3 三段式）": "Prompt (H3 three-part)", "超分（把已有片子放大）": "Upscale (enlarge an existing video)", "已保存，重启引擎后生效": "Saved. Takes effect after restarting the engine.", "首帧图片没能发给模型：": "Could not send the first-frame image to the model: ", "INT8 模型下载页": "INT8 model download page", "VAE（视频/音频）": "VAE (video/audio)", " · 未读取任何图片": " · No images read", "至少需要 2 个片段": "At least 2 clips are required", "开始超分（先停引擎）": "Start upscaling (stop engine first)", "已转成 24fps：": "Converted to 24 fps: ", "启动或重启引擎后生效": "Takes effect after starting or restarting the engine", "只有模型放在别处才填": "Only fill in if the models are kept elsewhere", " 指向的路径不存在：": " path does not exist: ", "上传失败：网络错误": "Upload failed: network error", "没有需要保存的改动": "No changes to save", "只支持图片或视频：": "Only images or videos are supported: ", "超分模型和 VAE": "Upscaling model and VAE", "引擎正在用别的模型": "Engine is using a different model", " 段缺少尺寸或帧数": " clip is missing size or frame count", "这个预设文件不存在": "This preset file does not exist", " 段还没有提示词": " clip has no prompt yet", "找到 tela ": "Found tela ", "至少放一张参考帧": "Add at least one reference frame", "转成 24fps": "Convert to 24 fps", "找不到模型文件：": "Model file not found: ", "第 1 段首帧：": "Clip 1 first frame: ", "模型配置文件：": "Model config file: ", " · 主模型 ": " · Main model ", "发现新版本 v": "New version v", "AI 正在写…": "AI is writing…", "转 H3 格式": "Convert to H3 format", "打开输出文件夹": "Open output folder", "已保存到视频库": "Saved to video library", "目标帧（必填）": "Target frame (required)", "找不到视频文件": "Video file not found", "等待前面的任务": "Waiting for previous jobs", "不认识的操作：": "Unknown action: ", "一些下载地址": "Download links", "（无损拼接）": " (lossless join)", " · 读取 ": " · Read ", "尾帧（可选）": "Last frame (optional)", " · 约需 ": " · needs about ", "抽一帧当底图": "Extract a frame as base image", "保存到视频库": "Save to video library", "任务已被移除": "The job was removed", "下载大小不对": "Download size mismatch", "路径读不到": "Cannot read path", "版本发布：": "Releases: ", "安装失败：": "Installation failed: ", "检查失败：": "Check failed: ", "先启动引擎": "Start the engine first", "点击或拖入": "Click or drop files", "分辨率未知": "Resolution unknown", "正在上传 ": "Uploading ", "先上传视频": "Upload a video first", "」的模型。": '" model.', "\n…还有 ": "\n…and ", "请选择模型": "Please select a model", "抽帧失败：": "Frame extraction failed: ", "更换素材": "Change media", "长视频：": "Long video: ", "检查更新": "Check for updates", "模型目录": "Model directory", "超分模型": "Upscaling model", "已合并：": "Merged: ", "切换中…": "Switching…", "添加片段": "Add clip", "参考图 ": "Reference image ", "手动指定": "Specify manually", "读取中…": "Loading…", "已截取：": "Trimmed: ", "截取片段": "Trim clip", "渲染中…": "Rendering…", "跟随视频": "Follow video", "视频库（": "Video library (", "采样方式": "Sampling method", "生成第 ": "Generating ", "> 第 ": "> #", "感谢 ": "Thanks to ", "未设置": "Not set", "安装到": "Install to", "种子 ": "Seed ", "片段 ": "Clip ", "实际：": "Actual: ", "已选择": "Selected ", "超分中": "Upscaling", "裁到 ": "Trim to ", "秒 到": "s to ", "尾帧-": "last-frame-", "关闭": "Close", "缺 ": "Missing ", "环境": "Environment", "保存": "Save", " 秒": " s", "音频": "Audio", " 张": " images", "倍率": "Scale", "帧率": "Frame rate", "底图": "Base image", "保持": "Keep", "刷新": "Refresh", "种子": "Seed", "尾帧": "Last frame", "把 RelayVSR 2x 模型放到 tela 安装文件夹下的 model\\upscale_models 里（或 ComfyUI 的 upscale_models 里，如果你填了 ComfyUI 目录）；也可以点「选择模型文件」指定。": "Put the RelayVSR 2x model in model\\upscale_models under the tela install folder (or ComfyUI's upscale_models if you set a ComfyUI folder); you can also click “Select model file” to choose it.", "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）": "· Video VAE: e.g. minimax_h3_video_vae_int8_convrot.safetensors (or minimax_h3_video_vae_fp16.safetensors)", "把 seedvr2 / relayvsr 权重放进 tela 模型根的 upscale_models\\ 目录，或 ComfyUI 的 models\\upscale_models\\ 下": "Put seedvr2 / relayvsr weights in the upscale_models\\ folder under tela's model root, or under ComfyUI's models\\upscale_models\\", "只有模型放在别的位置时才需要填（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 目录里）。新用户和 ComfyUI 用户都不用填。": "Only needed when models are somewhere else (neither in the model folder under the tela install folder nor in the ComfyUI folder). New users and ComfyUI users don't need to fill this in.", "自己下载模型，放到 tela 安装文件夹下的 model 文件夹（例如 D:\\Tela\\model），然后下面的输入框都不用填，点保存。": "Download the models yourself and put them in the model folder under the tela install folder (e.g. D:\\Tela\\model), then leave the fields below blank and click Save.", "自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。": "Auto-install puts ffmpeg.exe and ffprobe.exe in the bin folder under the tela install folder; put them there too if you download them manually.", "实测 · RTX 5060 Ti 16G + DDR5 32G · 15 秒 736×1312 · 耗时约 10 分钟": "Measured · RTX 5060 Ti 16G + DDR5 32G · 15 s at 736×1312 · about 10 minutes", "2. 按页面提示下载模型，放到「安装目录\\model」对应的子文件夹（也提供 HuggingFace 下载链接）。": "2. Download the models as prompted on the page and put them in the matching subfolders under “Install folder\\model” (HuggingFace download links are also provided).", "3. VAE 需要复制到「安装目录\\model\\vae」里，并且平铺不要放子文件夹；超分 VAE 也一样。": "3. VAE files must be copied into “Install folder\\model\\vae” flat, with no subfolders; same for the upscale VAE.", " 源文件来自视频库；在列表里选视频、选超分模型和倍率，开始超分。超分 VAE 要放在「模型目录\\vae」。": " Source files come from the video library; select a video in the list, choose the upscale model and scale, then start upscaling. Put the upscale VAE in “Model folder\\vae”.", "<Subject 1>: 你在 <Picture 1> 里画的人物（保持长相、发型、服装不变）。": "<Subject 1>: The person you drew in <Picture 1> (keep their face, hairstyle, and clothing unchanged).", "模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。": "Models come from tela's model folder and, if set, ComfyUI's model folder; if not found, enter the path manually.", "放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要放子文件夹）。": "Put it in model\\vae under the tela install folder (directly inside, no subfolders).", "人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。": "For person replacement / scene swap you only choose a model; the other settings (sampler, steps, audio, etc.) are the official fixed values and don't need changing.", "），用于指定说话人的音色。请在有对白的段落里用 <Audio N> 标注是谁在说话；": "), used to specify the speaker's voice. In dialogue segments, use <Audio N> to mark who is speaking;", "上次会话的超分进程仍在运行，等它结束再开始（或到任务管理器结束 tela.exe）": "An upscale process from the last session is still running; wait for it to finish before starting (or end tela.exe in Task Manager)", "它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。": "It generates each clip automatically, uses the last frame of the previous clip as the first frame of the next, and finally combines them into one long video.", "如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。": "If you like tela, feel free to Star the project page, report issues, or contribute.", "如果已经有 ComfyUI，在「路径设置」填 ComfyUI 模型目录。": "If you already have ComfyUI, enter the ComfyUI model folder in “Path settings”.", "引擎首次启动要读约 19 GB 权重，通常 20–30 秒，请勿重复点击": "The engine loads about 19 GB of weights on its first start; it usually takes 20–30 s, so don't click repeatedly", "底图只是拿去画：画好后上传到第 ③ 步，并在那张图的「钉帧」里填 ": "The base image is only for painting: once painted, upload it to step ③ and fill in that image's “pin frame” with ", "安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。": "Install the engine, configure models, generate videos, upscale, and save and manage finished clips without using the command line.", "· 左侧边栏点「Tela 工作台」图标：在主区域打开完整面板。": "· Click the “Tela Workbench” icon in the left sidebar to open the full panel in the main area.", "放人物 / 场景 / 道具图或参考视频，走 Ref2VA 管线": "Add character / scene / prop images or reference videos to use the Ref2VA pipeline", "把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致": "Send the first frame of clip 1 to the AI so clip 1's prompt matches this image", "没有找到放大模型（upscale_models 目录为空）": "No upscale models found (the upscale_models folder is empty)", "提取这条视频的最后一帧，在首尾帧页新建一个镜头并填成首帧": "Extract the last frame of this video, then create a new shot on the First/Last frame page and set it as the first frame", "ComfyUI 用户（模型已经在 ComfyUI 里）": "ComfyUI users (models already in ComfyUI)", "先在提示词框里写一句话，比如「两个人在夕阳下接吻」": "First write a sentence in the prompt box, e.g. “two people kissing at sunset”", "建议 3–12 秒，当前偏短或偏长（不影响提交）": "Recommended 3–12 s; current length is too short or too long (won't block submission)", "一键下载并安装 ffmpeg（约 35 MB）": "Download and install ffmpeg in one click (about 35 MB)", "先检查或手动修改长文，再设置全片共用的画面参数": "Review or edit the long text first, then set the visual settings shared by the whole film", "4. 「配置模型」里选好模型后启动引擎即可。": "4. Pick the models in “Configure models”, then start the engine.", "1–2 张：源视频某帧，背景已换成你要的样子": "1–2 images: a frame from the source video with the background changed to the look you want", "引擎正在运行，超分需要独占显存：请先停止引擎": "The engine is running; upscaling needs exclusive GPU memory, so stop the engine first", "发布页里没有找到 Windows 的压缩包": "No Windows archive found on the release page", "模型（sfumato-ai INT4）：": "Model (sfumato-ai INT4):", "放好以后关闭这个窗口，点「重新扫描」。": "Once it's in place, close this window and click “Rescan”.", "不会动：\n· 模型配置 / 路径设置\n": "Unaffected:\n· Model configuration / path settings\n", "留空 = 自动查找 tela.exe": "Leave blank = find tela.exe automatically", "已经装好了？选 tela.exe…": "Already installed? Select tela.exe…", "换过去，引擎会重启（约 30 秒）": " to switch; the engine will restart (about 30 s)", "压缩包里没有找到 tela.exe": "tela.exe not found in the archive", "tela 与模型目录（本机路径）": "tela and model folders (local paths)", "引擎没有在运行，先点「启动引擎」": "The engine isn't running; click “Start engine” first", "已请求停止：当前这段跑完后会停": "Stop requested: it will stop after the current clip finishes", "先做第 ③ 步（放一张目标帧）": "Do step ③ first (add a target frame)", "· 已安装的 tela 和模型": "· Installed tela and models", "· 主模型（首尾帧或参考图）": "· Main model (First/Last frame or Reference)", "tela 面板渲染失败：\n\n": "Failed to render the tela panel:\n\n", "只提交本片段任务，可重复提交": "Submits only this clip's job; you can submit again", "必须是 17n+5（最接近 ": "Must be 17n+5 (closest ", "tela 安装文件夹下的 ": "in the tela install folder: ", "草稿已清空，配置和文件没动": "Draft cleared; configuration and files are untouched", "（未选视频，按 9:16）": "(No video selected, using 9:16)", "（可能不是这个功能的模型）": "(may not be a model for this feature)", "没找到 tela.exe": "tela.exe not found", "放好以后点「重新扫描」。": "Once it's in place, click “Rescan”.", "先上传「第 1 段首帧」": "Upload the “first frame of clip 1” first", "换好人的成片，或原始视频": "A finished video with the person replacementped, or the original video", "找不到 LoRA 文件：": "LoRA file not found: ", " 要填文件，不是文件夹：": " must be a file, not a folder: ", "）。下一步：配置模型。": "). Next: configure models.", "没有可以放置音频的位置": "No place to put the audio", "完成后自动保存到视频库": "Save to the video library automatically when done", "先在下面选择或拖入视频": "Select or drag in a video below first", "先写第 ④ 步的提示词": "Write the prompt for step ④ first", "不支持的 GPU 上限": "Unsupported GPU limit", "（改完重启引擎生效）": "(restart the engine to apply changes)", "tela 已装好（v": "tela installed (v", "音频已存入输入文件夹": "Audio saved to the input folder", "启动（约 30 秒）": " to start (about 30 s)", "首尾帧（FL2VA）": "First/Last frame (FL2VA)", "读不到引导视频的帧数": "Couldn't read the guide video's frame count", "感谢 tela 团队": "Thanks to the tela team", "还有没保存的模型配置": "Unsaved model configuration", "已经有一条长视频在跑": "A long video is already running", "临时预览（未保存）": "Temporary preview (not saved)", "下载 ffmpeg": "Downloading ffmpeg", "分段长文与画面设置": "Segmented long text and visual settings", "先选择要超分的视频": "Select a video to upscale first", "已提交场景替换任务：": "Scene replacement job submitted: ", "安装 ffmpeg": "Installing ffmpeg", "图片没能发给模型：": "Couldn't send the image to the model: ", "文本编码器已更新": "Text encoder updated", "首帧图与整体想法": "First frame and overall idea", "底图已生成（第 ": "Base image generated (#", "太大可以重新压缩": "Too large? You can recompress", "手动选择模型文件": "Select model file manually", "模型没有返回内容": "The model returned no content", "各个功能怎么用": "How each feature works", "· 文本编码器": "· Text encoder", "已写好分段长文": "Segmented long text written", "清晰度（MP）": "Resolution (MP)", "已关闭自动保存": "Auto-save disabled", "选择模型文件…": "Select model file…", "压缩 / 转码": "Compress / transcode", "上传要改的视频": "Upload the video to modify", "文本编码器文件": "Text encoder file", "引擎连接中断：": "Engine connection lost: ", "读不到这个文件": "Couldn't read this file", "文本编码器：": "Text encoder:", "引擎启动成功": "Engine started", "已是最新 v": "Up to date, v", "首帧（可选）": "First frame (optional)", "×2（固定）": "×2 (fixed)", "上传引导视频": "Upload guide video", "已选好模型。": "Model selected. ", "没有生成文件": "No output file was generated", "模型调用失败": "Model call failed", "图片到这里": "Drop image here", "还没有模型": "No models yet", "打开发布页": "Open release page", "（当前 v": "(current v", "引擎加载中": "Engine loading", "AI 扩写": "Expand with AI", "输出文件夹": "Output folder", "未选择视频": "No video selected", "，最接近 ": ", closest ", "本页选中 ": "Selected on this page: ", " 条成片？": " clips?", "释放失败：": "Release failed: ", "处理失败：": "Processing failed: ", "上传图片": "Upload image", "参考图：": "Reference:", "路径设置": "Path settings", "自定义：": "Custom: ", "配置模型": "Configure models", "已保存：": "Saved: ", "各段不同": "Varies per clip", "片段列表": "Clip list", "（可选）": "(optional)", "未知模型": "Unknown model", "停止引擎": "Stop engine", "遗留进程": "Orphaned process", "生成模板": "Generate template", "渲染失败": "Render failed", "已删除 ": "Deleted ", "已选好「": "Selected “", "清空草稿": "Clear draft", " 段尾帧": " end frame", "删不掉：": "Couldn't delete: ", "顶栏：": "Top bar:", "安装中": "Installing", "验证中": "Verifying", " 分钟": " min", "无音频": "No audio", "首尾帧": "First/Last frame", "视频库": "Video library", "已取消": "Canceled", " 帧」": " frames”", "：要用": ": to use ", "删除 ": "Delete ", "取消": "Cancel", "出错": "Error", "完成": "Done", "预览": "Preview", "第 ": "#", "共 ": "Total ", " 个": " items", "约 ": "about ", "时长": "Duration", "抽帧": "Extract frame", "开始": "Start", "致谢": "Credits", "大小": "Size", "首帧": "First frame", "一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。": `One-click install downloads a ~500 MB archive into the tela-install folder next to the install directory, then extracts it to the folder you choose (~1.5 GB). It also downloads and installs ffmpeg/ffprobe automatically (~35 MB download, ~210 MB extracted). The archive is not deleted automatically; delete it yourself if you don't need it. You must choose the install location — pick a drive with plenty of free space. Possible issues: GitHub access is required, and a slow or blocked connection will make the install fail; you can use "Open release page" to download manually instead. The version is chosen automatically based on your GPU driver (CUDA 13.4 or 12.8), and drivers that are too old won't install. After installation, you still need to download models (new users) or configure models (ComfyUI users).`, "AI 写完后会出现在这里，也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...": "AI output will appear here when it's done; you can also write or edit it yourself:\nClip 1:\nintegrated_multimodal_description: ...\n\nClip 2:\n...", "具体文件名、放哪个文件夹，见 docs/INSTALL.md；国内下载慢可以设置 HF_ENDPOINT=https://hf-mirror.com。": "For exact filenames and where to put them, see docs/INSTALL.md; if downloads are slow in China, set HF_ENDPOINT=https://hf-mirror.com.", "缺少 SeedVR2 的 VAE（seedvr2_ema_vae_fp16.safetensors）：请放到模型根的 vae\\ 目录": "Missing SeedVR2 VAE (seedvr2_ema_vae_fp16.safetensors): put it in the vae\\ folder at the model root", " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「转 H3 格式」可整理提示词；提交后自动保存，可在视频库播放。": ' Enter a prompt: you can give only a start frame, only an end frame, both, or text only; click "Convert to H3 format" to organize the prompt; submissions are saved automatically and can be played from the video library.', "<Picture 1> (throughout [Shot 1]): 背景结构、家具、光线方向和色调来自这张目标帧。": "<Picture 1> (throughout [Shot 1]): The background structure, furniture, lighting direction, and color tone come from this target frame.", "只支持 图片 / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a": "Only supports images / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a", "<Subject 1> (throughout [Shot 1]): 外观完全来自 <Picture 1>。": "<Subject 1> (throughout [Shot 1]): The appearance comes entirely from <Picture 1>.", "顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。": "The order is the merge order; each clip's duration can be changed individually. Resolution, aspect ratio, and audio are shared by all clips; clips are automatically re-encoded when resolution or codec settings differ.", "<Subject 1>: 你在 <Picture 1> 里画的角色 —— 描述发型、脸、服装、体型。": "<Subject 1>: The character you drew in <Picture 1> — describe the hairstyle, face, clothing, and body type.", "RelayVSR 2x：一步式关键帧 + Flash 解码器，速度比 SeedVR2 快很多": "RelayVSR 2x: one-step keyframe + Flash decoder, much faster than SeedVR2", "<Video 1> (throughout [Shot 1]): 动作、构图与运镜逐帧保留。": "<Video 1> (throughout [Shot 1]): Motion, composition, and camera movement are preserved frame by frame.", " s: 逐帧跟随 <Video 1> 的动作，把人物替换为 <Subject 1>。": " s: Follow the motion in <Video 1> frame by frame and replace the person with <Subject 1>.", "4. 你的 tela 缓存、成片、输入、日志都在安装目录下，不占 C 盘用户目录。": "4. Your tela cache, finished videos, inputs, and logs all stay in the install directory, so nothing goes in the C: drive user folder.", "当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新扫描。": "The tela.exe currently in use. If you change the install location, you can pick the new one directly; it rescans automatically after saving.", "放到 tela 安装文件夹下的 model\\text_encoders 里。": "Place it in model\\text_encoders under the tela install folder.", "缺少 RelayVSR 的 VAE（relayvsr_flash_vae_x": "Missing RelayVSR VAE (relayvsr_flash_vae_x", "多段自动串行生成，最后拼成一条；需要引擎使用首尾帧 / FL2VA 预设": "Clips are generated automatically one after another and merged into one video at the end; the engine must use the First/Last frame / FL2VA preset", "视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。": 'The video library is empty. After a job finishes, click "Save" in the "Asset queue" and the file will appear here.', "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成": "New First/Last frame shot created (at the top): start frame = previous clip's end frame. Enter a prompt, then generate.", "只支持 wav / mp3 / flac / ogg / m4a": "Only supports wav / mp3 / flac / ogg / m4a", "没找到场景替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No model configuration found for scene replacement. Go to the Start engine section below, select the feature and model, and start the engine.", "硬性要求：24 fps、17n+5 帧；3–12 秒只是建议": "Hard requirements: 24 fps, 17n+5 frames; 3–12 s is only a suggestion", "整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。": "Shared across the whole workbench. Saving triggers an automatic rescan; changes take effect after starting or restarting the engine.", "释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复": "Frees the VRAM used by model weights while keeping the process running; the next render resumes in about 0.5 s", "（DSH 全局默认模型，更换需改 profile 配置）": "(DSH global default model; change it in the profile configuration)", "只读检查：读取本地版本并比对 GitHub 最新发布": "Read-only check: reads the local version and compares it with the latest GitHub release", "的模型配置，去启动引擎下方选择功能和模型，并启动引擎": " model configuration. Go to the Start engine section below, select the feature and model, and start the engine.", "显存已释放，进程保留；下次出片约 0.5 秒恢复": "VRAM released; the process stays running, and the next render resumes in about 0.5 s", "· 已经生成的视频和上传到 input 的素材\n": "· Videos already generated and assets uploaded to input\n", "输出到 tela 安装文件夹下的 output": "Output goes to the output folder in the tela install folder", "这个位置只收图片，参考视频请放到「参考图」槽": 'This slot only accepts images; put reference videos in the "Reference" slot', "· 长视频：整体想法、分段长文、片段提示词\n": "· Long video: overall idea, segmented long script, clip prompts\n", "帧数必须是 17n+5，去第 ② 步裁一下": "Frame count must be 17n+5 — trim it in step ②", "支持仅首帧、仅尾帧、首尾都给，或纯文本生成": "Supports start frame only, end frame only, both, or text-only generation", "点「生成模板」，然后按你的角色改一下描述": 'Click "Generate template", then adjust the description for your character', "tela 团队（sfumato-ai）": "tela team (sfumato-ai)", "已停止；已经完成的段落保留在视频库。": "Stopped; clips that already finished remain in the video library.", "尺寸（写成 宽x高，只能是字母 x）": "Size (write as widthxheight, using the letter x only)", "你听不到音频内容，不要描述声音本身。": "You can't hear the audio content; do not describe the sound itself.", "比如：雨夜街头；留空自动用时间命名": "e.g. rainy night street; leave empty to use the time as the name", "doctor 没有返回可解析的结果": "doctor returned no parseable result", "G）可能装不下，建议换更小的模型": "G) may not fit; a smaller model is recommended", "\n\n文件会从磁盘删除，不能撤销。": "\n\nFiles will be deleted from disk; this cannot be undone.", "，检查后点下面的「拆分到片段」": ', then review and click "Split into clips" below', "帧数必须是 17n+5（当前 ": "Frame count must be 17n+5 (current ", "正在安装 ffmpeg，请稍等": "Installing ffmpeg, please wait", "现在跑的不是这四个功能的模型": "The engine is currently running a model that isn't for any of these four features", "正在取消安装 ffmpeg…": "Cancelling ffmpeg installation…", "参考音频（可选） · 已放 ": "Reference audio (optional) · added ", "引擎还在加载权重，稍等它就绪": "The engine is still loading weights; wait for it to be ready", "ffmpeg（手动下载）：": "ffmpeg (manual download):", "（参数不一致，已重新编码）": "(parameters differed, re-encoded)", "已放弃这条，临时文件已删除": "Discarded this entry; temporary files deleted", "没有找到 tela.exe": "tela.exe not found", "tela 安装包/更新：": "tela installer/update:", "INT8 VAE 下载页": "INT8 VAE download page", "已选择 tela.exe": "tela.exe selected", "ComfyUI 模型目录": "ComfyUI models directory", "没有找到 ffmpeg：": "ffmpeg not found: ", "只能删除输出目录里的文件": "Only files in the output directory can be deleted", "路径设置（可指定文件）": "Path settings (files can be specified)", "引擎现在跑的是别的功能": "The engine is currently running another feature", "已开启：完成后自动保存": "Enabled: auto-save when done", "第 0 步：先启动引擎": "Step 0: Start the engine first", "放参考帧（你画的角色）": "Add reference frames (your drawn character)", "先在提示词框里写一句话": "Write a sentence in the prompt box first", "就绪 · 显存已释放": "Ready · VRAM released", "tela 已安装：v": "tela installed: v", "至少要有 2 个片段": "At least 2 clips are required", "片段数量（2–12）": "Number of clips (2–12)", "AI 根据首帧写长文": "AI long script from first frame", "钉帧必须是整数帧号：": "Pin frame must be an integer frame number: ", "提交后这里会显示结果": "Results will appear here after submitting", "至少需要 2 个视频": "At least 2 videos are required", "下载失败：HTTP ": "Download failed: HTTP ", "合并视频（按顺序）": "Merge videos (in order)", "缺少 ffmpeg": "ffmpeg missing", "还没有完成的长视频": "No finished long videos yet", "+ 添加下一个片段": "+ Add next clip", "清空页面里的草稿？": "Clear the drafts on this page?", "解压 ffmpeg": "Extracting ffmpeg", "不是支持的图片格式": "Unsupported image format", "正在处理，请稍等": "Processing, please wait", "已加入超分队列：": "Added to upscale queue: ", "已转成 mp4：": "Converted to mp4: ", "帧数跟随引导视频": "Frame count follows the guide video", "还缺少文本编码器": "Text encoder is still missing", "没有这条超分任务": "No such upscale job", "新用户怎么开始": "Getting started for new users", "已粘贴为参考帧": "Pasted as reference frame", "长视频开始生成": "Long video generation started", "拆分并编辑片段": "Split and edit clips", " · 已提交「": ' · Submitted "', "正在重新扫描…": "Rescanning…", "先做第 ③ 步": "Do step ③ first", "提交场景替换任务": "Submit scene replacement job", "（当前正在用）": "(currently in use)", " 段没有提示词": " has no prompt", "不在输出目录里": "Not in the output directory", "（还没配置）": "(not configured yet)", " 文件夹里。": " folder.", "引擎还没启动": "The engine hasn't started yet", "首帧：已上传": "Start frame: uploaded", " · 合计 ": " · Total ", "提示词是空的": "Prompt is empty", "删除本页选中": "Delete selected on this page", "没有生成图片": "No image was generated", "没有要改的项": "No changes to apply", "拖入或粘贴": "Drag in or paste", "显存 自动": "VRAM Auto", "显存已释放": "VRAM released", "切换并重启": "Switch and restart", " 帧 / ": " frames / ", "当前使用 ": "Currently using ", "已保存到 ": "Saved to ", "已截取片段": "Clip trimmed", "引擎未启动": "Engine not started", "选择文件…": "Choose file…", "一般不用填": "Usually leave blank", "未知页签：": "Unknown tab: ", "读不到帧数": "Couldn't read frame count", "开始合并": "Start merge", "首尾帧：": "First/Last frame:", "释放显存": "Release VRAM", "启动引擎": "Start engine", "续首尾帧": "Continue from last frame", "续参考图": "Continue reference", "画面比例": "Aspect ratio", "生成音频": "Generate audio", "转换中…": "Converting…", "扩写中…": "Expanding…", "开始超分": "Start upscale", "超分任务": "Upscale jobs", "生成结果": "Generated result", "渲染中 ": "Rendering ", "，失败 ": ", failed ", "说明文档": "Documentation", "退出码 ": "Exit code ", "提取第 ": "Extracting clip ", "帧数无效": "Invalid frame count", "超分：": "Upscale:", "下载中": "Downloading", "解压中": "Extracting", "长视频": "Long video", "没找到": "Missing ", "参考图": "Reference", "场景替换": "Scene replacement", "钉帧 ": "Pin frame ", "人物替换-": "person-replacement-", "文件名": "Filename", "分辨率": "Resolution", "上移": "Move up", "就绪": "Ready", "配置": "Config", "排队": "Queued", "视频": "Video", "模型": "Model", "撤销": "Undo", "超分": "Upscale", "体积": "Size", "帧号": "Frame", "留空": "Leave empty", " 条": " items", "操作": "Actions", "默认": "Default", "ComfyUI 用户：在「路径设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "ComfyUI users: after you set the ComfyUI models folder under “Path Settings,” the plugin will automatically use the text encoder from there, so no extra download is needed. If it cannot find it, you can also copy the text encoder file into model\\text_encoders under the tela install folder.", " 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。": " Manage the clips yourself. Pick the first frame for clip 1 (optional) → describe your overall idea → set the number of clips and duration per clip → click “Write long script with text-only AI” or “Write long script with AI from first frame” → review the script, then click “Split script into clips” → review each clip → click “Start long video generation”.", "更换方法：编辑 DSH profile 的 cordis.patch.yml 里 agent-default-model 的 provider / model，然后重启 DSH。": "To change it: edit the provider / model of agent-default-model in cordis.patch.yml in the DSH profile, then restart DSH.", "只有当 tela 找不到文本编码器时才填（默认它会自己找 tela 安装文件夹下的 model\\text_encoders 和 ComfyUI 目录）。": "Only fill this in if tela cannot find the text encoder (by default it looks in model\\text_encoders under the tela install folder and in the ComfyUI folder).", "下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。": "After downloading, put them in the diffusion_models, text_encoders, and vae folders under model in the tela install folder.", "没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。": "This plugin would not exist without the work of the tela team. Thanks also to the MiniMax H3 and Comfy-Org communities for their models and workflows.", " 上传引导视频，按页面步骤添加参考帧、底图、提示词，选好模型后提交。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video, add reference frames, a base image, and a prompt by following the steps on the page, then choose a model and submit. The ffmpeg tools alongside can change frame rate, trim, and transcode.", "1. 在「路径设置」的 tela.exe 一格直接选你现有的 tela.exe；插件会自动找到它旁边的模型和预设。": "1. In the tela.exe field under “Path Settings,” select your existing tela.exe; the plugin will automatically find the models and presets next to it.", "下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。": "After downloading, put them in model under the tela install folder; or set the ComfyUI models folder and the models there will be used automatically.", " 刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " Refresh only reloads the data and does not leave the current tab; Clear draft only clears what you entered on the page, without touching settings, models, or already generated files.", "· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。": "· Click the “Tela Workbench” button at the top of the conversation: it opens the same workbench in the right sidebar, so you can chat and generate videos side by side.", " s: 背景换成 <Picture 1> 的场景，人物与动作照 <Video 1> 保持不变。": " s: Replace the background with the scene in <Picture 1>, and keep the character and motion unchanged as in <Video 1>.", "放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。": "Put it in model\\text_encoders under the tela install folder (place it directly inside).", "3. 在「配置模型」里选择首尾帧/参考图/人物替换/场景替换的模型配置文件，然后启动引擎。": "3. Under “Configure Models,” select the model config file for first/last frame, reference image, face swap, or scene replacement, then start the engine.", "参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：": "Reference assets only support images / videos / audio (wav, mp3, flac, ogg, m4a):", "按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。": "Merge in the order below. If resolution and codec match, the merge is lossless; otherwise it will re-encode automatically and take longer.", "安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片": "Install and configure the engine, generate long videos / first/last frame / reference image / face swap / upscale, and manage finished videos", "这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe": "This process is left over from a previous session, and the panel cannot cancel it: please end tela.exe in Task Manager.", "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成": "Created a new reference-image shot (at the top): reference image 1 = last frame of the previous clip. Fill in the prompt, then generate.", "· 功能齐全：首尾帧、参考图、长视频、人物替换、场景替换、超分、视频库。": "· Full-featured: first/last frame, reference image, long video, face swap, scene replacement, upscale, and video library.", "3. 点「配置模型」选主模型；文本编码器可以自动查找，也可以手填。": "3. Click “Configure Models” to choose the main model; the text encoder can be found automatically or entered manually.", "会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n": "This will clear:\n· First/last frame / reference image: shots, images/videos, audio, prompts\n", "六段式，必须出现 <Picture 1> / <Video 1>": "Six-part format; <Picture 1> / <Video 1> must appear", "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1": "Extract the last frame of this video, create a new shot on the Reference Image tab, and fill it in as reference image 1", "首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效": "On first use, configure your local model settings first; changes take effect only after you restart the engine.", "· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。": "· Persistent engine: model weights are loaded only once, so you can generate repeatedly without reloading them.", "下载完成后会自动解压并放到 tela 的 bin 文件夹": "After downloading, it will be extracted automatically into tela's bin folder", " sections labelled 片段1 .. 片段": " sections labelled 片段1 .. 片段", "请先选择安装目录（建议选空间大的盘，比如 D 盘）": "Please choose an install directory first (we recommend a drive with plenty of free space, such as D:).", "显存已释放；下次出片会自动恢复（约 0.5 秒）": "VRAM released; it will be restored automatically on the next generation (about 0.5 s).", "没有找到「片段1：」「片段2：」这样的分段标记": 'No clip markers such as "片段1：" or "片段2：" were found', "视频只能放在「参考图」槽，切到参考图页签再粘贴": "Videos can only go in the “Reference Image” slot; switch to the Reference Image tab before pasting.", "缺少文本编码器（text_encoders）": "Text encoder (text_encoders) is missing", " 帧，Viggle 只接受 17n+5（如 ": " frames; Viggle only accepts 17n+5 (e.g. ", "需要 MiniMax H3 的文本编码器：": "A MiniMax H3 text encoder is required:", "查看 Tela 工作台的简单说明和下载地址": "View the quick guide and download links for Tela Workbench", "模型（INT8/ComfyUI 格式）：": "Models (INT8/ComfyUI format):", "· 本地运行：视频和提示词不离开本机。": "· Runs locally: videos and prompts never leave your machine.", "放完以后关闭这个窗口，点「重新扫描」。": "When done, close this window and click “Rescan”.", "帧数必须是 17n+5，先点「裁到 ": "Frame count must be 17n+5; click “Trim to ", "· 场景替换：源视频、目标帧、提示词\n": "· Scene replacement: source video, target frame, prompt\n", "参考图（Ref2VA） · 已放 ": "Reference image (Ref2VA) · added ", "沿用 <Video 1> 的原声。": "Keep the original audio from <Video 1>.", "点击上传，或把 mp4 拖到这里": "Click to upload, or drag an mp4 here", "现在跑的不是场景替换，去引擎卡切换": "You are not running scene replacement right now; switch to it in the Engine card.", "下面的列表会随生成进度自动更新": "The list below updates automatically as generation progresses", "请输入名称（默认用提示词开头）": "Enter a name (defaults to the start of the prompt)", "帧数必须是 17n+5，例如 ": "Frame count must be 17n+5, for example ", "模型（Comfy-Org）：": "Models (Comfy-Org):", " 段，填进下面的片段提示词框": " clips, placed in the clip prompt boxes below", "先把要转换的文字写进提示词框": "First enter the text you want to convert in the prompt box", "至少选择 2 个视频才能合并": "Select at least 2 videos to merge", "ComfyUI 用户怎么用": "How to use with ComfyUI", "读不到本地 tela 版本": "Could not read the local tela version", " 段的 H3 三段式提示词": " clips' H3 three-part prompt", "引擎还在加载权重，等它就绪": "The engine is still loading weights; wait until it is ready", "附加信息：本次提交还带有 ": "Additional info: this submission also includes ", "配置每个功能的模型和参数": "Configure the model and parameters for each feature", "台词保留原文语言，不翻译": "Keep dialogue in its original language; do not translate", "· 自动保存、显存设置\n": "· Auto-save, VRAM settings\n", "片段太多，最多 12 段": "Too many clips; the maximum is 12", "不是支持的视频或音频格式": "Unsupported video or audio format", "路径已保存，已重新扫描": "Path saved and rescanned", "首帧：自动接上一段尾帧": "First frame: automatically continues from the previous clip's last frame", "（引擎不支持中断渲染）": "(The engine does not support interrupting rendering)", "需要转成 24 fps": "Needs to be converted to 24 fps", "暂不配置（速度会很慢）": "Skip for now (will be very slow)", "上传失败 HTTP ": "Upload failed: HTTP ", "tela 项目主页：": "tela project page:", "ffmpeg 已安装": "ffmpeg installed", " 个连续片段的故事。": " connected clips telling one continuous story.", " 段 · 总时长约 ": " clips · total duration about ", "先上传第 1 段首帧": "Upload the first frame of clip 1 first", " 超出范围（总帧数 ": " is out of range (total frames ", "要用人物替换，点右边按钮": "To use face swap, click the button on the right", "没有选择要超分的文件": "No files selected for upscaling", "已经在安装了，请稍等": "Installation is already in progress, please wait", "人物替换 / 场景替换：": "Face swap / scene replacement:", "还没安装 tela": "tela is not installed yet", "这一段还没有提示词": "This clip has no prompt yet", "帧数（17n+5）": "Frame count (17n+5)", "[长视频] 完成 ": "[Long video] Completed ", "请先安装 tela": "Please install tela first", "Tela 工作台": "Tela Workbench", "INT8 下载页": "INT8 download page", "已存入输入文件夹": "Saved to the input folder", " 个，按顺序处理": " items, processed in order", "已提交人物替换任务：": "Face swap task submitted:", "至少放一张目标帧": "Add at least one target frame", "没有可用的下载源": "No download source available", "在文件夹中查看": "View in folder", "一键下载并安装": "Download and install in one click", "正在取消安装…": "Cancelling installation…", "每段时长（秒）": "Duration per clip (s)", "开始生成长视频": "Start generating long video", "像素量（MP）": "Megapixels (MP)", "在文件夹中显示": "Show in folder", "已放弃这次结果": "This result was discarded", "在文件夹中打开": "Open in folder", "找不到源文件：": "Source file not found:", " 个参考音频（": " reference audio files (", "提取尾帧失败：": "Failed to extract the last frame:", "没有读到文件": "No file was read", "已扩写 · ": "Expanded · ", "本片段的任务": "Task for this clip", "，已重新扫描": ", rescanned", "提示词与提交": "Prompt and submit", "提交人物替换任务": "Submit face swap task", " 段生成失败": " generation failed", "分块下载失败": "Chunked download failed", "播放 · ": "Play · ", "项目主页：": "Project page:", "手动下载页": "Manual download page", " 张图/帧": " images/frames", "当前任务 ": "Current task ", "播放长视频": "Play long video", "已超分 ×": "Upscaled ×", "引导视频 ": "Guide video ", "‹ 上一页": "‹ Previous", "清空草稿…": "Clear draft…", "引擎已停止": "Engine stopped", "合并长视频": "Merging long video", "音频不存在": "Audio not found", "▶ 播放": "▶ Play", "⏸ 暂停": "⏸ Pause", "静音": "Mute", "取消静音": "Unmute", "全屏": "Fullscreen", "播放进度": "Playback progress", "视频库：": "Video library:", "检查中…": "Checking…", "当前功能": "Current feature", "重新扫描": "Rescan", "已拆分 ": "Split into ", "：要用 ": ": to use ", "正在跑：": "Running:", "首尾帧-": "first-last-frame-", "提交任务": "Submit task", " 个文件": " files", "已压缩：": "Compressed:", "检查规格": "Check specs", "先选视频": "Select a video first", "选择视频": "Choose video", "合并所选": "Merge selected", "模型文件": "Model file", "保存第 ": "Saving ", "未知页签": "Unknown tab", "已停止": "Stopped", "未选择": "Not selected", "主模型": "Main model", "已保存": "Saved", "实际 ": "Actual ", "音频 ": "Audio ", "模型：": "Model:", "排队中": "Queued", "已压缩": "Compressed", "已放 ": "Added ", " 目录": " directory", "下载": "Download", "引擎": "Engine", "端口": "Port", "放弃": "Discard", " 帧": " frames", "删除": "Delete", " 段": " clips", "等待": "Waiting", "更换": "Replace", "比例": "Aspect ratio", "高度": "Height", "显存": "VRAM", "内存": "RAM", "分": "m", "秒": "s", " 最左边 English / 中文 切换界面语言；刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " The English / 中文 button at the far left switches the interface language; Refresh reloads data without leaving the current tab; Clear draft only clears what is filled in the page and never touches configuration, models, or generated files.", "· 左侧边栏点「Tela」图标：在主区域打开完整面板。": '· Click the "Tela" icon in the left sidebar to open the full panel in the main area.', "目前仅接入RelayVSR 2x，后续会接入其他超分模型": "Currently only RelayVSR 2x is integrated; other upscaling models will be added later", "模型目录看起来是 ComfyUI 的文件夹": "Model directory looks like a ComfyUI folder", "「模型目录」填的是 ComfyUI 的 models 文件夹。\n\n如果要用 ComfyUI 的模型，请把它填到「ComfyUI 模型目录」，并清空「模型目录」；否则 tela 只会识别这个目录 vae 根文件夹里的 VAE，不会识别 ComfyUI 子文件夹里的 VAE，可能会一直提示缺 vae。\n\n你可以让插件自动改填并保存，也可以按当前设置继续保存。": `The "Model directory" currently points to ComfyUI's models folder.
@@ -1231,7 +1256,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(createDynamicRules, "createDynamicRules");
 
   // src/client/i18n/runtime.js
-  var rawH = react_default.createElement;
+  var rawH = import_react.default.createElement;
   var LANG_KEY = "tela-workbench.lang.v1";
   var uiLang = "zh";
   try {
@@ -1259,8 +1284,8 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(setUiLang, "setUiLang");
   function useUiLang() {
-    const [, setTick] = react_default.useState(0);
-    react_default.useEffect(() => {
+    const [, setTick] = import_react.default.useState(0);
+    import_react.default.useEffect(() => {
       const listener = /* @__PURE__ */ __name(() => setTick((value) => value + 1), "listener");
       langListeners.add(listener);
       return () => {
@@ -1297,8 +1322,8 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(setShowHeaderEntry, "setShowHeaderEntry");
   function useShowHeaderEntry() {
-    const [, setTick] = react_default.useState(0);
-    react_default.useEffect(() => {
+    const [, setTick] = import_react.default.useState(0);
+    import_react.default.useEffect(() => {
       const listener = /* @__PURE__ */ __name(() => setTick((value) => value + 1), "listener");
       headerEntryListeners.add(listener);
       return () => {
@@ -1920,6 +1945,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ensureStyles, "ensureStyles");
 
   // src/client/api.js
+  var import_react2 = __toESM(require_react(), 1);
   var PROMPT_PREF_KEY = "tela-workbench.prompt-prefs.v1";
   var PROMPT_GROUP_IDS = ["fl", "ref", "long"];
   var PROMPT_GROUP_LABELS = { fl: "首尾帧", ref: "参考图", long: "长视频" };
@@ -2546,7 +2572,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     return clientCtx;
   }
   __name(getClientCtx, "getClientCtx");
-  var ShellMenuContext = react_default.createContext(null);
+  var ShellMenuContext = import_react2.default.createContext(null);
   function computeShellMenuPos(triggerEl, shellEl, opts) {
     const rect = triggerEl.getBoundingClientRect();
     const shell = shellEl ? shellEl.getBoundingClientRect() : {
@@ -2590,6 +2616,36 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(computeShellMenuPos, "computeShellMenuPos");
   var shotCounter = 0;
   var freshShotId = /* @__PURE__ */ __name(() => "s" + ++shotCounter + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), "freshShotId");
+  var newShot = /* @__PURE__ */ __name((audio = "auto") => ({
+    id: freshShotId(),
+    name: "",
+    first: "",
+    last: "",
+    prompt: "",
+    seconds: 15,
+    seed: "-1",
+    ratio: "9:16",
+    mp: 1,
+    audio,
+    manual: false,
+    sizeText: "",
+    framesText: "",
+    latentSplit: "4+2",
+    latentScale: "2",
+    ref1: "",
+    ref2: "",
+    ref3: "",
+    ref4: "",
+    ref5: "",
+    ref6: "",
+    ref7: "",
+    ref8: "",
+    ref9: "",
+    audio1: "",
+    audio2: "",
+    audio3: "",
+    audio4: ""
+  }), "newShot");
   var newLongSegment = /* @__PURE__ */ __name((seconds) => ({
     id: freshShotId(),
     prompt: "",
@@ -2627,7 +2683,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }
     return parts;
   }, "parseLongSegments");
-  var FPS2 = 24;
+  var FPS = 24;
   var RATIOS = [["9:16", [9, 16]], ["16:9", [16, 9]], ["1:1", [1, 1]], ["4:3", [4, 3]], ["3:4", [3, 4]], ["21:9", [21, 9]], ["3:2", [3, 2]], ["2:3", [2, 3]]];
   var RATIO_MAP = Object.fromEntries(RATIOS);
   function solveSize(parts, megapixels) {
@@ -2647,7 +2703,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(snapFrameCount, "snapFrameCount");
   function framesForSeconds(seconds) {
-    const target = Math.max(5, Math.round((Number(seconds) || 15) * FPS2));
+    const target = Math.max(5, Math.round((Number(seconds) || 15) * FPS));
     return snapFrameCount(target);
   }
   __name(framesForSeconds, "framesForSeconds");
@@ -2762,6 +2818,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(uploadWithProgress, "uploadWithProgress");
 
   // src/client/components/primitives.js
+  var import_react3 = __toESM(require_react(), 1);
   function Icon(owner) {
     const size = owner && owner.size || 18;
     return h(
@@ -2833,9 +2890,9 @@ You can let the plugin move the path and save, or continue saving with the curre
   }, props)), "input");
   function NumberBox({ value, min, max, step, onCommit, placeholder, title, style }) {
     const shown = value === void 0 || value === null ? "" : String(value);
-    const [text, setText] = react_default.useState(shown);
-    const [focused, setFocused] = react_default.useState(false);
-    react_default.useEffect(() => {
+    const [text, setText] = import_react3.default.useState(shown);
+    const [focused, setFocused] = import_react3.default.useState(false);
+    import_react3.default.useEffect(() => {
       if (!focused) setText(shown);
     }, [shown, focused]);
     const commit = /* @__PURE__ */ __name(() => {
@@ -2893,7 +2950,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(bar, "bar");
   function ConfirmDialog({ title, detail, confirmLabel, cancelLabel, onConfirm, onCancel, extraLabel, onExtra }) {
-    react_default.useEffect(() => {
+    import_react3.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onCancel();
       }, "onKey");
@@ -2983,7 +3040,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(ConfirmDialog, "ConfirmDialog");
   function MergeDialog({ paths, onMove, onRemove, onConfirm, onCancel }) {
-    react_default.useEffect(() => {
+    import_react3.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onCancel();
       }, "onKey");
@@ -3118,27 +3175,27 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(MergeDialog, "MergeDialog");
   function Lightbox({ file, onClose }) {
-    const [view, setView] = react_default.useState({ scale: 1, x: 0, y: 0 });
-    const [dragging, setDragging] = react_default.useState(false);
-    const overlayRef = react_default.useRef(null);
-    const dragRef = react_default.useRef(null);
-    const dragMovedRef = react_default.useRef(false);
-    const suppressClickRef = react_default.useRef(false);
-    react_default.useEffect(() => {
+    const [view, setView] = import_react3.default.useState({ scale: 1, x: 0, y: 0 });
+    const [dragging, setDragging] = import_react3.default.useState(false);
+    const overlayRef = import_react3.default.useRef(null);
+    const dragRef = import_react3.default.useRef(null);
+    const dragMovedRef = import_react3.default.useRef(false);
+    const suppressClickRef = import_react3.default.useRef(false);
+    import_react3.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onClose();
       }, "onKey");
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }, [onClose]);
-    react_default.useEffect(() => {
+    import_react3.default.useEffect(() => {
       setView({ scale: 1, x: 0, y: 0 });
       setDragging(false);
       dragRef.current = null;
       dragMovedRef.current = false;
       suppressClickRef.current = false;
     }, [file]);
-    react_default.useEffect(() => {
+    import_react3.default.useEffect(() => {
       const node = overlayRef.current;
       if (!node) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -3391,12 +3448,13 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(JobRow, "JobRow");
 
   // src/client/components/media-slots.js
-  function ImageBox({ file, active: active2, onFile, onOpen, onMeta, onClear, accept, fill }) {
-    const [broken, setBroken] = react_default.useState(false);
-    const [over, setOver] = react_default.useState(false);
-    const [hovered, setHovered] = react_default.useState(false);
-    const lastPointerTypeRef = react_default.useRef("");
-    react_default.useEffect(() => {
+  var import_react4 = __toESM(require_react(), 1);
+  function ImageBox({ file, active, onFile, onOpen, onMeta, onClear, accept, fill }) {
+    const [broken, setBroken] = import_react4.default.useState(false);
+    const [over, setOver] = import_react4.default.useState(false);
+    const [hovered, setHovered] = import_react4.default.useState(false);
+    const lastPointerTypeRef = import_react4.default.useRef("");
+    import_react4.default.useEffect(() => {
       setBroken(false);
     }, [file]);
     const showImage = Boolean(file) && !broken;
@@ -3434,8 +3492,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           borderRadius: 12,
           overflow: "hidden",
           background: over ? c.layer1 : showImage ? c.layer2 : EMPTY_SLOT_BG,
-          border: "1px " + (showImage ? "solid" : "dashed") + " " + (over || active2 ? c.brand : showImage ? c.borderStrong : EMPTY_SLOT_BORDER),
-          boxShadow: active2 ? "inset 0 0 0 1px " + c.brand : "none"
+          border: "1px " + (showImage ? "solid" : "dashed") + " " + (over || active ? c.brand : showImage ? c.borderStrong : EMPTY_SLOT_BORDER),
+          boxShadow: active ? "inset 0 0 0 1px " + c.brand : "none"
         }
       },
       showImage ? h("img", {
@@ -3608,11 +3666,11 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(VideoSlot, "VideoSlot");
   function VideoModal({ playing, onClose, onReveal }) {
     useUiLang();
-    const [blobUrl, setBlobUrl] = react_default.useState("");
-    const [loading, setLoading] = react_default.useState(true);
-    const [loadError, setLoadError] = react_default.useState("");
-    const [attempt, setAttempt] = react_default.useState(0);
-    react_default.useEffect(() => {
+    const [blobUrl, setBlobUrl] = import_react4.default.useState("");
+    const [loading, setLoading] = import_react4.default.useState(true);
+    const [loadError, setLoadError] = import_react4.default.useState("");
+    const [attempt, setAttempt] = import_react4.default.useState(0);
+    import_react4.default.useEffect(() => {
       let cancelled = false;
       let objectUrl = "";
       const controller = new AbortController();
@@ -3786,8 +3844,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(VideoModal, "VideoModal");
-  function ImageSlot({ label, file, dims, active: active2, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
-    const inputRef = react_default.useRef(null);
+  function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
+    const inputRef = import_react4.default.useRef(null);
     const pick = /* @__PURE__ */ __name((event) => {
       event.stopPropagation();
       onSelect();
@@ -3818,7 +3876,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           fontSize: 12,
           outline: "none",
           cursor: "default",
-          color: active2 ? c.brand : file ? c.text : c.text2
+          color: active ? c.brand : file ? c.text : c.text2
         }
       },
       h(
@@ -3838,7 +3896,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         label,
         dims ? h("span", { style: { fontSize: 11, opacity: 0.8 } }, dims) : null
       ),
-      h(ImageBox, { file, active: active2, onFile, onOpen, onMeta, onClear, accept, fill }),
+      h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept, fill }),
       h(
         "div",
         { style: { display: "flex", gap: 6, marginTop: 2, flexWrap: "wrap", justifyContent: "center" } },
@@ -3880,7 +3938,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(ImageSlot, "ImageSlot");
   function ImageAddTile({ label, onAdd }) {
-    const [hovered, setHovered] = react_default.useState(false);
+    const [hovered, setHovered] = import_react4.default.useState(false);
     return h(
       "div",
       {
@@ -3929,9 +3987,9 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(ImageAddTile, "ImageAddTile");
   function AudioSlot({ file, label, tag, onFile, onClear, onPlay }) {
-    const [over, setOver] = react_default.useState(false);
-    const [meta, setMeta] = react_default.useState(null);
-    react_default.useEffect(() => {
+    const [over, setOver] = import_react4.default.useState(false);
+    const [meta, setMeta] = import_react4.default.useState(null);
+    import_react4.default.useEffect(() => {
       if (!file) {
         setMeta(null);
         return void 0;
@@ -4029,6 +4087,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(AudioSlot, "AudioSlot");
 
   // src/client/components/mask-editor.js
+  var import_react5 = __toESM(require_react(), 1);
   var MASK_EDITOR_MAX_SIDE = 2048;
   function maskPxValue(raw) {
     const value = Number(raw);
@@ -4119,9 +4178,9 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(floodFillMaskHoles, "floodFillMaskHoles");
   function MaskSlot({ label, file, dims, disabled, onEdit }) {
-    const [broken, setBroken] = react_default.useState(false);
-    const [hovered, setHovered] = react_default.useState(false);
-    react_default.useEffect(() => {
+    const [broken, setBroken] = import_react5.default.useState(false);
+    const [hovered, setHovered] = import_react5.default.useState(false);
+    import_react5.default.useEffect(() => {
       setBroken(false);
     }, [file]);
     const showImage = Boolean(file) && !broken;
@@ -4258,46 +4317,46 @@ You can let the plugin move the path and save, or continue saving with the curre
     maskFeather,
     maskInvert
   }) {
-    const [loading, setLoading] = react_default.useState(true);
-    const [loadError, setLoadError] = react_default.useState("");
-    const [dims, setDims] = react_default.useState(null);
-    const [tool, setTool] = react_default.useState("brush");
-    const [brushSize, setBrushSize] = react_default.useState(28);
-    const [autoFill, setAutoFill] = react_default.useState(true);
-    const [hasPaint, setHasPaint] = react_default.useState(false);
-    const [saving, setSaving] = react_default.useState(false);
-    const [error, setError] = react_default.useState("");
-    const [zoom, setZoom] = react_default.useState(null);
-    const [stageSize, setStageSize] = react_default.useState({ w: 0, h: 0 });
-    const [overlayOpacity, setOverlayOpacity] = react_default.useState(55);
-    const [historyTick, setHistoryTick] = react_default.useState(0);
-    const [maskGrowValue, setMaskGrowValue] = react_default.useState(() => maskPxValue(maskGrow));
-    const [maskFeatherValue, setMaskFeatherValue] = react_default.useState(() => maskPxValue(maskFeather));
-    const [maskInvertValue, setMaskInvertValue] = react_default.useState(() => Boolean(maskInvert));
-    const initialRef = react_default.useRef({ basePath, maskPath });
-    const viewRef = react_default.useRef(null);
-    const sourceRef = react_default.useRef(null);
-    const paintRef = react_default.useRef(null);
-    const paintCtxRef = react_default.useRef(null);
-    const tintRef = react_default.useRef(null);
-    const stageRef = react_default.useRef(null);
-    const ringRef = react_default.useRef(null);
-    const dialogRef = react_default.useRef(null);
-    const cursorClientRef = react_default.useRef(null);
-    const zoomRef = react_default.useRef(null);
-    const pendingZoomAnchorRef = react_default.useRef(null);
-    const initialPaintRef = react_default.useRef(null);
-    const historyRef = react_default.useRef([]);
-    const historyIndexRef = react_default.useRef(0);
-    const currentStrokeRef = react_default.useRef(null);
-    const drawingRef = react_default.useRef(false);
-    const lastPointRef = react_default.useRef(null);
-    const baseSizeRef = react_default.useRef(null);
-    const autoFillRef = react_default.useRef(true);
-    react_default.useEffect(() => {
+    const [loading, setLoading] = import_react5.default.useState(true);
+    const [loadError, setLoadError] = import_react5.default.useState("");
+    const [dims, setDims] = import_react5.default.useState(null);
+    const [tool, setTool] = import_react5.default.useState("brush");
+    const [brushSize, setBrushSize] = import_react5.default.useState(28);
+    const [autoFill, setAutoFill] = import_react5.default.useState(true);
+    const [hasPaint, setHasPaint] = import_react5.default.useState(false);
+    const [saving, setSaving] = import_react5.default.useState(false);
+    const [error, setError] = import_react5.default.useState("");
+    const [zoom, setZoom] = import_react5.default.useState(null);
+    const [stageSize, setStageSize] = import_react5.default.useState({ w: 0, h: 0 });
+    const [overlayOpacity, setOverlayOpacity] = import_react5.default.useState(55);
+    const [historyTick, setHistoryTick] = import_react5.default.useState(0);
+    const [maskGrowValue, setMaskGrowValue] = import_react5.default.useState(() => maskPxValue(maskGrow));
+    const [maskFeatherValue, setMaskFeatherValue] = import_react5.default.useState(() => maskPxValue(maskFeather));
+    const [maskInvertValue, setMaskInvertValue] = import_react5.default.useState(() => Boolean(maskInvert));
+    const initialRef = import_react5.default.useRef({ basePath, maskPath });
+    const viewRef = import_react5.default.useRef(null);
+    const sourceRef = import_react5.default.useRef(null);
+    const paintRef = import_react5.default.useRef(null);
+    const paintCtxRef = import_react5.default.useRef(null);
+    const tintRef = import_react5.default.useRef(null);
+    const stageRef = import_react5.default.useRef(null);
+    const ringRef = import_react5.default.useRef(null);
+    const dialogRef = import_react5.default.useRef(null);
+    const cursorClientRef = import_react5.default.useRef(null);
+    const zoomRef = import_react5.default.useRef(null);
+    const pendingZoomAnchorRef = import_react5.default.useRef(null);
+    const initialPaintRef = import_react5.default.useRef(null);
+    const historyRef = import_react5.default.useRef([]);
+    const historyIndexRef = import_react5.default.useRef(0);
+    const currentStrokeRef = import_react5.default.useRef(null);
+    const drawingRef = import_react5.default.useRef(false);
+    const lastPointRef = import_react5.default.useRef(null);
+    const baseSizeRef = import_react5.default.useRef(null);
+    const autoFillRef = import_react5.default.useRef(true);
+    import_react5.default.useEffect(() => {
       autoFillRef.current = autoFill;
     }, [autoFill]);
-    react_default.useEffect(() => {
+    import_react5.default.useEffect(() => {
       const stage = stageRef.current;
       if (!stage) return void 0;
       const measure = /* @__PURE__ */ __name(() => setStageSize((previous) => {
@@ -4318,7 +4377,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         window.removeEventListener("resize", measure);
       };
     }, []);
-    react_default.useEffect(() => {
+    import_react5.default.useEffect(() => {
       let cancelled = false;
       setLoading(true);
       setLoadError("");
@@ -4414,7 +4473,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         cancelled = true;
       };
     }, []);
-    react_default.useLayoutEffect(() => {
+    import_react5.default.useLayoutEffect(() => {
       const dialog = dialogRef.current;
       if (!dialog) return void 0;
       if (typeof dialog.showModal === "function") {
@@ -4480,10 +4539,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     const backingScale = dims ? Math.min(1, displayW * dpr / dims.w, displayH * dpr / dims.h) : 0;
     const viewPixelW = dims ? Math.max(1, Math.round(dims.w * backingScale)) : 0;
     const viewPixelH = dims ? Math.max(1, Math.round(dims.h * backingScale)) : 0;
-    react_default.useLayoutEffect(() => {
+    import_react5.default.useLayoutEffect(() => {
       if (!loading && dims) renderOverlay(autoFillRef.current);
     }, [loading, dims, autoFill, overlayOpacity, maskInvertValue, viewPixelW, viewPixelH]);
-    react_default.useEffect(() => {
+    import_react5.default.useEffect(() => {
       zoomRef.current = zoom;
     }, [zoom]);
     const setZoomValue = /* @__PURE__ */ __name((next) => {
@@ -4527,10 +4586,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       ring.style.borderColor = tool === "eraser" ? "rgba(116, 192, 255, 0.95)" : "rgba(255, 255, 255, 0.95)";
       ring.style.background = tool === "eraser" ? "rgba(0, 0, 0, 0.18)" : "rgba(255, 255, 255, 0.10)";
     }, "updateCursorRing");
-    react_default.useEffect(() => {
+    import_react5.default.useEffect(() => {
       updateCursorRing();
     }, [brushSize, tool, viewScale, stageSize.w, stageSize.h, loading, dims]);
-    react_default.useEffect(() => {
+    import_react5.default.useEffect(() => {
       const stage = stageRef.current;
       if (!stage) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -4556,7 +4615,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       stage.addEventListener("wheel", onWheel, { passive: false });
       return () => stage.removeEventListener("wheel", onWheel);
     }, [loading, fitScale]);
-    react_default.useLayoutEffect(() => {
+    import_react5.default.useLayoutEffect(() => {
       const anchor = pendingZoomAnchorRef.current;
       if (!anchor) return;
       pendingZoomAnchorRef.current = null;
@@ -4629,7 +4688,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       renderOverlay(autoFillRef.current);
       setHistoryTick((value) => value + 1);
     }, "redo");
-    react_default.useEffect(() => {
+    import_react5.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (loading || saving) return;
         if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -4776,14 +4835,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       setSaving(true);
       setError("");
       try {
-        const active2 = autoFillRef.current ? floodFillMaskHoles(paint) || paint : paint;
+        const active = autoFillRef.current ? floodFillMaskHoles(paint) || paint : paint;
         const finalCanvas = document.createElement("canvas");
         finalCanvas.width = baseSize.w;
         finalCanvas.height = baseSize.h;
         const fctx = finalCanvas.getContext("2d");
         fctx.fillStyle = "#000";
         fctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
-        fctx.drawImage(active2, 0, 0, finalCanvas.width, finalCanvas.height);
+        fctx.drawImage(active, 0, 0, finalCanvas.width, finalCanvas.height);
         const blob = await new Promise((resolve, reject) => {
           finalCanvas.toBlob((result) => {
             if (result) resolve(result);
@@ -5226,8 +5285,9 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(MaskEditorModal, "MaskEditorModal");
 
   // src/client/components/docs.js
+  var import_react6 = __toESM(require_react(), 1);
   function DocModal({ title, onClose, children }) {
-    react_default.useEffect(() => {
+    import_react6.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onClose();
       }, "onKey");
@@ -5855,9 +5915,10 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ThanksDoc, "ThanksDoc");
 
   // src/client/components/engine-controls.js
+  var import_react7 = __toESM(require_react(), 1);
   function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning, mobileExpanded, onToggleMobileExpanded, mobileSysSummary, mobileModelLabel, mobileAlert, mobileNeedsConfig, onMobileConfigure }) {
-    const [installDir, setInstallDir] = react_default.useState("");
-    const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = react_default.useState("");
+    const [installDir, setInstallDir] = import_react7.default.useState("");
+    const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = import_react7.default.useState("");
     const installRoot = String(engine.exe || "").replace(/[\\/]bin[\\/]tela\.exe$/i, "");
     const relPath = /* @__PURE__ */ __name((value) => {
       const text = String(value || "");
@@ -6655,16 +6716,16 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(PreflightModal, "PreflightModal");
-  function ModelNavTab({ id, label, active: active2, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
-    const shellMenu = react_default.useContext(ShellMenuContext);
-    const menuIdRef = react_default.useRef("nav-" + id);
-    const [open, setOpen] = react_default.useState(false);
-    const [menuPos, setMenuPos] = react_default.useState(null);
-    const wrapRef = react_default.useRef(null);
-    const versionRef = react_default.useRef(null);
-    const menuElRef = react_default.useRef(null);
-    const menuNodeRef = react_default.useRef(null);
-    react_default.useEffect(() => {
+  function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+    const shellMenu = import_react7.default.useContext(ShellMenuContext);
+    const menuIdRef = import_react7.default.useRef("nav-" + id);
+    const [open, setOpen] = import_react7.default.useState(false);
+    const [menuPos, setMenuPos] = import_react7.default.useState(null);
+    const wrapRef = import_react7.default.useRef(null);
+    const versionRef = import_react7.default.useRef(null);
+    const menuElRef = import_react7.default.useRef(null);
+    const menuNodeRef = import_react7.default.useRef(null);
+    import_react7.default.useEffect(() => {
       if (!open) return void 0;
       const closeOnOutside = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -6703,26 +6764,26 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [open, panelRef]);
-    react_default.useEffect(() => {
-      if (!active2) setOpen(false);
-    }, [active2]);
-    react_default.useEffect(() => {
+    import_react7.default.useEffect(() => {
+      if (!active) setOpen(false);
+    }, [active]);
+    import_react7.default.useEffect(() => {
       if (!shellMenu) return void 0;
       const mid = menuIdRef.current;
-      if (open && active2 && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
+      if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
       else shellMenu.hide(mid);
       return void 0;
-    }, [open, active2, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
-    react_default.useEffect(() => () => {
+    }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
+    import_react7.default.useEffect(() => () => {
       if (shellMenu) shellMenu.hide(menuIdRef.current);
     }, [shellMenu]);
-    if (!active2 || !pageId || !pageInfo) {
+    if (!active || !pageId || !pageInfo) {
       menuNodeRef.current = null;
       return h("button", {
         type: "button",
         onClick: /* @__PURE__ */ __name(() => onSetTab(id), "onClick"),
-        className: "tw-nav-tab" + (active2 ? " is-active" : ""),
-        "aria-current": active2 ? "page" : void 0,
+        className: "tw-nav-tab" + (active ? " is-active" : ""),
+        "aria-current": active ? "page" : void 0,
         title: label
       }, label);
     }
@@ -7019,15 +7080,15 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(SubmitEngineHint, "SubmitEngineHint");
   function EngineStartControl({ pageId, functionId, pages, engine, busy, workRunning, onStart, onChooseVersion, onConfigure, panelRef }) {
-    const [open, setOpen] = react_default.useState(false);
-    const shellMenu = react_default.useContext(ShellMenuContext);
-    const menuIdRef = react_default.useRef("engine-start");
-    const menuElRef = react_default.useRef(null);
-    const menuNodeRef = react_default.useRef(null);
-    const [groupFunction, setGroupFunction] = react_default.useState(functionId || "fl");
-    const [menuPos, setMenuPos] = react_default.useState(null);
-    const wrapRef = react_default.useRef(null);
-    react_default.useEffect(() => {
+    const [open, setOpen] = import_react7.default.useState(false);
+    const shellMenu = import_react7.default.useContext(ShellMenuContext);
+    const menuIdRef = import_react7.default.useRef("engine-start");
+    const menuElRef = import_react7.default.useRef(null);
+    const menuNodeRef = import_react7.default.useRef(null);
+    const [groupFunction, setGroupFunction] = import_react7.default.useState(functionId || "fl");
+    const [menuPos, setMenuPos] = import_react7.default.useState(null);
+    const wrapRef = import_react7.default.useRef(null);
+    import_react7.default.useEffect(() => {
       if (!open) return void 0;
       const onPointer = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -7065,7 +7126,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [open, panelRef]);
-    react_default.useEffect(() => () => {
+    import_react7.default.useEffect(() => () => {
       if (shellMenu) shellMenu.hide(menuIdRef.current);
     }, [shellMenu]);
     const page = pages && pages[pageId];
@@ -7204,7 +7265,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         ) : null
       )
     ) : null;
-    react_default.useEffect(() => {
+    import_react7.default.useEffect(() => {
       if (!shellMenu) return void 0;
       const mid = menuIdRef.current;
       if (open && menuNode) shellMenu.show(mid, menuNode, () => setOpen(false));
@@ -7250,6 +7311,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(EngineStartControl, "EngineStartControl");
 
   // src/client/components/dsh-slots.js
+  var import_react8 = __toESM(require_react(), 1);
   function OpenInSidebar() {
     const lang = useUiLang();
     const visible = useShowHeaderEntry();
@@ -7257,7 +7319,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const label = lang === "en" ? "Open Tela Workbench in the right sidebar" : "在右侧栏打开 Tela 工作台";
     const open = /* @__PURE__ */ __name(() => {
       try {
-        const right = getClientCtx() && (getClientCtx().sidebarRight || getClientCtx().get("sidebarRight"));
+        const currentCtx = getClientCtx();
+        const right = currentCtx && (currentCtx.sidebarRight || currentCtx.get("sidebarRight"));
         if (!right || typeof right.openTab !== "function") return;
         right.openTab(WORKBENCH_KIND);
       } catch (error) {
@@ -7312,7 +7375,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(PluginBundleConfig, "PluginBundleConfig");
-  var PanelBoundary = class extends react_default.Component {
+  var PanelBoundary = class extends import_react8.default.Component {
     static {
       __name(this, "PanelBoundary");
     }
@@ -7352,16 +7415,17 @@ You can let the plugin move the path and save, or continue saving with the curre
   };
 
   // src/client/modals/prompt-modals.js
+  var import_react9 = __toESM(require_react(), 1);
   function PromptProfileMenuButton({ group, profile, profiles, onSelectProfile, onManage, panelRef, leadingAction, unified }) {
-    const shellMenu = react_default.useContext(ShellMenuContext);
-    const menuIdRef = react_default.useRef("prompt-" + Math.random().toString(36).slice(2, 9));
-    const [open, setOpen] = react_default.useState(false);
-    const [menuPos, setMenuPos] = react_default.useState(null);
-    const wrapRef = react_default.useRef(null);
-    const buttonRef = react_default.useRef(null);
-    const menuElRef = react_default.useRef(null);
-    const menuNodeRef = react_default.useRef(null);
-    react_default.useEffect(() => {
+    const shellMenu = import_react9.default.useContext(ShellMenuContext);
+    const menuIdRef = import_react9.default.useRef("prompt-" + Math.random().toString(36).slice(2, 9));
+    const [open, setOpen] = import_react9.default.useState(false);
+    const [menuPos, setMenuPos] = import_react9.default.useState(null);
+    const wrapRef = import_react9.default.useRef(null);
+    const buttonRef = import_react9.default.useRef(null);
+    const menuElRef = import_react9.default.useRef(null);
+    const menuNodeRef = import_react9.default.useRef(null);
+    import_react9.default.useEffect(() => {
       if (!open) return void 0;
       const closeOnOutside = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -7400,7 +7464,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [open, panelRef]);
-    react_default.useEffect(() => {
+    import_react9.default.useEffect(() => {
       setOpen(false);
     }, [group]);
     const profileName = profile && profile.name ? profile.name : PROMPT_DEFAULT_NAME;
@@ -7515,14 +7579,14 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("span", { className: "tw-menu-name" }, "管理提示词风格…")
       )
     ) : null;
-    react_default.useEffect(() => {
+    import_react9.default.useEffect(() => {
       if (!shellMenu) return void 0;
       const id = menuIdRef.current;
       if (open && menuNode) shellMenu.show(id, menuNode, () => setOpen(false));
       else shellMenu.hide(id);
       return void 0;
     }, [open, menuPos, profiles, profile, shellMenu]);
-    react_default.useEffect(() => () => {
+    import_react9.default.useEffect(() => () => {
       if (shellMenu) shellMenu.hide(menuIdRef.current);
     }, [shellMenu]);
     return h(
@@ -7591,14 +7655,14 @@ You can let the plugin move the path and save, or continue saving with the curre
   function PromptManagerModal({ initialGroup, profiles, prefs, onClose, onSave }) {
     const groups = PROMPT_GROUP_IDS;
     const startGroup = groups.includes(initialGroup) ? initialGroup : "fl";
-    const [draft, setDraft] = react_default.useState(() => JSON.parse(JSON.stringify(profiles || fallbackPromptProfiles())));
-    const initialFingerprintRef = react_default.useRef(JSON.stringify(draft));
-    const [group, setGroup] = react_default.useState(startGroup);
-    const [view, setView] = react_default.useState("list");
-    const [profileId, setProfileId] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [error, setError] = react_default.useState("");
-    const [closeConfirm, setCloseConfirm] = react_default.useState(false);
+    const [draft, setDraft] = import_react9.default.useState(() => JSON.parse(JSON.stringify(profiles || fallbackPromptProfiles())));
+    const initialFingerprintRef = import_react9.default.useRef(JSON.stringify(draft));
+    const [group, setGroup] = import_react9.default.useState(startGroup);
+    const [view, setView] = import_react9.default.useState("list");
+    const [profileId, setProfileId] = import_react9.default.useState("");
+    const [busy, setBusy] = import_react9.default.useState(false);
+    const [error, setError] = import_react9.default.useState("");
+    const [closeConfirm, setCloseConfirm] = import_react9.default.useState(false);
     const list = Array.isArray(draft[group]) ? draft[group] : [];
     const current = profileId ? list.find((item) => item.id === profileId) || null : null;
     const dirty = JSON.stringify(draft) !== initialFingerprintRef.current;
@@ -8281,13 +8345,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     onSetFixedBase
   }) {
     const list = Array.isArray(templates) ? templates : [];
-    const [view, setView] = react_default.useState(startNew ? "edit" : "list");
-    const [editingId, setEditingId] = react_default.useState("");
-    const [name, setName] = react_default.useState(initialName || "");
-    const [text, setText] = react_default.useState(initialText || "");
-    const [error, setError] = react_default.useState("");
-    const [pendingDelete, setPendingDelete] = react_default.useState("");
-    react_default.useEffect(() => {
+    const [view, setView] = import_react9.default.useState(startNew ? "edit" : "list");
+    const [editingId, setEditingId] = import_react9.default.useState("");
+    const [name, setName] = import_react9.default.useState(initialName || "");
+    const [text, setText] = import_react9.default.useState(initialText || "");
+    const [error, setError] = import_react9.default.useState("");
+    const [pendingDelete, setPendingDelete] = import_react9.default.useState("");
+    import_react9.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onClose();
       }, "onKey");
@@ -8608,16 +8672,17 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ImagePromptTemplateModal, "ImagePromptTemplateModal");
 
   // src/client/modals/model-config-home-modal.js
+  var import_react10 = __toESM(require_react(), 1);
   function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
-    const [pendingDelete, setPendingDelete] = react_default.useState("");
-    const [scanDirs, setScanDirs] = react_default.useState(null);
-    const [candidateCounts, setCandidateCounts] = react_default.useState(null);
-    const [gpuProfile, setGpuProfile] = react_default.useState(null);
-    const [scanning, setScanning] = react_default.useState(true);
-    const [scanError, setScanError] = react_default.useState("");
-    const scanReqRef = react_default.useRef(0);
-    const mountedRef = react_default.useRef(true);
-    react_default.useEffect(() => () => {
+    const [pendingDelete, setPendingDelete] = import_react10.default.useState("");
+    const [scanDirs, setScanDirs] = import_react10.default.useState(null);
+    const [candidateCounts, setCandidateCounts] = import_react10.default.useState(null);
+    const [gpuProfile, setGpuProfile] = import_react10.default.useState(null);
+    const [scanning, setScanning] = import_react10.default.useState(true);
+    const [scanError, setScanError] = import_react10.default.useState("");
+    const scanReqRef = import_react10.default.useRef(0);
+    const mountedRef = import_react10.default.useRef(true);
+    import_react10.default.useEffect(() => () => {
       mountedRef.current = false;
     }, []);
     const loadScanInfo = /* @__PURE__ */ __name(async (rescan) => {
@@ -8648,7 +8713,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && scanReqRef.current === reqId) setScanning(false);
       }
     }, "loadScanInfo");
-    react_default.useEffect(() => {
+    import_react10.default.useEffect(() => {
       loadScanInfo(false);
     }, []);
     const addComfyDirectory = /* @__PURE__ */ __name(async () => {
@@ -8875,30 +8940,31 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ModelConfigHomeModal, "ModelConfigHomeModal");
 
   // src/client/modals/model-config-modal.js
+  var import_react11 = __toESM(require_react(), 1);
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
-    const [pageId, setPageId] = react_default.useState(initialPageId || "fl");
-    const [data, setData] = react_default.useState(null);
-    const [draft, setDraft] = react_default.useState(null);
-    const [validation, setValidation] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    const [loadError, setLoadError] = react_default.useState("");
-    const [saving, setSaving] = react_default.useState(false);
-    const [error, setError] = react_default.useState("");
-    const [notice, setNotice] = react_default.useState("");
-    const [dirty, setDirty] = react_default.useState(false);
-    const [confirmRoles, setConfirmRoles] = react_default.useState({});
-    const [confirmMigration, setConfirmMigration] = react_default.useState(false);
-    const [picking, setPicking] = react_default.useState("");
-    const [pairingNote, setPairingNote] = react_default.useState("");
-    const [liveRanked, setLiveRanked] = react_default.useState(null);
-    const [confirmDialog, setConfirmDialog] = react_default.useState(null);
-    const initialSelectionRef = react_default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
-    const lastSelectionRef = react_default.useRef(initialSelectionRef.current);
-    const seqRef = react_default.useRef(0);
-    const suggestSeqRef = react_default.useRef(0);
-    const mountedRef = react_default.useRef(true);
-    const autoActivateRef = react_default.useRef(Boolean(startNew));
-    react_default.useEffect(() => () => {
+    const [pageId, setPageId] = import_react11.default.useState(initialPageId || "fl");
+    const [data, setData] = import_react11.default.useState(null);
+    const [draft, setDraft] = import_react11.default.useState(null);
+    const [validation, setValidation] = import_react11.default.useState(null);
+    const [loading, setLoading] = import_react11.default.useState(true);
+    const [loadError, setLoadError] = import_react11.default.useState("");
+    const [saving, setSaving] = import_react11.default.useState(false);
+    const [error, setError] = import_react11.default.useState("");
+    const [notice, setNotice] = import_react11.default.useState("");
+    const [dirty, setDirty] = import_react11.default.useState(false);
+    const [confirmRoles, setConfirmRoles] = import_react11.default.useState({});
+    const [confirmMigration, setConfirmMigration] = import_react11.default.useState(false);
+    const [picking, setPicking] = import_react11.default.useState("");
+    const [pairingNote, setPairingNote] = import_react11.default.useState("");
+    const [liveRanked, setLiveRanked] = import_react11.default.useState(null);
+    const [confirmDialog, setConfirmDialog] = import_react11.default.useState(null);
+    const initialSelectionRef = import_react11.default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
+    const lastSelectionRef = import_react11.default.useRef(initialSelectionRef.current);
+    const seqRef = import_react11.default.useRef(0);
+    const suggestSeqRef = import_react11.default.useRef(0);
+    const mountedRef = import_react11.default.useRef(true);
+    const autoActivateRef = import_react11.default.useRef(Boolean(startNew));
+    import_react11.default.useEffect(() => () => {
       mountedRef.current = false;
       suggestSeqRef.current += 1;
     }, []);
@@ -9617,7 +9683,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
     }
     __name(shell, "shell");
-    react_default.useEffect(() => {
+    import_react11.default.useEffect(() => {
       fetchPage(initialPageId || "fl", initialSelectionRef.current);
       return () => {
         seqRef.current += 1;
@@ -10786,6 +10852,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ModelConfigModal, "ModelConfigModal");
 
   // src/client/tool-views/image-tool-view.js
+  var import_react12 = __toESM(require_react(), 1);
   function telaToolImageUrl(filePath) {
     return API + "/image?path=" + encodeURIComponent(String(filePath || ""));
   }
@@ -10795,7 +10862,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const fallbackSrc = props && props.fallbackSrc ? props.fallbackSrc : "";
     const loadImage = props && props.loadImage;
     const alt = props && props.alt ? props.alt : "";
-    const [src, setSrc] = react_default.useState(() => {
+    const [src, setSrc] = import_react12.default.useState(() => {
       if (attachment && loadImage && typeof loadImage.peek === "function") {
         try {
           return loadImage.peek(attachment) || "";
@@ -10805,8 +10872,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return "";
     });
-    const [failed, setFailed] = react_default.useState(false);
-    react_default.useEffect(() => {
+    const [failed, setFailed] = import_react12.default.useState(false);
+    import_react12.default.useEffect(() => {
       let alive = true;
       if (src) return () => {
         alive = false;
@@ -10981,7 +11048,42 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/tabs/long-video-tab.js
   function renderLongVideoTab(ctx) {
-    const { activePromptProfile, addLongSegment, cancelLongFilm, changePromptProfile, engine, framesFor, imageBusyNow, jobs, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot, longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment, promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm, setLongSegmentCount, setLongSlot, setPlaying, setZoom, shellRef, splitLongMaster, startLongFilm, state, uploadLongFirst, upscalesActiveNow, workInProgress } = ctx;
+    const {
+      activePromptProfile,
+      addLongSegment,
+      cancelLongFilm,
+      changePromptProfile,
+      engine,
+      framesFor,
+      imageBusyNow,
+      longFilmInfo,
+      longFilmJob,
+      longForm,
+      longPromptBusy,
+      longShotOf,
+      longSlot,
+      longWriteSegments,
+      modelPages,
+      moveLongSegment,
+      openPromptManager,
+      outputs,
+      patchLongSegment,
+      promptProfilesForGroup,
+      removeLongSegment,
+      run,
+      setAllLongSeconds,
+      setLongForm,
+      setLongSegmentCount,
+      setLongSlot,
+      setPlaying,
+      setZoom,
+      shellRef,
+      splitLongMaster,
+      startLongFilm,
+      uploadLongFirst,
+      upscalesActiveNow,
+      workInProgress
+    } = ctx;
     const longMode = longForm.mode === "manual" ? "manual" : "auto";
     const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null;
     const longPlanSummaryText = /* @__PURE__ */ __name(() => {
@@ -11663,7 +11765,38 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/tabs/shot-tab.js
   function createShotTabRenderers(ctx) {
-    const { acceptAudio, activePromptProfile, addShot, audioPanelsOpen, busy, changePromptProfile, engine, estimate, form, framesFor, imageField, modelPages, mpFor, openPromptManager, patchShot, promptBusy, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen, setPlaying, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta, workInProgress } = ctx;
+    const {
+      acceptAudio,
+      activePromptProfile,
+      addShot,
+      audioPanelsOpen,
+      busy,
+      changePromptProfile,
+      engine,
+      estimate,
+      form,
+      framesFor,
+      imageField,
+      modelPages,
+      mpFor,
+      openPromptManager,
+      patchShot,
+      promptBusy,
+      promptProfilesForGroup,
+      removeShot,
+      renderTaskPanel,
+      runPrompt,
+      setAudioPanelsOpen,
+      setPlaying,
+      setUndoMap,
+      shellRef,
+      sizeFor,
+      state,
+      submitShot,
+      undoMap,
+      videoAudioMeta,
+      workInProgress
+    } = ctx;
     const shotCard = /* @__PURE__ */ __name((shot, index, mode) => {
       const frames = framesFor(shot);
       const manualTypedText = shot.manual ? String(shot.framesText || "").trim() : "";
@@ -12188,7 +12321,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "b",
             { style: { color: c.text, fontFamily: mono } },
-            latentActive && latentHigh ? lowSize.replace("x", "×") + " → " + latentHigh.replace("x", "×") + " · 一采 " + mpFor(shot) + " MP → 二采 " + highMp + " MP · " + frames + " 帧 · " + (frames / FPS2).toFixed(1) + " 秒" : sizeFor(shot).replace("x", "×") + " · " + mpFor(shot) + " MP · " + frames + " 帧 · " + (frames / FPS2).toFixed(1) + " 秒"
+            latentActive && latentHigh ? lowSize.replace("x", "×") + " → " + latentHigh.replace("x", "×") + " · 一采 " + mpFor(shot) + " MP → 二采 " + highMp + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒" : sizeFor(shot).replace("x", "×") + " · " + mpFor(shot) + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒"
           ),
           h("span", { style: { color: c.brand, fontFamily: mono } }, "≈ " + estimate(shot)),
           h("span", null, "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）"),
@@ -12276,7 +12409,24 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/tabs/upscale-tab.js
   function renderUpscaleTab(ctx) {
-    const { engine, flash, loadAllImagesForUpscale, modelPages, run, setPlaying, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind, setZoom, state, upscaleExtra, upscaleLibraryImages, upscaleSel, upscaleSourceKind } = ctx;
+    const {
+      engine,
+      flash,
+      loadAllImagesForUpscale,
+      modelPages,
+      run,
+      setPlaying,
+      setUpscaleExtra,
+      setUpscaleLibraryImages,
+      setUpscaleSel,
+      setUpscaleSourceKind,
+      setZoom,
+      state,
+      upscaleExtra,
+      upscaleLibraryImages,
+      upscaleSel,
+      upscaleSourceKind
+    } = ctx;
     const upscaleRuns = /* @__PURE__ */ __name(() => state && Array.isArray(state.upscales) ? state.upscales : [], "upscaleRuns");
     const upscaleMediaName = /\.(?:mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts|png|jpe?g|webp)$/i;
     const isUpscaleImageName = /* @__PURE__ */ __name((value) => /\.(?:png|jpe?g|webp)$/i.test(String(value || "")), "isUpscaleImageName");
@@ -12410,7 +12560,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return next;
       }), "toggle");
       const sourceKindButton = /* @__PURE__ */ __name((kind, label, count) => {
-        const active2 = upscaleSourceKind === kind;
+        const active = upscaleSourceKind === kind;
         return h("button", {
           type: "button",
           onClick: /* @__PURE__ */ __name(() => setUpscaleSourceKind(kind), "onClick"),
@@ -12419,9 +12569,9 @@ You can let the plugin move the path and save, or continue saving with the curre
             borderRadius: 6,
             fontSize: 11.5,
             cursor: "pointer",
-            border: "1px solid " + (active2 ? c.brand : "transparent"),
-            background: active2 ? "color-mix(in srgb, " + c.brand + " 15%, transparent)" : "transparent",
-            color: active2 ? c.brand : c.text2,
+            border: "1px solid " + (active ? c.brand : "transparent"),
+            background: active ? "color-mix(in srgb, " + c.brand + " 15%, transparent)" : "transparent",
+            color: active ? c.brand : c.text2,
             whiteSpace: "nowrap"
           }
         }, label + (count ? " (" + count + ")" : ""));
@@ -12867,8 +13017,118 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderUpscaleTab, "renderUpscaleTab");
 
   // src/client/tabs/image-tab.js
+  var import_react13 = __toESM(require_react(), 1);
   function createImageTabRenderers(ctx) {
-    const { acceptRedrawBase, active: active2, appendImageEditSlot, appendImageRedrawRefSlot, busy, clearImageEditRef, clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount, imageEditActive, imageEditDims, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawRefs, imageRedrawSource, imageResults, imageSeed, imageSelected, imageTextPromptSettings, modelPages, openImageTemplateManager, openRedrawMaskEditor, patch, removeImageEditSlot, removeImageRedrawRefSlot, replaceImageEditRef, replaceImageRedrawRef, run, setImageAspect, setImageCount, setImageEditActive, setImageEditDims, setImageMP, setImageName, setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix, setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather, setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected, setImageTextPromptSettings, setPendingImageDelete, setZoom, state, toggleImageSelected, workInProgress } = ctx;
+    const {
+      acceptRedrawBase,
+      appendImageEditSlot,
+      appendImageRedrawRefSlot,
+      busy,
+      clearImageEditRef,
+      clearImageRedrawRef,
+      engine,
+      ensureEngineForPage,
+      flash,
+      imageAspect,
+      imageClips,
+      imageCount,
+      imageEditActive,
+      imageEditAspect,
+      imageEditCount,
+      imageEditDims,
+      imageEditMP,
+      imageEditName,
+      imageEditPrompt,
+      imageEditPromptBusy,
+      imageEditPromptSettings,
+      imageEditPromptUndo,
+      imageEditSeed,
+      imageEditSources,
+      imageMP,
+      imageName,
+      imagePageInfo,
+      imageProgress,
+      imagePrompt,
+      imagePromptBusy,
+      imagePromptUndo,
+      imageRedrawCount,
+      imageRedrawDenoise,
+      imageRedrawDims,
+      imageRedrawFacefix,
+      imageRedrawFocus,
+      imageRedrawMask,
+      imageRedrawMaskDims,
+      imageRedrawMaskFeather,
+      imageRedrawMaskGrow,
+      imageRedrawMaskInvert,
+      imageRedrawName,
+      imageRedrawPrompt,
+      imageRedrawPromptBusy,
+      imageRedrawPromptSettings,
+      imageRedrawPromptUndo,
+      imageRedrawRefs,
+      imageRedrawSeed,
+      imageRedrawSource,
+      imageResults,
+      imageSeed,
+      imageSelected,
+      imageTextPromptSettings,
+      modelPages,
+      openImageTemplateManager,
+      openRedrawMaskEditor,
+      removeImageEditSlot,
+      removeImageRedrawRefSlot,
+      replaceImageEditRef,
+      replaceImageRedrawRef,
+      run,
+      setImageAspect,
+      setImageCount,
+      setImageEditActive,
+      setImageEditAspect,
+      setImageEditCount,
+      setImageEditDims,
+      setImageEditMP,
+      setImageEditName,
+      setImageEditPrompt,
+      setImageEditPromptBusy,
+      setImageEditPromptSettings,
+      setImageEditPromptUndo,
+      setImageEditSeed,
+      setImageMP,
+      setImageName,
+      setImagePage,
+      setImageProgress,
+      setImagePrompt,
+      setImagePromptBusy,
+      setImagePromptUndo,
+      setImageRedrawCount,
+      setImageRedrawDenoise,
+      setImageRedrawDims,
+      setImageRedrawFacefix,
+      setImageRedrawFocus,
+      setImageRedrawMask,
+      setImageRedrawMaskDims,
+      setImageRedrawMaskFeather,
+      setImageRedrawMaskGrow,
+      setImageRedrawMaskInvert,
+      setImageRedrawName,
+      setImageRedrawPrompt,
+      setImageRedrawPromptBusy,
+      setImageRedrawPromptSettings,
+      setImageRedrawPromptUndo,
+      setImageRedrawSeed,
+      setImageRedrawSource,
+      setImageResults,
+      setImageSeed,
+      setImageSelected,
+      setImageTextPromptSettings,
+      setPendingImageDelete,
+      setTab,
+      setZoom,
+      state,
+      toggleImageSelected,
+      workInProgress
+    } = ctx;
     const imageView = /* @__PURE__ */ __name((mode = "text") => {
       const imageInput = {
         padding: "5px 10px",
@@ -12897,8 +13157,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       ) || null;
       const fixedBaseText = selectedBaseTemplate && selectedBaseTemplate.text.trim() ? selectedBaseTemplate.text.trim() : "";
       const promptReady = Boolean(modePrompt.trim() || fixedBaseText);
-      const updateModePromptSettings = /* @__PURE__ */ __name((patch2) => {
-        setModePromptSettings((prev) => Object.assign({}, prev, patch2));
+      const updateModePromptSettings = /* @__PURE__ */ __name((patch) => {
+        setModePromptSettings((prev) => Object.assign({}, prev, patch));
       }, "updateModePromptSettings");
       const applyImageTemplate = /* @__PURE__ */ __name((templateId) => {
         const template = modeTemplates.find((item) => item.id === templateId);
@@ -12936,7 +13196,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const editSlotLabelNodes = editSlotLabels.map((label, index) => {
         if (index < 2) return label;
         return h(
-          react_default.Fragment,
+          import_react13.default.Fragment,
           null,
           label,
           h("button", {
@@ -12977,7 +13237,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const redrawRefLabelNodes = redrawRefLabels.map((label, index) => {
         if (index < 2) return label;
         return h(
-          react_default.Fragment,
+          import_react13.default.Fragment,
           null,
           label,
           h("button", {
@@ -13143,10 +13403,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.55 : 1
       }), "imagePromptButton");
-      const promptLanguageButton = /* @__PURE__ */ __name((active3) => Object.assign({}, PROMPT_BUTTON_STYLE, {
-        border: "1px solid " + (active3 ? c.brand : SLOT_BUTTON_BORDER),
-        background: active3 ? c.layer1 : c.layer2,
-        color: active3 ? c.text : c.text2
+      const promptLanguageButton = /* @__PURE__ */ __name((active) => Object.assign({}, PROMPT_BUTTON_STYLE, {
+        border: "1px solid " + (active ? c.brand : SLOT_BUTTON_BORDER),
+        background: active ? c.layer1 : c.layer2,
+        color: active ? c.text : c.text2
       }), "promptLanguageButton");
       const latest = (Array.isArray(imageResults) ? imageResults : []).filter((row) => (row && row.mode ? row.mode : "text") === mode);
       return h(
@@ -14096,8 +14356,62 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(createImageTabRenderers, "createImageTabRenderers");
 
   // src/client/tabs/remake-tab.js
+  var import_react14 = __toESM(require_react(), 1);
   function renderRemakeTab(ctx) {
-    const { engine, ensureEngineForPage, flash, modelPages, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH, remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt, remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef, remakeUpload, renderTaskPanel, run, setPlaying, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setZoom, state, workInProgress } = ctx;
+    const {
+      engine,
+      ensureEngineForPage,
+      flash,
+      modelPages,
+      remakeActiveRef,
+      remakeAspect,
+      remakeBase,
+      remakeBaseAt,
+      remakeBaseFrame,
+      remakeGuide,
+      remakeGuideFps,
+      remakeGuideFrames,
+      remakeGuideH,
+      remakeGuideSeconds,
+      remakeGuideW,
+      remakeIdea,
+      remakeMP,
+      remakePinsOpen,
+      remakePrompt,
+      remakePromptBusy,
+      remakeRefs,
+      remakeSkillNotes,
+      remakeToolResult,
+      remakeToolRunnerRef,
+      remakeUpload,
+      renderTaskPanel,
+      run,
+      setPlaying,
+      setRemakeActiveRef,
+      setRemakeAspect,
+      setRemakeBase,
+      setRemakeBaseAt,
+      setRemakeBaseFrame,
+      setRemakeGuide,
+      setRemakeGuideFps,
+      setRemakeGuideFrames,
+      setRemakeGuideH,
+      setRemakeGuideSeconds,
+      setRemakeGuideW,
+      setRemakeIdea,
+      setRemakeMP,
+      setRemakePinsOpen,
+      setRemakePrompt,
+      setRemakePromptBusy,
+      setRemakeRefs,
+      setRemakeSkillNotes,
+      setRemakeTool,
+      setRemakeToolResult,
+      setRemakeUpload,
+      setZoom,
+      state,
+      workInProgress
+    } = ctx;
     const remakeView = /* @__PURE__ */ __name(() => {
       const smallBtn = /* @__PURE__ */ __name((text, onClick, opts) => button(text, onClick, opts), "smallBtn");
       const inputStyle = {
@@ -14365,7 +14679,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const filledBefore = remakeRows.slice(0, index).filter((item) => item.path).length;
         const pictureNumber = filledBefore + 1;
         const label = row.path ? h(
-          react_default.Fragment,
+          import_react14.default.Fragment,
           null,
           uiLang === "en" ? "Reference" : "参考图",
           h(
@@ -14893,8 +15207,44 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderRemakeTab, "renderRemakeTab");
 
   // src/client/tabs/scene-tab.js
+  var import_react15 = __toESM(require_react(), 1);
   function renderSceneTab(ctx) {
-    const { engine, ensureEngineForPage, flash, modelPages, renderTaskPanel, run, sceneActiveRef, sceneAspect, sceneFps, sceneFrames, sceneGuide, sceneMP, scenePrompt, scenePxH, scenePxW, sceneRefs, sceneSeconds, sceneUpload, setPlaying, setSceneActiveRef, setSceneAspect, setSceneFps, setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW, setSceneRefs, setSceneSeconds, setSceneUpload, setZoom, state, workInProgress } = ctx;
+    const {
+      engine,
+      ensureEngineForPage,
+      flash,
+      modelPages,
+      renderTaskPanel,
+      run,
+      sceneActiveRef,
+      sceneAspect,
+      sceneFps,
+      sceneFrames,
+      sceneGuide,
+      sceneMP,
+      scenePrompt,
+      scenePxH,
+      scenePxW,
+      sceneRefs,
+      sceneSeconds,
+      sceneUpload,
+      setPlaying,
+      setSceneActiveRef,
+      setSceneAspect,
+      setSceneFps,
+      setSceneFrames,
+      setSceneGuide,
+      setSceneMP,
+      setScenePrompt,
+      setScenePxH,
+      setScenePxW,
+      setSceneRefs,
+      setSceneSeconds,
+      setSceneUpload,
+      setZoom,
+      state,
+      workInProgress
+    } = ctx;
     const sceneView = /* @__PURE__ */ __name(() => {
       const tiny = /* @__PURE__ */ __name((text, onClick, opts) => button(text, onClick, opts), "tiny");
       const inputStyle = {
@@ -15024,7 +15374,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const row = sceneRows[index];
         const order = sceneOrder.get(index);
         const label = row.path ? h(
-          react_default.Fragment,
+          import_react15.default.Fragment,
           null,
           "目标帧 " + order,
           h(
@@ -15379,7 +15729,22 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/tabs/library-tab.js
   function renderLibraryTab(ctx) {
-    const { askDelete, clips, continueFromFrame, engine, pageInfo, pageSelected, pager, run, selected, setMergeList, setPlaying, setSelected, state, toggleSelected } = ctx;
+    const {
+      askDelete,
+      clips,
+      continueFromFrame,
+      engine,
+      pageInfo,
+      pageSelected,
+      pager,
+      run,
+      selected,
+      setMergeList,
+      setPlaying,
+      setSelected,
+      state,
+      toggleSelected
+    } = ctx;
     return h(
       "section",
       {
@@ -16015,7 +16380,7 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/modals/settings-modals.js
   function renderEngineSettingsModal(ctx) {
-    const { DEFAULT_ENGINE_OPTS, active: active2, run, saveSettings, setSettingsForm, settingsForm, state } = ctx;
+    const { DEFAULT_ENGINE_OPTS, run, saveSettings, setSettingsForm, settingsForm, state } = ctx;
     if (settingsForm) {
       const st = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "st");
       const opts = settingsForm.engineOptions || DEFAULT_ENGINE_OPTS;
@@ -16066,8 +16431,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           ["--video-preset", Boolean(opts.videoPreset), st("编码预设", "Video preset")],
           ["--metadata", Boolean(opts.metadata), st("元数据", "Metadata")]
         ];
-        for (const [flag, active3, label] of conflictPairs) {
-          if (active3 && new RegExp("(?:^|\\s)" + flag.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
+        for (const [flag, active, label] of conflictPairs) {
+          if (active && new RegExp("(?:^|\\s)" + flag.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
             list.push(st(
               `${flag} 与上方「${label}」重复，额外参数排在后面可能覆盖前者`,
               `${flag} duplicates "${label}" above; extraArgs are appended later and may override it`
@@ -16579,7 +16944,7 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/modals/llm-modal.js
   function renderLlmModal(ctx) {
-    const { closeLlmModal, discoverCustomModels, emptyProviderDraft, llmModal, loadLlmModalData, nextLlmRowKey, patch, saveCustomProvider, saveLlmSelection, setLlmDeleteConfirm, setLlmModal, suggestLlmRoute, updateProviderDraft } = ctx;
+    const { closeLlmModal, discoverCustomModels, emptyProviderDraft, llmModal, loadLlmModalData, nextLlmRowKey, saveCustomProvider, saveLlmSelection, setLlmDeleteConfirm, setLlmModal, suggestLlmRoute, updateProviderDraft } = ctx;
     if (!llmModal) return null;
     const lt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "lt");
     const snap = llmModal.snapshot;
@@ -16630,7 +16995,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (!filterText) return true;
       return String(m.id || "").toLowerCase().includes(filterText) || String(m.name || "").toLowerCase().includes(filterText);
     });
-    const active2 = snap ? snap.active : null;
+    const active = snap ? snap.active : null;
     const defaultModel = snap ? snap.defaultModel : null;
     const canSaveSelection = !llmModal.loading && !llmBusy && (llmModal.mode === "default" || llmModal.mode === "dsh" && Boolean(llmModal.provider && llmModal.model) || llmModal.mode === "ntr" && Boolean(caps.hasNtrLlm && llmModal.ntrAgent && ntrAgents.some((a) => a.id === llmModal.ntrAgent)));
     const startEditCustom = /* @__PURE__ */ __name((entry) => {
@@ -16742,19 +17107,19 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { fontFamily: mono, fontWeight: 600, color: c.text } },
-              active2 ? active2.provider + (active2.model ? " / " + active2.model : active2.source === "ntr" ? lt("（默认模型）", " (agent default)") : "") : lt("暂无可用模型", "None available")
+              active ? active.provider + (active.model ? " / " + active.model : active.source === "ntr" ? lt("（默认模型）", " (agent default)") : "") : lt("暂无可用模型", "None available")
             ),
-            active2 && active2.reasoningEffort ? chip(lt("思考：", "Effort: ") + active2.reasoningEffort, "idle") : null,
-            active2 ? chip(
-              active2.source === "ntr" ? "NTR ACP" : active2.source === "dsh" ? lt("Tela 单独指定", "Tela override") : lt("跟随 DSH 默认", "DSH default"),
-              active2.source === "default" ? "idle" : "ok"
+            active && active.reasoningEffort ? chip(lt("思考：", "Effort: ") + active.reasoningEffort, "idle") : null,
+            active ? chip(
+              active.source === "ntr" ? "NTR ACP" : active.source === "dsh" ? lt("Tela 单独指定", "Tela override") : lt("跟随 DSH 默认", "DSH default"),
+              active.source === "default" ? "idle" : "ok"
             ) : null,
-            active2 && active2.source !== "ntr" && snap.activeVision === true ? chip(lt("支持读图", "Vision"), "ok") : null,
-            active2 && active2.source !== "ntr" && snap.activeVision === false ? chip(lt("仅文本", "Text only"), "warn") : null
+            active && active.source !== "ntr" && snap.activeVision === true ? chip(lt("支持读图", "Vision"), "ok") : null,
+            active && active.source !== "ntr" && snap.activeVision === false ? chip(lt("仅文本", "Text only"), "warn") : null
           ),
-          snap.activeAvailable === false && active2 ? h("div", {
+          snap.activeAvailable === false && active ? h("div", {
             style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.warn, fontSize: 12, color: c.warn }
-          }, active2.source === "ntr" ? lt(
+          }, active.source === "ntr" ? lt(
             "当前选中的 NTR ACP 智能体不可用，请确认 dsh-ntr 已启用且该智能体仍已配置。",
             "The selected NTR ACP agent is unavailable. Ensure dsh-ntr is enabled and the agent is still configured."
           ) : lt(
@@ -17215,11 +17580,11 @@ You can let the plugin move the path and save, or continue saving with the curre
                   placeholder: lt("例如：我的中转 / 本地 Ollama", "e.g. My Gateway / Local Ollama"),
                   onChange: /* @__PURE__ */ __name((event) => {
                     const val = event.target.value;
-                    const patch2 = { displayName: val };
+                    const patch = { displayName: val };
                     if (!draft.editing && !draft.routeTouched) {
-                      patch2.route = suggestLlmRoute(val) || suggestLlmRoute(draft.baseURL);
+                      patch.route = suggestLlmRoute(val) || suggestLlmRoute(draft.baseURL);
                     }
-                    updateProviderDraft(patch2);
+                    updateProviderDraft(patch);
                   }, "onChange"),
                   style: inputStyle
                 })
@@ -17263,11 +17628,11 @@ You can let the plugin move the path and save, or continue saving with the curre
                   placeholder: "https://api.openai.com/v1",
                   onChange: /* @__PURE__ */ __name((event) => {
                     const val = event.target.value;
-                    const patch2 = { baseURL: val, baseURLDirty: true };
+                    const patch = { baseURL: val, baseURLDirty: true };
                     if (!draft.editing && !draft.routeTouched && !suggestLlmRoute(draft.displayName)) {
-                      patch2.route = suggestLlmRoute(val);
+                      patch.route = suggestLlmRoute(val);
                     }
-                    updateProviderDraft(patch2);
+                    updateProviderDraft(patch);
                   }, "onChange"),
                   style: monoInputStyle
                 })
@@ -17456,7 +17821,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(PanelSafe, "PanelSafe");
   function Panel() {
     useUiLang();
-    const [tab, setTab2] = react_default.useState(() => {
+    const [tab, setTab] = import_react16.default.useState(() => {
       try {
         const saved = window.localStorage.getItem(TAB_KEY) || "fl";
         return saved === "jobs" ? "fl" : saved;
@@ -17464,9 +17829,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         return "fl";
       }
     });
-    const panelRootRef = react_default.useRef(null);
-    const panelEngagedRef = react_default.useRef(false);
-    react_default.useEffect(() => {
+    const panelRootRef = import_react16.default.useRef(null);
+    const panelEngagedRef = import_react16.default.useRef(false);
+    import_react16.default.useEffect(() => {
       const mark = /* @__PURE__ */ __name((event) => {
         const root = panelRootRef.current;
         const target = event.target;
@@ -17486,15 +17851,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (!root) return false;
       if (panelEngagedRef.current) return true;
       const target = event.target;
-      const active2 = document.activeElement;
+      const active = document.activeElement;
       return Boolean(
-        target && target.nodeType && root.contains(target) || active2 && root.contains(active2)
+        target && target.nodeType && root.contains(target) || active && root.contains(active)
       );
     }, "workbenchOwnsPaste");
-    const shellRef = react_default.useRef(null);
-    const [shellMenu, setShellMenu] = react_default.useState(null);
-    const shellMenuRef = react_default.useRef(null);
-    const shellMenuApi = react_default.useMemo(() => ({
+    const shellRef = import_react16.default.useRef(null);
+    const [shellMenu, setShellMenu] = import_react16.default.useState(null);
+    const shellMenuRef = import_react16.default.useRef(null);
+    const shellMenuApi = import_react16.default.useMemo(() => ({
       show(id, node, onClose) {
         const prev = shellMenuRef.current;
         if (prev && prev.id !== id && typeof prev.onClose === "function") {
@@ -17515,24 +17880,24 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
     }), []);
-    const remakeToolRunnerRef = react_default.useRef(null);
-    const navScrollRef = react_default.useRef(null);
-    const [navOverflow, setNavOverflow] = react_default.useState({ left: false, right: false });
-    const syncNavOverflow = react_default.useCallback(() => {
+    const remakeToolRunnerRef = import_react16.default.useRef(null);
+    const navScrollRef = import_react16.default.useRef(null);
+    const [navOverflow, setNavOverflow] = import_react16.default.useState({ left: false, right: false });
+    const syncNavOverflow = import_react16.default.useCallback(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const left = container.scrollLeft > 1;
       const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
       setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
     }, []);
-    const mobileMenuElRef = react_default.useRef(null);
-    const mobileMenuBtnRef = react_default.useRef(null);
-    const mobileMenuIdRef = react_default.useRef("head-menu");
-    const mobileMenuActionsRef = react_default.useRef(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = react_default.useState(false);
-    const [mobileMenuPos, setMobileMenuPos] = react_default.useState(null);
-    const [mobileEngineOpen, setMobileEngineOpen] = react_default.useState(false);
-    const toggleMobileMenu = react_default.useCallback(() => {
+    const mobileMenuElRef = import_react16.default.useRef(null);
+    const mobileMenuBtnRef = import_react16.default.useRef(null);
+    const mobileMenuIdRef = import_react16.default.useRef("head-menu");
+    const mobileMenuActionsRef = import_react16.default.useRef(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = import_react16.default.useState(false);
+    const [mobileMenuPos, setMobileMenuPos] = import_react16.default.useState(null);
+    const [mobileEngineOpen, setMobileEngineOpen] = import_react16.default.useState(false);
+    const toggleMobileMenu = import_react16.default.useCallback(() => {
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
         return;
@@ -17563,7 +17928,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setMobileMenuOpen(true);
     }, [mobileMenuOpen]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (!mobileMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -17603,7 +17968,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [mobileMenuOpen]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (!mobileMenuOpen) {
         shellMenuApi.hide(mobileMenuIdRef.current);
         return void 0;
@@ -17648,7 +18013,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       shellMenuApi.show(mobileMenuIdRef.current, node, close);
       return void 0;
     }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
-    react_default.useEffect(() => () => {
+    import_react16.default.useEffect(() => () => {
       shellMenuApi.hide(mobileMenuIdRef.current);
     }, [shellMenuApi]);
     const syncPanelVars = /* @__PURE__ */ __name(() => {
@@ -17661,7 +18026,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       if (width > 680) setMobileMenuOpen(false);
     }, "syncPanelVars");
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       syncPanelVars();
       const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
       window.addEventListener("resize", onResize);
@@ -17676,13 +18041,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, []);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(TAB_KEY, tab);
       } catch {
       }
     }, [tab]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -17714,53 +18079,53 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [syncNavOverflow]);
-    const [playing, setPlaying] = react_default.useState(null);
-    const [zoom, setZoom] = react_default.useState(null);
-    const [dims, setDims] = react_default.useState({});
-    const [toast, setToast] = react_default.useState(null);
-    const [upscaleSel, setUpscaleSel] = react_default.useState({});
-    const [upscaleExtra, setUpscaleExtra] = react_default.useState([]);
-    const [upscaleSourceKind, setUpscaleSourceKind] = react_default.useState("video");
-    const [upscaleLibraryImages, setUpscaleLibraryImages] = react_default.useState(null);
-    const [remakeGuide, setRemakeGuide] = react_default.useState(() => readRemakeDraft().guide || "");
-    const [remakeGuideFrames, setRemakeGuideFrames] = react_default.useState(() => readRemakeDraft().frames || 0);
-    const [remakeGuideFps, setRemakeGuideFps] = react_default.useState(() => readRemakeDraft().fps || 0);
-    const [remakeGuideSeconds, setRemakeGuideSeconds] = react_default.useState(() => readRemakeDraft().seconds || 0);
-    const [remakeGuideW, setRemakeGuideW] = react_default.useState(() => readRemakeDraft().width || 0);
-    const [remakeGuideH, setRemakeGuideH] = react_default.useState(() => readRemakeDraft().height || 0);
-    const [remakeRefs, setRemakeRefs] = react_default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
-    const [remakePrompt, setRemakePrompt] = react_default.useState(() => readRemakeDraft().prompt || "");
-    const [remakeIdea, setRemakeIdea] = react_default.useState(() => readRemakeDraft().idea || "");
-    const [remakeSkillNotes, setRemakeSkillNotes] = react_default.useState(() => readRemakeDraft().skillNotes || "");
-    const [remakePinsOpen, setRemakePinsOpen] = react_default.useState(false);
-    const [remakeActiveRef, setRemakeActiveRef] = react_default.useState(null);
-    const [remakePromptBusy, setRemakePromptBusy] = react_default.useState(false);
-    const [remakeAspect, setRemakeAspect] = react_default.useState(() => readRemakeDraft().aspect || "auto");
-    const [remakeMP, setRemakeMP] = react_default.useState(() => readRemakeDraft().mp || "0.38");
-    const [remakeBase, setRemakeBase] = react_default.useState(() => readRemakeDraft().base || "");
-    const [remakeBaseAt, setRemakeBaseAt] = react_default.useState("0");
-    const [remakeBaseFrame, setRemakeBaseFrame] = react_default.useState(() => readRemakeDraft().baseFrame || 0);
-    const [remakeTool, setRemakeTool] = react_default.useState(null);
-    const [presetForm, setPresetForm] = react_default.useState(null);
-    const [presetCloseOpen, setPresetCloseOpen] = react_default.useState(false);
-    const [presetTextEncoder, setPresetTextEncoder] = react_default.useState("");
-    const presetTextEncoderBase = react_default.useRef("");
-    const presetDrafts = react_default.useRef({});
-    const [modelEditor, setModelEditor] = react_default.useState(null);
-    const [modelConfigHome, setModelConfigHome] = react_default.useState(false);
-    const [versionManager, setVersionManager] = react_default.useState(null);
-    const [preflight, setPreflight] = react_default.useState(null);
-    const [settingsForm, setSettingsForm] = react_default.useState(null);
-    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = react_default.useState(false);
-    const [llmModal, setLlmModal] = react_default.useState(null);
-    const [llmDeleteConfirm, setLlmDeleteConfirm] = react_default.useState(null);
-    const llmReqSeqRef = react_default.useRef(0);
-    const llmModelInfoSeqRef = react_default.useRef(0);
-    const llmModalSessionRef = react_default.useRef(0);
-    const llmRowSeqRef = react_default.useRef(1);
-    const [comfyDirHint, setComfyDirHint] = react_default.useState(null);
-    const [installingTela, setInstallingTela] = react_default.useState(false);
-    react_default.useEffect(() => {
+    const [playing, setPlaying] = import_react16.default.useState(null);
+    const [zoom, setZoom] = import_react16.default.useState(null);
+    const [dims, setDims] = import_react16.default.useState({});
+    const [toast, setToast] = import_react16.default.useState(null);
+    const [upscaleSel, setUpscaleSel] = import_react16.default.useState({});
+    const [upscaleExtra, setUpscaleExtra] = import_react16.default.useState([]);
+    const [upscaleSourceKind, setUpscaleSourceKind] = import_react16.default.useState("video");
+    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react16.default.useState(null);
+    const [remakeGuide, setRemakeGuide] = import_react16.default.useState(() => readRemakeDraft().guide || "");
+    const [remakeGuideFrames, setRemakeGuideFrames] = import_react16.default.useState(() => readRemakeDraft().frames || 0);
+    const [remakeGuideFps, setRemakeGuideFps] = import_react16.default.useState(() => readRemakeDraft().fps || 0);
+    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react16.default.useState(() => readRemakeDraft().seconds || 0);
+    const [remakeGuideW, setRemakeGuideW] = import_react16.default.useState(() => readRemakeDraft().width || 0);
+    const [remakeGuideH, setRemakeGuideH] = import_react16.default.useState(() => readRemakeDraft().height || 0);
+    const [remakeRefs, setRemakeRefs] = import_react16.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
+    const [remakePrompt, setRemakePrompt] = import_react16.default.useState(() => readRemakeDraft().prompt || "");
+    const [remakeIdea, setRemakeIdea] = import_react16.default.useState(() => readRemakeDraft().idea || "");
+    const [remakeSkillNotes, setRemakeSkillNotes] = import_react16.default.useState(() => readRemakeDraft().skillNotes || "");
+    const [remakePinsOpen, setRemakePinsOpen] = import_react16.default.useState(false);
+    const [remakeActiveRef, setRemakeActiveRef] = import_react16.default.useState(null);
+    const [remakePromptBusy, setRemakePromptBusy] = import_react16.default.useState(false);
+    const [remakeAspect, setRemakeAspect] = import_react16.default.useState(() => readRemakeDraft().aspect || "auto");
+    const [remakeMP, setRemakeMP] = import_react16.default.useState(() => readRemakeDraft().mp || "0.38");
+    const [remakeBase, setRemakeBase] = import_react16.default.useState(() => readRemakeDraft().base || "");
+    const [remakeBaseAt, setRemakeBaseAt] = import_react16.default.useState("0");
+    const [remakeBaseFrame, setRemakeBaseFrame] = import_react16.default.useState(() => readRemakeDraft().baseFrame || 0);
+    const [remakeTool, setRemakeTool] = import_react16.default.useState(null);
+    const [presetForm, setPresetForm] = import_react16.default.useState(null);
+    const [presetCloseOpen, setPresetCloseOpen] = import_react16.default.useState(false);
+    const [presetTextEncoder, setPresetTextEncoder] = import_react16.default.useState("");
+    const presetTextEncoderBase = import_react16.default.useRef("");
+    const presetDrafts = import_react16.default.useRef({});
+    const [modelEditor, setModelEditor] = import_react16.default.useState(null);
+    const [modelConfigHome, setModelConfigHome] = import_react16.default.useState(false);
+    const [versionManager, setVersionManager] = import_react16.default.useState(null);
+    const [preflight, setPreflight] = import_react16.default.useState(null);
+    const [settingsForm, setSettingsForm] = import_react16.default.useState(null);
+    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react16.default.useState(false);
+    const [llmModal, setLlmModal] = import_react16.default.useState(null);
+    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react16.default.useState(null);
+    const llmReqSeqRef = import_react16.default.useRef(0);
+    const llmModelInfoSeqRef = import_react16.default.useRef(0);
+    const llmModalSessionRef = import_react16.default.useRef(0);
+    const llmRowSeqRef = import_react16.default.useRef(1);
+    const [comfyDirHint, setComfyDirHint] = import_react16.default.useState(null);
+    const [installingTela, setInstallingTela] = import_react16.default.useState(false);
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
           guide: remakeGuide,
@@ -17782,83 +18147,83 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
-    const [sceneGuide, setSceneGuide] = react_default.useState(() => readSceneDraft().guide || "");
-    const [sceneFrames, setSceneFrames] = react_default.useState(() => readSceneDraft().frames || 0);
-    const [sceneFps, setSceneFps] = react_default.useState(() => readSceneDraft().fps || 0);
-    const [sceneSeconds, setSceneSeconds] = react_default.useState(() => readSceneDraft().seconds || 0);
-    const [scenePxW, setScenePxW] = react_default.useState(() => readSceneDraft().width || 0);
-    const [scenePxH, setScenePxH] = react_default.useState(() => readSceneDraft().height || 0);
-    const [sceneRefs, setSceneRefs] = react_default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
-    const [scenePrompt, setScenePrompt] = react_default.useState(() => readSceneDraft().prompt || "");
-    const [sceneActiveRef, setSceneActiveRef] = react_default.useState(null);
-    const [sceneAspect, setSceneAspect] = react_default.useState(() => readSceneDraft().aspect || "auto");
-    const [sceneMP, setSceneMP] = react_default.useState(() => readSceneDraft().mp || "0.38");
-    const [sceneUpload, setSceneUpload] = react_default.useState(null);
-    const [imageName, setImageName] = react_default.useState(() => readImageModeDraft().text.name);
-    const [imageEditName2, setImageEditName2] = react_default.useState(() => readImageModeDraft().edit.name);
-    const [imageRedrawName2, setImageRedrawName2] = react_default.useState(() => readImageModeDraft().redraw.name);
-    const [imagePrompt, setImagePrompt] = react_default.useState(() => readImagePromptDraft(tab).text);
-    const [imageEditPrompt2, setImageEditPrompt2] = react_default.useState(() => readImagePromptDraft(tab).edit);
-    const [imageRedrawPrompt2, setImageRedrawPrompt2] = react_default.useState(() => readImagePromptDraft(tab).redraw);
-    const [imageAspect, setImageAspect] = react_default.useState(() => readImageModeDraft().text.aspect);
-    const [imageMP, setImageMP] = react_default.useState(() => readImageModeDraft().text.mp);
-    const [imageSeed, setImageSeed] = react_default.useState(() => readImageModeDraft().text.seed);
-    const [imageCount, setImageCount] = react_default.useState(() => readImageModeDraft().text.count);
-    const [imageEditMP2, setImageEditMP2] = react_default.useState(() => readImageModeDraft().edit.mp);
-    const [imageEditSeed2, setImageEditSeed2] = react_default.useState(() => readImageModeDraft().edit.seed);
-    const [imageEditCount2, setImageEditCount2] = react_default.useState(() => readImageModeDraft().edit.count);
-    const [imageEditSources, setImageEditSources] = react_default.useState(() => {
+    const [sceneGuide, setSceneGuide] = import_react16.default.useState(() => readSceneDraft().guide || "");
+    const [sceneFrames, setSceneFrames] = import_react16.default.useState(() => readSceneDraft().frames || 0);
+    const [sceneFps, setSceneFps] = import_react16.default.useState(() => readSceneDraft().fps || 0);
+    const [sceneSeconds, setSceneSeconds] = import_react16.default.useState(() => readSceneDraft().seconds || 0);
+    const [scenePxW, setScenePxW] = import_react16.default.useState(() => readSceneDraft().width || 0);
+    const [scenePxH, setScenePxH] = import_react16.default.useState(() => readSceneDraft().height || 0);
+    const [sceneRefs, setSceneRefs] = import_react16.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
+    const [scenePrompt, setScenePrompt] = import_react16.default.useState(() => readSceneDraft().prompt || "");
+    const [sceneActiveRef, setSceneActiveRef] = import_react16.default.useState(null);
+    const [sceneAspect, setSceneAspect] = import_react16.default.useState(() => readSceneDraft().aspect || "auto");
+    const [sceneMP, setSceneMP] = import_react16.default.useState(() => readSceneDraft().mp || "0.38");
+    const [sceneUpload, setSceneUpload] = import_react16.default.useState(null);
+    const [imageName, setImageName] = import_react16.default.useState(() => readImageModeDraft().text.name);
+    const [imageEditName, setImageEditName] = import_react16.default.useState(() => readImageModeDraft().edit.name);
+    const [imageRedrawName, setImageRedrawName] = import_react16.default.useState(() => readImageModeDraft().redraw.name);
+    const [imagePrompt, setImagePrompt] = import_react16.default.useState(() => readImagePromptDraft(tab).text);
+    const [imageEditPrompt, setImageEditPrompt] = import_react16.default.useState(() => readImagePromptDraft(tab).edit);
+    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react16.default.useState(() => readImagePromptDraft(tab).redraw);
+    const [imageAspect, setImageAspect] = import_react16.default.useState(() => readImageModeDraft().text.aspect);
+    const [imageMP, setImageMP] = import_react16.default.useState(() => readImageModeDraft().text.mp);
+    const [imageSeed, setImageSeed] = import_react16.default.useState(() => readImageModeDraft().text.seed);
+    const [imageCount, setImageCount] = import_react16.default.useState(() => readImageModeDraft().text.count);
+    const [imageEditMP, setImageEditMP] = import_react16.default.useState(() => readImageModeDraft().edit.mp);
+    const [imageEditSeed, setImageEditSeed] = import_react16.default.useState(() => readImageModeDraft().edit.seed);
+    const [imageEditCount, setImageEditCount] = import_react16.default.useState(() => readImageModeDraft().edit.count);
+    const [imageEditSources, setImageEditSources] = import_react16.default.useState(() => {
       const draft = readImageDraft();
       const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
       const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [imageEditAspect2, setImageEditAspect2] = react_default.useState(() => readImageModeDraft().edit.aspect);
-    const [imageEditDims, setImageEditDims] = react_default.useState({});
-    const [imageEditActive, setImageEditActive] = react_default.useState(null);
-    const [imageRedrawFocus, setImageRedrawFocus] = react_default.useState("");
-    const [imageRedrawSource, setImageRedrawSource] = react_default.useState(() => readImageDraft().redrawSource || "");
-    const [imageRedrawDenoise, setImageRedrawDenoise] = react_default.useState(() => {
+    const [imageEditAspect, setImageEditAspect] = import_react16.default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditDims, setImageEditDims] = import_react16.default.useState({});
+    const [imageEditActive, setImageEditActive] = import_react16.default.useState(null);
+    const [imageRedrawFocus, setImageRedrawFocus] = import_react16.default.useState("");
+    const [imageRedrawSource, setImageRedrawSource] = import_react16.default.useState(() => readImageDraft().redrawSource || "");
+    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react16.default.useState(() => {
       const saved = readImageDraft().denoise;
       const value = Number(saved);
       return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
     });
-    const [imageRedrawDims, setImageRedrawDims] = react_default.useState(null);
-    const [imageRedrawSeed2, setImageRedrawSeed2] = react_default.useState(() => readImageModeDraft().redraw.seed);
-    const [imageRedrawCount2, setImageRedrawCount2] = react_default.useState(() => readImageModeDraft().redraw.count);
-    const [imageRedrawMask, setImageRedrawMask] = react_default.useState(() => readImageDraft().redrawMask || "");
-    const [imageRedrawMaskDims, setImageRedrawMaskDims] = react_default.useState(null);
-    const [imageRedrawFacefix, setImageRedrawFacefix] = react_default.useState(() => Boolean(readImageDraft().redrawFacefix));
-    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = react_default.useState(
+    const [imageRedrawDims, setImageRedrawDims] = import_react16.default.useState(null);
+    const [imageRedrawSeed, setImageRedrawSeed] = import_react16.default.useState(() => readImageModeDraft().redraw.seed);
+    const [imageRedrawCount, setImageRedrawCount] = import_react16.default.useState(() => readImageModeDraft().redraw.count);
+    const [imageRedrawMask, setImageRedrawMask] = import_react16.default.useState(() => readImageDraft().redrawMask || "");
+    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react16.default.useState(null);
+    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react16.default.useState(() => Boolean(readImageDraft().redrawFacefix));
+    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react16.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskGrow)
     );
-    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = react_default.useState(
+    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react16.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskFeather)
     );
-    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = react_default.useState(
+    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react16.default.useState(
       () => Boolean(readImageDraft().redrawMaskInvert)
     );
-    const [imageRedrawRefs, setImageRedrawRefs] = react_default.useState(() => {
+    const [imageRedrawRefs, setImageRedrawRefs] = import_react16.default.useState(() => {
       const saved = readImageDraft().redrawRefs;
       const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [redrawMaskOpen, setRedrawMaskOpen] = react_default.useState(false);
-    const [imageProgress, setImageProgress] = react_default.useState(null);
-    const [imagePromptBusy, setImagePromptBusy] = react_default.useState(false);
-    const [imagePromptUndo, setImagePromptUndo] = react_default.useState("");
-    const [imageEditPromptBusy2, setImageEditPromptBusy2] = react_default.useState(false);
-    const [imageEditPromptUndo2, setImageEditPromptUndo2] = react_default.useState("");
-    const [imageRedrawPromptBusy2, setImageRedrawPromptBusy2] = react_default.useState(false);
-    const [imageRedrawPromptUndo2, setImageRedrawPromptUndo2] = react_default.useState("");
-    const [imageTextPromptSettings, setImageTextPromptSettings] = react_default.useState(() => readImagePromptSettings().text);
-    const [imageEditPromptSettings2, setImageEditPromptSettings2] = react_default.useState(() => readImagePromptSettings().edit);
-    const [imageRedrawPromptSettings2, setImageRedrawPromptSettings2] = react_default.useState(() => readImagePromptSettings().redraw);
-    const [imageTemplateManager, setImageTemplateManager] = react_default.useState(null);
-    const [imageResults, setImageResults] = react_default.useState(() => readImageResults2());
-    const [longForm, setLongForm] = react_default.useState(() => {
+    const [redrawMaskOpen, setRedrawMaskOpen] = import_react16.default.useState(false);
+    const [imageProgress, setImageProgress] = import_react16.default.useState(null);
+    const [imagePromptBusy, setImagePromptBusy] = import_react16.default.useState(false);
+    const [imagePromptUndo, setImagePromptUndo] = import_react16.default.useState("");
+    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react16.default.useState(false);
+    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react16.default.useState("");
+    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react16.default.useState(false);
+    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react16.default.useState("");
+    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react16.default.useState(() => readImagePromptSettings().text);
+    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react16.default.useState(() => readImagePromptSettings().edit);
+    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react16.default.useState(() => readImagePromptSettings().redraw);
+    const [imageTemplateManager, setImageTemplateManager] = import_react16.default.useState(null);
+    const [imageResults, setImageResults] = import_react16.default.useState(() => readImageResults2());
+    const [longForm, setLongForm] = import_react16.default.useState(() => {
       const fallback = freshLongForm();
       try {
         const raw = window.localStorage.getItem(LONG_KEY);
@@ -17886,8 +18251,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         return fallback;
       }
     });
-    const [longPromptBusy, setLongPromptBusy] = react_default.useState(false);
-    react_default.useEffect(() => {
+    const [longPromptBusy, setLongPromptBusy] = import_react16.default.useState(false);
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(LONG_KEY, JSON.stringify({
           name: longForm.name,
@@ -17905,7 +18270,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [longForm]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(SCENE_KEY, JSON.stringify({
           guide: sceneGuide,
@@ -17922,7 +18287,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
           name: imageName,
@@ -17931,17 +18296,17 @@ You can let the plugin move the path and save, or continue saving with the curre
           mp: imageMP,
           seed: imageSeed,
           count: imageCount,
-          editPrompt: imageEditPrompt2,
-          redrawPrompt: imageRedrawPrompt2,
-          editName: imageEditName2,
-          editMP: imageEditMP2,
-          editSeed: imageEditSeed2,
-          editCount: imageEditCount2,
-          redrawName: imageRedrawName2,
-          redrawSeed: imageRedrawSeed2,
-          redrawCount: imageRedrawCount2,
+          editPrompt: imageEditPrompt,
+          redrawPrompt: imageRedrawPrompt,
+          editName: imageEditName,
+          editMP: imageEditMP,
+          editSeed: imageEditSeed,
+          editCount: imageEditCount,
+          redrawName: imageRedrawName,
+          redrawSeed: imageRedrawSeed,
+          redrawCount: imageRedrawCount,
           editSlots: imageEditSources,
-          editAspect: imageEditAspect2,
+          editAspect: imageEditAspect,
           redrawSource: imageRedrawSource,
           denoise: imageRedrawDenoise,
           redrawMask: imageRedrawMask,
@@ -17956,21 +18321,21 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, [
       imageName,
       imagePrompt,
-      imageEditPrompt2,
-      imageRedrawPrompt2,
+      imageEditPrompt,
+      imageRedrawPrompt,
       imageAspect,
       imageMP,
       imageSeed,
       imageCount,
-      imageEditName2,
-      imageEditMP2,
-      imageEditSeed2,
-      imageEditCount2,
-      imageRedrawName2,
-      imageRedrawSeed2,
-      imageRedrawCount2,
+      imageEditName,
+      imageEditMP,
+      imageEditSeed,
+      imageEditCount,
+      imageRedrawName,
+      imageRedrawSeed,
+      imageRedrawCount,
       imageEditSources,
-      imageEditAspect2,
+      imageEditAspect,
       imageRedrawSource,
       imageRedrawDenoise,
       imageRedrawMask,
@@ -17980,38 +18345,38 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageRedrawMaskFeather,
       imageRedrawMaskInvert
     ]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
       } catch {
       }
     }, [imageResults]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
           text: imageTextPromptSettings,
-          edit: imageEditPromptSettings2,
-          redraw: imageRedrawPromptSettings2
+          edit: imageEditPromptSettings,
+          redraw: imageRedrawPromptSettings
         }));
       } catch {
       }
-    }, [imageTextPromptSettings, imageEditPromptSettings2, imageRedrawPromptSettings2]);
-    const [remakeToolResult, setRemakeToolResult] = react_default.useState(null);
-    const [remakeUpload, setRemakeUpload] = react_default.useState(null);
-    const columnRef = react_default.useRef(null);
-    const [promptBusy, setPromptBusy] = react_default.useState(null);
-    const [undoMap, setUndoMap] = react_default.useState({});
-    const [checkingUpdate, setCheckingUpdate] = react_default.useState(false);
-    const [updateInfo, setUpdateInfo] = react_default.useState(null);
-    const [scanning, setScanning] = react_default.useState(false);
-    const [clips, setClips] = react_default.useState(null);
-    const [selected, setSelected] = react_default.useState({});
-    const [pendingDelete, setPendingDelete] = react_default.useState(null);
-    const [imageClips, setImageClips] = react_default.useState(null);
-    const [imagePage, setImagePage] = react_default.useState(1);
-    const [imagePageInfo, setImagePageInfo] = react_default.useState({ page: 1, pages: 1, total: 0 });
-    const [pendingImageDelete, setPendingImageDelete] = react_default.useState(null);
-    const [imageSelected, setImageSelected] = react_default.useState({});
+    }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings]);
+    const [remakeToolResult, setRemakeToolResult] = import_react16.default.useState(null);
+    const [remakeUpload, setRemakeUpload] = import_react16.default.useState(null);
+    const columnRef = import_react16.default.useRef(null);
+    const [promptBusy, setPromptBusy] = import_react16.default.useState(null);
+    const [undoMap, setUndoMap] = import_react16.default.useState({});
+    const [checkingUpdate, setCheckingUpdate] = import_react16.default.useState(false);
+    const [updateInfo, setUpdateInfo] = import_react16.default.useState(null);
+    const [scanning, setScanning] = import_react16.default.useState(false);
+    const [clips, setClips] = import_react16.default.useState(null);
+    const [selected, setSelected] = import_react16.default.useState({});
+    const [pendingDelete, setPendingDelete] = import_react16.default.useState(null);
+    const [imageClips, setImageClips] = import_react16.default.useState(null);
+    const [imagePage, setImagePage] = import_react16.default.useState(1);
+    const [imagePageInfo, setImagePageInfo] = import_react16.default.useState({ page: 1, pages: 1, total: 0 });
+    const [pendingImageDelete, setPendingImageDelete] = import_react16.default.useState(null);
+    const [imageSelected, setImageSelected] = import_react16.default.useState({});
     async function loadImageLibrary(targetPage) {
       const info = await call("GET", "/images?page=" + targetPage + "&size=48");
       setImageClips(info.images || []);
@@ -18038,11 +18403,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       return rows;
     }
     __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
-    const [clearOpen, setClearOpen] = react_default.useState(false);
-    const [helpModal, setHelpModal] = react_default.useState("");
-    const [mergeList, setMergeList] = react_default.useState(null);
-    const [page, setPage] = react_default.useState(1);
-    const [pageInfo, setPageInfo] = react_default.useState({ page: 1, pages: 1, total: 0 });
+    const [clearOpen, setClearOpen] = import_react16.default.useState(false);
+    const [helpModal, setHelpModal] = import_react16.default.useState("");
+    const [mergeList, setMergeList] = import_react16.default.useState(null);
+    const [page, setPage] = import_react16.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react16.default.useState({ page: 1, pages: 1, total: 0 });
     const flash = /* @__PURE__ */ __name((text, tone) => {
       setToast({ text, tone: tone || c.ok });
       if (tone === c.error) {
@@ -18053,15 +18418,15 @@ You can let the plugin move the path and save, or continue saving with the curre
         }).catch(() => void 0);
       }
     }, "flash");
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (!toast) return void 0;
       const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
       return () => clearTimeout(timer);
     }, [toast]);
-    const [state, setState] = react_default.useState(null);
-    const [promptPrefs, setPromptPrefs] = react_default.useState(loadPromptPrefs);
-    const [promptManager, setPromptManager] = react_default.useState(null);
-    const promptProfilesView = react_default.useMemo(() => {
+    const [state, setState] = import_react16.default.useState(null);
+    const [promptPrefs, setPromptPrefs] = import_react16.default.useState(loadPromptPrefs);
+    const [promptManager, setPromptManager] = import_react16.default.useState(null);
+    const promptProfilesView = import_react16.default.useMemo(() => {
       const source = state && state.promptProfiles;
       const base = fallbackPromptProfiles();
       if (!source || typeof source !== "object") return base;
@@ -18072,13 +18437,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return out;
     }, [state && state.promptProfiles]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
       } catch {
       }
     }, [promptPrefs]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       const source = state && state.promptProfiles;
       if (!source) return;
       setPromptPrefs((prev) => {
@@ -18146,19 +18511,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           fixedBaseId: nextTemplates.some((item) => item.id === prev.fixedBaseId) ? prev.fixedBaseId : ""
         });
       }), "apply");
-      if (mode === "edit") apply(setImageEditPromptSettings2);
-      else if (mode === "redraw") apply(setImageRedrawPromptSettings2);
+      if (mode === "edit") apply(setImageEditPromptSettings);
+      else if (mode === "redraw") apply(setImageRedrawPromptSettings);
       else apply(setImageTextPromptSettings);
     }, "updateImagePromptTemplates");
     const setImagePromptFixedBase = /* @__PURE__ */ __name((mode, fixedBaseId) => {
       const apply = /* @__PURE__ */ __name((setter) => setter((prev) => Object.assign({}, prev, { fixedBaseId })), "apply");
-      if (mode === "edit") apply(setImageEditPromptSettings2);
-      else if (mode === "redraw") apply(setImageRedrawPromptSettings2);
+      if (mode === "edit") apply(setImageEditPromptSettings);
+      else if (mode === "redraw") apply(setImageRedrawPromptSettings);
       else apply(setImageTextPromptSettings);
     }, "setImagePromptFixedBase");
     function imagePromptSettingsForMode(mode) {
-      if (mode === "edit") return imageEditPromptSettings2;
-      if (mode === "redraw") return imageRedrawPromptSettings2;
+      if (mode === "edit") return imageEditPromptSettings;
+      if (mode === "redraw") return imageRedrawPromptSettings;
       return imageTextPromptSettings;
     }
     __name(imagePromptSettingsForMode, "imagePromptSettingsForMode");
@@ -18172,8 +18537,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         stamp: Date.now() + Math.random()
       }, options || {}));
     }, "openImageTemplateManager");
-    const [busy, setBusy] = react_default.useState(false);
-    const [drafts, setDrafts] = react_default.useState(() => {
+    const [busy, setBusy] = import_react16.default.useState(false);
+    const [drafts, setDrafts] = import_react16.default.useState(() => {
       const fresh = /* @__PURE__ */ __name((mode) => ({
         version: 2,
         shots: [newShot(mode === "fl" ? "generate" : "auto")]
@@ -18230,22 +18595,22 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
     const bucket = tab === "ref" ? "ref" : "fl";
     const form = drafts[bucket];
-    const setForm = react_default.useCallback((updater) => {
+    const setForm = import_react16.default.useCallback((updater) => {
       setDrafts((prev) => {
         const current = prev[bucket];
         const next = typeof updater === "function" ? updater(current) : updater;
         return Object.assign({}, prev, { [bucket]: next });
       });
     }, [bucket]);
-    const [slot, setSlot] = react_default.useState(null);
-    react_default.useEffect(() => {
+    const [slot, setSlot] = import_react16.default.useState(null);
+    import_react16.default.useEffect(() => {
       setSlot(null);
     }, [tab]);
-    const [longSlot, setLongSlot] = react_default.useState(false);
-    const [videoAudioMeta, setVideoAudioMeta] = react_default.useState({});
-    const [audioPanelsOpen, setAudioPanelsOpen] = react_default.useState({});
+    const [longSlot, setLongSlot] = import_react16.default.useState(false);
+    const [videoAudioMeta, setVideoAudioMeta] = import_react16.default.useState({});
+    const [audioPanelsOpen, setAudioPanelsOpen] = import_react16.default.useState({});
     const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
       const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
       if (!missing.length) return void 0;
@@ -18270,7 +18635,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [referenceVideoKey, videoAudioMeta]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (!form || !Array.isArray(form.shots)) return;
       const needsFix = form.shots.some((shot) => {
         if (shot.audio !== "forced") return false;
@@ -18290,7 +18655,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return changed ? Object.assign({}, prev, { shots }) : prev;
       });
     }, [form.shots, videoAudioMeta, setForm]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       const candidates = /* @__PURE__ */ new Set();
       const add = /* @__PURE__ */ __name((value) => {
         if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
@@ -18421,13 +18786,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
       return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
     }, "estimate");
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       try {
         window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
       } catch {
       }
     }, [drafts, tab]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (tab !== "feature") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -18450,7 +18815,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       window.addEventListener("paste", onPaste2);
       return () => window.removeEventListener("paste", onPaste2);
     }, [tab]);
-    const refresh = react_default.useCallback(async () => {
+    const refresh = import_react16.default.useCallback(async () => {
       try {
         const next = await call("GET", "/state");
         setState(next);
@@ -18459,7 +18824,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }, []);
     const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (tab !== "upscale") return void 0;
       refresh();
       let alive = true;
@@ -18472,11 +18837,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [tab, upscaleDoneCount, refresh]);
-    const stateRef = react_default.useRef(null);
-    react_default.useEffect(() => {
+    const stateRef = import_react16.default.useRef(null);
+    import_react16.default.useEffect(() => {
       stateRef.current = state;
     }, [state]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       refresh();
       let stream = null;
       let fallback = null;
@@ -18618,7 +18983,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       await ensureEngineForPage(pageId);
       flash("引擎已切换到当前模型版本", c.ok);
     }), "switchCurrentEngine");
-    const [switching, setSwitching] = react_default.useState(false);
+    const [switching, setSwitching] = import_react16.default.useState(false);
     const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
       setSwitching(true);
       try {
@@ -18871,7 +19236,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const nextLlmModalFromSnapshot = /* @__PURE__ */ __name((prev, snapshot, extra) => {
       if (!prev) return prev;
       const sel = snapshot && snapshot.selection ? snapshot.selection : { mode: "default", provider: "", model: "" };
-      const active2 = snapshot && snapshot.active ? snapshot.active : null;
+      const active = snapshot && snapshot.active ? snapshot.active : null;
       const providers = snapshot && Array.isArray(snapshot.providers) ? snapshot.providers : [];
       const ntrAgents = snapshot && Array.isArray(snapshot.ntrAgents) ? snapshot.ntrAgents : [];
       const pickedProvider = sel.mode === "dsh" && sel.provider ? sel.provider : prev.provider && providers.some((p) => p.id === prev.provider) ? prev.provider : providers[0] ? providers[0].id : "";
@@ -18887,7 +19252,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const nextModelKey = nextProvider && nextModel ? nextProvider + "\0" + nextModel : "";
       const nextModelObj = (providers.find((p) => p.id === nextProvider) || { models: [] }).models.find((m) => m.id === nextModel) || null;
       const keepPrevReasoning = Boolean(extra && extra.keepDraft && prev.dshModelReasoningKey === nextModelKey && prev.dshModelReasoning !== null);
-      const reuseActiveReasoning = !extra?.keepDraft && active2 && active2.source !== "ntr" && active2.provider === nextProvider && active2.model === nextModel && snapshot && snapshot.activeReasoning !== void 0 && snapshot.activeReasoning !== null;
+      const reuseActiveReasoning = !extra?.keepDraft && active && active.source !== "ntr" && active.provider === nextProvider && active.model === nextModel && snapshot && snapshot.activeReasoning !== void 0 && snapshot.activeReasoning !== null;
       const hasSeededReasoning = Boolean(keepPrevReasoning || reuseActiveReasoning || nextModelObj && nextModelObj.reasoning);
       const seededReasoning = keepPrevReasoning ? prev.dshModelReasoning : reuseActiveReasoning ? snapshot.activeReasoning : nextModelObj && nextModelObj.reasoning ? nextModelObj.reasoning : null;
       if (!keepPrevReasoning) {
@@ -18968,7 +19333,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
     const llmModalDshModel = llmModal ? llmModal.model || "" : "";
     const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
       if (!llmModalDshProvider || !llmModalDshModel) return;
       const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
@@ -19259,28 +19624,28 @@ You can let the plugin move the path and save, or continue saving with the curre
       setSceneMP("0.38");
       setSceneUpload(null);
       setImageName("");
-      setImageEditName2("");
-      setImageRedrawName2("");
+      setImageEditName("");
+      setImageRedrawName("");
       setImagePrompt("");
-      setImageEditPrompt2("");
-      setImageRedrawPrompt2("");
+      setImageEditPrompt("");
+      setImageRedrawPrompt("");
       setImagePromptBusy(false);
       setImagePromptUndo("");
-      setImageEditPromptBusy2(false);
-      setImageEditPromptUndo2("");
-      setImageRedrawPromptBusy2(false);
-      setImageRedrawPromptUndo2("");
+      setImageEditPromptBusy(false);
+      setImageEditPromptUndo("");
+      setImageRedrawPromptBusy(false);
+      setImageRedrawPromptUndo("");
       setImageAspect("1:1");
       setImageMP("4");
       setImageSeed("-1");
       setImageCount("1");
-      setImageEditMP2("4");
-      setImageEditSeed2("-1");
-      setImageEditCount2("1");
-      setImageRedrawSeed2("-1");
-      setImageRedrawCount2("1");
+      setImageEditMP("4");
+      setImageEditSeed("-1");
+      setImageEditCount("1");
+      setImageRedrawSeed("-1");
+      setImageRedrawCount("1");
       setImageEditSources(["", ""]);
-      setImageEditAspect2("auto");
+      setImageEditAspect("auto");
       setImageEditDims({});
       setImageEditActive(null);
       setImageRedrawFocus("");
@@ -19357,7 +19722,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           [target]: Object.assign({}, bucket2, { shots: [fresh].concat(shots) })
         });
       });
-      setTab2(target);
+      setTab(target);
       window.setTimeout(() => {
         let node = columnRef.current;
         while (node) {
@@ -19792,7 +20157,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return current;
       });
     }, "removeImageRedrawRefSlot");
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -19920,7 +20285,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       try {
         const request = {
           idea,
-          seconds: framesFor(shot) / FPS2,
+          seconds: framesFor(shot) / FPS,
           mode,
           first: shot.first || "",
           last: shot.last || "",
@@ -20000,12 +20365,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     const log = state ? state.log : [];
     const modelPagesState = state && state.modelPages;
     const modelPages = modelPagesState || {};
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return;
-      const active2 = container.querySelector(".tw-nav-tab.is-active");
-      if (active2) {
-        const target = active2.closest(".tw-nav-pair") || active2;
+      const active = container.querySelector(".tw-nav-tab.is-active");
+      if (active) {
+        const target = active.closest(".tw-nav-pair") || active;
         const view = container.getBoundingClientRect();
         const item = target.getBoundingClientRect();
         const leftPad = container.scrollLeft > 1 ? 40 : 8;
@@ -20039,7 +20404,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
     const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
     const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (!longFilmFinishedAt) return void 0;
       refresh();
       return void 0;
@@ -20171,11 +20536,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       else next[target] = true;
       return next;
     }), "toggleSelected");
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       setSelected({});
     }, [page]);
     const savedJobsKey = state && Array.isArray(state.jobs) ? state.jobs.map((job) => String(job.id) + ":" + String(job.savedTo || "")).join("|") : "";
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (tab !== "outputs") return void 0;
       let alive = true;
       const load = /* @__PURE__ */ __name(async () => {
@@ -20195,12 +20560,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         clearInterval(timer);
       };
     }, [tab, page, savedJobsKey]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       if (tab !== "images") return void 0;
       loadImageLibrary(imagePage).catch(() => void 0);
       return void 0;
     }, [tab, imagePage]);
-    react_default.useEffect(() => {
+    import_react16.default.useEffect(() => {
       setImageSelected({});
     }, [tab, imagePage]);
     const currentModelPageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab] || null;
@@ -20219,7 +20584,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("引擎启动成功：" + targetLabel + (targetVersion ? " · " + targetVersion : ""), c.ok);
     }), "startEngineAtPage");
     const startEngineFromControl = /* @__PURE__ */ __name((targetPage, switchTab) => {
-      if (switchTab) setTab2(targetPage);
+      if (switchTab) setTab(targetPage);
       const targetFunction = currentFunction && currentFunction.pageId === targetPage ? currentFunction : null;
       startEngineAtPage(targetPage, targetFunction && targetFunction.label);
     }, "startEngineFromControl");
@@ -20236,7 +20601,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         await call("POST", "/model-config/active", { page: targetPage, versionId });
       }
       if (activeChanged) await refresh();
-      setTab2(targetFunction.tab);
+      setTab(targetFunction.tab);
       if (targetFunction.id === "upscale") {
         flash("已选择超分模型版本：" + targetVersion.name + "；超分不需要启动生成引擎", c.ok);
         return;
@@ -20244,7 +20609,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("已选择 " + targetFunction.label + " · " + targetVersion.name + "；请点击「启动当前功能引擎」", c.ok);
     }), "chooseStartFunctionVersion");
     const configureEnginePage = /* @__PURE__ */ __name((targetPage, switchTab) => {
-      if (switchTab) setTab2(targetPage);
+      if (switchTab) setTab(targetPage);
       const info = modelPages[targetPage];
       openModelEditor(targetPage, info && info.activeVersionId || "");
     }, "configureEnginePage");
@@ -20348,7 +20713,6 @@ You can let the plugin move the path and save, or continue saving with the curre
       DEFAULT_ENGINE_OPTS,
       acceptAudio,
       acceptRedrawBase,
-      active,
       activePromptProfile,
       addLongSegment,
       addShot,
@@ -20378,7 +20742,16 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageClips,
       imageCount,
       imageEditActive,
+      imageEditAspect,
+      imageEditCount,
       imageEditDims,
+      imageEditMP,
+      imageEditName,
+      imageEditPrompt,
+      imageEditPromptBusy,
+      imageEditPromptSettings,
+      imageEditPromptUndo,
+      imageEditSeed,
       imageEditSources,
       imageField,
       imageMP,
@@ -20388,6 +20761,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imagePrompt,
       imagePromptBusy,
       imagePromptUndo,
+      imageRedrawCount,
       imageRedrawDenoise,
       imageRedrawDims,
       imageRedrawFacefix,
@@ -20397,13 +20771,18 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageRedrawMaskFeather,
       imageRedrawMaskGrow,
       imageRedrawMaskInvert,
+      imageRedrawName,
+      imageRedrawPrompt,
+      imageRedrawPromptBusy,
+      imageRedrawPromptSettings,
+      imageRedrawPromptUndo,
       imageRedrawRefs,
+      imageRedrawSeed,
       imageRedrawSource,
       imageResults,
       imageSeed,
       imageSelected,
       imageTextPromptSettings,
-      jobs,
       llmModal,
       loadAllImagesForUpscale,
       loadLlmModalData,
@@ -20426,7 +20805,6 @@ You can let the plugin move the path and save, or continue saving with the curre
       pageInfo,
       pageSelected,
       pager,
-      patch,
       patchLongSegment,
       patchShot,
       presetDrafts,
@@ -20487,7 +20865,16 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageAspect,
       setImageCount,
       setImageEditActive,
+      setImageEditAspect,
+      setImageEditCount,
       setImageEditDims,
+      setImageEditMP,
+      setImageEditName,
+      setImageEditPrompt,
+      setImageEditPromptBusy,
+      setImageEditPromptSettings,
+      setImageEditPromptUndo,
+      setImageEditSeed,
       setImageMP,
       setImageName,
       setImagePage,
@@ -20495,6 +20882,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImagePrompt,
       setImagePromptBusy,
       setImagePromptUndo,
+      setImageRedrawCount,
       setImageRedrawDenoise,
       setImageRedrawDims,
       setImageRedrawFacefix,
@@ -20504,6 +20892,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageRedrawMaskFeather,
       setImageRedrawMaskGrow,
       setImageRedrawMaskInvert,
+      setImageRedrawName,
+      setImageRedrawPrompt,
+      setImageRedrawPromptBusy,
+      setImageRedrawPromptSettings,
+      setImageRedrawPromptUndo,
+      setImageRedrawSeed,
       setImageRedrawSource,
       setImageResults,
       setImageSeed,
@@ -20554,6 +20948,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setSceneUpload,
       setSelected,
       setSettingsForm,
+      setTab,
       setUndoMap,
       setUpscaleExtra,
       setUpscaleLibraryImages,
@@ -20643,12 +21038,12 @@ You can let the plugin move the path and save, or continue saving with the curre
                   type: "button",
                   className: "tw-head-btn",
                   title: (() => {
-                    const active2 = state && state.engine && state.engine.model ? state.engine.model : null;
+                    const active = state && state.engine && state.engine.model ? state.engine.model : null;
                     const cfg = state && state.engine && state.engine.llmConfig ? state.engine.llmConfig : null;
-                    if (active2 && active2.provider && (active2.model || active2.source === "ntr")) {
-                      const effortSuffix = active2.reasoningEffort ? " · " + active2.reasoningEffort : "";
-                      const label = active2.provider + (active2.model ? "/" + active2.model : uiLang === "en" ? " (agent default)" : "（默认模型）") + effortSuffix;
-                      if (active2.source === "ntr" || cfg && cfg.mode === "ntr") {
+                    if (active && active.provider && (active.model || active.source === "ntr")) {
+                      const effortSuffix = active.reasoningEffort ? " · " + active.reasoningEffort : "";
+                      const label = active.provider + (active.model ? "/" + active.model : uiLang === "en" ? " (agent default)" : "（默认模型）") + effortSuffix;
+                      if (active.source === "ntr" || cfg && cfg.mode === "ntr") {
                         return (uiLang === "en" ? "Current NTR ACP: " : "当前 NTR ACP：") + label;
                       }
                       return (cfg && cfg.mode === "dsh" ? uiLang === "en" ? "Current Tela LLM: " : "当前 Tela LLM：" : uiLang === "en" ? "Following DSH default: " : "跟随 DSH 默认：") + label;
@@ -20900,7 +21295,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               activeTab: tab,
               onSetTab: /* @__PURE__ */ __name((id) => {
                 if (id === tab) return;
-                setTab2(id);
+                setTab(id);
               }, "onSetTab"),
               onStart: /* @__PURE__ */ __name(() => {
                 if (currentEnginePageId) startEngineAtPage(currentEnginePageId);
@@ -20970,7 +21365,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                       workRunning: workInProgress,
                       onSetTab: /* @__PURE__ */ __name((id2) => {
                         if (id2 === tab) return;
-                        setTab2(id2);
+                        setTab(id2);
                       }, "onSetTab"),
                       onActivate: activateModelVersion,
                       onOpenConfig: /* @__PURE__ */ __name(() => openModelHome(), "onOpenConfig"),
@@ -21040,7 +21435,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                     className: "tw-nav-util-btn" + (tab === id ? " is-active" : ""),
                     "aria-current": tab === id ? "page" : void 0,
                     onClick: /* @__PURE__ */ __name(() => {
-                      if (id !== tab) setTab2(id);
+                      if (id !== tab) setTab(id);
                     }, "onClick")
                   }, label))
                 ),

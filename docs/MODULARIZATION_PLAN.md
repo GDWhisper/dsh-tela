@@ -1,6 +1,6 @@
 # Modularization Plan (`index.js` & `client.js`)
 
-This plan breaks down the two monoliths in `dsh-tela` ([index.js](../index.js) at ~10.5k lines and [client.js](../client.js) at ~18.1k lines) into cohesive, responsibility-scoped modules **without changing runtime contracts or breaking DSH plugin loading**.
+**Status: Phases 0–4 Completed.** This plan broke down the two monoliths in `dsh-tela` ([index.js](../index.js), reduced from 10,528 to 270 lines; and [client.js](../client.js), now built from 26 cohesive ES modules under `src/client/`) into responsibility-scoped modules **without changing runtime contracts or breaking DSH plugin loading**.
 
 > **Principle**: Split by domain boundary and ownership, never to chase an arbitrary line-count number. Do not delete useful comments, compress formatting, or wrap trivial helpers just to make a file look shorter.
 
@@ -43,7 +43,7 @@ Remaining responsibilities packed inside `client.js`:
 
 ## Target Directory Layout
 
-Keep package exports completely unchanged (`"./" -> ./index.js`, `"./client" -> ./client.js`). Place new modules under `src/` and add `"src"` to `package.json`'s `files` array (existing top-level pure modules can stay at root or be moved in a dedicated cleanup pass with re-exports if needed).
+Package exports remain completely unchanged (`"./" -> ./index.js`, `"./client" -> ./client.js`). Server modules live under `src/server/` (shipped via `"src/server"` in `package.json` `files`), while frontend source modules live under `src/client/` and compile into root `./client.js` via `npm run build:client` (keeping raw `src/client/` out of the published tarball).
 
 ```text
 src/

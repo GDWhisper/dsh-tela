@@ -19,7 +19,7 @@ const REACT_VIRTUAL_PLUGIN = {
       namespace: 'dsh-external-react',
     }))
     pluginBuild.onLoad({ filter: /.*/, namespace: 'dsh-external-react' }, () => ({
-      contents: 'export default __dshRequire("react");',
+      contents: 'module.exports = __dshRequire("react");',
       loader: 'js',
     }))
   },

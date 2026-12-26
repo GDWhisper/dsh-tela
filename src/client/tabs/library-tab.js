@@ -3,7 +3,10 @@ import { h } from '../i18n/runtime.js'
 import { API, c, mono, call } from '../api.js'
 
 export function renderLibraryTab(ctx) {
-  const { askDelete, clips, continueFromFrame, engine, pageInfo, pageSelected, pager, run, selected, setMergeList, setPlaying, setSelected, state, toggleSelected } = ctx
+  const {
+    askDelete, clips, continueFromFrame, engine, pageInfo, pageSelected, pager, run, selected,
+    setMergeList, setPlaying, setSelected, state, toggleSelected,
+  } = ctx
 
   return h('section', {
         style: {

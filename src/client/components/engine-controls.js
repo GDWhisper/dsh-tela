@@ -2,10 +2,8 @@
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import {
-  API,
   c,
   mono,
-  MODEL_PAGES,
   MODEL_PAGE_FOR_TAB,
   MODEL_PAGE_LABELS,
   MODEL_ROLE_LABELS,

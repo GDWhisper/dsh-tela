@@ -7,7 +7,14 @@ import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
 
 export function renderLongVideoTab(ctx) {
-  const { activePromptProfile, addLongSegment, cancelLongFilm, changePromptProfile, engine, framesFor, imageBusyNow, jobs, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot, longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment, promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm, setLongSegmentCount, setLongSlot, setPlaying, setZoom, shellRef, splitLongMaster, startLongFilm, state, uploadLongFirst, upscalesActiveNow, workInProgress } = ctx
+  const {
+    activePromptProfile, addLongSegment, cancelLongFilm, changePromptProfile, engine, framesFor,
+    imageBusyNow, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot,
+    longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment,
+    promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm,
+    setLongSegmentCount, setLongSlot, setPlaying, setZoom, shellRef, splitLongMaster,
+    startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
+  } = ctx
   const longMode = longForm.mode === 'manual' ? 'manual' : 'auto'
   const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null
   const longPlanSummaryText = () => {

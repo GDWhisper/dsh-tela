@@ -7,7 +7,13 @@ import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 
 export function renderSceneTab(ctx) {
-  const { engine, ensureEngineForPage, flash, modelPages, renderTaskPanel, run, sceneActiveRef, sceneAspect, sceneFps, sceneFrames, sceneGuide, sceneMP, scenePrompt, scenePxH, scenePxW, sceneRefs, sceneSeconds, sceneUpload, setPlaying, setSceneActiveRef, setSceneAspect, setSceneFps, setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW, setSceneRefs, setSceneSeconds, setSceneUpload, setZoom, state, workInProgress } = ctx
+  const {
+    engine, ensureEngineForPage, flash, modelPages, renderTaskPanel, run, sceneActiveRef,
+    sceneAspect, sceneFps, sceneFrames, sceneGuide, sceneMP, scenePrompt, scenePxH, scenePxW,
+    sceneRefs, sceneSeconds, sceneUpload, setPlaying, setSceneActiveRef, setSceneAspect,
+    setSceneFps, setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH,
+    setScenePxW, setSceneRefs, setSceneSeconds, setSceneUpload, setZoom, state, workInProgress,
+  } = ctx
 
   // --- Viggle Edit tab (场景/背景替换) ------------------------------------
   // Same engine family as 人物替换, but the edit LoRA: the prompt plus painted

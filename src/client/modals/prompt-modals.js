@@ -1,22 +1,18 @@
 // Prompt profile selector menu, H3 prompt profile manager modal, and image prompt template modal.
 import React from 'react'
-import { h, uiLang } from '../i18n/runtime.js'
+import { h } from '../i18n/runtime.js'
 import {
   PROMPT_GROUP_IDS,
   PROMPT_GROUP_LABELS,
-  PROMPT_DEFAULT_IDS,
   PROMPT_DEFAULT_NAME,
   PROMPT_FIXED_REQUIREMENTS,
   PROMPT_PLUGIN_REQUIREMENTS,
   fallbackPromptProfiles,
   newImageTemplateId,
-  sanitizeImageTemplates,
   c,
   PROMPT_BUTTON_STYLE,
-  mono,
   ShellMenuContext,
   computeShellMenuPos,
-  call,
 } from '../api.js'
 import { button, ConfirmDialog } from '../components/primitives.js'
 

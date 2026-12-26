@@ -23,7 +23,7 @@
     "llm-config.js",
     "engine-settings.js",
     "model-recipes.js",
-    "src",
+    "src/server",
     "skills",
     "cordis.patch.yml",
     "locale/*.json",

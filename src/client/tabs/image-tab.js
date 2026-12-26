@@ -8,7 +8,31 @@ import { MaskSlot } from '../components/mask-editor.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 
 export function createImageTabRenderers(ctx) {
-  const { acceptRedrawBase, active, appendImageEditSlot, appendImageRedrawRefSlot, busy, clearImageEditRef, clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount, imageEditActive, imageEditDims, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawRefs, imageRedrawSource, imageResults, imageSeed, imageSelected, imageTextPromptSettings, modelPages, openImageTemplateManager, openRedrawMaskEditor, patch, removeImageEditSlot, removeImageRedrawRefSlot, replaceImageEditRef, replaceImageRedrawRef, run, setImageAspect, setImageCount, setImageEditActive, setImageEditDims, setImageMP, setImageName, setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix, setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather, setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected, setImageTextPromptSettings, setPendingImageDelete, setZoom, state, toggleImageSelected, workInProgress } = ctx
+  const {
+    acceptRedrawBase, appendImageEditSlot, appendImageRedrawRefSlot, busy, clearImageEditRef,
+    clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount,
+    imageEditActive, imageEditAspect, imageEditCount, imageEditDims, imageEditMP, imageEditName,
+    imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings, imageEditPromptUndo,
+    imageEditSeed, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt,
+    imagePromptBusy, imagePromptUndo, imageRedrawCount, imageRedrawDenoise, imageRedrawDims,
+    imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims,
+    imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawName,
+    imageRedrawPrompt, imageRedrawPromptBusy, imageRedrawPromptSettings, imageRedrawPromptUndo,
+    imageRedrawRefs, imageRedrawSeed, imageRedrawSource, imageResults, imageSeed, imageSelected,
+    imageTextPromptSettings, modelPages, openImageTemplateManager, openRedrawMaskEditor,
+    removeImageEditSlot, removeImageRedrawRefSlot, replaceImageEditRef, replaceImageRedrawRef, run,
+    setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
+    setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
+    setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
+    setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
+    setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
+    setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
+    setImageRedrawPromptBusy, setImageRedrawPromptSettings, setImageRedrawPromptUndo,
+    setImageRedrawSeed, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected,
+    setImageTextPromptSettings, setPendingImageDelete, setTab, setZoom, state, toggleImageSelected,
+    workInProgress,
+  } = ctx
 
   // --- H3-Image tab ---------------------------------------------------------
   const imageView = (mode = 'text') => {

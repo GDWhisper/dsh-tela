@@ -1,14 +1,12 @@
 // Tela Workbench client entry point (built into ./client.js via scripts/build-client.mjs).
 import React from 'react'
-import { rawH, h, uiLang, setUiLang, useUiLang, brandTitle, brandDescription } from './i18n/runtime.js'
+import { h, uiLang, useUiLang, brandTitle, brandDescription } from './i18n/runtime.js'
 import { ensureStyles } from './styles/workbench-styles.js'
 import {
   PROMPT_PREF_KEY,
   PROMPT_GROUP_IDS,
-  PROMPT_GROUP_LABELS,
   PROMPT_DEFAULT_IDS,
   PROMPT_DEFAULT_NAME,
-  defaultPromptPrefs,
   loadPromptPrefs,
   fallbackPromptProfiles,
   promptGroupForTab,
@@ -26,13 +24,10 @@ import {
   readSceneDraft,
   readImageDraft,
   readImagePromptDraft,
-  normalizeImageResults,
-  normalizeImageCount,
   readImageResults,
   readImageModeDraft,
   sanitizeImageTemplates,
   readImagePromptSettings,
-  buildImageExpandInput,
   normalizeRefSlots,
   TAB_KEY,
   WORKBENCH_TAB_ID,
@@ -40,38 +35,23 @@ import {
   setClientCtx,
   MODEL_PAGE_FOR_TAB,
   NAV_PAGE_FOR_TAB,
-  MODEL_PAGES,
   MODEL_PAGE_LABELS,
-  START_FUNCTIONS,
   FUNCTION_BY_ID,
   FUNCTION_BY_TAB,
   TAB_HINTS,
-  engineSessionText,
-  pageEngineMatch,
   pageModelNeedsConfig,
-  MODEL_VERSION_KINDS,
-  MODEL_ROLE_LABELS,
-  MODEL_SAMPLERS,
-  editorFileRoles,
   c,
-  EMPTY_SLOT_BG,
-  EMPTY_SLOT_BORDER,
-  SLOT_BUTTON_BORDER,
-  PROMPT_BUTTON_STYLE,
   mono,
-  BOX,
   isVideoPath,
   REFERENCE_SLOT_KEYS,
   AUDIO_SLOT_KEYS,
   buildTelaReferenceLabels,
-  pathName,
-  replaceDwdStepPath,
   shortStamp,
   defaultNamePrefix,
   ShellMenuContext,
   computeShellMenuPos,
   freshShotId,
-  reviveShot,
+  newShot,
   newLongSegment,
   freshLongForm,
   parseLongSegments,
@@ -82,24 +62,27 @@ import {
   snapFrameCount,
   framesForSeconds,
   normalizeSize,
-  latentScaleNumber,
-  parseLatentSplitValue,
-  latentDefaultSplitValue,
-  latentSplitOptionsFor,
   resolveLatentSplit,
-  latentSplitLabel,
-  latentHighSizeFor,
   call,
-  copyImageToClipboard,
   uploadWithProgress,
 } from './api.js'
-import { Icon, chip, button, field, input, NumberBox, bar, ConfirmDialog, MergeDialog, Lightbox, JobRow } from './components/primitives.js'
-import { ImageBox, VideoSlot, VideoModal, ImageSlot, ImageAddTile } from './components/media-slots.js'
-import { maskPxValue, MaskSlot, MaskEditorModal } from './components/mask-editor.js'
+import {
+  Icon,
+  button,
+  field,
+  input,
+  bar,
+  ConfirmDialog,
+  MergeDialog,
+  Lightbox,
+  JobRow,
+} from './components/primitives.js'
+import { VideoSlot, VideoModal, ImageSlot } from './components/media-slots.js'
+import { maskPxValue, MaskEditorModal } from './components/mask-editor.js'
 import { DocModal, GuideDoc, ModelDownloadDoc, ThanksDoc } from './components/docs.js'
-import { EngineCard, PreflightModal, ModelNavTab, EngineModelBar, SubmitEngineHint, EngineStartControl } from './components/engine-controls.js'
+import { EngineCard, PreflightModal, ModelNavTab, EngineModelBar, EngineStartControl } from './components/engine-controls.js'
 import { OpenInSidebar, PluginBundleConfig, PanelBoundary } from './components/dsh-slots.js'
-import { PromptProfileMenuButton, PromptManagerModal, ImagePromptTemplateModal } from './modals/prompt-modals.js'
+import { PromptManagerModal, ImagePromptTemplateModal } from './modals/prompt-modals.js'
 import { ModelConfigHomeModal } from './modals/model-config-home-modal.js'
 import { ModelConfigModal } from './modals/model-config-modal.js'
 import { TelaImageToolView } from './tool-views/image-tool-view.js'
@@ -3058,7 +3041,57 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
 
   // Shared Panel render context passed to extracted workflow tabs and inline modals.
   const panelViewCtx = {
-    DEFAULT_ENGINE_OPTS, acceptAudio, acceptRedrawBase, active, activePromptProfile, addLongSegment, addShot, appendImageEditSlot, appendImageRedrawRefSlot, askDelete, audioPanelsOpen, busy, cancelLongFilm, changePromptProfile, clearImageEditRef, clearImageRedrawRef, clips, closeLlmModal, closePresetForm, continueFromFrame, discoverCustomModels, emptyProviderDraft, engine, ensureEngineForPage, estimate, flash, form, framesFor, imageAspect, imageBusyNow, imageClips, imageCount, imageEditActive, imageEditDims, imageEditSources, imageField, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawRefs, imageRedrawSource, imageResults, imageSeed, imageSelected, imageTextPromptSettings, jobs, llmModal, loadAllImagesForUpscale, loadLlmModalData, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot, longWriteSegments, modelPages, moveLongSegment, mpFor, nextLlmRowKey, openImageTemplateManager, openPresetForm, openPromptManager, openRedrawMaskEditor, outputs, pageInfo, pageSelected, pager, patch, patchLongSegment, patchShot, presetDrafts, presetForm, presetTextEncoder, promptBusy, promptProfilesForGroup, refresh, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH, remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt, remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef, remakeUpload, removeImageEditSlot, removeImageRedrawRefSlot, removeLongSegment, removeShot, renderTaskPanel, replaceImageEditRef, replaceImageRedrawRef, run, runPrompt, saveCustomProvider, saveLlmSelection, savePresetForm, saveSettings, sceneActiveRef, sceneAspect, sceneFps, sceneFrames, sceneGuide, sceneMP, scenePrompt, scenePxH, scenePxW, sceneRefs, sceneSeconds, sceneUpload, selected, setAllLongSeconds, setAudioPanelsOpen, setImageAspect, setImageCount, setImageEditActive, setImageEditDims, setImageMP, setImageName, setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix, setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather, setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected, setImageTextPromptSettings, setLlmDeleteConfirm, setLlmModal, setLongForm, setLongSegmentCount, setLongSlot, setMergeList, setPendingImageDelete, setPlaying, setPresetForm, setPresetTextEncoder, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setSceneActiveRef, setSceneAspect, setSceneFps, setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW, setSceneRefs, setSceneSeconds, setSceneUpload, setSelected, setSettingsForm, setUndoMap, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind, setWorkbenchSettingsOpen, setZoom, settingsForm, shellRef, sizeFor, splitLongMaster, startLongFilm, state, submitShot, suggestLlmRoute, toggleImageSelected, toggleImageTools, toggleSelected, undoMap, updateProviderDraft, uploadLongFirst, upscaleExtra, upscaleLibraryImages, upscaleSel, upscaleSourceKind, upscalesActiveNow, videoAudioMeta, workInProgress, workbenchSettingsOpen
+    DEFAULT_ENGINE_OPTS, acceptAudio, acceptRedrawBase, activePromptProfile, addLongSegment,
+    addShot, appendImageEditSlot, appendImageRedrawRefSlot, askDelete, audioPanelsOpen, busy,
+    cancelLongFilm, changePromptProfile, clearImageEditRef, clearImageRedrawRef, clips,
+    closeLlmModal, closePresetForm, continueFromFrame, discoverCustomModels, emptyProviderDraft,
+    engine, ensureEngineForPage, estimate, flash, form, framesFor, imageAspect, imageBusyNow,
+    imageClips, imageCount, imageEditActive, imageEditAspect, imageEditCount, imageEditDims,
+    imageEditMP, imageEditName, imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings,
+    imageEditPromptUndo, imageEditSeed, imageEditSources, imageField, imageMP, imageName,
+    imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawCount,
+    imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask,
+    imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert,
+    imageRedrawName, imageRedrawPrompt, imageRedrawPromptBusy, imageRedrawPromptSettings,
+    imageRedrawPromptUndo, imageRedrawRefs, imageRedrawSeed, imageRedrawSource, imageResults,
+    imageSeed, imageSelected, imageTextPromptSettings, llmModal, loadAllImagesForUpscale,
+    loadLlmModalData, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot,
+    longWriteSegments, modelPages, moveLongSegment, mpFor, nextLlmRowKey, openImageTemplateManager,
+    openPresetForm, openPromptManager, openRedrawMaskEditor, outputs, pageInfo, pageSelected,
+    pager, patchLongSegment, patchShot, presetDrafts, presetForm, presetTextEncoder, promptBusy,
+    promptProfilesForGroup, refresh, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt,
+    remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH,
+    remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt,
+    remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
+    remakeUpload, removeImageEditSlot, removeImageRedrawRefSlot, removeLongSegment, removeShot,
+    renderTaskPanel, replaceImageEditRef, replaceImageRedrawRef, run, runPrompt,
+    saveCustomProvider, saveLlmSelection, savePresetForm, saveSettings, sceneActiveRef,
+    sceneAspect, sceneFps, sceneFrames, sceneGuide, sceneMP, scenePrompt, scenePxH, scenePxW,
+    sceneRefs, sceneSeconds, sceneUpload, selected, setAllLongSeconds, setAudioPanelsOpen,
+    setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
+    setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
+    setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
+    setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
+    setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
+    setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
+    setImageRedrawPromptBusy, setImageRedrawPromptSettings, setImageRedrawPromptUndo,
+    setImageRedrawSeed, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected,
+    setImageTextPromptSettings, setLlmDeleteConfirm, setLlmModal, setLongForm, setLongSegmentCount,
+    setLongSlot, setMergeList, setPendingImageDelete, setPlaying, setPresetForm,
+    setPresetTextEncoder, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt,
+    setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH,
+    setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen,
+    setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeSkillNotes, setRemakeTool,
+    setRemakeToolResult, setRemakeUpload, setSceneActiveRef, setSceneAspect, setSceneFps,
+    setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW,
+    setSceneRefs, setSceneSeconds, setSceneUpload, setSelected, setSettingsForm, setTab,
+    setUndoMap, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind,
+    setWorkbenchSettingsOpen, setZoom, settingsForm, shellRef, sizeFor, splitLongMaster,
+    startLongFilm, state, submitShot, suggestLlmRoute, toggleImageSelected, toggleImageTools,
+    toggleSelected, undoMap, updateProviderDraft, uploadLongFirst, upscaleExtra,
+    upscaleLibraryImages, upscaleSel, upscaleSourceKind, upscalesActiveNow, videoAudioMeta,
+    workInProgress, workbenchSettingsOpen,
   }
   const { shotCard, shotTasks, addBlock } = createShotTabRenderers(panelViewCtx)
   const { imageView, imageLibraryView } = createImageTabRenderers(panelViewCtx)

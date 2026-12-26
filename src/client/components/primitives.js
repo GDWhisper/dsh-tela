@@ -1,7 +1,7 @@
 // Reusable low-level UI primitives, dialogs, lightbox, and job row component.
 import React from 'react'
-import { h, uiLang } from '../i18n/runtime.js'
-import { API, c, mono, pathName } from '../api.js'
+import { h } from '../i18n/runtime.js'
+import { API, c, mono } from '../api.js'
 
   function Icon(owner) {
   const size = (owner && owner.size) || 18

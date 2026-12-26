@@ -4,7 +4,11 @@ import { API, c, mono, pathName, call } from '../api.js'
 import { button, field, bar } from '../components/primitives.js'
 
 export function renderUpscaleTab(ctx) {
-  const { engine, flash, loadAllImagesForUpscale, modelPages, run, setPlaying, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind, setZoom, state, upscaleExtra, upscaleLibraryImages, upscaleSel, upscaleSourceKind } = ctx
+  const {
+    engine, flash, loadAllImagesForUpscale, modelPages, run, setPlaying, setUpscaleExtra,
+    setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind, setZoom, state, upscaleExtra,
+    upscaleLibraryImages, upscaleSel, upscaleSourceKind,
+  } = ctx
 
   // --- super-resolution tab -------------------------------------------------
   // Upscaling is a separate model, so it can only run with the engine stopped.

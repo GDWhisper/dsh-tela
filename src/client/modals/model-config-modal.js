@@ -3,23 +3,13 @@ import React from 'react'
 import { rawH, h, uiLang } from '../i18n/runtime.js'
 import {
   c,
-  mono,
   MODEL_PAGES,
   MODEL_PAGE_LABELS,
-  MODEL_VERSION_KINDS,
   MODEL_ROLE_LABELS,
   MODEL_SAMPLERS,
   editorFileRoles,
   pathName,
   replaceDwdStepPath,
-  normalizeSize,
-  latentScaleNumber,
-  parseLatentSplitValue,
-  latentDefaultSplitValue,
-  latentSplitOptionsFor,
-  resolveLatentSplit,
-  latentSplitLabel,
-  latentHighSizeFor,
   call,
 } from '../api.js'
 import { button, field, ConfirmDialog } from '../components/primitives.js'

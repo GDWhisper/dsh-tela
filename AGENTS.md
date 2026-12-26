@@ -23,9 +23,9 @@ Follow these rules for every feature or fix in `dsh-tela` so the plugin feels li
 ### 3. Keep `index.js` and `client.js` From Growing Unmaintainable
 - `index.js` and `client.js` are already large monoliths. Extract all new pure domain logic (validation, CLI arg building, GPU profiling, candidate ranking, stack recipes, prompt harnesses) into focused ES modules (like `engine-settings.js`, `llm-config.js`, `model-recipes.js`) with direct `node:test` unit tests.
 - **Where new code goes** (see `docs/MODULARIZATION_PLAN.md`):
-  - New backend features/domains belong in focused ES modules under `src/server/` (or existing top-level domain modules), NOT appended inline to `index.js`. Keep `index.js` limited to wiring, thin route dispatch, and Cordis lifecycle until the phased split completes.
-  - When adding a new UI modal, tab, or non-trivial helper while `client.js` is still pre-bundler, keep its pure logic in a testable ES module and avoid growing `Panel()` with inline sub-renders; once `src/client/` + `build-client.mjs` is in place, put every new modal/tab/style/i18n slice in its own file under `src/client/` and rebuild `client.js`.
-  - Whenever a new runtime JS module or `src/` directory is added, ensure it is covered by `package.json`'s `files` array and its unit test file is wired into `scripts.test`.
+  - New backend features/domains belong in focused ES modules under `src/server/` (with HTTP handlers under `src/server/routes/`), NOT appended inline to `index.js`. Keep `index.js` limited to context wiring, route dispatch, and Cordis lifecycle.
+  - Never edit root `./client.js` directly — it is generated from `src/client/` by `scripts/build-client.mjs`. Put every new modal, workflow tab, component, style, or i18n change under `src/client/` and run `npm run build:client` (verified by `test/client-bundle.test.mjs`).
+  - Whenever a new runtime server JS module is added, ensure it is covered by `package.json`'s `files` array (`src/server` is already included; keep `src/client` out of the published tarball since `./client.js` is prebuilt) and wire its unit tests into `scripts.test`.
   - Keep structural refactors (moving code into modules) in separate commits from behavior changes so diffs stay auditable.
 - **Split by cohesion, NEVER game line counts (Anti-Cosmetic-Shrinking Rule)**:
   - There is NO hard line-count quota that justifies degrading readability. A file should be split because it mixes distinct responsibilities or ownership boundaries — not to squeeze under an arbitrary number.

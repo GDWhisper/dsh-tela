@@ -1,13 +1,24 @@
 // Person-replacement (Viggle Remake) tab: guide video, reference frames, AI prompt, and tasks.
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
-import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, call, uploadWithProgress } from '../api.js'
+import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, FPS, call, uploadWithProgress } from '../api.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 
 export function renderRemakeTab(ctx) {
-  const { engine, ensureEngineForPage, flash, modelPages, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH, remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt, remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef, remakeUpload, renderTaskPanel, run, setPlaying, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setZoom, state, workInProgress } = ctx
+  const {
+    engine, ensureEngineForPage, flash, modelPages, remakeActiveRef, remakeAspect, remakeBase,
+    remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH,
+    remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt,
+    remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
+    remakeUpload, renderTaskPanel, run, setPlaying, setRemakeActiveRef, setRemakeAspect,
+    setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps,
+    setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea,
+    setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs,
+    setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setZoom, state,
+    workInProgress,
+  } = ctx
 
   // --- Viggle Remake tab ----------------------------------------------------
   // Recasting an existing clip: 1 guide video + up to 4 painted reference frames.

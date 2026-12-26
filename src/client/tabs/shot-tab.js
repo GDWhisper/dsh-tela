@@ -7,7 +7,13 @@ import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
 import { AudioSlot } from '../components/media-slots.js'
 
 export function createShotTabRenderers(ctx) {
-  const { acceptAudio, activePromptProfile, addShot, audioPanelsOpen, busy, changePromptProfile, engine, estimate, form, framesFor, imageField, modelPages, mpFor, openPromptManager, patchShot, promptBusy, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen, setPlaying, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta, workInProgress } = ctx
+  const {
+    acceptAudio, activePromptProfile, addShot, audioPanelsOpen, busy, changePromptProfile, engine,
+    estimate, form, framesFor, imageField, modelPages, mpFor, openPromptManager, patchShot,
+    promptBusy, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen,
+    setPlaying, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta,
+    workInProgress,
+  } = ctx
 
   // One card per clip: its own keyframes, prompt, duration and seed. Ratio and
   // pixel budget stay global because a batch is normally delivered in one format.
