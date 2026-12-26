@@ -2067,7 +2067,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     if (!Number.isFinite(count)) return 1;
     return Math.min(8, Math.max(1, count));
   }, "normalizeImageCount");
-  var readImageResults = /* @__PURE__ */ __name(() => {
+  var readImageResults2 = /* @__PURE__ */ __name(() => {
     try {
       return normalizeImageResults(JSON.parse(window.sessionStorage.getItem(IMAGE_RESULTS_KEY) || "[]"));
     } catch {
@@ -2627,7 +2627,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }
     return parts;
   }, "parseLongSegments");
-  var FPS = 24;
+  var FPS2 = 24;
   var RATIOS = [["9:16", [9, 16]], ["16:9", [16, 9]], ["1:1", [1, 1]], ["4:3", [4, 3]], ["3:4", [3, 4]], ["21:9", [21, 9]], ["3:2", [3, 2]], ["2:3", [2, 3]]];
   var RATIO_MAP = Object.fromEntries(RATIOS);
   function solveSize(parts, megapixels) {
@@ -2647,7 +2647,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(snapFrameCount, "snapFrameCount");
   function framesForSeconds(seconds) {
-    const target = Math.max(5, Math.round((Number(seconds) || 15) * FPS));
+    const target = Math.max(5, Math.round((Number(seconds) || 15) * FPS2));
     return snapFrameCount(target);
   }
   __name(framesForSeconds, "framesForSeconds");
@@ -3391,7 +3391,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(JobRow, "JobRow");
 
   // src/client/components/media-slots.js
-  function ImageBox({ file, active, onFile, onOpen, onMeta, onClear, accept, fill }) {
+  function ImageBox({ file, active: active2, onFile, onOpen, onMeta, onClear, accept, fill }) {
     const [broken, setBroken] = react_default.useState(false);
     const [over, setOver] = react_default.useState(false);
     const [hovered, setHovered] = react_default.useState(false);
@@ -3434,8 +3434,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           borderRadius: 12,
           overflow: "hidden",
           background: over ? c.layer1 : showImage ? c.layer2 : EMPTY_SLOT_BG,
-          border: "1px " + (showImage ? "solid" : "dashed") + " " + (over || active ? c.brand : showImage ? c.borderStrong : EMPTY_SLOT_BORDER),
-          boxShadow: active ? "inset 0 0 0 1px " + c.brand : "none"
+          border: "1px " + (showImage ? "solid" : "dashed") + " " + (over || active2 ? c.brand : showImage ? c.borderStrong : EMPTY_SLOT_BORDER),
+          boxShadow: active2 ? "inset 0 0 0 1px " + c.brand : "none"
         }
       },
       showImage ? h("img", {
@@ -3786,7 +3786,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(VideoModal, "VideoModal");
-  function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
+  function ImageSlot({ label, file, dims, active: active2, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
     const inputRef = react_default.useRef(null);
     const pick = /* @__PURE__ */ __name((event) => {
       event.stopPropagation();
@@ -3818,7 +3818,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           fontSize: 12,
           outline: "none",
           cursor: "default",
-          color: active ? c.brand : file ? c.text : c.text2
+          color: active2 ? c.brand : file ? c.text : c.text2
         }
       },
       h(
@@ -3838,7 +3838,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         label,
         dims ? h("span", { style: { fontSize: 11, opacity: 0.8 } }, dims) : null
       ),
-      h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept, fill }),
+      h(ImageBox, { file, active: active2, onFile, onOpen, onMeta, onClear, accept, fill }),
       h(
         "div",
         { style: { display: "flex", gap: 6, marginTop: 2, flexWrap: "wrap", justifyContent: "center" } },
@@ -3928,6 +3928,105 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ImageAddTile, "ImageAddTile");
+  function AudioSlot({ file, label, tag, onFile, onClear, onPlay }) {
+    const [over, setOver] = react_default.useState(false);
+    const [meta, setMeta] = react_default.useState(null);
+    react_default.useEffect(() => {
+      if (!file) {
+        setMeta(null);
+        return void 0;
+      }
+      let alive = true;
+      fetch(API + "/audio-meta?path=" + encodeURIComponent(file)).then((response) => response.ok ? response.json() : null).then((info) => {
+        if (alive) setMeta(info);
+      }).catch(() => void 0);
+      return () => {
+        alive = false;
+      };
+    }, [file]);
+    const pick = /* @__PURE__ */ __name((input2) => {
+      const chosen = input2 && input2.files && input2.files[0];
+      if (chosen) onFile(chosen);
+      if (input2) input2.value = "";
+    }, "pick");
+    return h(
+      "div",
+      {
+        className: "tw-slot",
+        onDragOver: /* @__PURE__ */ __name((event) => {
+          event.preventDefault();
+          setOver(true);
+        }, "onDragOver"),
+        onDragLeave: /* @__PURE__ */ __name(() => setOver(false), "onDragLeave"),
+        onDrop: /* @__PURE__ */ __name((event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setOver(false);
+          const dropped = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+          if (dropped) onFile(dropped);
+        }, "onDrop"),
+        style: {
+          display: "grid",
+          gap: 6,
+          padding: "8px 10px",
+          borderRadius: 10,
+          minHeight: 74,
+          alignContent: "center",
+          background: over ? c.layer1 : file ? c.layer2 : EMPTY_SLOT_BG,
+          border: "1px " + (file ? "solid" : "dashed") + " " + (file ? c.borderStrong : EMPTY_SLOT_BORDER)
+        }
+      },
+      file ? h(
+        "div",
+        { style: { display: "grid", gap: 4 } },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8 } },
+          h("span", {
+            title: file,
+            style: {
+              flex: "1 1 auto",
+              minWidth: 0,
+              fontSize: 12,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap"
+            }
+          }, pathName(file)),
+          h("button", {
+            type: "button",
+            className: "tw-btn tw-soft",
+            onClick: onPlay,
+            style: { padding: "2px 8px", borderRadius: 7, fontSize: 11, cursor: "pointer", color: c.text }
+          }, "▶"),
+          h("button", {
+            type: "button",
+            className: "tw-btn tw-soft",
+            onClick: onClear,
+            style: { padding: "2px 8px", borderRadius: 7, fontSize: 11, cursor: "pointer", color: c.error }
+          }, "✕")
+        ),
+        h(
+          "div",
+          { style: { fontSize: 11, color: c.text, fontFamily: mono } },
+          (tag || "<Audio ?>") + (meta && meta.duration ? " · " + meta.duration.toFixed(2) + " 秒" : "")
+        )
+      ) : h(
+        "label",
+        { style: { display: "grid", gap: 3, justifyItems: "center", cursor: "pointer" } },
+        h("input", {
+          type: "file",
+          accept: "audio/wav,audio/mpeg,audio/flac,audio/ogg,audio/mp4,.wav,.mp3,.flac,.ogg,.m4a",
+          style: { display: "none" },
+          onChange: /* @__PURE__ */ __name((event) => pick(event.target), "onChange")
+        }),
+        h("span", { style: { fontSize: 19, lineHeight: 1, color: c.text2 } }, "＋"),
+        h("span", { style: { fontSize: 12, color: c.text, fontWeight: 500 } }, label),
+        h("span", { style: { fontSize: 11, color: c.text2 } }, "点击或拖入")
+      )
+    );
+  }
+  __name(AudioSlot, "AudioSlot");
 
   // src/client/components/mask-editor.js
   var MASK_EDITOR_MAX_SIDE = 2048;
@@ -4677,14 +4776,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       setSaving(true);
       setError("");
       try {
-        const active = autoFillRef.current ? floodFillMaskHoles(paint) || paint : paint;
+        const active2 = autoFillRef.current ? floodFillMaskHoles(paint) || paint : paint;
         const finalCanvas = document.createElement("canvas");
         finalCanvas.width = baseSize.w;
         finalCanvas.height = baseSize.h;
         const fctx = finalCanvas.getContext("2d");
         fctx.fillStyle = "#000";
         fctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
-        fctx.drawImage(active, 0, 0, finalCanvas.width, finalCanvas.height);
+        fctx.drawImage(active2, 0, 0, finalCanvas.width, finalCanvas.height);
         const blob = await new Promise((resolve, reject) => {
           finalCanvas.toBlob((result) => {
             if (result) resolve(result);
@@ -6556,7 +6655,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(PreflightModal, "PreflightModal");
-  function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+  function ModelNavTab({ id, label, active: active2, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
     const shellMenu = react_default.useContext(ShellMenuContext);
     const menuIdRef = react_default.useRef("nav-" + id);
     const [open, setOpen] = react_default.useState(false);
@@ -6605,25 +6704,25 @@ You can let the plugin move the path and save, or continue saving with the curre
       };
     }, [open, panelRef]);
     react_default.useEffect(() => {
-      if (!active) setOpen(false);
-    }, [active]);
+      if (!active2) setOpen(false);
+    }, [active2]);
     react_default.useEffect(() => {
       if (!shellMenu) return void 0;
       const mid = menuIdRef.current;
-      if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
+      if (open && active2 && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
       else shellMenu.hide(mid);
       return void 0;
-    }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
+    }, [open, active2, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
     react_default.useEffect(() => () => {
       if (shellMenu) shellMenu.hide(menuIdRef.current);
     }, [shellMenu]);
-    if (!active || !pageId || !pageInfo) {
+    if (!active2 || !pageId || !pageInfo) {
       menuNodeRef.current = null;
       return h("button", {
         type: "button",
         onClick: /* @__PURE__ */ __name(() => onSetTab(id), "onClick"),
-        className: "tw-nav-tab" + (active ? " is-active" : ""),
-        "aria-current": active ? "page" : void 0,
+        className: "tw-nav-tab" + (active2 ? " is-active" : ""),
+        "aria-current": active2 ? "page" : void 0,
         title: label
       }, label);
     }
@@ -7174,7 +7273,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, rawH(Icon, { size: 15 }));
   }
   __name(OpenInSidebar, "OpenInSidebar");
-  function HeaderEntrySetting2() {
+  function HeaderEntrySetting() {
     const lang = useUiLang();
     const visible = useShowHeaderEntry();
     const isEn = lang === "en";
@@ -7201,7 +7300,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }, rawH("span", { className: "tw-switch-thumb", "aria-hidden": true }))
     );
   }
-  __name(HeaderEntrySetting2, "HeaderEntrySetting");
+  __name(HeaderEntrySetting, "HeaderEntrySetting");
   function PluginBundleConfig(props) {
     const lang = useUiLang();
     if (props && props.view && props.view !== "page") return null;
@@ -7209,7 +7308,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       "div",
       { className: "tw-plugin-config" },
       rawH("div", { className: "tw-plugin-config-title" }, lang === "en" ? "Interface" : "界面显示"),
-      rawH(HeaderEntrySetting2)
+      rawH(HeaderEntrySetting)
     );
   }
   __name(PluginBundleConfig, "PluginBundleConfig");
@@ -10880,2609 +10979,9 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(TelaImageToolView, "TelaImageToolView");
 
-  // src/client/entry.js
-  function PanelSafe() {
-    return h(PanelBoundary, null, h(Panel));
-  }
-  __name(PanelSafe, "PanelSafe");
-  function Panel() {
-    useUiLang();
-    const [tab, setTab] = react_default.useState(() => {
-      try {
-        const saved = window.localStorage.getItem(TAB_KEY) || "fl";
-        return saved === "jobs" ? "fl" : saved;
-      } catch {
-        return "fl";
-      }
-    });
-    const panelRootRef = react_default.useRef(null);
-    const panelEngagedRef = react_default.useRef(false);
-    react_default.useEffect(() => {
-      const mark = /* @__PURE__ */ __name((event) => {
-        const root = panelRootRef.current;
-        const target = event.target;
-        panelEngagedRef.current = Boolean(
-          root && target && target.nodeType && root.contains(target)
-        );
-      }, "mark");
-      document.addEventListener("pointerdown", mark, true);
-      document.addEventListener("focusin", mark, true);
-      return () => {
-        document.removeEventListener("pointerdown", mark, true);
-        document.removeEventListener("focusin", mark, true);
-      };
-    }, []);
-    const workbenchOwnsPaste = /* @__PURE__ */ __name((event) => {
-      const root = panelRootRef.current;
-      if (!root) return false;
-      if (panelEngagedRef.current) return true;
-      const target = event.target;
-      const active = document.activeElement;
-      return Boolean(
-        target && target.nodeType && root.contains(target) || active && root.contains(active)
-      );
-    }, "workbenchOwnsPaste");
-    const shellRef = react_default.useRef(null);
-    const [shellMenu, setShellMenu] = react_default.useState(null);
-    const shellMenuRef = react_default.useRef(null);
-    const shellMenuApi = react_default.useMemo(() => ({
-      show(id, node, onClose) {
-        const prev = shellMenuRef.current;
-        if (prev && prev.id !== id && typeof prev.onClose === "function") {
-          try {
-            prev.onClose();
-          } catch {
-          }
-        }
-        const next = { id, node, onClose: onClose || null };
-        shellMenuRef.current = next;
-        setShellMenu(next);
-      },
-      hide(id) {
-        const prev = shellMenuRef.current;
-        if (prev && prev.id === id) {
-          shellMenuRef.current = null;
-          setShellMenu(null);
-        }
-      }
-    }), []);
-    const remakeToolRunnerRef = react_default.useRef(null);
-    const navScrollRef = react_default.useRef(null);
-    const [navOverflow, setNavOverflow] = react_default.useState({ left: false, right: false });
-    const syncNavOverflow = react_default.useCallback(() => {
-      const container = navScrollRef.current;
-      if (!container) return;
-      const left = container.scrollLeft > 1;
-      const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
-      setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
-    }, []);
-    const mobileMenuElRef = react_default.useRef(null);
-    const mobileMenuBtnRef = react_default.useRef(null);
-    const mobileMenuIdRef = react_default.useRef("head-menu");
-    const mobileMenuActionsRef = react_default.useRef(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = react_default.useState(false);
-    const [mobileMenuPos, setMobileMenuPos] = react_default.useState(null);
-    const [mobileEngineOpen, setMobileEngineOpen] = react_default.useState(false);
-    const toggleMobileMenu = react_default.useCallback(() => {
-      if (mobileMenuOpen) {
-        setMobileMenuOpen(false);
-        return;
-      }
-      const btn = mobileMenuBtnRef.current;
-      if (btn) {
-        const pos = computeShellMenuPos(btn, shellRef.current, {
-          minWidth: 176,
-          maxWidth: 240,
-          align: "right",
-          minFlip: 180,
-          maxHeight: 420
-        });
-        setMobileMenuPos({
-          position: "absolute",
-          top: pos.top,
-          bottom: pos.bottom,
-          left: pos.left,
-          right: "auto",
-          width: pos.width,
-          minWidth: 0,
-          maxWidth: "none",
-          maxHeight: pos.maxHeight,
-          overflowY: "auto"
-        });
-      } else {
-        setMobileMenuPos(null);
-      }
-      setMobileMenuOpen(true);
-    }, [mobileMenuOpen]);
-    react_default.useEffect(() => {
-      if (!mobileMenuOpen) return void 0;
-      const onPointerDown = /* @__PURE__ */ __name((event) => {
-        const target = event.target;
-        if (mobileMenuBtnRef.current && mobileMenuBtnRef.current.contains(target)) return;
-        if (mobileMenuElRef.current && mobileMenuElRef.current.contains(target)) return;
-        setMobileMenuOpen(false);
-      }, "onPointerDown");
-      const onKeyDown = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") {
-          setMobileMenuOpen(false);
-          if (mobileMenuBtnRef.current && typeof mobileMenuBtnRef.current.focus === "function") {
-            mobileMenuBtnRef.current.focus({ preventScroll: true });
-          }
-        }
-      }, "onKeyDown");
-      const onScroll = /* @__PURE__ */ __name((event) => {
-        if (mobileMenuElRef.current && mobileMenuElRef.current.contains(event.target)) return;
-        setMobileMenuOpen(false);
-      }, "onScroll");
-      let observer = null;
-      const shellEl = shellRef.current;
-      if (shellEl && typeof ResizeObserver === "function") {
-        const prevW = shellEl.clientWidth;
-        const prevH = shellEl.clientHeight;
-        observer = new ResizeObserver(() => {
-          if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setMobileMenuOpen(false);
-        });
-        observer.observe(shellEl);
-      }
-      document.addEventListener("pointerdown", onPointerDown, true);
-      window.addEventListener("keydown", onKeyDown);
-      document.addEventListener("scroll", onScroll, true);
-      return () => {
-        document.removeEventListener("pointerdown", onPointerDown, true);
-        window.removeEventListener("keydown", onKeyDown);
-        document.removeEventListener("scroll", onScroll, true);
-        if (observer) observer.disconnect();
-      };
-    }, [mobileMenuOpen]);
-    react_default.useEffect(() => {
-      if (!mobileMenuOpen) {
-        shellMenuApi.hide(mobileMenuIdRef.current);
-        return void 0;
-      }
-      const close = /* @__PURE__ */ __name(() => setMobileMenuOpen(false), "close");
-      const node = h(
-        "div",
-        {
-          ref: mobileMenuElRef,
-          id: "tw-head-menu",
-          className: "tw-head-menu",
-          role: "menu",
-          "aria-label": uiLang === "en" ? "More actions" : "更多操作",
-          style: mobileMenuPos || void 0
-        },
-        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
-          close();
-          mobileMenuActionsRef.current.openLlmModal("select");
-        }, "onClick") }, uiLang === "en" ? "LLM Settings" : "LLM 设置"),
-        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
-          close();
-          mobileMenuActionsRef.current.setWorkbenchSettingsOpen(true);
-        }, "onClick") }, uiLang === "en" ? "Workbench Settings" : "工作台设置"),
-        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
-          close();
-          mobileMenuActionsRef.current.setHelpModal("guide");
-        }, "onClick") }, uiLang === "en" ? "Documentation" : "说明文档"),
-        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
-          close();
-          mobileMenuActionsRef.current.setHelpModal("models");
-        }, "onClick") }, uiLang === "en" ? "Model downloads" : "模型下载"),
-        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
-          close();
-          mobileMenuActionsRef.current.setHelpModal("thanks");
-        }, "onClick") }, uiLang === "en" ? "Credits" : "致谢"),
-        h("div", { className: "tw-head-menu-sep" }),
-        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item is-danger", onClick: /* @__PURE__ */ __name(() => {
-          close();
-          mobileMenuActionsRef.current.setClearOpen(true);
-        }, "onClick") }, uiLang === "en" ? "Clear drafts…" : "清空草稿…")
-      );
-      shellMenuApi.show(mobileMenuIdRef.current, node, close);
-      return void 0;
-    }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
-    react_default.useEffect(() => () => {
-      shellMenuApi.hide(mobileMenuIdRef.current);
-    }, [shellMenuApi]);
-    const syncPanelVars = /* @__PURE__ */ __name(() => {
-      const element = shellRef.current || panelRootRef.current;
-      if (!element) return;
-      const width = element.clientWidth || element.getBoundingClientRect().width;
-      const narrow = [900, 820, 760, 720, 680, 640, 560, 540, 440, 320].filter((bp) => width > 0 && width <= bp).join(" ");
-      if (element.getAttribute("data-tw-narrow") !== narrow) {
-        element.setAttribute("data-tw-narrow", narrow);
-      }
-      if (width > 680) setMobileMenuOpen(false);
-    }, "syncPanelVars");
-    react_default.useEffect(() => {
-      syncPanelVars();
-      const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
-      window.addEventListener("resize", onResize);
-      let observer = null;
-      const target = shellRef.current || panelRootRef.current;
-      if (typeof ResizeObserver === "function" && target) {
-        observer = new ResizeObserver(onResize);
-        observer.observe(target);
-      }
-      return () => {
-        window.removeEventListener("resize", onResize);
-        if (observer) observer.disconnect();
-      };
-    }, []);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(TAB_KEY, tab);
-      } catch {
-      }
-    }, [tab]);
-    react_default.useEffect(() => {
-      const container = navScrollRef.current;
-      if (!container) return void 0;
-      const onWheel = /* @__PURE__ */ __name((event) => {
-        if (container.scrollWidth <= container.clientWidth + 1) return;
-        if (event.ctrlKey || event.metaKey) return;
-        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-        const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientWidth : 1;
-        const delta = event.deltaY * scale;
-        if (!delta) return;
-        const maxScroll = container.scrollWidth - container.clientWidth;
-        const next = Math.max(0, Math.min(maxScroll, container.scrollLeft + delta));
-        if (Math.abs(next - container.scrollLeft) < 0.5) return;
-        event.preventDefault();
-        container.scrollLeft = next;
-      }, "onWheel");
-      container.addEventListener("scroll", syncNavOverflow, { passive: true });
-      container.addEventListener("wheel", onWheel, { passive: false });
-      let observer = null;
-      if (typeof ResizeObserver === "function") {
-        observer = new ResizeObserver(syncNavOverflow);
-        observer.observe(container);
-      }
-      window.addEventListener("resize", syncNavOverflow);
-      syncNavOverflow();
-      return () => {
-        container.removeEventListener("scroll", syncNavOverflow);
-        container.removeEventListener("wheel", onWheel);
-        window.removeEventListener("resize", syncNavOverflow);
-        if (observer) observer.disconnect();
-      };
-    }, [syncNavOverflow]);
-    const [playing, setPlaying] = react_default.useState(null);
-    const [zoom, setZoom] = react_default.useState(null);
-    const [dims, setDims] = react_default.useState({});
-    const [toast, setToast] = react_default.useState(null);
-    const [upscaleSel, setUpscaleSel] = react_default.useState({});
-    const [upscaleExtra, setUpscaleExtra] = react_default.useState([]);
-    const [upscaleSourceKind, setUpscaleSourceKind] = react_default.useState("video");
-    const [upscaleLibraryImages, setUpscaleLibraryImages] = react_default.useState(null);
-    const [remakeGuide, setRemakeGuide] = react_default.useState(() => readRemakeDraft().guide || "");
-    const [remakeGuideFrames, setRemakeGuideFrames] = react_default.useState(() => readRemakeDraft().frames || 0);
-    const [remakeGuideFps, setRemakeGuideFps] = react_default.useState(() => readRemakeDraft().fps || 0);
-    const [remakeGuideSeconds, setRemakeGuideSeconds] = react_default.useState(() => readRemakeDraft().seconds || 0);
-    const [remakeGuideW, setRemakeGuideW] = react_default.useState(() => readRemakeDraft().width || 0);
-    const [remakeGuideH, setRemakeGuideH] = react_default.useState(() => readRemakeDraft().height || 0);
-    const [remakeRefs, setRemakeRefs] = react_default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
-    const [remakePrompt, setRemakePrompt] = react_default.useState(() => readRemakeDraft().prompt || "");
-    const [remakeIdea, setRemakeIdea] = react_default.useState(() => readRemakeDraft().idea || "");
-    const [remakeSkillNotes, setRemakeSkillNotes] = react_default.useState(() => readRemakeDraft().skillNotes || "");
-    const [remakePinsOpen, setRemakePinsOpen] = react_default.useState(false);
-    const [remakeActiveRef, setRemakeActiveRef] = react_default.useState(null);
-    const [remakePromptBusy, setRemakePromptBusy] = react_default.useState(false);
-    const [remakeAspect, setRemakeAspect] = react_default.useState(() => readRemakeDraft().aspect || "auto");
-    const [remakeMP, setRemakeMP] = react_default.useState(() => readRemakeDraft().mp || "0.38");
-    const [remakeBase, setRemakeBase] = react_default.useState(() => readRemakeDraft().base || "");
-    const [remakeBaseAt, setRemakeBaseAt] = react_default.useState("0");
-    const [remakeBaseFrame, setRemakeBaseFrame] = react_default.useState(() => readRemakeDraft().baseFrame || 0);
-    const [remakeTool, setRemakeTool] = react_default.useState(null);
-    const [presetForm, setPresetForm] = react_default.useState(null);
-    const [presetCloseOpen, setPresetCloseOpen] = react_default.useState(false);
-    const [presetTextEncoder, setPresetTextEncoder] = react_default.useState("");
-    const presetTextEncoderBase = react_default.useRef("");
-    const presetDrafts = react_default.useRef({});
-    const [modelEditor, setModelEditor] = react_default.useState(null);
-    const [modelConfigHome, setModelConfigHome] = react_default.useState(false);
-    const [versionManager, setVersionManager] = react_default.useState(null);
-    const [preflight, setPreflight] = react_default.useState(null);
-    const [settingsForm, setSettingsForm] = react_default.useState(null);
-    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = react_default.useState(false);
-    const [llmModal, setLlmModal] = react_default.useState(null);
-    const [llmDeleteConfirm, setLlmDeleteConfirm] = react_default.useState(null);
-    const llmReqSeqRef = react_default.useRef(0);
-    const llmModelInfoSeqRef = react_default.useRef(0);
-    const llmModalSessionRef = react_default.useRef(0);
-    const llmRowSeqRef = react_default.useRef(1);
-    const [comfyDirHint, setComfyDirHint] = react_default.useState(null);
-    const [installingTela, setInstallingTela] = react_default.useState(false);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
-          guide: remakeGuide,
-          frames: remakeGuideFrames,
-          fps: remakeGuideFps,
-          seconds: remakeGuideSeconds,
-          width: remakeGuideW,
-          height: remakeGuideH,
-          refs: remakeRefs,
-          refSemantics: "generic-references",
-          prompt: remakePrompt,
-          idea: remakeIdea,
-          skillNotes: remakeSkillNotes,
-          aspect: remakeAspect,
-          mp: remakeMP,
-          base: remakeBase,
-          baseFrame: remakeBaseFrame
-        }));
-      } catch {
-      }
-    }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
-    const [sceneGuide, setSceneGuide] = react_default.useState(() => readSceneDraft().guide || "");
-    const [sceneFrames, setSceneFrames] = react_default.useState(() => readSceneDraft().frames || 0);
-    const [sceneFps, setSceneFps] = react_default.useState(() => readSceneDraft().fps || 0);
-    const [sceneSeconds, setSceneSeconds] = react_default.useState(() => readSceneDraft().seconds || 0);
-    const [scenePxW, setScenePxW] = react_default.useState(() => readSceneDraft().width || 0);
-    const [scenePxH, setScenePxH] = react_default.useState(() => readSceneDraft().height || 0);
-    const [sceneRefs, setSceneRefs] = react_default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
-    const [scenePrompt, setScenePrompt] = react_default.useState(() => readSceneDraft().prompt || "");
-    const [sceneActiveRef, setSceneActiveRef] = react_default.useState(null);
-    const [sceneAspect, setSceneAspect] = react_default.useState(() => readSceneDraft().aspect || "auto");
-    const [sceneMP, setSceneMP] = react_default.useState(() => readSceneDraft().mp || "0.38");
-    const [sceneUpload, setSceneUpload] = react_default.useState(null);
-    const [imageName, setImageName] = react_default.useState(() => readImageModeDraft().text.name);
-    const [imageEditName, setImageEditName] = react_default.useState(() => readImageModeDraft().edit.name);
-    const [imageRedrawName, setImageRedrawName] = react_default.useState(() => readImageModeDraft().redraw.name);
-    const [imagePrompt, setImagePrompt] = react_default.useState(() => readImagePromptDraft(tab).text);
-    const [imageEditPrompt, setImageEditPrompt] = react_default.useState(() => readImagePromptDraft(tab).edit);
-    const [imageRedrawPrompt, setImageRedrawPrompt] = react_default.useState(() => readImagePromptDraft(tab).redraw);
-    const [imageAspect, setImageAspect] = react_default.useState(() => readImageModeDraft().text.aspect);
-    const [imageMP, setImageMP] = react_default.useState(() => readImageModeDraft().text.mp);
-    const [imageSeed, setImageSeed] = react_default.useState(() => readImageModeDraft().text.seed);
-    const [imageCount, setImageCount] = react_default.useState(() => readImageModeDraft().text.count);
-    const [imageEditMP, setImageEditMP] = react_default.useState(() => readImageModeDraft().edit.mp);
-    const [imageEditSeed, setImageEditSeed] = react_default.useState(() => readImageModeDraft().edit.seed);
-    const [imageEditCount, setImageEditCount] = react_default.useState(() => readImageModeDraft().edit.count);
-    const [imageEditSources, setImageEditSources] = react_default.useState(() => {
-      const draft = readImageDraft();
-      const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
-      const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
-      while (slots.length < 2) slots.push("");
-      return slots;
-    });
-    const [imageEditAspect, setImageEditAspect] = react_default.useState(() => readImageModeDraft().edit.aspect);
-    const [imageEditDims, setImageEditDims] = react_default.useState({});
-    const [imageEditActive, setImageEditActive] = react_default.useState(null);
-    const [imageRedrawFocus, setImageRedrawFocus] = react_default.useState("");
-    const [imageRedrawSource, setImageRedrawSource] = react_default.useState(() => readImageDraft().redrawSource || "");
-    const [imageRedrawDenoise, setImageRedrawDenoise] = react_default.useState(() => {
-      const saved = readImageDraft().denoise;
-      const value = Number(saved);
-      return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
-    });
-    const [imageRedrawDims, setImageRedrawDims] = react_default.useState(null);
-    const [imageRedrawSeed, setImageRedrawSeed] = react_default.useState(() => readImageModeDraft().redraw.seed);
-    const [imageRedrawCount, setImageRedrawCount] = react_default.useState(() => readImageModeDraft().redraw.count);
-    const [imageRedrawMask, setImageRedrawMask] = react_default.useState(() => readImageDraft().redrawMask || "");
-    const [imageRedrawMaskDims, setImageRedrawMaskDims] = react_default.useState(null);
-    const [imageRedrawFacefix, setImageRedrawFacefix] = react_default.useState(() => Boolean(readImageDraft().redrawFacefix));
-    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = react_default.useState(
-      () => maskPxValue(readImageDraft().redrawMaskGrow)
-    );
-    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = react_default.useState(
-      () => maskPxValue(readImageDraft().redrawMaskFeather)
-    );
-    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = react_default.useState(
-      () => Boolean(readImageDraft().redrawMaskInvert)
-    );
-    const [imageRedrawRefs, setImageRedrawRefs] = react_default.useState(() => {
-      const saved = readImageDraft().redrawRefs;
-      const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
-      while (slots.length < 2) slots.push("");
-      return slots;
-    });
-    const [redrawMaskOpen, setRedrawMaskOpen] = react_default.useState(false);
-    const [imageProgress, setImageProgress] = react_default.useState(null);
-    const [imagePromptBusy, setImagePromptBusy] = react_default.useState(false);
-    const [imagePromptUndo, setImagePromptUndo] = react_default.useState("");
-    const [imageEditPromptBusy, setImageEditPromptBusy] = react_default.useState(false);
-    const [imageEditPromptUndo, setImageEditPromptUndo] = react_default.useState("");
-    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = react_default.useState(false);
-    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = react_default.useState("");
-    const [imageTextPromptSettings, setImageTextPromptSettings] = react_default.useState(() => readImagePromptSettings().text);
-    const [imageEditPromptSettings, setImageEditPromptSettings] = react_default.useState(() => readImagePromptSettings().edit);
-    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = react_default.useState(() => readImagePromptSettings().redraw);
-    const [imageTemplateManager, setImageTemplateManager] = react_default.useState(null);
-    const [imageResults, setImageResults] = react_default.useState(() => readImageResults());
-    const [longForm, setLongForm] = react_default.useState(() => {
-      const fallback = freshLongForm();
-      try {
-        const raw = window.localStorage.getItem(LONG_KEY);
-        if (!raw) return fallback;
-        const saved = JSON.parse(raw) || {};
-        const segments = Array.isArray(saved.segments) && saved.segments.length ? saved.segments.map((seg) => ({
-          id: seg && seg.id ? seg.id : freshShotId(),
-          prompt: String(seg && seg.prompt || ""),
-          seconds: seg && seg.seconds !== void 0 && seg.seconds !== "" ? seg.seconds : 5
-        })) : fallback.segments;
-        return {
-          name: String(saved.name || ""),
-          idea: String(saved.idea || ""),
-          master: String(saved.master || ""),
-          first: String(saved.first || ""),
-          ratio: saved.ratio || fallback.ratio,
-          mp: saved.mp === void 0 || saved.mp === "" ? fallback.mp : saved.mp,
-          audio: ["generate", "none"].includes(saved.audio) ? saved.audio : fallback.audio,
-          segments,
-          mode: saved.mode === "manual" ? "manual" : "auto",
-          plan: saved.plan && Array.isArray(saved.plan.segments) ? saved.plan : null,
-          planMode: saved.plan && Array.isArray(saved.plan.segments) ? saved.planMode === "firstframe" ? "firstframe" : "text" : ""
-        };
-      } catch {
-        return fallback;
-      }
-    });
-    const [longPromptBusy, setLongPromptBusy] = react_default.useState(false);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(LONG_KEY, JSON.stringify({
-          name: longForm.name,
-          idea: longForm.idea,
-          master: longForm.master,
-          first: longForm.first,
-          ratio: longForm.ratio,
-          mp: longForm.mp,
-          audio: longForm.audio,
-          segments: longForm.segments,
-          mode: longForm.mode,
-          plan: longForm.plan,
-          planMode: longForm.planMode
-        }));
-      } catch {
-      }
-    }, [longForm]);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(SCENE_KEY, JSON.stringify({
-          guide: sceneGuide,
-          frames: sceneFrames,
-          fps: sceneFps,
-          seconds: sceneSeconds,
-          width: scenePxW,
-          height: scenePxH,
-          refs: sceneRefs,
-          prompt: scenePrompt,
-          aspect: sceneAspect,
-          mp: sceneMP
-        }));
-      } catch {
-      }
-    }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
-          name: imageName,
-          prompt: imagePrompt,
-          aspect: imageAspect,
-          mp: imageMP,
-          seed: imageSeed,
-          count: imageCount,
-          editPrompt: imageEditPrompt,
-          redrawPrompt: imageRedrawPrompt,
-          editName: imageEditName,
-          editMP: imageEditMP,
-          editSeed: imageEditSeed,
-          editCount: imageEditCount,
-          redrawName: imageRedrawName,
-          redrawSeed: imageRedrawSeed,
-          redrawCount: imageRedrawCount,
-          editSlots: imageEditSources,
-          editAspect: imageEditAspect,
-          redrawSource: imageRedrawSource,
-          denoise: imageRedrawDenoise,
-          redrawMask: imageRedrawMask,
-          redrawFacefix: imageRedrawFacefix,
-          redrawRefs: imageRedrawRefs,
-          redrawMaskGrow: imageRedrawMaskGrow,
-          redrawMaskFeather: imageRedrawMaskFeather,
-          redrawMaskInvert: imageRedrawMaskInvert
-        }));
-      } catch {
-      }
-    }, [
-      imageName,
-      imagePrompt,
-      imageEditPrompt,
-      imageRedrawPrompt,
-      imageAspect,
-      imageMP,
-      imageSeed,
-      imageCount,
-      imageEditName,
-      imageEditMP,
-      imageEditSeed,
-      imageEditCount,
-      imageRedrawName,
-      imageRedrawSeed,
-      imageRedrawCount,
-      imageEditSources,
-      imageEditAspect,
-      imageRedrawSource,
-      imageRedrawDenoise,
-      imageRedrawMask,
-      imageRedrawFacefix,
-      imageRedrawRefs,
-      imageRedrawMaskGrow,
-      imageRedrawMaskFeather,
-      imageRedrawMaskInvert
-    ]);
-    react_default.useEffect(() => {
-      try {
-        window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
-      } catch {
-      }
-    }, [imageResults]);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
-          text: imageTextPromptSettings,
-          edit: imageEditPromptSettings,
-          redraw: imageRedrawPromptSettings
-        }));
-      } catch {
-      }
-    }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings]);
-    const [remakeToolResult, setRemakeToolResult] = react_default.useState(null);
-    const [remakeUpload, setRemakeUpload] = react_default.useState(null);
-    const columnRef = react_default.useRef(null);
-    const [promptBusy, setPromptBusy] = react_default.useState(null);
-    const [undoMap, setUndoMap] = react_default.useState({});
-    const [checkingUpdate, setCheckingUpdate] = react_default.useState(false);
-    const [updateInfo, setUpdateInfo] = react_default.useState(null);
-    const [scanning, setScanning] = react_default.useState(false);
-    const [clips, setClips] = react_default.useState(null);
-    const [selected, setSelected] = react_default.useState({});
-    const [pendingDelete, setPendingDelete] = react_default.useState(null);
-    const [imageClips, setImageClips] = react_default.useState(null);
-    const [imagePage, setImagePage] = react_default.useState(1);
-    const [imagePageInfo, setImagePageInfo] = react_default.useState({ page: 1, pages: 1, total: 0 });
-    const [pendingImageDelete, setPendingImageDelete] = react_default.useState(null);
-    const [imageSelected, setImageSelected] = react_default.useState({});
-    async function loadImageLibrary(targetPage) {
-      const info = await call("GET", "/images?page=" + targetPage + "&size=48");
-      setImageClips(info.images || []);
-      setImagePageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
-      if (info.page !== targetPage) setImagePage(info.page || 1);
-    }
-    __name(loadImageLibrary, "loadImageLibrary");
-    const toggleImageSelected = /* @__PURE__ */ __name((target) => setImageSelected((prev) => {
-      const next = Object.assign({}, prev);
-      if (next[target]) delete next[target];
-      else next[target] = true;
-      return next;
-    }), "toggleImageSelected");
-    async function loadAllImagesForUpscale() {
-      const rows = [];
-      let page2 = 1;
-      let pages = 1;
-      while (page2 <= pages && page2 <= 200) {
-        const info = await call("GET", "/images?page=" + page2 + "&size=200");
-        rows.push(...info.images || []);
-        pages = info.pages || 1;
-        page2 += 1;
-      }
-      return rows;
-    }
-    __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
-    const [clearOpen, setClearOpen] = react_default.useState(false);
-    const [helpModal, setHelpModal] = react_default.useState("");
-    const [mergeList, setMergeList] = react_default.useState(null);
-    const [page, setPage] = react_default.useState(1);
-    const [pageInfo, setPageInfo] = react_default.useState({ page: 1, pages: 1, total: 0 });
-    const flash = /* @__PURE__ */ __name((text, tone) => {
-      setToast({ text, tone: tone || c.ok });
-      if (tone === c.error) {
-        fetch(API + "/diag", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: "client error: " + String(text).slice(0, 600) })
-        }).catch(() => void 0);
-      }
-    }, "flash");
-    react_default.useEffect(() => {
-      if (!toast) return void 0;
-      const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
-      return () => clearTimeout(timer);
-    }, [toast]);
-    const [state, setState] = react_default.useState(null);
-    const [promptPrefs, setPromptPrefs] = react_default.useState(loadPromptPrefs);
-    const [promptManager, setPromptManager] = react_default.useState(null);
-    const promptProfilesView = react_default.useMemo(() => {
-      const source = state && state.promptProfiles;
-      const base = fallbackPromptProfiles();
-      if (!source || typeof source !== "object") return base;
-      const out = {};
-      for (const group of PROMPT_GROUP_IDS) {
-        const list = Array.isArray(source[group]) ? source[group] : [];
-        out[group] = list.length ? list : base[group];
-      }
-      return out;
-    }, [state && state.promptProfiles]);
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
-      } catch {
-      }
-    }, [promptPrefs]);
-    react_default.useEffect(() => {
-      const source = state && state.promptProfiles;
-      if (!source) return;
-      setPromptPrefs((prev) => {
-        let changed = false;
-        const next = Object.assign({}, prev);
-        for (const group of PROMPT_GROUP_IDS) {
-          const list = Array.isArray(source[group]) ? source[group] : [];
-          const current = prev[group] || {};
-          if (list.length && !list.some((item) => item.id === current.profileId)) {
-            next[group] = Object.assign({}, current, { profileId: list[0].id });
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
-    }, [state && state.promptProfiles]);
-    function promptProfilesForGroup(group) {
-      return promptProfilesView[group] || fallbackPromptProfiles()[group] || [];
-    }
-    __name(promptProfilesForGroup, "promptProfilesForGroup");
-    function activePromptProfile(group) {
-      const list = promptProfilesForGroup(group);
-      const wanted = promptPrefs[group] && promptPrefs[group].profileId;
-      return list.find((item) => item.id === wanted) || list[0] || {
-        id: PROMPT_DEFAULT_IDS[group],
-        group,
-        name: PROMPT_DEFAULT_NAME,
-        rules: [],
-        extra: ""
-      };
-    }
-    __name(activePromptProfile, "activePromptProfile");
-    function changePromptProfile(group, profileId) {
-      const list = promptProfilesForGroup(group);
-      if (!list.some((item) => item.id === profileId)) return;
-      setPromptPrefs((prev) => Object.assign({}, prev, {
-        [group]: Object.assign({}, prev[group] || {}, { profileId })
-      }));
-    }
-    __name(changePromptProfile, "changePromptProfile");
-    function openPromptManager(group) {
-      if (!state || !state.promptProfiles) {
-        flash("提示词风格还在读取，请稍后再试", c.warn);
-        return;
-      }
-      setPromptManager({
-        group: PROMPT_GROUP_IDS.includes(group) ? group : promptGroupForTab(tab),
-        stamp: Date.now() + Math.random()
-      });
-    }
-    __name(openPromptManager, "openPromptManager");
-    async function savePromptProfileEdits(profileList) {
-      const out = await call("POST", "/prompt-profiles/save", { profiles: profileList });
-      if (out && out.promptProfiles) {
-        setState((prev) => prev ? Object.assign({}, prev, { promptProfiles: out.promptProfiles }) : prev);
-      }
-      flash("提示词风格已保存", c.ok);
-    }
-    __name(savePromptProfileEdits, "savePromptProfileEdits");
-    const updateImagePromptTemplates = /* @__PURE__ */ __name((mode, templates) => {
-      const apply = /* @__PURE__ */ __name((setter) => setter((prev) => {
-        const nextTemplates = sanitizeImageTemplates(templates);
-        return Object.assign({}, prev, {
-          templates: nextTemplates,
-          fixedBaseId: nextTemplates.some((item) => item.id === prev.fixedBaseId) ? prev.fixedBaseId : ""
-        });
-      }), "apply");
-      if (mode === "edit") apply(setImageEditPromptSettings);
-      else if (mode === "redraw") apply(setImageRedrawPromptSettings);
-      else apply(setImageTextPromptSettings);
-    }, "updateImagePromptTemplates");
-    const setImagePromptFixedBase = /* @__PURE__ */ __name((mode, fixedBaseId) => {
-      const apply = /* @__PURE__ */ __name((setter) => setter((prev) => Object.assign({}, prev, { fixedBaseId })), "apply");
-      if (mode === "edit") apply(setImageEditPromptSettings);
-      else if (mode === "redraw") apply(setImageRedrawPromptSettings);
-      else apply(setImageTextPromptSettings);
-    }, "setImagePromptFixedBase");
-    function imagePromptSettingsForMode(mode) {
-      if (mode === "edit") return imageEditPromptSettings;
-      if (mode === "redraw") return imageRedrawPromptSettings;
-      return imageTextPromptSettings;
-    }
-    __name(imagePromptSettingsForMode, "imagePromptSettingsForMode");
-    const openImageTemplateManager = /* @__PURE__ */ __name((mode, modeLabel, options) => {
-      setImageTemplateManager(Object.assign({
-        mode,
-        modeLabel,
-        startNew: false,
-        initialName: "",
-        initialText: "",
-        stamp: Date.now() + Math.random()
-      }, options || {}));
-    }, "openImageTemplateManager");
-    const [busy, setBusy] = react_default.useState(false);
-    const [drafts, setDrafts] = react_default.useState(() => {
-      const fresh = /* @__PURE__ */ __name((mode) => ({
-        version: 2,
-        shots: [newShot(mode === "fl" ? "generate" : "auto")]
-      }), "fresh");
-      try {
-        const raw = window.localStorage.getItem(DRAFT_KEY);
-        if (!raw) return { fl: fresh("fl"), ref: fresh("ref") };
-        const saved = JSON.parse(raw);
-        const migrating = saved.version !== 2;
-        const carried = {
-          ratio: saved.ratio || "9:16",
-          mp: saved.mp === void 0 || saved.mp === "" ? 1 : saved.mp,
-          audio: saved.audio || "generate",
-          manual: Boolean(saved.manual),
-          sizeText: saved.sizeText || "",
-          framesText: saved.framesText || ""
-        };
-        const reviveWith = /* @__PURE__ */ __name((shot, mode) => {
-          const merged = Object.assign(newShot(mode === "fl" ? "generate" : "auto"), carried, shot);
-          merged.id = shot && shot.id ? shot.id : freshShotId();
-          if (migrating && !merged.seed) merged.seed = "-1";
-          if (mode === "fl" && merged.audio === "auto") merged.audio = "generate";
-          return merged;
-        }, "reviveWith");
-        const reviveForm = /* @__PURE__ */ __name((bucket2, mode) => {
-          if (!bucket2) return null;
-          if (Array.isArray(bucket2.shots) && bucket2.shots.length) {
-            return { version: 2, shots: bucket2.shots.map((shot) => reviveWith(shot, mode)) };
-          }
-          if (bucket2.first || bucket2.last || bucket2.prompt) {
-            return {
-              version: 2,
-              shots: [reviveWith({
-                first: bucket2.first,
-                last: bucket2.last,
-                prompt: bucket2.prompt,
-                seconds: bucket2.seconds,
-                seed: bucket2.seed
-              }, mode)]
-            };
-          }
-          return null;
-        }, "reviveForm");
-        if (saved.version === 3 && saved.tabs) {
-          return {
-            fl: reviveForm(saved.tabs.fl, "fl") || fresh("fl"),
-            ref: reviveForm(saved.tabs.ref, "ref") || fresh("ref")
-          };
-        }
-        return { fl: reviveForm(saved, "fl") || fresh("fl"), ref: fresh("ref") };
-      } catch {
-      }
-      return { fl: fresh("fl"), ref: fresh("ref") };
-    });
-    const bucket = tab === "ref" ? "ref" : "fl";
-    const form = drafts[bucket];
-    const setForm = react_default.useCallback((updater) => {
-      setDrafts((prev) => {
-        const current = prev[bucket];
-        const next = typeof updater === "function" ? updater(current) : updater;
-        return Object.assign({}, prev, { [bucket]: next });
-      });
-    }, [bucket]);
-    const [slot, setSlot] = react_default.useState(null);
-    react_default.useEffect(() => {
-      setSlot(null);
-    }, [tab]);
-    const [longSlot, setLongSlot] = react_default.useState(false);
-    const [videoAudioMeta, setVideoAudioMeta] = react_default.useState({});
-    const [audioPanelsOpen, setAudioPanelsOpen] = react_default.useState({});
-    const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
-    react_default.useEffect(() => {
-      const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
-      const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
-      if (!missing.length) return void 0;
-      let alive = true;
-      Promise.all(missing.map(async (file) => {
-        try {
-          const response = await fetch(API + "/clip-meta?path=" + encodeURIComponent(file));
-          const info = response.ok ? await response.json() : null;
-          return [file, info && typeof info.hasAudio === "boolean" ? info.hasAudio : null];
-        } catch {
-          return [file, null];
-        }
-      })).then((pairs) => {
-        if (!alive) return;
-        setVideoAudioMeta((prev) => {
-          const next = Object.assign({}, prev);
-          for (const [file, hasAudio] of pairs) next[file] = hasAudio;
-          return next;
-        });
-      });
-      return () => {
-        alive = false;
-      };
-    }, [referenceVideoKey, videoAudioMeta]);
-    react_default.useEffect(() => {
-      if (!form || !Array.isArray(form.shots)) return;
-      const needsFix = form.shots.some((shot) => {
-        if (shot.audio !== "forced") return false;
-        const map = buildTelaReferenceLabels(shot, videoAudioMeta);
-        return !map.forcedAllowed;
-      });
-      if (!needsFix) return;
-      setForm((prev) => {
-        let changed = false;
-        const shots = prev.shots.map((shot) => {
-          if (shot.audio !== "forced") return shot;
-          const map = buildTelaReferenceLabels(shot, videoAudioMeta);
-          if (map.forcedAllowed) return shot;
-          changed = true;
-          return Object.assign({}, shot, { audio: "auto" });
-        });
-        return changed ? Object.assign({}, prev, { shots }) : prev;
-      });
-    }, [form.shots, videoAudioMeta, setForm]);
-    react_default.useEffect(() => {
-      const candidates = /* @__PURE__ */ new Set();
-      const add = /* @__PURE__ */ __name((value) => {
-        if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
-      }, "add");
-      add(remakeGuide);
-      add(remakeBase);
-      for (const row of remakeRefs || []) add(row && row.path);
-      add(sceneGuide);
-      for (const row of sceneRefs || []) add(row && row.path);
-      for (const bucketName of ["fl", "ref"]) {
-        for (const shot of drafts[bucketName] && drafts[bucketName].shots || []) {
-          add(shot.first);
-          add(shot.last);
-          for (let n = 1; n <= 9; n += 1) add(shot["ref" + n]);
-          for (let n = 1; n <= 4; n += 1) add(shot["audio" + n]);
-        }
-      }
-      const list = [...candidates];
-      if (!list.length) return void 0;
-      let alive = true;
-      call("POST", "/check-paths", { paths: list }).then((out) => {
-        if (!alive) return;
-        const map = out && out.exists || {};
-        const ok = /* @__PURE__ */ __name((value) => !value || map[value] !== false, "ok");
-        const missing = list.filter((item) => map[item] === false);
-        if (!missing.length) return;
-        flash("草稿里有 " + missing.length + " 个文件已不在（目录变了或被删了），已自动去掉", c.warn);
-        if (remakeGuide && !ok(remakeGuide)) {
-          setRemakeGuide("");
-          setRemakeGuideFrames(0);
-          setRemakeGuideFps(0);
-          setRemakeGuideSeconds(0);
-          setRemakeGuideW(0);
-          setRemakeGuideH(0);
-        }
-        if (remakeBase && !ok(remakeBase)) {
-          setRemakeBase("");
-          setRemakeBaseFrame(0);
-        }
-        setRemakeRefs((prev) => normalizeRefSlots((prev || []).map((row) => ok(row && row.path) ? row : { path: "", pin: "" }), 4));
-        if (sceneGuide && !ok(sceneGuide)) {
-          setSceneGuide("");
-          setSceneFrames(0);
-          setSceneFps(0);
-          setSceneSeconds(0);
-          setScenePxW(0);
-          setScenePxH(0);
-        }
-        setSceneRefs((prev) => normalizeRefSlots((prev || []).map((row) => ok(row && row.path) ? row : { path: "", pin: "" }), 2));
-        setDrafts((prev) => {
-          let changed = false;
-          const fixBucket = /* @__PURE__ */ __name((bucketName) => {
-            if (!prev[bucketName]) return prev[bucketName];
-            let bucketChanged = false;
-            const shots = (prev[bucketName].shots || []).map((shot) => {
-              const copy = Object.assign({}, shot);
-              for (const key of ["first", "last"]) {
-                if (copy[key] && !ok(copy[key])) {
-                  copy[key] = "";
-                  bucketChanged = true;
-                }
-              }
-              for (let n = 1; n <= 9; n += 1) {
-                const key = "ref" + n;
-                if (copy[key] && !ok(copy[key])) {
-                  copy[key] = "";
-                  bucketChanged = true;
-                }
-              }
-              for (let n = 1; n <= 4; n += 1) {
-                const key = "audio" + n;
-                if (copy[key] && !ok(copy[key])) {
-                  copy[key] = "";
-                  bucketChanged = true;
-                }
-              }
-              return copy;
-            });
-            if (!bucketChanged) return prev[bucketName];
-            changed = true;
-            return Object.assign({}, prev[bucketName], { shots });
-          }, "fixBucket");
-          const next = Object.assign({}, prev, { fl: fixBucket("fl"), ref: fixBucket("ref") });
-          return changed ? next : prev;
-        });
-      }).catch(() => void 0);
-      return () => {
-        alive = false;
-      };
-    }, []);
-    const patch = /* @__PURE__ */ __name((part) => setForm((prev) => Object.assign({}, prev, part)), "patch");
-    const patchShot = /* @__PURE__ */ __name((id, part) => setForm((prev) => Object.assign({}, prev, {
-      shots: prev.shots.map((shot) => shot.id === id ? Object.assign({}, shot, part) : shot)
-    })), "patchShot");
-    const addShot = /* @__PURE__ */ __name(() => setForm((prev) => {
-      const last = prev.shots[prev.shots.length - 1];
-      const defaultAudio = bucket === "fl" ? "generate" : "auto";
-      return Object.assign({}, prev, {
-        shots: prev.shots.concat([Object.assign(newShot(defaultAudio), {
-          seconds: last ? last.seconds : 15,
-          seed: last ? last.seed : "",
-          ratio: last ? last.ratio : "9:16",
-          mp: last ? last.mp : 1,
-          audio: last ? bucket === "fl" && last.audio === "auto" ? "generate" : last.audio : defaultAudio
-        })])
-      });
-    }), "addShot");
-    const removeShot = /* @__PURE__ */ __name((id) => {
-      if (slot && slot.shotId === id) setSlot(null);
-      setForm((prev) => prev.shots.length <= 1 ? prev : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) }));
-    }, "removeShot");
-    const framesFor = /* @__PURE__ */ __name((shot) => shot.manual ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds)) : framesForSeconds(shot.seconds), "framesFor");
-    const sizeFor = /* @__PURE__ */ __name((shot) => {
-      if (shot.manual) {
-        const manual = normalizeSize(shot.sizeText);
-        if (manual) return manual;
-      }
-      const solved = solveSize(RATIO_MAP[shot.ratio] || RATIOS[0][1], shot.mp);
-      return solved.w + "x" + solved.h;
-    }, "sizeFor");
-    const mpFor = /* @__PURE__ */ __name((shot) => {
-      const [w, hh] = sizeFor(shot).split("x").map(Number);
-      return (w * hh / 1048576).toFixed(2);
-    }, "mpFor");
-    const estimate = /* @__PURE__ */ __name((shot) => {
-      const [w, hh] = sizeFor(shot).split("x").map(Number);
-      const mp = w * hh / 1048576;
-      const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
-      return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
-    }, "estimate");
-    react_default.useEffect(() => {
-      try {
-        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
-      } catch {
-      }
-    }, [drafts, tab]);
-    react_default.useEffect(() => {
-      if (tab !== "feature") return void 0;
-      const onPaste2 = /* @__PURE__ */ __name((event) => {
-        if (!workbenchOwnsPaste(event)) return;
-        const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
-        const image = items.find((entry) => entry.type && entry.type.indexOf("image/") === 0);
-        if (!image) return;
-        const file = image.getAsFile();
-        if (!file) return;
-        const name = file.name || "paste-" + Date.now() + ".png";
-        fetch(API + "/upload?name=" + encodeURIComponent(name), {
-          method: "POST",
-          headers: { "Content-Type": file.type || "image/png" },
-          body: file
-        }).then((response) => response.json()).then((payload) => {
-          if (!payload || !payload.path) return;
-          setLongForm((prev) => Object.assign({}, prev, { first: payload.path }));
-          flash("已粘贴为第 1 段首帧", c.ok);
-        }).catch(() => void 0);
-      }, "onPaste");
-      window.addEventListener("paste", onPaste2);
-      return () => window.removeEventListener("paste", onPaste2);
-    }, [tab]);
-    const refresh = react_default.useCallback(async () => {
-      try {
-        const next = await call("GET", "/state");
-        setState(next);
-      } catch (error) {
-        flash(String(error.message || error), c.error);
-      }
-    }, []);
-    const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
-    react_default.useEffect(() => {
-      if (tab !== "upscale") return void 0;
-      refresh();
-      let alive = true;
-      loadAllImagesForUpscale().then((rows) => {
-        if (alive) setUpscaleLibraryImages(rows);
-      }).catch(() => {
-        if (alive) setUpscaleLibraryImages((prev) => prev || []);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [tab, upscaleDoneCount, refresh]);
-    const stateRef = react_default.useRef(null);
-    react_default.useEffect(() => {
-      stateRef.current = state;
-    }, [state]);
-    react_default.useEffect(() => {
-      refresh();
-      let stream = null;
-      let fallback = null;
-      if (typeof window.EventSource !== "function") {
-        fallback = setInterval(refresh, 1e4);
-        return () => clearInterval(fallback);
-      }
-      stream = new window.EventSource(API + "/events");
-      stream.onmessage = (event) => {
-        let frame = null;
-        try {
-          frame = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-        if (!frame) return;
-        setState((prev) => {
-          if (!prev) return prev;
-          const known = new Map((prev.jobs || []).map((job) => [job.id, job]));
-          const jobs2 = (frame.jobs || []).map((job) => Object.assign({}, known.get(job.id) || {}, job));
-          return Object.assign({}, prev, {
-            engine: Object.assign({}, prev.engine, frame.engine || {}),
-            jobs: jobs2,
-            imageBusy: Boolean(frame.imageBusy),
-            imageTools: frame.imageTools || prev.imageTools,
-            sys: frame.sys || prev.sys,
-            // Without this the upscale list only refreshed on a full /state,
-            // so a running job looked frozen at "排队中".
-            upscales: Array.isArray(frame.upscales) ? frame.upscales : prev.upscales,
-            longFilm: frame.longFilm || prev.longFilm
-          });
-        });
-      };
-      stream.onerror = () => {
-        if (!fallback) fallback = setInterval(refresh, 15e3);
-      };
-      stream.onopen = () => {
-        if (fallback) {
-          clearInterval(fallback);
-          fallback = null;
-        }
-      };
-      return () => {
-        if (stream) stream.close();
-        if (fallback) clearInterval(fallback);
-      };
-    }, [refresh]);
-    const run = /* @__PURE__ */ __name(async (fn) => {
-      setBusy(true);
-      try {
-        await fn();
-      } catch (error) {
-        const payload = error && error.payload;
-        if (payload && payload.code === "MODEL_CONFIG_INVALID") {
-          setPreflight({
-            pageId: payload.pageId || "",
-            versionId: payload.versionId || "",
-            details: payload.details || {},
-            message: payload.error || String(error.message || error)
-          });
-        } else {
-          const at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
-          flash(at + " · " + String(error.message || error), c.error);
-        }
-      } finally {
-        setBusy(false);
-        refresh();
-      }
-    }, "run");
-    const toggleImageTools = /* @__PURE__ */ __name(() => run(async () => {
-      const enabled = Boolean(state && state.imageTools && state.imageTools.enabled);
-      const out = await call("POST", "/image-tools", { enabled: !enabled });
-      const nextInfo = out && out.imageTools ? out.imageTools : null;
-      if (nextInfo) {
-        setState((prev) => prev ? Object.assign({}, prev, { imageTools: nextInfo }) : prev);
-      }
-      if (!enabled && nextInfo && nextInfo.enabled && nextInfo.partial) {
-        const readyPages = Array.isArray(nextInfo.readyPages) ? nextInfo.readyPages : [];
-        const hasText = readyPages.includes("image");
-        const activeLabel = uiLang === "en" ? hasText ? "text to image" : "image edit" : hasText ? "文生图" : "图生图";
-        const missingLabel = uiLang === "en" ? hasText ? "image edit" : "text to image" : hasText ? "图生图" : "文生图";
-        const detail = String(nextInfo.errorDetail || nextInfo.error || "");
-        flash(uiLang === "en" ? "Enabled " + activeLabel + "; " + missingLabel + " is not ready yet" + (detail ? ": " + detail : ".") : "已开启" + activeLabel + "；" + missingLabel + "暂不可用" + (detail ? "：" + detail : ""), c.warn);
-        return;
-      }
-      if (!enabled && nextInfo && nextInfo.error) {
-        flash(String(nextInfo.errorDetail || nextInfo.error), c.error);
-        return;
-      }
-      flash(uiLang === "en" ? enabled ? "Disabled DSH local image generation / editing." : "Enabled DSH local image generation / editing." : enabled ? "已关闭 DSH 本地生图 / 改图能力" : "已开启 DSH 本地生图 / 改图能力", c.ok);
-    }), "toggleImageTools");
-    const dismissImageToolsIssue = /* @__PURE__ */ __name(async () => {
-      try {
-        const out = await call("POST", "/image-tools", { dismiss: true });
-        if (out && out.imageTools) {
-          setState((prev) => prev ? Object.assign({}, prev, { imageTools: out.imageTools }) : prev);
-        }
-      } catch (error) {
-        flash(String(error && error.message || error), c.error);
-      }
-    }, "dismissImageToolsIssue");
-    const openModelEditor = /* @__PURE__ */ __name((pageId, versionId, options) => {
-      const opts = options || {};
-      setVersionManager(null);
-      setModelConfigHome(false);
-      setModelEditor({
-        pageId: pageId || "fl",
-        versionId: versionId || "",
-        newKind: opts.newKind || "",
-        startNew: Boolean(opts.startNew),
-        returnHome: Boolean(opts.returnHome),
-        stamp: Date.now() + Math.random()
-      });
-    }, "openModelEditor");
-    const openModelHome = /* @__PURE__ */ __name(() => {
-      setVersionManager(null);
-      setModelEditor(null);
-      setModelConfigHome(true);
-    }, "openModelHome");
-    const openVersionManager = /* @__PURE__ */ __name((pageId) => setVersionManager({ pageId }), "openVersionManager");
-    const activateModelVersion = /* @__PURE__ */ __name((pageId, versionId) => run(async () => {
-      await call("POST", "/model-config/active", { page: pageId, versionId });
-      flash("已切换模型版本，生成时会自动应用", c.ok);
-    }), "activateModelVersion");
-    const duplicateModelVersion = /* @__PURE__ */ __name((pageId, versionId) => run(async () => {
-      await call("POST", "/model-config/duplicate", { page: pageId, versionId });
-      flash("已复制模型版本", c.ok);
-    }), "duplicateModelVersion");
-    const deleteModelVersion = /* @__PURE__ */ __name((pageId, versionId) => run(async () => {
-      await call("POST", "/model-config/delete", { page: pageId, versionId });
-      flash("已删除模型版本", c.ok);
-    }), "deleteModelVersion");
-    const ensureEngineForPage = /* @__PURE__ */ __name(async (pageId, versionId) => {
-      const body = { page: pageId };
-      if (versionId) body.versionId = versionId;
-      await call("POST", "/engine/ensure", body);
-    }, "ensureEngineForPage");
-    const switchCurrentEngine = /* @__PURE__ */ __name((pageId) => run(async () => {
-      await ensureEngineForPage(pageId);
-      flash("引擎已切换到当前模型版本", c.ok);
-    }), "switchCurrentEngine");
-    const [switching, setSwitching] = react_default.useState(false);
-    const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
-      setSwitching(true);
-      try {
-        const out = await call("POST", "/switch", { preset: presetPath });
-        if (out && out.error) throw new Error(out.error);
-        flash("引擎启动成功", c.ok);
-      } finally {
-        setSwitching(false);
-      }
-    }), "switchPipeline");
-    const closePresetForm = /* @__PURE__ */ __name(() => {
-      const dirty = Boolean(presetForm && presetForm.dirty) || String(presetTextEncoder).trim() !== String(presetTextEncoderBase.current).trim() || Object.values(presetDrafts.current).some((draft) => draft && draft.dirty && (!presetForm || draft.target !== presetForm.target));
-      if (dirty) setPresetCloseOpen(true);
-      else setPresetForm(null);
-    }, "closePresetForm");
-    const openPresetForm = /* @__PURE__ */ __name((target) => run(async () => {
-      const opening = !presetForm;
-      if (presetForm) {
-        if (presetForm.target && presetForm.target !== target) {
-          presetDrafts.current[presetForm.target] = Object.assign({}, presetForm, { saving: false, error: "" });
-        }
-      } else {
-        presetDrafts.current = {};
-      }
-      const cached = presetDrafts.current[target];
-      if (cached) {
-        setPresetForm(Object.assign({}, cached, { saving: false, error: "" }));
-        return;
-      }
-      const data = await call("GET", "/preset-config?target=" + encodeURIComponent(target));
-      if (opening) {
-        const encoder = String(data.textEncoder || "");
-        presetTextEncoderBase.current = encoder;
-        setPresetTextEncoder(encoder);
-      }
-      const keys = data.keys || {};
-      const form2 = {
-        target: data.target,
-        label: data.label,
-        file: data.file,
-        exists: data.exists,
-        fixed: data.fixed,
-        models: data.models || [],
-        loras: data.loras || [],
-        checkpoint: keys.checkpoint || "",
-        manualPath: "",
-        lora: data.loraFile || "none",
-        loraStrength: data.loraStrength || "1.0",
-        sampler: keys.sampler || "",
-        cfg: keys.cfg || "",
-        knots: keys.knots || "",
-        spark: (keys.spark || "on") !== "off",
-        saving: false,
-        error: "",
-        dirty: false
-      };
-      presetDrafts.current[target] = form2;
-      setPresetForm(form2);
-    }), "openPresetForm");
-    const savePresetForm = /* @__PURE__ */ __name(() => {
-      const form2 = presetForm;
-      if (!form2) return;
-      const encoderValue = String(presetTextEncoder).trim();
-      const encoderChanged = encoderValue !== String(presetTextEncoderBase.current).trim();
-      const valid = /* @__PURE__ */ __name((item) => Boolean(item && (item.checkpoint || String(item.manualPath || "").trim())), "valid");
-      const pending = /* @__PURE__ */ new Map();
-      for (const [key, draft] of Object.entries(presetDrafts.current)) {
-        if (draft && draft.dirty) pending.set(draft.target || key, Object.assign({}, draft, { target: draft.target || key }));
-      }
-      if (form2.dirty || valid(form2)) pending.set(form2.target, form2);
-      const order = ["fl", "ref", "remake", "scene"];
-      const forms = [...pending.values()].sort((a, b) => {
-        const ia = order.indexOf(a.target);
-        const ib = order.indexOf(b.target);
-        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-      });
-      if (!forms.length && !encoderChanged) {
-        flash("没有需要保存的改动", c.warn);
-        return;
-      }
-      run(async () => {
-        setPresetForm(Object.assign({}, form2, { saving: true, error: "" }));
-        try {
-          const saved = [];
-          for (const item of forms) {
-            const body = {
-              target: item.target,
-              checkpoint: String(item.manualPath || "").trim() || item.checkpoint
-            };
-            if (!item.fixed) {
-              body.lora = item.lora;
-              body.loraStrength = Number(item.loraStrength);
-              body.sampler = item.sampler;
-              body.cfg = item.cfg;
-              body.knots = item.knots;
-              body.spark = item.spark;
-            }
-            try {
-              const out = await call("POST", "/preset-save", body);
-              saved.push(String(out.file || "").split(/[\\/]/).pop());
-            } catch (error) {
-              throw new Error((item.label || item.target) + "：" + String(error.message || error));
-            }
-          }
-          if (encoderChanged) {
-            await call("POST", "/settings", { textEncoder: encoderValue });
-            presetTextEncoderBase.current = encoderValue;
-            setPresetTextEncoder(encoderValue);
-          }
-          const bits = [];
-          if (saved.length) bits.push("已保存：" + saved.join("、"));
-          if (encoderChanged) bits.push("文本编码器已更新");
-          flash(bits.join("；"), c.ok);
-          presetDrafts.current = {};
-          setPresetForm(null);
-        } catch (error) {
-          setPresetForm(Object.assign({}, form2, { saving: false, error: String(error.message || error) }));
-        }
-      });
-    }, "savePresetForm");
-    const DEFAULT_ENGINE_OPTS = {
-      ramBudget: "",
-      qkvChunk: "",
-      preloadCodecs: "",
-      refinerResidency: "",
-      cudaGraph: "",
-      strictFastpath: "",
-      swigluQuant: "",
-      sparkReblockReuse: "",
-      quantText: "auto",
-      quantDit: "",
-      quantAttn: "",
-      quantAttnDense: "",
-      quantAttnSparse: "",
-      quantVaeVideoEnc: "",
-      quantVaeVideoDec: "",
-      videoCodec: "",
-      crf: "",
-      pixFmt: "",
-      videoPreset: "",
-      metadata: "",
-      imageOutputFormat: "png",
-      extraArgs: ""
-    };
-    const openSettings = /* @__PURE__ */ __name(() => run(async () => {
-      const info = await call("GET", "/settings");
-      const s = info && info.settings || {};
-      const eff = info && info.effective || {};
-      setSettingsForm({
-        exe: s.exe || "",
-        modelsDir: s.modelsDir || "",
-        comfyDir: s.comfyDir || "",
-        port: String(s.port || eff.configuredPort || 8765),
-        activePort: eff.port || 8765,
-        engineRunning: Boolean(eff.engineRunning),
-        idleFreeMin: String(s.idleFreeMin ?? 10),
-        idleStopMin: String(s.idleStopMin ?? 60),
-        vramBudget: s.vramBudget || "auto",
-        gpuLimit: String(s.gpuLimit ?? 100),
-        engineOptions: Object.assign({}, DEFAULT_ENGINE_OPTS, s.engineOptions || {}),
-        extraArgsWarnings: Array.isArray(info && info.extraArgsWarnings) ? info.extraArgsWarnings : [],
-        saving: false,
-        error: ""
-      });
-    }), "openSettings");
-    const persistSettings = /* @__PURE__ */ __name((form2) => {
-      run(async () => {
-        setSettingsForm(Object.assign({}, form2, { saving: true, error: "" }));
-        try {
-          const out = await call("POST", "/settings", {
-            exe: form2.exe,
-            modelsDir: form2.modelsDir,
-            comfyDir: form2.comfyDir,
-            port: form2.port,
-            idleFreeMin: form2.idleFreeMin,
-            idleStopMin: form2.idleStopMin,
-            vramBudget: form2.vramBudget,
-            gpuLimit: Number(form2.gpuLimit),
-            engineOptions: form2.engineOptions
-          });
-          setUpdateInfo(null);
-          if (out && out.extraArgsWarnings && out.extraArgsWarnings.length) {
-            flash(uiLang === "en" ? out.restartRequired ? "Saved with warnings; restart engine to apply" : "Saved with warnings" : out.restartRequired ? "已保存（存在参数冲突提示），重启引擎后生效" : "已保存（存在参数冲突提示）", c.warn);
-          } else {
-            flash(uiLang === "en" ? out && out.restartRequired ? "Engine settings saved; restart engine to apply" : "Engine settings saved" : out && out.restartRequired ? "引擎设置已保存，重启引擎后生效" : "引擎设置已保存", out && out.restartRequired ? c.warn : c.ok);
-          }
-          setSettingsForm(null);
-          refresh();
-        } catch (error) {
-          setSettingsForm(Object.assign({}, form2, { saving: false, error: String(error.message || error) }));
-        }
-      });
-    }, "persistSettings");
-    const saveSettings = /* @__PURE__ */ __name(() => {
-      const form2 = settingsForm;
-      if (!form2) return;
-      persistSettings(form2);
-    }, "saveSettings");
-    const suggestLlmRoute = /* @__PURE__ */ __name((source) => {
-      let candidate = String(source || "").trim();
-      if (!candidate) return "";
-      if (/^https?:\/\//i.test(candidate)) {
-        try {
-          const host = new URL(candidate).hostname.toLowerCase();
-          candidate = host.replace(/^api\./, "").replace(/\.(com|cn|io|ai|net|org|dev|app|co|local)$/i, "");
-        } catch {
-        }
-      }
-      let slug = candidate.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/-{2,}/g, "-");
-      if (!slug) return "";
-      if (!/^[a-z]/.test(slug)) slug = "custom-" + slug;
-      return slug.slice(0, 48).replace(/-+$/g, "");
-    }, "suggestLlmRoute");
-    const nextLlmRowKey = /* @__PURE__ */ __name(() => {
-      const key = "llm-row-" + llmRowSeqRef.current;
-      llmRowSeqRef.current += 1;
-      return key;
-    }, "nextLlmRowKey");
-    const emptyProviderDraft = /* @__PURE__ */ __name(() => ({
-      editing: false,
-      isCatalog: false,
-      baseURLDirty: false,
-      route: "",
-      routeTouched: false,
-      displayName: "",
-      api: "openai-completions",
-      baseURL: "",
-      apiKey: "",
-      clearKey: false,
-      apiKeyEnv: "",
-      apiKeyConfigured: false,
-      models: [],
-      discovered: [],
-      discoverFilter: "",
-      discovering: false,
-      setAsActive: true,
-      saving: false,
-      error: ""
-    }), "emptyProviderDraft");
-    const syncHostLlmState = /* @__PURE__ */ __name((snapshot) => {
-      if (!snapshot) return;
-      const sel = snapshot.selection ? snapshot.selection : { mode: "default", provider: "", model: "" };
-      setState((curr) => curr && Object.assign({}, curr, {
-        engine: Object.assign({}, curr.engine, {
-          model: snapshot.active || null,
-          llmConfig: sel
-        })
-      }));
-    }, "syncHostLlmState");
-    const nextLlmModalFromSnapshot = /* @__PURE__ */ __name((prev, snapshot, extra) => {
-      if (!prev) return prev;
-      const sel = snapshot && snapshot.selection ? snapshot.selection : { mode: "default", provider: "", model: "" };
-      const active = snapshot && snapshot.active ? snapshot.active : null;
-      const providers = snapshot && Array.isArray(snapshot.providers) ? snapshot.providers : [];
-      const ntrAgents = snapshot && Array.isArray(snapshot.ntrAgents) ? snapshot.ntrAgents : [];
-      const pickedProvider = sel.mode === "dsh" && sel.provider ? sel.provider : prev.provider && providers.some((p) => p.id === prev.provider) ? prev.provider : providers[0] ? providers[0].id : "";
-      const providerObj = providers.find((p) => p.id === pickedProvider);
-      const providerModels = providerObj && Array.isArray(providerObj.models) ? providerObj.models : [];
-      const pickedModel = sel.mode === "dsh" && sel.provider === pickedProvider && sel.model ? sel.model : prev.provider === pickedProvider && providerModels.some((m) => m.id === prev.model) ? prev.model : providerModels[0] ? providerModels[0].id : "";
-      const pickedDshEffort = sel.mode === "dsh" && sel.provider === pickedProvider && sel.model === pickedModel ? sel.reasoningEffort || "" : prev.provider === pickedProvider && prev.model === pickedModel ? prev.dshEffort || "" : "";
-      const pickedNtrAgent = sel.mode === "ntr" && sel.provider ? sel.provider : prev.ntrAgent && ntrAgents.some((a) => a.id === prev.ntrAgent) ? prev.ntrAgent : ntrAgents[0] ? ntrAgents[0].id : "";
-      const pickedNtrModel = sel.mode === "ntr" && sel.provider === pickedNtrAgent ? sel.model || "" : prev.ntrAgent === pickedNtrAgent ? prev.ntrModel || "" : "";
-      const pickedNtrEffort = sel.mode === "ntr" && sel.provider === pickedNtrAgent && (sel.model || "") === pickedNtrModel ? sel.reasoningEffort || "" : prev.ntrAgent === pickedNtrAgent && (prev.ntrModel || "") === pickedNtrModel ? prev.ntrEffort || "" : "";
-      const nextProvider = extra && extra.keepDraft ? prev.provider : pickedProvider;
-      const nextModel = extra && extra.keepDraft ? prev.model : pickedModel;
-      const nextModelKey = nextProvider && nextModel ? nextProvider + "\0" + nextModel : "";
-      const nextModelObj = (providers.find((p) => p.id === nextProvider) || { models: [] }).models.find((m) => m.id === nextModel) || null;
-      const keepPrevReasoning = Boolean(extra && extra.keepDraft && prev.dshModelReasoningKey === nextModelKey && prev.dshModelReasoning !== null);
-      const reuseActiveReasoning = !extra?.keepDraft && active && active.source !== "ntr" && active.provider === nextProvider && active.model === nextModel && snapshot && snapshot.activeReasoning !== void 0 && snapshot.activeReasoning !== null;
-      const hasSeededReasoning = Boolean(keepPrevReasoning || reuseActiveReasoning || nextModelObj && nextModelObj.reasoning);
-      const seededReasoning = keepPrevReasoning ? prev.dshModelReasoning : reuseActiveReasoning ? snapshot.activeReasoning : nextModelObj && nextModelObj.reasoning ? nextModelObj.reasoning : null;
-      if (!keepPrevReasoning) {
-        llmModelInfoSeqRef.current += 1;
-      }
-      return Object.assign({}, prev, {
-        loading: false,
-        snapshot,
-        mode: extra && extra.keepDraft ? prev.mode : sel.mode,
-        provider: nextProvider,
-        model: nextModel,
-        dshEffort: extra && extra.keepDraft ? prev.dshEffort || "" : pickedDshEffort,
-        ntrAgent: extra && extra.keepDraft ? prev.ntrAgent : pickedNtrAgent,
-        ntrModel: extra && extra.keepDraft ? prev.ntrModel : pickedNtrModel,
-        ntrEffort: extra && extra.keepDraft ? prev.ntrEffort || "" : pickedNtrEffort,
-        dshModelReasoning: hasSeededReasoning ? seededReasoning : null,
-        dshModelReasoningKey: hasSeededReasoning ? nextModelKey : "",
-        dshModelReasoningLoading: false,
-        error: extra && extra.keepError ? prev.error : ""
-      }, extra && extra.patch ? extra.patch : {});
-    }, "nextLlmModalFromSnapshot");
-    const closeLlmModal = /* @__PURE__ */ __name(() => {
-      llmModalSessionRef.current += 1;
-      llmReqSeqRef.current += 1;
-      llmModelInfoSeqRef.current += 1;
-      setLlmDeleteConfirm(null);
-      setLlmModal(null);
-    }, "closeLlmModal");
-    const loadLlmModalData = /* @__PURE__ */ __name(async (sessionId, options) => {
-      const reqSeq = llmReqSeqRef.current + 1;
-      llmReqSeqRef.current = reqSeq;
-      setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { loading: true, error: "" }) : prev);
-      try {
-        const snapshot = await call("GET", "/llm-config");
-        if (llmModalSessionRef.current !== sessionId || llmReqSeqRef.current !== reqSeq) return;
-        syncHostLlmState(snapshot);
-        setLlmModal((prev) => prev && prev.sessionId === sessionId ? nextLlmModalFromSnapshot(prev, snapshot, options) : prev);
-      } catch (error) {
-        if (llmModalSessionRef.current !== sessionId || llmReqSeqRef.current !== reqSeq) return;
-        setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, {
-          loading: false,
-          error: String(error && error.message || error)
-        }) : prev);
-      }
-    }, "loadLlmModalData");
-    const openLlmModal = /* @__PURE__ */ __name((initialTab) => {
-      const sessionId = llmModalSessionRef.current + 1;
-      llmModalSessionRef.current = sessionId;
-      setLlmDeleteConfirm(null);
-      const draft = {
-        sessionId,
-        tab: initialTab || "select",
-        loading: true,
-        saving: false,
-        error: "",
-        notice: "",
-        snapshot: null,
-        mode: "default",
-        provider: "",
-        model: "",
-        dshEffort: "",
-        ntrAgent: "",
-        ntrModel: "",
-        ntrEffort: "",
-        dshModelReasoning: null,
-        dshModelReasoningKey: "",
-        dshModelReasoningLoading: false,
-        providerDraft: emptyProviderDraft()
-      };
-      setLlmModal(draft);
-      void loadLlmModalData(sessionId);
-    }, "openLlmModal");
-    mobileMenuActionsRef.current = { openLlmModal, setWorkbenchSettingsOpen, setHelpModal, setClearOpen };
-    const llmModalSessionId = llmModal ? llmModal.sessionId : 0;
-    const llmModalTab = llmModal ? llmModal.tab : "";
-    const llmModalMode = llmModal ? llmModal.mode : "";
-    const llmModalHasSnap = Boolean(llmModal && llmModal.snapshot);
-    const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
-    const llmModalDshModel = llmModal ? llmModal.model || "" : "";
-    const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
-    react_default.useEffect(() => {
-      if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
-      if (!llmModalDshProvider || !llmModalDshModel) return;
-      const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
-      if (llmModalReasoningKey === targetKey) return;
-      const reqSeq = llmModelInfoSeqRef.current + 1;
-      llmModelInfoSeqRef.current = reqSeq;
-      setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel ? Object.assign({}, prev, { dshModelReasoningLoading: true, dshModelReasoningKey: targetKey, dshModelReasoning: null }) : prev);
-      call("GET", "/llm-model-info?provider=" + encodeURIComponent(llmModalDshProvider) + "&model=" + encodeURIComponent(llmModalDshModel)).then((info) => {
-        if (llmModalSessionRef.current !== llmModalSessionId || llmModelInfoSeqRef.current !== reqSeq) return;
-        setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel ? Object.assign({}, prev, {
-          dshModelReasoning: info && info.reasoning ? info.reasoning : null,
-          dshModelReasoningKey: targetKey,
-          dshModelReasoningLoading: false
-        }) : prev);
-      }).catch(() => {
-        if (llmModalSessionRef.current !== llmModalSessionId || llmModelInfoSeqRef.current !== reqSeq) return;
-        setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel ? Object.assign({}, prev, {
-          dshModelReasoning: null,
-          dshModelReasoningKey: targetKey,
-          dshModelReasoningLoading: false
-        }) : prev);
-      });
-    }, [llmModalSessionId, llmModalHasSnap, llmModalTab, llmModalMode, llmModalDshProvider, llmModalDshModel, llmModalReasoningKey]);
-    const saveLlmSelection = /* @__PURE__ */ __name(async () => {
-      const current = llmModal;
-      if (!current) return;
-      const sessionId = current.sessionId;
-      const payload = current.mode === "dsh" ? {
-        mode: "dsh",
-        provider: current.provider,
-        model: current.model,
-        reasoningEffort: current.dshEffort || "",
-        language: uiLang
-      } : current.mode === "ntr" ? {
-        mode: "ntr",
-        provider: current.ntrAgent,
-        model: current.ntrModel || "",
-        reasoningEffort: current.ntrEffort || "",
-        language: uiLang
-      } : { mode: "default", language: uiLang };
-      setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { saving: true, error: "", notice: "" }) : prev);
-      try {
-        const snapshot = await call("POST", "/llm-config", payload);
-        syncHostLlmState(snapshot);
-        if (llmModalSessionRef.current !== sessionId) return;
-        setLlmModal((prev) => prev && prev.sessionId === sessionId ? null : prev);
-        setLlmDeleteConfirm(null);
-        const effortSuffix = payload.reasoningEffort ? " · " + payload.reasoningEffort : "";
-        flash(
-          payload.mode === "dsh" ? (uiLang === "en" ? "Switched Tela LLM: " : "已切换 Tela 对话模型：") + payload.provider + "/" + payload.model + effortSuffix : payload.mode === "ntr" ? (uiLang === "en" ? "Switched Tela LLM to NTR ACP: " : "已切换至 NTR ACP 智能体：") + payload.provider + (payload.model ? "/" + payload.model : "") + effortSuffix : uiLang === "en" ? "Reverted to following DSH default model" : "已恢复跟随 DSH 默认对话模型",
-          c.ok
-        );
-      } catch (error) {
-        if (llmModalSessionRef.current !== sessionId) return;
-        setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, {
-          saving: false,
-          error: String(error && error.message || error)
-        }) : prev);
-      }
-    }, "saveLlmSelection");
-    const updateProviderDraft = /* @__PURE__ */ __name((patch2, sessionId) => {
-      setLlmModal((prev) => {
-        if (!prev) return prev;
-        if (sessionId !== void 0 && prev.sessionId !== sessionId) return prev;
-        return Object.assign({}, prev, {
-          providerDraft: Object.assign({}, prev.providerDraft, patch2)
-        });
-      });
-    }, "updateProviderDraft");
-    const discoverCustomModels = /* @__PURE__ */ __name(async () => {
-      const current = llmModal;
-      if (!current) return;
-      const sessionId = current.sessionId;
-      const draft = current.providerDraft;
-      updateProviderDraft({ discovering: true, error: "" }, sessionId);
-      try {
-        const reqBody = {
-          api: draft.api || "openai-completions",
-          baseURL: String(draft.baseURL || "").trim(),
-          language: uiLang
-        };
-        if (draft.editing && draft.route && !draft.isCatalog && !draft.baseURLDirty) {
-          reqBody.provider = draft.route;
-        }
-        if (String(draft.apiKey || "").trim()) reqBody.apiKey = String(draft.apiKey).trim();
-        const out = await call("POST", "/llm-config/discover", reqBody);
-        if (llmModalSessionRef.current !== sessionId) return;
-        const list = out && Array.isArray(out.models) ? out.models : [];
-        updateProviderDraft({
-          discovering: false,
-          discovered: list,
-          error: list.length ? "" : uiLang === "en" ? "No models returned by endpoint. Add model IDs manually." : "接口没有返回可用模型，请手动添加模型 ID"
-        }, sessionId);
-      } catch (error) {
-        if (llmModalSessionRef.current !== sessionId) return;
-        updateProviderDraft({
-          discovering: false,
-          error: String(error && error.message || error)
-        }, sessionId);
-      }
-    }, "discoverCustomModels");
-    const saveCustomProvider = /* @__PURE__ */ __name(async () => {
-      const current = llmModal;
-      if (!current) return;
-      const sessionId = current.sessionId;
-      const draft = current.providerDraft;
-      updateProviderDraft({ saving: true, error: "" }, sessionId);
-      try {
-        const body = {
-          editing: Boolean(draft.editing),
-          route: String(draft.route || "").trim(),
-          displayName: String(draft.displayName || "").trim(),
-          api: draft.api || "openai-completions",
-          baseURL: String(draft.baseURL || "").trim(),
-          apiKey: String(draft.apiKey || "").trim(),
-          clearKey: Boolean(draft.clearKey),
-          language: uiLang,
-          models: (draft.models || []).map((m) => {
-            const entry = {
-              id: String(m.id || "").trim(),
-              name: String(m.name || "").trim(),
-              vision: Boolean(m.vision)
-            };
-            if (m.contextWindow !== void 0 && m.contextWindow !== null && String(m.contextWindow).trim() !== "") {
-              entry.contextWindow = m.contextWindow;
-            }
-            if (m.maxTokens !== void 0 && m.maxTokens !== null && String(m.maxTokens).trim() !== "") {
-              entry.maxTokens = m.maxTokens;
-            }
-            return entry;
-          }),
-          setAsActive: Boolean(draft.setAsActive)
-        };
-        const out = await call("POST", "/llm-config/provider", body);
-        const snap = out && out.snapshot ? out.snapshot : null;
-        llmReqSeqRef.current += 1;
-        if (snap) syncHostLlmState(snap);
-        if (llmModalSessionRef.current !== sessionId) return;
-        const warnParts = [];
-        if (out && out.keyCleared === false && out.keyError) {
-          warnParts.push((uiLang === "en" ? "key unset warning: " : "密钥清除提示：") + out.keyError);
-        }
-        if (body.setAsActive && out && out.activated === false && out.activationError) {
-          warnParts.push(out.activationError);
-        }
-        const noticeText = (uiLang === "en" ? (draft.editing ? 'Updated provider "' : 'Added provider "') + out.route + '" in DSH' + (out.activated ? " and set as active Tela LLM." : ".") : (draft.editing ? "已更新提供方「" : "已添加提供方「") + out.route + "」到 DSH" + (out.activated ? "，并已设为当前 Tela 对话模型。" : "。")) + (warnParts.length ? " " + warnParts.join(" ") : "");
-        setLlmModal((prev) => {
-          if (!prev || prev.sessionId !== sessionId) return prev;
-          const next = snap ? nextLlmModalFromSnapshot(prev, snap, { patch: { notice: "" } }) : Object.assign({}, prev);
-          next.providerDraft = emptyProviderDraft();
-          next.notice = noticeText;
-          next.error = warnParts.length ? warnParts.join(" ") : "";
-          return next;
-        });
-        flash((uiLang === "en" ? "Saved to DSH model settings: " : "已保存到 DSH 模型配置：") + out.route, warnParts.length ? c.warn : c.ok);
-      } catch (error) {
-        const payload = error && error.payload ? error.payload : null;
-        const snap = payload && payload.snapshot ? payload.snapshot : null;
-        const savedProfile = Boolean(payload && payload.savedProfile);
-        if (snap) {
-          llmReqSeqRef.current += 1;
-          syncHostLlmState(snap);
-        }
-        if (llmModalSessionRef.current !== sessionId) return;
-        setLlmModal((prev) => {
-          if (!prev || prev.sessionId !== sessionId) return prev;
-          const next = snap ? nextLlmModalFromSnapshot(prev, snap, { keepDraft: true }) : Object.assign({}, prev);
-          next.providerDraft = Object.assign({}, prev.providerDraft, {
-            saving: false,
-            editing: savedProfile ? true : prev.providerDraft.editing,
-            apiKeyEnv: savedProfile && payload.apiKeyEnv ? payload.apiKeyEnv : prev.providerDraft.apiKeyEnv,
-            apiKeyConfigured: savedProfile ? false : prev.providerDraft.apiKeyConfigured,
-            error: String(error && error.message || error)
-          });
-          return next;
-        });
-      }
-    }, "saveCustomProvider");
-    const confirmDeleteCustomProvider = /* @__PURE__ */ __name(async (route) => {
-      const current = llmModal;
-      const sessionId = current ? current.sessionId : llmModalSessionRef.current;
-      setLlmDeleteConfirm(null);
-      setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { saving: true, error: "", notice: "" }) : prev);
-      try {
-        const out = await call("POST", "/llm-config/provider/delete", { route, language: uiLang });
-        const snap = out && out.snapshot ? out.snapshot : null;
-        llmReqSeqRef.current += 1;
-        if (snap) syncHostLlmState(snap);
-        if (llmModalSessionRef.current !== sessionId) return;
-        setLlmModal((prev) => {
-          if (!prev || prev.sessionId !== sessionId) return prev;
-          const next = snap ? nextLlmModalFromSnapshot(prev, snap, { patch: { saving: false } }) : Object.assign({}, prev, { saving: false });
-          if (prev.providerDraft && prev.providerDraft.editing && prev.providerDraft.route === route) {
-            next.providerDraft = emptyProviderDraft();
-          }
-          next.notice = uiLang === "en" ? 'Deleted custom provider "' + route + '"' + (out && out.resetSelection ? "; reverted to DSH default model." : ".") : "已删除自定义提供方「" + route + "」" + (out && out.resetSelection ? "，Tela 已恢复跟随 DSH 默认模型。" : "。");
-          return next;
-        });
-        flash((uiLang === "en" ? "Deleted provider: " : "已删除提供方：") + route, c.ok);
-      } catch (error) {
-        if (llmModalSessionRef.current !== sessionId) return;
-        setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, {
-          saving: false,
-          error: String(error && error.message || error)
-        }) : prev);
-      }
-    }, "confirmDeleteCustomProvider");
-    const installTela = /* @__PURE__ */ __name((dir) => run(async () => {
-      setInstallingTela(true);
-      try {
-        const out = await call("POST", "/install-tela", dir ? { dir } : {});
-        setUpdateInfo(null);
-        flash(
-          dir ? (uiLang === "en" ? "tela installed: v" : "tela 已安装：v") + (out.version || "?") : (uiLang === "en" ? "tela updated to v" : "tela 已更新至 v") + (out.version || "?"),
-          c.ok
-        );
-        await refresh();
-      } finally {
-        setInstallingTela(false);
-      }
-    }), "installTela");
-    const pickTela = /* @__PURE__ */ __name(() => run(async () => {
-      const out = await call("POST", "/pick-file", { kind: "all" });
-      if (out && out.path) {
-        await call("POST", "/settings", { exe: out.path });
-        setUpdateInfo(null);
-        flash("已选择 tela.exe", c.ok);
-      }
-    }), "pickTela");
-    const cancelInstall = /* @__PURE__ */ __name(() => run(async () => {
-      await call("POST", "/install-tela/cancel", {});
-      flash("正在取消安装…", c.warn);
-    }), "cancelInstall");
-    const installFfmpeg = /* @__PURE__ */ __name(() => run(async () => {
-      await call("POST", "/install-ffmpeg", {});
-      flash("ffmpeg 已安装", c.ok);
-    }), "installFfmpeg");
-    const cancelFfmpeg = /* @__PURE__ */ __name(() => run(async () => {
-      await call("POST", "/install-ffmpeg/cancel", {});
-      flash("正在取消安装 ffmpeg…", c.warn);
-    }), "cancelFfmpeg");
-    const clearDraftsNow = /* @__PURE__ */ __name(() => {
-      try {
-        window.localStorage.removeItem(DRAFT_KEY);
-        window.localStorage.removeItem(REMAKE_KEY);
-        window.localStorage.removeItem(SCENE_KEY);
-        window.localStorage.removeItem(LONG_KEY);
-        window.localStorage.removeItem(IMAGE_KEY);
-        window.sessionStorage.removeItem(IMAGE_RESULTS_KEY);
-      } catch {
-      }
-      const blank = /* @__PURE__ */ __name((mode) => ({
-        version: 2,
-        shots: [newShot(mode === "fl" ? "generate" : "auto")]
-      }), "blank");
-      setDrafts({ fl: blank("fl"), ref: blank("ref") });
-      setSlot(null);
-      setRemakeGuide("");
-      setRemakeGuideFrames(0);
-      setRemakeGuideFps(0);
-      setRemakeGuideSeconds(0);
-      setRemakeGuideW(0);
-      setRemakeGuideH(0);
-      setRemakeRefs(normalizeRefSlots([], 4));
-      setRemakeActiveRef(null);
-      setRemakePinsOpen(false);
-      setRemakePrompt("");
-      setRemakeIdea("");
-      setRemakeSkillNotes("");
-      setRemakeAspect("auto");
-      setRemakeMP("0.38");
-      setRemakeBase("");
-      setRemakeBaseAt("0");
-      setRemakeBaseFrame(0);
-      setRemakeTool(null);
-      setRemakeToolResult(null);
-      setRemakeUpload(null);
-      setSceneGuide("");
-      setSceneFrames(0);
-      setSceneFps(0);
-      setSceneSeconds(0);
-      setScenePxW(0);
-      setScenePxH(0);
-      setSceneRefs(normalizeRefSlots([], 2));
-      setSceneActiveRef(null);
-      setScenePrompt("");
-      setSceneAspect("auto");
-      setSceneMP("0.38");
-      setSceneUpload(null);
-      setImageName("");
-      setImageEditName("");
-      setImageRedrawName("");
-      setImagePrompt("");
-      setImageEditPrompt("");
-      setImageRedrawPrompt("");
-      setImagePromptBusy(false);
-      setImagePromptUndo("");
-      setImageEditPromptBusy(false);
-      setImageEditPromptUndo("");
-      setImageRedrawPromptBusy(false);
-      setImageRedrawPromptUndo("");
-      setImageAspect("1:1");
-      setImageMP("4");
-      setImageSeed("-1");
-      setImageCount("1");
-      setImageEditMP("4");
-      setImageEditSeed("-1");
-      setImageEditCount("1");
-      setImageRedrawSeed("-1");
-      setImageRedrawCount("1");
-      setImageEditSources(["", ""]);
-      setImageEditAspect("auto");
-      setImageEditDims({});
-      setImageEditActive(null);
-      setImageRedrawFocus("");
-      setImageRedrawSource("");
-      setImageRedrawDenoise("0.65");
-      setImageRedrawDims(null);
-      setImageRedrawMask("");
-      setImageRedrawMaskDims(null);
-      setImageRedrawFacefix(false);
-      setImageRedrawMaskGrow("0");
-      setImageRedrawMaskFeather("0");
-      setImageRedrawMaskInvert(false);
-      setImageRedrawRefs(["", ""]);
-      setRedrawMaskOpen(false);
-      setImageProgress(null);
-      setImageResults([]);
-      setUpscaleSel({});
-      setUpscaleExtra([]);
-      setSelected({});
-      setLongForm(freshLongForm());
-      setZoom(null);
-      setClearOpen(false);
-      const en = uiLang === "en";
-      const clearRecords = /* @__PURE__ */ __name((endpoint, payload) => call("POST", endpoint, payload || {}).catch((error) => ({ error: String(error && error.message || error) })), "clearRecords");
-      Promise.all([
-        clearRecords("/upscale/clear"),
-        clearRecords("/jobs/clear", { kind: "remake" })
-      ]).then(([upscale, remake]) => {
-        const removed = Number(upscale && upscale.removed) || 0;
-        const cleared = Number(remake && remake.cleared) || 0;
-        const parts = [en ? "Draft cleared; configuration and files untouched" : "草稿已清空，配置和文件没动"];
-        if (removed) parts.push(en ? "cleared " + removed + " upscale record(s)" : "已清除 " + removed + " 条超分任务记录");
-        if (cleared) parts.push(en ? "cleared " + cleared + " Person replacement result(s)" : "已清空 " + cleared + " 条人物替换结果");
-        const failures = [];
-        if (upscale && upscale.error) failures.push((en ? "upscale records: " : "超分任务记录：") + upscale.error);
-        if (remake && remake.error) failures.push((en ? "Person replacement results: " : "人物替换结果：") + remake.error);
-        if (failures.length) {
-          flash((en ? "Draft cleared, but not cleared: " : "草稿已清空，但没清掉：") + failures.join(en ? "; " : "；"), c.error);
-        } else {
-          flash(parts.join(en ? " · " : "；"), c.ok);
-        }
-        refresh();
-      });
-    }, "clearDraftsNow");
-    const softRefresh = /* @__PURE__ */ __name(() => run(async () => {
-      await refresh();
-      if (tab === "outputs") {
-        const info = await call("GET", "/outputs?page=" + page + "&size=50");
-        setClips(info.outputs || []);
-        setPageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
-        if (info.page !== page) setPage(info.page);
-      }
-      if (tab === "images") await loadImageLibrary(imagePage);
-      flash("已刷新当前数据", c.ok);
-    }), "softRefresh");
-    const continueFromFrame = /* @__PURE__ */ __name((sourcePath, target) => run(async () => {
-      const out = await call("POST", "/extract-last-frame", { path: sourcePath, lang: uiLang });
-      setDrafts((prev) => {
-        const bucket2 = prev[target] || { version: 2, shots: [] };
-        const shots = Array.isArray(bucket2.shots) ? bucket2.shots : [];
-        const previous = shots[shots.length - 1];
-        const fresh = newShot(target === "fl" ? "generate" : "auto");
-        if (previous) {
-          for (const key of ["ratio", "mp", "seconds", "audio", "manual", "sizeText", "framesText"]) {
-            if (previous[key] !== void 0) fresh[key] = previous[key];
-          }
-        }
-        if (target === "fl" && fresh.audio === "auto") fresh.audio = "generate";
-        fresh.seed = "-1";
-        fresh.name = "";
-        if (target === "ref") fresh.ref1 = out.path;
-        else fresh.first = out.path;
-        return Object.assign({}, prev, {
-          [target]: Object.assign({}, bucket2, { shots: [fresh].concat(shots) })
-        });
-      });
-      setTab(target);
-      window.setTimeout(() => {
-        let node = columnRef.current;
-        while (node) {
-          if (node.scrollHeight > node.clientHeight + 4) {
-            node.scrollTop = 0;
-            break;
-          }
-          node = node.parentElement;
-        }
-      }, 60);
-      flash(target === "ref" ? "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成" : "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成", c.ok);
-    }), "continueFromFrame");
-    const renderTaskPanel = /* @__PURE__ */ __name((rows, title, saveName, showEngineNote = true) => {
-      if (!rows || !rows.length) return null;
-      const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-      return h(
-        "div",
-        {
-          style: {
-            border: "1px solid " + c.borderStrong,
-            borderRadius: 10,
-            background: c.layer1,
-            boxShadow: "0 1px 3px rgba(0,0,0,0.07)",
-            padding: "2px 12px 8px"
-          }
-        },
-        h(
-          "div",
-          { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: "8px 0 2px" } },
-          title,
-          showEngineNote ? h("span", { style: { fontWeight: 400, marginLeft: 6 } }, "（引擎不支持中断渲染）") : null
-        ),
-        ordered.map((job) => h(JobRow, {
-          key: job.id,
-          job,
-          onContinue: /* @__PURE__ */ __name((source, target) => continueFromFrame(source, target), "onContinue"),
-          onReveal: /* @__PURE__ */ __name((target) => run(async () => {
-            await call("POST", "/reveal", { path: target.savedTo });
-          }), "onReveal"),
-          onPreview: /* @__PURE__ */ __name((target) => setPlaying({
-            name: target.savedTo ? target.savedTo.split(/[\\/]/).pop() : target.name || target.id,
-            url: target.savedTo ? API + "/clip?path=" + encodeURIComponent(target.savedTo) : API + "/preview?id=" + encodeURIComponent(target.id),
-            saved: Boolean(target.savedTo),
-            path: target.savedTo || ""
-          }), "onPreview"),
-          onSave: /* @__PURE__ */ __name((id) => run(async () => {
-            const saved = await call("POST", "/save", { id, name: saveName || "" });
-            flash("已保存到 " + saved.path);
-          }), "onSave"),
-          onDiscard: /* @__PURE__ */ __name((id) => run(async () => {
-            await call("POST", "/discard", { id });
-            flash("已放弃这条，临时文件已删除");
-          }), "onDiscard")
-        }))
-      );
-    }, "renderTaskPanel");
-    const moveMerge = /* @__PURE__ */ __name((index, delta) => setMergeList((prev) => {
-      if (!prev) return prev;
-      const next = prev.slice();
-      const to = index + delta;
-      if (to < 0 || to >= next.length) return prev;
-      const item = next.splice(index, 1)[0];
-      next.splice(to, 0, item);
-      return next;
-    }), "moveMerge");
-    const removeMerge = /* @__PURE__ */ __name((index) => setMergeList((prev) => prev ? prev.filter((_, at) => at !== index) : prev), "removeMerge");
-    const confirmMerge = /* @__PURE__ */ __name(() => {
-      const paths = mergeList;
-      if (!paths || paths.length < 2) return;
-      run(async () => {
-        const out = await call("POST", "/concat", {
-          paths,
-          name: defaultNamePrefix("long") + shortStamp()
-        });
-        setMergeList(null);
-        setSelected({});
-        const info = await call("GET", "/outputs?page=" + page + "&size=50");
-        setClips(info.outputs || []);
-        setPageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
-        if (info.page !== page) setPage(info.page);
-        flash("已合并：" + out.name + (out.mode === "reencode" ? "（参数不一致，已重新编码）" : "（无损拼接）"), c.ok);
-      });
-    }, "confirmMerge");
-    const startLongFilm = /* @__PURE__ */ __name(() => run(async () => {
-      if (longForm.mode !== "manual") {
-        const plan = longForm.plan;
-        if (!plan || !Array.isArray(plan.segments)) {
-          throw new Error(uiLang === "en" ? "Generate an AI plan first" : "先生成 AI 动态计划");
-        }
-        if (longForm.planMode === "firstframe" && !String(longForm.first || "").trim()) {
-          throw new Error(uiLang === "en" ? "Upload the first frame for clip 1 first, or regenerate the plan with text-only mode" : "先上传「第 1 段首帧」，或改用纯文字规划重新生成计划");
-        }
-        await ensureEngineForPage("fl");
-        const shots2 = plan.segments.map((segment, index) => {
-          const settingShot = longShotOf({ seconds: Number(segment.frames) / 24, frames: segment.frames });
-          return {
-            source: "long-film-plan-" + index,
-            name: "",
-            prompt: "",
-            first: index === 0 && longForm.planMode === "firstframe" ? String(longForm.first || "") : "",
-            last: "",
-            size: sizeFor(settingShot),
-            frames: segment.frames,
-            seed: "-1",
-            audio: longForm.audio || "generate"
-          };
-        });
-        const dynamic = {
-          plan,
-          mode: longForm.planMode === "firstframe" ? "firstframe" : "text",
-          idea: String(longForm.idea || ""),
-          promptProfileId: activePromptProfile("long").id
-        };
-        await call("POST", "/long-film/start", {
-          shots: shots2,
-          name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
-          lang: uiLang,
-          dynamic
-        });
-        flash(uiLang === "en" ? "Dynamic long-video generation started" : "长视频开始动态生成", c.ok);
-        return;
-      }
-      const segments = longForm.segments || [];
-      if (segments.length < 2) throw new Error("长视频至少需要 2 个片段");
-      for (let i = 0; i < segments.length; i += 1) {
-        if (!String(segments[i].prompt || "").trim()) throw new Error("第 " + (i + 1) + " 段还没有提示词");
-      }
-      await ensureEngineForPage("fl");
-      const shots = segments.map((segment, index) => {
-        const shot = Object.assign({}, segment, {
-          ratio: longForm.ratio,
-          mp: longForm.mp,
-          audio: longForm.audio,
-          manual: false,
-          sizeText: "",
-          framesText: ""
-        });
-        return {
-          source: segment.id,
-          name: "",
-          prompt: shot.prompt,
-          first: index === 0 ? String(longForm.first || "") : "",
-          last: "",
-          size: sizeFor(shot),
-          frames: framesFor(shot),
-          seed: "-1",
-          audio: longForm.audio || "generate"
-        };
-      });
-      await call("POST", "/long-film/start", {
-        shots,
-        name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
-        lang: uiLang
-      });
-      flash("长视频开始生成", c.ok);
-    }), "startLongFilm");
-    const cancelLongFilm = /* @__PURE__ */ __name(() => run(async () => {
-      await call("POST", "/long-film/cancel", {});
-      flash("已请求停止：当前这段跑完后会停", c.warn);
-    }), "cancelLongFilm");
-    const uploadLongFirst = /* @__PURE__ */ __name((file) => run(async () => {
-      if (!file) throw new Error("没有读到文件");
-      const payload = await uploadWithProgress(file, () => void 0);
-      setLongForm((prev) => Object.assign({}, prev, { first: payload.path || payload.name || "" }));
-      flash("已上传第 1 段首帧", c.ok);
-    }), "uploadLongFirst");
-    const longWriteSegments = /* @__PURE__ */ __name((withFirst) => run(async () => {
-      const idea = String(longForm.idea || "").trim();
-      if (!withFirst && !idea) {
-        flash(uiLang === "en" ? "Write the overall story idea first." : "先在「整体想法」里写一句或一段故事", c.warn);
-        return;
-      }
-      if (withFirst && !String(longForm.first || "").trim()) {
-        flash(uiLang === "en" ? "Upload the first frame for clip 1 first, or use the text-only plan." : "先上传「第 1 段首帧」，或者改用纯文字规划", c.warn);
-        return;
-      }
-      setLongPromptBusy(true);
-      try {
-        const out = await call("POST", "/long-video/plan", {
-          mode: withFirst ? "firstframe" : "text",
-          idea,
-          first: withFirst ? longForm.first : "",
-          language: uiLang === "en" ? "en" : "zh"
-        });
-        const plan = out.plan;
-        const planSegments = plan && Array.isArray(plan.segments) ? plan.segments : [];
-        const totalFrames = planSegments.reduce((sum, segment) => sum + (Number(segment.frames) || 0), 0);
-        setLongForm((prev) => Object.assign({}, prev, {
-          plan,
-          planMode: out.mode === "firstframe" ? "firstframe" : "text"
-        }));
-        flash(
-          uiLang === "en" ? "AI plan ready: " + planSegments.length + " clips · " + (totalFrames / 24).toFixed(2) + " s total; review it, then start generation." : "AI 计划已生成：" + planSegments.length + " 段 · 总时长约 " + (totalFrames / 24).toFixed(2) + " 秒；检查后开始生成",
-          c.ok
-        );
-      } finally {
-        setLongPromptBusy(false);
-      }
-    }), "longWriteSegments");
-    const splitLongMaster = /* @__PURE__ */ __name(() => {
-      try {
-        const parts = parseLongSegments(longForm.master);
-        if (!parts.length) throw new Error("没有找到「片段1：」「片段2：」这样的分段标记");
-        if (parts.length < 2) throw new Error("至少要拆出 2 个片段");
-        setLongForm((prev) => {
-          const old = prev.segments || [];
-          const fallbackSeconds = old[0] && Number(old[0].seconds) ? old[0].seconds : 5;
-          const segments = parts.map((prompt, index) => {
-            const previous = old[index];
-            return {
-              id: previous ? previous.id : freshShotId(),
-              prompt,
-              seconds: previous && previous.seconds !== void 0 ? previous.seconds : fallbackSeconds
-            };
-          });
-          return Object.assign({}, prev, { segments });
-        });
-        flash("已拆分 " + parts.length + " 段，填进下面的片段提示词框", c.ok);
-      } catch (error) {
-        flash(String(error && error.message || error), c.error);
-      }
-    }, "splitLongMaster");
-    const patchLongSegment = /* @__PURE__ */ __name((id, patch2) => setLongForm((prev) => Object.assign({}, prev, {
-      segments: prev.segments.map((seg) => seg.id === id ? Object.assign({}, seg, patch2) : seg)
-    })), "patchLongSegment");
-    const addLongSegment = /* @__PURE__ */ __name(() => setLongForm((prev) => {
-      const last = prev.segments[prev.segments.length - 1];
-      return Object.assign({}, prev, {
-        segments: prev.segments.concat([newLongSegment(last ? last.seconds : 5)])
-      });
-    }), "addLongSegment");
-    const setLongSegmentCount = /* @__PURE__ */ __name((value) => {
-      const raw = Math.max(2, Math.min(12, Math.round(Number(value) || longForm.segments.length)));
-      const current = longForm.segments;
-      if (raw === current.length) return;
-      if (raw > current.length) {
-        const last = current[current.length - 1];
-        const extra = [];
-        for (let i = current.length; i < raw; i += 1) extra.push(newLongSegment(last ? last.seconds : 5));
-        setLongForm((prev) => Object.assign({}, prev, { segments: prev.segments.concat(extra) }));
-        return;
-      }
-      const removed = current.slice(raw);
-      if (removed.some((seg) => String(seg.prompt || "").trim())) {
-        flash("后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量", c.warn);
-        return;
-      }
-      setLongForm((prev) => Object.assign({}, prev, { segments: prev.segments.slice(0, raw) }));
-    }, "setLongSegmentCount");
-    const setAllLongSeconds = /* @__PURE__ */ __name((value) => {
-      const raw = String(value || "").trim();
-      if (!raw) return;
-      setLongForm((prev) => Object.assign({}, prev, {
-        segments: prev.segments.map((seg) => Object.assign({}, seg, { seconds: raw }))
-      }));
-    }, "setAllLongSeconds");
-    const removeLongSegment = /* @__PURE__ */ __name((id) => setLongForm((prev) => prev.segments.length <= 1 ? prev : Object.assign({}, prev, { segments: prev.segments.filter((seg) => seg.id !== id) })), "removeLongSegment");
-    const moveLongSegment = /* @__PURE__ */ __name((id, delta) => setLongForm((prev) => {
-      const index = prev.segments.findIndex((seg) => seg.id === id);
-      const to = index + delta;
-      if (index < 0 || to < 0 || to >= prev.segments.length) return prev;
-      const segments = prev.segments.slice();
-      const item = segments.splice(index, 1)[0];
-      segments.splice(to, 0, item);
-      return Object.assign({}, prev, { segments });
-    }), "moveLongSegment");
-    const acceptImage = /* @__PURE__ */ __name((file, target, allowVideo) => run(async () => {
-      if (!file) throw new Error("没有读到文件");
-      const video = /^video\//.test(file.type || "") || isVideoPath(file.name);
-      if (video && !allowVideo) throw new Error("这个位置只收图片，参考视频请放到「参考图」槽");
-      if (!video && file.type && !/^image\//.test(file.type)) {
-        throw new Error("只支持图片或视频：" + (file.type || "未知类型"));
-      }
-      const name = file.name || "paste-" + Date.now() + ".png";
-      const res = await fetch(API + "/upload?name=" + encodeURIComponent(name), {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file
-      });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(payload.error || "上传失败 HTTP " + res.status);
-      const dest = target || pasteSlot();
-      if (!dest) throw new Error("没有可以放置图片的位置");
-      patchShot(dest.shotId, { [dest.field]: payload.path });
-      flash((isVideoPath(payload.path) ? "视频" : "图片") + "已存入输入文件夹");
-    }), "acceptImage");
-    const acceptAudio = /* @__PURE__ */ __name((file, target) => run(async () => {
-      if (!file) throw new Error("没有读到文件");
-      if (!/\.(wav|mp3|flac|ogg|m4a)$/i.test(file.name || "")) {
-        throw new Error("只支持 wav / mp3 / flac / ogg / m4a");
-      }
-      const name = file.name || "audio-" + Date.now() + ".wav";
-      const response = await fetch(API + "/upload?name=" + encodeURIComponent(name), {
-        method: "POST",
-        headers: { "Content-Type": file.type || "audio/wav" },
-        body: file
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "上传失败 HTTP " + response.status);
-      if (!target) throw new Error("没有可以放置音频的位置");
-      patchShot(target.shotId, { [target.field]: payload.path });
-      flash("音频已存入输入文件夹");
-    }), "acceptAudio");
-    const uploadImageSourceFile = /* @__PURE__ */ __name(async (file) => {
-      if (!file) throw new Error("没有读到文件");
-      const looksLikeImage = /^image\//.test(file.type || "") || /\.(png|jpe?g|webp)$/i.test(file.name || "");
-      if (!looksLikeImage) throw new Error("这里只收图片文件：" + (file.type || "未知类型"));
-      const name = file.name || "paste-" + Date.now() + ".png";
-      const response = await fetch(API + "/upload?name=" + encodeURIComponent(name), {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "上传失败 HTTP " + response.status);
-      if (!payload.path) throw new Error("上传后没有返回文件路径");
-      return payload.path;
-    }, "uploadImageSourceFile");
-    const acceptImageSource = /* @__PURE__ */ __name((file, onPath, onDims) => run(async () => {
-      const path = await uploadImageSourceFile(file);
-      onPath(path);
-      if (onDims) onDims(null);
-      flash("图片已存入输入文件夹");
-    }), "acceptImageSource");
-    const acceptRedrawBase = /* @__PURE__ */ __name((file) => run(async () => {
-      const path = await uploadImageSourceFile(file);
-      setImageRedrawSource(path);
-      setImageRedrawDims(null);
-      setImageRedrawMask("");
-      setImageRedrawMaskDims(null);
-      setImageRedrawFacefix(false);
-      setImageRedrawMaskGrow("0");
-      setImageRedrawMaskFeather("0");
-      setImageRedrawMaskInvert(false);
-      flash("图片已存入输入文件夹");
-    }), "acceptRedrawBase");
-    const saveRedrawMask = /* @__PURE__ */ __name(async (blob, dims2, modifiers) => {
-      const file = new File(
-        [blob],
-        "redraw-mask-" + Date.now() + ".png",
-        { type: "image/png" }
-      );
-      const path = await uploadImageSourceFile(file);
-      setImageRedrawMask(path);
-      setImageRedrawMaskDims({ w: dims2.w, h: dims2.h });
-      setImageRedrawMaskGrow(maskPxValue(modifiers && modifiers.grow));
-      setImageRedrawMaskFeather(maskPxValue(modifiers && modifiers.feather));
-      setImageRedrawMaskInvert(Boolean(modifiers && modifiers.invert));
-      flash("遮罩已保存");
-    }, "saveRedrawMask");
-    const removeRedrawMask = /* @__PURE__ */ __name(() => {
-      setImageRedrawMask("");
-      setImageRedrawMaskDims(null);
-      setImageRedrawFacefix(false);
-      setImageRedrawMaskGrow("0");
-      setImageRedrawMaskFeather("0");
-      setImageRedrawMaskInvert(false);
-      flash("遮罩已移除");
-    }, "removeRedrawMask");
-    const openRedrawMaskEditor = /* @__PURE__ */ __name(() => {
-      if (!imageRedrawSource) {
-        flash("请先上传底图，再编辑遮罩", c.warn);
-        return;
-      }
-      setRedrawMaskOpen(true);
-    }, "openRedrawMaskEditor");
-    const appendImageEditRef = /* @__PURE__ */ __name((file) => run(async () => {
-      const path = await uploadImageSourceFile(file);
-      const nextIndex = imageEditSources.length;
-      setImageEditSources((prev) => prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(path));
-      if (nextIndex < IMAGE_EDIT_MAX_REFS) setImageEditActive(nextIndex);
-      flash("参考图已存入输入文件夹");
-    }), "appendImageEditRef");
-    const appendImageEditSlot = /* @__PURE__ */ __name(() => {
-      const nextIndex = imageEditSources.length;
-      if (nextIndex >= IMAGE_EDIT_MAX_REFS) return;
-      setImageEditSources((prev) => prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(""));
-      setImageEditActive(nextIndex);
-    }, "appendImageEditSlot");
-    const replaceImageEditRef = /* @__PURE__ */ __name((index, file) => run(async () => {
-      const path = await uploadImageSourceFile(file);
-      setImageEditSources((prev) => {
-        if (index < 0 || index >= prev.length) return prev;
-        const next = prev.slice();
-        next[index] = path;
-        return next;
-      });
-      setImageEditActive(index);
-      flash("参考图已更新");
-    }), "replaceImageEditRef");
-    const clearImageEditRef = /* @__PURE__ */ __name((index) => {
-      setImageEditSources((prev) => prev.map((item, i) => i === index ? "" : item));
-    }, "clearImageEditRef");
-    const removeImageEditSlot = /* @__PURE__ */ __name((index) => {
-      if (index < 2) return;
-      setImageEditSources((prev) => prev.filter((_, i) => i !== index));
-      setImageEditActive((current) => {
-        if (typeof current !== "number") return current;
-        if (current === index) return null;
-        if (current > index) return current - 1;
-        return current;
-      });
-    }, "removeImageEditSlot");
-    const appendImageRedrawRefSlot = /* @__PURE__ */ __name(() => {
-      const nextIndex = imageRedrawRefs.length;
-      if (nextIndex >= IMAGE_EDIT_MAX_REFS) return;
-      setImageRedrawRefs((prev) => prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(""));
-      setImageRedrawFocus("ref:" + nextIndex);
-    }, "appendImageRedrawRefSlot");
-    const replaceImageRedrawRef = /* @__PURE__ */ __name((index, file) => run(async () => {
-      const path = await uploadImageSourceFile(file);
-      setImageRedrawRefs((prev) => {
-        if (index < 0 || index >= prev.length) return prev;
-        const next = prev.slice();
-        next[index] = path;
-        return next;
-      });
-      setImageRedrawFocus("ref:" + index);
-      flash("参考图已更新");
-    }), "replaceImageRedrawRef");
-    const clearImageRedrawRef = /* @__PURE__ */ __name((index) => {
-      setImageRedrawRefs((prev) => prev.map((item, i) => i === index ? "" : item));
-    }, "clearImageRedrawRef");
-    const removeImageRedrawRefSlot = /* @__PURE__ */ __name((index) => {
-      if (index < 2) return;
-      setImageRedrawRefs((prev) => prev.filter((_, i) => i !== index));
-      setImageRedrawFocus((current) => {
-        if (typeof current !== "string" || !current.startsWith("ref:")) return current;
-        const currentIndex = Number(current.slice(4));
-        if (currentIndex === index) return "";
-        if (currentIndex > index) return "ref:" + (currentIndex - 1);
-        return current;
-      });
-    }, "removeImageRedrawRefSlot");
-    react_default.useEffect(() => {
-      if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
-      const onPaste2 = /* @__PURE__ */ __name((event) => {
-        if (!workbenchOwnsPaste(event)) return;
-        const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
-        const image = items.find((entry) => entry.type && entry.type.indexOf("image/") === 0);
-        if (!image) return;
-        const file = image.getAsFile();
-        if (!file) return;
-        event.preventDefault();
-        if (tab === "imgedit") {
-          let target = -1;
-          if (typeof imageEditActive === "number" && imageEditActive >= 0 && imageEditActive < imageEditSources.length) {
-            target = imageEditActive;
-          } else {
-            target = imageEditSources.findIndex((item) => !item);
-          }
-          if (target >= 0) {
-            replaceImageEditRef(target, file);
-          } else if (imageEditSources.length >= IMAGE_EDIT_MAX_REFS) {
-            flash("最多支持 " + IMAGE_EDIT_MAX_REFS + " 张参考图", c.warn);
-          } else {
-            appendImageEditRef(file);
-          }
-        } else {
-          const focus = imageRedrawFocus;
-          if (focus.startsWith("ref:")) {
-            const index = Number(focus.slice(4));
-            if (Number.isInteger(index) && index >= 0 && index < imageRedrawRefs.length) {
-              replaceImageRedrawRef(index, file);
-              return;
-            }
-          }
-          setImageRedrawFocus("base");
-          acceptRedrawBase(file);
-        }
-      }, "onPaste");
-      window.addEventListener("paste", onPaste2);
-      return () => window.removeEventListener("paste", onPaste2);
-    }, [tab, imageEditActive, imageEditSources, imageRedrawFocus, imageRedrawRefs, redrawMaskOpen]);
-    const emptyRefField = /* @__PURE__ */ __name((shot) => {
-      for (let index = 1; index <= 9; index += 1) {
-        if (!shot["ref" + index]) return "ref" + index;
-      }
-      return "ref9";
-    }, "emptyRefField");
-    const validSlot = /* @__PURE__ */ __name(() => slot && form.shots.some((shot) => shot.id === slot.shotId) ? slot : null, "validSlot");
-    const pasteSlot = /* @__PURE__ */ __name(() => {
-      const currentSlot = validSlot();
-      if (currentSlot) return currentSlot;
-      if (tab === "ref") {
-        const shot = form.shots[0];
-        return shot ? { shotId: shot.id, field: emptyRefField(shot) } : null;
-      }
-      for (const shot of form.shots) {
-        if (!shot.first) return { shotId: shot.id, field: "first" };
-        if (!shot.last) return { shotId: shot.id, field: "last" };
-      }
-      return form.shots[0] ? { shotId: form.shots[0].id, field: "first" } : null;
-    }, "pasteSlot");
-    const onPaste = /* @__PURE__ */ __name((event) => {
-      const items = event.clipboardData && event.clipboardData.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.kind !== "file") continue;
-        const file = item.getAsFile();
-        if (!file) continue;
-        const video = /^video\//.test(file.type || "") || isVideoPath(file.name);
-        if (!video && !/^image\//.test(file.type || "")) continue;
-        const dest = validSlot() || pasteSlot();
-        if (video && !(dest && String(dest.field).startsWith("ref"))) {
-          flash("视频只能放在「参考图」槽，切到参考图页签再粘贴", c.warn);
-          return;
-        }
-        event.preventDefault();
-        acceptImage(file, dest, video);
-        return;
-      }
-    }, "onPaste");
-    const onDrop = /* @__PURE__ */ __name((event) => {
-      event.preventDefault();
-      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      if (!file) return;
-      const dest = validSlot() || pasteSlot();
-      const allowVideo = Boolean(dest && String(dest.field).startsWith("ref"));
-      acceptImage(file, dest, allowVideo);
-    }, "onDrop");
-    const imageField = /* @__PURE__ */ __name((shot, field2, label, opts) => {
-      const key = shot.id + ":" + field2;
-      const allowVideo = field2.startsWith("ref");
-      const fill = Boolean(opts && opts.fill);
-      if (allowVideo && isVideoPath(shot[field2])) {
-        return h(VideoSlot, {
-          label,
-          file: shot[field2],
-          fill,
-          onPlay: /* @__PURE__ */ __name(() => setPlaying({
-            name: String(shot[field2]).split(/[\\/]/).pop(),
-            url: API + "/clip?path=" + encodeURIComponent(shot[field2]),
-            saved: false,
-            path: shot[field2]
-          }), "onPlay"),
-          onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [field2]: "" }), "onClear")
-        });
-      }
-      return h(ImageSlot, {
-        label,
-        file: shot[field2],
-        dims: dims[key],
-        active: Boolean(slot && slot.shotId === shot.id && slot.field === field2),
-        fill,
-        onSelect: /* @__PURE__ */ __name(() => setSlot({ shotId: shot.id, field: field2 }), "onSelect"),
-        onFile: /* @__PURE__ */ __name((file) => acceptImage(file, { shotId: shot.id, field: field2 }, allowVideo), "onFile"),
-        onOpen: /* @__PURE__ */ __name(() => setZoom({ path: shot[field2] }), "onOpen"),
-        onMeta: /* @__PURE__ */ __name((w, hh) => setDims((prev) => Object.assign({}, prev, { [key]: w + "×" + hh })), "onMeta"),
-        onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [field2]: "" }), "onClear"),
-        accept: allowVideo ? "image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" : void 0
-      });
-    }, "imageField");
-    const runPrompt = /* @__PURE__ */ __name((shot, mode, pipeline) => run(async () => {
-      const idea = shot.prompt.trim();
-      if (!idea) {
-        throw new Error(mode === "format" ? "先把要转换的文字写进提示词框" : "先在提示词框里写一句话，比如「两个人在夕阳下接吻」");
-      }
-      setPromptBusy({ shotId: shot.id, mode });
-      try {
-        const request = {
-          idea,
-          seconds: framesFor(shot) / FPS,
-          mode,
-          first: shot.first || "",
-          last: shot.last || "",
-          // The tab id is 'ref'; the Host wants the pipeline name.
-          pipeline: pipeline === "ref" || pipeline === "ref2va" ? "ref2va" : "fl2va",
-          refs: pipeline === "ref" || pipeline === "ref2va" ? ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"].map((key) => shot[key]).filter(Boolean) : [],
-          audios: pipeline === "ref" || pipeline === "ref2va" ? ["audio1", "audio2", "audio3", "audio4"].map((key) => shot[key]).filter(Boolean) : [],
-          refItems: pipeline === "ref" || pipeline === "ref2va" ? REFERENCE_SLOT_KEYS.map((key, index) => ({
-            slot: key,
-            slotIndex: index + 1,
-            path: shot[key]
-          })).filter((item) => item.path) : [],
-          audioItems: pipeline === "ref" || pipeline === "ref2va" ? AUDIO_SLOT_KEYS.map((key, index) => ({
-            slot: key,
-            slotIndex: index + 1,
-            path: shot[key]
-          })).filter((item) => item.path) : [],
-          audioMode: shot.audio || "auto"
-        };
-        if (mode === "expand") {
-          const promptGroup = pipeline === "ref" || pipeline === "ref2va" ? "ref" : "fl";
-          request.promptProfileId = activePromptProfile(promptGroup).id;
-        }
-        const out = await call("POST", "/prompt", request);
-        setUndoMap((prev) => Object.assign({}, prev, { [shot.id]: shot.prompt }));
-        patchShot(shot.id, { prompt: out.text });
-        flash(
-          (mode === "format" ? "已转成 H3 格式 · " : "已扩写 · ") + (out.model || "模型") + (out.profileName ? " · " + out.profileName : "") + (out.images ? " · 读取 " + out.images + " 张图/帧" : " · 未读取任何图片") + (out.note ? " · " + out.note : ""),
-          out.note || !out.images ? c.warn : c.ok
-        );
-      } finally {
-        setPromptBusy(null);
-      }
-    }), "runPrompt");
-    const checkUpdate = /* @__PURE__ */ __name(() => run(async () => {
-      setCheckingUpdate(true);
-      try {
-        const info = await call("GET", "/update?refresh=1");
-        if (info.error) {
-          setUpdateInfo(null);
-          throw new Error((uiLang === "en" ? "Check failed: " : "检查失败：") + info.error);
-        }
-        if (!info.installed) {
-          setUpdateInfo(null);
-          throw new Error(uiLang === "en" ? "Could not read local tela version" : "读不到本地 tela 版本");
-        }
-        setUpdateInfo(info);
-        if (info.hasUpdate) {
-          flash(uiLang === "en" ? "New version available: v" + info.latest + " (current v" + info.installed + ")" : "发现新版本 v" + info.latest + "（当前 v" + info.installed + "），可点「一键更新」");
-        } else if (info.newerThanLatest) {
-          flash(uiLang === "en" ? "Current v" + info.installed + " is newer than latest release v" + info.latest : "当前 v" + info.installed + " 高于最新发布 v" + info.latest);
-        } else {
-          flash(uiLang === "en" ? "Up to date: v" + info.installed : "已是最新 v" + info.installed);
-        }
-      } finally {
-        setCheckingUpdate(false);
-      }
-    }), "checkUpdate");
-    const scanTela = /* @__PURE__ */ __name(async () => {
-      setScanning(true);
-      try {
-        const result = await call("POST", "/scan");
-        const detected = result.detected || {};
-        if (!detected.exe) {
-          flash("没有找到 tela.exe，请先安装 tela", c.error);
-          return;
-        }
-        flash("找到 tela " + (detected.version || "") + "；模型文件请在页签栏右侧「修改模型配置」里检查", c.ok);
-      } finally {
-        setScanning(false);
-        refresh();
-      }
-    }, "scanTela");
-    const engine = state ? state.engine : { status: "stopped", canSubmit: false, healthOnline: false, version: "", port: 0, exe: "", preset: "", models: "", health: null };
-    const jobs = state ? state.jobs : [];
-    const outputs = state ? state.outputs : [];
-    const log = state ? state.log : [];
-    const modelPagesState = state && state.modelPages;
-    const modelPages = modelPagesState || {};
-    react_default.useEffect(() => {
-      const container = navScrollRef.current;
-      if (!container) return;
-      const active = container.querySelector(".tw-nav-tab.is-active");
-      if (active) {
-        const target = active.closest(".tw-nav-pair") || active;
-        const view = container.getBoundingClientRect();
-        const item = target.getBoundingClientRect();
-        const leftPad = container.scrollLeft > 1 ? 40 : 8;
-        const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8;
-        if (item.left < view.left + leftPad) {
-          container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item.left));
-        } else if (item.right > view.right - rightPad) {
-          const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
-          container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item.right - (view.right - rightPad)));
-        }
-      }
-      syncNavOverflow();
-      const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(syncNavOverflow) : null;
-      return () => {
-        if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
-      };
-    }, [tab, uiLang, modelPagesState, syncNavOverflow]);
-    const longFilmInfo = state && state.longFilm || {
-      running: false,
-      stage: "",
-      index: 0,
-      total: 0,
-      clips: [],
-      error: "",
-      output: "",
-      outputName: "",
-      currentJobId: "",
-      cancelRequested: false,
-      cancelled: false,
-      mode: ""
-    };
-    const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
-    const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
-    react_default.useEffect(() => {
-      if (!longFilmFinishedAt) return void 0;
-      refresh();
-      return void 0;
-    }, [longFilmFinishedAt, refresh]);
-    const longShotOf = /* @__PURE__ */ __name((segment) => Object.assign({}, segment, {
-      ratio: longForm.ratio,
-      mp: longForm.mp,
-      audio: longForm.audio,
-      manual: false,
-      sizeText: "",
-      framesText: ""
-    }), "longShotOf");
+  // src/client/tabs/long-video-tab.js
+  function renderLongVideoTab(ctx) {
+    const { activePromptProfile, addLongSegment, cancelLongFilm, changePromptProfile, engine, framesFor, imageBusyNow, jobs, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot, longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment, promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm, setLongSegmentCount, setLongSlot, setPlaying, setZoom, shellRef, splitLongMaster, startLongFilm, state, uploadLongFirst, upscalesActiveNow, workInProgress } = ctx;
     const longMode = longForm.mode === "manual" ? "manual" : "auto";
     const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null;
     const longPlanSummaryText = /* @__PURE__ */ __name(() => {
@@ -13513,8 +11012,6 @@ You can let the plugin move the path and save, or continue saving with the curre
       return lines.join("\n");
     }, "longPlanSummaryText");
     const longPromptMissing = longForm.segments.findIndex((seg) => !String(seg.prompt || "").trim());
-    const imageBusyNow = Boolean(state && state.imageBusy);
-    const upscalesActiveNow = Boolean(state && Array.isArray(state.upscales) && state.upscales.some((row) => row.status === "running" || row.status === "queued" || row.status === "orphan"));
     const longProblems = [];
     if (longMode === "auto") {
       if (!longPlan) {
@@ -13540,7 +11037,6 @@ You can let the plugin move the path and save, or continue saving with the curre
     if (imageBusyNow) longProblems.push("图片生成还在占用引擎，等它完成后再开始长视频");
     if (upscalesActiveNow) longProblems.push("超分还在使用显卡，等它完成后再开始长视频");
     const longStartBlocked = Boolean(longFilmInfo.running) || Boolean(longPromptBusy) || longProblems.length > 0;
-    const workInProgress = Boolean(longFilmInfo.running || jobs.some((job) => job.status !== "completed" && job.status !== "failed") || imageBusyNow || upscalesActiveNow);
     const smallAction = {
       padding: "5px 12px",
       borderRadius: 8,
@@ -14161,137 +11657,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         )
       )
     ), "longVideoView");
-    const submitShot = /* @__PURE__ */ __name((shot) => run(async () => {
-      if (!shot.prompt.trim()) throw new Error("这一段还没有提示词");
-      const pageId = tab === "ref" ? "ref" : "fl";
-      const summary = (modelPages[pageId] || {}).summary || {};
-      let latentSplit = shot.latentSplit || "4+2";
-      if (summary.kind === "latent") {
-        latentSplit = resolveLatentSplit(Number(summary.latentSteps), shot.latentSplit);
-        if (!latentSplit) {
-          throw new Error("当前二采版本的步数方案无效，请先在模型配置的「二采总步数方案」里重新选择");
-        }
-      }
-      const refs = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"].map((key) => shot[key]).filter(Boolean);
-      const audios = ["audio1", "audio2", "audio3", "audio4"].map((key) => shot[key]).filter(Boolean);
-      await ensureEngineForPage(pageId);
-      await call("POST", "/jobs", {
-        name: shot.name || defaultNamePrefix(tab === "ref" ? "ref" : "fl") + shortStamp(),
-        source: shot.id,
-        page: pageId,
-        first: shot.first,
-        last: shot.last,
-        prompt: shot.prompt,
-        size: sizeFor(shot),
-        frames: framesFor(shot),
-        seed: shot.seed,
-        audio: shot.audio,
-        latentSplit,
-        latentScale: shot.latentScale || "2",
-        refs,
-        audios
-      });
-      flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · 已提交「" + (shot.name || "片段 " + (form.shots.indexOf(shot) + 1)) + "」");
-    }), "submitShot");
-    function AudioSlot({ file, label, tag, onFile, onClear, onPlay }) {
-      const [over, setOver] = react_default.useState(false);
-      const [meta, setMeta] = react_default.useState(null);
-      react_default.useEffect(() => {
-        if (!file) {
-          setMeta(null);
-          return void 0;
-        }
-        let alive = true;
-        fetch(API + "/audio-meta?path=" + encodeURIComponent(file)).then((response) => response.ok ? response.json() : null).then((info) => {
-          if (alive) setMeta(info);
-        }).catch(() => void 0);
-        return () => {
-          alive = false;
-        };
-      }, [file]);
-      const pick = /* @__PURE__ */ __name((input2) => {
-        const chosen = input2 && input2.files && input2.files[0];
-        if (chosen) onFile(chosen);
-        if (input2) input2.value = "";
-      }, "pick");
-      return h(
-        "div",
-        {
-          className: "tw-slot",
-          onDragOver: /* @__PURE__ */ __name((event) => {
-            event.preventDefault();
-            setOver(true);
-          }, "onDragOver"),
-          onDragLeave: /* @__PURE__ */ __name(() => setOver(false), "onDragLeave"),
-          onDrop: /* @__PURE__ */ __name((event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            setOver(false);
-            const dropped = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-            if (dropped) onFile(dropped);
-          }, "onDrop"),
-          style: {
-            display: "grid",
-            gap: 6,
-            padding: "8px 10px",
-            borderRadius: 10,
-            minHeight: 74,
-            alignContent: "center",
-            background: over ? c.layer1 : file ? c.layer2 : EMPTY_SLOT_BG,
-            border: "1px " + (file ? "solid" : "dashed") + " " + (file ? c.borderStrong : EMPTY_SLOT_BORDER)
-          }
-        },
-        file ? h(
-          "div",
-          { style: { display: "grid", gap: 4 } },
-          h(
-            "div",
-            { style: { display: "flex", alignItems: "center", gap: 8 } },
-            h("span", {
-              title: file,
-              style: {
-                flex: "1 1 auto",
-                minWidth: 0,
-                fontSize: 12,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap"
-              }
-            }, pathName(file)),
-            h("button", {
-              type: "button",
-              className: "tw-btn tw-soft",
-              onClick: onPlay,
-              style: { padding: "2px 8px", borderRadius: 7, fontSize: 11, cursor: "pointer", color: c.text }
-            }, "▶"),
-            h("button", {
-              type: "button",
-              className: "tw-btn tw-soft",
-              onClick: onClear,
-              style: { padding: "2px 8px", borderRadius: 7, fontSize: 11, cursor: "pointer", color: c.error }
-            }, "✕")
-          ),
-          h(
-            "div",
-            { style: { fontSize: 11, color: c.text, fontFamily: mono } },
-            (tag || "<Audio ?>") + (meta && meta.duration ? " · " + meta.duration.toFixed(2) + " 秒" : "")
-          )
-        ) : h(
-          "label",
-          { style: { display: "grid", gap: 3, justifyItems: "center", cursor: "pointer" } },
-          h("input", {
-            type: "file",
-            accept: "audio/wav,audio/mpeg,audio/flac,audio/ogg,audio/mp4,.wav,.mp3,.flac,.ogg,.m4a",
-            style: { display: "none" },
-            onChange: /* @__PURE__ */ __name((event) => pick(event.target), "onChange")
-          }),
-          h("span", { style: { fontSize: 19, lineHeight: 1, color: c.text2 } }, "＋"),
-          h("span", { style: { fontSize: 12, color: c.text, fontWeight: 500 } }, label),
-          h("span", { style: { fontSize: 11, color: c.text2 } }, "点击或拖入")
-        )
-      );
-    }
-    __name(AudioSlot, "AudioSlot");
+    return longVideoView();
+  }
+  __name(renderLongVideoTab, "renderLongVideoTab");
+
+  // src/client/tabs/shot-tab.js
+  function createShotTabRenderers(ctx) {
+    const { acceptAudio, activePromptProfile, addShot, audioPanelsOpen, busy, changePromptProfile, engine, estimate, form, framesFor, imageField, modelPages, mpFor, openPromptManager, patchShot, promptBusy, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen, setPlaying, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta, workInProgress } = ctx;
     const shotCard = /* @__PURE__ */ __name((shot, index, mode) => {
       const frames = framesFor(shot);
       const manualTypedText = shot.manual ? String(shot.framesText || "").trim() : "";
@@ -14816,7 +12188,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "b",
             { style: { color: c.text, fontFamily: mono } },
-            latentActive && latentHigh ? lowSize.replace("x", "×") + " → " + latentHigh.replace("x", "×") + " · 一采 " + mpFor(shot) + " MP → 二采 " + highMp + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒" : sizeFor(shot).replace("x", "×") + " · " + mpFor(shot) + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒"
+            latentActive && latentHigh ? lowSize.replace("x", "×") + " → " + latentHigh.replace("x", "×") + " · 一采 " + mpFor(shot) + " MP → 二采 " + highMp + " MP · " + frames + " 帧 · " + (frames / FPS2).toFixed(1) + " 秒" : sizeFor(shot).replace("x", "×") + " · " + mpFor(shot) + " MP · " + frames + " 帧 · " + (frames / FPS2).toFixed(1) + " 秒"
           ),
           h("span", { style: { color: c.brand, fontFamily: mono } }, "≈ " + estimate(shot)),
           h("span", null, "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）"),
@@ -14898,8 +12270,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }, "+ 添加下一个片段")
     ), "addBlock");
-    const tabs = [["fl", "首尾帧"], ["ref", "参考图"], ["image", "文生图"], ["imgedit", "图生图"], ["redraw", "重绘"], ["feature", "长视频"], ["remake", "人物替换"], ["scene", "场景替换"], ["upscale", "超分"]];
-    const utilityTabs = [["outputs", "视频库"], ["images", "图片库"], ["logs", "引擎日志"]];
+    return { shotCard, shotTasks, addBlock };
+  }
+  __name(createShotTabRenderers, "createShotTabRenderers");
+
+  // src/client/tabs/upscale-tab.js
+  function renderUpscaleTab(ctx) {
+    const { engine, flash, loadAllImagesForUpscale, modelPages, run, setPlaying, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind, setZoom, state, upscaleExtra, upscaleLibraryImages, upscaleSel, upscaleSourceKind } = ctx;
     const upscaleRuns = /* @__PURE__ */ __name(() => state && Array.isArray(state.upscales) ? state.upscales : [], "upscaleRuns");
     const upscaleMediaName = /\.(?:mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts|png|jpe?g|webp)$/i;
     const isUpscaleImageName = /* @__PURE__ */ __name((value) => /\.(?:png|jpe?g|webp)$/i.test(String(value || "")), "isUpscaleImageName");
@@ -14993,7 +12370,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         upscaleSummary && upscaleSummary.kind === "seedvr2" || /seedvr/i.test(upscaleModelFile)
       );
       const SECONDS_PER_FRAME = 0.12;
-      const estimate2 = /* @__PURE__ */ __name((file) => {
+      const estimate = /* @__PURE__ */ __name((file) => {
         if (upscaleIsSeedvr) return 0;
         const probe = file.probe || {};
         const frames = probe.frames || (probe.duration && probe.fps ? Math.round(probe.duration * probe.fps) : 0);
@@ -15001,7 +12378,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return Math.round(frames * SECONDS_PER_FRAME);
       }, "estimate");
       const pace = /* @__PURE__ */ __name((seconds) => seconds >= 90 ? "约 " + Math.round(seconds / 60) + " 分钟" : "约 " + Math.max(1, Math.round(seconds)) + " 秒", "pace");
-      const busy2 = engine.status === "ready" || engine.status === "starting";
+      const busy = engine.status === "ready" || engine.status === "starting";
       const videos = upscaleVideoFiles();
       const images = upscaleImageFiles();
       const sourceIsImage = upscaleSourceKind === "image";
@@ -15009,11 +12386,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       const picked = pickedSources();
       const runs = upscaleRuns().slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
       const videoSelected = videos.filter((file) => upscaleSel[file.path]).length;
-      const imageSelected2 = images.filter((file) => upscaleSel[file.path]).length;
+      const imageSelected = images.filter((file) => upscaleSel[file.path]).length;
       const chosenVideos = videos.filter((file) => upscaleSel[file.path]);
       const chosenImages = images.filter((file) => upscaleSel[file.path]);
       const chosenCount = chosenVideos.length + chosenImages.length;
-      const totalSeconds = chosenVideos.reduce((sum, file) => sum + estimate2(file), 0);
+      const totalSeconds = chosenVideos.reduce((sum, file) => sum + estimate(file), 0);
       const chosenParts = [];
       if (chosenVideos.length) chosenParts.push("视频 " + chosenVideos.length + " 个");
       if (chosenImages.length) chosenParts.push("图片 " + chosenImages.length + " 张");
@@ -15033,7 +12410,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return next;
       }), "toggle");
       const sourceKindButton = /* @__PURE__ */ __name((kind, label, count) => {
-        const active = upscaleSourceKind === kind;
+        const active2 = upscaleSourceKind === kind;
         return h("button", {
           type: "button",
           onClick: /* @__PURE__ */ __name(() => setUpscaleSourceKind(kind), "onClick"),
@@ -15042,9 +12419,9 @@ You can let the plugin move the path and save, or continue saving with the curre
             borderRadius: 6,
             fontSize: 11.5,
             cursor: "pointer",
-            border: "1px solid " + (active ? c.brand : "transparent"),
-            background: active ? "color-mix(in srgb, " + c.brand + " 15%, transparent)" : "transparent",
-            color: active ? c.brand : c.text2,
+            border: "1px solid " + (active2 ? c.brand : "transparent"),
+            background: active2 ? "color-mix(in srgb, " + c.brand + " 15%, transparent)" : "transparent",
+            color: active2 ? c.brand : c.text2,
             whiteSpace: "nowrap"
           }
         }, label + (count ? " (" + count + ")" : ""));
@@ -15158,7 +12535,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const facts = [
           probe.width ? probe.width + "×" + probe.height : "分辨率未知",
           probe.duration ? probe.duration.toFixed(1) + " 秒" : null,
-          estimate2(file) ? "预计 " + pace(estimate2(file)) : null,
+          estimate(file) ? "预计 " + pace(estimate(file)) : null,
           typeof file.bytes === "number" && file.bytes ? (file.bytes / 1048576).toFixed(1) + " MB" : null,
           file.at ? new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : null
         ].filter(Boolean).join(" · ");
@@ -15248,7 +12625,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               "模型、VAE 和倍率由当前超分版本" + (upscaleVersionName ? "「" + upscaleVersionName + "」" : "") + "配置决定"
             )
           ),
-          busy2 ? h(
+          busy ? h(
             "div",
             {
               style: {
@@ -15273,7 +12650,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "div",
             { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" } },
-            button(busy2 ? "开始超分（先停引擎）" : "开始超分", startNow, { primary: true, disabled: busy2 || !chosenCount }),
+            button(busy ? "开始超分（先停引擎）" : "开始超分", startNow, { primary: true, disabled: busy || !chosenCount }),
             h(
               "span",
               { style: { fontSize: 11.5, color: c.text2 } },
@@ -15309,7 +12686,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                   }
                 },
                 sourceKindButton("video", "视频", videoSelected),
-                sourceKindButton("image", "图片", imageSelected2)
+                sourceKindButton("image", "图片", imageSelected)
               )
             ),
             h(
@@ -15485,6 +12862,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         ) : null
       );
     }, "upscaleView");
+    return upscaleView();
+  }
+  __name(renderUpscaleTab, "renderUpscaleTab");
+
+  // src/client/tabs/image-tab.js
+  function createImageTabRenderers(ctx) {
+    const { acceptRedrawBase, active: active2, appendImageEditSlot, appendImageRedrawRefSlot, busy, clearImageEditRef, clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount, imageEditActive, imageEditDims, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawRefs, imageRedrawSource, imageResults, imageSeed, imageSelected, imageTextPromptSettings, modelPages, openImageTemplateManager, openRedrawMaskEditor, patch, removeImageEditSlot, removeImageRedrawRefSlot, replaceImageEditRef, replaceImageRedrawRef, run, setImageAspect, setImageCount, setImageEditActive, setImageEditDims, setImageMP, setImageName, setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix, setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather, setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected, setImageTextPromptSettings, setPendingImageDelete, setZoom, state, toggleImageSelected, workInProgress } = ctx;
     const imageView = /* @__PURE__ */ __name((mode = "text") => {
       const imageInput = {
         padding: "5px 10px",
@@ -15501,8 +12885,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const isText = !isEdit && !isRedraw;
       const modePrompt = isRedraw ? imageRedrawPrompt : isEdit ? imageEditPrompt : imagePrompt;
       const setModePrompt = isRedraw ? setImageRedrawPrompt : isEdit ? setImageEditPrompt : setImagePrompt;
-      const promptBusy2 = isRedraw ? imageRedrawPromptBusy : isEdit ? imageEditPromptBusy : imagePromptBusy;
-      const setPromptBusy2 = isRedraw ? setImageRedrawPromptBusy : isEdit ? setImageEditPromptBusy : setImagePromptBusy;
+      const promptBusy = isRedraw ? imageRedrawPromptBusy : isEdit ? imageEditPromptBusy : imagePromptBusy;
+      const setPromptBusy = isRedraw ? setImageRedrawPromptBusy : isEdit ? setImageEditPromptBusy : setImagePromptBusy;
       const promptUndo = isRedraw ? imageRedrawPromptUndo : isEdit ? imageEditPromptUndo : imagePromptUndo;
       const setPromptUndo = isRedraw ? setImageRedrawPromptUndo : isEdit ? setImageEditPromptUndo : setImagePromptUndo;
       const modePromptSettings = isRedraw ? imageRedrawPromptSettings : isEdit ? imageEditPromptSettings : imageTextPromptSettings;
@@ -15724,7 +13108,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const idea = modePrompt.trim();
         if (!idea) throw new Error("先在提示词框里写一句话");
         if (isEdit && !editFilled.length) throw new Error("请先上传参考图");
-        setPromptBusy2(true);
+        setPromptBusy(true);
         try {
           const promptInput = buildImageExpandInput({
             mode,
@@ -15748,21 +13132,21 @@ You can let the plugin move the path and save, or continue saving with the curre
             out.note ? c.warn : c.ok
           );
         } finally {
-          setPromptBusy2(false);
+          setPromptBusy(false);
         }
       }), "expandImagePrompt");
       const redrawFieldLabel = { fontSize: 11.5, fontWeight: 600, color: c.text2, lineHeight: 1.2 };
       const redrawFieldHint = { fontSize: 11, color: c.text2, lineHeight: 1.5 };
       const aiExpandTitle = isRedraw ? "按官方 H3-Image 重绘提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）" : isEdit ? "按官方 H3-Image 参考图编辑提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）" : "按官方 H3-Image 提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）";
-      const imageExpandDisabled = promptBusy2 || busy || !modePrompt.trim() || isEdit && !editFilled.length;
+      const imageExpandDisabled = promptBusy || busy || !modePrompt.trim() || isEdit && !editFilled.length;
       const imagePromptButton = /* @__PURE__ */ __name((disabled) => Object.assign({}, PROMPT_BUTTON_STYLE, {
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.55 : 1
       }), "imagePromptButton");
-      const promptLanguageButton = /* @__PURE__ */ __name((active) => Object.assign({}, PROMPT_BUTTON_STYLE, {
-        border: "1px solid " + (active ? c.brand : SLOT_BUTTON_BORDER),
-        background: active ? c.layer1 : c.layer2,
-        color: active ? c.text : c.text2
+      const promptLanguageButton = /* @__PURE__ */ __name((active3) => Object.assign({}, PROMPT_BUTTON_STYLE, {
+        border: "1px solid " + (active3 ? c.brand : SLOT_BUTTON_BORDER),
+        background: active3 ? c.layer1 : c.layer2,
+        color: active3 ? c.text : c.text2
       }), "promptLanguageButton");
       const latest = (Array.isArray(imageResults) ? imageResults : []).filter((row) => (row && row.mode ? row.mode : "text") === mode);
       return h(
@@ -15986,7 +13370,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 disabled: imageExpandDisabled,
                 title: aiExpandTitle + (!modePrompt.trim() ? "；先在提示词框里写一句话" : "") + (isEdit && !editFilled.length ? "；先上传参考图" : ""),
                 style: imagePromptButton(imageExpandDisabled)
-              }, promptBusy2 ? "扩写中…" : "AI 扩写"),
+              }, promptBusy ? "扩写中…" : "AI 扩写"),
               h("span", { style: { fontSize: 11, color: c.text2 } }, "扩写语言"),
               h("button", {
                 type: "button",
@@ -16707,6 +14091,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         ) : h("div", { style: { fontSize: 12, color: c.text2 } }, "图片库是空的。")
       );
     }, "imageLibraryView");
+    return { imageView, imageLibraryView };
+  }
+  __name(createImageTabRenderers, "createImageTabRenderers");
+
+  // src/client/tabs/remake-tab.js
+  function renderRemakeTab(ctx) {
+    const { engine, ensureEngineForPage, flash, modelPages, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH, remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt, remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef, remakeUpload, renderTaskPanel, run, setPlaying, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setZoom, state, workInProgress } = ctx;
     const remakeView = /* @__PURE__ */ __name(() => {
       const smallBtn = /* @__PURE__ */ __name((text, onClick, opts) => button(text, onClick, opts), "smallBtn");
       const inputStyle = {
@@ -16720,8 +14111,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         outline: "none",
         boxSizing: "border-box"
       };
-      const clips2 = state && Array.isArray(state.outputs) ? state.outputs : [];
-      const guideRow = clips2.find((row) => row.path === remakeGuide);
+      const clips = state && Array.isArray(state.outputs) ? state.outputs : [];
+      const guideRow = clips.find((row) => row.path === remakeGuide);
       const guideFrames = remakeGuideFrames || (guideRow && guideRow.probe ? guideRow.probe.frames : 0) || 0;
       const guideFps = remakeGuideFps || (guideRow && guideRow.probe && guideRow.probe.fps ? guideRow.probe.fps : 0);
       const guideSeconds = remakeGuideSeconds || (guideRow && guideRow.probe && guideRow.probe.duration ? guideRow.probe.duration : 0);
@@ -17497,6 +14888,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
       return main;
     }, "remakeView");
+    return remakeView();
+  }
+  __name(renderRemakeTab, "renderRemakeTab");
+
+  // src/client/tabs/scene-tab.js
+  function renderSceneTab(ctx) {
+    const { engine, ensureEngineForPage, flash, modelPages, renderTaskPanel, run, sceneActiveRef, sceneAspect, sceneFps, sceneFrames, sceneGuide, sceneMP, scenePrompt, scenePxH, scenePxW, sceneRefs, sceneSeconds, sceneUpload, setPlaying, setSceneActiveRef, setSceneAspect, setSceneFps, setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW, setSceneRefs, setSceneSeconds, setSceneUpload, setZoom, state, workInProgress } = ctx;
     const sceneView = /* @__PURE__ */ __name(() => {
       const tiny = /* @__PURE__ */ __name((text, onClick, opts) => button(text, onClick, opts), "tiny");
       const inputStyle = {
@@ -17975,6 +15373,4722 @@ You can let the plugin move the path and save, or continue saving with the curre
         renderTaskPanel(sceneJobs, "生成结果")
       );
     }, "sceneView");
+    return sceneView();
+  }
+  __name(renderSceneTab, "renderSceneTab");
+
+  // src/client/tabs/library-tab.js
+  function renderLibraryTab(ctx) {
+    const { askDelete, clips, continueFromFrame, engine, pageInfo, pageSelected, pager, run, selected, setMergeList, setPlaying, setSelected, state, toggleSelected } = ctx;
+    return h(
+      "section",
+      {
+        style: {
+          border: "1px solid " + c.borderStrong,
+          borderRadius: 12,
+          background: c.layer1,
+          boxShadow: "0 1px 3px rgba(0,0,0,0.07)",
+          padding: 16
+        }
+      },
+      h(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 } },
+        h(
+          "div",
+          { style: { fontSize: 13, fontWeight: 600, color: c.text } },
+          "视频库（" + pageInfo.total + "）"
+        ),
+        h("div", { style: { flex: 1 } }),
+        h("button", {
+          type: "button",
+          onClick: /* @__PURE__ */ __name(() => run(async () => {
+            await call("POST", "/reveal", { path: state && state.videoDir || engine.output });
+          }), "onClick"),
+          style: {
+            padding: "5px 12px",
+            borderRadius: 8,
+            fontSize: 12,
+            cursor: "pointer",
+            border: "1px solid " + c.borderStrong,
+            background: c.layer2,
+            color: c.text
+          }
+        }, "打开文件夹")
+      ),
+      h(
+        "div",
+        { style: { fontSize: 11.5, color: c.text2, marginBottom: 10, fontFamily: mono, wordBreak: "break-all" } },
+        state && state.videoDir ? "输出到 tela 安装文件夹下的 output\\video" : ""
+      ),
+      h(
+        "div",
+        { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 } },
+        h("button", {
+          type: "button",
+          disabled: pageSelected < 2,
+          onClick: /* @__PURE__ */ __name(() => setMergeList(clips.filter((row) => selected[row.path]).map((row) => row.path)), "onClick"),
+          style: {
+            padding: "5px 12px",
+            borderRadius: 8,
+            fontSize: 12,
+            whiteSpace: "nowrap",
+            flex: "0 0 auto",
+            cursor: pageSelected < 2 ? "default" : "pointer",
+            opacity: pageSelected < 2 ? 0.55 : 1,
+            border: "1px solid " + c.borderStrong,
+            background: c.layer2,
+            color: c.text
+          }
+        }, "合并所选"),
+        h("button", {
+          type: "button",
+          disabled: pageSelected === 0,
+          onClick: /* @__PURE__ */ __name(() => askDelete(Object.keys(selected)), "onClick"),
+          style: {
+            padding: "5px 12px",
+            borderRadius: 8,
+            fontSize: 12,
+            whiteSpace: "nowrap",
+            flex: "0 0 auto",
+            cursor: pageSelected === 0 ? "default" : "pointer",
+            opacity: pageSelected === 0 ? 0.55 : 1,
+            border: "1px solid " + c.error,
+            background: "transparent",
+            color: c.error
+          }
+        }, "删除本页选中"),
+        h("button", {
+          type: "button",
+          disabled: pageSelected === 0,
+          onClick: /* @__PURE__ */ __name(() => setSelected({}), "onClick"),
+          style: {
+            padding: "5px 12px",
+            borderRadius: 8,
+            fontSize: 12,
+            whiteSpace: "nowrap",
+            flex: "0 0 auto",
+            cursor: pageSelected ? "pointer" : "default",
+            opacity: pageSelected ? 1 : 0.55,
+            border: "1px solid " + c.borderStrong,
+            background: c.layer2,
+            color: c.text
+          }
+        }, "取消选中"),
+        h("div", {
+          style: { marginLeft: 4, fontSize: 11.5, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto" }
+        }, "本页选中 " + pageSelected + " 条")
+      ),
+      clips === null ? h("div", { style: { fontSize: 12, color: c.text2 } }, "读取中…") : clips.length ? h(
+        "div",
+        null,
+        h(
+          "div",
+          { className: "tw-lib-table" },
+          h(
+            "div",
+            { className: "tw-lib-head" },
+            h(
+              "span",
+              { className: "tw-lib-check" },
+              h("input", {
+                type: "checkbox",
+                checked: clips.length > 0 && clips.every((row) => selected[row.path]),
+                onChange: /* @__PURE__ */ __name((event) => {
+                  if (!event.target.checked) {
+                    setSelected({});
+                    return;
+                  }
+                  const next = {};
+                  for (const row of clips) next[row.path] = true;
+                  setSelected(next);
+                }, "onChange")
+              })
+            ),
+            h("span", null, "文件名"),
+            h("span", { className: "tw-lib-stat" }, "时长"),
+            h("span", { className: "tw-lib-stat" }, "分辨率"),
+            h("span", { className: "tw-lib-stat" }, "种子"),
+            h("span", { className: "tw-lib-stat" }, "大小"),
+            h("span", { className: "tw-lib-stat" }, "保存时间"),
+            h("span", { className: "tw-lib-stat" }, "操作")
+          ),
+          clips.map((file) => h(
+            "div",
+            {
+              key: file.path,
+              className: "tw-lib-row"
+            },
+            h(
+              "span",
+              { className: "tw-lib-check" },
+              h("input", {
+                type: "checkbox",
+                checked: Boolean(selected[file.path]),
+                onChange: /* @__PURE__ */ __name(() => toggleSelected(file.path), "onChange")
+              })
+            ),
+            h("span", {
+              title: file.path,
+              className: "tw-lib-name",
+              style: { fontFamily: mono }
+            }, file.name),
+            h(
+              "div",
+              { className: "tw-lib-stats" },
+              h(
+                "span",
+                { className: "tw-lib-stat", style: { fontFamily: mono } },
+                file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + "s" : "—"
+              ),
+              h(
+                "span",
+                { className: "tw-lib-stat", style: { fontFamily: mono } },
+                file.probe && file.probe.width ? file.probe.width + "×" + file.probe.height : "—"
+              ),
+              // Seed comes from the library index: it is what makes a clip
+              // reproducible, so it belongs in the table.
+              h("span", {
+                title: file.meta && file.meta.seed ? "种子 " + file.meta.seed : "没有种子记录",
+                className: "tw-lib-stat",
+                style: { fontFamily: mono }
+              }, file.meta && file.meta.seed ? file.meta.seed : "—"),
+              h(
+                "span",
+                { className: "tw-lib-stat" },
+                Math.round(file.bytes / 1024 / 102.4) / 10 + " MB"
+              ),
+              h(
+                "span",
+                { className: "tw-lib-stat", style: { fontSize: 11 } },
+                new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+              )
+            ),
+            h(
+              "div",
+              { className: "tw-lib-actions" },
+              h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => setPlaying({
+                  name: file.name,
+                  url: API + "/clip?path=" + encodeURIComponent(file.path),
+                  saved: true,
+                  path: file.path
+                }), "onClick"),
+                style: {
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  fontSize: 12,
+                  cursor: "pointer",
+                  border: "1px solid " + c.borderStrong,
+                  background: c.layer1,
+                  color: c.text
+                }
+              }, "播放"),
+              h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => run(async () => {
+                  await call("POST", "/reveal", { path: file.path });
+                }), "onClick"),
+                style: {
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  fontSize: 12,
+                  cursor: "pointer",
+                  border: "1px solid " + c.border,
+                  background: "transparent",
+                  color: c.text2,
+                  whiteSpace: "nowrap"
+                }
+              }, "在文件夹中打开"),
+              h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "fl"), "onClick"),
+                title: "提取这条视频的最后一帧，在首尾帧功能新建一个镜头并填成首帧",
+                style: {
+                  padding: "5px 8px",
+                  borderRadius: 8,
+                  fontSize: 11.5,
+                  cursor: "pointer",
+                  border: "1px solid " + c.borderStrong,
+                  background: c.layer2,
+                  color: c.text,
+                  whiteSpace: "nowrap"
+                }
+              }, "续首尾帧"),
+              h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "ref"), "onClick"),
+                title: "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1",
+                style: {
+                  padding: "5px 8px",
+                  borderRadius: 8,
+                  fontSize: 11.5,
+                  cursor: "pointer",
+                  border: "1px solid " + c.borderStrong,
+                  background: c.layer2,
+                  color: c.text,
+                  whiteSpace: "nowrap"
+                }
+              }, "续参考图"),
+              h("button", {
+                type: "button",
+                className: "tw-lib-del",
+                onClick: /* @__PURE__ */ __name(() => askDelete([file.path]), "onClick"),
+                style: {
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  fontSize: 12,
+                  cursor: "pointer",
+                  border: "1px solid " + c.error,
+                  background: "transparent",
+                  color: c.error,
+                  whiteSpace: "nowrap"
+                }
+              }, "删除")
+            )
+          ))
+        ),
+        pager
+      ) : h(
+        "div",
+        { style: { fontSize: 12, color: c.text2 } },
+        "视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。"
+      )
+    );
+  }
+  __name(renderLibraryTab, "renderLibraryTab");
+
+  // src/client/modals/preset-modal.js
+  function renderPresetModal(ctx) {
+    const { closePresetForm, flash, openPresetForm, presetDrafts, presetForm, presetTextEncoder, run, savePresetForm, setPresetForm, setPresetTextEncoder, state } = ctx;
+    if (!presetForm) return null;
+    return h(
+      "div",
+      {
+        key: "preset-modal",
+        className: "tw-panel-overlay",
+        style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
+        onClick: /* @__PURE__ */ __name((event) => {
+          if (event.target === event.currentTarget) closePresetForm();
+        }, "onClick")
+      },
+      h(
+        "section",
+        {
+          className: "tw-card tw-form",
+          style: { padding: 18, display: "grid", gap: 12, width: "min(720px, 100%)", maxWidth: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box", alignContent: "start", wordBreak: "break-word" }
+        },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } },
+          h("div", { style: { fontSize: 14, fontWeight: 600 } }, "配置模型"),
+          h(
+            "span",
+            { style: { fontSize: 11.5, color: c.text2, fontFamily: mono, minWidth: 0, overflowWrap: "anywhere" } },
+            String(presetForm.file || "").split(/[\\/]/).pop()
+          ),
+          h("div", { style: { flex: 1 } }),
+          h("button", {
+            type: "button",
+            onClick: closePresetForm,
+            title: "关闭",
+            style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
+          }, "✕")
+        ),
+        h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+          [["fl", "首尾帧"], ["ref", "参考图"], ["remake", "人物替换"], ["scene", "场景替换"]].map(([id, label]) => h("button", {
+            key: id,
+            type: "button",
+            onClick: /* @__PURE__ */ __name(() => openPresetForm(id), "onClick"),
+            style: {
+              padding: "6px 14px",
+              borderRadius: 8,
+              fontSize: 12.5,
+              cursor: "pointer",
+              border: "1px solid " + (presetForm.target === id ? c.brand : c.border),
+              background: presetForm.target === id ? c.layer2 : "transparent",
+              fontWeight: presetForm.target === id ? 600 : 400,
+              color: c.text
+            }
+          }, label))
+        ),
+        (() => {
+          const det = state && state.engine && state.engine.detected;
+          const eff = det && det.effective;
+          if (!det || !det.exe || !eff || eff.mainModels !== 0) return null;
+          return h(
+            "div",
+            {
+              style: {
+                padding: "8px 10px",
+                borderRadius: 8,
+                fontSize: 11.5,
+                lineHeight: 1.7,
+                color: c.text2,
+                border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+                background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
+              }
+            },
+            h("div", { style: { color: c.warn, fontWeight: 600 } }, "还没有模型"),
+            h("div", null, "tela 本身不带模型。至少需要："),
+            h("div", null, "· 主模型（首尾帧或参考图）"),
+            h("div", null, "· 文本编码器"),
+            h("div", null, "· 视频 / 音频 VAE"),
+            h("div", null, "下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。"),
+            h("div", null, "放好以后关闭这个窗口，点「重新扫描」。")
+          );
+        })(),
+        (() => {
+          const det = state && state.engine && state.engine.detected;
+          const missing2 = det && det.effective && Array.isArray(det.effective.missing) ? det.effective.missing : [];
+          if (!missing2.includes("vae")) return null;
+          return h(
+            "div",
+            {
+              style: {
+                padding: "8px 10px",
+                borderRadius: 8,
+                fontSize: 11.5,
+                lineHeight: 1.7,
+                color: c.text2,
+                border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+                background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
+              }
+            },
+            h(
+              "div",
+              null,
+              "需要 MiniMax H3 的视频 VAE 和音频 VAE：",
+              h("br", null),
+              "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）",
+              h("br", null),
+              "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors",
+              h("br", null),
+              "放到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae；直接放进去，不要放子文件夹）。",
+              h("br", null),
+              "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae）。",
+              h("br", null),
+              "注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空（只有模型放在别处才填）；VAE 要平铺放在当前模型目录的 vae 里。",
+              h("br", null),
+              "放完以后关闭这个窗口，点「重新扫描」。"
+            )
+          );
+        })(),
+        (() => {
+          const det = state && state.engine && state.engine.detected;
+          const enc = det && det.textEncoder;
+          const miss = det && det.effective && Array.isArray(det.effective.missing) && det.effective.missing.includes("text_encoders");
+          if (!miss || enc && enc.exists) return null;
+          return h(
+            "div",
+            {
+              style: {
+                padding: "8px 10px",
+                borderRadius: 8,
+                fontSize: 11.5,
+                lineHeight: 1.7,
+                color: c.text2,
+                border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
+                background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
+              }
+            },
+            h("div", { style: { color: c.warn, fontWeight: 600 } }, "还缺少文本编码器"),
+            h("div", null, "需要 MiniMax H3 的文本编码器："),
+            h("div", null, "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）"),
+            h("div", null, "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）"),
+            h("div", null, "放到 tela 安装文件夹下的 model\\text_encoders 里。"),
+            h("div", null, "ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。"),
+            h("div", null, "放好以后关闭这个窗口，点「重新扫描」。")
+          );
+        })(),
+        field(
+          "模型文件",
+          h(
+            "select",
+            {
+              className: "tw-select",
+              value: presetForm.checkpoint,
+              onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { checkpoint: event.target.value, dirty: true })), "onChange")
+            },
+            (() => {
+              const rows = presetForm.models.slice();
+              if (presetForm.checkpoint && !rows.some((row) => row.path.toLowerCase() === String(presetForm.checkpoint).toLowerCase() || row.name.toLowerCase() === String(presetForm.checkpoint).toLowerCase())) {
+                rows.unshift({ name: String(presetForm.checkpoint), path: presetForm.checkpoint, root: "x", missing: true });
+              }
+              return rows.map((row) => h(
+                "option",
+                { key: row.path, value: row.path },
+                row.name + (row.looksLike === false ? "（可能不是这个功能的模型）" : "") + (row.missing ? "（当前正在用）" : "")
+              ));
+            })()
+          )
+        ),
+        h(
+          "div",
+          { style: { fontSize: 11, color: c.text2 } },
+          "模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。"
+        ),
+        field(
+          "手动选择模型文件",
+          h(
+            "div",
+            { style: { display: "flex", gap: 8 } },
+            h("input", {
+              value: presetForm.manualPath || "",
+              readOnly: true,
+              placeholder: "还没选择（列表里能找到就不用选）",
+              title: presetForm.manualPath || "",
+              style: {
+                flex: 1,
+                minWidth: 0,
+                padding: "7px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                color: c.text,
+                fontFamily: mono,
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                outline: "none"
+              }
+            }),
+            h("button", {
+              type: "button",
+              className: "tw-btn tw-ghost",
+              onClick: /* @__PURE__ */ __name(() => run(async () => {
+                const out = await call("POST", "/pick-file", { kind: "safetensors" });
+                if (out && out.path) {
+                  setPresetForm((prev) => prev && Object.assign({}, prev, { manualPath: out.path, dirty: true }));
+                } else if (out && out.error) {
+                  flash(out.error, c.error);
+                }
+              }), "onClick"),
+              style: { padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
+            }, "选择文件…")
+          )
+        ),
+        presetForm.fixed ? h(
+          "div",
+          { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7, padding: "8px 10px", borderRadius: 8, background: c.layer2 } },
+          "人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。"
+        ) : h(
+          "div",
+          { style: { display: "grid", gap: 10 } },
+          h(
+            "div",
+            { className: "tw-preset-grid" },
+            field(
+              "LoRA",
+              h("select", {
+                className: "tw-select",
+                value: presetForm.lora,
+                onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { lora: event.target.value, dirty: true })), "onChange")
+              }, [h("option", { key: "none", value: "none" }, "暂不配置（速度会很慢）")].concat(
+                presetForm.loras.map((row) => h("option", { key: row.path, value: row.path }, row.name))
+              ))
+            ),
+            field("强度", h("input", {
+              value: presetForm.loraStrength,
+              inputMode: "decimal",
+              onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { loraStrength: event.target.value, dirty: true })), "onChange"),
+              style: {
+                width: "100%",
+                boxSizing: "border-box",
+                padding: "7px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                color: c.text,
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                outline: "none"
+              }
+            }))
+          ),
+          h(
+            "div",
+            { className: "tw-preset-grid" },
+            field(
+              "采样方式",
+              h("select", {
+                className: "tw-select",
+                value: presetForm.sampler,
+                onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { sampler: event.target.value, dirty: true })), "onChange")
+              }, ["", "euler", "lcm", "piflow", "res_multistep", "res_2s", "er_sde", "dpmpp_2m"].map((name) => h("option", { key: name, value: name }, name || "默认")))
+            ),
+            field("cfg（一般不用改）", h("input", {
+              value: presetForm.cfg,
+              inputMode: "decimal",
+              placeholder: "默认",
+              onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { cfg: event.target.value, dirty: true })), "onChange"),
+              style: {
+                width: "100%",
+                boxSizing: "border-box",
+                padding: "7px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                color: c.text,
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                outline: "none"
+              }
+            }))
+          ),
+          field("采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）", h("input", {
+            value: presetForm.knots,
+            placeholder: "1.0,0.972...,0.0",
+            onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { knots: event.target.value, dirty: true })), "onChange"),
+            style: {
+              padding: "7px 10px",
+              borderRadius: 8,
+              fontSize: 12,
+              color: c.text,
+              background: c.layer1,
+              border: "1px solid " + c.borderStrong,
+              outline: "none"
+            }
+          })),
+          h(
+            "label",
+            { style: { display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: c.text2, cursor: "pointer" } },
+            h("input", {
+              type: "checkbox",
+              checked: Boolean(presetForm.spark),
+              onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { spark: event.target.checked, dirty: true })), "onChange")
+            }),
+            "加速开关（spark）"
+          )
+        ),
+        h(
+          "div",
+          { style: { display: "grid", gap: 5, fontSize: 12, color: c.text2 } },
+          h("span", { style: { color: c.text, fontWeight: 600 } }, "文本编码器"),
+          h(
+            "div",
+            { style: { display: "flex", gap: 8 } },
+            h("input", {
+              value: presetTextEncoder,
+              placeholder: "留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找",
+              onChange: /* @__PURE__ */ __name((event) => setPresetTextEncoder(event.target.value), "onChange"),
+              style: {
+                flex: 1,
+                minWidth: 0,
+                padding: "7px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                color: c.text,
+                fontFamily: mono,
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                outline: "none"
+              }
+            }),
+            h("button", {
+              type: "button",
+              className: "tw-btn tw-ghost",
+              onClick: /* @__PURE__ */ __name(() => run(async () => {
+                const out = await call("POST", "/pick-file", { kind: "safetensors" });
+                if (out && out.path) setPresetTextEncoder(out.path);
+                else if (out && out.error) flash(out.error, c.error);
+              }), "onClick"),
+              style: { padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
+            }, "选择文件…")
+          ),
+          h(
+            "span",
+            { style: { fontSize: 11, color: c.text2 } },
+            "整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。"
+          )
+        ),
+        presetForm.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, presetForm.error) : null,
+        h(
+          "div",
+          { style: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12, paddingBottom: 2, position: "sticky", bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
+          button("取消", closePresetForm, { disabled: presetForm.saving }),
+          button("保存", savePresetForm, { primary: true, disabled: presetForm.saving || !(Boolean(presetForm.checkpoint || String(presetForm.manualPath || "").trim()) || Object.values(presetDrafts.current).some((d) => d && d.dirty && d.target !== presetForm.target && (d.checkpoint || String(d.manualPath || "").trim()))) })
+        )
+      )
+    );
+  }
+  __name(renderPresetModal, "renderPresetModal");
+
+  // src/client/modals/settings-modals.js
+  function renderEngineSettingsModal(ctx) {
+    const { DEFAULT_ENGINE_OPTS, active: active2, run, saveSettings, setSettingsForm, settingsForm, state } = ctx;
+    if (settingsForm) {
+      const st = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "st");
+      const opts = settingsForm.engineOptions || DEFAULT_ENGINE_OPTS;
+      const setField = /* @__PURE__ */ __name((key, value) => setSettingsForm((prev) => prev && Object.assign({}, prev, { [key]: value, extraArgsWarnings: [], error: "" })), "setField");
+      const setOpt = /* @__PURE__ */ __name((key, value) => setSettingsForm((prev) => prev && Object.assign({}, prev, {
+        engineOptions: Object.assign({}, prev.engineOptions || DEFAULT_ENGINE_OPTS, { [key]: value }),
+        extraArgsWarnings: [],
+        error: ""
+      })), "setOpt");
+      const pickDir = /* @__PURE__ */ __name((key) => run(async () => {
+        const out = await call("POST", "/pick-file", { kind: "folder" });
+        if (out && out.path) setField(key, out.path);
+      }), "pickDir");
+      const vramTotal = state && state.sys && state.sys.vramTotalMB ? state.sys.vramTotalMB / 1024 : 0;
+      const vramSteps = [3, 4, 6, 8, 12, 16, 24, 32, 40, 48, 64, 80];
+      const savedVramMatch = /^(\d+)gb$/i.exec(settingsForm.vramBudget || "");
+      const savedVramNum = savedVramMatch ? Number(savedVramMatch[1]) : 0;
+      const usableVram = (() => {
+        const base = vramTotal ? vramSteps.filter((size) => size < vramTotal + 0.5) : vramSteps.slice();
+        if (savedVramNum && !base.includes(savedVramNum)) base.push(savedVramNum);
+        return base.sort((a, b) => a - b);
+      })();
+      const liveExtraWarnings = (() => {
+        const raw = String(opts.extraArgs || "").trim();
+        if (!raw) return [];
+        const unquoted = raw.replace(/"(?:\\.|[^"\\])*"|'(?:[^']*)'/g, '""');
+        const list = [];
+        const forbidden = ["--preset", "--listen", "--port", "--models", "--checkpoint", "--api-key", "--api-key-file", "--request", "-i", "--input", "-o", "--output"];
+        for (const f of forbidden) {
+          if (new RegExp("(?:^|\\s)" + f.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
+            list.push(st(`参数 ${f} 由工作台托管，保存时会被拒绝`, `Flag ${f} is managed by the workbench and will be rejected on save`));
+          }
+        }
+        const conflictPairs = [
+          ["--vram-budget", settingsForm.vramBudget && settingsForm.vramBudget !== "auto", st("显存上限", "VRAM budget")],
+          ["--gpu-limit", Number(settingsForm.gpuLimit) < 100, st("GPU 上限", "GPU limit")],
+          ["--ram-budget", Boolean(opts.ramBudget), st("内存上限", "RAM budget")],
+          ["--qkv-chunk", Boolean(opts.qkvChunk), st("QKV 分块", "QKV chunk")],
+          ["--preload-codecs", Boolean(opts.preloadCodecs), st("编解码器预加载", "Preload codecs")],
+          ["--refiner-residency", Boolean(opts.refinerResidency), st("Refiner 驻留", "Refiner residency")],
+          ["--cuda-graph", Boolean(opts.cudaGraph), "CUDA Graph"],
+          ["--strict-fastpath", Boolean(opts.strictFastpath), st("严格快路径", "Strict fastpath")],
+          ["--swiglu-quant", Boolean(opts.swigluQuant), st("SwiGLU 量化", "SwiGLU quant")],
+          ["--spark-reblock-reuse", Boolean(opts.sparkReblockReuse), st("Spark 块复用", "Spark reblock reuse")],
+          ["--video-codec", Boolean(opts.videoCodec), st("视频编码器", "Video codec")],
+          ["--crf", opts.crf !== "" && opts.crf !== void 0, "CRF"],
+          ["--pix-fmt", Boolean(opts.pixFmt), st("像素格式", "Pixel format")],
+          ["--video-preset", Boolean(opts.videoPreset), st("编码预设", "Video preset")],
+          ["--metadata", Boolean(opts.metadata), st("元数据", "Metadata")]
+        ];
+        for (const [flag, active3, label] of conflictPairs) {
+          if (active3 && new RegExp("(?:^|\\s)" + flag.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
+            list.push(st(
+              `${flag} 与上方「${label}」重复，额外参数排在后面可能覆盖前者`,
+              `${flag} duplicates "${label}" above; extraArgs are appended later and may override it`
+            ));
+          }
+        }
+        const quantMatches = unquoted.match(/(?:^|\s)--quant(?:=|\s+)([a-z0-9-]+)=/gi) || [];
+        const quantActive = {
+          text: true,
+          dit: Boolean(opts.quantDit),
+          attn: Boolean(opts.quantAttn),
+          "attn-dense": Boolean(opts.quantAttnDense),
+          "attn-sparse": Boolean(opts.quantAttnSparse),
+          "vae-video-enc": Boolean(opts.quantVaeVideoEnc),
+          "vae-video-dec": Boolean(opts.quantVaeVideoDec)
+        };
+        for (const m of quantMatches) {
+          const partMatch = /([a-z0-9-]+)=$/i.exec(m);
+          const part = partMatch ? partMatch[1].toLowerCase() : "";
+          if (quantActive[part]) {
+            list.push(st(
+              `--quant ${part}=... 与上方量化设置重复，额外参数排在后面可能覆盖前者`,
+              `--quant ${part}=... duplicates the quantization override above and may override it`
+            ));
+          }
+        }
+        return list;
+      })();
+      const sField = /* @__PURE__ */ __name((label, control, hint) => rawH(
+        "label",
+        { className: "tw-settings-field" },
+        rawH("span", { className: "tw-settings-field-label" }, label),
+        control,
+        hint ? rawH("span", { style: { fontSize: 11, color: c.text2, lineHeight: 1.5 } }, hint) : null
+      ), "sField");
+      const optSelect = /* @__PURE__ */ __name((key, options, fallbackLabel) => rawH("select", {
+        className: "tw-cfg-select",
+        value: opts[key] || "",
+        disabled: settingsForm.saving,
+        onChange: /* @__PURE__ */ __name((event) => setOpt(key, event.target.value), "onChange")
+      }, options.map(([val, lbl]) => rawH("option", { key: val || "__default", value: val }, lbl || fallbackLabel))), "optSelect");
+      return rawH(
+        "div",
+        {
+          key: "settings-modal",
+          className: "tw-panel-overlay",
+          style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
+          onClick: /* @__PURE__ */ __name((event) => {
+            if (event.target === event.currentTarget) setSettingsForm(null);
+          }, "onClick")
+        },
+        rawH(
+          "section",
+          {
+            className: "tw-card tw-form tw-settings-modal",
+            role: "dialog",
+            "aria-modal": true,
+            "aria-label": st("引擎设置", "Engine Settings")
+          },
+          rawH(
+            "div",
+            { className: "tw-settings-modal-head" },
+            rawH("div", { style: { fontSize: 15, fontWeight: 500, color: c.text } }, st("引擎设置", "Engine Settings")),
+            rawH("div", { style: { flex: 1 } }),
+            rawH("button", {
+              type: "button",
+              onClick: /* @__PURE__ */ __name(() => setSettingsForm(null), "onClick"),
+              title: st("关闭", "Close"),
+              "aria-label": st("关闭", "Close"),
+              style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
+            }, "✕")
+          ),
+          rawH(
+            "div",
+            { className: "tw-settings-modal-body" },
+            rawH(
+              "div",
+              { className: "tw-settings-note" },
+              st(
+                "所有改动统一在点击「保存」后写入配置；「取消」会丢弃本次修改。标记「重启生效」的项目将在下次启动引擎时生效。界面显示偏好请点击顶栏的「工作台设置」。",
+                'All changes are persisted only when you click Save; Cancel discards edits. Items marked "restart required" apply on the next engine start. For UI preferences, open Workbench Settings in the header.'
+              )
+            ),
+            // Section 1: Paths, port, idle policy
+            rawH(
+              "div",
+              { className: "tw-settings-section", style: { borderTop: "none", paddingTop: 0 } },
+              rawH(
+                "div",
+                { className: "tw-settings-section-head" },
+                rawH("div", { className: "tw-settings-section-title" }, st("路径、端口与闲置策略", "Paths, port & idle policy")),
+                rawH("div", { className: "tw-settings-section-hint" }, st("路径与端口重启生效", "Paths & port apply on restart"))
+              ),
+              rawH(
+                "div",
+                { className: "tw-settings-field" },
+                rawH("span", { className: "tw-settings-field-label" }, "tela.exe"),
+                rawH(
+                  "div",
+                  { style: { display: "flex", gap: 8 } },
+                  rawH("input", {
+                    className: "tw-settings-input",
+                    style: { fontFamily: mono, flex: 1 },
+                    value: settingsForm.exe || "",
+                    placeholder: st("留空 = 自动查找 tela.exe", "Leave blank to auto-detect tela.exe"),
+                    onChange: /* @__PURE__ */ __name((event) => setField("exe", event.target.value), "onChange")
+                  }),
+                  rawH("button", {
+                    type: "button",
+                    className: "tw-btn tw-ghost",
+                    onClick: /* @__PURE__ */ __name(() => run(async () => {
+                      const out = await call("POST", "/pick-file", { kind: "all" });
+                      if (out && out.path) setField("exe", out.path);
+                    }), "onClick"),
+                    style: { padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
+                  }, st("选择文件…", "Browse…"))
+                )
+              ),
+              rawH(
+                "div",
+                { className: "tw-settings-row" },
+                rawH(
+                  "div",
+                  { className: "tw-settings-field" },
+                  rawH("span", { className: "tw-settings-field-label" }, st("Tela 模型目录（TELA_MODELS）", "Tela models dir (TELA_MODELS)")),
+                  rawH(
+                    "div",
+                    { style: { display: "flex", gap: 6 } },
+                    rawH("input", {
+                      className: "tw-settings-input",
+                      style: { fontFamily: mono, flex: 1 },
+                      value: settingsForm.modelsDir || "",
+                      placeholder: st("留空 = 自动探测", "Leave blank to auto-detect"),
+                      onChange: /* @__PURE__ */ __name((event) => setField("modelsDir", event.target.value), "onChange")
+                    }),
+                    rawH("button", {
+                      type: "button",
+                      className: "tw-btn tw-ghost",
+                      onClick: /* @__PURE__ */ __name(() => pickDir("modelsDir"), "onClick"),
+                      style: { padding: "6px 10px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
+                    }, st("选择…", "Pick…"))
+                  )
+                ),
+                rawH(
+                  "div",
+                  { className: "tw-settings-field" },
+                  rawH("span", { className: "tw-settings-field-label" }, st("ComfyUI 模型目录（COMFYUI_MODELS）", "ComfyUI models dir (COMFYUI_MODELS)")),
+                  rawH(
+                    "div",
+                    { style: { display: "flex", gap: 6 } },
+                    rawH("input", {
+                      className: "tw-settings-input",
+                      style: { fontFamily: mono, flex: 1 },
+                      value: settingsForm.comfyDir || "",
+                      placeholder: st("可选；与「模型配置」扫描栏同步", "Optional; synced with Model Config scan bar"),
+                      onChange: /* @__PURE__ */ __name((event) => setField("comfyDir", event.target.value), "onChange")
+                    }),
+                    rawH("button", {
+                      type: "button",
+                      className: "tw-btn tw-ghost",
+                      onClick: /* @__PURE__ */ __name(() => pickDir("comfyDir"), "onClick"),
+                      style: { padding: "6px 10px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
+                    }, st("选择…", "Pick…"))
+                  )
+                )
+              ),
+              rawH(
+                "div",
+                { className: "tw-settings-row" },
+                sField(
+                  st("监听端口（--listen）", "Listen port (--listen)"),
+                  rawH("input", {
+                    className: "tw-settings-input",
+                    inputMode: "numeric",
+                    style: { fontFamily: mono },
+                    value: settingsForm.port,
+                    placeholder: "8765",
+                    onChange: /* @__PURE__ */ __name((event) => setField("port", event.target.value), "onChange")
+                  }),
+                  settingsForm.engineRunning && Number(settingsForm.port) !== Number(settingsForm.activePort) ? st(`当前运行在 ${settingsForm.activePort}；新端口将在重启引擎后生效`, `Currently running on ${settingsForm.activePort}; new port applies after restart`) : st("范围 1024–65535，默认 8765", "Range 1024–65535, default 8765")
+                ),
+                rawH(
+                  "div",
+                  { className: "tw-settings-row", style: { gap: 8 } },
+                  sField(st("闲置释放显存（分）", "Idle free VRAM (min)"), rawH("input", {
+                    className: "tw-settings-input",
+                    inputMode: "numeric",
+                    value: settingsForm.idleFreeMin,
+                    placeholder: "10",
+                    onChange: /* @__PURE__ */ __name((event) => setField("idleFreeMin", event.target.value), "onChange")
+                  }), st("0 = 关闭", "0 = off")),
+                  sField(st("闲置停止引擎（分）", "Idle stop engine (min)"), rawH("input", {
+                    className: "tw-settings-input",
+                    inputMode: "numeric",
+                    value: settingsForm.idleStopMin,
+                    placeholder: "60",
+                    onChange: /* @__PURE__ */ __name((event) => setField("idleStopMin", event.target.value), "onChange")
+                  }), st("0 = 关闭", "0 = off"))
+                )
+              )
+            ),
+            // Section 2: Resources & acceleration
+            rawH(
+              "div",
+              { className: "tw-settings-section" },
+              rawH(
+                "div",
+                { className: "tw-settings-section-head" },
+                rawH("div", { className: "tw-settings-section-title" }, st("显存、算力与加速（重启生效）", "VRAM, compute & acceleration (restart required)")),
+                rawH("div", { className: "tw-settings-section-hint" }, st("超分同样应用显存与 GPU 上限", "VRAM & GPU caps also apply to upscaling"))
+              ),
+              rawH(
+                "div",
+                { className: "tw-settings-row" },
+                sField(st("显存上限（--vram-budget）", "VRAM budget (--vram-budget)"), rawH("select", {
+                  className: "tw-cfg-select",
+                  value: settingsForm.vramBudget || "auto",
+                  disabled: settingsForm.saving,
+                  onChange: /* @__PURE__ */ __name((event) => setField("vramBudget", event.target.value), "onChange")
+                }, [rawH("option", { key: "auto", value: "auto" }, st("自动", "Auto"))].concat(
+                  usableVram.map((size) => rawH("option", { key: size, value: size + "gb" }, size + " GB"))
+                ))),
+                sField(st("GPU 上限（--gpu-limit）", "GPU limit (--gpu-limit)"), rawH("select", {
+                  className: "tw-cfg-select",
+                  value: String(settingsForm.gpuLimit ?? 100),
+                  disabled: settingsForm.saving,
+                  onChange: /* @__PURE__ */ __name((event) => setField("gpuLimit", event.target.value), "onChange")
+                }, [[100, "100%"], [80, "80%"], [60, "60%"], [40, "40%"]].map(([v, l]) => rawH("option", { key: v, value: String(v) }, l)))),
+                sField(st("内存上限（--ram-budget）", "RAM budget (--ram-budget)"), rawH("input", {
+                  className: "tw-settings-input",
+                  value: opts.ramBudget || "",
+                  placeholder: st("默认（如 auto / 16gb / 8192mb）", "Default (e.g. auto / 16gb / 8192mb)"),
+                  onChange: /* @__PURE__ */ __name((event) => setOpt("ramBudget", event.target.value), "onChange")
+                })),
+                sField(st("QKV 分块（--qkv-chunk）", "QKV chunk (--qkv-chunk)"), rawH("input", {
+                  className: "tw-settings-input",
+                  value: opts.qkvChunk || "",
+                  placeholder: st("默认（auto / off / 正整数）", "Default (auto / off / positive int)"),
+                  onChange: /* @__PURE__ */ __name((event) => setOpt("qkvChunk", event.target.value), "onChange")
+                })),
+                sField(
+                  st("编解码器预加载（--preload-codecs）", "Preload codecs (--preload-codecs)"),
+                  optSelect("preloadCodecs", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
+                ),
+                sField(
+                  st("Refiner 驻留（--refiner-residency）", "Refiner residency (--refiner-residency)"),
+                  optSelect("refinerResidency", [["", st("默认（不传）", "Default (omit)")], ["auto", "auto"], ["host", st("host（约 1.5 GB 内存）", "host (~1.5 GB RAM)")]])
+                ),
+                sField(
+                  "CUDA Graph (--cuda-graph)",
+                  optSelect("cudaGraph", [["", st("默认（不传）", "Default (omit)")], ["auto", "auto"], ["on", "on"], ["off", "off"]])
+                ),
+                sField(
+                  st("严格快路径（--strict-fastpath）", "Strict fastpath (--strict-fastpath)"),
+                  optSelect("strictFastpath", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
+                ),
+                sField(
+                  st("SwiGLU 量化（--swiglu-quant）", "SwiGLU quant (--swiglu-quant)"),
+                  optSelect("swigluQuant", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
+                ),
+                sField(
+                  st("Spark 块复用（--spark-reblock-reuse）", "Spark reblock reuse (--spark-reblock-reuse)"),
+                  optSelect("sparkReblockReuse", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
+                )
+              )
+            ),
+            // Section 3: Encoding & output
+            rawH(
+              "div",
+              { className: "tw-settings-section" },
+              rawH(
+                "div",
+                { className: "tw-settings-section-head" },
+                rawH("div", { className: "tw-settings-section-title" }, st("编码与输出", "Encoding & output")),
+                rawH("div", { className: "tw-settings-section-hint" }, st("视频参数重启生效；图片默认格式立即生效", "Video options apply on restart; image format applies immediately"))
+              ),
+              rawH(
+                "div",
+                { className: "tw-settings-row" },
+                sField(
+                  st("视频编码器（--video-codec）", "Video codec (--video-codec)"),
+                  optSelect("videoCodec", [["", st("默认（libx264）", "Default (libx264)")], ["libx264", "libx264"], ["h264_nvenc", "h264_nvenc"], ["auto", "auto"]])
+                ),
+                sField(st("CRF 画质（--crf）", "CRF quality (--crf)"), rawH("input", {
+                  className: "tw-settings-input",
+                  inputMode: "numeric",
+                  value: opts.crf || "",
+                  placeholder: st("默认 16（0–51，越小越清晰）", "Default 16 (0–51, lower is sharper)"),
+                  onChange: /* @__PURE__ */ __name((event) => setOpt("crf", event.target.value), "onChange")
+                })),
+                sField(
+                  st("像素格式（--pix-fmt）", "Pixel format (--pix-fmt)"),
+                  optSelect("pixFmt", [["", st("默认（yuv420p）", "Default (yuv420p)")], ["yuv420p", "yuv420p"], ["yuv444p", "yuv444p"]])
+                ),
+                sField(st("编码预设（--video-preset）", "Video preset (--video-preset)"), rawH("input", {
+                  className: "tw-settings-input",
+                  value: opts.videoPreset || "",
+                  placeholder: st("例如 fast / medium / slow / p4", "e.g. fast / medium / slow / p4"),
+                  onChange: /* @__PURE__ */ __name((event) => setOpt("videoPreset", event.target.value), "onChange")
+                })),
+                sField(
+                  st("元数据写入（--metadata）", "Metadata (--metadata)"),
+                  optSelect("metadata", [["", st("默认（不传）", "Default (omit)")], ["embed", "embed"], ["sidecar", "sidecar"], ["none", "none"]])
+                ),
+                sField(
+                  st("图片默认输出格式（output_format）", "Default image format (output_format)"),
+                  optSelect("imageOutputFormat", [["png", "PNG"], ["jpeg", "JPEG"], ["webp", "WebP"]])
+                )
+              )
+            ),
+            // Section 4: Quant overrides (collapsible)
+            rawH(
+              "details",
+              { className: "tw-cfg-disclosure" },
+              rawH("summary", null, st("量化覆盖（--quant，重启生效）", "Quantization overrides (--quant, restart required)")),
+              rawH(
+                "div",
+                { className: "tw-cfg-disclosure-body" },
+                rawH(
+                  "div",
+                  { className: "tw-settings-row" },
+                  sField("text", optSelect("quantText", ["auto", "int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"].map((v) => [v, v]))),
+                  sField("dit", optSelect("quantDit", [["", st("自动（推荐）", "Auto (recommended)")]].concat(["bf16", "int8", "w4a4", "w4a8", "nvfp4", "nvfp4a8"].map((v) => [v, v])))),
+                  sField("attn", optSelect("quantAttn", [["", st("默认", "Default")]].concat(["fp4", "fp8", "int8"].map((v) => [v, v])))),
+                  sField("attn-dense", optSelect("quantAttnDense", [["", st("默认", "Default")]].concat(["f16", "fp4", "fp8", "int8"].map((v) => [v, v])))),
+                  sField("attn-sparse", optSelect("quantAttnSparse", [["", st("默认", "Default")]].concat(["fp4", "fp8", "int8"].map((v) => [v, v])))),
+                  sField("vae-video-enc", optSelect("quantVaeVideoEnc", [["", st("默认", "Default")]].concat(["int8", "fp16"].map((v) => [v, v])))),
+                  sField("vae-video-dec", optSelect("quantVaeVideoDec", [["", st("自动按文件名推断", "Auto-infer from filename")]].concat(["int8", "int8:bf16", "int4", "fp16"].map((v) => [v, v]))))
+                )
+              )
+            ),
+            // Section 5: Extra native CLI flags passthrough (collapsible)
+            rawH(
+              "details",
+              { className: "tw-cfg-disclosure", open: Boolean(opts.extraArgs || settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length) },
+              rawH("summary", null, st("高级：额外原生启动参数透传（重启生效）", "Advanced: extra native CLI flags (restart required)")),
+              rawH(
+                "div",
+                { className: "tw-cfg-disclosure-body" },
+                rawH("textarea", {
+                  className: "tw-settings-textarea",
+                  style: { fontFamily: mono },
+                  value: opts.extraArgs || "",
+                  disabled: settingsForm.saving,
+                  placeholder: st("例如：--preview off --ref-cache auto", "e.g. --preview off --ref-cache auto"),
+                  onChange: /* @__PURE__ */ __name((event) => setOpt("extraArgs", event.target.value), "onChange")
+                }),
+                rawH(
+                  "div",
+                  { style: { fontSize: 11, color: c.text2, lineHeight: 1.55 } },
+                  st(
+                    "仅允许白名单内的 Tela 原生参数（支持 --quant、--spectral、--step-cache、--guidance、--slg、--window-*、--ref-*、--preview、--offline 等）；--preset、--listen、--port、--models、--checkpoint、--api-key 等受管参数会被拦截。直接以参数数组传给进程，不经过 shell。",
+                    "Only allowlisted Tela native flags are accepted (--quant, --spectral, --step-cache, --guidance, --slg, --window-*, --ref-*, --preview, --offline, etc.). Managed flags like --preset, --listen, --port, --models, --checkpoint, --api-key are blocked. Passed as an argv array without a shell."
+                  )
+                ),
+                liveExtraWarnings.length || settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length ? rawH(
+                  "div",
+                  { className: "tw-settings-warn" },
+                  Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH("div", { key: i }, "· " + w))
+                ) : null
+              )
+            ),
+            settingsForm.error ? rawH("div", { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null
+          ),
+          rawH(
+            "div",
+            { className: "tw-settings-modal-foot" },
+            button(st("取消", "Cancel"), () => setSettingsForm(null), { disabled: settingsForm.saving }),
+            button(settingsForm.saving ? st("保存中…", "Saving…") : st("保存", "Save"), saveSettings, { primary: true, disabled: settingsForm.saving })
+          )
+        )
+      );
+    }
+    return null;
+  }
+  __name(renderEngineSettingsModal, "renderEngineSettingsModal");
+  function renderWorkbenchSettingsModal(ctx) {
+    const { busy, refresh, run, setWorkbenchSettingsOpen, state, toggleImageTools, workbenchSettingsOpen } = ctx;
+    if (workbenchSettingsOpen) {
+      const wt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "wt");
+      const autoSaveOn = Boolean(state && state.autoSave);
+      const imgToolsInfo = state && state.imageTools ? state.imageTools : null;
+      const imgToolsEnabled = Boolean(imgToolsInfo && imgToolsInfo.enabled);
+      const imgToolsBusy = Boolean(imgToolsInfo && imgToolsInfo.busy);
+      const switchRow = /* @__PURE__ */ __name((title, desc, checked, ariaLabel, onToggle, disabled) => rawH(
+        "div",
+        { className: "tw-entry-setting" },
+        rawH(
+          "div",
+          { className: "tw-entry-setting-text" },
+          rawH("div", { className: "tw-entry-setting-title" }, title),
+          rawH("div", { className: "tw-entry-setting-desc" }, desc)
+        ),
+        rawH("button", {
+          type: "button",
+          role: "switch",
+          "aria-checked": checked,
+          "aria-label": ariaLabel,
+          disabled: Boolean(disabled),
+          className: "tw-switch" + (checked ? " is-on" : ""),
+          style: disabled ? { opacity: 0.55, cursor: "default" } : void 0,
+          onClick: onToggle
+        }, rawH("span", { className: "tw-switch-thumb", "aria-hidden": true }))
+      ), "switchRow");
+      return rawH(
+        "div",
+        {
+          key: "workbench-settings-modal",
+          className: "tw-panel-overlay",
+          style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
+          onClick: /* @__PURE__ */ __name((event) => {
+            if (event.target === event.currentTarget) setWorkbenchSettingsOpen(false);
+          }, "onClick")
+        },
+        rawH(
+          "section",
+          {
+            className: "tw-card tw-form",
+            role: "dialog",
+            "aria-modal": true,
+            "aria-label": wt("工作台设置", "Workbench Settings"),
+            style: { padding: 18, display: "grid", gap: 12, width: "min(580px, 100%)", maxWidth: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box", alignContent: "start", wordBreak: "break-word" }
+          },
+          rawH(
+            "div",
+            { style: { display: "flex", alignItems: "center", gap: 10 } },
+            rawH("div", { style: { fontSize: 15, fontWeight: 500, color: c.text } }, wt("工作台设置", "Workbench Settings")),
+            rawH("div", { style: { flex: 1 } }),
+            rawH("button", {
+              type: "button",
+              onClick: /* @__PURE__ */ __name(() => setWorkbenchSettingsOpen(false), "onClick"),
+              title: wt("关闭", "Close"),
+              "aria-label": wt("关闭", "Close"),
+              style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
+            }, "✕")
+          ),
+          rawH(
+            "div",
+            { className: "tw-settings-note" },
+            wt(
+              "以下均为工作台界面与插件偏好，修改后立即生效；引擎路径、端口、显存/GPU、量化、编码及 Tela 原生参数请在引擎栏右侧的「引擎设置」中修改。",
+              "These workbench UI and plugin preferences take effect immediately. For engine paths, port, VRAM/GPU limits, quantization, encoding, and native Tela flags, open Engine Settings in the engine bar."
+            )
+          ),
+          rawH(HeaderEntrySetting),
+          rawH(
+            "div",
+            { className: "tw-entry-setting" },
+            rawH(
+              "div",
+              { className: "tw-entry-setting-text" },
+              rawH("div", { className: "tw-entry-setting-title" }, wt("界面语言 / Language", "Interface language / 界面语言")),
+              rawH("div", { className: "tw-entry-setting-desc" }, wt("仅切换 Tela 工作台语言，不影响 DSH 宿主界面。", "Only switches Tela Workbench language without changing DSH itself."))
+            ),
+            rawH(
+              "div",
+              { style: { display: "inline-flex", gap: 6, flex: "0 0 auto" } },
+              button("中文", () => setUiLang("zh"), {
+                primary: uiLang === "zh",
+                style: { padding: "5px 12px", fontSize: 12 }
+              }),
+              button("English", () => setUiLang("en"), {
+                primary: uiLang === "en",
+                style: { padding: "5px 12px", fontSize: 12 }
+              })
+            )
+          ),
+          switchRow(
+            wt("默认自动保存生成结果", "Auto-save generated outputs"),
+            wt("视频任务完成后自动下载保存到本地输出目录。", "Automatically download finished video jobs to the local output folder."),
+            autoSaveOn,
+            wt("切换默认自动保存", "Toggle auto-save"),
+            () => run(async () => {
+              await call("POST", "/autosave", { enabled: !autoSaveOn });
+              await refresh();
+            })
+          ),
+          (() => {
+            const ready = Boolean(imgToolsInfo && imgToolsInfo.ready);
+            const readyPages = Array.isArray(imgToolsInfo && imgToolsInfo.readyPages) ? imgToolsInfo.readyPages : [];
+            const partial = Boolean(imgToolsEnabled && ready && (imgToolsInfo.partial || readyPages.length === 1));
+            const checking = Boolean(imgToolsInfo && imgToolsInfo.checking);
+            const unready = imgToolsEnabled && !ready && !checking;
+            const errMsg = imgToolsInfo && imgToolsInfo.error ? String(imgToolsInfo.errorDetail || imgToolsInfo.error) : "";
+            const desc = partial ? wt(
+              "允许 DSH 调用本机 Tela；当前仅部分功能就绪" + (errMsg ? "：" + errMsg : ""),
+              "Allow DSH to invoke local Tela; only partially ready" + (errMsg ? ": " + errMsg : "")
+            ) : errMsg ? wt("当前不可用：" + errMsg, "Currently unavailable: " + errMsg) : unready ? wt("工具尚未就绪，可尝试关闭后重新开启。", "Tools are not ready yet; try toggling off and back on.") : wt("允许 DSH 对话代理调用本机 Tela 生成或编辑图片。", "Allow DSH agents to invoke local Tela image generation and editing tools.");
+            return switchRow(
+              wt("DSH 本地生图 / 改图能力", "DSH local image generation / editing"),
+              desc,
+              imgToolsEnabled,
+              wt("切换 DSH 本地生图 / 改图能力", "Toggle DSH local image tools"),
+              () => toggleImageTools(),
+              busy || checking || !imgToolsInfo || imgToolsBusy
+            );
+          })(),
+          rawH(
+            "div",
+            { style: { display: "flex", justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12 } },
+            button(wt("完成", "Done"), () => setWorkbenchSettingsOpen(false), { primary: true })
+          )
+        )
+      );
+    }
+    return null;
+  }
+  __name(renderWorkbenchSettingsModal, "renderWorkbenchSettingsModal");
+
+  // src/client/modals/llm-modal.js
+  function renderLlmModal(ctx) {
+    const { closeLlmModal, discoverCustomModels, emptyProviderDraft, llmModal, loadLlmModalData, nextLlmRowKey, patch, saveCustomProvider, saveLlmSelection, setLlmDeleteConfirm, setLlmModal, suggestLlmRoute, updateProviderDraft } = ctx;
+    if (!llmModal) return null;
+    const lt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "lt");
+    const snap = llmModal.snapshot;
+    const caps = snap && snap.capabilities ? snap.capabilities : {};
+    const providers = snap && Array.isArray(snap.providers) ? snap.providers : [];
+    const ntrAgents = snap && Array.isArray(snap.ntrAgents) ? snap.ntrAgents : [];
+    const selectedNtrAgentObj = ntrAgents.find((a) => a.id === llmModal.ntrAgent) || null;
+    const selectedNtrModels = selectedNtrAgentObj && Array.isArray(selectedNtrAgentObj.models) ? selectedNtrAgentObj.models : [];
+    const selectedNtrModelObj = llmModal.ntrModel ? selectedNtrModels.find((m) => m.id === llmModal.ntrModel) || null : null;
+    const selectedNtrReasoning = llmModal.ntrModel ? selectedNtrModelObj && selectedNtrModelObj.reasoning ? selectedNtrModelObj.reasoning : null : selectedNtrAgentObj && selectedNtrAgentObj.reasoning ? selectedNtrAgentObj.reasoning : null;
+    const selectedNtrEfforts = selectedNtrReasoning && Array.isArray(selectedNtrReasoning.efforts) ? selectedNtrReasoning.efforts : [];
+    const selectedNtrDefaultEffortObj = selectedNtrReasoning && selectedNtrReasoning.defaultEffort ? selectedNtrEfforts.find((e) => e.id === selectedNtrReasoning.defaultEffort) || null : null;
+    const showNtrOption = Boolean(caps.hasNtrLlm || llmModal.mode === "ntr" || snap && snap.active && snap.active.source === "ntr");
+    const customProviders = snap && Array.isArray(snap.customProviders) ? snap.customProviders : [];
+    const selectedProviderObj = providers.find((p) => p.id === llmModal.provider) || null;
+    const selectedProviderModels = selectedProviderObj && Array.isArray(selectedProviderObj.models) ? selectedProviderObj.models : [];
+    const selectedModelObj = selectedProviderModels.find((m) => m.id === llmModal.model) || null;
+    const selectedDshReasoningKey = llmModal.provider && llmModal.model ? llmModal.provider + "\0" + llmModal.model : "";
+    const selectedDshReasoning = llmModal.dshModelReasoningKey === selectedDshReasoningKey ? llmModal.dshModelReasoning : selectedModelObj && selectedModelObj.reasoning ? selectedModelObj.reasoning : null;
+    const selectedDshEfforts = selectedDshReasoning && Array.isArray(selectedDshReasoning.efforts) ? selectedDshReasoning.efforts : [];
+    const selectedDshDefaultEffortObj = selectedDshReasoning && selectedDshReasoning.defaultEffort ? selectedDshEfforts.find((e) => e.id === selectedDshReasoning.defaultEffort) || null : null;
+    const dshEffortLoading = Boolean(llmModal.dshModelReasoningLoading && llmModal.dshModelReasoningKey === selectedDshReasoningKey);
+    const protocols = snap && Array.isArray(snap.protocols) && snap.protocols.length ? snap.protocols : ["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"];
+    const protocolLabelMap = {
+      "openai-completions": lt("OpenAI Chat Completions (兼容)", "OpenAI Chat Completions (compatible)"),
+      "openai-responses": "OpenAI Responses",
+      "anthropic-messages": "Anthropic Messages",
+      "google-generative-ai": "Google Gemini"
+    };
+    const draft = llmModal.providerDraft || emptyProviderDraft();
+    const llmBusy = Boolean(llmModal.saving || draft.saving || draft.discovering);
+    const inputStyle = {
+      width: "100%",
+      minWidth: 0,
+      padding: "7px 10px",
+      borderRadius: 8,
+      fontSize: 12,
+      color: c.text,
+      background: c.layer1,
+      border: "1px solid " + c.borderStrong,
+      outline: "none",
+      boxSizing: "border-box"
+    };
+    const monoInputStyle = Object.assign({}, inputStyle, { fontFamily: mono });
+    const addedModelIds = new Set((draft.models || []).map((m) => String(m.id || "").trim()));
+    const filterText = String(draft.discoverFilter || "").trim().toLowerCase();
+    const filteredDiscovered = (draft.discovered || []).filter((m) => {
+      if (!filterText) return true;
+      return String(m.id || "").toLowerCase().includes(filterText) || String(m.name || "").toLowerCase().includes(filterText);
+    });
+    const active2 = snap ? snap.active : null;
+    const defaultModel = snap ? snap.defaultModel : null;
+    const canSaveSelection = !llmModal.loading && !llmBusy && (llmModal.mode === "default" || llmModal.mode === "dsh" && Boolean(llmModal.provider && llmModal.model) || llmModal.mode === "ntr" && Boolean(caps.hasNtrLlm && llmModal.ntrAgent && ntrAgents.some((a) => a.id === llmModal.ntrAgent)));
+    const startEditCustom = /* @__PURE__ */ __name((entry) => {
+      updateProviderDraft({
+        editing: true,
+        isCatalog: Boolean(entry.isCatalog),
+        baseURLDirty: false,
+        route: entry.route,
+        routeTouched: true,
+        displayName: entry.displayName === entry.route ? "" : entry.displayName,
+        api: entry.api || "openai-completions",
+        baseURL: entry.baseURL || "",
+        apiKey: "",
+        clearKey: false,
+        apiKeyEnv: entry.apiKeyEnv || "",
+        apiKeyConfigured: Boolean(entry.apiKeyConfigured),
+        models: (entry.models || []).map((m) => ({
+          _key: nextLlmRowKey(),
+          id: m.id,
+          name: m.name && m.name !== m.id ? m.name : "",
+          vision: Boolean(m.vision),
+          contextWindow: m.contextWindow || "",
+          maxTokens: m.maxTokens || ""
+        })),
+        discovered: [],
+        discoverFilter: "",
+        setAsActive: false,
+        error: ""
+      });
+    }, "startEditCustom");
+    const toggleDiscoveredModel = /* @__PURE__ */ __name((m) => {
+      const exists = addedModelIds.has(m.id);
+      const nextModels = exists ? (draft.models || []).filter((item) => String(item.id || "").trim() !== m.id) : (draft.models || []).concat([{
+        _key: nextLlmRowKey(),
+        id: m.id,
+        name: m.name && m.name !== m.id ? m.name : "",
+        vision: Boolean(m.vision),
+        contextWindow: m.contextWindow || "",
+        maxTokens: m.maxTokens || ""
+      }]);
+      updateProviderDraft({ models: nextModels });
+    }, "toggleDiscoveredModel");
+    return h(
+      "div",
+      {
+        key: "llm-modal",
+        className: "tw-panel-overlay",
+        style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
+        onClick: /* @__PURE__ */ __name((event) => {
+          if (event.target === event.currentTarget && !llmBusy) closeLlmModal();
+        }, "onClick")
+      },
+      h(
+        "section",
+        {
+          className: "tw-card tw-form",
+          style: { padding: 18, display: "grid", gap: 12, width: "min(760px, 100%)", maxWidth: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box", alignContent: "start", wordBreak: "break-word" }
+        },
+        h(
+          "div",
+          { className: "tw-llm-head" },
+          h("div", { className: "tw-llm-head-title" }, lt("LLM 设置", "LLM Settings")),
+          h(
+            "span",
+            { className: "tw-llm-head-sub" },
+            lt("用于 AI 扩写、长视频规划、人物替换", "For AI prompt expansion, long-video planning, and person replacement")
+          ),
+          h("div", { className: "tw-llm-head-spacer" }),
+          h(
+            "div",
+            { className: "tw-llm-head-refresh" },
+            button(lt("刷新列表", "Refresh list"), () => loadLlmModalData(llmModal.sessionId, { keepDraft: true }), { disabled: llmModal.loading || llmBusy })
+          ),
+          h("button", {
+            type: "button",
+            className: "tw-llm-head-close",
+            onClick: closeLlmModal,
+            disabled: llmBusy,
+            title: lt("关闭", "Close"),
+            style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: llmBusy ? "default" : "pointer", opacity: llmBusy ? 0.4 : 1, padding: 4, lineHeight: 1 }
+          }, "✕")
+        ),
+        h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap", borderBottom: "1px solid " + c.border, paddingBottom: 8 } },
+          button(lt("选择模型", "Select model"), () => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: "select", error: "" })), { primary: llmModal.tab === "select", disabled: llmBusy }),
+          button(
+            lt("自定义接口", "Custom providers") + (customProviders.length ? " (" + customProviders.length + ")" : ""),
+            () => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: "custom", error: "" })),
+            { primary: llmModal.tab === "custom", disabled: llmBusy }
+          )
+        ),
+        llmModal.notice ? h("div", {
+          style: { padding: "7px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.ok, fontSize: 12, color: c.ok }
+        }, llmModal.notice) : null,
+        llmModal.error ? h("div", {
+          style: { padding: "7px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.error, fontSize: 12, color: c.error }
+        }, llmModal.error) : null,
+        llmModal.loading && !snap ? h("div", { style: { padding: "16px 0", fontSize: 12.5, color: c.text2 } }, lt("正在读取 DSH 模型列表…", "Loading DSH model list…")) : null,
+        snap && llmModal.tab === "select" ? h(
+          "div",
+          { style: { display: "grid", gap: 12 } },
+          h(
+            "div",
+            {
+              style: { padding: "10px 12px", borderRadius: 8, background: c.layer2, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }
+            },
+            h("span", { style: { color: c.text2 } }, lt("当前生效", "Active now")),
+            h(
+              "span",
+              { style: { fontFamily: mono, fontWeight: 600, color: c.text } },
+              active2 ? active2.provider + (active2.model ? " / " + active2.model : active2.source === "ntr" ? lt("（默认模型）", " (agent default)") : "") : lt("暂无可用模型", "None available")
+            ),
+            active2 && active2.reasoningEffort ? chip(lt("思考：", "Effort: ") + active2.reasoningEffort, "idle") : null,
+            active2 ? chip(
+              active2.source === "ntr" ? "NTR ACP" : active2.source === "dsh" ? lt("Tela 单独指定", "Tela override") : lt("跟随 DSH 默认", "DSH default"),
+              active2.source === "default" ? "idle" : "ok"
+            ) : null,
+            active2 && active2.source !== "ntr" && snap.activeVision === true ? chip(lt("支持读图", "Vision"), "ok") : null,
+            active2 && active2.source !== "ntr" && snap.activeVision === false ? chip(lt("仅文本", "Text only"), "warn") : null
+          ),
+          snap.activeAvailable === false && active2 ? h("div", {
+            style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.warn, fontSize: 12, color: c.warn }
+          }, active2.source === "ntr" ? lt(
+            "当前选中的 NTR ACP 智能体不可用，请确认 dsh-ntr 已启用且该智能体仍已配置。",
+            "The selected NTR ACP agent is unavailable. Ensure dsh-ntr is enabled and the agent is still configured."
+          ) : lt(
+            "当前选中的模型已不在 DSH 模型列表中，请重新选择或检查对应提供方的 API Key。",
+            "The currently selected model is missing from the host model list. Pick another model or check the provider API key."
+          )) : null,
+          h(
+            "label",
+            {
+              style: {
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 10,
+                padding: "10px 12px",
+                borderRadius: 8,
+                cursor: "pointer",
+                border: "1px solid " + (llmModal.mode === "default" ? c.accent : c.border),
+                background: llmModal.mode === "default" ? c.layer2 : "transparent"
+              }
+            },
+            h("input", {
+              type: "radio",
+              name: "tw-llm-mode",
+              checked: llmModal.mode === "default",
+              onChange: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, { mode: "default", error: "" })), "onChange"),
+              style: { marginTop: 3 }
+            }),
+            h(
+              "div",
+              { style: { display: "grid", gap: 2, fontSize: 12 } },
+              h("span", { style: { fontWeight: 600, color: c.text } }, lt("跟随 DSH 默认模型", "Follow DSH default model")),
+              h(
+                "span",
+                { style: { color: c.text2, fontFamily: defaultModel ? mono : "inherit" } },
+                defaultModel ? defaultModel.provider + " / " + defaultModel.model : lt("DSH 暂未配置默认对话模型", "No default model configured in DSH")
+              )
+            )
+          ),
+          h(
+            "div",
+            {
+              style: {
+                display: "grid",
+                gap: 10,
+                padding: "10px 12px",
+                borderRadius: 8,
+                border: "1px solid " + (llmModal.mode === "dsh" ? c.accent : c.border),
+                background: llmModal.mode === "dsh" ? c.layer2 : "transparent"
+              }
+            },
+            h(
+              "label",
+              { style: { display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 } },
+              h("input", {
+                type: "radio",
+                name: "tw-llm-mode",
+                checked: llmModal.mode === "dsh",
+                onChange: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, { mode: "dsh", error: "" })), "onChange")
+              }),
+              h("span", { style: { fontWeight: 600, color: c.text } }, lt("指定 DSH 已有模型", "Use a specific DSH model")),
+              h(
+                "span",
+                { style: { color: c.text2, fontSize: 11.5 } },
+                lt("（不会修改 DSH 的默认对话模型）", "(does not change DSH default chat model)")
+              )
+            ),
+            providers.length ? h(
+              "div",
+              { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 } },
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("提供方", "Provider")),
+                h("select", {
+                  value: llmModal.provider || "",
+                  disabled: llmModal.mode !== "dsh",
+                  onChange: /* @__PURE__ */ __name((event) => {
+                    const nextProvider = event.target.value;
+                    const obj = providers.find((p) => p.id === nextProvider);
+                    const nextModel = obj && obj.models && obj.models[0] ? obj.models[0].id : "";
+                    setLlmModal((prev) => prev && Object.assign({}, prev, {
+                      mode: "dsh",
+                      provider: nextProvider,
+                      model: nextModel,
+                      dshEffort: "",
+                      dshModelReasoning: null,
+                      dshModelReasoningKey: "",
+                      dshModelReasoningLoading: false,
+                      error: ""
+                    }));
+                  }, "onChange"),
+                  style: inputStyle
+                }, providers.map((p) => h(
+                  "option",
+                  { key: p.id, value: p.id },
+                  p.name + " (" + p.id + ", " + (p.models ? p.models.length : 0) + ")"
+                )))
+              ),
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("模型", "Model")),
+                h("select", {
+                  value: llmModal.model || "",
+                  disabled: llmModal.mode !== "dsh" || !selectedProviderModels.length,
+                  onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    mode: "dsh",
+                    model: event.target.value,
+                    dshEffort: "",
+                    dshModelReasoning: null,
+                    dshModelReasoningKey: "",
+                    dshModelReasoningLoading: false,
+                    error: ""
+                  })), "onChange"),
+                  style: monoInputStyle
+                }, selectedProviderModels.length ? selectedProviderModels.map((m) => h(
+                  "option",
+                  { key: m.id, value: m.id },
+                  (m.vision ? "[Vision] " : "") + (m.name && m.name !== m.id ? m.name + " (" + m.id + ")" : m.id)
+                )) : [h("option", { key: "_empty", value: "" }, lt("该提供方暂无可用模型（请检查 API Key）", "No available models (check API key)"))])
+              ),
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("思考等级（可选）", "Thinking level (optional)")),
+                h("select", {
+                  value: llmModal.dshEffort || "",
+                  disabled: llmModal.mode !== "dsh" || !selectedProviderModels.length || !selectedDshEfforts.length && !llmModal.dshEffort,
+                  onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    mode: "dsh",
+                    dshEffort: event.target.value,
+                    error: ""
+                  })), "onChange"),
+                  style: inputStyle
+                }, selectedDshEfforts.length ? [h(
+                  "option",
+                  { key: "_default", value: "" },
+                  selectedDshDefaultEffortObj ? lt("跟随模型默认（" + selectedDshDefaultEffortObj.name + "）", "Follow model default (" + selectedDshDefaultEffortObj.name + ")") : lt("跟随模型默认", "Follow model default")
+                )].concat(
+                  selectedDshEfforts.map((e) => h(
+                    "option",
+                    { key: e.id, value: e.id },
+                    e.name && e.name !== e.id ? e.name + " (" + e.id + ")" : e.id
+                  )),
+                  llmModal.dshEffort && !selectedDshEfforts.some((e) => e.id === llmModal.dshEffort) ? [h(
+                    "option",
+                    { key: "_stale:" + llmModal.dshEffort, value: llmModal.dshEffort },
+                    llmModal.dshEffort + lt("（当前不可用）", " (unavailable)")
+                  )] : []
+                ) : llmModal.dshEffort ? dshEffortLoading ? [
+                  h("option", { key: "_default", value: "" }, lt("跟随模型默认", "Follow model default")),
+                  h(
+                    "option",
+                    { key: "_loading:" + llmModal.dshEffort, value: llmModal.dshEffort },
+                    llmModal.dshEffort + lt("（正在校验…）", " (loading…)")
+                  )
+                ] : [
+                  h("option", { key: "_default", value: "" }, lt("跟随模型默认", "Follow model default")),
+                  h(
+                    "option",
+                    { key: "_stale:" + llmModal.dshEffort, value: llmModal.dshEffort },
+                    llmModal.dshEffort + lt("（当前不可用）", " (unavailable)")
+                  )
+                ] : [h(
+                  "option",
+                  { key: "_none", value: "" },
+                  dshEffortLoading ? lt("正在读取思考等级…", "Loading thinking levels…") : lt("该模型不支持调整思考等级", "Not configurable for this model")
+                )])
+              )
+            ) : h(
+              "div",
+              { style: { fontSize: 12, color: c.text2 } },
+              lt(
+                "DSH 暂未返回可用模型提供方，可切换到「自定义接口」添加一个 OpenAI 兼容接口。",
+                "No providers returned by DSH yet. Add a custom OpenAI-compatible provider in the next tab."
+              )
+            ),
+            llmModal.mode === "dsh" && selectedModelObj && !selectedModelObj.vision ? h("div", {
+              style: { fontSize: 11.5, color: c.warn }
+            }, lt(
+              "该模型未声明支持读图；人物替换和基于参考图/首尾帧的 AI 扩写需要支持图片输入的模型。",
+              "This model is marked text-only. Person replacement and image-based prompt expansion need a vision-capable model."
+            )) : null,
+            h(
+              "div",
+              { style: { display: "flex", justifyContent: "flex-start" } },
+              h("button", {
+                type: "button",
+                className: "tw-head-link",
+                onClick: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: "custom", error: "" })), "onClick")
+              }, lt("没有想要的接口？去添加自定义 OpenAI 兼容接口 →", "Add a custom OpenAI-compatible provider →"))
+            )
+          ),
+          showNtrOption ? h(
+            "div",
+            {
+              style: {
+                display: "grid",
+                gap: 10,
+                padding: "10px 12px",
+                borderRadius: 8,
+                border: "1px solid " + (llmModal.mode === "ntr" ? c.accent : c.border),
+                background: llmModal.mode === "ntr" ? c.layer2 : "transparent"
+              }
+            },
+            h(
+              "label",
+              { style: { display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 } },
+              h("input", {
+                type: "radio",
+                name: "tw-llm-mode",
+                checked: llmModal.mode === "ntr",
+                onChange: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                  mode: "ntr",
+                  ntrAgent: prev.ntrAgent || (ntrAgents[0] ? ntrAgents[0].id : ""),
+                  error: ""
+                })), "onChange")
+              }),
+              h("span", { style: { fontWeight: 600, color: c.text } }, lt("使用 NTR ACP 智能体", "Use NTR ACP agent")),
+              h(
+                "span",
+                { style: { color: c.text2, fontSize: 11.5 } },
+                lt("（复用 dsh-ntr 已配置智能体，隐藏临时会话，仅放行只读工具）", "(reuses dsh-ntr agents, hidden session, read-only tools allowed)")
+              )
+            ),
+            ntrAgents.length ? h(
+              "div",
+              { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 } },
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("ACP 智能体", "ACP agent")),
+                h("select", {
+                  value: llmModal.ntrAgent || "",
+                  disabled: llmModal.mode !== "ntr",
+                  onChange: /* @__PURE__ */ __name((event) => {
+                    const nextAgent = event.target.value;
+                    setLlmModal((prev) => prev && Object.assign({}, prev, {
+                      mode: "ntr",
+                      ntrAgent: nextAgent,
+                      ntrModel: "",
+                      ntrEffort: "",
+                      error: ""
+                    }));
+                  }, "onChange"),
+                  style: inputStyle
+                }, ntrAgents.map((a) => h(
+                  "option",
+                  { key: a.id, value: a.id },
+                  a.title + " (" + a.id + ")"
+                )))
+              ),
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("模型（可选）", "Model (optional)")),
+                h("select", {
+                  value: llmModal.ntrModel || "",
+                  disabled: llmModal.mode !== "ntr",
+                  onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    mode: "ntr",
+                    ntrModel: event.target.value,
+                    ntrEffort: "",
+                    error: ""
+                  })), "onChange"),
+                  style: monoInputStyle
+                }, [h("option", { key: "_default", value: "" }, lt("跟随智能体默认模型", "Follow agent default"))].concat(
+                  selectedNtrModels.map((m) => h(
+                    "option",
+                    { key: m.id, value: m.id },
+                    m.name && m.name !== m.id ? m.name + " (" + m.id + ")" : m.id
+                  )),
+                  llmModal.ntrModel && !selectedNtrModels.some((m) => m.id === llmModal.ntrModel) ? [h(
+                    "option",
+                    { key: "_stale:" + llmModal.ntrModel, value: llmModal.ntrModel },
+                    llmModal.ntrModel + lt("（当前不可用）", " (unavailable)")
+                  )] : []
+                ))
+              ),
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("思考等级（可选）", "Thinking level (optional)")),
+                h("select", {
+                  value: llmModal.ntrEffort || "",
+                  disabled: llmModal.mode !== "ntr" || !selectedNtrEfforts.length && !llmModal.ntrEffort,
+                  onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    mode: "ntr",
+                    ntrEffort: event.target.value,
+                    error: ""
+                  })), "onChange"),
+                  style: inputStyle
+                }, selectedNtrEfforts.length ? [h(
+                  "option",
+                  { key: "_default", value: "" },
+                  selectedNtrDefaultEffortObj ? lt("跟随智能体默认（" + selectedNtrDefaultEffortObj.name + "）", "Follow agent default (" + selectedNtrDefaultEffortObj.name + ")") : lt("跟随智能体默认", "Follow agent default")
+                )].concat(
+                  selectedNtrEfforts.map((e) => h(
+                    "option",
+                    { key: e.id, value: e.id },
+                    e.name && e.name !== e.id ? e.name + " (" + e.id + ")" : e.id
+                  )),
+                  llmModal.ntrEffort && !selectedNtrEfforts.some((e) => e.id === llmModal.ntrEffort) ? [h(
+                    "option",
+                    { key: "_stale:" + llmModal.ntrEffort, value: llmModal.ntrEffort },
+                    llmModal.ntrEffort + lt("（当前不可用）", " (unavailable)")
+                  )] : []
+                ) : llmModal.ntrEffort ? [
+                  h("option", { key: "_default", value: "" }, lt("跟随智能体默认", "Follow agent default")),
+                  h(
+                    "option",
+                    { key: "_stale:" + llmModal.ntrEffort, value: llmModal.ntrEffort },
+                    llmModal.ntrEffort + lt("（当前不可用）", " (unavailable)")
+                  )
+                ] : [h(
+                  "option",
+                  { key: "_none", value: "" },
+                  selectedNtrReasoning ? lt("该模型不支持调整思考等级", "Not configurable for this model") : lt("暂未获取到思考等级", "No thinking levels reported")
+                )])
+              )
+            ) : h(
+              "div",
+              { style: { fontSize: 12, color: c.text2 } },
+              !caps.hasNtrLlm ? lt(
+                "当前 DSH 未检测到 dsh-ntr 的 ntrLlm 服务，请确认 dsh-ntr 已启用。",
+                "The dsh-ntr ntrLlm service is unavailable. Ensure dsh-ntr is enabled."
+              ) : lt(
+                "dsh-ntr 暂未返回已配置的 ACP 智能体，请先在「设置 → NTR」中添加。",
+                "No configured ACP agents returned by dsh-ntr yet. Add one under Settings → NTR."
+              )
+            ),
+            h(
+              "div",
+              { style: { fontSize: 11.5, color: c.text2 } },
+              lt(
+                "图片会直接透传给 ACP 智能体；若所选模型不支持识图，将由 ACP 侧直接报错。",
+                "Images are forwarded directly to the ACP agent; unsupported models report errors from the ACP side."
+              )
+            )
+          ) : null,
+          Array.isArray(snap.providerErrors) && snap.providerErrors.length ? h("div", {
+            style: { fontSize: 11.5, color: c.warn, lineHeight: 1.6 }
+          }, lt(
+            "部分提供方拉取模型列表失败：" + snap.providerErrors.map((e) => e.provider + "（" + e.error + "）").join("；"),
+            "Some providers failed to list models: " + snap.providerErrors.map((e) => e.provider + " (" + e.error + ")").join("; ")
+          )) : null,
+          h(
+            "div",
+            { style: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12, position: "sticky", bottom: 0, background: c.layer1 } },
+            button(lt("取消", "Cancel"), closeLlmModal, { disabled: llmBusy }),
+            button(lt("保存", "Save"), saveLlmSelection, { primary: true, disabled: !canSaveSelection })
+          )
+        ) : null,
+        snap && llmModal.tab === "custom" ? h(
+          "div",
+          { style: { display: "grid", gap: 12 } },
+          h("div", {
+            style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.65 }
+          }, lt(
+            "自定义提供方直接保存到 DSH 宿主模型配置（" + (caps.settingsNs || "llm-pi-ai") + " + 凭据存储），同时可在 DSH 与本插件中选用；不会修改 DSH 默认对话模型，API Key 不会明文写入插件配置。",
+            "Custom providers are written directly to DSH host settings (" + (caps.settingsNs || "llm-pi-ai") + " + credential store), so they work in both DSH and this plugin. DSH default chat model is unchanged, and API keys are never stored in plaintext inside plugin JSON."
+          )),
+          !caps.canManageProviders ? h("div", {
+            style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.warn, fontSize: 12, color: c.warn }
+          }, lt(
+            "当前 DSH 宿主未开放可写的 llm-pi-ai 模型配置；请前往 DSH 官方「设置 → 模型」添加自定义提供方后，回到「选择模型」刷新列表。",
+            "This DSH host does not expose writable llm-pi-ai settings. Add custom providers in DSH Settings → Models, then refresh the Select Model tab."
+          )) : null,
+          customProviders.length ? h(
+            "div",
+            { style: { display: "grid", gap: 6 } },
+            h(
+              "div",
+              { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+              lt("已配置的自定义提供方", "Configured custom providers")
+            ),
+            customProviders.map((entry) => h(
+              "div",
+              {
+                key: entry.route,
+                style: {
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  background: c.layer2,
+                  border: "1px solid " + c.border,
+                  fontSize: 12
+                }
+              },
+              h(
+                "div",
+                { style: { flex: "1 1 240px", minWidth: 0, display: "grid", gap: 2 } },
+                h(
+                  "div",
+                  { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" } },
+                  h("span", { style: { fontWeight: 600, color: c.text } }, entry.displayName),
+                  h("span", { style: { fontFamily: mono, fontSize: 11, color: c.text2 } }, entry.route),
+                  entry.isCatalog ? chip(lt("内置目录", "Catalog"), "idle") : null,
+                  chip(
+                    entry.apiKeyEnv ? entry.apiKeyConfigured ? lt("已配置 Key", "Key set") : lt("未配置 Key", "Key missing") : lt("无需 Key", "No key"),
+                    entry.apiKeyEnv ? entry.apiKeyConfigured ? "ok" : "warn" : "idle"
+                  )
+                ),
+                h(
+                  "div",
+                  { style: { fontFamily: mono, fontSize: 11, color: c.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                  entry.api + " · " + (entry.baseURL || "-") + " · " + (entry.models ? entry.models.length : 0) + " models"
+                )
+              ),
+              h(
+                "div",
+                { style: { display: "flex", gap: 6 } },
+                entry.models && entry.models.length ? button(lt("使用", "Use"), () => {
+                  const first = entry.models[0].id;
+                  setLlmModal((prev) => prev && Object.assign({}, prev, {
+                    tab: "select",
+                    mode: "dsh",
+                    provider: entry.route,
+                    model: first,
+                    error: ""
+                  }));
+                }, { disabled: !caps.hasLlm || llmBusy }) : null,
+                entry.editable ? button(lt("编辑", "Edit"), () => startEditCustom(entry), { disabled: !caps.canManageProviders || llmBusy }) : null,
+                entry.deletable ? button(lt("删除", "Delete"), () => setLlmDeleteConfirm(entry.route), { disabled: !caps.canManageProviders || llmBusy }) : null
+              )
+            ))
+          ) : null,
+          h(
+            "div",
+            {
+              style: { display: "grid", gap: 10, padding: 12, borderRadius: 8, border: "1px solid " + c.border, background: c.layer2 }
+            },
+            h(
+              "div",
+              { style: { display: "flex", alignItems: "center", gap: 8 } },
+              h(
+                "div",
+                { style: { fontSize: 12.5, fontWeight: 600, color: c.text } },
+                draft.editing ? lt("编辑提供方：" + draft.route, "Edit provider: " + draft.route) : lt("新增自定义 OpenAI 兼容接口", "Add custom OpenAI-compatible provider")
+              ),
+              h("div", { style: { flex: 1 } }),
+              draft.editing ? button(lt("取消编辑", "Cancel edit"), () => updateProviderDraft(emptyProviderDraft()), { disabled: llmBusy }) : null
+            ),
+            h(
+              "div",
+              { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 } },
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("显示名称", "Display name")),
+                h("input", {
+                  type: "text",
+                  value: draft.displayName || "",
+                  disabled: !caps.canManageProviders || draft.saving,
+                  placeholder: lt("例如：我的中转 / 本地 Ollama", "e.g. My Gateway / Local Ollama"),
+                  onChange: /* @__PURE__ */ __name((event) => {
+                    const val = event.target.value;
+                    const patch2 = { displayName: val };
+                    if (!draft.editing && !draft.routeTouched) {
+                      patch2.route = suggestLlmRoute(val) || suggestLlmRoute(draft.baseURL);
+                    }
+                    updateProviderDraft(patch2);
+                  }, "onChange"),
+                  style: inputStyle
+                })
+              ),
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("提供方 ID", "Provider ID")),
+                h("input", {
+                  type: "text",
+                  value: draft.route || "",
+                  disabled: !caps.canManageProviders || draft.saving || draft.editing,
+                  placeholder: "my-openai",
+                  onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ route: event.target.value, routeTouched: true }), "onChange"),
+                  style: monoInputStyle
+                })
+              )
+            ),
+            h(
+              "div",
+              { className: "tw-llm-proto-grid" },
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("协议", "Protocol")),
+                h("select", {
+                  value: draft.api || "openai-completions",
+                  disabled: !caps.canManageProviders || draft.saving,
+                  onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ api: event.target.value }), "onChange"),
+                  style: inputStyle
+                }, protocols.map((proto) => h("option", { key: proto, value: proto }, protocolLabelMap[proto] || proto)))
+              ),
+              h(
+                "label",
+                { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+                h("span", null, lt("接口地址 Base URL", "Base URL")),
+                h("input", {
+                  type: "text",
+                  value: draft.baseURL || "",
+                  disabled: !caps.canManageProviders || draft.saving,
+                  placeholder: "https://api.openai.com/v1",
+                  onChange: /* @__PURE__ */ __name((event) => {
+                    const val = event.target.value;
+                    const patch2 = { baseURL: val, baseURLDirty: true };
+                    if (!draft.editing && !draft.routeTouched && !suggestLlmRoute(draft.displayName)) {
+                      patch2.route = suggestLlmRoute(val);
+                    }
+                    updateProviderDraft(patch2);
+                  }, "onChange"),
+                  style: monoInputStyle
+                })
+              )
+            ),
+            h(
+              "label",
+              { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
+              h("span", null, "API Key"),
+              h("input", {
+                type: "password",
+                value: draft.apiKey || "",
+                autoComplete: "new-password",
+                disabled: !caps.canManageProviders || draft.saving || draft.clearKey,
+                placeholder: draft.editing && draft.apiKeyConfigured ? lt("留空保持现有密钥不变（" + draft.apiKeyEnv + "）", "Leave blank to keep stored key (" + draft.apiKeyEnv + ")") : lt("可选；留空表示无需认证", "Optional; leave blank if endpoint requires no auth"),
+                onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ apiKey: event.target.value }), "onChange"),
+                style: monoInputStyle
+              }),
+              draft.editing && draft.apiKeyEnv ? h(
+                "label",
+                { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: c.text2, cursor: "pointer" } },
+                h("input", {
+                  type: "checkbox",
+                  checked: Boolean(draft.clearKey),
+                  disabled: !caps.canManageProviders || draft.saving,
+                  onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ clearKey: event.target.checked, apiKey: event.target.checked ? "" : draft.apiKey }), "onChange")
+                }),
+                lt("清除已存密钥", "Clear stored key")
+              ) : null,
+              !caps.credentialsWritable ? h(
+                "span",
+                { style: { fontSize: 11.5, color: c.warn } },
+                lt(
+                  "注意：当前宿主凭据服务不可写；请留空 API Key 并通过环境变量配置。",
+                  "Note: DSH credentials service is not writable in this host; leave API Key blank and set the env var manually."
+                )
+              ) : null
+            ),
+            h(
+              "div",
+              { style: { display: "grid", gap: 8 } },
+              h(
+                "div",
+                { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+                h("span", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, lt("模型列表", "Models")),
+                h("div", { style: { flex: 1 } }),
+                button(draft.discovering ? lt("获取中…", "Fetching…") : lt("获取模型列表", "Fetch models"), discoverCustomModels, {
+                  disabled: !caps.canDiscover || draft.discovering || draft.saving || !draft.baseURL && !draft.editing
+                }),
+                button(lt("手动添加模型", "Add model manually"), () => updateProviderDraft({
+                  models: (draft.models || []).concat([{ _key: nextLlmRowKey(), id: "", name: "", vision: false, contextWindow: "", maxTokens: "" }])
+                }), { disabled: !caps.canManageProviders || draft.saving })
+              ),
+              draft.discovered && draft.discovered.length ? h(
+                "div",
+                {
+                  style: { display: "grid", gap: 6, padding: 8, borderRadius: 8, background: c.layer1, border: "1px solid " + c.border }
+                },
+                draft.discovered.length > 10 ? h("input", {
+                  type: "text",
+                  value: draft.discoverFilter || "",
+                  placeholder: lt("筛选拉取到的模型…", "Filter discovered models…"),
+                  onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ discoverFilter: event.target.value }), "onChange"),
+                  style: monoInputStyle
+                }) : null,
+                h(
+                  "div",
+                  { style: { maxHeight: 150, overflowY: "auto", display: "flex", flexWrap: "wrap", gap: 6 } },
+                  filteredDiscovered.map((m) => {
+                    const picked = addedModelIds.has(m.id);
+                    return h("button", {
+                      key: m.id,
+                      type: "button",
+                      className: "tw-btn" + (picked ? "" : " tw-ghost"),
+                      onClick: /* @__PURE__ */ __name(() => toggleDiscoveredModel(m), "onClick"),
+                      style: {
+                        padding: "4px 8px",
+                        fontSize: 11.5,
+                        borderRadius: 6,
+                        fontFamily: mono,
+                        cursor: "pointer",
+                        border: "1px solid " + (picked ? c.accent : c.borderStrong),
+                        color: picked ? c.accent : c.text
+                      }
+                    }, (picked ? "✓ " : "+ ") + m.id + (m.vision ? " [Vision]" : ""));
+                  })
+                )
+              ) : null,
+              (draft.models || []).length ? h(
+                "div",
+                { style: { display: "grid", gap: 6 } },
+                (draft.models || []).map((m, idx) => h(
+                  "div",
+                  {
+                    key: m._key || m.id || idx,
+                    className: "tw-llm-model-row"
+                  },
+                  h("input", {
+                    type: "text",
+                    value: m.id || "",
+                    disabled: !caps.canManageProviders || draft.saving,
+                    placeholder: "gpt-4o / qwen-vl",
+                    onChange: /* @__PURE__ */ __name((event) => {
+                      const nextModels = draft.models.slice();
+                      nextModels[idx] = Object.assign({}, m, { id: event.target.value });
+                      updateProviderDraft({ models: nextModels });
+                    }, "onChange"),
+                    style: monoInputStyle
+                  }),
+                  h("input", {
+                    type: "text",
+                    value: m.name || "",
+                    disabled: !caps.canManageProviders || draft.saving,
+                    placeholder: lt("显示名（可选）", "Display name (opt)"),
+                    onChange: /* @__PURE__ */ __name((event) => {
+                      const nextModels = draft.models.slice();
+                      nextModels[idx] = Object.assign({}, m, { name: event.target.value });
+                      updateProviderDraft({ models: nextModels });
+                    }, "onChange"),
+                    style: inputStyle
+                  }),
+                  h(
+                    "label",
+                    { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, color: c.text2, whiteSpace: "nowrap", cursor: "pointer" } },
+                    h("input", {
+                      type: "checkbox",
+                      checked: Boolean(m.vision),
+                      disabled: !caps.canManageProviders || draft.saving,
+                      onChange: /* @__PURE__ */ __name((event) => {
+                        const nextModels = draft.models.slice();
+                        nextModels[idx] = Object.assign({}, m, { vision: event.target.checked });
+                        updateProviderDraft({ models: nextModels });
+                      }, "onChange")
+                    }),
+                    lt("支持读图", "Vision")
+                  ),
+                  h("button", {
+                    type: "button",
+                    className: "tw-btn tw-ghost",
+                    disabled: !caps.canManageProviders || draft.saving,
+                    onClick: /* @__PURE__ */ __name(() => updateProviderDraft({ models: draft.models.filter((_, i) => i !== idx) }), "onClick"),
+                    style: { padding: "5px 8px", fontSize: 11.5, cursor: "pointer", color: c.text2 }
+                  }, "✕")
+                ))
+              ) : h(
+                "div",
+                { style: { fontSize: 11.5, color: c.text2 } },
+                lt(
+                  "点击上方「获取模型列表」或「手动添加模型」，至少添加 1 个模型 ID。",
+                  'Click "Fetch models" above or "Add model manually" to add at least one model ID.'
+                )
+              )
+            ),
+            h(
+              "label",
+              { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: c.text, cursor: "pointer" } },
+              h("input", {
+                type: "checkbox",
+                checked: Boolean(draft.setAsActive),
+                disabled: !caps.canManageProviders || draft.saving,
+                onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ setAsActive: event.target.checked }), "onChange")
+              }),
+              lt("保存后立即设为 Tela 当前 LLM", "Use as Tela active LLM after saving")
+            ),
+            draft.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, draft.error) : null,
+            h(
+              "div",
+              { style: { display: "flex", gap: 10, justifyContent: "flex-end", paddingTop: 6 } },
+              button(lt("关闭", "Close"), closeLlmModal, { disabled: llmBusy }),
+              button(lt("保存到 DSH", "Save to DSH"), saveCustomProvider, {
+                primary: true,
+                disabled: !caps.canManageProviders || llmBusy || !(draft.models && draft.models.length)
+              })
+            )
+          )
+        ) : null
+      )
+    );
+  }
+  __name(renderLlmModal, "renderLlmModal");
+
+  // src/client/entry.js
+  function PanelSafe() {
+    return h(PanelBoundary, null, h(Panel));
+  }
+  __name(PanelSafe, "PanelSafe");
+  function Panel() {
+    useUiLang();
+    const [tab, setTab2] = react_default.useState(() => {
+      try {
+        const saved = window.localStorage.getItem(TAB_KEY) || "fl";
+        return saved === "jobs" ? "fl" : saved;
+      } catch {
+        return "fl";
+      }
+    });
+    const panelRootRef = react_default.useRef(null);
+    const panelEngagedRef = react_default.useRef(false);
+    react_default.useEffect(() => {
+      const mark = /* @__PURE__ */ __name((event) => {
+        const root = panelRootRef.current;
+        const target = event.target;
+        panelEngagedRef.current = Boolean(
+          root && target && target.nodeType && root.contains(target)
+        );
+      }, "mark");
+      document.addEventListener("pointerdown", mark, true);
+      document.addEventListener("focusin", mark, true);
+      return () => {
+        document.removeEventListener("pointerdown", mark, true);
+        document.removeEventListener("focusin", mark, true);
+      };
+    }, []);
+    const workbenchOwnsPaste = /* @__PURE__ */ __name((event) => {
+      const root = panelRootRef.current;
+      if (!root) return false;
+      if (panelEngagedRef.current) return true;
+      const target = event.target;
+      const active2 = document.activeElement;
+      return Boolean(
+        target && target.nodeType && root.contains(target) || active2 && root.contains(active2)
+      );
+    }, "workbenchOwnsPaste");
+    const shellRef = react_default.useRef(null);
+    const [shellMenu, setShellMenu] = react_default.useState(null);
+    const shellMenuRef = react_default.useRef(null);
+    const shellMenuApi = react_default.useMemo(() => ({
+      show(id, node, onClose) {
+        const prev = shellMenuRef.current;
+        if (prev && prev.id !== id && typeof prev.onClose === "function") {
+          try {
+            prev.onClose();
+          } catch {
+          }
+        }
+        const next = { id, node, onClose: onClose || null };
+        shellMenuRef.current = next;
+        setShellMenu(next);
+      },
+      hide(id) {
+        const prev = shellMenuRef.current;
+        if (prev && prev.id === id) {
+          shellMenuRef.current = null;
+          setShellMenu(null);
+        }
+      }
+    }), []);
+    const remakeToolRunnerRef = react_default.useRef(null);
+    const navScrollRef = react_default.useRef(null);
+    const [navOverflow, setNavOverflow] = react_default.useState({ left: false, right: false });
+    const syncNavOverflow = react_default.useCallback(() => {
+      const container = navScrollRef.current;
+      if (!container) return;
+      const left = container.scrollLeft > 1;
+      const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
+      setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
+    }, []);
+    const mobileMenuElRef = react_default.useRef(null);
+    const mobileMenuBtnRef = react_default.useRef(null);
+    const mobileMenuIdRef = react_default.useRef("head-menu");
+    const mobileMenuActionsRef = react_default.useRef(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = react_default.useState(false);
+    const [mobileMenuPos, setMobileMenuPos] = react_default.useState(null);
+    const [mobileEngineOpen, setMobileEngineOpen] = react_default.useState(false);
+    const toggleMobileMenu = react_default.useCallback(() => {
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      const btn = mobileMenuBtnRef.current;
+      if (btn) {
+        const pos = computeShellMenuPos(btn, shellRef.current, {
+          minWidth: 176,
+          maxWidth: 240,
+          align: "right",
+          minFlip: 180,
+          maxHeight: 420
+        });
+        setMobileMenuPos({
+          position: "absolute",
+          top: pos.top,
+          bottom: pos.bottom,
+          left: pos.left,
+          right: "auto",
+          width: pos.width,
+          minWidth: 0,
+          maxWidth: "none",
+          maxHeight: pos.maxHeight,
+          overflowY: "auto"
+        });
+      } else {
+        setMobileMenuPos(null);
+      }
+      setMobileMenuOpen(true);
+    }, [mobileMenuOpen]);
+    react_default.useEffect(() => {
+      if (!mobileMenuOpen) return void 0;
+      const onPointerDown = /* @__PURE__ */ __name((event) => {
+        const target = event.target;
+        if (mobileMenuBtnRef.current && mobileMenuBtnRef.current.contains(target)) return;
+        if (mobileMenuElRef.current && mobileMenuElRef.current.contains(target)) return;
+        setMobileMenuOpen(false);
+      }, "onPointerDown");
+      const onKeyDown = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") {
+          setMobileMenuOpen(false);
+          if (mobileMenuBtnRef.current && typeof mobileMenuBtnRef.current.focus === "function") {
+            mobileMenuBtnRef.current.focus({ preventScroll: true });
+          }
+        }
+      }, "onKeyDown");
+      const onScroll = /* @__PURE__ */ __name((event) => {
+        if (mobileMenuElRef.current && mobileMenuElRef.current.contains(event.target)) return;
+        setMobileMenuOpen(false);
+      }, "onScroll");
+      let observer = null;
+      const shellEl = shellRef.current;
+      if (shellEl && typeof ResizeObserver === "function") {
+        const prevW = shellEl.clientWidth;
+        const prevH = shellEl.clientHeight;
+        observer = new ResizeObserver(() => {
+          if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setMobileMenuOpen(false);
+        });
+        observer.observe(shellEl);
+      }
+      document.addEventListener("pointerdown", onPointerDown, true);
+      window.addEventListener("keydown", onKeyDown);
+      document.addEventListener("scroll", onScroll, true);
+      return () => {
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        window.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("scroll", onScroll, true);
+        if (observer) observer.disconnect();
+      };
+    }, [mobileMenuOpen]);
+    react_default.useEffect(() => {
+      if (!mobileMenuOpen) {
+        shellMenuApi.hide(mobileMenuIdRef.current);
+        return void 0;
+      }
+      const close = /* @__PURE__ */ __name(() => setMobileMenuOpen(false), "close");
+      const node = h(
+        "div",
+        {
+          ref: mobileMenuElRef,
+          id: "tw-head-menu",
+          className: "tw-head-menu",
+          role: "menu",
+          "aria-label": uiLang === "en" ? "More actions" : "更多操作",
+          style: mobileMenuPos || void 0
+        },
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.openLlmModal("select");
+        }, "onClick") }, uiLang === "en" ? "LLM Settings" : "LLM 设置"),
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.setWorkbenchSettingsOpen(true);
+        }, "onClick") }, uiLang === "en" ? "Workbench Settings" : "工作台设置"),
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.setHelpModal("guide");
+        }, "onClick") }, uiLang === "en" ? "Documentation" : "说明文档"),
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.setHelpModal("models");
+        }, "onClick") }, uiLang === "en" ? "Model downloads" : "模型下载"),
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.setHelpModal("thanks");
+        }, "onClick") }, uiLang === "en" ? "Credits" : "致谢"),
+        h("div", { className: "tw-head-menu-sep" }),
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item is-danger", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.setClearOpen(true);
+        }, "onClick") }, uiLang === "en" ? "Clear drafts…" : "清空草稿…")
+      );
+      shellMenuApi.show(mobileMenuIdRef.current, node, close);
+      return void 0;
+    }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
+    react_default.useEffect(() => () => {
+      shellMenuApi.hide(mobileMenuIdRef.current);
+    }, [shellMenuApi]);
+    const syncPanelVars = /* @__PURE__ */ __name(() => {
+      const element = shellRef.current || panelRootRef.current;
+      if (!element) return;
+      const width = element.clientWidth || element.getBoundingClientRect().width;
+      const narrow = [900, 820, 760, 720, 680, 640, 560, 540, 440, 320].filter((bp) => width > 0 && width <= bp).join(" ");
+      if (element.getAttribute("data-tw-narrow") !== narrow) {
+        element.setAttribute("data-tw-narrow", narrow);
+      }
+      if (width > 680) setMobileMenuOpen(false);
+    }, "syncPanelVars");
+    react_default.useEffect(() => {
+      syncPanelVars();
+      const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
+      window.addEventListener("resize", onResize);
+      let observer = null;
+      const target = shellRef.current || panelRootRef.current;
+      if (typeof ResizeObserver === "function" && target) {
+        observer = new ResizeObserver(onResize);
+        observer.observe(target);
+      }
+      return () => {
+        window.removeEventListener("resize", onResize);
+        if (observer) observer.disconnect();
+      };
+    }, []);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(TAB_KEY, tab);
+      } catch {
+      }
+    }, [tab]);
+    react_default.useEffect(() => {
+      const container = navScrollRef.current;
+      if (!container) return void 0;
+      const onWheel = /* @__PURE__ */ __name((event) => {
+        if (container.scrollWidth <= container.clientWidth + 1) return;
+        if (event.ctrlKey || event.metaKey) return;
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientWidth : 1;
+        const delta = event.deltaY * scale;
+        if (!delta) return;
+        const maxScroll = container.scrollWidth - container.clientWidth;
+        const next = Math.max(0, Math.min(maxScroll, container.scrollLeft + delta));
+        if (Math.abs(next - container.scrollLeft) < 0.5) return;
+        event.preventDefault();
+        container.scrollLeft = next;
+      }, "onWheel");
+      container.addEventListener("scroll", syncNavOverflow, { passive: true });
+      container.addEventListener("wheel", onWheel, { passive: false });
+      let observer = null;
+      if (typeof ResizeObserver === "function") {
+        observer = new ResizeObserver(syncNavOverflow);
+        observer.observe(container);
+      }
+      window.addEventListener("resize", syncNavOverflow);
+      syncNavOverflow();
+      return () => {
+        container.removeEventListener("scroll", syncNavOverflow);
+        container.removeEventListener("wheel", onWheel);
+        window.removeEventListener("resize", syncNavOverflow);
+        if (observer) observer.disconnect();
+      };
+    }, [syncNavOverflow]);
+    const [playing, setPlaying] = react_default.useState(null);
+    const [zoom, setZoom] = react_default.useState(null);
+    const [dims, setDims] = react_default.useState({});
+    const [toast, setToast] = react_default.useState(null);
+    const [upscaleSel, setUpscaleSel] = react_default.useState({});
+    const [upscaleExtra, setUpscaleExtra] = react_default.useState([]);
+    const [upscaleSourceKind, setUpscaleSourceKind] = react_default.useState("video");
+    const [upscaleLibraryImages, setUpscaleLibraryImages] = react_default.useState(null);
+    const [remakeGuide, setRemakeGuide] = react_default.useState(() => readRemakeDraft().guide || "");
+    const [remakeGuideFrames, setRemakeGuideFrames] = react_default.useState(() => readRemakeDraft().frames || 0);
+    const [remakeGuideFps, setRemakeGuideFps] = react_default.useState(() => readRemakeDraft().fps || 0);
+    const [remakeGuideSeconds, setRemakeGuideSeconds] = react_default.useState(() => readRemakeDraft().seconds || 0);
+    const [remakeGuideW, setRemakeGuideW] = react_default.useState(() => readRemakeDraft().width || 0);
+    const [remakeGuideH, setRemakeGuideH] = react_default.useState(() => readRemakeDraft().height || 0);
+    const [remakeRefs, setRemakeRefs] = react_default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
+    const [remakePrompt, setRemakePrompt] = react_default.useState(() => readRemakeDraft().prompt || "");
+    const [remakeIdea, setRemakeIdea] = react_default.useState(() => readRemakeDraft().idea || "");
+    const [remakeSkillNotes, setRemakeSkillNotes] = react_default.useState(() => readRemakeDraft().skillNotes || "");
+    const [remakePinsOpen, setRemakePinsOpen] = react_default.useState(false);
+    const [remakeActiveRef, setRemakeActiveRef] = react_default.useState(null);
+    const [remakePromptBusy, setRemakePromptBusy] = react_default.useState(false);
+    const [remakeAspect, setRemakeAspect] = react_default.useState(() => readRemakeDraft().aspect || "auto");
+    const [remakeMP, setRemakeMP] = react_default.useState(() => readRemakeDraft().mp || "0.38");
+    const [remakeBase, setRemakeBase] = react_default.useState(() => readRemakeDraft().base || "");
+    const [remakeBaseAt, setRemakeBaseAt] = react_default.useState("0");
+    const [remakeBaseFrame, setRemakeBaseFrame] = react_default.useState(() => readRemakeDraft().baseFrame || 0);
+    const [remakeTool, setRemakeTool] = react_default.useState(null);
+    const [presetForm, setPresetForm] = react_default.useState(null);
+    const [presetCloseOpen, setPresetCloseOpen] = react_default.useState(false);
+    const [presetTextEncoder, setPresetTextEncoder] = react_default.useState("");
+    const presetTextEncoderBase = react_default.useRef("");
+    const presetDrafts = react_default.useRef({});
+    const [modelEditor, setModelEditor] = react_default.useState(null);
+    const [modelConfigHome, setModelConfigHome] = react_default.useState(false);
+    const [versionManager, setVersionManager] = react_default.useState(null);
+    const [preflight, setPreflight] = react_default.useState(null);
+    const [settingsForm, setSettingsForm] = react_default.useState(null);
+    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = react_default.useState(false);
+    const [llmModal, setLlmModal] = react_default.useState(null);
+    const [llmDeleteConfirm, setLlmDeleteConfirm] = react_default.useState(null);
+    const llmReqSeqRef = react_default.useRef(0);
+    const llmModelInfoSeqRef = react_default.useRef(0);
+    const llmModalSessionRef = react_default.useRef(0);
+    const llmRowSeqRef = react_default.useRef(1);
+    const [comfyDirHint, setComfyDirHint] = react_default.useState(null);
+    const [installingTela, setInstallingTela] = react_default.useState(false);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
+          guide: remakeGuide,
+          frames: remakeGuideFrames,
+          fps: remakeGuideFps,
+          seconds: remakeGuideSeconds,
+          width: remakeGuideW,
+          height: remakeGuideH,
+          refs: remakeRefs,
+          refSemantics: "generic-references",
+          prompt: remakePrompt,
+          idea: remakeIdea,
+          skillNotes: remakeSkillNotes,
+          aspect: remakeAspect,
+          mp: remakeMP,
+          base: remakeBase,
+          baseFrame: remakeBaseFrame
+        }));
+      } catch {
+      }
+    }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
+    const [sceneGuide, setSceneGuide] = react_default.useState(() => readSceneDraft().guide || "");
+    const [sceneFrames, setSceneFrames] = react_default.useState(() => readSceneDraft().frames || 0);
+    const [sceneFps, setSceneFps] = react_default.useState(() => readSceneDraft().fps || 0);
+    const [sceneSeconds, setSceneSeconds] = react_default.useState(() => readSceneDraft().seconds || 0);
+    const [scenePxW, setScenePxW] = react_default.useState(() => readSceneDraft().width || 0);
+    const [scenePxH, setScenePxH] = react_default.useState(() => readSceneDraft().height || 0);
+    const [sceneRefs, setSceneRefs] = react_default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
+    const [scenePrompt, setScenePrompt] = react_default.useState(() => readSceneDraft().prompt || "");
+    const [sceneActiveRef, setSceneActiveRef] = react_default.useState(null);
+    const [sceneAspect, setSceneAspect] = react_default.useState(() => readSceneDraft().aspect || "auto");
+    const [sceneMP, setSceneMP] = react_default.useState(() => readSceneDraft().mp || "0.38");
+    const [sceneUpload, setSceneUpload] = react_default.useState(null);
+    const [imageName, setImageName] = react_default.useState(() => readImageModeDraft().text.name);
+    const [imageEditName2, setImageEditName2] = react_default.useState(() => readImageModeDraft().edit.name);
+    const [imageRedrawName2, setImageRedrawName2] = react_default.useState(() => readImageModeDraft().redraw.name);
+    const [imagePrompt, setImagePrompt] = react_default.useState(() => readImagePromptDraft(tab).text);
+    const [imageEditPrompt2, setImageEditPrompt2] = react_default.useState(() => readImagePromptDraft(tab).edit);
+    const [imageRedrawPrompt2, setImageRedrawPrompt2] = react_default.useState(() => readImagePromptDraft(tab).redraw);
+    const [imageAspect, setImageAspect] = react_default.useState(() => readImageModeDraft().text.aspect);
+    const [imageMP, setImageMP] = react_default.useState(() => readImageModeDraft().text.mp);
+    const [imageSeed, setImageSeed] = react_default.useState(() => readImageModeDraft().text.seed);
+    const [imageCount, setImageCount] = react_default.useState(() => readImageModeDraft().text.count);
+    const [imageEditMP2, setImageEditMP2] = react_default.useState(() => readImageModeDraft().edit.mp);
+    const [imageEditSeed2, setImageEditSeed2] = react_default.useState(() => readImageModeDraft().edit.seed);
+    const [imageEditCount2, setImageEditCount2] = react_default.useState(() => readImageModeDraft().edit.count);
+    const [imageEditSources, setImageEditSources] = react_default.useState(() => {
+      const draft = readImageDraft();
+      const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
+      const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
+      while (slots.length < 2) slots.push("");
+      return slots;
+    });
+    const [imageEditAspect2, setImageEditAspect2] = react_default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditDims, setImageEditDims] = react_default.useState({});
+    const [imageEditActive, setImageEditActive] = react_default.useState(null);
+    const [imageRedrawFocus, setImageRedrawFocus] = react_default.useState("");
+    const [imageRedrawSource, setImageRedrawSource] = react_default.useState(() => readImageDraft().redrawSource || "");
+    const [imageRedrawDenoise, setImageRedrawDenoise] = react_default.useState(() => {
+      const saved = readImageDraft().denoise;
+      const value = Number(saved);
+      return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
+    });
+    const [imageRedrawDims, setImageRedrawDims] = react_default.useState(null);
+    const [imageRedrawSeed2, setImageRedrawSeed2] = react_default.useState(() => readImageModeDraft().redraw.seed);
+    const [imageRedrawCount2, setImageRedrawCount2] = react_default.useState(() => readImageModeDraft().redraw.count);
+    const [imageRedrawMask, setImageRedrawMask] = react_default.useState(() => readImageDraft().redrawMask || "");
+    const [imageRedrawMaskDims, setImageRedrawMaskDims] = react_default.useState(null);
+    const [imageRedrawFacefix, setImageRedrawFacefix] = react_default.useState(() => Boolean(readImageDraft().redrawFacefix));
+    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = react_default.useState(
+      () => maskPxValue(readImageDraft().redrawMaskGrow)
+    );
+    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = react_default.useState(
+      () => maskPxValue(readImageDraft().redrawMaskFeather)
+    );
+    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = react_default.useState(
+      () => Boolean(readImageDraft().redrawMaskInvert)
+    );
+    const [imageRedrawRefs, setImageRedrawRefs] = react_default.useState(() => {
+      const saved = readImageDraft().redrawRefs;
+      const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
+      while (slots.length < 2) slots.push("");
+      return slots;
+    });
+    const [redrawMaskOpen, setRedrawMaskOpen] = react_default.useState(false);
+    const [imageProgress, setImageProgress] = react_default.useState(null);
+    const [imagePromptBusy, setImagePromptBusy] = react_default.useState(false);
+    const [imagePromptUndo, setImagePromptUndo] = react_default.useState("");
+    const [imageEditPromptBusy2, setImageEditPromptBusy2] = react_default.useState(false);
+    const [imageEditPromptUndo2, setImageEditPromptUndo2] = react_default.useState("");
+    const [imageRedrawPromptBusy2, setImageRedrawPromptBusy2] = react_default.useState(false);
+    const [imageRedrawPromptUndo2, setImageRedrawPromptUndo2] = react_default.useState("");
+    const [imageTextPromptSettings, setImageTextPromptSettings] = react_default.useState(() => readImagePromptSettings().text);
+    const [imageEditPromptSettings2, setImageEditPromptSettings2] = react_default.useState(() => readImagePromptSettings().edit);
+    const [imageRedrawPromptSettings2, setImageRedrawPromptSettings2] = react_default.useState(() => readImagePromptSettings().redraw);
+    const [imageTemplateManager, setImageTemplateManager] = react_default.useState(null);
+    const [imageResults, setImageResults] = react_default.useState(() => readImageResults2());
+    const [longForm, setLongForm] = react_default.useState(() => {
+      const fallback = freshLongForm();
+      try {
+        const raw = window.localStorage.getItem(LONG_KEY);
+        if (!raw) return fallback;
+        const saved = JSON.parse(raw) || {};
+        const segments = Array.isArray(saved.segments) && saved.segments.length ? saved.segments.map((seg) => ({
+          id: seg && seg.id ? seg.id : freshShotId(),
+          prompt: String(seg && seg.prompt || ""),
+          seconds: seg && seg.seconds !== void 0 && seg.seconds !== "" ? seg.seconds : 5
+        })) : fallback.segments;
+        return {
+          name: String(saved.name || ""),
+          idea: String(saved.idea || ""),
+          master: String(saved.master || ""),
+          first: String(saved.first || ""),
+          ratio: saved.ratio || fallback.ratio,
+          mp: saved.mp === void 0 || saved.mp === "" ? fallback.mp : saved.mp,
+          audio: ["generate", "none"].includes(saved.audio) ? saved.audio : fallback.audio,
+          segments,
+          mode: saved.mode === "manual" ? "manual" : "auto",
+          plan: saved.plan && Array.isArray(saved.plan.segments) ? saved.plan : null,
+          planMode: saved.plan && Array.isArray(saved.plan.segments) ? saved.planMode === "firstframe" ? "firstframe" : "text" : ""
+        };
+      } catch {
+        return fallback;
+      }
+    });
+    const [longPromptBusy, setLongPromptBusy] = react_default.useState(false);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(LONG_KEY, JSON.stringify({
+          name: longForm.name,
+          idea: longForm.idea,
+          master: longForm.master,
+          first: longForm.first,
+          ratio: longForm.ratio,
+          mp: longForm.mp,
+          audio: longForm.audio,
+          segments: longForm.segments,
+          mode: longForm.mode,
+          plan: longForm.plan,
+          planMode: longForm.planMode
+        }));
+      } catch {
+      }
+    }, [longForm]);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(SCENE_KEY, JSON.stringify({
+          guide: sceneGuide,
+          frames: sceneFrames,
+          fps: sceneFps,
+          seconds: sceneSeconds,
+          width: scenePxW,
+          height: scenePxH,
+          refs: sceneRefs,
+          prompt: scenePrompt,
+          aspect: sceneAspect,
+          mp: sceneMP
+        }));
+      } catch {
+      }
+    }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
+          name: imageName,
+          prompt: imagePrompt,
+          aspect: imageAspect,
+          mp: imageMP,
+          seed: imageSeed,
+          count: imageCount,
+          editPrompt: imageEditPrompt2,
+          redrawPrompt: imageRedrawPrompt2,
+          editName: imageEditName2,
+          editMP: imageEditMP2,
+          editSeed: imageEditSeed2,
+          editCount: imageEditCount2,
+          redrawName: imageRedrawName2,
+          redrawSeed: imageRedrawSeed2,
+          redrawCount: imageRedrawCount2,
+          editSlots: imageEditSources,
+          editAspect: imageEditAspect2,
+          redrawSource: imageRedrawSource,
+          denoise: imageRedrawDenoise,
+          redrawMask: imageRedrawMask,
+          redrawFacefix: imageRedrawFacefix,
+          redrawRefs: imageRedrawRefs,
+          redrawMaskGrow: imageRedrawMaskGrow,
+          redrawMaskFeather: imageRedrawMaskFeather,
+          redrawMaskInvert: imageRedrawMaskInvert
+        }));
+      } catch {
+      }
+    }, [
+      imageName,
+      imagePrompt,
+      imageEditPrompt2,
+      imageRedrawPrompt2,
+      imageAspect,
+      imageMP,
+      imageSeed,
+      imageCount,
+      imageEditName2,
+      imageEditMP2,
+      imageEditSeed2,
+      imageEditCount2,
+      imageRedrawName2,
+      imageRedrawSeed2,
+      imageRedrawCount2,
+      imageEditSources,
+      imageEditAspect2,
+      imageRedrawSource,
+      imageRedrawDenoise,
+      imageRedrawMask,
+      imageRedrawFacefix,
+      imageRedrawRefs,
+      imageRedrawMaskGrow,
+      imageRedrawMaskFeather,
+      imageRedrawMaskInvert
+    ]);
+    react_default.useEffect(() => {
+      try {
+        window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
+      } catch {
+      }
+    }, [imageResults]);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
+          text: imageTextPromptSettings,
+          edit: imageEditPromptSettings2,
+          redraw: imageRedrawPromptSettings2
+        }));
+      } catch {
+      }
+    }, [imageTextPromptSettings, imageEditPromptSettings2, imageRedrawPromptSettings2]);
+    const [remakeToolResult, setRemakeToolResult] = react_default.useState(null);
+    const [remakeUpload, setRemakeUpload] = react_default.useState(null);
+    const columnRef = react_default.useRef(null);
+    const [promptBusy, setPromptBusy] = react_default.useState(null);
+    const [undoMap, setUndoMap] = react_default.useState({});
+    const [checkingUpdate, setCheckingUpdate] = react_default.useState(false);
+    const [updateInfo, setUpdateInfo] = react_default.useState(null);
+    const [scanning, setScanning] = react_default.useState(false);
+    const [clips, setClips] = react_default.useState(null);
+    const [selected, setSelected] = react_default.useState({});
+    const [pendingDelete, setPendingDelete] = react_default.useState(null);
+    const [imageClips, setImageClips] = react_default.useState(null);
+    const [imagePage, setImagePage] = react_default.useState(1);
+    const [imagePageInfo, setImagePageInfo] = react_default.useState({ page: 1, pages: 1, total: 0 });
+    const [pendingImageDelete, setPendingImageDelete] = react_default.useState(null);
+    const [imageSelected, setImageSelected] = react_default.useState({});
+    async function loadImageLibrary(targetPage) {
+      const info = await call("GET", "/images?page=" + targetPage + "&size=48");
+      setImageClips(info.images || []);
+      setImagePageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
+      if (info.page !== targetPage) setImagePage(info.page || 1);
+    }
+    __name(loadImageLibrary, "loadImageLibrary");
+    const toggleImageSelected = /* @__PURE__ */ __name((target) => setImageSelected((prev) => {
+      const next = Object.assign({}, prev);
+      if (next[target]) delete next[target];
+      else next[target] = true;
+      return next;
+    }), "toggleImageSelected");
+    async function loadAllImagesForUpscale() {
+      const rows = [];
+      let page2 = 1;
+      let pages = 1;
+      while (page2 <= pages && page2 <= 200) {
+        const info = await call("GET", "/images?page=" + page2 + "&size=200");
+        rows.push(...info.images || []);
+        pages = info.pages || 1;
+        page2 += 1;
+      }
+      return rows;
+    }
+    __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
+    const [clearOpen, setClearOpen] = react_default.useState(false);
+    const [helpModal, setHelpModal] = react_default.useState("");
+    const [mergeList, setMergeList] = react_default.useState(null);
+    const [page, setPage] = react_default.useState(1);
+    const [pageInfo, setPageInfo] = react_default.useState({ page: 1, pages: 1, total: 0 });
+    const flash = /* @__PURE__ */ __name((text, tone) => {
+      setToast({ text, tone: tone || c.ok });
+      if (tone === c.error) {
+        fetch(API + "/diag", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: "client error: " + String(text).slice(0, 600) })
+        }).catch(() => void 0);
+      }
+    }, "flash");
+    react_default.useEffect(() => {
+      if (!toast) return void 0;
+      const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
+      return () => clearTimeout(timer);
+    }, [toast]);
+    const [state, setState] = react_default.useState(null);
+    const [promptPrefs, setPromptPrefs] = react_default.useState(loadPromptPrefs);
+    const [promptManager, setPromptManager] = react_default.useState(null);
+    const promptProfilesView = react_default.useMemo(() => {
+      const source = state && state.promptProfiles;
+      const base = fallbackPromptProfiles();
+      if (!source || typeof source !== "object") return base;
+      const out = {};
+      for (const group of PROMPT_GROUP_IDS) {
+        const list = Array.isArray(source[group]) ? source[group] : [];
+        out[group] = list.length ? list : base[group];
+      }
+      return out;
+    }, [state && state.promptProfiles]);
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
+      } catch {
+      }
+    }, [promptPrefs]);
+    react_default.useEffect(() => {
+      const source = state && state.promptProfiles;
+      if (!source) return;
+      setPromptPrefs((prev) => {
+        let changed = false;
+        const next = Object.assign({}, prev);
+        for (const group of PROMPT_GROUP_IDS) {
+          const list = Array.isArray(source[group]) ? source[group] : [];
+          const current = prev[group] || {};
+          if (list.length && !list.some((item) => item.id === current.profileId)) {
+            next[group] = Object.assign({}, current, { profileId: list[0].id });
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, [state && state.promptProfiles]);
+    function promptProfilesForGroup(group) {
+      return promptProfilesView[group] || fallbackPromptProfiles()[group] || [];
+    }
+    __name(promptProfilesForGroup, "promptProfilesForGroup");
+    function activePromptProfile(group) {
+      const list = promptProfilesForGroup(group);
+      const wanted = promptPrefs[group] && promptPrefs[group].profileId;
+      return list.find((item) => item.id === wanted) || list[0] || {
+        id: PROMPT_DEFAULT_IDS[group],
+        group,
+        name: PROMPT_DEFAULT_NAME,
+        rules: [],
+        extra: ""
+      };
+    }
+    __name(activePromptProfile, "activePromptProfile");
+    function changePromptProfile(group, profileId) {
+      const list = promptProfilesForGroup(group);
+      if (!list.some((item) => item.id === profileId)) return;
+      setPromptPrefs((prev) => Object.assign({}, prev, {
+        [group]: Object.assign({}, prev[group] || {}, { profileId })
+      }));
+    }
+    __name(changePromptProfile, "changePromptProfile");
+    function openPromptManager(group) {
+      if (!state || !state.promptProfiles) {
+        flash("提示词风格还在读取，请稍后再试", c.warn);
+        return;
+      }
+      setPromptManager({
+        group: PROMPT_GROUP_IDS.includes(group) ? group : promptGroupForTab(tab),
+        stamp: Date.now() + Math.random()
+      });
+    }
+    __name(openPromptManager, "openPromptManager");
+    async function savePromptProfileEdits(profileList) {
+      const out = await call("POST", "/prompt-profiles/save", { profiles: profileList });
+      if (out && out.promptProfiles) {
+        setState((prev) => prev ? Object.assign({}, prev, { promptProfiles: out.promptProfiles }) : prev);
+      }
+      flash("提示词风格已保存", c.ok);
+    }
+    __name(savePromptProfileEdits, "savePromptProfileEdits");
+    const updateImagePromptTemplates = /* @__PURE__ */ __name((mode, templates) => {
+      const apply = /* @__PURE__ */ __name((setter) => setter((prev) => {
+        const nextTemplates = sanitizeImageTemplates(templates);
+        return Object.assign({}, prev, {
+          templates: nextTemplates,
+          fixedBaseId: nextTemplates.some((item) => item.id === prev.fixedBaseId) ? prev.fixedBaseId : ""
+        });
+      }), "apply");
+      if (mode === "edit") apply(setImageEditPromptSettings2);
+      else if (mode === "redraw") apply(setImageRedrawPromptSettings2);
+      else apply(setImageTextPromptSettings);
+    }, "updateImagePromptTemplates");
+    const setImagePromptFixedBase = /* @__PURE__ */ __name((mode, fixedBaseId) => {
+      const apply = /* @__PURE__ */ __name((setter) => setter((prev) => Object.assign({}, prev, { fixedBaseId })), "apply");
+      if (mode === "edit") apply(setImageEditPromptSettings2);
+      else if (mode === "redraw") apply(setImageRedrawPromptSettings2);
+      else apply(setImageTextPromptSettings);
+    }, "setImagePromptFixedBase");
+    function imagePromptSettingsForMode(mode) {
+      if (mode === "edit") return imageEditPromptSettings2;
+      if (mode === "redraw") return imageRedrawPromptSettings2;
+      return imageTextPromptSettings;
+    }
+    __name(imagePromptSettingsForMode, "imagePromptSettingsForMode");
+    const openImageTemplateManager = /* @__PURE__ */ __name((mode, modeLabel, options) => {
+      setImageTemplateManager(Object.assign({
+        mode,
+        modeLabel,
+        startNew: false,
+        initialName: "",
+        initialText: "",
+        stamp: Date.now() + Math.random()
+      }, options || {}));
+    }, "openImageTemplateManager");
+    const [busy, setBusy] = react_default.useState(false);
+    const [drafts, setDrafts] = react_default.useState(() => {
+      const fresh = /* @__PURE__ */ __name((mode) => ({
+        version: 2,
+        shots: [newShot(mode === "fl" ? "generate" : "auto")]
+      }), "fresh");
+      try {
+        const raw = window.localStorage.getItem(DRAFT_KEY);
+        if (!raw) return { fl: fresh("fl"), ref: fresh("ref") };
+        const saved = JSON.parse(raw);
+        const migrating = saved.version !== 2;
+        const carried = {
+          ratio: saved.ratio || "9:16",
+          mp: saved.mp === void 0 || saved.mp === "" ? 1 : saved.mp,
+          audio: saved.audio || "generate",
+          manual: Boolean(saved.manual),
+          sizeText: saved.sizeText || "",
+          framesText: saved.framesText || ""
+        };
+        const reviveWith = /* @__PURE__ */ __name((shot, mode) => {
+          const merged = Object.assign(newShot(mode === "fl" ? "generate" : "auto"), carried, shot);
+          merged.id = shot && shot.id ? shot.id : freshShotId();
+          if (migrating && !merged.seed) merged.seed = "-1";
+          if (mode === "fl" && merged.audio === "auto") merged.audio = "generate";
+          return merged;
+        }, "reviveWith");
+        const reviveForm = /* @__PURE__ */ __name((bucket2, mode) => {
+          if (!bucket2) return null;
+          if (Array.isArray(bucket2.shots) && bucket2.shots.length) {
+            return { version: 2, shots: bucket2.shots.map((shot) => reviveWith(shot, mode)) };
+          }
+          if (bucket2.first || bucket2.last || bucket2.prompt) {
+            return {
+              version: 2,
+              shots: [reviveWith({
+                first: bucket2.first,
+                last: bucket2.last,
+                prompt: bucket2.prompt,
+                seconds: bucket2.seconds,
+                seed: bucket2.seed
+              }, mode)]
+            };
+          }
+          return null;
+        }, "reviveForm");
+        if (saved.version === 3 && saved.tabs) {
+          return {
+            fl: reviveForm(saved.tabs.fl, "fl") || fresh("fl"),
+            ref: reviveForm(saved.tabs.ref, "ref") || fresh("ref")
+          };
+        }
+        return { fl: reviveForm(saved, "fl") || fresh("fl"), ref: fresh("ref") };
+      } catch {
+      }
+      return { fl: fresh("fl"), ref: fresh("ref") };
+    });
+    const bucket = tab === "ref" ? "ref" : "fl";
+    const form = drafts[bucket];
+    const setForm = react_default.useCallback((updater) => {
+      setDrafts((prev) => {
+        const current = prev[bucket];
+        const next = typeof updater === "function" ? updater(current) : updater;
+        return Object.assign({}, prev, { [bucket]: next });
+      });
+    }, [bucket]);
+    const [slot, setSlot] = react_default.useState(null);
+    react_default.useEffect(() => {
+      setSlot(null);
+    }, [tab]);
+    const [longSlot, setLongSlot] = react_default.useState(false);
+    const [videoAudioMeta, setVideoAudioMeta] = react_default.useState({});
+    const [audioPanelsOpen, setAudioPanelsOpen] = react_default.useState({});
+    const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
+    react_default.useEffect(() => {
+      const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
+      const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
+      if (!missing.length) return void 0;
+      let alive = true;
+      Promise.all(missing.map(async (file) => {
+        try {
+          const response = await fetch(API + "/clip-meta?path=" + encodeURIComponent(file));
+          const info = response.ok ? await response.json() : null;
+          return [file, info && typeof info.hasAudio === "boolean" ? info.hasAudio : null];
+        } catch {
+          return [file, null];
+        }
+      })).then((pairs) => {
+        if (!alive) return;
+        setVideoAudioMeta((prev) => {
+          const next = Object.assign({}, prev);
+          for (const [file, hasAudio] of pairs) next[file] = hasAudio;
+          return next;
+        });
+      });
+      return () => {
+        alive = false;
+      };
+    }, [referenceVideoKey, videoAudioMeta]);
+    react_default.useEffect(() => {
+      if (!form || !Array.isArray(form.shots)) return;
+      const needsFix = form.shots.some((shot) => {
+        if (shot.audio !== "forced") return false;
+        const map = buildTelaReferenceLabels(shot, videoAudioMeta);
+        return !map.forcedAllowed;
+      });
+      if (!needsFix) return;
+      setForm((prev) => {
+        let changed = false;
+        const shots = prev.shots.map((shot) => {
+          if (shot.audio !== "forced") return shot;
+          const map = buildTelaReferenceLabels(shot, videoAudioMeta);
+          if (map.forcedAllowed) return shot;
+          changed = true;
+          return Object.assign({}, shot, { audio: "auto" });
+        });
+        return changed ? Object.assign({}, prev, { shots }) : prev;
+      });
+    }, [form.shots, videoAudioMeta, setForm]);
+    react_default.useEffect(() => {
+      const candidates = /* @__PURE__ */ new Set();
+      const add = /* @__PURE__ */ __name((value) => {
+        if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
+      }, "add");
+      add(remakeGuide);
+      add(remakeBase);
+      for (const row of remakeRefs || []) add(row && row.path);
+      add(sceneGuide);
+      for (const row of sceneRefs || []) add(row && row.path);
+      for (const bucketName of ["fl", "ref"]) {
+        for (const shot of drafts[bucketName] && drafts[bucketName].shots || []) {
+          add(shot.first);
+          add(shot.last);
+          for (let n = 1; n <= 9; n += 1) add(shot["ref" + n]);
+          for (let n = 1; n <= 4; n += 1) add(shot["audio" + n]);
+        }
+      }
+      const list = [...candidates];
+      if (!list.length) return void 0;
+      let alive = true;
+      call("POST", "/check-paths", { paths: list }).then((out) => {
+        if (!alive) return;
+        const map = out && out.exists || {};
+        const ok = /* @__PURE__ */ __name((value) => !value || map[value] !== false, "ok");
+        const missing = list.filter((item) => map[item] === false);
+        if (!missing.length) return;
+        flash("草稿里有 " + missing.length + " 个文件已不在（目录变了或被删了），已自动去掉", c.warn);
+        if (remakeGuide && !ok(remakeGuide)) {
+          setRemakeGuide("");
+          setRemakeGuideFrames(0);
+          setRemakeGuideFps(0);
+          setRemakeGuideSeconds(0);
+          setRemakeGuideW(0);
+          setRemakeGuideH(0);
+        }
+        if (remakeBase && !ok(remakeBase)) {
+          setRemakeBase("");
+          setRemakeBaseFrame(0);
+        }
+        setRemakeRefs((prev) => normalizeRefSlots((prev || []).map((row) => ok(row && row.path) ? row : { path: "", pin: "" }), 4));
+        if (sceneGuide && !ok(sceneGuide)) {
+          setSceneGuide("");
+          setSceneFrames(0);
+          setSceneFps(0);
+          setSceneSeconds(0);
+          setScenePxW(0);
+          setScenePxH(0);
+        }
+        setSceneRefs((prev) => normalizeRefSlots((prev || []).map((row) => ok(row && row.path) ? row : { path: "", pin: "" }), 2));
+        setDrafts((prev) => {
+          let changed = false;
+          const fixBucket = /* @__PURE__ */ __name((bucketName) => {
+            if (!prev[bucketName]) return prev[bucketName];
+            let bucketChanged = false;
+            const shots = (prev[bucketName].shots || []).map((shot) => {
+              const copy = Object.assign({}, shot);
+              for (const key of ["first", "last"]) {
+                if (copy[key] && !ok(copy[key])) {
+                  copy[key] = "";
+                  bucketChanged = true;
+                }
+              }
+              for (let n = 1; n <= 9; n += 1) {
+                const key = "ref" + n;
+                if (copy[key] && !ok(copy[key])) {
+                  copy[key] = "";
+                  bucketChanged = true;
+                }
+              }
+              for (let n = 1; n <= 4; n += 1) {
+                const key = "audio" + n;
+                if (copy[key] && !ok(copy[key])) {
+                  copy[key] = "";
+                  bucketChanged = true;
+                }
+              }
+              return copy;
+            });
+            if (!bucketChanged) return prev[bucketName];
+            changed = true;
+            return Object.assign({}, prev[bucketName], { shots });
+          }, "fixBucket");
+          const next = Object.assign({}, prev, { fl: fixBucket("fl"), ref: fixBucket("ref") });
+          return changed ? next : prev;
+        });
+      }).catch(() => void 0);
+      return () => {
+        alive = false;
+      };
+    }, []);
+    const patch = /* @__PURE__ */ __name((part) => setForm((prev) => Object.assign({}, prev, part)), "patch");
+    const patchShot = /* @__PURE__ */ __name((id, part) => setForm((prev) => Object.assign({}, prev, {
+      shots: prev.shots.map((shot) => shot.id === id ? Object.assign({}, shot, part) : shot)
+    })), "patchShot");
+    const addShot = /* @__PURE__ */ __name(() => setForm((prev) => {
+      const last = prev.shots[prev.shots.length - 1];
+      const defaultAudio = bucket === "fl" ? "generate" : "auto";
+      return Object.assign({}, prev, {
+        shots: prev.shots.concat([Object.assign(newShot(defaultAudio), {
+          seconds: last ? last.seconds : 15,
+          seed: last ? last.seed : "",
+          ratio: last ? last.ratio : "9:16",
+          mp: last ? last.mp : 1,
+          audio: last ? bucket === "fl" && last.audio === "auto" ? "generate" : last.audio : defaultAudio
+        })])
+      });
+    }), "addShot");
+    const removeShot = /* @__PURE__ */ __name((id) => {
+      if (slot && slot.shotId === id) setSlot(null);
+      setForm((prev) => prev.shots.length <= 1 ? prev : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) }));
+    }, "removeShot");
+    const framesFor = /* @__PURE__ */ __name((shot) => shot.manual ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds)) : framesForSeconds(shot.seconds), "framesFor");
+    const sizeFor = /* @__PURE__ */ __name((shot) => {
+      if (shot.manual) {
+        const manual = normalizeSize(shot.sizeText);
+        if (manual) return manual;
+      }
+      const solved = solveSize(RATIO_MAP[shot.ratio] || RATIOS[0][1], shot.mp);
+      return solved.w + "x" + solved.h;
+    }, "sizeFor");
+    const mpFor = /* @__PURE__ */ __name((shot) => {
+      const [w, hh] = sizeFor(shot).split("x").map(Number);
+      return (w * hh / 1048576).toFixed(2);
+    }, "mpFor");
+    const estimate = /* @__PURE__ */ __name((shot) => {
+      const [w, hh] = sizeFor(shot).split("x").map(Number);
+      const mp = w * hh / 1048576;
+      const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
+      return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
+    }, "estimate");
+    react_default.useEffect(() => {
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
+      } catch {
+      }
+    }, [drafts, tab]);
+    react_default.useEffect(() => {
+      if (tab !== "feature") return void 0;
+      const onPaste2 = /* @__PURE__ */ __name((event) => {
+        if (!workbenchOwnsPaste(event)) return;
+        const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
+        const image = items.find((entry) => entry.type && entry.type.indexOf("image/") === 0);
+        if (!image) return;
+        const file = image.getAsFile();
+        if (!file) return;
+        const name = file.name || "paste-" + Date.now() + ".png";
+        fetch(API + "/upload?name=" + encodeURIComponent(name), {
+          method: "POST",
+          headers: { "Content-Type": file.type || "image/png" },
+          body: file
+        }).then((response) => response.json()).then((payload) => {
+          if (!payload || !payload.path) return;
+          setLongForm((prev) => Object.assign({}, prev, { first: payload.path }));
+          flash("已粘贴为第 1 段首帧", c.ok);
+        }).catch(() => void 0);
+      }, "onPaste");
+      window.addEventListener("paste", onPaste2);
+      return () => window.removeEventListener("paste", onPaste2);
+    }, [tab]);
+    const refresh = react_default.useCallback(async () => {
+      try {
+        const next = await call("GET", "/state");
+        setState(next);
+      } catch (error) {
+        flash(String(error.message || error), c.error);
+      }
+    }, []);
+    const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
+    react_default.useEffect(() => {
+      if (tab !== "upscale") return void 0;
+      refresh();
+      let alive = true;
+      loadAllImagesForUpscale().then((rows) => {
+        if (alive) setUpscaleLibraryImages(rows);
+      }).catch(() => {
+        if (alive) setUpscaleLibraryImages((prev) => prev || []);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [tab, upscaleDoneCount, refresh]);
+    const stateRef = react_default.useRef(null);
+    react_default.useEffect(() => {
+      stateRef.current = state;
+    }, [state]);
+    react_default.useEffect(() => {
+      refresh();
+      let stream = null;
+      let fallback = null;
+      if (typeof window.EventSource !== "function") {
+        fallback = setInterval(refresh, 1e4);
+        return () => clearInterval(fallback);
+      }
+      stream = new window.EventSource(API + "/events");
+      stream.onmessage = (event) => {
+        let frame = null;
+        try {
+          frame = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        if (!frame) return;
+        setState((prev) => {
+          if (!prev) return prev;
+          const known = new Map((prev.jobs || []).map((job) => [job.id, job]));
+          const jobs2 = (frame.jobs || []).map((job) => Object.assign({}, known.get(job.id) || {}, job));
+          return Object.assign({}, prev, {
+            engine: Object.assign({}, prev.engine, frame.engine || {}),
+            jobs: jobs2,
+            imageBusy: Boolean(frame.imageBusy),
+            imageTools: frame.imageTools || prev.imageTools,
+            sys: frame.sys || prev.sys,
+            // Without this the upscale list only refreshed on a full /state,
+            // so a running job looked frozen at "排队中".
+            upscales: Array.isArray(frame.upscales) ? frame.upscales : prev.upscales,
+            longFilm: frame.longFilm || prev.longFilm
+          });
+        });
+      };
+      stream.onerror = () => {
+        if (!fallback) fallback = setInterval(refresh, 15e3);
+      };
+      stream.onopen = () => {
+        if (fallback) {
+          clearInterval(fallback);
+          fallback = null;
+        }
+      };
+      return () => {
+        if (stream) stream.close();
+        if (fallback) clearInterval(fallback);
+      };
+    }, [refresh]);
+    const run = /* @__PURE__ */ __name(async (fn) => {
+      setBusy(true);
+      try {
+        await fn();
+      } catch (error) {
+        const payload = error && error.payload;
+        if (payload && payload.code === "MODEL_CONFIG_INVALID") {
+          setPreflight({
+            pageId: payload.pageId || "",
+            versionId: payload.versionId || "",
+            details: payload.details || {},
+            message: payload.error || String(error.message || error)
+          });
+        } else {
+          const at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
+          flash(at + " · " + String(error.message || error), c.error);
+        }
+      } finally {
+        setBusy(false);
+        refresh();
+      }
+    }, "run");
+    const toggleImageTools = /* @__PURE__ */ __name(() => run(async () => {
+      const enabled = Boolean(state && state.imageTools && state.imageTools.enabled);
+      const out = await call("POST", "/image-tools", { enabled: !enabled });
+      const nextInfo = out && out.imageTools ? out.imageTools : null;
+      if (nextInfo) {
+        setState((prev) => prev ? Object.assign({}, prev, { imageTools: nextInfo }) : prev);
+      }
+      if (!enabled && nextInfo && nextInfo.enabled && nextInfo.partial) {
+        const readyPages = Array.isArray(nextInfo.readyPages) ? nextInfo.readyPages : [];
+        const hasText = readyPages.includes("image");
+        const activeLabel = uiLang === "en" ? hasText ? "text to image" : "image edit" : hasText ? "文生图" : "图生图";
+        const missingLabel = uiLang === "en" ? hasText ? "image edit" : "text to image" : hasText ? "图生图" : "文生图";
+        const detail = String(nextInfo.errorDetail || nextInfo.error || "");
+        flash(uiLang === "en" ? "Enabled " + activeLabel + "; " + missingLabel + " is not ready yet" + (detail ? ": " + detail : ".") : "已开启" + activeLabel + "；" + missingLabel + "暂不可用" + (detail ? "：" + detail : ""), c.warn);
+        return;
+      }
+      if (!enabled && nextInfo && nextInfo.error) {
+        flash(String(nextInfo.errorDetail || nextInfo.error), c.error);
+        return;
+      }
+      flash(uiLang === "en" ? enabled ? "Disabled DSH local image generation / editing." : "Enabled DSH local image generation / editing." : enabled ? "已关闭 DSH 本地生图 / 改图能力" : "已开启 DSH 本地生图 / 改图能力", c.ok);
+    }), "toggleImageTools");
+    const dismissImageToolsIssue = /* @__PURE__ */ __name(async () => {
+      try {
+        const out = await call("POST", "/image-tools", { dismiss: true });
+        if (out && out.imageTools) {
+          setState((prev) => prev ? Object.assign({}, prev, { imageTools: out.imageTools }) : prev);
+        }
+      } catch (error) {
+        flash(String(error && error.message || error), c.error);
+      }
+    }, "dismissImageToolsIssue");
+    const openModelEditor = /* @__PURE__ */ __name((pageId, versionId, options) => {
+      const opts = options || {};
+      setVersionManager(null);
+      setModelConfigHome(false);
+      setModelEditor({
+        pageId: pageId || "fl",
+        versionId: versionId || "",
+        newKind: opts.newKind || "",
+        startNew: Boolean(opts.startNew),
+        returnHome: Boolean(opts.returnHome),
+        stamp: Date.now() + Math.random()
+      });
+    }, "openModelEditor");
+    const openModelHome = /* @__PURE__ */ __name(() => {
+      setVersionManager(null);
+      setModelEditor(null);
+      setModelConfigHome(true);
+    }, "openModelHome");
+    const openVersionManager = /* @__PURE__ */ __name((pageId) => setVersionManager({ pageId }), "openVersionManager");
+    const activateModelVersion = /* @__PURE__ */ __name((pageId, versionId) => run(async () => {
+      await call("POST", "/model-config/active", { page: pageId, versionId });
+      flash("已切换模型版本，生成时会自动应用", c.ok);
+    }), "activateModelVersion");
+    const duplicateModelVersion = /* @__PURE__ */ __name((pageId, versionId) => run(async () => {
+      await call("POST", "/model-config/duplicate", { page: pageId, versionId });
+      flash("已复制模型版本", c.ok);
+    }), "duplicateModelVersion");
+    const deleteModelVersion = /* @__PURE__ */ __name((pageId, versionId) => run(async () => {
+      await call("POST", "/model-config/delete", { page: pageId, versionId });
+      flash("已删除模型版本", c.ok);
+    }), "deleteModelVersion");
+    const ensureEngineForPage = /* @__PURE__ */ __name(async (pageId, versionId) => {
+      const body = { page: pageId };
+      if (versionId) body.versionId = versionId;
+      await call("POST", "/engine/ensure", body);
+    }, "ensureEngineForPage");
+    const switchCurrentEngine = /* @__PURE__ */ __name((pageId) => run(async () => {
+      await ensureEngineForPage(pageId);
+      flash("引擎已切换到当前模型版本", c.ok);
+    }), "switchCurrentEngine");
+    const [switching, setSwitching] = react_default.useState(false);
+    const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
+      setSwitching(true);
+      try {
+        const out = await call("POST", "/switch", { preset: presetPath });
+        if (out && out.error) throw new Error(out.error);
+        flash("引擎启动成功", c.ok);
+      } finally {
+        setSwitching(false);
+      }
+    }), "switchPipeline");
+    const closePresetForm = /* @__PURE__ */ __name(() => {
+      const dirty = Boolean(presetForm && presetForm.dirty) || String(presetTextEncoder).trim() !== String(presetTextEncoderBase.current).trim() || Object.values(presetDrafts.current).some((draft) => draft && draft.dirty && (!presetForm || draft.target !== presetForm.target));
+      if (dirty) setPresetCloseOpen(true);
+      else setPresetForm(null);
+    }, "closePresetForm");
+    const openPresetForm = /* @__PURE__ */ __name((target) => run(async () => {
+      const opening = !presetForm;
+      if (presetForm) {
+        if (presetForm.target && presetForm.target !== target) {
+          presetDrafts.current[presetForm.target] = Object.assign({}, presetForm, { saving: false, error: "" });
+        }
+      } else {
+        presetDrafts.current = {};
+      }
+      const cached = presetDrafts.current[target];
+      if (cached) {
+        setPresetForm(Object.assign({}, cached, { saving: false, error: "" }));
+        return;
+      }
+      const data = await call("GET", "/preset-config?target=" + encodeURIComponent(target));
+      if (opening) {
+        const encoder = String(data.textEncoder || "");
+        presetTextEncoderBase.current = encoder;
+        setPresetTextEncoder(encoder);
+      }
+      const keys = data.keys || {};
+      const form2 = {
+        target: data.target,
+        label: data.label,
+        file: data.file,
+        exists: data.exists,
+        fixed: data.fixed,
+        models: data.models || [],
+        loras: data.loras || [],
+        checkpoint: keys.checkpoint || "",
+        manualPath: "",
+        lora: data.loraFile || "none",
+        loraStrength: data.loraStrength || "1.0",
+        sampler: keys.sampler || "",
+        cfg: keys.cfg || "",
+        knots: keys.knots || "",
+        spark: (keys.spark || "on") !== "off",
+        saving: false,
+        error: "",
+        dirty: false
+      };
+      presetDrafts.current[target] = form2;
+      setPresetForm(form2);
+    }), "openPresetForm");
+    const savePresetForm = /* @__PURE__ */ __name(() => {
+      const form2 = presetForm;
+      if (!form2) return;
+      const encoderValue = String(presetTextEncoder).trim();
+      const encoderChanged = encoderValue !== String(presetTextEncoderBase.current).trim();
+      const valid = /* @__PURE__ */ __name((item) => Boolean(item && (item.checkpoint || String(item.manualPath || "").trim())), "valid");
+      const pending = /* @__PURE__ */ new Map();
+      for (const [key, draft] of Object.entries(presetDrafts.current)) {
+        if (draft && draft.dirty) pending.set(draft.target || key, Object.assign({}, draft, { target: draft.target || key }));
+      }
+      if (form2.dirty || valid(form2)) pending.set(form2.target, form2);
+      const order = ["fl", "ref", "remake", "scene"];
+      const forms = [...pending.values()].sort((a, b) => {
+        const ia = order.indexOf(a.target);
+        const ib = order.indexOf(b.target);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+      if (!forms.length && !encoderChanged) {
+        flash("没有需要保存的改动", c.warn);
+        return;
+      }
+      run(async () => {
+        setPresetForm(Object.assign({}, form2, { saving: true, error: "" }));
+        try {
+          const saved = [];
+          for (const item of forms) {
+            const body = {
+              target: item.target,
+              checkpoint: String(item.manualPath || "").trim() || item.checkpoint
+            };
+            if (!item.fixed) {
+              body.lora = item.lora;
+              body.loraStrength = Number(item.loraStrength);
+              body.sampler = item.sampler;
+              body.cfg = item.cfg;
+              body.knots = item.knots;
+              body.spark = item.spark;
+            }
+            try {
+              const out = await call("POST", "/preset-save", body);
+              saved.push(String(out.file || "").split(/[\\/]/).pop());
+            } catch (error) {
+              throw new Error((item.label || item.target) + "：" + String(error.message || error));
+            }
+          }
+          if (encoderChanged) {
+            await call("POST", "/settings", { textEncoder: encoderValue });
+            presetTextEncoderBase.current = encoderValue;
+            setPresetTextEncoder(encoderValue);
+          }
+          const bits = [];
+          if (saved.length) bits.push("已保存：" + saved.join("、"));
+          if (encoderChanged) bits.push("文本编码器已更新");
+          flash(bits.join("；"), c.ok);
+          presetDrafts.current = {};
+          setPresetForm(null);
+        } catch (error) {
+          setPresetForm(Object.assign({}, form2, { saving: false, error: String(error.message || error) }));
+        }
+      });
+    }, "savePresetForm");
+    const DEFAULT_ENGINE_OPTS = {
+      ramBudget: "",
+      qkvChunk: "",
+      preloadCodecs: "",
+      refinerResidency: "",
+      cudaGraph: "",
+      strictFastpath: "",
+      swigluQuant: "",
+      sparkReblockReuse: "",
+      quantText: "auto",
+      quantDit: "",
+      quantAttn: "",
+      quantAttnDense: "",
+      quantAttnSparse: "",
+      quantVaeVideoEnc: "",
+      quantVaeVideoDec: "",
+      videoCodec: "",
+      crf: "",
+      pixFmt: "",
+      videoPreset: "",
+      metadata: "",
+      imageOutputFormat: "png",
+      extraArgs: ""
+    };
+    const openSettings = /* @__PURE__ */ __name(() => run(async () => {
+      const info = await call("GET", "/settings");
+      const s = info && info.settings || {};
+      const eff = info && info.effective || {};
+      setSettingsForm({
+        exe: s.exe || "",
+        modelsDir: s.modelsDir || "",
+        comfyDir: s.comfyDir || "",
+        port: String(s.port || eff.configuredPort || 8765),
+        activePort: eff.port || 8765,
+        engineRunning: Boolean(eff.engineRunning),
+        idleFreeMin: String(s.idleFreeMin ?? 10),
+        idleStopMin: String(s.idleStopMin ?? 60),
+        vramBudget: s.vramBudget || "auto",
+        gpuLimit: String(s.gpuLimit ?? 100),
+        engineOptions: Object.assign({}, DEFAULT_ENGINE_OPTS, s.engineOptions || {}),
+        extraArgsWarnings: Array.isArray(info && info.extraArgsWarnings) ? info.extraArgsWarnings : [],
+        saving: false,
+        error: ""
+      });
+    }), "openSettings");
+    const persistSettings = /* @__PURE__ */ __name((form2) => {
+      run(async () => {
+        setSettingsForm(Object.assign({}, form2, { saving: true, error: "" }));
+        try {
+          const out = await call("POST", "/settings", {
+            exe: form2.exe,
+            modelsDir: form2.modelsDir,
+            comfyDir: form2.comfyDir,
+            port: form2.port,
+            idleFreeMin: form2.idleFreeMin,
+            idleStopMin: form2.idleStopMin,
+            vramBudget: form2.vramBudget,
+            gpuLimit: Number(form2.gpuLimit),
+            engineOptions: form2.engineOptions
+          });
+          setUpdateInfo(null);
+          if (out && out.extraArgsWarnings && out.extraArgsWarnings.length) {
+            flash(uiLang === "en" ? out.restartRequired ? "Saved with warnings; restart engine to apply" : "Saved with warnings" : out.restartRequired ? "已保存（存在参数冲突提示），重启引擎后生效" : "已保存（存在参数冲突提示）", c.warn);
+          } else {
+            flash(uiLang === "en" ? out && out.restartRequired ? "Engine settings saved; restart engine to apply" : "Engine settings saved" : out && out.restartRequired ? "引擎设置已保存，重启引擎后生效" : "引擎设置已保存", out && out.restartRequired ? c.warn : c.ok);
+          }
+          setSettingsForm(null);
+          refresh();
+        } catch (error) {
+          setSettingsForm(Object.assign({}, form2, { saving: false, error: String(error.message || error) }));
+        }
+      });
+    }, "persistSettings");
+    const saveSettings = /* @__PURE__ */ __name(() => {
+      const form2 = settingsForm;
+      if (!form2) return;
+      persistSettings(form2);
+    }, "saveSettings");
+    const suggestLlmRoute = /* @__PURE__ */ __name((source) => {
+      let candidate = String(source || "").trim();
+      if (!candidate) return "";
+      if (/^https?:\/\//i.test(candidate)) {
+        try {
+          const host = new URL(candidate).hostname.toLowerCase();
+          candidate = host.replace(/^api\./, "").replace(/\.(com|cn|io|ai|net|org|dev|app|co|local)$/i, "");
+        } catch {
+        }
+      }
+      let slug = candidate.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/-{2,}/g, "-");
+      if (!slug) return "";
+      if (!/^[a-z]/.test(slug)) slug = "custom-" + slug;
+      return slug.slice(0, 48).replace(/-+$/g, "");
+    }, "suggestLlmRoute");
+    const nextLlmRowKey = /* @__PURE__ */ __name(() => {
+      const key = "llm-row-" + llmRowSeqRef.current;
+      llmRowSeqRef.current += 1;
+      return key;
+    }, "nextLlmRowKey");
+    const emptyProviderDraft = /* @__PURE__ */ __name(() => ({
+      editing: false,
+      isCatalog: false,
+      baseURLDirty: false,
+      route: "",
+      routeTouched: false,
+      displayName: "",
+      api: "openai-completions",
+      baseURL: "",
+      apiKey: "",
+      clearKey: false,
+      apiKeyEnv: "",
+      apiKeyConfigured: false,
+      models: [],
+      discovered: [],
+      discoverFilter: "",
+      discovering: false,
+      setAsActive: true,
+      saving: false,
+      error: ""
+    }), "emptyProviderDraft");
+    const syncHostLlmState = /* @__PURE__ */ __name((snapshot) => {
+      if (!snapshot) return;
+      const sel = snapshot.selection ? snapshot.selection : { mode: "default", provider: "", model: "" };
+      setState((curr) => curr && Object.assign({}, curr, {
+        engine: Object.assign({}, curr.engine, {
+          model: snapshot.active || null,
+          llmConfig: sel
+        })
+      }));
+    }, "syncHostLlmState");
+    const nextLlmModalFromSnapshot = /* @__PURE__ */ __name((prev, snapshot, extra) => {
+      if (!prev) return prev;
+      const sel = snapshot && snapshot.selection ? snapshot.selection : { mode: "default", provider: "", model: "" };
+      const active2 = snapshot && snapshot.active ? snapshot.active : null;
+      const providers = snapshot && Array.isArray(snapshot.providers) ? snapshot.providers : [];
+      const ntrAgents = snapshot && Array.isArray(snapshot.ntrAgents) ? snapshot.ntrAgents : [];
+      const pickedProvider = sel.mode === "dsh" && sel.provider ? sel.provider : prev.provider && providers.some((p) => p.id === prev.provider) ? prev.provider : providers[0] ? providers[0].id : "";
+      const providerObj = providers.find((p) => p.id === pickedProvider);
+      const providerModels = providerObj && Array.isArray(providerObj.models) ? providerObj.models : [];
+      const pickedModel = sel.mode === "dsh" && sel.provider === pickedProvider && sel.model ? sel.model : prev.provider === pickedProvider && providerModels.some((m) => m.id === prev.model) ? prev.model : providerModels[0] ? providerModels[0].id : "";
+      const pickedDshEffort = sel.mode === "dsh" && sel.provider === pickedProvider && sel.model === pickedModel ? sel.reasoningEffort || "" : prev.provider === pickedProvider && prev.model === pickedModel ? prev.dshEffort || "" : "";
+      const pickedNtrAgent = sel.mode === "ntr" && sel.provider ? sel.provider : prev.ntrAgent && ntrAgents.some((a) => a.id === prev.ntrAgent) ? prev.ntrAgent : ntrAgents[0] ? ntrAgents[0].id : "";
+      const pickedNtrModel = sel.mode === "ntr" && sel.provider === pickedNtrAgent ? sel.model || "" : prev.ntrAgent === pickedNtrAgent ? prev.ntrModel || "" : "";
+      const pickedNtrEffort = sel.mode === "ntr" && sel.provider === pickedNtrAgent && (sel.model || "") === pickedNtrModel ? sel.reasoningEffort || "" : prev.ntrAgent === pickedNtrAgent && (prev.ntrModel || "") === pickedNtrModel ? prev.ntrEffort || "" : "";
+      const nextProvider = extra && extra.keepDraft ? prev.provider : pickedProvider;
+      const nextModel = extra && extra.keepDraft ? prev.model : pickedModel;
+      const nextModelKey = nextProvider && nextModel ? nextProvider + "\0" + nextModel : "";
+      const nextModelObj = (providers.find((p) => p.id === nextProvider) || { models: [] }).models.find((m) => m.id === nextModel) || null;
+      const keepPrevReasoning = Boolean(extra && extra.keepDraft && prev.dshModelReasoningKey === nextModelKey && prev.dshModelReasoning !== null);
+      const reuseActiveReasoning = !extra?.keepDraft && active2 && active2.source !== "ntr" && active2.provider === nextProvider && active2.model === nextModel && snapshot && snapshot.activeReasoning !== void 0 && snapshot.activeReasoning !== null;
+      const hasSeededReasoning = Boolean(keepPrevReasoning || reuseActiveReasoning || nextModelObj && nextModelObj.reasoning);
+      const seededReasoning = keepPrevReasoning ? prev.dshModelReasoning : reuseActiveReasoning ? snapshot.activeReasoning : nextModelObj && nextModelObj.reasoning ? nextModelObj.reasoning : null;
+      if (!keepPrevReasoning) {
+        llmModelInfoSeqRef.current += 1;
+      }
+      return Object.assign({}, prev, {
+        loading: false,
+        snapshot,
+        mode: extra && extra.keepDraft ? prev.mode : sel.mode,
+        provider: nextProvider,
+        model: nextModel,
+        dshEffort: extra && extra.keepDraft ? prev.dshEffort || "" : pickedDshEffort,
+        ntrAgent: extra && extra.keepDraft ? prev.ntrAgent : pickedNtrAgent,
+        ntrModel: extra && extra.keepDraft ? prev.ntrModel : pickedNtrModel,
+        ntrEffort: extra && extra.keepDraft ? prev.ntrEffort || "" : pickedNtrEffort,
+        dshModelReasoning: hasSeededReasoning ? seededReasoning : null,
+        dshModelReasoningKey: hasSeededReasoning ? nextModelKey : "",
+        dshModelReasoningLoading: false,
+        error: extra && extra.keepError ? prev.error : ""
+      }, extra && extra.patch ? extra.patch : {});
+    }, "nextLlmModalFromSnapshot");
+    const closeLlmModal = /* @__PURE__ */ __name(() => {
+      llmModalSessionRef.current += 1;
+      llmReqSeqRef.current += 1;
+      llmModelInfoSeqRef.current += 1;
+      setLlmDeleteConfirm(null);
+      setLlmModal(null);
+    }, "closeLlmModal");
+    const loadLlmModalData = /* @__PURE__ */ __name(async (sessionId, options) => {
+      const reqSeq = llmReqSeqRef.current + 1;
+      llmReqSeqRef.current = reqSeq;
+      setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { loading: true, error: "" }) : prev);
+      try {
+        const snapshot = await call("GET", "/llm-config");
+        if (llmModalSessionRef.current !== sessionId || llmReqSeqRef.current !== reqSeq) return;
+        syncHostLlmState(snapshot);
+        setLlmModal((prev) => prev && prev.sessionId === sessionId ? nextLlmModalFromSnapshot(prev, snapshot, options) : prev);
+      } catch (error) {
+        if (llmModalSessionRef.current !== sessionId || llmReqSeqRef.current !== reqSeq) return;
+        setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, {
+          loading: false,
+          error: String(error && error.message || error)
+        }) : prev);
+      }
+    }, "loadLlmModalData");
+    const openLlmModal = /* @__PURE__ */ __name((initialTab) => {
+      const sessionId = llmModalSessionRef.current + 1;
+      llmModalSessionRef.current = sessionId;
+      setLlmDeleteConfirm(null);
+      const draft = {
+        sessionId,
+        tab: initialTab || "select",
+        loading: true,
+        saving: false,
+        error: "",
+        notice: "",
+        snapshot: null,
+        mode: "default",
+        provider: "",
+        model: "",
+        dshEffort: "",
+        ntrAgent: "",
+        ntrModel: "",
+        ntrEffort: "",
+        dshModelReasoning: null,
+        dshModelReasoningKey: "",
+        dshModelReasoningLoading: false,
+        providerDraft: emptyProviderDraft()
+      };
+      setLlmModal(draft);
+      void loadLlmModalData(sessionId);
+    }, "openLlmModal");
+    mobileMenuActionsRef.current = { openLlmModal, setWorkbenchSettingsOpen, setHelpModal, setClearOpen };
+    const llmModalSessionId = llmModal ? llmModal.sessionId : 0;
+    const llmModalTab = llmModal ? llmModal.tab : "";
+    const llmModalMode = llmModal ? llmModal.mode : "";
+    const llmModalHasSnap = Boolean(llmModal && llmModal.snapshot);
+    const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
+    const llmModalDshModel = llmModal ? llmModal.model || "" : "";
+    const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
+    react_default.useEffect(() => {
+      if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
+      if (!llmModalDshProvider || !llmModalDshModel) return;
+      const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
+      if (llmModalReasoningKey === targetKey) return;
+      const reqSeq = llmModelInfoSeqRef.current + 1;
+      llmModelInfoSeqRef.current = reqSeq;
+      setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel ? Object.assign({}, prev, { dshModelReasoningLoading: true, dshModelReasoningKey: targetKey, dshModelReasoning: null }) : prev);
+      call("GET", "/llm-model-info?provider=" + encodeURIComponent(llmModalDshProvider) + "&model=" + encodeURIComponent(llmModalDshModel)).then((info) => {
+        if (llmModalSessionRef.current !== llmModalSessionId || llmModelInfoSeqRef.current !== reqSeq) return;
+        setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel ? Object.assign({}, prev, {
+          dshModelReasoning: info && info.reasoning ? info.reasoning : null,
+          dshModelReasoningKey: targetKey,
+          dshModelReasoningLoading: false
+        }) : prev);
+      }).catch(() => {
+        if (llmModalSessionRef.current !== llmModalSessionId || llmModelInfoSeqRef.current !== reqSeq) return;
+        setLlmModal((prev) => prev && prev.sessionId === llmModalSessionId && prev.provider === llmModalDshProvider && prev.model === llmModalDshModel ? Object.assign({}, prev, {
+          dshModelReasoning: null,
+          dshModelReasoningKey: targetKey,
+          dshModelReasoningLoading: false
+        }) : prev);
+      });
+    }, [llmModalSessionId, llmModalHasSnap, llmModalTab, llmModalMode, llmModalDshProvider, llmModalDshModel, llmModalReasoningKey]);
+    const saveLlmSelection = /* @__PURE__ */ __name(async () => {
+      const current = llmModal;
+      if (!current) return;
+      const sessionId = current.sessionId;
+      const payload = current.mode === "dsh" ? {
+        mode: "dsh",
+        provider: current.provider,
+        model: current.model,
+        reasoningEffort: current.dshEffort || "",
+        language: uiLang
+      } : current.mode === "ntr" ? {
+        mode: "ntr",
+        provider: current.ntrAgent,
+        model: current.ntrModel || "",
+        reasoningEffort: current.ntrEffort || "",
+        language: uiLang
+      } : { mode: "default", language: uiLang };
+      setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { saving: true, error: "", notice: "" }) : prev);
+      try {
+        const snapshot = await call("POST", "/llm-config", payload);
+        syncHostLlmState(snapshot);
+        if (llmModalSessionRef.current !== sessionId) return;
+        setLlmModal((prev) => prev && prev.sessionId === sessionId ? null : prev);
+        setLlmDeleteConfirm(null);
+        const effortSuffix = payload.reasoningEffort ? " · " + payload.reasoningEffort : "";
+        flash(
+          payload.mode === "dsh" ? (uiLang === "en" ? "Switched Tela LLM: " : "已切换 Tela 对话模型：") + payload.provider + "/" + payload.model + effortSuffix : payload.mode === "ntr" ? (uiLang === "en" ? "Switched Tela LLM to NTR ACP: " : "已切换至 NTR ACP 智能体：") + payload.provider + (payload.model ? "/" + payload.model : "") + effortSuffix : uiLang === "en" ? "Reverted to following DSH default model" : "已恢复跟随 DSH 默认对话模型",
+          c.ok
+        );
+      } catch (error) {
+        if (llmModalSessionRef.current !== sessionId) return;
+        setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, {
+          saving: false,
+          error: String(error && error.message || error)
+        }) : prev);
+      }
+    }, "saveLlmSelection");
+    const updateProviderDraft = /* @__PURE__ */ __name((patch2, sessionId) => {
+      setLlmModal((prev) => {
+        if (!prev) return prev;
+        if (sessionId !== void 0 && prev.sessionId !== sessionId) return prev;
+        return Object.assign({}, prev, {
+          providerDraft: Object.assign({}, prev.providerDraft, patch2)
+        });
+      });
+    }, "updateProviderDraft");
+    const discoverCustomModels = /* @__PURE__ */ __name(async () => {
+      const current = llmModal;
+      if (!current) return;
+      const sessionId = current.sessionId;
+      const draft = current.providerDraft;
+      updateProviderDraft({ discovering: true, error: "" }, sessionId);
+      try {
+        const reqBody = {
+          api: draft.api || "openai-completions",
+          baseURL: String(draft.baseURL || "").trim(),
+          language: uiLang
+        };
+        if (draft.editing && draft.route && !draft.isCatalog && !draft.baseURLDirty) {
+          reqBody.provider = draft.route;
+        }
+        if (String(draft.apiKey || "").trim()) reqBody.apiKey = String(draft.apiKey).trim();
+        const out = await call("POST", "/llm-config/discover", reqBody);
+        if (llmModalSessionRef.current !== sessionId) return;
+        const list = out && Array.isArray(out.models) ? out.models : [];
+        updateProviderDraft({
+          discovering: false,
+          discovered: list,
+          error: list.length ? "" : uiLang === "en" ? "No models returned by endpoint. Add model IDs manually." : "接口没有返回可用模型，请手动添加模型 ID"
+        }, sessionId);
+      } catch (error) {
+        if (llmModalSessionRef.current !== sessionId) return;
+        updateProviderDraft({
+          discovering: false,
+          error: String(error && error.message || error)
+        }, sessionId);
+      }
+    }, "discoverCustomModels");
+    const saveCustomProvider = /* @__PURE__ */ __name(async () => {
+      const current = llmModal;
+      if (!current) return;
+      const sessionId = current.sessionId;
+      const draft = current.providerDraft;
+      updateProviderDraft({ saving: true, error: "" }, sessionId);
+      try {
+        const body = {
+          editing: Boolean(draft.editing),
+          route: String(draft.route || "").trim(),
+          displayName: String(draft.displayName || "").trim(),
+          api: draft.api || "openai-completions",
+          baseURL: String(draft.baseURL || "").trim(),
+          apiKey: String(draft.apiKey || "").trim(),
+          clearKey: Boolean(draft.clearKey),
+          language: uiLang,
+          models: (draft.models || []).map((m) => {
+            const entry = {
+              id: String(m.id || "").trim(),
+              name: String(m.name || "").trim(),
+              vision: Boolean(m.vision)
+            };
+            if (m.contextWindow !== void 0 && m.contextWindow !== null && String(m.contextWindow).trim() !== "") {
+              entry.contextWindow = m.contextWindow;
+            }
+            if (m.maxTokens !== void 0 && m.maxTokens !== null && String(m.maxTokens).trim() !== "") {
+              entry.maxTokens = m.maxTokens;
+            }
+            return entry;
+          }),
+          setAsActive: Boolean(draft.setAsActive)
+        };
+        const out = await call("POST", "/llm-config/provider", body);
+        const snap = out && out.snapshot ? out.snapshot : null;
+        llmReqSeqRef.current += 1;
+        if (snap) syncHostLlmState(snap);
+        if (llmModalSessionRef.current !== sessionId) return;
+        const warnParts = [];
+        if (out && out.keyCleared === false && out.keyError) {
+          warnParts.push((uiLang === "en" ? "key unset warning: " : "密钥清除提示：") + out.keyError);
+        }
+        if (body.setAsActive && out && out.activated === false && out.activationError) {
+          warnParts.push(out.activationError);
+        }
+        const noticeText = (uiLang === "en" ? (draft.editing ? 'Updated provider "' : 'Added provider "') + out.route + '" in DSH' + (out.activated ? " and set as active Tela LLM." : ".") : (draft.editing ? "已更新提供方「" : "已添加提供方「") + out.route + "」到 DSH" + (out.activated ? "，并已设为当前 Tela 对话模型。" : "。")) + (warnParts.length ? " " + warnParts.join(" ") : "");
+        setLlmModal((prev) => {
+          if (!prev || prev.sessionId !== sessionId) return prev;
+          const next = snap ? nextLlmModalFromSnapshot(prev, snap, { patch: { notice: "" } }) : Object.assign({}, prev);
+          next.providerDraft = emptyProviderDraft();
+          next.notice = noticeText;
+          next.error = warnParts.length ? warnParts.join(" ") : "";
+          return next;
+        });
+        flash((uiLang === "en" ? "Saved to DSH model settings: " : "已保存到 DSH 模型配置：") + out.route, warnParts.length ? c.warn : c.ok);
+      } catch (error) {
+        const payload = error && error.payload ? error.payload : null;
+        const snap = payload && payload.snapshot ? payload.snapshot : null;
+        const savedProfile = Boolean(payload && payload.savedProfile);
+        if (snap) {
+          llmReqSeqRef.current += 1;
+          syncHostLlmState(snap);
+        }
+        if (llmModalSessionRef.current !== sessionId) return;
+        setLlmModal((prev) => {
+          if (!prev || prev.sessionId !== sessionId) return prev;
+          const next = snap ? nextLlmModalFromSnapshot(prev, snap, { keepDraft: true }) : Object.assign({}, prev);
+          next.providerDraft = Object.assign({}, prev.providerDraft, {
+            saving: false,
+            editing: savedProfile ? true : prev.providerDraft.editing,
+            apiKeyEnv: savedProfile && payload.apiKeyEnv ? payload.apiKeyEnv : prev.providerDraft.apiKeyEnv,
+            apiKeyConfigured: savedProfile ? false : prev.providerDraft.apiKeyConfigured,
+            error: String(error && error.message || error)
+          });
+          return next;
+        });
+      }
+    }, "saveCustomProvider");
+    const confirmDeleteCustomProvider = /* @__PURE__ */ __name(async (route) => {
+      const current = llmModal;
+      const sessionId = current ? current.sessionId : llmModalSessionRef.current;
+      setLlmDeleteConfirm(null);
+      setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, { saving: true, error: "", notice: "" }) : prev);
+      try {
+        const out = await call("POST", "/llm-config/provider/delete", { route, language: uiLang });
+        const snap = out && out.snapshot ? out.snapshot : null;
+        llmReqSeqRef.current += 1;
+        if (snap) syncHostLlmState(snap);
+        if (llmModalSessionRef.current !== sessionId) return;
+        setLlmModal((prev) => {
+          if (!prev || prev.sessionId !== sessionId) return prev;
+          const next = snap ? nextLlmModalFromSnapshot(prev, snap, { patch: { saving: false } }) : Object.assign({}, prev, { saving: false });
+          if (prev.providerDraft && prev.providerDraft.editing && prev.providerDraft.route === route) {
+            next.providerDraft = emptyProviderDraft();
+          }
+          next.notice = uiLang === "en" ? 'Deleted custom provider "' + route + '"' + (out && out.resetSelection ? "; reverted to DSH default model." : ".") : "已删除自定义提供方「" + route + "」" + (out && out.resetSelection ? "，Tela 已恢复跟随 DSH 默认模型。" : "。");
+          return next;
+        });
+        flash((uiLang === "en" ? "Deleted provider: " : "已删除提供方：") + route, c.ok);
+      } catch (error) {
+        if (llmModalSessionRef.current !== sessionId) return;
+        setLlmModal((prev) => prev && prev.sessionId === sessionId ? Object.assign({}, prev, {
+          saving: false,
+          error: String(error && error.message || error)
+        }) : prev);
+      }
+    }, "confirmDeleteCustomProvider");
+    const installTela = /* @__PURE__ */ __name((dir) => run(async () => {
+      setInstallingTela(true);
+      try {
+        const out = await call("POST", "/install-tela", dir ? { dir } : {});
+        setUpdateInfo(null);
+        flash(
+          dir ? (uiLang === "en" ? "tela installed: v" : "tela 已安装：v") + (out.version || "?") : (uiLang === "en" ? "tela updated to v" : "tela 已更新至 v") + (out.version || "?"),
+          c.ok
+        );
+        await refresh();
+      } finally {
+        setInstallingTela(false);
+      }
+    }), "installTela");
+    const pickTela = /* @__PURE__ */ __name(() => run(async () => {
+      const out = await call("POST", "/pick-file", { kind: "all" });
+      if (out && out.path) {
+        await call("POST", "/settings", { exe: out.path });
+        setUpdateInfo(null);
+        flash("已选择 tela.exe", c.ok);
+      }
+    }), "pickTela");
+    const cancelInstall = /* @__PURE__ */ __name(() => run(async () => {
+      await call("POST", "/install-tela/cancel", {});
+      flash("正在取消安装…", c.warn);
+    }), "cancelInstall");
+    const installFfmpeg = /* @__PURE__ */ __name(() => run(async () => {
+      await call("POST", "/install-ffmpeg", {});
+      flash("ffmpeg 已安装", c.ok);
+    }), "installFfmpeg");
+    const cancelFfmpeg = /* @__PURE__ */ __name(() => run(async () => {
+      await call("POST", "/install-ffmpeg/cancel", {});
+      flash("正在取消安装 ffmpeg…", c.warn);
+    }), "cancelFfmpeg");
+    const clearDraftsNow = /* @__PURE__ */ __name(() => {
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+        window.localStorage.removeItem(REMAKE_KEY);
+        window.localStorage.removeItem(SCENE_KEY);
+        window.localStorage.removeItem(LONG_KEY);
+        window.localStorage.removeItem(IMAGE_KEY);
+        window.sessionStorage.removeItem(IMAGE_RESULTS_KEY);
+      } catch {
+      }
+      const blank = /* @__PURE__ */ __name((mode) => ({
+        version: 2,
+        shots: [newShot(mode === "fl" ? "generate" : "auto")]
+      }), "blank");
+      setDrafts({ fl: blank("fl"), ref: blank("ref") });
+      setSlot(null);
+      setRemakeGuide("");
+      setRemakeGuideFrames(0);
+      setRemakeGuideFps(0);
+      setRemakeGuideSeconds(0);
+      setRemakeGuideW(0);
+      setRemakeGuideH(0);
+      setRemakeRefs(normalizeRefSlots([], 4));
+      setRemakeActiveRef(null);
+      setRemakePinsOpen(false);
+      setRemakePrompt("");
+      setRemakeIdea("");
+      setRemakeSkillNotes("");
+      setRemakeAspect("auto");
+      setRemakeMP("0.38");
+      setRemakeBase("");
+      setRemakeBaseAt("0");
+      setRemakeBaseFrame(0);
+      setRemakeTool(null);
+      setRemakeToolResult(null);
+      setRemakeUpload(null);
+      setSceneGuide("");
+      setSceneFrames(0);
+      setSceneFps(0);
+      setSceneSeconds(0);
+      setScenePxW(0);
+      setScenePxH(0);
+      setSceneRefs(normalizeRefSlots([], 2));
+      setSceneActiveRef(null);
+      setScenePrompt("");
+      setSceneAspect("auto");
+      setSceneMP("0.38");
+      setSceneUpload(null);
+      setImageName("");
+      setImageEditName2("");
+      setImageRedrawName2("");
+      setImagePrompt("");
+      setImageEditPrompt2("");
+      setImageRedrawPrompt2("");
+      setImagePromptBusy(false);
+      setImagePromptUndo("");
+      setImageEditPromptBusy2(false);
+      setImageEditPromptUndo2("");
+      setImageRedrawPromptBusy2(false);
+      setImageRedrawPromptUndo2("");
+      setImageAspect("1:1");
+      setImageMP("4");
+      setImageSeed("-1");
+      setImageCount("1");
+      setImageEditMP2("4");
+      setImageEditSeed2("-1");
+      setImageEditCount2("1");
+      setImageRedrawSeed2("-1");
+      setImageRedrawCount2("1");
+      setImageEditSources(["", ""]);
+      setImageEditAspect2("auto");
+      setImageEditDims({});
+      setImageEditActive(null);
+      setImageRedrawFocus("");
+      setImageRedrawSource("");
+      setImageRedrawDenoise("0.65");
+      setImageRedrawDims(null);
+      setImageRedrawMask("");
+      setImageRedrawMaskDims(null);
+      setImageRedrawFacefix(false);
+      setImageRedrawMaskGrow("0");
+      setImageRedrawMaskFeather("0");
+      setImageRedrawMaskInvert(false);
+      setImageRedrawRefs(["", ""]);
+      setRedrawMaskOpen(false);
+      setImageProgress(null);
+      setImageResults([]);
+      setUpscaleSel({});
+      setUpscaleExtra([]);
+      setSelected({});
+      setLongForm(freshLongForm());
+      setZoom(null);
+      setClearOpen(false);
+      const en = uiLang === "en";
+      const clearRecords = /* @__PURE__ */ __name((endpoint, payload) => call("POST", endpoint, payload || {}).catch((error) => ({ error: String(error && error.message || error) })), "clearRecords");
+      Promise.all([
+        clearRecords("/upscale/clear"),
+        clearRecords("/jobs/clear", { kind: "remake" })
+      ]).then(([upscale, remake]) => {
+        const removed = Number(upscale && upscale.removed) || 0;
+        const cleared = Number(remake && remake.cleared) || 0;
+        const parts = [en ? "Draft cleared; configuration and files untouched" : "草稿已清空，配置和文件没动"];
+        if (removed) parts.push(en ? "cleared " + removed + " upscale record(s)" : "已清除 " + removed + " 条超分任务记录");
+        if (cleared) parts.push(en ? "cleared " + cleared + " Person replacement result(s)" : "已清空 " + cleared + " 条人物替换结果");
+        const failures = [];
+        if (upscale && upscale.error) failures.push((en ? "upscale records: " : "超分任务记录：") + upscale.error);
+        if (remake && remake.error) failures.push((en ? "Person replacement results: " : "人物替换结果：") + remake.error);
+        if (failures.length) {
+          flash((en ? "Draft cleared, but not cleared: " : "草稿已清空，但没清掉：") + failures.join(en ? "; " : "；"), c.error);
+        } else {
+          flash(parts.join(en ? " · " : "；"), c.ok);
+        }
+        refresh();
+      });
+    }, "clearDraftsNow");
+    const softRefresh = /* @__PURE__ */ __name(() => run(async () => {
+      await refresh();
+      if (tab === "outputs") {
+        const info = await call("GET", "/outputs?page=" + page + "&size=50");
+        setClips(info.outputs || []);
+        setPageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
+        if (info.page !== page) setPage(info.page);
+      }
+      if (tab === "images") await loadImageLibrary(imagePage);
+      flash("已刷新当前数据", c.ok);
+    }), "softRefresh");
+    const continueFromFrame = /* @__PURE__ */ __name((sourcePath, target) => run(async () => {
+      const out = await call("POST", "/extract-last-frame", { path: sourcePath, lang: uiLang });
+      setDrafts((prev) => {
+        const bucket2 = prev[target] || { version: 2, shots: [] };
+        const shots = Array.isArray(bucket2.shots) ? bucket2.shots : [];
+        const previous = shots[shots.length - 1];
+        const fresh = newShot(target === "fl" ? "generate" : "auto");
+        if (previous) {
+          for (const key of ["ratio", "mp", "seconds", "audio", "manual", "sizeText", "framesText"]) {
+            if (previous[key] !== void 0) fresh[key] = previous[key];
+          }
+        }
+        if (target === "fl" && fresh.audio === "auto") fresh.audio = "generate";
+        fresh.seed = "-1";
+        fresh.name = "";
+        if (target === "ref") fresh.ref1 = out.path;
+        else fresh.first = out.path;
+        return Object.assign({}, prev, {
+          [target]: Object.assign({}, bucket2, { shots: [fresh].concat(shots) })
+        });
+      });
+      setTab2(target);
+      window.setTimeout(() => {
+        let node = columnRef.current;
+        while (node) {
+          if (node.scrollHeight > node.clientHeight + 4) {
+            node.scrollTop = 0;
+            break;
+          }
+          node = node.parentElement;
+        }
+      }, 60);
+      flash(target === "ref" ? "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成" : "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成", c.ok);
+    }), "continueFromFrame");
+    const renderTaskPanel = /* @__PURE__ */ __name((rows, title, saveName, showEngineNote = true) => {
+      if (!rows || !rows.length) return null;
+      const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      return h(
+        "div",
+        {
+          style: {
+            border: "1px solid " + c.borderStrong,
+            borderRadius: 10,
+            background: c.layer1,
+            boxShadow: "0 1px 3px rgba(0,0,0,0.07)",
+            padding: "2px 12px 8px"
+          }
+        },
+        h(
+          "div",
+          { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: "8px 0 2px" } },
+          title,
+          showEngineNote ? h("span", { style: { fontWeight: 400, marginLeft: 6 } }, "（引擎不支持中断渲染）") : null
+        ),
+        ordered.map((job) => h(JobRow, {
+          key: job.id,
+          job,
+          onContinue: /* @__PURE__ */ __name((source, target) => continueFromFrame(source, target), "onContinue"),
+          onReveal: /* @__PURE__ */ __name((target) => run(async () => {
+            await call("POST", "/reveal", { path: target.savedTo });
+          }), "onReveal"),
+          onPreview: /* @__PURE__ */ __name((target) => setPlaying({
+            name: target.savedTo ? target.savedTo.split(/[\\/]/).pop() : target.name || target.id,
+            url: target.savedTo ? API + "/clip?path=" + encodeURIComponent(target.savedTo) : API + "/preview?id=" + encodeURIComponent(target.id),
+            saved: Boolean(target.savedTo),
+            path: target.savedTo || ""
+          }), "onPreview"),
+          onSave: /* @__PURE__ */ __name((id) => run(async () => {
+            const saved = await call("POST", "/save", { id, name: saveName || "" });
+            flash("已保存到 " + saved.path);
+          }), "onSave"),
+          onDiscard: /* @__PURE__ */ __name((id) => run(async () => {
+            await call("POST", "/discard", { id });
+            flash("已放弃这条，临时文件已删除");
+          }), "onDiscard")
+        }))
+      );
+    }, "renderTaskPanel");
+    const moveMerge = /* @__PURE__ */ __name((index, delta) => setMergeList((prev) => {
+      if (!prev) return prev;
+      const next = prev.slice();
+      const to = index + delta;
+      if (to < 0 || to >= next.length) return prev;
+      const item = next.splice(index, 1)[0];
+      next.splice(to, 0, item);
+      return next;
+    }), "moveMerge");
+    const removeMerge = /* @__PURE__ */ __name((index) => setMergeList((prev) => prev ? prev.filter((_, at) => at !== index) : prev), "removeMerge");
+    const confirmMerge = /* @__PURE__ */ __name(() => {
+      const paths = mergeList;
+      if (!paths || paths.length < 2) return;
+      run(async () => {
+        const out = await call("POST", "/concat", {
+          paths,
+          name: defaultNamePrefix("long") + shortStamp()
+        });
+        setMergeList(null);
+        setSelected({});
+        const info = await call("GET", "/outputs?page=" + page + "&size=50");
+        setClips(info.outputs || []);
+        setPageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
+        if (info.page !== page) setPage(info.page);
+        flash("已合并：" + out.name + (out.mode === "reencode" ? "（参数不一致，已重新编码）" : "（无损拼接）"), c.ok);
+      });
+    }, "confirmMerge");
+    const startLongFilm = /* @__PURE__ */ __name(() => run(async () => {
+      if (longForm.mode !== "manual") {
+        const plan = longForm.plan;
+        if (!plan || !Array.isArray(plan.segments)) {
+          throw new Error(uiLang === "en" ? "Generate an AI plan first" : "先生成 AI 动态计划");
+        }
+        if (longForm.planMode === "firstframe" && !String(longForm.first || "").trim()) {
+          throw new Error(uiLang === "en" ? "Upload the first frame for clip 1 first, or regenerate the plan with text-only mode" : "先上传「第 1 段首帧」，或改用纯文字规划重新生成计划");
+        }
+        await ensureEngineForPage("fl");
+        const shots2 = plan.segments.map((segment, index) => {
+          const settingShot = longShotOf({ seconds: Number(segment.frames) / 24, frames: segment.frames });
+          return {
+            source: "long-film-plan-" + index,
+            name: "",
+            prompt: "",
+            first: index === 0 && longForm.planMode === "firstframe" ? String(longForm.first || "") : "",
+            last: "",
+            size: sizeFor(settingShot),
+            frames: segment.frames,
+            seed: "-1",
+            audio: longForm.audio || "generate"
+          };
+        });
+        const dynamic = {
+          plan,
+          mode: longForm.planMode === "firstframe" ? "firstframe" : "text",
+          idea: String(longForm.idea || ""),
+          promptProfileId: activePromptProfile("long").id
+        };
+        await call("POST", "/long-film/start", {
+          shots: shots2,
+          name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
+          lang: uiLang,
+          dynamic
+        });
+        flash(uiLang === "en" ? "Dynamic long-video generation started" : "长视频开始动态生成", c.ok);
+        return;
+      }
+      const segments = longForm.segments || [];
+      if (segments.length < 2) throw new Error("长视频至少需要 2 个片段");
+      for (let i = 0; i < segments.length; i += 1) {
+        if (!String(segments[i].prompt || "").trim()) throw new Error("第 " + (i + 1) + " 段还没有提示词");
+      }
+      await ensureEngineForPage("fl");
+      const shots = segments.map((segment, index) => {
+        const shot = Object.assign({}, segment, {
+          ratio: longForm.ratio,
+          mp: longForm.mp,
+          audio: longForm.audio,
+          manual: false,
+          sizeText: "",
+          framesText: ""
+        });
+        return {
+          source: segment.id,
+          name: "",
+          prompt: shot.prompt,
+          first: index === 0 ? String(longForm.first || "") : "",
+          last: "",
+          size: sizeFor(shot),
+          frames: framesFor(shot),
+          seed: "-1",
+          audio: longForm.audio || "generate"
+        };
+      });
+      await call("POST", "/long-film/start", {
+        shots,
+        name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
+        lang: uiLang
+      });
+      flash("长视频开始生成", c.ok);
+    }), "startLongFilm");
+    const cancelLongFilm = /* @__PURE__ */ __name(() => run(async () => {
+      await call("POST", "/long-film/cancel", {});
+      flash("已请求停止：当前这段跑完后会停", c.warn);
+    }), "cancelLongFilm");
+    const uploadLongFirst = /* @__PURE__ */ __name((file) => run(async () => {
+      if (!file) throw new Error("没有读到文件");
+      const payload = await uploadWithProgress(file, () => void 0);
+      setLongForm((prev) => Object.assign({}, prev, { first: payload.path || payload.name || "" }));
+      flash("已上传第 1 段首帧", c.ok);
+    }), "uploadLongFirst");
+    const longWriteSegments = /* @__PURE__ */ __name((withFirst) => run(async () => {
+      const idea = String(longForm.idea || "").trim();
+      if (!withFirst && !idea) {
+        flash(uiLang === "en" ? "Write the overall story idea first." : "先在「整体想法」里写一句或一段故事", c.warn);
+        return;
+      }
+      if (withFirst && !String(longForm.first || "").trim()) {
+        flash(uiLang === "en" ? "Upload the first frame for clip 1 first, or use the text-only plan." : "先上传「第 1 段首帧」，或者改用纯文字规划", c.warn);
+        return;
+      }
+      setLongPromptBusy(true);
+      try {
+        const out = await call("POST", "/long-video/plan", {
+          mode: withFirst ? "firstframe" : "text",
+          idea,
+          first: withFirst ? longForm.first : "",
+          language: uiLang === "en" ? "en" : "zh"
+        });
+        const plan = out.plan;
+        const planSegments = plan && Array.isArray(plan.segments) ? plan.segments : [];
+        const totalFrames = planSegments.reduce((sum, segment) => sum + (Number(segment.frames) || 0), 0);
+        setLongForm((prev) => Object.assign({}, prev, {
+          plan,
+          planMode: out.mode === "firstframe" ? "firstframe" : "text"
+        }));
+        flash(
+          uiLang === "en" ? "AI plan ready: " + planSegments.length + " clips · " + (totalFrames / 24).toFixed(2) + " s total; review it, then start generation." : "AI 计划已生成：" + planSegments.length + " 段 · 总时长约 " + (totalFrames / 24).toFixed(2) + " 秒；检查后开始生成",
+          c.ok
+        );
+      } finally {
+        setLongPromptBusy(false);
+      }
+    }), "longWriteSegments");
+    const splitLongMaster = /* @__PURE__ */ __name(() => {
+      try {
+        const parts = parseLongSegments(longForm.master);
+        if (!parts.length) throw new Error("没有找到「片段1：」「片段2：」这样的分段标记");
+        if (parts.length < 2) throw new Error("至少要拆出 2 个片段");
+        setLongForm((prev) => {
+          const old = prev.segments || [];
+          const fallbackSeconds = old[0] && Number(old[0].seconds) ? old[0].seconds : 5;
+          const segments = parts.map((prompt, index) => {
+            const previous = old[index];
+            return {
+              id: previous ? previous.id : freshShotId(),
+              prompt,
+              seconds: previous && previous.seconds !== void 0 ? previous.seconds : fallbackSeconds
+            };
+          });
+          return Object.assign({}, prev, { segments });
+        });
+        flash("已拆分 " + parts.length + " 段，填进下面的片段提示词框", c.ok);
+      } catch (error) {
+        flash(String(error && error.message || error), c.error);
+      }
+    }, "splitLongMaster");
+    const patchLongSegment = /* @__PURE__ */ __name((id, patch2) => setLongForm((prev) => Object.assign({}, prev, {
+      segments: prev.segments.map((seg) => seg.id === id ? Object.assign({}, seg, patch2) : seg)
+    })), "patchLongSegment");
+    const addLongSegment = /* @__PURE__ */ __name(() => setLongForm((prev) => {
+      const last = prev.segments[prev.segments.length - 1];
+      return Object.assign({}, prev, {
+        segments: prev.segments.concat([newLongSegment(last ? last.seconds : 5)])
+      });
+    }), "addLongSegment");
+    const setLongSegmentCount = /* @__PURE__ */ __name((value) => {
+      const raw = Math.max(2, Math.min(12, Math.round(Number(value) || longForm.segments.length)));
+      const current = longForm.segments;
+      if (raw === current.length) return;
+      if (raw > current.length) {
+        const last = current[current.length - 1];
+        const extra = [];
+        for (let i = current.length; i < raw; i += 1) extra.push(newLongSegment(last ? last.seconds : 5));
+        setLongForm((prev) => Object.assign({}, prev, { segments: prev.segments.concat(extra) }));
+        return;
+      }
+      const removed = current.slice(raw);
+      if (removed.some((seg) => String(seg.prompt || "").trim())) {
+        flash("后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量", c.warn);
+        return;
+      }
+      setLongForm((prev) => Object.assign({}, prev, { segments: prev.segments.slice(0, raw) }));
+    }, "setLongSegmentCount");
+    const setAllLongSeconds = /* @__PURE__ */ __name((value) => {
+      const raw = String(value || "").trim();
+      if (!raw) return;
+      setLongForm((prev) => Object.assign({}, prev, {
+        segments: prev.segments.map((seg) => Object.assign({}, seg, { seconds: raw }))
+      }));
+    }, "setAllLongSeconds");
+    const removeLongSegment = /* @__PURE__ */ __name((id) => setLongForm((prev) => prev.segments.length <= 1 ? prev : Object.assign({}, prev, { segments: prev.segments.filter((seg) => seg.id !== id) })), "removeLongSegment");
+    const moveLongSegment = /* @__PURE__ */ __name((id, delta) => setLongForm((prev) => {
+      const index = prev.segments.findIndex((seg) => seg.id === id);
+      const to = index + delta;
+      if (index < 0 || to < 0 || to >= prev.segments.length) return prev;
+      const segments = prev.segments.slice();
+      const item = segments.splice(index, 1)[0];
+      segments.splice(to, 0, item);
+      return Object.assign({}, prev, { segments });
+    }), "moveLongSegment");
+    const acceptImage = /* @__PURE__ */ __name((file, target, allowVideo) => run(async () => {
+      if (!file) throw new Error("没有读到文件");
+      const video = /^video\//.test(file.type || "") || isVideoPath(file.name);
+      if (video && !allowVideo) throw new Error("这个位置只收图片，参考视频请放到「参考图」槽");
+      if (!video && file.type && !/^image\//.test(file.type)) {
+        throw new Error("只支持图片或视频：" + (file.type || "未知类型"));
+      }
+      const name = file.name || "paste-" + Date.now() + ".png";
+      const res = await fetch(API + "/upload?name=" + encodeURIComponent(name), {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || "上传失败 HTTP " + res.status);
+      const dest = target || pasteSlot();
+      if (!dest) throw new Error("没有可以放置图片的位置");
+      patchShot(dest.shotId, { [dest.field]: payload.path });
+      flash((isVideoPath(payload.path) ? "视频" : "图片") + "已存入输入文件夹");
+    }), "acceptImage");
+    const acceptAudio = /* @__PURE__ */ __name((file, target) => run(async () => {
+      if (!file) throw new Error("没有读到文件");
+      if (!/\.(wav|mp3|flac|ogg|m4a)$/i.test(file.name || "")) {
+        throw new Error("只支持 wav / mp3 / flac / ogg / m4a");
+      }
+      const name = file.name || "audio-" + Date.now() + ".wav";
+      const response = await fetch(API + "/upload?name=" + encodeURIComponent(name), {
+        method: "POST",
+        headers: { "Content-Type": file.type || "audio/wav" },
+        body: file
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "上传失败 HTTP " + response.status);
+      if (!target) throw new Error("没有可以放置音频的位置");
+      patchShot(target.shotId, { [target.field]: payload.path });
+      flash("音频已存入输入文件夹");
+    }), "acceptAudio");
+    const uploadImageSourceFile = /* @__PURE__ */ __name(async (file) => {
+      if (!file) throw new Error("没有读到文件");
+      const looksLikeImage = /^image\//.test(file.type || "") || /\.(png|jpe?g|webp)$/i.test(file.name || "");
+      if (!looksLikeImage) throw new Error("这里只收图片文件：" + (file.type || "未知类型"));
+      const name = file.name || "paste-" + Date.now() + ".png";
+      const response = await fetch(API + "/upload?name=" + encodeURIComponent(name), {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "上传失败 HTTP " + response.status);
+      if (!payload.path) throw new Error("上传后没有返回文件路径");
+      return payload.path;
+    }, "uploadImageSourceFile");
+    const acceptImageSource = /* @__PURE__ */ __name((file, onPath, onDims) => run(async () => {
+      const path = await uploadImageSourceFile(file);
+      onPath(path);
+      if (onDims) onDims(null);
+      flash("图片已存入输入文件夹");
+    }), "acceptImageSource");
+    const acceptRedrawBase = /* @__PURE__ */ __name((file) => run(async () => {
+      const path = await uploadImageSourceFile(file);
+      setImageRedrawSource(path);
+      setImageRedrawDims(null);
+      setImageRedrawMask("");
+      setImageRedrawMaskDims(null);
+      setImageRedrawFacefix(false);
+      setImageRedrawMaskGrow("0");
+      setImageRedrawMaskFeather("0");
+      setImageRedrawMaskInvert(false);
+      flash("图片已存入输入文件夹");
+    }), "acceptRedrawBase");
+    const saveRedrawMask = /* @__PURE__ */ __name(async (blob, dims2, modifiers) => {
+      const file = new File(
+        [blob],
+        "redraw-mask-" + Date.now() + ".png",
+        { type: "image/png" }
+      );
+      const path = await uploadImageSourceFile(file);
+      setImageRedrawMask(path);
+      setImageRedrawMaskDims({ w: dims2.w, h: dims2.h });
+      setImageRedrawMaskGrow(maskPxValue(modifiers && modifiers.grow));
+      setImageRedrawMaskFeather(maskPxValue(modifiers && modifiers.feather));
+      setImageRedrawMaskInvert(Boolean(modifiers && modifiers.invert));
+      flash("遮罩已保存");
+    }, "saveRedrawMask");
+    const removeRedrawMask = /* @__PURE__ */ __name(() => {
+      setImageRedrawMask("");
+      setImageRedrawMaskDims(null);
+      setImageRedrawFacefix(false);
+      setImageRedrawMaskGrow("0");
+      setImageRedrawMaskFeather("0");
+      setImageRedrawMaskInvert(false);
+      flash("遮罩已移除");
+    }, "removeRedrawMask");
+    const openRedrawMaskEditor = /* @__PURE__ */ __name(() => {
+      if (!imageRedrawSource) {
+        flash("请先上传底图，再编辑遮罩", c.warn);
+        return;
+      }
+      setRedrawMaskOpen(true);
+    }, "openRedrawMaskEditor");
+    const appendImageEditRef = /* @__PURE__ */ __name((file) => run(async () => {
+      const path = await uploadImageSourceFile(file);
+      const nextIndex = imageEditSources.length;
+      setImageEditSources((prev) => prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(path));
+      if (nextIndex < IMAGE_EDIT_MAX_REFS) setImageEditActive(nextIndex);
+      flash("参考图已存入输入文件夹");
+    }), "appendImageEditRef");
+    const appendImageEditSlot = /* @__PURE__ */ __name(() => {
+      const nextIndex = imageEditSources.length;
+      if (nextIndex >= IMAGE_EDIT_MAX_REFS) return;
+      setImageEditSources((prev) => prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(""));
+      setImageEditActive(nextIndex);
+    }, "appendImageEditSlot");
+    const replaceImageEditRef = /* @__PURE__ */ __name((index, file) => run(async () => {
+      const path = await uploadImageSourceFile(file);
+      setImageEditSources((prev) => {
+        if (index < 0 || index >= prev.length) return prev;
+        const next = prev.slice();
+        next[index] = path;
+        return next;
+      });
+      setImageEditActive(index);
+      flash("参考图已更新");
+    }), "replaceImageEditRef");
+    const clearImageEditRef = /* @__PURE__ */ __name((index) => {
+      setImageEditSources((prev) => prev.map((item, i) => i === index ? "" : item));
+    }, "clearImageEditRef");
+    const removeImageEditSlot = /* @__PURE__ */ __name((index) => {
+      if (index < 2) return;
+      setImageEditSources((prev) => prev.filter((_, i) => i !== index));
+      setImageEditActive((current) => {
+        if (typeof current !== "number") return current;
+        if (current === index) return null;
+        if (current > index) return current - 1;
+        return current;
+      });
+    }, "removeImageEditSlot");
+    const appendImageRedrawRefSlot = /* @__PURE__ */ __name(() => {
+      const nextIndex = imageRedrawRefs.length;
+      if (nextIndex >= IMAGE_EDIT_MAX_REFS) return;
+      setImageRedrawRefs((prev) => prev.length >= IMAGE_EDIT_MAX_REFS ? prev : prev.concat(""));
+      setImageRedrawFocus("ref:" + nextIndex);
+    }, "appendImageRedrawRefSlot");
+    const replaceImageRedrawRef = /* @__PURE__ */ __name((index, file) => run(async () => {
+      const path = await uploadImageSourceFile(file);
+      setImageRedrawRefs((prev) => {
+        if (index < 0 || index >= prev.length) return prev;
+        const next = prev.slice();
+        next[index] = path;
+        return next;
+      });
+      setImageRedrawFocus("ref:" + index);
+      flash("参考图已更新");
+    }), "replaceImageRedrawRef");
+    const clearImageRedrawRef = /* @__PURE__ */ __name((index) => {
+      setImageRedrawRefs((prev) => prev.map((item, i) => i === index ? "" : item));
+    }, "clearImageRedrawRef");
+    const removeImageRedrawRefSlot = /* @__PURE__ */ __name((index) => {
+      if (index < 2) return;
+      setImageRedrawRefs((prev) => prev.filter((_, i) => i !== index));
+      setImageRedrawFocus((current) => {
+        if (typeof current !== "string" || !current.startsWith("ref:")) return current;
+        const currentIndex = Number(current.slice(4));
+        if (currentIndex === index) return "";
+        if (currentIndex > index) return "ref:" + (currentIndex - 1);
+        return current;
+      });
+    }, "removeImageRedrawRefSlot");
+    react_default.useEffect(() => {
+      if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
+      const onPaste2 = /* @__PURE__ */ __name((event) => {
+        if (!workbenchOwnsPaste(event)) return;
+        const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
+        const image = items.find((entry) => entry.type && entry.type.indexOf("image/") === 0);
+        if (!image) return;
+        const file = image.getAsFile();
+        if (!file) return;
+        event.preventDefault();
+        if (tab === "imgedit") {
+          let target = -1;
+          if (typeof imageEditActive === "number" && imageEditActive >= 0 && imageEditActive < imageEditSources.length) {
+            target = imageEditActive;
+          } else {
+            target = imageEditSources.findIndex((item) => !item);
+          }
+          if (target >= 0) {
+            replaceImageEditRef(target, file);
+          } else if (imageEditSources.length >= IMAGE_EDIT_MAX_REFS) {
+            flash("最多支持 " + IMAGE_EDIT_MAX_REFS + " 张参考图", c.warn);
+          } else {
+            appendImageEditRef(file);
+          }
+        } else {
+          const focus = imageRedrawFocus;
+          if (focus.startsWith("ref:")) {
+            const index = Number(focus.slice(4));
+            if (Number.isInteger(index) && index >= 0 && index < imageRedrawRefs.length) {
+              replaceImageRedrawRef(index, file);
+              return;
+            }
+          }
+          setImageRedrawFocus("base");
+          acceptRedrawBase(file);
+        }
+      }, "onPaste");
+      window.addEventListener("paste", onPaste2);
+      return () => window.removeEventListener("paste", onPaste2);
+    }, [tab, imageEditActive, imageEditSources, imageRedrawFocus, imageRedrawRefs, redrawMaskOpen]);
+    const emptyRefField = /* @__PURE__ */ __name((shot) => {
+      for (let index = 1; index <= 9; index += 1) {
+        if (!shot["ref" + index]) return "ref" + index;
+      }
+      return "ref9";
+    }, "emptyRefField");
+    const validSlot = /* @__PURE__ */ __name(() => slot && form.shots.some((shot) => shot.id === slot.shotId) ? slot : null, "validSlot");
+    const pasteSlot = /* @__PURE__ */ __name(() => {
+      const currentSlot = validSlot();
+      if (currentSlot) return currentSlot;
+      if (tab === "ref") {
+        const shot = form.shots[0];
+        return shot ? { shotId: shot.id, field: emptyRefField(shot) } : null;
+      }
+      for (const shot of form.shots) {
+        if (!shot.first) return { shotId: shot.id, field: "first" };
+        if (!shot.last) return { shotId: shot.id, field: "last" };
+      }
+      return form.shots[0] ? { shotId: form.shots[0].id, field: "first" } : null;
+    }, "pasteSlot");
+    const onPaste = /* @__PURE__ */ __name((event) => {
+      const items = event.clipboardData && event.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind !== "file") continue;
+        const file = item.getAsFile();
+        if (!file) continue;
+        const video = /^video\//.test(file.type || "") || isVideoPath(file.name);
+        if (!video && !/^image\//.test(file.type || "")) continue;
+        const dest = validSlot() || pasteSlot();
+        if (video && !(dest && String(dest.field).startsWith("ref"))) {
+          flash("视频只能放在「参考图」槽，切到参考图页签再粘贴", c.warn);
+          return;
+        }
+        event.preventDefault();
+        acceptImage(file, dest, video);
+        return;
+      }
+    }, "onPaste");
+    const onDrop = /* @__PURE__ */ __name((event) => {
+      event.preventDefault();
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (!file) return;
+      const dest = validSlot() || pasteSlot();
+      const allowVideo = Boolean(dest && String(dest.field).startsWith("ref"));
+      acceptImage(file, dest, allowVideo);
+    }, "onDrop");
+    const imageField = /* @__PURE__ */ __name((shot, field2, label, opts) => {
+      const key = shot.id + ":" + field2;
+      const allowVideo = field2.startsWith("ref");
+      const fill = Boolean(opts && opts.fill);
+      if (allowVideo && isVideoPath(shot[field2])) {
+        return h(VideoSlot, {
+          label,
+          file: shot[field2],
+          fill,
+          onPlay: /* @__PURE__ */ __name(() => setPlaying({
+            name: String(shot[field2]).split(/[\\/]/).pop(),
+            url: API + "/clip?path=" + encodeURIComponent(shot[field2]),
+            saved: false,
+            path: shot[field2]
+          }), "onPlay"),
+          onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [field2]: "" }), "onClear")
+        });
+      }
+      return h(ImageSlot, {
+        label,
+        file: shot[field2],
+        dims: dims[key],
+        active: Boolean(slot && slot.shotId === shot.id && slot.field === field2),
+        fill,
+        onSelect: /* @__PURE__ */ __name(() => setSlot({ shotId: shot.id, field: field2 }), "onSelect"),
+        onFile: /* @__PURE__ */ __name((file) => acceptImage(file, { shotId: shot.id, field: field2 }, allowVideo), "onFile"),
+        onOpen: /* @__PURE__ */ __name(() => setZoom({ path: shot[field2] }), "onOpen"),
+        onMeta: /* @__PURE__ */ __name((w, hh) => setDims((prev) => Object.assign({}, prev, { [key]: w + "×" + hh })), "onMeta"),
+        onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [field2]: "" }), "onClear"),
+        accept: allowVideo ? "image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" : void 0
+      });
+    }, "imageField");
+    const runPrompt = /* @__PURE__ */ __name((shot, mode, pipeline) => run(async () => {
+      const idea = shot.prompt.trim();
+      if (!idea) {
+        throw new Error(mode === "format" ? "先把要转换的文字写进提示词框" : "先在提示词框里写一句话，比如「两个人在夕阳下接吻」");
+      }
+      setPromptBusy({ shotId: shot.id, mode });
+      try {
+        const request = {
+          idea,
+          seconds: framesFor(shot) / FPS2,
+          mode,
+          first: shot.first || "",
+          last: shot.last || "",
+          // The tab id is 'ref'; the Host wants the pipeline name.
+          pipeline: pipeline === "ref" || pipeline === "ref2va" ? "ref2va" : "fl2va",
+          refs: pipeline === "ref" || pipeline === "ref2va" ? ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"].map((key) => shot[key]).filter(Boolean) : [],
+          audios: pipeline === "ref" || pipeline === "ref2va" ? ["audio1", "audio2", "audio3", "audio4"].map((key) => shot[key]).filter(Boolean) : [],
+          refItems: pipeline === "ref" || pipeline === "ref2va" ? REFERENCE_SLOT_KEYS.map((key, index) => ({
+            slot: key,
+            slotIndex: index + 1,
+            path: shot[key]
+          })).filter((item) => item.path) : [],
+          audioItems: pipeline === "ref" || pipeline === "ref2va" ? AUDIO_SLOT_KEYS.map((key, index) => ({
+            slot: key,
+            slotIndex: index + 1,
+            path: shot[key]
+          })).filter((item) => item.path) : [],
+          audioMode: shot.audio || "auto"
+        };
+        if (mode === "expand") {
+          const promptGroup = pipeline === "ref" || pipeline === "ref2va" ? "ref" : "fl";
+          request.promptProfileId = activePromptProfile(promptGroup).id;
+        }
+        const out = await call("POST", "/prompt", request);
+        setUndoMap((prev) => Object.assign({}, prev, { [shot.id]: shot.prompt }));
+        patchShot(shot.id, { prompt: out.text });
+        flash(
+          (mode === "format" ? "已转成 H3 格式 · " : "已扩写 · ") + (out.model || "模型") + (out.profileName ? " · " + out.profileName : "") + (out.images ? " · 读取 " + out.images + " 张图/帧" : " · 未读取任何图片") + (out.note ? " · " + out.note : ""),
+          out.note || !out.images ? c.warn : c.ok
+        );
+      } finally {
+        setPromptBusy(null);
+      }
+    }), "runPrompt");
+    const checkUpdate = /* @__PURE__ */ __name(() => run(async () => {
+      setCheckingUpdate(true);
+      try {
+        const info = await call("GET", "/update?refresh=1");
+        if (info.error) {
+          setUpdateInfo(null);
+          throw new Error((uiLang === "en" ? "Check failed: " : "检查失败：") + info.error);
+        }
+        if (!info.installed) {
+          setUpdateInfo(null);
+          throw new Error(uiLang === "en" ? "Could not read local tela version" : "读不到本地 tela 版本");
+        }
+        setUpdateInfo(info);
+        if (info.hasUpdate) {
+          flash(uiLang === "en" ? "New version available: v" + info.latest + " (current v" + info.installed + ")" : "发现新版本 v" + info.latest + "（当前 v" + info.installed + "），可点「一键更新」");
+        } else if (info.newerThanLatest) {
+          flash(uiLang === "en" ? "Current v" + info.installed + " is newer than latest release v" + info.latest : "当前 v" + info.installed + " 高于最新发布 v" + info.latest);
+        } else {
+          flash(uiLang === "en" ? "Up to date: v" + info.installed : "已是最新 v" + info.installed);
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    }), "checkUpdate");
+    const scanTela = /* @__PURE__ */ __name(async () => {
+      setScanning(true);
+      try {
+        const result = await call("POST", "/scan");
+        const detected = result.detected || {};
+        if (!detected.exe) {
+          flash("没有找到 tela.exe，请先安装 tela", c.error);
+          return;
+        }
+        flash("找到 tela " + (detected.version || "") + "；模型文件请在页签栏右侧「修改模型配置」里检查", c.ok);
+      } finally {
+        setScanning(false);
+        refresh();
+      }
+    }, "scanTela");
+    const engine = state ? state.engine : { status: "stopped", canSubmit: false, healthOnline: false, version: "", port: 0, exe: "", preset: "", models: "", health: null };
+    const jobs = state ? state.jobs : [];
+    const outputs = state ? state.outputs : [];
+    const log = state ? state.log : [];
+    const modelPagesState = state && state.modelPages;
+    const modelPages = modelPagesState || {};
+    react_default.useEffect(() => {
+      const container = navScrollRef.current;
+      if (!container) return;
+      const active2 = container.querySelector(".tw-nav-tab.is-active");
+      if (active2) {
+        const target = active2.closest(".tw-nav-pair") || active2;
+        const view = container.getBoundingClientRect();
+        const item = target.getBoundingClientRect();
+        const leftPad = container.scrollLeft > 1 ? 40 : 8;
+        const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8;
+        if (item.left < view.left + leftPad) {
+          container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item.left));
+        } else if (item.right > view.right - rightPad) {
+          const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+          container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item.right - (view.right - rightPad)));
+        }
+      }
+      syncNavOverflow();
+      const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(syncNavOverflow) : null;
+      return () => {
+        if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      };
+    }, [tab, uiLang, modelPagesState, syncNavOverflow]);
+    const longFilmInfo = state && state.longFilm || {
+      running: false,
+      stage: "",
+      index: 0,
+      total: 0,
+      clips: [],
+      error: "",
+      output: "",
+      outputName: "",
+      currentJobId: "",
+      cancelRequested: false,
+      cancelled: false,
+      mode: ""
+    };
+    const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
+    const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
+    react_default.useEffect(() => {
+      if (!longFilmFinishedAt) return void 0;
+      refresh();
+      return void 0;
+    }, [longFilmFinishedAt, refresh]);
+    const longShotOf = /* @__PURE__ */ __name((segment) => Object.assign({}, segment, {
+      ratio: longForm.ratio,
+      mp: longForm.mp,
+      audio: longForm.audio,
+      manual: false,
+      sizeText: "",
+      framesText: ""
+    }), "longShotOf");
+    const imageBusyNow = Boolean(state && state.imageBusy);
+    const upscalesActiveNow = Boolean(state && Array.isArray(state.upscales) && state.upscales.some((row) => row.status === "running" || row.status === "queued" || row.status === "orphan"));
+    const workInProgress = Boolean(longFilmInfo.running || jobs.some((job) => job.status !== "completed" && job.status !== "failed") || imageBusyNow || upscalesActiveNow);
+    const submitShot = /* @__PURE__ */ __name((shot) => run(async () => {
+      if (!shot.prompt.trim()) throw new Error("这一段还没有提示词");
+      const pageId = tab === "ref" ? "ref" : "fl";
+      const summary = (modelPages[pageId] || {}).summary || {};
+      let latentSplit = shot.latentSplit || "4+2";
+      if (summary.kind === "latent") {
+        latentSplit = resolveLatentSplit(Number(summary.latentSteps), shot.latentSplit);
+        if (!latentSplit) {
+          throw new Error("当前二采版本的步数方案无效，请先在模型配置的「二采总步数方案」里重新选择");
+        }
+      }
+      const refs = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"].map((key) => shot[key]).filter(Boolean);
+      const audios = ["audio1", "audio2", "audio3", "audio4"].map((key) => shot[key]).filter(Boolean);
+      await ensureEngineForPage(pageId);
+      await call("POST", "/jobs", {
+        name: shot.name || defaultNamePrefix(tab === "ref" ? "ref" : "fl") + shortStamp(),
+        source: shot.id,
+        page: pageId,
+        first: shot.first,
+        last: shot.last,
+        prompt: shot.prompt,
+        size: sizeFor(shot),
+        frames: framesFor(shot),
+        seed: shot.seed,
+        audio: shot.audio,
+        latentSplit,
+        latentScale: shot.latentScale || "2",
+        refs,
+        audios
+      });
+      flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · 已提交「" + (shot.name || "片段 " + (form.shots.indexOf(shot) + 1)) + "」");
+    }), "submitShot");
+    const tabs = [["fl", "首尾帧"], ["ref", "参考图"], ["image", "文生图"], ["imgedit", "图生图"], ["redraw", "重绘"], ["feature", "长视频"], ["remake", "人物替换"], ["scene", "场景替换"], ["upscale", "超分"]];
+    const utilityTabs = [["outputs", "视频库"], ["images", "图片库"], ["logs", "引擎日志"]];
     const pageSelected = (clips || []).filter((row) => selected[row.path]).length;
     const pager = h(
       "div",
@@ -18105,7 +20219,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("引擎启动成功：" + targetLabel + (targetVersion ? " · " + targetVersion : ""), c.ok);
     }), "startEngineAtPage");
     const startEngineFromControl = /* @__PURE__ */ __name((targetPage, switchTab) => {
-      if (switchTab) setTab(targetPage);
+      if (switchTab) setTab2(targetPage);
       const targetFunction = currentFunction && currentFunction.pageId === targetPage ? currentFunction : null;
       startEngineAtPage(targetPage, targetFunction && targetFunction.label);
     }, "startEngineFromControl");
@@ -18122,7 +20236,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         await call("POST", "/model-config/active", { page: targetPage, versionId });
       }
       if (activeChanged) await refresh();
-      setTab(targetFunction.tab);
+      setTab2(targetFunction.tab);
       if (targetFunction.id === "upscale") {
         flash("已选择超分模型版本：" + targetVersion.name + "；超分不需要启动生成引擎", c.ok);
         return;
@@ -18130,7 +20244,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("已选择 " + targetFunction.label + " · " + targetVersion.name + "；请点击「启动当前功能引擎」", c.ok);
     }), "chooseStartFunctionVersion");
     const configureEnginePage = /* @__PURE__ */ __name((targetPage, switchTab) => {
-      if (switchTab) setTab(targetPage);
+      if (switchTab) setTab2(targetPage);
       const info = modelPages[targetPage];
       openModelEditor(targetPage, info && info.activeVersionId || "");
     }, "configureEnginePage");
@@ -18230,6 +20344,252 @@ You can let the plugin move the path and save, or continue saving with the curre
         )
       )
     ) : null;
+    const panelViewCtx = {
+      DEFAULT_ENGINE_OPTS,
+      acceptAudio,
+      acceptRedrawBase,
+      active,
+      activePromptProfile,
+      addLongSegment,
+      addShot,
+      appendImageEditSlot,
+      appendImageRedrawRefSlot,
+      askDelete,
+      audioPanelsOpen,
+      busy,
+      cancelLongFilm,
+      changePromptProfile,
+      clearImageEditRef,
+      clearImageRedrawRef,
+      clips,
+      closeLlmModal,
+      closePresetForm,
+      continueFromFrame,
+      discoverCustomModels,
+      emptyProviderDraft,
+      engine,
+      ensureEngineForPage,
+      estimate,
+      flash,
+      form,
+      framesFor,
+      imageAspect,
+      imageBusyNow,
+      imageClips,
+      imageCount,
+      imageEditActive,
+      imageEditDims,
+      imageEditSources,
+      imageField,
+      imageMP,
+      imageName,
+      imagePageInfo,
+      imageProgress,
+      imagePrompt,
+      imagePromptBusy,
+      imagePromptUndo,
+      imageRedrawDenoise,
+      imageRedrawDims,
+      imageRedrawFacefix,
+      imageRedrawFocus,
+      imageRedrawMask,
+      imageRedrawMaskDims,
+      imageRedrawMaskFeather,
+      imageRedrawMaskGrow,
+      imageRedrawMaskInvert,
+      imageRedrawRefs,
+      imageRedrawSource,
+      imageResults,
+      imageSeed,
+      imageSelected,
+      imageTextPromptSettings,
+      jobs,
+      llmModal,
+      loadAllImagesForUpscale,
+      loadLlmModalData,
+      longFilmInfo,
+      longFilmJob,
+      longForm,
+      longPromptBusy,
+      longShotOf,
+      longSlot,
+      longWriteSegments,
+      modelPages,
+      moveLongSegment,
+      mpFor,
+      nextLlmRowKey,
+      openImageTemplateManager,
+      openPresetForm,
+      openPromptManager,
+      openRedrawMaskEditor,
+      outputs,
+      pageInfo,
+      pageSelected,
+      pager,
+      patch,
+      patchLongSegment,
+      patchShot,
+      presetDrafts,
+      presetForm,
+      presetTextEncoder,
+      promptBusy,
+      promptProfilesForGroup,
+      refresh,
+      remakeActiveRef,
+      remakeAspect,
+      remakeBase,
+      remakeBaseAt,
+      remakeBaseFrame,
+      remakeGuide,
+      remakeGuideFps,
+      remakeGuideFrames,
+      remakeGuideH,
+      remakeGuideSeconds,
+      remakeGuideW,
+      remakeIdea,
+      remakeMP,
+      remakePinsOpen,
+      remakePrompt,
+      remakePromptBusy,
+      remakeRefs,
+      remakeSkillNotes,
+      remakeToolResult,
+      remakeToolRunnerRef,
+      remakeUpload,
+      removeImageEditSlot,
+      removeImageRedrawRefSlot,
+      removeLongSegment,
+      removeShot,
+      renderTaskPanel,
+      replaceImageEditRef,
+      replaceImageRedrawRef,
+      run,
+      runPrompt,
+      saveCustomProvider,
+      saveLlmSelection,
+      savePresetForm,
+      saveSettings,
+      sceneActiveRef,
+      sceneAspect,
+      sceneFps,
+      sceneFrames,
+      sceneGuide,
+      sceneMP,
+      scenePrompt,
+      scenePxH,
+      scenePxW,
+      sceneRefs,
+      sceneSeconds,
+      sceneUpload,
+      selected,
+      setAllLongSeconds,
+      setAudioPanelsOpen,
+      setImageAspect,
+      setImageCount,
+      setImageEditActive,
+      setImageEditDims,
+      setImageMP,
+      setImageName,
+      setImagePage,
+      setImageProgress,
+      setImagePrompt,
+      setImagePromptBusy,
+      setImagePromptUndo,
+      setImageRedrawDenoise,
+      setImageRedrawDims,
+      setImageRedrawFacefix,
+      setImageRedrawFocus,
+      setImageRedrawMask,
+      setImageRedrawMaskDims,
+      setImageRedrawMaskFeather,
+      setImageRedrawMaskGrow,
+      setImageRedrawMaskInvert,
+      setImageRedrawSource,
+      setImageResults,
+      setImageSeed,
+      setImageSelected,
+      setImageTextPromptSettings,
+      setLlmDeleteConfirm,
+      setLlmModal,
+      setLongForm,
+      setLongSegmentCount,
+      setLongSlot,
+      setMergeList,
+      setPendingImageDelete,
+      setPlaying,
+      setPresetForm,
+      setPresetTextEncoder,
+      setRemakeActiveRef,
+      setRemakeAspect,
+      setRemakeBase,
+      setRemakeBaseAt,
+      setRemakeBaseFrame,
+      setRemakeGuide,
+      setRemakeGuideFps,
+      setRemakeGuideFrames,
+      setRemakeGuideH,
+      setRemakeGuideSeconds,
+      setRemakeGuideW,
+      setRemakeIdea,
+      setRemakeMP,
+      setRemakePinsOpen,
+      setRemakePrompt,
+      setRemakePromptBusy,
+      setRemakeRefs,
+      setRemakeSkillNotes,
+      setRemakeTool,
+      setRemakeToolResult,
+      setRemakeUpload,
+      setSceneActiveRef,
+      setSceneAspect,
+      setSceneFps,
+      setSceneFrames,
+      setSceneGuide,
+      setSceneMP,
+      setScenePrompt,
+      setScenePxH,
+      setScenePxW,
+      setSceneRefs,
+      setSceneSeconds,
+      setSceneUpload,
+      setSelected,
+      setSettingsForm,
+      setUndoMap,
+      setUpscaleExtra,
+      setUpscaleLibraryImages,
+      setUpscaleSel,
+      setUpscaleSourceKind,
+      setWorkbenchSettingsOpen,
+      setZoom,
+      settingsForm,
+      shellRef,
+      sizeFor,
+      splitLongMaster,
+      startLongFilm,
+      state,
+      submitShot,
+      suggestLlmRoute,
+      toggleImageSelected,
+      toggleImageTools,
+      toggleSelected,
+      undoMap,
+      updateProviderDraft,
+      uploadLongFirst,
+      upscaleExtra,
+      upscaleLibraryImages,
+      upscaleSel,
+      upscaleSourceKind,
+      upscalesActiveNow,
+      videoAudioMeta,
+      workInProgress,
+      workbenchSettingsOpen
+    };
+    const { shotCard, shotTasks, addBlock } = createShotTabRenderers(panelViewCtx);
+    const { imageView, imageLibraryView } = createImageTabRenderers(panelViewCtx);
+    const longVideoView = /* @__PURE__ */ __name(() => renderLongVideoTab(panelViewCtx), "longVideoView");
+    const upscaleView = /* @__PURE__ */ __name(() => renderUpscaleTab(panelViewCtx), "upscaleView");
+    const remakeView = /* @__PURE__ */ __name(() => renderRemakeTab(panelViewCtx), "remakeView");
+    const sceneView = /* @__PURE__ */ __name(() => renderSceneTab(panelViewCtx), "sceneView");
     return h(
       ShellMenuContext.Provider,
       { value: shellMenuApi },
@@ -18283,12 +20643,12 @@ You can let the plugin move the path and save, or continue saving with the curre
                   type: "button",
                   className: "tw-head-btn",
                   title: (() => {
-                    const active = state && state.engine && state.engine.model ? state.engine.model : null;
+                    const active2 = state && state.engine && state.engine.model ? state.engine.model : null;
                     const cfg = state && state.engine && state.engine.llmConfig ? state.engine.llmConfig : null;
-                    if (active && active.provider && (active.model || active.source === "ntr")) {
-                      const effortSuffix = active.reasoningEffort ? " · " + active.reasoningEffort : "";
-                      const label = active.provider + (active.model ? "/" + active.model : uiLang === "en" ? " (agent default)" : "（默认模型）") + effortSuffix;
-                      if (active.source === "ntr" || cfg && cfg.mode === "ntr") {
+                    if (active2 && active2.provider && (active2.model || active2.source === "ntr")) {
+                      const effortSuffix = active2.reasoningEffort ? " · " + active2.reasoningEffort : "";
+                      const label = active2.provider + (active2.model ? "/" + active2.model : uiLang === "en" ? " (agent default)" : "（默认模型）") + effortSuffix;
+                      if (active2.source === "ntr" || cfg && cfg.mode === "ntr") {
                         return (uiLang === "en" ? "Current NTR ACP: " : "当前 NTR ACP：") + label;
                       }
                       return (cfg && cfg.mode === "dsh" ? uiLang === "en" ? "Current Tela LLM: " : "当前 Tela LLM：" : uiLang === "en" ? "Following DSH default: " : "跟随 DSH 默认：") + label;
@@ -18540,7 +20900,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               activeTab: tab,
               onSetTab: /* @__PURE__ */ __name((id) => {
                 if (id === tab) return;
-                setTab(id);
+                setTab2(id);
               }, "onSetTab"),
               onStart: /* @__PURE__ */ __name(() => {
                 if (currentEnginePageId) startEngineAtPage(currentEnginePageId);
@@ -18610,7 +20970,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                       workRunning: workInProgress,
                       onSetTab: /* @__PURE__ */ __name((id2) => {
                         if (id2 === tab) return;
-                        setTab(id2);
+                        setTab2(id2);
                       }, "onSetTab"),
                       onActivate: activateModelVersion,
                       onOpenConfig: /* @__PURE__ */ __name(() => openModelHome(), "onOpenConfig"),
@@ -18680,7 +21040,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                     className: "tw-nav-util-btn" + (tab === id ? " is-active" : ""),
                     "aria-current": tab === id ? "page" : void 0,
                     onClick: /* @__PURE__ */ __name(() => {
-                      if (id !== tab) setTab(id);
+                      if (id !== tab) setTab2(id);
                     }, "onClick")
                   }, label))
                 ),
@@ -18766,282 +21126,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 addBlock()
               )
             ) : null,
-            tab === "outputs" ? h(
-              "section",
-              {
-                style: {
-                  border: "1px solid " + c.borderStrong,
-                  borderRadius: 12,
-                  background: c.layer1,
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.07)",
-                  padding: 16
-                }
-              },
-              h(
-                "div",
-                { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 } },
-                h(
-                  "div",
-                  { style: { fontSize: 13, fontWeight: 600, color: c.text } },
-                  "视频库（" + pageInfo.total + "）"
-                ),
-                h("div", { style: { flex: 1 } }),
-                h("button", {
-                  type: "button",
-                  onClick: /* @__PURE__ */ __name(() => run(async () => {
-                    await call("POST", "/reveal", { path: state && state.videoDir || engine.output });
-                  }), "onClick"),
-                  style: {
-                    padding: "5px 12px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    cursor: "pointer",
-                    border: "1px solid " + c.borderStrong,
-                    background: c.layer2,
-                    color: c.text
-                  }
-                }, "打开文件夹")
-              ),
-              h(
-                "div",
-                { style: { fontSize: 11.5, color: c.text2, marginBottom: 10, fontFamily: mono, wordBreak: "break-all" } },
-                state && state.videoDir ? "输出到 tela 安装文件夹下的 output\\video" : ""
-              ),
-              h(
-                "div",
-                { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 } },
-                h("button", {
-                  type: "button",
-                  disabled: pageSelected < 2,
-                  onClick: /* @__PURE__ */ __name(() => setMergeList(clips.filter((row) => selected[row.path]).map((row) => row.path)), "onClick"),
-                  style: {
-                    padding: "5px 12px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    whiteSpace: "nowrap",
-                    flex: "0 0 auto",
-                    cursor: pageSelected < 2 ? "default" : "pointer",
-                    opacity: pageSelected < 2 ? 0.55 : 1,
-                    border: "1px solid " + c.borderStrong,
-                    background: c.layer2,
-                    color: c.text
-                  }
-                }, "合并所选"),
-                h("button", {
-                  type: "button",
-                  disabled: pageSelected === 0,
-                  onClick: /* @__PURE__ */ __name(() => askDelete(Object.keys(selected)), "onClick"),
-                  style: {
-                    padding: "5px 12px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    whiteSpace: "nowrap",
-                    flex: "0 0 auto",
-                    cursor: pageSelected === 0 ? "default" : "pointer",
-                    opacity: pageSelected === 0 ? 0.55 : 1,
-                    border: "1px solid " + c.error,
-                    background: "transparent",
-                    color: c.error
-                  }
-                }, "删除本页选中"),
-                h("button", {
-                  type: "button",
-                  disabled: pageSelected === 0,
-                  onClick: /* @__PURE__ */ __name(() => setSelected({}), "onClick"),
-                  style: {
-                    padding: "5px 12px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    whiteSpace: "nowrap",
-                    flex: "0 0 auto",
-                    cursor: pageSelected ? "pointer" : "default",
-                    opacity: pageSelected ? 1 : 0.55,
-                    border: "1px solid " + c.borderStrong,
-                    background: c.layer2,
-                    color: c.text
-                  }
-                }, "取消选中"),
-                h("div", {
-                  style: { marginLeft: 4, fontSize: 11.5, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto" }
-                }, "本页选中 " + pageSelected + " 条")
-              ),
-              clips === null ? h("div", { style: { fontSize: 12, color: c.text2 } }, "读取中…") : clips.length ? h(
-                "div",
-                null,
-                h(
-                  "div",
-                  { className: "tw-lib-table" },
-                  h(
-                    "div",
-                    { className: "tw-lib-head" },
-                    h(
-                      "span",
-                      { className: "tw-lib-check" },
-                      h("input", {
-                        type: "checkbox",
-                        checked: clips.length > 0 && clips.every((row) => selected[row.path]),
-                        onChange: /* @__PURE__ */ __name((event) => {
-                          if (!event.target.checked) {
-                            setSelected({});
-                            return;
-                          }
-                          const next = {};
-                          for (const row of clips) next[row.path] = true;
-                          setSelected(next);
-                        }, "onChange")
-                      })
-                    ),
-                    h("span", null, "文件名"),
-                    h("span", { className: "tw-lib-stat" }, "时长"),
-                    h("span", { className: "tw-lib-stat" }, "分辨率"),
-                    h("span", { className: "tw-lib-stat" }, "种子"),
-                    h("span", { className: "tw-lib-stat" }, "大小"),
-                    h("span", { className: "tw-lib-stat" }, "保存时间"),
-                    h("span", { className: "tw-lib-stat" }, "操作")
-                  ),
-                  clips.map((file) => h(
-                    "div",
-                    {
-                      key: file.path,
-                      className: "tw-lib-row"
-                    },
-                    h(
-                      "span",
-                      { className: "tw-lib-check" },
-                      h("input", {
-                        type: "checkbox",
-                        checked: Boolean(selected[file.path]),
-                        onChange: /* @__PURE__ */ __name(() => toggleSelected(file.path), "onChange")
-                      })
-                    ),
-                    h("span", {
-                      title: file.path,
-                      className: "tw-lib-name",
-                      style: { fontFamily: mono }
-                    }, file.name),
-                    h(
-                      "div",
-                      { className: "tw-lib-stats" },
-                      h(
-                        "span",
-                        { className: "tw-lib-stat", style: { fontFamily: mono } },
-                        file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + "s" : "—"
-                      ),
-                      h(
-                        "span",
-                        { className: "tw-lib-stat", style: { fontFamily: mono } },
-                        file.probe && file.probe.width ? file.probe.width + "×" + file.probe.height : "—"
-                      ),
-                      // Seed comes from the library index: it is what makes a clip
-                      // reproducible, so it belongs in the table.
-                      h("span", {
-                        title: file.meta && file.meta.seed ? "种子 " + file.meta.seed : "没有种子记录",
-                        className: "tw-lib-stat",
-                        style: { fontFamily: mono }
-                      }, file.meta && file.meta.seed ? file.meta.seed : "—"),
-                      h(
-                        "span",
-                        { className: "tw-lib-stat" },
-                        Math.round(file.bytes / 1024 / 102.4) / 10 + " MB"
-                      ),
-                      h(
-                        "span",
-                        { className: "tw-lib-stat", style: { fontSize: 11 } },
-                        new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
-                      )
-                    ),
-                    h(
-                      "div",
-                      { className: "tw-lib-actions" },
-                      h("button", {
-                        type: "button",
-                        onClick: /* @__PURE__ */ __name(() => setPlaying({
-                          name: file.name,
-                          url: API + "/clip?path=" + encodeURIComponent(file.path),
-                          saved: true,
-                          path: file.path
-                        }), "onClick"),
-                        style: {
-                          padding: "6px 10px",
-                          borderRadius: 8,
-                          fontSize: 12,
-                          cursor: "pointer",
-                          border: "1px solid " + c.borderStrong,
-                          background: c.layer1,
-                          color: c.text
-                        }
-                      }, "播放"),
-                      h("button", {
-                        type: "button",
-                        onClick: /* @__PURE__ */ __name(() => run(async () => {
-                          await call("POST", "/reveal", { path: file.path });
-                        }), "onClick"),
-                        style: {
-                          padding: "6px 10px",
-                          borderRadius: 8,
-                          fontSize: 12,
-                          cursor: "pointer",
-                          border: "1px solid " + c.border,
-                          background: "transparent",
-                          color: c.text2,
-                          whiteSpace: "nowrap"
-                        }
-                      }, "在文件夹中打开"),
-                      h("button", {
-                        type: "button",
-                        onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "fl"), "onClick"),
-                        title: "提取这条视频的最后一帧，在首尾帧功能新建一个镜头并填成首帧",
-                        style: {
-                          padding: "5px 8px",
-                          borderRadius: 8,
-                          fontSize: 11.5,
-                          cursor: "pointer",
-                          border: "1px solid " + c.borderStrong,
-                          background: c.layer2,
-                          color: c.text,
-                          whiteSpace: "nowrap"
-                        }
-                      }, "续首尾帧"),
-                      h("button", {
-                        type: "button",
-                        onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "ref"), "onClick"),
-                        title: "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1",
-                        style: {
-                          padding: "5px 8px",
-                          borderRadius: 8,
-                          fontSize: 11.5,
-                          cursor: "pointer",
-                          border: "1px solid " + c.borderStrong,
-                          background: c.layer2,
-                          color: c.text,
-                          whiteSpace: "nowrap"
-                        }
-                      }, "续参考图"),
-                      h("button", {
-                        type: "button",
-                        className: "tw-lib-del",
-                        onClick: /* @__PURE__ */ __name(() => askDelete([file.path]), "onClick"),
-                        style: {
-                          padding: "6px 10px",
-                          borderRadius: 8,
-                          fontSize: 12,
-                          cursor: "pointer",
-                          border: "1px solid " + c.error,
-                          background: "transparent",
-                          color: c.error,
-                          whiteSpace: "nowrap"
-                        }
-                      }, "删除")
-                    )
-                  ))
-                ),
-                pager
-              ) : h(
-                "div",
-                { style: { fontSize: 12, color: c.text2 } },
-                "视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。"
-              )
-            ) : null,
+            tab === "outputs" ? renderLibraryTab(panelViewCtx) : null,
             tab === "images" ? imageLibraryView() : null,
             tab === "feature" ? longVideoView() : null,
             tab === "image" ? imageView("text") : null,
@@ -19154,1772 +21239,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           }), "onReveal")
         }) : null,
         remakeToolOverlay,
-        presetForm ? h(
-          "div",
-          {
-            key: "preset-modal",
-            className: "tw-panel-overlay",
-            style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
-            onClick: /* @__PURE__ */ __name((event) => {
-              if (event.target === event.currentTarget) closePresetForm();
-            }, "onClick")
-          },
-          h(
-            "section",
-            {
-              className: "tw-card tw-form",
-              style: { padding: 18, display: "grid", gap: 12, width: "min(720px, 100%)", maxWidth: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box", alignContent: "start", wordBreak: "break-word" }
-            },
-            h(
-              "div",
-              { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } },
-              h("div", { style: { fontSize: 14, fontWeight: 600 } }, "配置模型"),
-              h(
-                "span",
-                { style: { fontSize: 11.5, color: c.text2, fontFamily: mono, minWidth: 0, overflowWrap: "anywhere" } },
-                String(presetForm.file || "").split(/[\\/]/).pop()
-              ),
-              h("div", { style: { flex: 1 } }),
-              h("button", {
-                type: "button",
-                onClick: closePresetForm,
-                title: "关闭",
-                style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
-              }, "✕")
-            ),
-            h(
-              "div",
-              { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-              [["fl", "首尾帧"], ["ref", "参考图"], ["remake", "人物替换"], ["scene", "场景替换"]].map(([id, label]) => h("button", {
-                key: id,
-                type: "button",
-                onClick: /* @__PURE__ */ __name(() => openPresetForm(id), "onClick"),
-                style: {
-                  padding: "6px 14px",
-                  borderRadius: 8,
-                  fontSize: 12.5,
-                  cursor: "pointer",
-                  border: "1px solid " + (presetForm.target === id ? c.brand : c.border),
-                  background: presetForm.target === id ? c.layer2 : "transparent",
-                  fontWeight: presetForm.target === id ? 600 : 400,
-                  color: c.text
-                }
-              }, label))
-            ),
-            (() => {
-              const det = state && state.engine && state.engine.detected;
-              const eff = det && det.effective;
-              if (!det || !det.exe || !eff || eff.mainModels !== 0) return null;
-              return h(
-                "div",
-                {
-                  style: {
-                    padding: "8px 10px",
-                    borderRadius: 8,
-                    fontSize: 11.5,
-                    lineHeight: 1.7,
-                    color: c.text2,
-                    border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-                    background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
-                  }
-                },
-                h("div", { style: { color: c.warn, fontWeight: 600 } }, "还没有模型"),
-                h("div", null, "tela 本身不带模型。至少需要："),
-                h("div", null, "· 主模型（首尾帧或参考图）"),
-                h("div", null, "· 文本编码器"),
-                h("div", null, "· 视频 / 音频 VAE"),
-                h("div", null, "下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。"),
-                h("div", null, "放好以后关闭这个窗口，点「重新扫描」。")
-              );
-            })(),
-            (() => {
-              const det = state && state.engine && state.engine.detected;
-              const missing2 = det && det.effective && Array.isArray(det.effective.missing) ? det.effective.missing : [];
-              if (!missing2.includes("vae")) return null;
-              return h(
-                "div",
-                {
-                  style: {
-                    padding: "8px 10px",
-                    borderRadius: 8,
-                    fontSize: 11.5,
-                    lineHeight: 1.7,
-                    color: c.text2,
-                    border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-                    background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
-                  }
-                },
-                h(
-                  "div",
-                  null,
-                  "需要 MiniMax H3 的视频 VAE 和音频 VAE：",
-                  h("br", null),
-                  "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）",
-                  h("br", null),
-                  "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors",
-                  h("br", null),
-                  "放到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae；直接放进去，不要放子文件夹）。",
-                  h("br", null),
-                  "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到当前模型目录下的 vae 里（默认是 tela 安装文件夹下的 model\\vae）。",
-                  h("br", null),
-                  "注意：不要设置错了路径——ComfyUI 的 models 文件夹请填到「ComfyUI 模型目录」，「模型目录」留空（只有模型放在别处才填）；VAE 要平铺放在当前模型目录的 vae 里。",
-                  h("br", null),
-                  "放完以后关闭这个窗口，点「重新扫描」。"
-                )
-              );
-            })(),
-            (() => {
-              const det = state && state.engine && state.engine.detected;
-              const enc = det && det.textEncoder;
-              const miss = det && det.effective && Array.isArray(det.effective.missing) && det.effective.missing.includes("text_encoders");
-              if (!miss || enc && enc.exists) return null;
-              return h(
-                "div",
-                {
-                  style: {
-                    padding: "8px 10px",
-                    borderRadius: 8,
-                    fontSize: 11.5,
-                    lineHeight: 1.7,
-                    color: c.text2,
-                    border: "1px solid color-mix(in srgb, " + c.warn + " 40%, transparent)",
-                    background: "color-mix(in srgb, " + c.warn + " 8%, transparent)"
-                  }
-                },
-                h("div", { style: { color: c.warn, fontWeight: 600 } }, "还缺少文本编码器"),
-                h("div", null, "需要 MiniMax H3 的文本编码器："),
-                h("div", null, "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）"),
-                h("div", null, "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）"),
-                h("div", null, "放到 tela 安装文件夹下的 model\\text_encoders 里。"),
-                h("div", null, "ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。"),
-                h("div", null, "放好以后关闭这个窗口，点「重新扫描」。")
-              );
-            })(),
-            field(
-              "模型文件",
-              h(
-                "select",
-                {
-                  className: "tw-select",
-                  value: presetForm.checkpoint,
-                  onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { checkpoint: event.target.value, dirty: true })), "onChange")
-                },
-                (() => {
-                  const rows = presetForm.models.slice();
-                  if (presetForm.checkpoint && !rows.some((row) => row.path.toLowerCase() === String(presetForm.checkpoint).toLowerCase() || row.name.toLowerCase() === String(presetForm.checkpoint).toLowerCase())) {
-                    rows.unshift({ name: String(presetForm.checkpoint), path: presetForm.checkpoint, root: "x", missing: true });
-                  }
-                  return rows.map((row) => h(
-                    "option",
-                    { key: row.path, value: row.path },
-                    row.name + (row.looksLike === false ? "（可能不是这个功能的模型）" : "") + (row.missing ? "（当前正在用）" : "")
-                  ));
-                })()
-              )
-            ),
-            h(
-              "div",
-              { style: { fontSize: 11, color: c.text2 } },
-              "模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。"
-            ),
-            field(
-              "手动选择模型文件",
-              h(
-                "div",
-                { style: { display: "flex", gap: 8 } },
-                h("input", {
-                  value: presetForm.manualPath || "",
-                  readOnly: true,
-                  placeholder: "还没选择（列表里能找到就不用选）",
-                  title: presetForm.manualPath || "",
-                  style: {
-                    flex: 1,
-                    minWidth: 0,
-                    padding: "7px 10px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    color: c.text,
-                    fontFamily: mono,
-                    background: c.layer1,
-                    border: "1px solid " + c.borderStrong,
-                    outline: "none"
-                  }
-                }),
-                h("button", {
-                  type: "button",
-                  className: "tw-btn tw-ghost",
-                  onClick: /* @__PURE__ */ __name(() => run(async () => {
-                    const out = await call("POST", "/pick-file", { kind: "safetensors" });
-                    if (out && out.path) {
-                      setPresetForm((prev) => prev && Object.assign({}, prev, { manualPath: out.path, dirty: true }));
-                    } else if (out && out.error) {
-                      flash(out.error, c.error);
-                    }
-                  }), "onClick"),
-                  style: { padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
-                }, "选择文件…")
-              )
-            ),
-            presetForm.fixed ? h(
-              "div",
-              { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7, padding: "8px 10px", borderRadius: 8, background: c.layer2 } },
-              "人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。"
-            ) : h(
-              "div",
-              { style: { display: "grid", gap: 10 } },
-              h(
-                "div",
-                { className: "tw-preset-grid" },
-                field(
-                  "LoRA",
-                  h("select", {
-                    className: "tw-select",
-                    value: presetForm.lora,
-                    onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { lora: event.target.value, dirty: true })), "onChange")
-                  }, [h("option", { key: "none", value: "none" }, "暂不配置（速度会很慢）")].concat(
-                    presetForm.loras.map((row) => h("option", { key: row.path, value: row.path }, row.name))
-                  ))
-                ),
-                field("强度", h("input", {
-                  value: presetForm.loraStrength,
-                  inputMode: "decimal",
-                  onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { loraStrength: event.target.value, dirty: true })), "onChange"),
-                  style: {
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "7px 10px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    color: c.text,
-                    background: c.layer1,
-                    border: "1px solid " + c.borderStrong,
-                    outline: "none"
-                  }
-                }))
-              ),
-              h(
-                "div",
-                { className: "tw-preset-grid" },
-                field(
-                  "采样方式",
-                  h("select", {
-                    className: "tw-select",
-                    value: presetForm.sampler,
-                    onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { sampler: event.target.value, dirty: true })), "onChange")
-                  }, ["", "euler", "lcm", "piflow", "res_multistep", "res_2s", "er_sde", "dpmpp_2m"].map((name) => h("option", { key: name, value: name }, name || "默认")))
-                ),
-                field("cfg（一般不用改）", h("input", {
-                  value: presetForm.cfg,
-                  inputMode: "decimal",
-                  placeholder: "默认",
-                  onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { cfg: event.target.value, dirty: true })), "onChange"),
-                  style: {
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "7px 10px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    color: c.text,
-                    background: c.layer1,
-                    border: "1px solid " + c.borderStrong,
-                    outline: "none"
-                  }
-                }))
-              ),
-              field("采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）", h("input", {
-                value: presetForm.knots,
-                placeholder: "1.0,0.972...,0.0",
-                onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { knots: event.target.value, dirty: true })), "onChange"),
-                style: {
-                  padding: "7px 10px",
-                  borderRadius: 8,
-                  fontSize: 12,
-                  color: c.text,
-                  background: c.layer1,
-                  border: "1px solid " + c.borderStrong,
-                  outline: "none"
-                }
-              })),
-              h(
-                "label",
-                { style: { display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: c.text2, cursor: "pointer" } },
-                h("input", {
-                  type: "checkbox",
-                  checked: Boolean(presetForm.spark),
-                  onChange: /* @__PURE__ */ __name((event) => setPresetForm(Object.assign({}, presetForm, { spark: event.target.checked, dirty: true })), "onChange")
-                }),
-                "加速开关（spark）"
-              )
-            ),
-            h(
-              "div",
-              { style: { display: "grid", gap: 5, fontSize: 12, color: c.text2 } },
-              h("span", { style: { color: c.text, fontWeight: 600 } }, "文本编码器"),
-              h(
-                "div",
-                { style: { display: "flex", gap: 8 } },
-                h("input", {
-                  value: presetTextEncoder,
-                  placeholder: "留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找",
-                  onChange: /* @__PURE__ */ __name((event) => setPresetTextEncoder(event.target.value), "onChange"),
-                  style: {
-                    flex: 1,
-                    minWidth: 0,
-                    padding: "7px 10px",
-                    borderRadius: 8,
-                    fontSize: 12,
-                    color: c.text,
-                    fontFamily: mono,
-                    background: c.layer1,
-                    border: "1px solid " + c.borderStrong,
-                    outline: "none"
-                  }
-                }),
-                h("button", {
-                  type: "button",
-                  className: "tw-btn tw-ghost",
-                  onClick: /* @__PURE__ */ __name(() => run(async () => {
-                    const out = await call("POST", "/pick-file", { kind: "safetensors" });
-                    if (out && out.path) setPresetTextEncoder(out.path);
-                    else if (out && out.error) flash(out.error, c.error);
-                  }), "onClick"),
-                  style: { padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
-                }, "选择文件…")
-              ),
-              h(
-                "span",
-                { style: { fontSize: 11, color: c.text2 } },
-                "整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。"
-              )
-            ),
-            presetForm.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, presetForm.error) : null,
-            h(
-              "div",
-              { style: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12, paddingBottom: 2, position: "sticky", bottom: 0, background: c.layer1, zIndex: 2, marginTop: 2 } },
-              button("取消", closePresetForm, { disabled: presetForm.saving }),
-              button("保存", savePresetForm, { primary: true, disabled: presetForm.saving || !(Boolean(presetForm.checkpoint || String(presetForm.manualPath || "").trim()) || Object.values(presetDrafts.current).some((d) => d && d.dirty && d.target !== presetForm.target && (d.checkpoint || String(d.manualPath || "").trim()))) })
-            )
-          )
-        ) : null,
-        settingsForm ? (() => {
-          const st = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "st");
-          const opts = settingsForm.engineOptions || DEFAULT_ENGINE_OPTS;
-          const setField = /* @__PURE__ */ __name((key, value) => setSettingsForm((prev) => prev && Object.assign({}, prev, { [key]: value, extraArgsWarnings: [], error: "" })), "setField");
-          const setOpt = /* @__PURE__ */ __name((key, value) => setSettingsForm((prev) => prev && Object.assign({}, prev, {
-            engineOptions: Object.assign({}, prev.engineOptions || DEFAULT_ENGINE_OPTS, { [key]: value }),
-            extraArgsWarnings: [],
-            error: ""
-          })), "setOpt");
-          const pickDir = /* @__PURE__ */ __name((key) => run(async () => {
-            const out = await call("POST", "/pick-file", { kind: "folder" });
-            if (out && out.path) setField(key, out.path);
-          }), "pickDir");
-          const vramTotal = state && state.sys && state.sys.vramTotalMB ? state.sys.vramTotalMB / 1024 : 0;
-          const vramSteps = [3, 4, 6, 8, 12, 16, 24, 32, 40, 48, 64, 80];
-          const savedVramMatch = /^(\d+)gb$/i.exec(settingsForm.vramBudget || "");
-          const savedVramNum = savedVramMatch ? Number(savedVramMatch[1]) : 0;
-          const usableVram = (() => {
-            const base = vramTotal ? vramSteps.filter((size) => size < vramTotal + 0.5) : vramSteps.slice();
-            if (savedVramNum && !base.includes(savedVramNum)) base.push(savedVramNum);
-            return base.sort((a, b) => a - b);
-          })();
-          const liveExtraWarnings = (() => {
-            const raw = String(opts.extraArgs || "").trim();
-            if (!raw) return [];
-            const unquoted = raw.replace(/"(?:\\.|[^"\\])*"|'(?:[^']*)'/g, '""');
-            const list = [];
-            const forbidden = ["--preset", "--listen", "--port", "--models", "--checkpoint", "--api-key", "--api-key-file", "--request", "-i", "--input", "-o", "--output"];
-            for (const f of forbidden) {
-              if (new RegExp("(?:^|\\s)" + f.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
-                list.push(st(`参数 ${f} 由工作台托管，保存时会被拒绝`, `Flag ${f} is managed by the workbench and will be rejected on save`));
-              }
-            }
-            const conflictPairs = [
-              ["--vram-budget", settingsForm.vramBudget && settingsForm.vramBudget !== "auto", st("显存上限", "VRAM budget")],
-              ["--gpu-limit", Number(settingsForm.gpuLimit) < 100, st("GPU 上限", "GPU limit")],
-              ["--ram-budget", Boolean(opts.ramBudget), st("内存上限", "RAM budget")],
-              ["--qkv-chunk", Boolean(opts.qkvChunk), st("QKV 分块", "QKV chunk")],
-              ["--preload-codecs", Boolean(opts.preloadCodecs), st("编解码器预加载", "Preload codecs")],
-              ["--refiner-residency", Boolean(opts.refinerResidency), st("Refiner 驻留", "Refiner residency")],
-              ["--cuda-graph", Boolean(opts.cudaGraph), "CUDA Graph"],
-              ["--strict-fastpath", Boolean(opts.strictFastpath), st("严格快路径", "Strict fastpath")],
-              ["--swiglu-quant", Boolean(opts.swigluQuant), st("SwiGLU 量化", "SwiGLU quant")],
-              ["--spark-reblock-reuse", Boolean(opts.sparkReblockReuse), st("Spark 块复用", "Spark reblock reuse")],
-              ["--video-codec", Boolean(opts.videoCodec), st("视频编码器", "Video codec")],
-              ["--crf", opts.crf !== "" && opts.crf !== void 0, "CRF"],
-              ["--pix-fmt", Boolean(opts.pixFmt), st("像素格式", "Pixel format")],
-              ["--video-preset", Boolean(opts.videoPreset), st("编码预设", "Video preset")],
-              ["--metadata", Boolean(opts.metadata), st("元数据", "Metadata")]
-            ];
-            for (const [flag, active, label] of conflictPairs) {
-              if (active && new RegExp("(?:^|\\s)" + flag.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
-                list.push(st(
-                  `${flag} 与上方「${label}」重复，额外参数排在后面可能覆盖前者`,
-                  `${flag} duplicates "${label}" above; extraArgs are appended later and may override it`
-                ));
-              }
-            }
-            const quantMatches = unquoted.match(/(?:^|\s)--quant(?:=|\s+)([a-z0-9-]+)=/gi) || [];
-            const quantActive = {
-              text: true,
-              dit: Boolean(opts.quantDit),
-              attn: Boolean(opts.quantAttn),
-              "attn-dense": Boolean(opts.quantAttnDense),
-              "attn-sparse": Boolean(opts.quantAttnSparse),
-              "vae-video-enc": Boolean(opts.quantVaeVideoEnc),
-              "vae-video-dec": Boolean(opts.quantVaeVideoDec)
-            };
-            for (const m of quantMatches) {
-              const partMatch = /([a-z0-9-]+)=$/i.exec(m);
-              const part = partMatch ? partMatch[1].toLowerCase() : "";
-              if (quantActive[part]) {
-                list.push(st(
-                  `--quant ${part}=... 与上方量化设置重复，额外参数排在后面可能覆盖前者`,
-                  `--quant ${part}=... duplicates the quantization override above and may override it`
-                ));
-              }
-            }
-            return list;
-          })();
-          const sField = /* @__PURE__ */ __name((label, control, hint) => rawH(
-            "label",
-            { className: "tw-settings-field" },
-            rawH("span", { className: "tw-settings-field-label" }, label),
-            control,
-            hint ? rawH("span", { style: { fontSize: 11, color: c.text2, lineHeight: 1.5 } }, hint) : null
-          ), "sField");
-          const optSelect = /* @__PURE__ */ __name((key, options, fallbackLabel) => rawH("select", {
-            className: "tw-cfg-select",
-            value: opts[key] || "",
-            disabled: settingsForm.saving,
-            onChange: /* @__PURE__ */ __name((event) => setOpt(key, event.target.value), "onChange")
-          }, options.map(([val, lbl]) => rawH("option", { key: val || "__default", value: val }, lbl || fallbackLabel))), "optSelect");
-          return rawH(
-            "div",
-            {
-              key: "settings-modal",
-              className: "tw-panel-overlay",
-              style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
-              onClick: /* @__PURE__ */ __name((event) => {
-                if (event.target === event.currentTarget) setSettingsForm(null);
-              }, "onClick")
-            },
-            rawH(
-              "section",
-              {
-                className: "tw-card tw-form tw-settings-modal",
-                role: "dialog",
-                "aria-modal": true,
-                "aria-label": st("引擎设置", "Engine Settings")
-              },
-              rawH(
-                "div",
-                { className: "tw-settings-modal-head" },
-                rawH("div", { style: { fontSize: 15, fontWeight: 500, color: c.text } }, st("引擎设置", "Engine Settings")),
-                rawH("div", { style: { flex: 1 } }),
-                rawH("button", {
-                  type: "button",
-                  onClick: /* @__PURE__ */ __name(() => setSettingsForm(null), "onClick"),
-                  title: st("关闭", "Close"),
-                  "aria-label": st("关闭", "Close"),
-                  style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
-                }, "✕")
-              ),
-              rawH(
-                "div",
-                { className: "tw-settings-modal-body" },
-                rawH(
-                  "div",
-                  { className: "tw-settings-note" },
-                  st(
-                    "所有改动统一在点击「保存」后写入配置；「取消」会丢弃本次修改。标记「重启生效」的项目将在下次启动引擎时生效。界面显示偏好请点击顶栏的「工作台设置」。",
-                    'All changes are persisted only when you click Save; Cancel discards edits. Items marked "restart required" apply on the next engine start. For UI preferences, open Workbench Settings in the header.'
-                  )
-                ),
-                // Section 1: Paths, port, idle policy
-                rawH(
-                  "div",
-                  { className: "tw-settings-section", style: { borderTop: "none", paddingTop: 0 } },
-                  rawH(
-                    "div",
-                    { className: "tw-settings-section-head" },
-                    rawH("div", { className: "tw-settings-section-title" }, st("路径、端口与闲置策略", "Paths, port & idle policy")),
-                    rawH("div", { className: "tw-settings-section-hint" }, st("路径与端口重启生效", "Paths & port apply on restart"))
-                  ),
-                  rawH(
-                    "div",
-                    { className: "tw-settings-field" },
-                    rawH("span", { className: "tw-settings-field-label" }, "tela.exe"),
-                    rawH(
-                      "div",
-                      { style: { display: "flex", gap: 8 } },
-                      rawH("input", {
-                        className: "tw-settings-input",
-                        style: { fontFamily: mono, flex: 1 },
-                        value: settingsForm.exe || "",
-                        placeholder: st("留空 = 自动查找 tela.exe", "Leave blank to auto-detect tela.exe"),
-                        onChange: /* @__PURE__ */ __name((event) => setField("exe", event.target.value), "onChange")
-                      }),
-                      rawH("button", {
-                        type: "button",
-                        className: "tw-btn tw-ghost",
-                        onClick: /* @__PURE__ */ __name(() => run(async () => {
-                          const out = await call("POST", "/pick-file", { kind: "all" });
-                          if (out && out.path) setField("exe", out.path);
-                        }), "onClick"),
-                        style: { padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
-                      }, st("选择文件…", "Browse…"))
-                    )
-                  ),
-                  rawH(
-                    "div",
-                    { className: "tw-settings-row" },
-                    rawH(
-                      "div",
-                      { className: "tw-settings-field" },
-                      rawH("span", { className: "tw-settings-field-label" }, st("Tela 模型目录（TELA_MODELS）", "Tela models dir (TELA_MODELS)")),
-                      rawH(
-                        "div",
-                        { style: { display: "flex", gap: 6 } },
-                        rawH("input", {
-                          className: "tw-settings-input",
-                          style: { fontFamily: mono, flex: 1 },
-                          value: settingsForm.modelsDir || "",
-                          placeholder: st("留空 = 自动探测", "Leave blank to auto-detect"),
-                          onChange: /* @__PURE__ */ __name((event) => setField("modelsDir", event.target.value), "onChange")
-                        }),
-                        rawH("button", {
-                          type: "button",
-                          className: "tw-btn tw-ghost",
-                          onClick: /* @__PURE__ */ __name(() => pickDir("modelsDir"), "onClick"),
-                          style: { padding: "6px 10px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
-                        }, st("选择…", "Pick…"))
-                      )
-                    ),
-                    rawH(
-                      "div",
-                      { className: "tw-settings-field" },
-                      rawH("span", { className: "tw-settings-field-label" }, st("ComfyUI 模型目录（COMFYUI_MODELS）", "ComfyUI models dir (COMFYUI_MODELS)")),
-                      rawH(
-                        "div",
-                        { style: { display: "flex", gap: 6 } },
-                        rawH("input", {
-                          className: "tw-settings-input",
-                          style: { fontFamily: mono, flex: 1 },
-                          value: settingsForm.comfyDir || "",
-                          placeholder: st("可选；与「模型配置」扫描栏同步", "Optional; synced with Model Config scan bar"),
-                          onChange: /* @__PURE__ */ __name((event) => setField("comfyDir", event.target.value), "onChange")
-                        }),
-                        rawH("button", {
-                          type: "button",
-                          className: "tw-btn tw-ghost",
-                          onClick: /* @__PURE__ */ __name(() => pickDir("comfyDir"), "onClick"),
-                          style: { padding: "6px 10px", borderRadius: 8, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", color: c.text }
-                        }, st("选择…", "Pick…"))
-                      )
-                    )
-                  ),
-                  rawH(
-                    "div",
-                    { className: "tw-settings-row" },
-                    sField(
-                      st("监听端口（--listen）", "Listen port (--listen)"),
-                      rawH("input", {
-                        className: "tw-settings-input",
-                        inputMode: "numeric",
-                        style: { fontFamily: mono },
-                        value: settingsForm.port,
-                        placeholder: "8765",
-                        onChange: /* @__PURE__ */ __name((event) => setField("port", event.target.value), "onChange")
-                      }),
-                      settingsForm.engineRunning && Number(settingsForm.port) !== Number(settingsForm.activePort) ? st(`当前运行在 ${settingsForm.activePort}；新端口将在重启引擎后生效`, `Currently running on ${settingsForm.activePort}; new port applies after restart`) : st("范围 1024–65535，默认 8765", "Range 1024–65535, default 8765")
-                    ),
-                    rawH(
-                      "div",
-                      { className: "tw-settings-row", style: { gap: 8 } },
-                      sField(st("闲置释放显存（分）", "Idle free VRAM (min)"), rawH("input", {
-                        className: "tw-settings-input",
-                        inputMode: "numeric",
-                        value: settingsForm.idleFreeMin,
-                        placeholder: "10",
-                        onChange: /* @__PURE__ */ __name((event) => setField("idleFreeMin", event.target.value), "onChange")
-                      }), st("0 = 关闭", "0 = off")),
-                      sField(st("闲置停止引擎（分）", "Idle stop engine (min)"), rawH("input", {
-                        className: "tw-settings-input",
-                        inputMode: "numeric",
-                        value: settingsForm.idleStopMin,
-                        placeholder: "60",
-                        onChange: /* @__PURE__ */ __name((event) => setField("idleStopMin", event.target.value), "onChange")
-                      }), st("0 = 关闭", "0 = off"))
-                    )
-                  )
-                ),
-                // Section 2: Resources & acceleration
-                rawH(
-                  "div",
-                  { className: "tw-settings-section" },
-                  rawH(
-                    "div",
-                    { className: "tw-settings-section-head" },
-                    rawH("div", { className: "tw-settings-section-title" }, st("显存、算力与加速（重启生效）", "VRAM, compute & acceleration (restart required)")),
-                    rawH("div", { className: "tw-settings-section-hint" }, st("超分同样应用显存与 GPU 上限", "VRAM & GPU caps also apply to upscaling"))
-                  ),
-                  rawH(
-                    "div",
-                    { className: "tw-settings-row" },
-                    sField(st("显存上限（--vram-budget）", "VRAM budget (--vram-budget)"), rawH("select", {
-                      className: "tw-cfg-select",
-                      value: settingsForm.vramBudget || "auto",
-                      disabled: settingsForm.saving,
-                      onChange: /* @__PURE__ */ __name((event) => setField("vramBudget", event.target.value), "onChange")
-                    }, [rawH("option", { key: "auto", value: "auto" }, st("自动", "Auto"))].concat(
-                      usableVram.map((size) => rawH("option", { key: size, value: size + "gb" }, size + " GB"))
-                    ))),
-                    sField(st("GPU 上限（--gpu-limit）", "GPU limit (--gpu-limit)"), rawH("select", {
-                      className: "tw-cfg-select",
-                      value: String(settingsForm.gpuLimit ?? 100),
-                      disabled: settingsForm.saving,
-                      onChange: /* @__PURE__ */ __name((event) => setField("gpuLimit", event.target.value), "onChange")
-                    }, [[100, "100%"], [80, "80%"], [60, "60%"], [40, "40%"]].map(([v, l]) => rawH("option", { key: v, value: String(v) }, l)))),
-                    sField(st("内存上限（--ram-budget）", "RAM budget (--ram-budget)"), rawH("input", {
-                      className: "tw-settings-input",
-                      value: opts.ramBudget || "",
-                      placeholder: st("默认（如 auto / 16gb / 8192mb）", "Default (e.g. auto / 16gb / 8192mb)"),
-                      onChange: /* @__PURE__ */ __name((event) => setOpt("ramBudget", event.target.value), "onChange")
-                    })),
-                    sField(st("QKV 分块（--qkv-chunk）", "QKV chunk (--qkv-chunk)"), rawH("input", {
-                      className: "tw-settings-input",
-                      value: opts.qkvChunk || "",
-                      placeholder: st("默认（auto / off / 正整数）", "Default (auto / off / positive int)"),
-                      onChange: /* @__PURE__ */ __name((event) => setOpt("qkvChunk", event.target.value), "onChange")
-                    })),
-                    sField(
-                      st("编解码器预加载（--preload-codecs）", "Preload codecs (--preload-codecs)"),
-                      optSelect("preloadCodecs", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
-                    ),
-                    sField(
-                      st("Refiner 驻留（--refiner-residency）", "Refiner residency (--refiner-residency)"),
-                      optSelect("refinerResidency", [["", st("默认（不传）", "Default (omit)")], ["auto", "auto"], ["host", st("host（约 1.5 GB 内存）", "host (~1.5 GB RAM)")]])
-                    ),
-                    sField(
-                      "CUDA Graph (--cuda-graph)",
-                      optSelect("cudaGraph", [["", st("默认（不传）", "Default (omit)")], ["auto", "auto"], ["on", "on"], ["off", "off"]])
-                    ),
-                    sField(
-                      st("严格快路径（--strict-fastpath）", "Strict fastpath (--strict-fastpath)"),
-                      optSelect("strictFastpath", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
-                    ),
-                    sField(
-                      st("SwiGLU 量化（--swiglu-quant）", "SwiGLU quant (--swiglu-quant)"),
-                      optSelect("swigluQuant", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
-                    ),
-                    sField(
-                      st("Spark 块复用（--spark-reblock-reuse）", "Spark reblock reuse (--spark-reblock-reuse)"),
-                      optSelect("sparkReblockReuse", [["", st("默认（不传）", "Default (omit)")], ["on", "on"], ["off", "off"]])
-                    )
-                  )
-                ),
-                // Section 3: Encoding & output
-                rawH(
-                  "div",
-                  { className: "tw-settings-section" },
-                  rawH(
-                    "div",
-                    { className: "tw-settings-section-head" },
-                    rawH("div", { className: "tw-settings-section-title" }, st("编码与输出", "Encoding & output")),
-                    rawH("div", { className: "tw-settings-section-hint" }, st("视频参数重启生效；图片默认格式立即生效", "Video options apply on restart; image format applies immediately"))
-                  ),
-                  rawH(
-                    "div",
-                    { className: "tw-settings-row" },
-                    sField(
-                      st("视频编码器（--video-codec）", "Video codec (--video-codec)"),
-                      optSelect("videoCodec", [["", st("默认（libx264）", "Default (libx264)")], ["libx264", "libx264"], ["h264_nvenc", "h264_nvenc"], ["auto", "auto"]])
-                    ),
-                    sField(st("CRF 画质（--crf）", "CRF quality (--crf)"), rawH("input", {
-                      className: "tw-settings-input",
-                      inputMode: "numeric",
-                      value: opts.crf || "",
-                      placeholder: st("默认 16（0–51，越小越清晰）", "Default 16 (0–51, lower is sharper)"),
-                      onChange: /* @__PURE__ */ __name((event) => setOpt("crf", event.target.value), "onChange")
-                    })),
-                    sField(
-                      st("像素格式（--pix-fmt）", "Pixel format (--pix-fmt)"),
-                      optSelect("pixFmt", [["", st("默认（yuv420p）", "Default (yuv420p)")], ["yuv420p", "yuv420p"], ["yuv444p", "yuv444p"]])
-                    ),
-                    sField(st("编码预设（--video-preset）", "Video preset (--video-preset)"), rawH("input", {
-                      className: "tw-settings-input",
-                      value: opts.videoPreset || "",
-                      placeholder: st("例如 fast / medium / slow / p4", "e.g. fast / medium / slow / p4"),
-                      onChange: /* @__PURE__ */ __name((event) => setOpt("videoPreset", event.target.value), "onChange")
-                    })),
-                    sField(
-                      st("元数据写入（--metadata）", "Metadata (--metadata)"),
-                      optSelect("metadata", [["", st("默认（不传）", "Default (omit)")], ["embed", "embed"], ["sidecar", "sidecar"], ["none", "none"]])
-                    ),
-                    sField(
-                      st("图片默认输出格式（output_format）", "Default image format (output_format)"),
-                      optSelect("imageOutputFormat", [["png", "PNG"], ["jpeg", "JPEG"], ["webp", "WebP"]])
-                    )
-                  )
-                ),
-                // Section 4: Quant overrides (collapsible)
-                rawH(
-                  "details",
-                  { className: "tw-cfg-disclosure" },
-                  rawH("summary", null, st("量化覆盖（--quant，重启生效）", "Quantization overrides (--quant, restart required)")),
-                  rawH(
-                    "div",
-                    { className: "tw-cfg-disclosure-body" },
-                    rawH(
-                      "div",
-                      { className: "tw-settings-row" },
-                      sField("text", optSelect("quantText", ["auto", "int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"].map((v) => [v, v]))),
-                      sField("dit", optSelect("quantDit", [["", st("自动（推荐）", "Auto (recommended)")]].concat(["bf16", "int8", "w4a4", "w4a8", "nvfp4", "nvfp4a8"].map((v) => [v, v])))),
-                      sField("attn", optSelect("quantAttn", [["", st("默认", "Default")]].concat(["fp4", "fp8", "int8"].map((v) => [v, v])))),
-                      sField("attn-dense", optSelect("quantAttnDense", [["", st("默认", "Default")]].concat(["f16", "fp4", "fp8", "int8"].map((v) => [v, v])))),
-                      sField("attn-sparse", optSelect("quantAttnSparse", [["", st("默认", "Default")]].concat(["fp4", "fp8", "int8"].map((v) => [v, v])))),
-                      sField("vae-video-enc", optSelect("quantVaeVideoEnc", [["", st("默认", "Default")]].concat(["int8", "fp16"].map((v) => [v, v])))),
-                      sField("vae-video-dec", optSelect("quantVaeVideoDec", [["", st("自动按文件名推断", "Auto-infer from filename")]].concat(["int8", "int8:bf16", "int4", "fp16"].map((v) => [v, v]))))
-                    )
-                  )
-                ),
-                // Section 5: Extra native CLI flags passthrough (collapsible)
-                rawH(
-                  "details",
-                  { className: "tw-cfg-disclosure", open: Boolean(opts.extraArgs || settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length) },
-                  rawH("summary", null, st("高级：额外原生启动参数透传（重启生效）", "Advanced: extra native CLI flags (restart required)")),
-                  rawH(
-                    "div",
-                    { className: "tw-cfg-disclosure-body" },
-                    rawH("textarea", {
-                      className: "tw-settings-textarea",
-                      style: { fontFamily: mono },
-                      value: opts.extraArgs || "",
-                      disabled: settingsForm.saving,
-                      placeholder: st("例如：--preview off --ref-cache auto", "e.g. --preview off --ref-cache auto"),
-                      onChange: /* @__PURE__ */ __name((event) => setOpt("extraArgs", event.target.value), "onChange")
-                    }),
-                    rawH(
-                      "div",
-                      { style: { fontSize: 11, color: c.text2, lineHeight: 1.55 } },
-                      st(
-                        "仅允许白名单内的 Tela 原生参数（支持 --quant、--spectral、--step-cache、--guidance、--slg、--window-*、--ref-*、--preview、--offline 等）；--preset、--listen、--port、--models、--checkpoint、--api-key 等受管参数会被拦截。直接以参数数组传给进程，不经过 shell。",
-                        "Only allowlisted Tela native flags are accepted (--quant, --spectral, --step-cache, --guidance, --slg, --window-*, --ref-*, --preview, --offline, etc.). Managed flags like --preset, --listen, --port, --models, --checkpoint, --api-key are blocked. Passed as an argv array without a shell."
-                      )
-                    ),
-                    liveExtraWarnings.length || settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length ? rawH(
-                      "div",
-                      { className: "tw-settings-warn" },
-                      Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH("div", { key: i }, "· " + w))
-                    ) : null
-                  )
-                ),
-                settingsForm.error ? rawH("div", { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null
-              ),
-              rawH(
-                "div",
-                { className: "tw-settings-modal-foot" },
-                button(st("取消", "Cancel"), () => setSettingsForm(null), { disabled: settingsForm.saving }),
-                button(settingsForm.saving ? st("保存中…", "Saving…") : st("保存", "Save"), saveSettings, { primary: true, disabled: settingsForm.saving })
-              )
-            )
-          );
-        })() : null,
-        workbenchSettingsOpen ? (() => {
-          const wt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "wt");
-          const autoSaveOn = Boolean(state && state.autoSave);
-          const imgToolsInfo = state && state.imageTools ? state.imageTools : null;
-          const imgToolsEnabled = Boolean(imgToolsInfo && imgToolsInfo.enabled);
-          const imgToolsBusy = Boolean(imgToolsInfo && imgToolsInfo.busy);
-          const switchRow = /* @__PURE__ */ __name((title, desc, checked, ariaLabel, onToggle, disabled) => rawH(
-            "div",
-            { className: "tw-entry-setting" },
-            rawH(
-              "div",
-              { className: "tw-entry-setting-text" },
-              rawH("div", { className: "tw-entry-setting-title" }, title),
-              rawH("div", { className: "tw-entry-setting-desc" }, desc)
-            ),
-            rawH("button", {
-              type: "button",
-              role: "switch",
-              "aria-checked": checked,
-              "aria-label": ariaLabel,
-              disabled: Boolean(disabled),
-              className: "tw-switch" + (checked ? " is-on" : ""),
-              style: disabled ? { opacity: 0.55, cursor: "default" } : void 0,
-              onClick: onToggle
-            }, rawH("span", { className: "tw-switch-thumb", "aria-hidden": true }))
-          ), "switchRow");
-          return rawH(
-            "div",
-            {
-              key: "workbench-settings-modal",
-              className: "tw-panel-overlay",
-              style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
-              onClick: /* @__PURE__ */ __name((event) => {
-                if (event.target === event.currentTarget) setWorkbenchSettingsOpen(false);
-              }, "onClick")
-            },
-            rawH(
-              "section",
-              {
-                className: "tw-card tw-form",
-                role: "dialog",
-                "aria-modal": true,
-                "aria-label": wt("工作台设置", "Workbench Settings"),
-                style: { padding: 18, display: "grid", gap: 12, width: "min(580px, 100%)", maxWidth: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box", alignContent: "start", wordBreak: "break-word" }
-              },
-              rawH(
-                "div",
-                { style: { display: "flex", alignItems: "center", gap: 10 } },
-                rawH("div", { style: { fontSize: 15, fontWeight: 500, color: c.text } }, wt("工作台设置", "Workbench Settings")),
-                rawH("div", { style: { flex: 1 } }),
-                rawH("button", {
-                  type: "button",
-                  onClick: /* @__PURE__ */ __name(() => setWorkbenchSettingsOpen(false), "onClick"),
-                  title: wt("关闭", "Close"),
-                  "aria-label": wt("关闭", "Close"),
-                  style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: "pointer", padding: 4, lineHeight: 1 }
-                }, "✕")
-              ),
-              rawH(
-                "div",
-                { className: "tw-settings-note" },
-                wt(
-                  "以下均为工作台界面与插件偏好，修改后立即生效；引擎路径、端口、显存/GPU、量化、编码及 Tela 原生参数请在引擎栏右侧的「引擎设置」中修改。",
-                  "These workbench UI and plugin preferences take effect immediately. For engine paths, port, VRAM/GPU limits, quantization, encoding, and native Tela flags, open Engine Settings in the engine bar."
-                )
-              ),
-              rawH(HeaderEntrySetting),
-              rawH(
-                "div",
-                { className: "tw-entry-setting" },
-                rawH(
-                  "div",
-                  { className: "tw-entry-setting-text" },
-                  rawH("div", { className: "tw-entry-setting-title" }, wt("界面语言 / Language", "Interface language / 界面语言")),
-                  rawH("div", { className: "tw-entry-setting-desc" }, wt("仅切换 Tela 工作台语言，不影响 DSH 宿主界面。", "Only switches Tela Workbench language without changing DSH itself."))
-                ),
-                rawH(
-                  "div",
-                  { style: { display: "inline-flex", gap: 6, flex: "0 0 auto" } },
-                  button("中文", () => setUiLang("zh"), {
-                    primary: uiLang === "zh",
-                    style: { padding: "5px 12px", fontSize: 12 }
-                  }),
-                  button("English", () => setUiLang("en"), {
-                    primary: uiLang === "en",
-                    style: { padding: "5px 12px", fontSize: 12 }
-                  })
-                )
-              ),
-              switchRow(
-                wt("默认自动保存生成结果", "Auto-save generated outputs"),
-                wt("视频任务完成后自动下载保存到本地输出目录。", "Automatically download finished video jobs to the local output folder."),
-                autoSaveOn,
-                wt("切换默认自动保存", "Toggle auto-save"),
-                () => run(async () => {
-                  await call("POST", "/autosave", { enabled: !autoSaveOn });
-                  await refresh();
-                })
-              ),
-              (() => {
-                const ready = Boolean(imgToolsInfo && imgToolsInfo.ready);
-                const readyPages = Array.isArray(imgToolsInfo && imgToolsInfo.readyPages) ? imgToolsInfo.readyPages : [];
-                const partial = Boolean(imgToolsEnabled && ready && (imgToolsInfo.partial || readyPages.length === 1));
-                const checking = Boolean(imgToolsInfo && imgToolsInfo.checking);
-                const unready = imgToolsEnabled && !ready && !checking;
-                const errMsg = imgToolsInfo && imgToolsInfo.error ? String(imgToolsInfo.errorDetail || imgToolsInfo.error) : "";
-                const desc = partial ? wt(
-                  "允许 DSH 调用本机 Tela；当前仅部分功能就绪" + (errMsg ? "：" + errMsg : ""),
-                  "Allow DSH to invoke local Tela; only partially ready" + (errMsg ? ": " + errMsg : "")
-                ) : errMsg ? wt("当前不可用：" + errMsg, "Currently unavailable: " + errMsg) : unready ? wt("工具尚未就绪，可尝试关闭后重新开启。", "Tools are not ready yet; try toggling off and back on.") : wt("允许 DSH 对话代理调用本机 Tela 生成或编辑图片。", "Allow DSH agents to invoke local Tela image generation and editing tools.");
-                return switchRow(
-                  wt("DSH 本地生图 / 改图能力", "DSH local image generation / editing"),
-                  desc,
-                  imgToolsEnabled,
-                  wt("切换 DSH 本地生图 / 改图能力", "Toggle DSH local image tools"),
-                  () => toggleImageTools(),
-                  busy || checking || !imgToolsInfo || imgToolsBusy
-                );
-              })(),
-              rawH(
-                "div",
-                { style: { display: "flex", justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12 } },
-                button(wt("完成", "Done"), () => setWorkbenchSettingsOpen(false), { primary: true })
-              )
-            )
-          );
-        })() : null,
-        llmModal ? (() => {
-          const lt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "lt");
-          const snap = llmModal.snapshot;
-          const caps = snap && snap.capabilities ? snap.capabilities : {};
-          const providers = snap && Array.isArray(snap.providers) ? snap.providers : [];
-          const ntrAgents = snap && Array.isArray(snap.ntrAgents) ? snap.ntrAgents : [];
-          const selectedNtrAgentObj = ntrAgents.find((a) => a.id === llmModal.ntrAgent) || null;
-          const selectedNtrModels = selectedNtrAgentObj && Array.isArray(selectedNtrAgentObj.models) ? selectedNtrAgentObj.models : [];
-          const selectedNtrModelObj = llmModal.ntrModel ? selectedNtrModels.find((m) => m.id === llmModal.ntrModel) || null : null;
-          const selectedNtrReasoning = llmModal.ntrModel ? selectedNtrModelObj && selectedNtrModelObj.reasoning ? selectedNtrModelObj.reasoning : null : selectedNtrAgentObj && selectedNtrAgentObj.reasoning ? selectedNtrAgentObj.reasoning : null;
-          const selectedNtrEfforts = selectedNtrReasoning && Array.isArray(selectedNtrReasoning.efforts) ? selectedNtrReasoning.efforts : [];
-          const selectedNtrDefaultEffortObj = selectedNtrReasoning && selectedNtrReasoning.defaultEffort ? selectedNtrEfforts.find((e) => e.id === selectedNtrReasoning.defaultEffort) || null : null;
-          const showNtrOption = Boolean(caps.hasNtrLlm || llmModal.mode === "ntr" || snap && snap.active && snap.active.source === "ntr");
-          const customProviders = snap && Array.isArray(snap.customProviders) ? snap.customProviders : [];
-          const selectedProviderObj = providers.find((p) => p.id === llmModal.provider) || null;
-          const selectedProviderModels = selectedProviderObj && Array.isArray(selectedProviderObj.models) ? selectedProviderObj.models : [];
-          const selectedModelObj = selectedProviderModels.find((m) => m.id === llmModal.model) || null;
-          const selectedDshReasoningKey = llmModal.provider && llmModal.model ? llmModal.provider + "\0" + llmModal.model : "";
-          const selectedDshReasoning = llmModal.dshModelReasoningKey === selectedDshReasoningKey ? llmModal.dshModelReasoning : selectedModelObj && selectedModelObj.reasoning ? selectedModelObj.reasoning : null;
-          const selectedDshEfforts = selectedDshReasoning && Array.isArray(selectedDshReasoning.efforts) ? selectedDshReasoning.efforts : [];
-          const selectedDshDefaultEffortObj = selectedDshReasoning && selectedDshReasoning.defaultEffort ? selectedDshEfforts.find((e) => e.id === selectedDshReasoning.defaultEffort) || null : null;
-          const dshEffortLoading = Boolean(llmModal.dshModelReasoningLoading && llmModal.dshModelReasoningKey === selectedDshReasoningKey);
-          const protocols = snap && Array.isArray(snap.protocols) && snap.protocols.length ? snap.protocols : ["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"];
-          const protocolLabelMap = {
-            "openai-completions": lt("OpenAI Chat Completions (兼容)", "OpenAI Chat Completions (compatible)"),
-            "openai-responses": "OpenAI Responses",
-            "anthropic-messages": "Anthropic Messages",
-            "google-generative-ai": "Google Gemini"
-          };
-          const draft = llmModal.providerDraft || emptyProviderDraft();
-          const llmBusy = Boolean(llmModal.saving || draft.saving || draft.discovering);
-          const inputStyle = {
-            width: "100%",
-            minWidth: 0,
-            padding: "7px 10px",
-            borderRadius: 8,
-            fontSize: 12,
-            color: c.text,
-            background: c.layer1,
-            border: "1px solid " + c.borderStrong,
-            outline: "none",
-            boxSizing: "border-box"
-          };
-          const monoInputStyle = Object.assign({}, inputStyle, { fontFamily: mono });
-          const addedModelIds = new Set((draft.models || []).map((m) => String(m.id || "").trim()));
-          const filterText = String(draft.discoverFilter || "").trim().toLowerCase();
-          const filteredDiscovered = (draft.discovered || []).filter((m) => {
-            if (!filterText) return true;
-            return String(m.id || "").toLowerCase().includes(filterText) || String(m.name || "").toLowerCase().includes(filterText);
-          });
-          const active = snap ? snap.active : null;
-          const defaultModel = snap ? snap.defaultModel : null;
-          const canSaveSelection = !llmModal.loading && !llmBusy && (llmModal.mode === "default" || llmModal.mode === "dsh" && Boolean(llmModal.provider && llmModal.model) || llmModal.mode === "ntr" && Boolean(caps.hasNtrLlm && llmModal.ntrAgent && ntrAgents.some((a) => a.id === llmModal.ntrAgent)));
-          const startEditCustom = /* @__PURE__ */ __name((entry) => {
-            updateProviderDraft({
-              editing: true,
-              isCatalog: Boolean(entry.isCatalog),
-              baseURLDirty: false,
-              route: entry.route,
-              routeTouched: true,
-              displayName: entry.displayName === entry.route ? "" : entry.displayName,
-              api: entry.api || "openai-completions",
-              baseURL: entry.baseURL || "",
-              apiKey: "",
-              clearKey: false,
-              apiKeyEnv: entry.apiKeyEnv || "",
-              apiKeyConfigured: Boolean(entry.apiKeyConfigured),
-              models: (entry.models || []).map((m) => ({
-                _key: nextLlmRowKey(),
-                id: m.id,
-                name: m.name && m.name !== m.id ? m.name : "",
-                vision: Boolean(m.vision),
-                contextWindow: m.contextWindow || "",
-                maxTokens: m.maxTokens || ""
-              })),
-              discovered: [],
-              discoverFilter: "",
-              setAsActive: false,
-              error: ""
-            });
-          }, "startEditCustom");
-          const toggleDiscoveredModel = /* @__PURE__ */ __name((m) => {
-            const exists = addedModelIds.has(m.id);
-            const nextModels = exists ? (draft.models || []).filter((item) => String(item.id || "").trim() !== m.id) : (draft.models || []).concat([{
-              _key: nextLlmRowKey(),
-              id: m.id,
-              name: m.name && m.name !== m.id ? m.name : "",
-              vision: Boolean(m.vision),
-              contextWindow: m.contextWindow || "",
-              maxTokens: m.maxTokens || ""
-            }]);
-            updateProviderDraft({ models: nextModels });
-          }, "toggleDiscoveredModel");
-          return h(
-            "div",
-            {
-              key: "llm-modal",
-              className: "tw-panel-overlay",
-              style: { background: "rgba(0,0,0,0.55)", zIndex: 1e4, display: "grid", placeItems: "center", padding: 18 },
-              onClick: /* @__PURE__ */ __name((event) => {
-                if (event.target === event.currentTarget && !llmBusy) closeLlmModal();
-              }, "onClick")
-            },
-            h(
-              "section",
-              {
-                className: "tw-card tw-form",
-                style: { padding: 18, display: "grid", gap: 12, width: "min(760px, 100%)", maxWidth: "100%", maxHeight: "100%", overflowY: "auto", overflowX: "hidden", boxSizing: "border-box", alignContent: "start", wordBreak: "break-word" }
-              },
-              h(
-                "div",
-                { className: "tw-llm-head" },
-                h("div", { className: "tw-llm-head-title" }, lt("LLM 设置", "LLM Settings")),
-                h(
-                  "span",
-                  { className: "tw-llm-head-sub" },
-                  lt("用于 AI 扩写、长视频规划、人物替换", "For AI prompt expansion, long-video planning, and person replacement")
-                ),
-                h("div", { className: "tw-llm-head-spacer" }),
-                h(
-                  "div",
-                  { className: "tw-llm-head-refresh" },
-                  button(lt("刷新列表", "Refresh list"), () => loadLlmModalData(llmModal.sessionId, { keepDraft: true }), { disabled: llmModal.loading || llmBusy })
-                ),
-                h("button", {
-                  type: "button",
-                  className: "tw-llm-head-close",
-                  onClick: closeLlmModal,
-                  disabled: llmBusy,
-                  title: lt("关闭", "Close"),
-                  style: { border: "none", background: "transparent", color: c.text2, fontSize: 15, cursor: llmBusy ? "default" : "pointer", opacity: llmBusy ? 0.4 : 1, padding: 4, lineHeight: 1 }
-                }, "✕")
-              ),
-              h(
-                "div",
-                { style: { display: "flex", gap: 6, flexWrap: "wrap", borderBottom: "1px solid " + c.border, paddingBottom: 8 } },
-                button(lt("选择模型", "Select model"), () => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: "select", error: "" })), { primary: llmModal.tab === "select", disabled: llmBusy }),
-                button(
-                  lt("自定义接口", "Custom providers") + (customProviders.length ? " (" + customProviders.length + ")" : ""),
-                  () => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: "custom", error: "" })),
-                  { primary: llmModal.tab === "custom", disabled: llmBusy }
-                )
-              ),
-              llmModal.notice ? h("div", {
-                style: { padding: "7px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.ok, fontSize: 12, color: c.ok }
-              }, llmModal.notice) : null,
-              llmModal.error ? h("div", {
-                style: { padding: "7px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.error, fontSize: 12, color: c.error }
-              }, llmModal.error) : null,
-              llmModal.loading && !snap ? h("div", { style: { padding: "16px 0", fontSize: 12.5, color: c.text2 } }, lt("正在读取 DSH 模型列表…", "Loading DSH model list…")) : null,
-              snap && llmModal.tab === "select" ? h(
-                "div",
-                { style: { display: "grid", gap: 12 } },
-                h(
-                  "div",
-                  {
-                    style: { padding: "10px 12px", borderRadius: 8, background: c.layer2, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }
-                  },
-                  h("span", { style: { color: c.text2 } }, lt("当前生效", "Active now")),
-                  h(
-                    "span",
-                    { style: { fontFamily: mono, fontWeight: 600, color: c.text } },
-                    active ? active.provider + (active.model ? " / " + active.model : active.source === "ntr" ? lt("（默认模型）", " (agent default)") : "") : lt("暂无可用模型", "None available")
-                  ),
-                  active && active.reasoningEffort ? chip(lt("思考：", "Effort: ") + active.reasoningEffort, "idle") : null,
-                  active ? chip(
-                    active.source === "ntr" ? "NTR ACP" : active.source === "dsh" ? lt("Tela 单独指定", "Tela override") : lt("跟随 DSH 默认", "DSH default"),
-                    active.source === "default" ? "idle" : "ok"
-                  ) : null,
-                  active && active.source !== "ntr" && snap.activeVision === true ? chip(lt("支持读图", "Vision"), "ok") : null,
-                  active && active.source !== "ntr" && snap.activeVision === false ? chip(lt("仅文本", "Text only"), "warn") : null
-                ),
-                snap.activeAvailable === false && active ? h("div", {
-                  style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.warn, fontSize: 12, color: c.warn }
-                }, active.source === "ntr" ? lt(
-                  "当前选中的 NTR ACP 智能体不可用，请确认 dsh-ntr 已启用且该智能体仍已配置。",
-                  "The selected NTR ACP agent is unavailable. Ensure dsh-ntr is enabled and the agent is still configured."
-                ) : lt(
-                  "当前选中的模型已不在 DSH 模型列表中，请重新选择或检查对应提供方的 API Key。",
-                  "The currently selected model is missing from the host model list. Pick another model or check the provider API key."
-                )) : null,
-                h(
-                  "label",
-                  {
-                    style: {
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 10,
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      cursor: "pointer",
-                      border: "1px solid " + (llmModal.mode === "default" ? c.accent : c.border),
-                      background: llmModal.mode === "default" ? c.layer2 : "transparent"
-                    }
-                  },
-                  h("input", {
-                    type: "radio",
-                    name: "tw-llm-mode",
-                    checked: llmModal.mode === "default",
-                    onChange: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, { mode: "default", error: "" })), "onChange"),
-                    style: { marginTop: 3 }
-                  }),
-                  h(
-                    "div",
-                    { style: { display: "grid", gap: 2, fontSize: 12 } },
-                    h("span", { style: { fontWeight: 600, color: c.text } }, lt("跟随 DSH 默认模型", "Follow DSH default model")),
-                    h(
-                      "span",
-                      { style: { color: c.text2, fontFamily: defaultModel ? mono : "inherit" } },
-                      defaultModel ? defaultModel.provider + " / " + defaultModel.model : lt("DSH 暂未配置默认对话模型", "No default model configured in DSH")
-                    )
-                  )
-                ),
-                h(
-                  "div",
-                  {
-                    style: {
-                      display: "grid",
-                      gap: 10,
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      border: "1px solid " + (llmModal.mode === "dsh" ? c.accent : c.border),
-                      background: llmModal.mode === "dsh" ? c.layer2 : "transparent"
-                    }
-                  },
-                  h(
-                    "label",
-                    { style: { display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 } },
-                    h("input", {
-                      type: "radio",
-                      name: "tw-llm-mode",
-                      checked: llmModal.mode === "dsh",
-                      onChange: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, { mode: "dsh", error: "" })), "onChange")
-                    }),
-                    h("span", { style: { fontWeight: 600, color: c.text } }, lt("指定 DSH 已有模型", "Use a specific DSH model")),
-                    h(
-                      "span",
-                      { style: { color: c.text2, fontSize: 11.5 } },
-                      lt("（不会修改 DSH 的默认对话模型）", "(does not change DSH default chat model)")
-                    )
-                  ),
-                  providers.length ? h(
-                    "div",
-                    { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 } },
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("提供方", "Provider")),
-                      h("select", {
-                        value: llmModal.provider || "",
-                        disabled: llmModal.mode !== "dsh",
-                        onChange: /* @__PURE__ */ __name((event) => {
-                          const nextProvider = event.target.value;
-                          const obj = providers.find((p) => p.id === nextProvider);
-                          const nextModel = obj && obj.models && obj.models[0] ? obj.models[0].id : "";
-                          setLlmModal((prev) => prev && Object.assign({}, prev, {
-                            mode: "dsh",
-                            provider: nextProvider,
-                            model: nextModel,
-                            dshEffort: "",
-                            dshModelReasoning: null,
-                            dshModelReasoningKey: "",
-                            dshModelReasoningLoading: false,
-                            error: ""
-                          }));
-                        }, "onChange"),
-                        style: inputStyle
-                      }, providers.map((p) => h(
-                        "option",
-                        { key: p.id, value: p.id },
-                        p.name + " (" + p.id + ", " + (p.models ? p.models.length : 0) + ")"
-                      )))
-                    ),
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("模型", "Model")),
-                      h("select", {
-                        value: llmModal.model || "",
-                        disabled: llmModal.mode !== "dsh" || !selectedProviderModels.length,
-                        onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                          mode: "dsh",
-                          model: event.target.value,
-                          dshEffort: "",
-                          dshModelReasoning: null,
-                          dshModelReasoningKey: "",
-                          dshModelReasoningLoading: false,
-                          error: ""
-                        })), "onChange"),
-                        style: monoInputStyle
-                      }, selectedProviderModels.length ? selectedProviderModels.map((m) => h(
-                        "option",
-                        { key: m.id, value: m.id },
-                        (m.vision ? "[Vision] " : "") + (m.name && m.name !== m.id ? m.name + " (" + m.id + ")" : m.id)
-                      )) : [h("option", { key: "_empty", value: "" }, lt("该提供方暂无可用模型（请检查 API Key）", "No available models (check API key)"))])
-                    ),
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("思考等级（可选）", "Thinking level (optional)")),
-                      h("select", {
-                        value: llmModal.dshEffort || "",
-                        disabled: llmModal.mode !== "dsh" || !selectedProviderModels.length || !selectedDshEfforts.length && !llmModal.dshEffort,
-                        onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                          mode: "dsh",
-                          dshEffort: event.target.value,
-                          error: ""
-                        })), "onChange"),
-                        style: inputStyle
-                      }, selectedDshEfforts.length ? [h(
-                        "option",
-                        { key: "_default", value: "" },
-                        selectedDshDefaultEffortObj ? lt("跟随模型默认（" + selectedDshDefaultEffortObj.name + "）", "Follow model default (" + selectedDshDefaultEffortObj.name + ")") : lt("跟随模型默认", "Follow model default")
-                      )].concat(
-                        selectedDshEfforts.map((e) => h(
-                          "option",
-                          { key: e.id, value: e.id },
-                          e.name && e.name !== e.id ? e.name + " (" + e.id + ")" : e.id
-                        )),
-                        llmModal.dshEffort && !selectedDshEfforts.some((e) => e.id === llmModal.dshEffort) ? [h(
-                          "option",
-                          { key: "_stale:" + llmModal.dshEffort, value: llmModal.dshEffort },
-                          llmModal.dshEffort + lt("（当前不可用）", " (unavailable)")
-                        )] : []
-                      ) : llmModal.dshEffort ? dshEffortLoading ? [
-                        h("option", { key: "_default", value: "" }, lt("跟随模型默认", "Follow model default")),
-                        h(
-                          "option",
-                          { key: "_loading:" + llmModal.dshEffort, value: llmModal.dshEffort },
-                          llmModal.dshEffort + lt("（正在校验…）", " (loading…)")
-                        )
-                      ] : [
-                        h("option", { key: "_default", value: "" }, lt("跟随模型默认", "Follow model default")),
-                        h(
-                          "option",
-                          { key: "_stale:" + llmModal.dshEffort, value: llmModal.dshEffort },
-                          llmModal.dshEffort + lt("（当前不可用）", " (unavailable)")
-                        )
-                      ] : [h(
-                        "option",
-                        { key: "_none", value: "" },
-                        dshEffortLoading ? lt("正在读取思考等级…", "Loading thinking levels…") : lt("该模型不支持调整思考等级", "Not configurable for this model")
-                      )])
-                    )
-                  ) : h(
-                    "div",
-                    { style: { fontSize: 12, color: c.text2 } },
-                    lt(
-                      "DSH 暂未返回可用模型提供方，可切换到「自定义接口」添加一个 OpenAI 兼容接口。",
-                      "No providers returned by DSH yet. Add a custom OpenAI-compatible provider in the next tab."
-                    )
-                  ),
-                  llmModal.mode === "dsh" && selectedModelObj && !selectedModelObj.vision ? h("div", {
-                    style: { fontSize: 11.5, color: c.warn }
-                  }, lt(
-                    "该模型未声明支持读图；人物替换和基于参考图/首尾帧的 AI 扩写需要支持图片输入的模型。",
-                    "This model is marked text-only. Person replacement and image-based prompt expansion need a vision-capable model."
-                  )) : null,
-                  h(
-                    "div",
-                    { style: { display: "flex", justifyContent: "flex-start" } },
-                    h("button", {
-                      type: "button",
-                      className: "tw-head-link",
-                      onClick: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, { tab: "custom", error: "" })), "onClick")
-                    }, lt("没有想要的接口？去添加自定义 OpenAI 兼容接口 →", "Add a custom OpenAI-compatible provider →"))
-                  )
-                ),
-                showNtrOption ? h(
-                  "div",
-                  {
-                    style: {
-                      display: "grid",
-                      gap: 10,
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      border: "1px solid " + (llmModal.mode === "ntr" ? c.accent : c.border),
-                      background: llmModal.mode === "ntr" ? c.layer2 : "transparent"
-                    }
-                  },
-                  h(
-                    "label",
-                    { style: { display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 } },
-                    h("input", {
-                      type: "radio",
-                      name: "tw-llm-mode",
-                      checked: llmModal.mode === "ntr",
-                      onChange: /* @__PURE__ */ __name(() => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                        mode: "ntr",
-                        ntrAgent: prev.ntrAgent || (ntrAgents[0] ? ntrAgents[0].id : ""),
-                        error: ""
-                      })), "onChange")
-                    }),
-                    h("span", { style: { fontWeight: 600, color: c.text } }, lt("使用 NTR ACP 智能体", "Use NTR ACP agent")),
-                    h(
-                      "span",
-                      { style: { color: c.text2, fontSize: 11.5 } },
-                      lt("（复用 dsh-ntr 已配置智能体，隐藏临时会话，仅放行只读工具）", "(reuses dsh-ntr agents, hidden session, read-only tools allowed)")
-                    )
-                  ),
-                  ntrAgents.length ? h(
-                    "div",
-                    { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 } },
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("ACP 智能体", "ACP agent")),
-                      h("select", {
-                        value: llmModal.ntrAgent || "",
-                        disabled: llmModal.mode !== "ntr",
-                        onChange: /* @__PURE__ */ __name((event) => {
-                          const nextAgent = event.target.value;
-                          setLlmModal((prev) => prev && Object.assign({}, prev, {
-                            mode: "ntr",
-                            ntrAgent: nextAgent,
-                            ntrModel: "",
-                            ntrEffort: "",
-                            error: ""
-                          }));
-                        }, "onChange"),
-                        style: inputStyle
-                      }, ntrAgents.map((a) => h(
-                        "option",
-                        { key: a.id, value: a.id },
-                        a.title + " (" + a.id + ")"
-                      )))
-                    ),
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("模型（可选）", "Model (optional)")),
-                      h("select", {
-                        value: llmModal.ntrModel || "",
-                        disabled: llmModal.mode !== "ntr",
-                        onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                          mode: "ntr",
-                          ntrModel: event.target.value,
-                          ntrEffort: "",
-                          error: ""
-                        })), "onChange"),
-                        style: monoInputStyle
-                      }, [h("option", { key: "_default", value: "" }, lt("跟随智能体默认模型", "Follow agent default"))].concat(
-                        selectedNtrModels.map((m) => h(
-                          "option",
-                          { key: m.id, value: m.id },
-                          m.name && m.name !== m.id ? m.name + " (" + m.id + ")" : m.id
-                        )),
-                        llmModal.ntrModel && !selectedNtrModels.some((m) => m.id === llmModal.ntrModel) ? [h(
-                          "option",
-                          { key: "_stale:" + llmModal.ntrModel, value: llmModal.ntrModel },
-                          llmModal.ntrModel + lt("（当前不可用）", " (unavailable)")
-                        )] : []
-                      ))
-                    ),
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("思考等级（可选）", "Thinking level (optional)")),
-                      h("select", {
-                        value: llmModal.ntrEffort || "",
-                        disabled: llmModal.mode !== "ntr" || !selectedNtrEfforts.length && !llmModal.ntrEffort,
-                        onChange: /* @__PURE__ */ __name((event) => setLlmModal((prev) => prev && Object.assign({}, prev, {
-                          mode: "ntr",
-                          ntrEffort: event.target.value,
-                          error: ""
-                        })), "onChange"),
-                        style: inputStyle
-                      }, selectedNtrEfforts.length ? [h(
-                        "option",
-                        { key: "_default", value: "" },
-                        selectedNtrDefaultEffortObj ? lt("跟随智能体默认（" + selectedNtrDefaultEffortObj.name + "）", "Follow agent default (" + selectedNtrDefaultEffortObj.name + ")") : lt("跟随智能体默认", "Follow agent default")
-                      )].concat(
-                        selectedNtrEfforts.map((e) => h(
-                          "option",
-                          { key: e.id, value: e.id },
-                          e.name && e.name !== e.id ? e.name + " (" + e.id + ")" : e.id
-                        )),
-                        llmModal.ntrEffort && !selectedNtrEfforts.some((e) => e.id === llmModal.ntrEffort) ? [h(
-                          "option",
-                          { key: "_stale:" + llmModal.ntrEffort, value: llmModal.ntrEffort },
-                          llmModal.ntrEffort + lt("（当前不可用）", " (unavailable)")
-                        )] : []
-                      ) : llmModal.ntrEffort ? [
-                        h("option", { key: "_default", value: "" }, lt("跟随智能体默认", "Follow agent default")),
-                        h(
-                          "option",
-                          { key: "_stale:" + llmModal.ntrEffort, value: llmModal.ntrEffort },
-                          llmModal.ntrEffort + lt("（当前不可用）", " (unavailable)")
-                        )
-                      ] : [h(
-                        "option",
-                        { key: "_none", value: "" },
-                        selectedNtrReasoning ? lt("该模型不支持调整思考等级", "Not configurable for this model") : lt("暂未获取到思考等级", "No thinking levels reported")
-                      )])
-                    )
-                  ) : h(
-                    "div",
-                    { style: { fontSize: 12, color: c.text2 } },
-                    !caps.hasNtrLlm ? lt(
-                      "当前 DSH 未检测到 dsh-ntr 的 ntrLlm 服务，请确认 dsh-ntr 已启用。",
-                      "The dsh-ntr ntrLlm service is unavailable. Ensure dsh-ntr is enabled."
-                    ) : lt(
-                      "dsh-ntr 暂未返回已配置的 ACP 智能体，请先在「设置 → NTR」中添加。",
-                      "No configured ACP agents returned by dsh-ntr yet. Add one under Settings → NTR."
-                    )
-                  ),
-                  h(
-                    "div",
-                    { style: { fontSize: 11.5, color: c.text2 } },
-                    lt(
-                      "图片会直接透传给 ACP 智能体；若所选模型不支持识图，将由 ACP 侧直接报错。",
-                      "Images are forwarded directly to the ACP agent; unsupported models report errors from the ACP side."
-                    )
-                  )
-                ) : null,
-                Array.isArray(snap.providerErrors) && snap.providerErrors.length ? h("div", {
-                  style: { fontSize: 11.5, color: c.warn, lineHeight: 1.6 }
-                }, lt(
-                  "部分提供方拉取模型列表失败：" + snap.providerErrors.map((e) => e.provider + "（" + e.error + "）").join("；"),
-                  "Some providers failed to list models: " + snap.providerErrors.map((e) => e.provider + " (" + e.error + ")").join("; ")
-                )) : null,
-                h(
-                  "div",
-                  { style: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12, position: "sticky", bottom: 0, background: c.layer1 } },
-                  button(lt("取消", "Cancel"), closeLlmModal, { disabled: llmBusy }),
-                  button(lt("保存", "Save"), saveLlmSelection, { primary: true, disabled: !canSaveSelection })
-                )
-              ) : null,
-              snap && llmModal.tab === "custom" ? h(
-                "div",
-                { style: { display: "grid", gap: 12 } },
-                h("div", {
-                  style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, fontSize: 12, color: c.text2, lineHeight: 1.65 }
-                }, lt(
-                  "自定义提供方直接保存到 DSH 宿主模型配置（" + (caps.settingsNs || "llm-pi-ai") + " + 凭据存储），同时可在 DSH 与本插件中选用；不会修改 DSH 默认对话模型，API Key 不会明文写入插件配置。",
-                  "Custom providers are written directly to DSH host settings (" + (caps.settingsNs || "llm-pi-ai") + " + credential store), so they work in both DSH and this plugin. DSH default chat model is unchanged, and API keys are never stored in plaintext inside plugin JSON."
-                )),
-                !caps.canManageProviders ? h("div", {
-                  style: { padding: "8px 10px", borderRadius: 8, background: c.layer2, border: "1px solid " + c.warn, fontSize: 12, color: c.warn }
-                }, lt(
-                  "当前 DSH 宿主未开放可写的 llm-pi-ai 模型配置；请前往 DSH 官方「设置 → 模型」添加自定义提供方后，回到「选择模型」刷新列表。",
-                  "This DSH host does not expose writable llm-pi-ai settings. Add custom providers in DSH Settings → Models, then refresh the Select Model tab."
-                )) : null,
-                customProviders.length ? h(
-                  "div",
-                  { style: { display: "grid", gap: 6 } },
-                  h(
-                    "div",
-                    { style: { fontSize: 12, fontWeight: 600, color: c.text } },
-                    lt("已配置的自定义提供方", "Configured custom providers")
-                  ),
-                  customProviders.map((entry) => h(
-                    "div",
-                    {
-                      key: entry.route,
-                      style: {
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        flexWrap: "wrap",
-                        padding: "8px 10px",
-                        borderRadius: 8,
-                        background: c.layer2,
-                        border: "1px solid " + c.border,
-                        fontSize: 12
-                      }
-                    },
-                    h(
-                      "div",
-                      { style: { flex: "1 1 240px", minWidth: 0, display: "grid", gap: 2 } },
-                      h(
-                        "div",
-                        { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" } },
-                        h("span", { style: { fontWeight: 600, color: c.text } }, entry.displayName),
-                        h("span", { style: { fontFamily: mono, fontSize: 11, color: c.text2 } }, entry.route),
-                        entry.isCatalog ? chip(lt("内置目录", "Catalog"), "idle") : null,
-                        chip(
-                          entry.apiKeyEnv ? entry.apiKeyConfigured ? lt("已配置 Key", "Key set") : lt("未配置 Key", "Key missing") : lt("无需 Key", "No key"),
-                          entry.apiKeyEnv ? entry.apiKeyConfigured ? "ok" : "warn" : "idle"
-                        )
-                      ),
-                      h(
-                        "div",
-                        { style: { fontFamily: mono, fontSize: 11, color: c.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-                        entry.api + " · " + (entry.baseURL || "-") + " · " + (entry.models ? entry.models.length : 0) + " models"
-                      )
-                    ),
-                    h(
-                      "div",
-                      { style: { display: "flex", gap: 6 } },
-                      entry.models && entry.models.length ? button(lt("使用", "Use"), () => {
-                        const first = entry.models[0].id;
-                        setLlmModal((prev) => prev && Object.assign({}, prev, {
-                          tab: "select",
-                          mode: "dsh",
-                          provider: entry.route,
-                          model: first,
-                          error: ""
-                        }));
-                      }, { disabled: !caps.hasLlm || llmBusy }) : null,
-                      entry.editable ? button(lt("编辑", "Edit"), () => startEditCustom(entry), { disabled: !caps.canManageProviders || llmBusy }) : null,
-                      entry.deletable ? button(lt("删除", "Delete"), () => setLlmDeleteConfirm(entry.route), { disabled: !caps.canManageProviders || llmBusy }) : null
-                    )
-                  ))
-                ) : null,
-                h(
-                  "div",
-                  {
-                    style: { display: "grid", gap: 10, padding: 12, borderRadius: 8, border: "1px solid " + c.border, background: c.layer2 }
-                  },
-                  h(
-                    "div",
-                    { style: { display: "flex", alignItems: "center", gap: 8 } },
-                    h(
-                      "div",
-                      { style: { fontSize: 12.5, fontWeight: 600, color: c.text } },
-                      draft.editing ? lt("编辑提供方：" + draft.route, "Edit provider: " + draft.route) : lt("新增自定义 OpenAI 兼容接口", "Add custom OpenAI-compatible provider")
-                    ),
-                    h("div", { style: { flex: 1 } }),
-                    draft.editing ? button(lt("取消编辑", "Cancel edit"), () => updateProviderDraft(emptyProviderDraft()), { disabled: llmBusy }) : null
-                  ),
-                  h(
-                    "div",
-                    { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 } },
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("显示名称", "Display name")),
-                      h("input", {
-                        type: "text",
-                        value: draft.displayName || "",
-                        disabled: !caps.canManageProviders || draft.saving,
-                        placeholder: lt("例如：我的中转 / 本地 Ollama", "e.g. My Gateway / Local Ollama"),
-                        onChange: /* @__PURE__ */ __name((event) => {
-                          const val = event.target.value;
-                          const patch2 = { displayName: val };
-                          if (!draft.editing && !draft.routeTouched) {
-                            patch2.route = suggestLlmRoute(val) || suggestLlmRoute(draft.baseURL);
-                          }
-                          updateProviderDraft(patch2);
-                        }, "onChange"),
-                        style: inputStyle
-                      })
-                    ),
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("提供方 ID", "Provider ID")),
-                      h("input", {
-                        type: "text",
-                        value: draft.route || "",
-                        disabled: !caps.canManageProviders || draft.saving || draft.editing,
-                        placeholder: "my-openai",
-                        onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ route: event.target.value, routeTouched: true }), "onChange"),
-                        style: monoInputStyle
-                      })
-                    )
-                  ),
-                  h(
-                    "div",
-                    { className: "tw-llm-proto-grid" },
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("协议", "Protocol")),
-                      h("select", {
-                        value: draft.api || "openai-completions",
-                        disabled: !caps.canManageProviders || draft.saving,
-                        onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ api: event.target.value }), "onChange"),
-                        style: inputStyle
-                      }, protocols.map((proto) => h("option", { key: proto, value: proto }, protocolLabelMap[proto] || proto)))
-                    ),
-                    h(
-                      "label",
-                      { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                      h("span", null, lt("接口地址 Base URL", "Base URL")),
-                      h("input", {
-                        type: "text",
-                        value: draft.baseURL || "",
-                        disabled: !caps.canManageProviders || draft.saving,
-                        placeholder: "https://api.openai.com/v1",
-                        onChange: /* @__PURE__ */ __name((event) => {
-                          const val = event.target.value;
-                          const patch2 = { baseURL: val, baseURLDirty: true };
-                          if (!draft.editing && !draft.routeTouched && !suggestLlmRoute(draft.displayName)) {
-                            patch2.route = suggestLlmRoute(val);
-                          }
-                          updateProviderDraft(patch2);
-                        }, "onChange"),
-                        style: monoInputStyle
-                      })
-                    )
-                  ),
-                  h(
-                    "label",
-                    { style: { display: "grid", gap: 4, fontSize: 12, color: c.text2 } },
-                    h("span", null, "API Key"),
-                    h("input", {
-                      type: "password",
-                      value: draft.apiKey || "",
-                      autoComplete: "new-password",
-                      disabled: !caps.canManageProviders || draft.saving || draft.clearKey,
-                      placeholder: draft.editing && draft.apiKeyConfigured ? lt("留空保持现有密钥不变（" + draft.apiKeyEnv + "）", "Leave blank to keep stored key (" + draft.apiKeyEnv + ")") : lt("可选；留空表示无需认证", "Optional; leave blank if endpoint requires no auth"),
-                      onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ apiKey: event.target.value }), "onChange"),
-                      style: monoInputStyle
-                    }),
-                    draft.editing && draft.apiKeyEnv ? h(
-                      "label",
-                      { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: c.text2, cursor: "pointer" } },
-                      h("input", {
-                        type: "checkbox",
-                        checked: Boolean(draft.clearKey),
-                        disabled: !caps.canManageProviders || draft.saving,
-                        onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ clearKey: event.target.checked, apiKey: event.target.checked ? "" : draft.apiKey }), "onChange")
-                      }),
-                      lt("清除已存密钥", "Clear stored key")
-                    ) : null,
-                    !caps.credentialsWritable ? h(
-                      "span",
-                      { style: { fontSize: 11.5, color: c.warn } },
-                      lt(
-                        "注意：当前宿主凭据服务不可写；请留空 API Key 并通过环境变量配置。",
-                        "Note: DSH credentials service is not writable in this host; leave API Key blank and set the env var manually."
-                      )
-                    ) : null
-                  ),
-                  h(
-                    "div",
-                    { style: { display: "grid", gap: 8 } },
-                    h(
-                      "div",
-                      { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
-                      h("span", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, lt("模型列表", "Models")),
-                      h("div", { style: { flex: 1 } }),
-                      button(draft.discovering ? lt("获取中…", "Fetching…") : lt("获取模型列表", "Fetch models"), discoverCustomModels, {
-                        disabled: !caps.canDiscover || draft.discovering || draft.saving || !draft.baseURL && !draft.editing
-                      }),
-                      button(lt("手动添加模型", "Add model manually"), () => updateProviderDraft({
-                        models: (draft.models || []).concat([{ _key: nextLlmRowKey(), id: "", name: "", vision: false, contextWindow: "", maxTokens: "" }])
-                      }), { disabled: !caps.canManageProviders || draft.saving })
-                    ),
-                    draft.discovered && draft.discovered.length ? h(
-                      "div",
-                      {
-                        style: { display: "grid", gap: 6, padding: 8, borderRadius: 8, background: c.layer1, border: "1px solid " + c.border }
-                      },
-                      draft.discovered.length > 10 ? h("input", {
-                        type: "text",
-                        value: draft.discoverFilter || "",
-                        placeholder: lt("筛选拉取到的模型…", "Filter discovered models…"),
-                        onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ discoverFilter: event.target.value }), "onChange"),
-                        style: monoInputStyle
-                      }) : null,
-                      h(
-                        "div",
-                        { style: { maxHeight: 150, overflowY: "auto", display: "flex", flexWrap: "wrap", gap: 6 } },
-                        filteredDiscovered.map((m) => {
-                          const picked = addedModelIds.has(m.id);
-                          return h("button", {
-                            key: m.id,
-                            type: "button",
-                            className: "tw-btn" + (picked ? "" : " tw-ghost"),
-                            onClick: /* @__PURE__ */ __name(() => toggleDiscoveredModel(m), "onClick"),
-                            style: {
-                              padding: "4px 8px",
-                              fontSize: 11.5,
-                              borderRadius: 6,
-                              fontFamily: mono,
-                              cursor: "pointer",
-                              border: "1px solid " + (picked ? c.accent : c.borderStrong),
-                              color: picked ? c.accent : c.text
-                            }
-                          }, (picked ? "✓ " : "+ ") + m.id + (m.vision ? " [Vision]" : ""));
-                        })
-                      )
-                    ) : null,
-                    (draft.models || []).length ? h(
-                      "div",
-                      { style: { display: "grid", gap: 6 } },
-                      (draft.models || []).map((m, idx) => h(
-                        "div",
-                        {
-                          key: m._key || m.id || idx,
-                          className: "tw-llm-model-row"
-                        },
-                        h("input", {
-                          type: "text",
-                          value: m.id || "",
-                          disabled: !caps.canManageProviders || draft.saving,
-                          placeholder: "gpt-4o / qwen-vl",
-                          onChange: /* @__PURE__ */ __name((event) => {
-                            const nextModels = draft.models.slice();
-                            nextModels[idx] = Object.assign({}, m, { id: event.target.value });
-                            updateProviderDraft({ models: nextModels });
-                          }, "onChange"),
-                          style: monoInputStyle
-                        }),
-                        h("input", {
-                          type: "text",
-                          value: m.name || "",
-                          disabled: !caps.canManageProviders || draft.saving,
-                          placeholder: lt("显示名（可选）", "Display name (opt)"),
-                          onChange: /* @__PURE__ */ __name((event) => {
-                            const nextModels = draft.models.slice();
-                            nextModels[idx] = Object.assign({}, m, { name: event.target.value });
-                            updateProviderDraft({ models: nextModels });
-                          }, "onChange"),
-                          style: inputStyle
-                        }),
-                        h(
-                          "label",
-                          { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, color: c.text2, whiteSpace: "nowrap", cursor: "pointer" } },
-                          h("input", {
-                            type: "checkbox",
-                            checked: Boolean(m.vision),
-                            disabled: !caps.canManageProviders || draft.saving,
-                            onChange: /* @__PURE__ */ __name((event) => {
-                              const nextModels = draft.models.slice();
-                              nextModels[idx] = Object.assign({}, m, { vision: event.target.checked });
-                              updateProviderDraft({ models: nextModels });
-                            }, "onChange")
-                          }),
-                          lt("支持读图", "Vision")
-                        ),
-                        h("button", {
-                          type: "button",
-                          className: "tw-btn tw-ghost",
-                          disabled: !caps.canManageProviders || draft.saving,
-                          onClick: /* @__PURE__ */ __name(() => updateProviderDraft({ models: draft.models.filter((_, i) => i !== idx) }), "onClick"),
-                          style: { padding: "5px 8px", fontSize: 11.5, cursor: "pointer", color: c.text2 }
-                        }, "✕")
-                      ))
-                    ) : h(
-                      "div",
-                      { style: { fontSize: 11.5, color: c.text2 } },
-                      lt(
-                        "点击上方「获取模型列表」或「手动添加模型」，至少添加 1 个模型 ID。",
-                        'Click "Fetch models" above or "Add model manually" to add at least one model ID.'
-                      )
-                    )
-                  ),
-                  h(
-                    "label",
-                    { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: c.text, cursor: "pointer" } },
-                    h("input", {
-                      type: "checkbox",
-                      checked: Boolean(draft.setAsActive),
-                      disabled: !caps.canManageProviders || draft.saving,
-                      onChange: /* @__PURE__ */ __name((event) => updateProviderDraft({ setAsActive: event.target.checked }), "onChange")
-                    }),
-                    lt("保存后立即设为 Tela 当前 LLM", "Use as Tela active LLM after saving")
-                  ),
-                  draft.error ? h("div", { style: { fontSize: 11.5, color: c.error } }, draft.error) : null,
-                  h(
-                    "div",
-                    { style: { display: "flex", gap: 10, justifyContent: "flex-end", paddingTop: 6 } },
-                    button(lt("关闭", "Close"), closeLlmModal, { disabled: llmBusy }),
-                    button(lt("保存到 DSH", "Save to DSH"), saveCustomProvider, {
-                      primary: true,
-                      disabled: !caps.canManageProviders || llmBusy || !(draft.models && draft.models.length)
-                    })
-                  )
-                )
-              ) : null
-            )
-          );
-        })() : null,
+        renderPresetModal(panelViewCtx),
+        renderEngineSettingsModal(panelViewCtx),
+        renderWorkbenchSettingsModal(panelViewCtx),
+        renderLlmModal(panelViewCtx),
         llmDeleteConfirm ? h(ConfirmDialog, {
           title: uiLang === "en" ? "Delete custom provider?" : "删除自定义提供方？",
           detail: uiLang === "en" ? 'Remove "' + llmDeleteConfirm + '" from DSH host settings (llm-pi-ai). If Tela is currently using it, Tela will revert to following the DSH default model.' : "将从 DSH 宿主配置（llm-pi-ai）中移除「" + llmDeleteConfirm + "」。如果 Tela 当前正在使用它，会自动恢复为跟随 DSH 默认模型。",

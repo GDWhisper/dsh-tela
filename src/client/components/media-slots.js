@@ -342,8 +342,79 @@ function ImageAddTile({ label, onAdd }) {
   )
 }
 
+  // Reference audio: tela reads a voice clip as `--ref file.wav` and labels it
+  // <Audio N> in the prompt, so it needs the same drop affordances as images.
+function AudioSlot({ file, label, tag, onFile, onClear, onPlay }) {
+    const [over, setOver] = React.useState(false)
+    const [meta, setMeta] = React.useState(null)
+    React.useEffect(() => {
+      if (!file) { setMeta(null); return undefined }
+      let alive = true
+      fetch(API + '/audio-meta?path=' + encodeURIComponent(file))
+        .then((response) => (response.ok ? response.json() : null))
+        .then((info) => { if (alive) setMeta(info) })
+        .catch(() => undefined)
+      return () => { alive = false }
+    }, [file])
+    const pick = (input) => {
+      const chosen = input && input.files && input.files[0]
+      if (chosen) onFile(chosen)
+      if (input) input.value = ''
+    }
+    return h('div', {
+      className: 'tw-slot',
+      onDragOver: (event) => { event.preventDefault(); setOver(true) },
+      onDragLeave: () => setOver(false),
+      onDrop: (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setOver(false)
+        const dropped = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
+        if (dropped) onFile(dropped)
+      },
+  style: {
+display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 10,
+minHeight: 74, alignContent: 'center',
+background: over ? c.layer1 : (file ? c.layer2 : EMPTY_SLOT_BG),
+border: '1px ' + (file ? 'solid' : 'dashed') + ' '
+  + (file ? c.borderStrong : EMPTY_SLOT_BORDER),
+      },
+    },
+    file
+      ? h('div', { style: { display: 'grid', gap: 4 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            h('span', {
+              title: file,
+              style: {
+                flex: '1 1 auto', minWidth: 0, fontSize: 12,
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              },
+            }, pathName(file)),
+            h('button', {
+              type: 'button', className: 'tw-btn tw-soft', onClick: onPlay,
+              style: { padding: '2px 8px', borderRadius: 7, fontSize: 11, cursor: 'pointer', color: c.text },
+            }, '▶'),
+            h('button', {
+              type: 'button', className: 'tw-btn tw-soft', onClick: onClear,
+              style: { padding: '2px 8px', borderRadius: 7, fontSize: 11, cursor: 'pointer', color: c.error },
+            }, '✕')),
+  h('div', { style: { fontSize: 11, color: c.text, fontFamily: mono } },
+(tag || '<Audio ?>')
++ (meta && meta.duration ? ' · ' + meta.duration.toFixed(2) + ' 秒' : '')))
+      : h('label', { style: { display: 'grid', gap: 3, justifyItems: 'center', cursor: 'pointer' } },
+          h('input', {
+            type: 'file', accept: 'audio/wav,audio/mpeg,audio/flac,audio/ogg,audio/mp4,.wav,.mp3,.flac,.ogg,.m4a',
+            style: { display: 'none' },
+            onChange: (event) => pick(event.target),
+          }),
+          h('span', { style: { fontSize: 19, lineHeight: 1, color: c.text2 } }, '＋'),
+          h('span', { style: { fontSize: 12, color: c.text, fontWeight: 500 } }, label),
+          h('span', { style: { fontSize: 11, color: c.text2 } }, '点击或拖入')))
+  }
+
 export {
   ImageBox,
+  AudioSlot,
   VideoSlot,
   VideoModal,
   ImageSlot,
