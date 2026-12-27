@@ -81,7 +81,7 @@ import {
 import { VideoSlot, VideoModal, ImageSlot } from './components/media-slots.js'
 import { maskPxValue, MaskEditorModal } from './components/mask-editor.js'
 import { DocModal, GuideDoc, ModelDownloadDoc, ThanksDoc } from './components/docs.js'
-import { EngineCard, PreflightModal, ModelNavTab, EngineModelBar, EngineStartControl } from './components/engine-controls.js'
+import { EngineCard, PreflightModal, ModelVersionSwitcher, EngineModelBar, EngineStartControl } from './components/engine-controls.js'
 import { OpenInSidebar, PluginBundleConfig, PanelBoundary } from './components/dsh-slots.js'
 import {
   TelaSidebarIcon,
@@ -2799,9 +2799,8 @@ return Boolean(
     if (!container) return
     const active = container.querySelector('.tw-nav-tab.is-active')
     if (active) {
-      const target = active.closest('.tw-nav-pair') || active
       const view = container.getBoundingClientRect()
-      const item = target.getBoundingClientRect()
+      const item = active.getBoundingClientRect()
       const leftPad = container.scrollLeft > 1 ? 40 : 8
       const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8
       if (item.left < view.left + leftPad) {
@@ -3471,21 +3470,14 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
               + (navOverflow.left ? ' has-fade-left' : '')
               + (navOverflow.right ? ' has-fade-right' : ''),
           },
-            tabs.map(([id, label]) => h(ModelNavTab, {
-            key: id, id, label,
-            active: tab === id,
-            pageId: NAV_PAGE_FOR_TAB[id] || null,
-            pageInfo: NAV_PAGE_FOR_TAB[id] ? (modelPages[NAV_PAGE_FOR_TAB[id]] || null) : null,
-            busy, workRunning: workInProgress,
-            onSetTab: (id) => {
-              if (id === tab) return
-              setTab(id)
-            },
-            onActivate: activateModelVersion,
-            onOpenConfig: () => openModelHome(),
-            onNewVersion: (pageId) => openModelEditor(pageId, '', { startNew: true }),
-            panelRef: shellRef,
-            }))),
+            tabs.map(([id, label]) => h('button', {
+              key: id,
+              type: 'button',
+              onClick: () => { if (id !== tab) setTab(id) },
+              className: 'tw-nav-tab' + (tab === id ? ' is-active' : ''),
+              'aria-current': tab === id ? 'page' : undefined,
+              title: label,
+            }, label))),
           navOverflow.right ? h('button', {
             type: 'button',
             className: 'tw-nav-arrow is-right',
@@ -3514,6 +3506,28 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
           h('circle', { cx: 9, cy: 17, r: 2.4 }))),
         h('span', { className: 'tw-nav-config-title' }, '修改模型配置'),
         h('span', { className: 'tw-nav-config-sub' }, '模型文件 · 版本 · 参数'))),
+      (() => {
+        const navPageId = NAV_PAGE_FOR_TAB[tab] || null
+        const navPageInfo = navPageId ? (modelPages[navPageId] || null) : null
+        const navTabLabel = (tabs.find(([id]) => id === tab) || [])[1] || ''
+        return h('div', {
+          className: 'tw-nav-meta' + (navPageId && navPageInfo ? '' : ' is-empty'),
+        },
+        h('div', { className: 'tw-nav-hint', title: navHint }, navHint),
+        navPageId && navPageInfo
+          ? h(ModelVersionSwitcher, {
+              key: navPageId + ':' + tab,
+              tabLabel: navTabLabel,
+              pageId: navPageId,
+              pageInfo: navPageInfo,
+              busy, workRunning: workInProgress,
+              onActivate: activateModelVersion,
+              onOpenConfig: () => openModelHome(),
+              onNewVersion: (pageId) => openModelEditor(pageId, '', { startNew: true }),
+              panelRef: shellRef,
+            })
+          : null)
+      })(),
       h('div', { className: 'tw-nav-subbar' },
         h('div', { className: 'tw-nav-util-links' },
           utilityTabs.map(([id, label]) => h('button', {
@@ -3533,8 +3547,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
           h('path', { d: 'M4 7h8M17 7h3M4 17h3M12 17h8' }),
           h('circle', { cx: 15, cy: 7, r: 2.3 }),
           h('circle', { cx: 9, cy: 17, r: 2.3 })),
-        h('span', null, uiLang === 'en' ? 'Models' : '模型配置'))),
-      h('div', { className: 'tw-nav-hint', title: navHint }, navHint)),
+        h('span', null, uiLang === 'en' ? 'Models' : '模型配置')))),
       tab === 'fl' || tab === 'ref' ? h('div', { style: { display: 'grid', gap: 16 } },
         currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind === 'latent'
           ? h('div', {

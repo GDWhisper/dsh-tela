@@ -610,6 +610,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     "模型、VAE 和倍率由当前超分版本": "The model, VAE, and scale are determined by the current upscale version",
     "模型版本": "Model version",
     "模型版本：": "Model version: ",
+    "模型下载": "Model downloads",
     "模型地址已经单独整理到顶栏「模型下载」：每个文件都有国内（HF 镜像）和国外（Hugging Face）两个直链，按功能分组。": 'Model links have been collected separately under "Model downloads" in the top bar: each file has both a domestic (HF mirror) and an international (Hugging Face) direct link, grouped by feature.',
     "模型类型": "Model type",
     "模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；引擎路径这里只保存 tela.exe，下方的显示选项会立即生效。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。": 'Model directory scanning is at the top of the "Edit model configuration" page: the Tela model directory is scanned automatically, and you can also add a ComfyUI model directory and rescan; engine settings save only tela.exe, and the display option below takes effect immediately. Each model version stores the absolute paths it needs, so to change models, just edit the corresponding version.',
@@ -1600,7 +1601,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-dot::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:1px solid currentColor;opacity:0;',
       "animation:tw-breathe 2.6s ease-in-out infinite}",
       "@keyframes tw-breathe{0%,100%{opacity:0;transform:scale(.9)}50%{opacity:.45;transform:scale(1.15)}}",
-      // Navigation: the active tab and its model version read as one control.
+      // Navigation: static tabs in the top row; active page's model version sits
+      // in the fixed meta row beneath so switching tabs never shifts siblings.
       ".tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:36px;min-width:0}",
       ".tw-nav-scroll-wrap{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}",
       ".tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:40px}",
@@ -1618,15 +1620,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-mask-stage::-webkit-scrollbar-thumb{background:#7d7d7d;border:3px solid #171717;border-radius:7px}",
       "@media (hover:hover){.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}}",
       ".tw-mask-stage::-webkit-scrollbar-corner{background:#171717}",
-      ".tw-nav-scroll>.tw-nav-tab,.tw-nav-scroll>.tw-nav-pair{flex:0 0 auto}",
+      ".tw-nav-scroll>.tw-nav-tab{flex:0 0 auto}",
       ".tw-nav-tab{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
       "@media (hover:hover){.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
-      ".tw-nav-pair{position:relative;display:inline-flex;align-items:stretch;border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
-      ".tw-nav-pair>.tw-nav-tab{background:transparent!important;box-shadow:none!important;border-radius:10px 0 0 10px;padding-right:8px}",
-      "@media (hover:hover){.tw-nav-pair>.tw-nav-tab:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)!important}}",
-      ".tw-nav-version{appearance:none;border:none;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);padding:7px 10px 7px 9px;border-radius:0 10px 10px 0;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;max-width:220px;cursor:pointer;transition:background-color .15s ease}",
-      "@media (hover:hover){.tw-nav-version:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}}",
+      ".tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
+      ".tw-nav-meta{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-height:28px;min-width:0}",
+      ".tw-nav-version-wrap{position:relative;display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto;min-width:0;max-width:100%}",
+      ".tw-nav-version-label{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:0 0 auto}",
+      ".tw-nav-version{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);height:28px;padding:0 10px;border-radius:8px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:500;min-width:0;max-width:240px;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease}",
+      "@media (hover:hover){.tw-nav-version:hover{background:var(--dsw-alias-bg-layer-1);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}}",
       ".tw-nav-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".tw-nav-chevron{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-1px);opacity:.6;flex:0 0 auto}",
       ".tw-nav-warn{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}",
@@ -1639,7 +1641,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-nav-config.needs-config .tw-nav-config-icon{color:var(--dsw-alias-state-warn-primary)}",
       ".tw-nav-config-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);line-height:1.15}",
       ".tw-nav-config-sub{font-size:11.5px;letter-spacing:.01em;color:var(--dsw-alias-label-secondary)}",
-      ".tw-nav-hint{min-width:0;min-height:20px;line-height:1.45;font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-nav-hint{flex:1 1 200px;min-width:0;min-height:20px;line-height:1.45;font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
       ".tw-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:120;box-sizing:border-box;min-width:236px;max-width:min(340px,86vw);padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 22px 54px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.18)}",
       ".tw-menu-head{padding:7px 9px 4px;font-size:10.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:7px;font-weight:600}",
       ".tw-menu-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color .12s ease}",
@@ -1713,7 +1715,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       "@media (hover:hover){.tw-cfg-version.is-add:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}}",
       ".tw-cfg-version.is-add.is-selected{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}",
       ".tw-cfg-version:disabled{cursor:default;opacity:.55}",
-      ".tw-nav button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible,.tw-head-menu-item:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}",
+      ".tw-nav button:focus-visible,.tw-nav-meta button:focus-visible,.tw-start-pair button:focus-visible,.tw-ai-pair button:focus-visible,.tw-prompt-action:focus-visible,.tw-prompt-quiet:focus-visible,.tw-prompt-manage:focus-visible,.tw-cfg-card button:focus-visible,.tw-head-bar button:focus-visible,.tw-head-menu-item:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}",
       ".tw-nav .tw-nav-arrow:focus-visible{outline-offset:1px}",
       ".tw-cfg-version-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".tw-cfg-pill{font-size:11.5px;line-height:20px;padding:0 8px;border-radius:999px;white-space:nowrap;flex:0 0 auto}",
@@ -1856,7 +1858,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-arrow{display:none}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-version{max-width:130px;padding:6px 8px;font-size:11.5px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-meta{min-height:0;padding-top:2px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-meta.is-empty{display:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-version-wrap{margin-left:0;width:100%;justify-content:space-between}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-version{max-width:min(240px,70%);height:28px;font-size:12px}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-config,.tw-shell[data-tw-narrow~="680"] .tw-nav-hint{display:none}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-subbar{display:flex}',
       '.tw-shell[data-tw-narrow~="680"] .tw-ref-col,.tw-shell[data-tw-narrow~="680"] .tw-fl-col{width:100%;flex:1 1 100%}',
@@ -6878,9 +6883,9 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(PreflightModal, "PreflightModal");
-  function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+  function ModelVersionSwitcher({ tabLabel, pageId, pageInfo, busy, workRunning, onActivate, onOpenConfig, onNewVersion, panelRef }) {
     const shellMenu = import_react7.default.useContext(ShellMenuContext);
-    const menuIdRef = import_react7.default.useRef("nav-" + id);
+    const menuIdRef = import_react7.default.useRef("nav-version-switcher");
     const [open, setOpen] = import_react7.default.useState(false);
     const [menuPos, setMenuPos] = import_react7.default.useState(null);
     const wrapRef = import_react7.default.useRef(null);
@@ -6891,7 +6896,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (!open) return void 0;
       const closeOnOutside = /* @__PURE__ */ __name((event) => {
         const target = event.target;
-        if (wrapRef.current && wrapRef.current.contains(target)) return;
+        if (versionRef.current && versionRef.current.contains(target)) return;
         if (menuElRef.current && menuElRef.current.contains(target)) return;
         setOpen(false);
       }, "closeOnOutside");
@@ -6927,27 +6932,21 @@ You can let the plugin move the path and save, or continue saving with the curre
       };
     }, [open, panelRef]);
     import_react7.default.useEffect(() => {
-      if (!active) setOpen(false);
-    }, [active]);
+      setOpen(false);
+    }, [pageId]);
     import_react7.default.useEffect(() => {
       if (!shellMenu) return void 0;
       const mid = menuIdRef.current;
-      if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
+      if (open && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false));
       else shellMenu.hide(mid);
       return void 0;
-    }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
+    }, [open, pageId, menuPos, busy, workRunning, pageInfo, shellMenu]);
     import_react7.default.useEffect(() => () => {
       if (shellMenu) shellMenu.hide(menuIdRef.current);
     }, [shellMenu]);
-    if (!active || !pageId || !pageInfo) {
+    if (!pageId || !pageInfo) {
       menuNodeRef.current = null;
-      return h("button", {
-        type: "button",
-        onClick: /* @__PURE__ */ __name(() => onSetTab(id), "onClick"),
-        className: "tw-nav-tab" + (active ? " is-active" : ""),
-        "aria-current": active ? "page" : void 0,
-        title: label
-      }, label);
+      return null;
     }
     const versions = pageInfo && pageInfo.versions || [];
     const currentVersion = versions.find((item) => item.id === pageInfo.activeVersionId) || null;
@@ -6975,10 +6974,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       const button2 = versionRef.current;
       if (button2) {
-        const pos = computeShellMenuPos(button2, panelRef && panelRef.current, {
+        const shellEl = panelRef && panelRef.current;
+        const narrow = Boolean(shellEl && shellEl.clientWidth > 0 && shellEl.clientWidth <= 680);
+        const pos = computeShellMenuPos(button2, shellEl, {
           minWidth: 180,
           maxWidth: 300,
-          align: "left",
+          align: narrow ? "left" : "right",
           minFlip: 160,
           maxHeight: 420
         });
@@ -7039,17 +7040,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     menuNodeRef.current = menuNode;
     return h(
       "div",
-      { ref: wrapRef, className: "tw-nav-pair" },
-      h("button", {
-        type: "button",
-        className: "tw-nav-tab is-active",
-        onClick: /* @__PURE__ */ __name(() => {
-          setOpen(false);
-          onSetTab(id);
-        }, "onClick"),
-        "aria-current": "page",
-        title: label
-      }, label),
+      { ref: wrapRef, className: "tw-nav-version-wrap" },
+      h("span", { className: "tw-nav-version-label" }, "模型版本"),
       h(
         "button",
         {
@@ -7059,7 +7051,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           onClick: toggleMenu,
           "aria-haspopup": "menu",
           "aria-expanded": open,
-          "aria-label": "切换" + label + "的模型版本：" + versionName,
+          "aria-label": "切换" + tabLabel + "的模型版本：" + versionName,
           title: "模型版本：" + versionName + "；点击切换或修改模型配置"
         },
         attention ? h("span", { className: "tw-nav-warn", title: attentionTitle }) : null,
@@ -7069,7 +7061,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       !shellMenu ? menuNode : null
     );
   }
-  __name(ModelNavTab, "ModelNavTab");
+  __name(ModelVersionSwitcher, "ModelVersionSwitcher");
   function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
     const pageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab];
     const functionInfo = FUNCTION_BY_TAB[tab] || null;
@@ -21615,9 +21607,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (!container) return;
       const active = container.querySelector(".tw-nav-tab.is-active");
       if (active) {
-        const target = active.closest(".tw-nav-pair") || active;
         const view = container.getBoundingClientRect();
-        const item = target.getBoundingClientRect();
+        const item = active.getBoundingClientRect();
         const leftPad = container.scrollLeft > 1 ? 40 : 8;
         const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8;
         if (item.left < view.left + leftPad) {
@@ -22599,24 +22590,16 @@ You can let the plugin move the path and save, or continue saving with the curre
                       ref: navScrollRef,
                       className: "tw-nav-scroll" + (navOverflow.left ? " has-fade-left" : "") + (navOverflow.right ? " has-fade-right" : "")
                     },
-                    tabs.map(([id, label]) => h(ModelNavTab, {
+                    tabs.map(([id, label]) => h("button", {
                       key: id,
-                      id,
-                      label,
-                      active: tab === id,
-                      pageId: NAV_PAGE_FOR_TAB[id] || null,
-                      pageInfo: NAV_PAGE_FOR_TAB[id] ? modelPages[NAV_PAGE_FOR_TAB[id]] || null : null,
-                      busy,
-                      workRunning: workInProgress,
-                      onSetTab: /* @__PURE__ */ __name((id2) => {
-                        if (id2 === tab) return;
-                        setTab(id2);
-                      }, "onSetTab"),
-                      onActivate: activateModelVersion,
-                      onOpenConfig: /* @__PURE__ */ __name(() => openModelHome(), "onOpenConfig"),
-                      onNewVersion: /* @__PURE__ */ __name((pageId) => openModelEditor(pageId, "", { startNew: true }), "onNewVersion"),
-                      panelRef: shellRef
-                    }))
+                      type: "button",
+                      onClick: /* @__PURE__ */ __name(() => {
+                        if (id !== tab) setTab(id);
+                      }, "onClick"),
+                      className: "tw-nav-tab" + (tab === id ? " is-active" : ""),
+                      "aria-current": tab === id ? "page" : void 0,
+                      title: label
+                    }, label))
                   ),
                   navOverflow.right ? h(
                     "button",
@@ -22668,6 +22651,30 @@ You can let the plugin move the path and save, or continue saving with the curre
                   h("span", { className: "tw-nav-config-sub" }, "模型文件 · 版本 · 参数")
                 )
               ),
+              (() => {
+                const navPageId = NAV_PAGE_FOR_TAB[tab] || null;
+                const navPageInfo = navPageId ? modelPages[navPageId] || null : null;
+                const navTabLabel = (tabs.find(([id]) => id === tab) || [])[1] || "";
+                return h(
+                  "div",
+                  {
+                    className: "tw-nav-meta" + (navPageId && navPageInfo ? "" : " is-empty")
+                  },
+                  h("div", { className: "tw-nav-hint", title: navHint }, navHint),
+                  navPageId && navPageInfo ? h(ModelVersionSwitcher, {
+                    key: navPageId + ":" + tab,
+                    tabLabel: navTabLabel,
+                    pageId: navPageId,
+                    pageInfo: navPageInfo,
+                    busy,
+                    workRunning: workInProgress,
+                    onActivate: activateModelVersion,
+                    onOpenConfig: /* @__PURE__ */ __name(() => openModelHome(), "onOpenConfig"),
+                    onNewVersion: /* @__PURE__ */ __name((pageId) => openModelEditor(pageId, "", { startNew: true }), "onNewVersion"),
+                    panelRef: shellRef
+                  }) : null
+                );
+              })(),
               h(
                 "div",
                 { className: "tw-nav-subbar" },
@@ -22701,8 +22708,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                   ),
                   h("span", null, uiLang === "en" ? "Models" : "模型配置")
                 )
-              ),
-              h("div", { className: "tw-nav-hint", title: navHint }, navHint)
+              )
             ),
             tab === "fl" || tab === "ref" ? h(
               "div",

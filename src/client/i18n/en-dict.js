@@ -550,6 +550,7 @@ Object.assign(EN_DICT, {
   "模型、VAE 和倍率由当前超分版本": "The model, VAE, and scale are determined by the current upscale version",
   "模型版本": "Model version",
   "模型版本：": "Model version: ",
+  "模型下载": "Model downloads",
   "模型地址已经单独整理到顶栏「模型下载」：每个文件都有国内（HF 镜像）和国外（Hugging Face）两个直链，按功能分组。": "Model links have been collected separately under \"Model downloads\" in the top bar: each file has both a domestic (HF mirror) and an international (Hugging Face) direct link, grouped by feature.",
   "模型类型": "Model type",
   "模型目录扫描在「修改模型配置」页顶部：自动扫描 Tela 模型目录，也可以添加 ComfyUI 模型目录并重新扫描；引擎路径这里只保存 tela.exe，下方的显示选项会立即生效。每个模型版本都会保存自己需要的绝对路径，换模型时直接修改对应版本即可。": "Model directory scanning is at the top of the \"Edit model configuration\" page: the Tela model directory is scanned automatically, and you can also add a ComfyUI model directory and rescan; engine settings save only tela.exe, and the display option below takes effect immediately. Each model version stores the absolute paths it needs, so to change models, just edit the corresponding version.",

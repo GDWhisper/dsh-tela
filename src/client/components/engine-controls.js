@@ -627,9 +627,9 @@ function PreflightModal({ preflight, onClose, onOpenConfig }) {
     }) : null)))
 }
 
-function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, onSetTab, onActivate, onOpenConfig, onNewVersion, panelRef }) {
+function ModelVersionSwitcher({ tabLabel, pageId, pageInfo, busy, workRunning, onActivate, onOpenConfig, onNewVersion, panelRef }) {
   const shellMenu = React.useContext(ShellMenuContext)
-  const menuIdRef = React.useRef('nav-' + id)
+  const menuIdRef = React.useRef('nav-version-switcher')
   const [open, setOpen] = React.useState(false)
   const [menuPos, setMenuPos] = React.useState(null)
   const wrapRef = React.useRef(null)
@@ -640,7 +640,7 @@ function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, o
     if (!open) return undefined
     const closeOnOutside = (event) => {
       const target = event.target
-      if (wrapRef.current && wrapRef.current.contains(target)) return
+      if (versionRef.current && versionRef.current.contains(target)) return
       if (menuElRef.current && menuElRef.current.contains(target)) return
       setOpen(false)
     }
@@ -675,26 +675,21 @@ function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, o
       if (observer) observer.disconnect()
     }
   }, [open, panelRef])
-  React.useEffect(() => { if (!active) setOpen(false) }, [active])
+  React.useEffect(() => { setOpen(false) }, [pageId])
   React.useEffect(() => {
     if (!shellMenu) return undefined
     const mid = menuIdRef.current
-    if (open && active && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false))
+    if (open && pageId && pageInfo && menuNodeRef.current) shellMenu.show(mid, menuNodeRef.current, () => setOpen(false))
     else shellMenu.hide(mid)
     return undefined
-  }, [open, active, pageId, menuPos, busy, workRunning, pageInfo, shellMenu])
+  }, [open, pageId, menuPos, busy, workRunning, pageInfo, shellMenu])
   React.useEffect(() => () => {
     if (shellMenu) shellMenu.hide(menuIdRef.current)
   }, [shellMenu])
 
-  if (!active || !pageId || !pageInfo) {
+  if (!pageId || !pageInfo) {
     menuNodeRef.current = null
-    return h('button', {
-      type: 'button', onClick: () => onSetTab(id),
-      className: 'tw-nav-tab' + (active ? ' is-active' : ''),
-      'aria-current': active ? 'page' : undefined,
-      title: label,
-    }, label)
+    return null
   }
 
   const versions = (pageInfo && pageInfo.versions) || []
@@ -723,8 +718,10 @@ function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, o
     }
     const button = versionRef.current
     if (button) {
-      const pos = computeShellMenuPos(button, panelRef && panelRef.current, {
-        minWidth: 180, maxWidth: 300, align: 'left', minFlip: 160, maxHeight: 420,
+      const shellEl = panelRef && panelRef.current
+      const narrow = Boolean(shellEl && shellEl.clientWidth > 0 && shellEl.clientWidth <= 680)
+      const pos = computeShellMenuPos(button, shellEl, {
+        minWidth: 180, maxWidth: 300, align: narrow ? 'left' : 'right', minFlip: 160, maxHeight: 420,
       })
       setMenuPos({
         position: 'absolute',
@@ -767,18 +764,13 @@ function ModelNavTab({ id, label, active, pageId, pageInfo, busy, workRunning, o
       }, '＋ 新增模型版本')) : null
   menuNodeRef.current = menuNode
 
-  return h('div', { ref: wrapRef, className: 'tw-nav-pair' },
-    h('button', {
-      type: 'button', className: 'tw-nav-tab is-active',
-      onClick: () => { setOpen(false); onSetTab(id) },
-      'aria-current': 'page',
-      title: label,
-    }, label),
+  return h('div', { ref: wrapRef, className: 'tw-nav-version-wrap' },
+    h('span', { className: 'tw-nav-version-label' }, '模型版本'),
     h('button', {
       ref: versionRef,
       type: 'button', className: 'tw-nav-version', onClick: toggleMenu,
       'aria-haspopup': 'menu', 'aria-expanded': open,
-      'aria-label': '切换' + label + '的模型版本：' + versionName,
+      'aria-label': '切换' + tabLabel + '的模型版本：' + versionName,
       title: '模型版本：' + versionName + '；点击切换或修改模型配置',
     },
     attention ? h('span', { className: 'tw-nav-warn', title: attentionTitle }) : null,
@@ -1148,7 +1140,7 @@ function EngineStartControl({ pageId, functionId, pages, engine, busy, workRunni
 export {
   EngineCard,
   PreflightModal,
-  ModelNavTab,
+  ModelVersionSwitcher,
   EngineModelBar,
   SubmitEngineHint,
   EngineStartControl,
