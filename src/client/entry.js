@@ -2,6 +2,7 @@
 import React from 'react'
 import { h, uiLang, useUiLang, brandTitle, brandDescription } from './i18n/runtime.js'
 import { ensureStyles } from './styles/workbench-styles.js'
+import { getSlotDims, setSlotDims, clearSlotDims, clearShotDims } from './slot-dims.js'
 import {
   PROMPT_PREF_KEY,
   PROMPT_GROUP_IDS,
@@ -1016,8 +1017,13 @@ return Boolean(
       })]),
     })
   })
+  const clearDimsKey = (key, expectedFile) => {
+    setDims((prev) => clearSlotDims(prev, key, expectedFile))
+  }
   const removeShot = (id) => {
+    if (form.shots.length <= 1) return
     if (slot && slot.shotId === id) setSlot(null)
+    setDims((prev) => clearShotDims(prev, id))
     setForm((prev) => (prev.shots.length <= 1
       ? prev
       : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) })))
@@ -1987,6 +1993,7 @@ return Boolean(
     setImageEditSources(['', ''])
     setImageEditAspect('auto')
     setImageEditDims({})
+    setDims({})
     setImageEditActive(null)
     setImageRedrawFocus('')
     setImageRedrawSource('')
@@ -2367,6 +2374,7 @@ return Boolean(
     if (!res.ok) throw new Error(payload.error || ('上传失败 HTTP ' + res.status))
     const dest = target || pasteSlot()
     if (!dest) throw new Error('没有可以放置图片的位置')
+    clearDimsKey(dest.shotId + ':' + dest.field)
     patchShot(dest.shotId, { [dest.field]: payload.path })
     flash((isVideoPath(payload.path) ? '视频' : '图片') + '已存入输入文件夹')
   })
@@ -2638,33 +2646,43 @@ return Boolean(
 
   const imageField = (shot, field, label, opts) => {
     const key = shot.id + ':' + field
+    const currentFile = shot[field] || ''
     const allowVideo = field.startsWith('ref')
     const fill = Boolean(opts && opts.fill)
-    if (allowVideo && isVideoPath(shot[field])) {
+    const currentDims = getSlotDims(dims, key, currentFile)
+    const clearField = () => {
+      clearDimsKey(key)
+      patchShot(shot.id, { [field]: '' })
+    }
+    if (allowVideo && isVideoPath(currentFile)) {
       return h(VideoSlot, {
-      label,
-      file: shot[field],
-      fill,
-      onPlay: () => setPlaying({
-          name: String(shot[field]).split(/[\\/]/).pop(),
-          url: API + '/clip?path=' + encodeURIComponent(shot[field]),
+        label,
+        file: currentFile,
+        fill,
+        reserveDims: true,
+        onPlay: () => setPlaying({
+          name: String(currentFile).split(/[\\/]/).pop(),
+          url: API + '/clip?path=' + encodeURIComponent(currentFile),
           saved: false,
-          path: shot[field],
+          path: currentFile,
         }),
-        onClear: () => patchShot(shot.id, { [field]: '' }),
+        onClear: clearField,
       })
     }
     return h(ImageSlot, {
       label,
-      file: shot[field],
-      dims: dims[key],
+      file: currentFile,
+      dims: currentDims,
+      reserveDims: true,
       active: Boolean(slot && slot.shotId === shot.id && slot.field === field),
       fill,
       onSelect: () => setSlot({ shotId: shot.id, field }),
       onFile: (file) => acceptImage(file, { shotId: shot.id, field }, allowVideo),
-      onOpen: () => setZoom({ path: shot[field] }),
-      onMeta: (w, hh) => setDims((prev) => Object.assign({}, prev, { [key]: w + '×' + hh })),
-      onClear: () => patchShot(shot.id, { [field]: '' }),
+      onOpen: () => setZoom({ path: currentFile }),
+      onMeta: (w, hh) => {
+        setDims((prev) => setSlotDims(prev, key, currentFile, w, hh))
+      },
+      onClear: clearField,
       accept: allowVideo ? 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm' : undefined,
     })
   }
@@ -3259,7 +3277,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
         const gb = (mb) => (mb === null || mb === undefined ? '—' : (mb / 1024).toFixed(1) + 'G')
         const cell = (label, value, tone) => h('span', { style: { whiteSpace: 'nowrap' } },
           h('span', { style: { color: c.text2 } }, label + ' '),
-          h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value))
+          h('span', { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500, fontVariantNumeric: 'tabular-nums' } }, value))
         const vramRatio = sys.vramUsedMB && sys.vramTotalMB ? sys.vramUsedMB / sys.vramTotalMB : 0
         const ramRatio = sys.ramTotalMB ? (sys.ramTotalMB - sys.ramFreeMB) / sys.ramTotalMB : 0
         const vramTone = vramRatio >= 0.9 ? c.error : vramRatio >= 0.7 ? c.warn : (vramRatio >= 0.15 ? c.brand : c.text)
@@ -3575,10 +3593,15 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     // Floating dropdown menu layer: direct child of .tw-shell, outside the
     // scrolled .tw-panel-root and outside .tw-nav-scroll's mask context.
     shellMenu ? h('div', { className: 'tw-shell-menu-layer' }, shellMenu.node) : null,
-    // Toast / engine-starting stack anchored cleanly to .tw-shell.
+    // Toast / engine-starting stack sits at bottom-center on the main workbench
+    // so it never covers header utility actions, and moves to top-center when a
+    // modal is open so it never blocks bottom-row Cancel/Save buttons.
     toast || engine.status === 'starting' ? h('div', {
       style: {
-        position: 'absolute', top: 16, left: '50%',
+        position: 'absolute',
+        top: hasOpenModal ? 12 : undefined,
+        bottom: hasOpenModal ? undefined : 18,
+        left: '50%',
         transform: 'translateX(-50%)', zIndex: 10010,
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
         pointerEvents: 'none', maxWidth: 'min(760px, calc(100% - 24px))', width: 'max-content',

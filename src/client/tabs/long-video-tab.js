@@ -469,18 +469,18 @@ export function renderLongVideoTab(ctx) {
           ? finishedLongVideos.map((file) => h('div', {
             key: file.path,
             style: {
-              display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', borderRadius: 8,
-              border: '1px solid ' + c.border, background: c.layer2, fontSize: 12,
+              display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '5px 8px', borderRadius: 8,
+              border: '1px solid ' + c.border, background: c.layer2, fontSize: 12, minWidth: 0,
             },
           },
           h('span', {
             title: file.path,
             style: {
-              flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
+              flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
               whiteSpace: 'nowrap', fontFamily: mono, color: c.text,
             },
           }, file.name),
-          h('span', { style: { fontSize: 11, color: c.text2, whiteSpace: 'nowrap' } },
+          h('span', { style: { fontSize: 11, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' } },
             file.at ? new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''),
           h('button', {
             type: 'button',
@@ -488,12 +488,12 @@ export function renderLongVideoTab(ctx) {
               name: file.name, url: API + '/clip?path=' + encodeURIComponent(file.path),
               saved: true, path: file.path,
             }),
-            style: segmentAction,
+            style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
           }, '播放'),
           h('button', {
             type: 'button',
             onClick: () => run(async () => { await call('POST', '/reveal', { path: file.path }) }),
-            style: segmentAction,
+            style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
           }, '文件夹')))
           : h('div', { style: { fontSize: 11.5, color: c.text2 } }, '还没有完成的长视频'))
     )

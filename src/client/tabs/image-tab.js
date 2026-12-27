@@ -114,14 +114,16 @@ export function createImageTabRenderers(ctx) {
     }
     const editSlotLabelNodes = editSlotLabels.map((label, index) => {
       if (index < 2) return label
-      return h(React.Fragment, null, label,
+      return h('span', {
+        style: { display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' },
+      }, label,
         h('button', {
           type: 'button',
           title: '移除这个参考图框',
           'aria-label': '移除参考图框',
           onClick: (event) => { event.stopPropagation(); removeImageEditSlot(index) },
           style: {
-            width: 18, height: 18, marginLeft: 2, padding: 0, borderRadius: 999,
+            width: 18, height: 18, padding: 0, borderRadius: 999,
             border: '1px solid ' + c.borderStrong, background: c.layer1,
             color: c.text2, fontSize: 14, lineHeight: '16px', cursor: 'pointer',
             flex: '0 0 auto',
@@ -140,14 +142,16 @@ export function createImageTabRenderers(ctx) {
     }
     const redrawRefLabelNodes = redrawRefLabels.map((label, index) => {
       if (index < 2) return label
-      return h(React.Fragment, null, label,
+      return h('span', {
+        style: { display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' },
+      }, label,
         h('button', {
           type: 'button',
           title: '移除这个参考图框',
           'aria-label': '移除参考图框',
           onClick: (event) => { event.stopPropagation(); removeImageRedrawRefSlot(index) },
           style: {
-            width: 18, height: 18, marginLeft: 2, padding: 0, borderRadius: 999,
+            width: 18, height: 18, padding: 0, borderRadius: 999,
             border: '1px solid ' + c.borderStrong, background: c.layer1,
             color: c.text2, fontSize: 14, lineHeight: '16px', cursor: 'pointer',
             flex: '0 0 auto',
@@ -353,7 +357,7 @@ export function createImageTabRenderers(ctx) {
             ? '留空自动用「文生图-月日-时分」命名'
             : (isEdit ? '留空自动用「图生图-月日-时分」命名' : '留空自动用「重绘-月日-时分」命名'),
           style: Object.assign({}, imageInput, {
-            width: 280, maxWidth: '100%', flex: '0 1 280px', minWidth: 180,
+            width: 280, maxWidth: '100%', flex: '0 1 280px', minWidth: 0,
           }),
         })),
       !isText ? h('div', {
@@ -370,12 +374,22 @@ export function createImageTabRenderers(ctx) {
               label: editSlotLabelNodes[index] || '参考图',
               file: path || '',
               dims: path && imageEditDims[path] ? imageEditDims[path].w + '×' + imageEditDims[path].h : '',
+              reserveDims: true,
               active: imageEditActive === index,
               onSelect: () => setImageEditActive(index),
               onFile: (file) => replaceImageEditRef(index, file),
               onOpen: () => { if (path) setZoom({ path }) },
               onMeta: (width, height) => {
-                if (!path || !(width > 0 && height > 0)) return
+                if (!path) return
+                if (!(width > 0 && height > 0)) {
+                  setImageEditDims((prev) => {
+                    if (!Object.prototype.hasOwnProperty.call(prev, path)) return prev
+                    const next = Object.assign({}, prev)
+                    delete next[path]
+                    return next
+                  })
+                  return
+                }
                 setImageEditDims((prev) => Object.assign({}, prev, { [path]: { w: width, h: height } }))
               },
               onClear: () => clearImageEditRef(index),
@@ -384,6 +398,7 @@ export function createImageTabRenderers(ctx) {
             imageEditSources.length < IMAGE_EDIT_MAX_REFS ? h(ImageAddTile, {
               key: 'edit-ref-add',
               label: '添加参考图',
+              reserveDims: true,
               onAdd: appendImageEditSlot,
             }) : null,
           ]
@@ -393,6 +408,7 @@ export function createImageTabRenderers(ctx) {
               label: '底图',
               file: imageSource,
               dims: imageSourceDims ? imageSourceDims.w + '×' + imageSourceDims.h : '',
+              reserveDims: true,
                 active: imageRedrawFocus === 'base',
                 onSelect: () => setImageRedrawFocus('base'),
                 onFile: (file) => {
@@ -402,6 +418,7 @@ export function createImageTabRenderers(ctx) {
               onOpen: () => { if (imageSource) setZoom({ path: imageSource }) },
               onMeta: (width, height) => {
                 if (width > 0 && height > 0) setImageRedrawDims({ w: width, h: height })
+                else setImageRedrawDims(null)
               },
                 onClear: () => {
                   setImageRedrawSource('')
@@ -420,13 +437,16 @@ export function createImageTabRenderers(ctx) {
                 label: '遮罩',
                 file: imageRedrawMask,
                 dims: imageRedrawMaskDims ? imageRedrawMaskDims.w + '×' + imageRedrawMaskDims.h : '',
+                reserveDims: true,
                 disabled: !imageSource,
                 onEdit: openRedrawMaskEditor,
+                onError: () => setImageRedrawMaskDims(null),
               }),
             ...imageRedrawRefs.map((path, index) => h(ImageSlot, {
               key: 'redraw-ref-' + index,
               label: redrawRefLabelNodes[index] || '参考图',
               file: path || '',
+              reserveDims: true,
               active: imageRedrawFocus === 'ref:' + index,
               onSelect: () => setImageRedrawFocus('ref:' + index),
               onFile: (file) => replaceImageRedrawRef(index, file),
@@ -437,6 +457,7 @@ export function createImageTabRenderers(ctx) {
             imageRedrawRefs.length < IMAGE_EDIT_MAX_REFS ? h(ImageAddTile, {
               key: 'redraw-ref-add',
               label: '添加参考图',
+              reserveDims: true,
               onAdd: appendImageRedrawRefSlot,
             }) : null,
           ])
@@ -632,7 +653,7 @@ export function createImageTabRenderers(ctx) {
             style: Object.assign({}, imageInput, { width: 66 }),
           }),
           h('span', { style: { color: c.text2 } }, 'MP'),
-          h('span', { style: { color: c.text2, fontFamily: mono } },
+          h('span', { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', minWidth: '10ch' } },
             imageSizePending ? '读取参考图尺寸…' : sizeValue),
           h('span', { style: { color: c.text2 } },
             '种子（留空或 -1 = 每次随机；填数字 = 固定可复现）'),
@@ -752,19 +773,23 @@ export function createImageTabRenderers(ctx) {
           },
         }, row.name || 'image'),
         ),
-        h('div', {
-          style: {
-            fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
-            overflow: 'hidden', textOverflow: 'ellipsis',
-          },
-        }, [
-          (row.mode || 'text') === 'edit'
-            ? '图生图'
-            : ((row.mode || 'text') === 'redraw' ? '重绘' : '文生图'),
-          row.width && row.height ? row.width + '×' + row.height : row.size,
-          row.seed !== undefined && row.seed !== null && row.seed !== '' ? '种子 ' + row.seed : '',
-          row.bytes ? (Math.round(row.bytes / 1024) + ' KB') : '',
-        ].filter(Boolean).join(' · ')))))
+        (() => {
+          const resultFacts = [
+            (row.mode || 'text') === 'edit'
+              ? '图生图'
+              : ((row.mode || 'text') === 'redraw' ? '重绘' : '文生图'),
+            row.width && row.height ? row.width + '×' + row.height : row.size,
+            row.seed !== undefined && row.seed !== null && row.seed !== '' ? '种子 ' + row.seed : '',
+            row.bytes ? (Math.round(row.bytes / 1024) + ' KB') : '',
+          ].filter(Boolean).join(' · ')
+          return h('div', {
+            title: resultFacts,
+            style: {
+              fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
+              overflow: 'hidden', textOverflow: 'ellipsis',
+            },
+          }, resultFacts)
+        })())))
       ) : null
     )
   }
@@ -887,6 +912,7 @@ export function createImageTabRenderers(ctx) {
         },
       }, file.name || 'image'),
       h('div', {
+        title: facts,
         style: {
           fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
           overflow: 'hidden', textOverflow: 'ellipsis',

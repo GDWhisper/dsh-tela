@@ -387,7 +387,7 @@ export function renderLlmModal(ctx) {
           '部分提供方拉取模型列表失败：' + snap.providerErrors.map((e) => e.provider + '（' + e.error + '）').join('；'),
           'Some providers failed to list models: ' + snap.providerErrors.map((e) => e.provider + ' (' + e.error + ')').join('; '),
         )) : null,
-        h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, position: 'sticky', bottom: 0, background: c.layer1 } },
+        h('div', { style: { display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12, position: 'sticky', bottom: 0, zIndex: 2, background: c.layer1 } },
           button(lt('取消', 'Cancel'), closeLlmModal, { disabled: llmBusy }),
           button(lt('保存', 'Save'), saveLlmSelection, { primary: true, disabled: !canSaveSelection }))) : null,
       snap && llmModal.tab === 'custom' ? h('div', { style: { display: 'grid', gap: 12 } },

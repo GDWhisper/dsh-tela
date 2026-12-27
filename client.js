@@ -1472,6 +1472,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-slot{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}",
       "@media (hover:hover){.tw-slot:hover{filter:brightness(1.08)}}",
       ".tw-slot-clear{position:absolute;top:5px;right:5px;width:22px;height:22px;padding:0;border-radius:999px;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:22px;cursor:pointer;display:grid;place-items:center}",
+      ".tw-slot-label{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;width:100%;max-width:100%;min-width:0;text-align:center;line-height:1.45}",
+      ".tw-slot-label-text{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 4px;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}",
+      ".tw-slot-dims{display:block;min-height:14px;line-height:14px;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}",
       ".tw-add{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}",
       "@media (hover:hover){.tw-add:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(0,0,0,.6)}}",
       ".tw-strip{background:var(--dsw-alias-bg-layer-1);border-radius:10px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:8px 12px;min-width:0;box-sizing:border-box}",
@@ -1536,10 +1539,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0;align-items:end}",
       ".tw-shot-grid{display:flex;gap:18px;align-items:stretch;flex-wrap:wrap;min-width:0}",
       ".tw-ref-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;width:588px;max-width:100%}",
-      ".tw-fl-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;max-width:100%}",
-      ".tw-ref-grid{display:grid;grid-template-columns:repeat(3,180px);gap:14px;min-width:0}",
-      ".tw-fl-slots{display:grid;grid-template-columns:repeat(2,180px);gap:18px;align-items:start;min-width:0;max-width:100%}",
-      ".tw-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px;min-width:0}",
+      ".tw-fl-col{display:grid;gap:12px;flex:0 0 auto;align-content:start;min-width:0;width:398px;max-width:100%}",
+      ".tw-ref-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}",
+      ".tw-fl-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;width:100%;min-width:0;max-width:100%}",
+      ".tw-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}",
       ".tw-prompt-col{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".tw-prompt-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0}",
       ".tw-steps-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-width:0}",
@@ -1554,7 +1557,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-job-error{flex:0 1 auto;max-width:100%;font-size:11px;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere;line-height:1.45}",
       // Video library table (desktop) -> stacked cards (narrow container).
       ".tw-lib-table{width:100%;min-width:0;display:grid;gap:0;overflow-x:auto}",
-      ".tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:26px minmax(140px,1fr) 54px 86px 86px 68px 98px minmax(220px,410px);gap:10px;align-items:center;min-width:0}",
+      ".tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:24px minmax(110px,1fr) 50px 80px 80px 64px 92px minmax(196px,410px);gap:8px;align-items:center;min-width:0}",
       ".tw-lib-head{padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}",
       ".tw-lib-row{padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".tw-lib-check{display:flex;align-items:center}",
@@ -1562,7 +1565,6 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-lib-stat{text-align:right;white-space:nowrap}",
       ".tw-lib-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;min-width:0}",
       ".tw-lib-stats{display:contents}",
-      "@media (max-width:780px){.tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}",
       // Indeterminate stripe: tela gives no percentage when stderr is a pipe.
       ".tw-indet{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border-radius:999px}",
       '.tw-indet::after{content:"";position:absolute;top:0;bottom:0;width:38%;border-radius:999px;',
@@ -1873,7 +1875,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
       '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-strip:not(.no-sys) .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
       '.tw-shell[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
-      '.tw-shell[data-tw-narrow~="720"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
+      '.tw-shell[data-tw-narrow~="760"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
       '.tw-shell[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
       '.tw-shell[data-tw-narrow~="560"] .tw-start-pair{flex:1 1 100%;width:100%}',
       '.tw-shell[data-tw-narrow~="560"] .tw-start-main{flex:1 1 auto;min-width:0}',
@@ -1911,6 +1913,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="440"] .tw-nav-util-btn{padding:4px 5px;font-size:11.5px}',
       '.tw-shell[data-tw-narrow~="440"] .tw-nav-config-compact{height:28px;padding:0 8px;font-size:11.5px}',
       '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label{font-size:10.5px!important;line-height:1.3!important}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-label-text{min-height:2.6em;align-items:flex-end;align-content:flex-end}',
+      '.tw-shell[data-tw-narrow~="440"] .tw-ref-grid .tw-slot-dims{font-size:10px;min-height:13px;line-height:13px}',
       '.tw-shell[data-tw-narrow~="440"] .tw-menu-pages{flex:0 0 84px;max-width:84px}',
       '.tw-shell[data-tw-narrow~="320"] .tw-grid-3,.tw-shell[data-tw-narrow~="320"] .tw-param-grid{grid-template-columns:minmax(0,1fr)}',
       '.tw-shell[data-tw-narrow~="320"] .tw-ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}',
@@ -2029,6 +2033,49 @@ You can let the plugin move the path and save, or continue saving with the curre
     document.head.appendChild(style);
   }
   __name(ensureStyles, "ensureStyles");
+
+  // src/client/slot-dims.js
+  function getSlotDims(dimsMap, key, file) {
+    if (!dimsMap || !key || !file) return "";
+    const entry = dimsMap[key];
+    if (!entry || entry.path !== file) return "";
+    return typeof entry.text === "string" ? entry.text : "";
+  }
+  __name(getSlotDims, "getSlotDims");
+  function setSlotDims(dimsMap, key, file, width, height) {
+    if (!key || !file) return dimsMap || {};
+    if (!(width > 0 && height > 0)) {
+      return clearSlotDims(dimsMap, key, file);
+    }
+    const prev = dimsMap || {};
+    const text = width + "×" + height;
+    const current = prev[key];
+    if (current && current.path === file && current.text === text) return prev;
+    return Object.assign({}, prev, { [key]: { path: file, text } });
+  }
+  __name(setSlotDims, "setSlotDims");
+  function clearSlotDims(dimsMap, key, expectedFile) {
+    const prev = dimsMap || {};
+    if (!key || !Object.prototype.hasOwnProperty.call(prev, key)) return prev;
+    if (expectedFile !== void 0 && prev[key] && prev[key].path !== expectedFile) return prev;
+    const next = Object.assign({}, prev);
+    delete next[key];
+    return next;
+  }
+  __name(clearSlotDims, "clearSlotDims");
+  function clearShotDims(dimsMap, shotId) {
+    const prev = dimsMap || {};
+    if (!shotId) return prev;
+    const prefix = shotId + ":";
+    let changed = false;
+    const next = {};
+    for (const [k, v] of Object.entries(prev)) {
+      if (k.startsWith(prefix)) changed = true;
+      else next[k] = v;
+    }
+    return changed ? next : prev;
+  }
+  __name(clearShotDims, "clearShotDims");
 
   // src/client/api.js
   var import_react2 = __toESM(require_react(), 1);
@@ -3516,12 +3563,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         ),
         h(
           "div",
-          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
+          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } },
           Math.round(job.progress || 0) + "% · " + took
         ),
         h(
           "div",
-          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
+          { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } },
           clock(job.createdAt) + (done && job.completedAt ? " → " + clock(job.completedAt) : "")
         ),
         failed && job.error ? h("span", {
@@ -3573,6 +3620,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           position: "relative",
           width: fill ? "100%" : BOX,
           height: fill ? void 0 : BOX,
+          maxWidth: "100%",
+          boxSizing: "border-box",
           aspectRatio: fill ? "1" : void 0,
           flex: fill ? void 0 : "0 0 auto",
           borderRadius: 12,
@@ -3583,6 +3632,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       },
       showImage ? h("img", {
+        key: file,
         src: API + "/image?path=" + encodeURIComponent(file),
         alt: "",
         draggable: false,
@@ -3593,7 +3643,10 @@ You can let the plugin move the path and save, or continue saving with the curre
             onOpen();
           }
         }, "onClick"),
-        onError: /* @__PURE__ */ __name(() => setBroken(true), "onError"),
+        onError: /* @__PURE__ */ __name(() => {
+          setBroken(true);
+          if (onMeta) onMeta(0, 0);
+        }, "onError"),
         onLoad: /* @__PURE__ */ __name((event) => {
           if (onMeta) onMeta(event.target.naturalWidth, event.target.naturalHeight);
         }, "onLoad"),
@@ -3684,11 +3737,18 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ImageBox, "ImageBox");
-  function VideoSlot({ label, file, onPlay, onClear, fill }) {
+  function VideoSlot({ label, file, reserveDims, onPlay, onClear, fill }) {
     return h(
       "div",
-      { style: { display: "grid", gap: 6, width: fill ? "100%" : BOX, minWidth: 0 } },
-      h("div", { style: { fontSize: 11.5, color: c.text, textAlign: fill ? "center" : void 0 } }, label),
+      { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6, width: fill ? "100%" : BOX, maxWidth: "100%", minWidth: 0, fontSize: 12 } },
+      h(
+        "div",
+        {
+          className: "tw-slot-label"
+        },
+        h("span", { className: "tw-slot-label-text" }, label),
+        reserveDims ? h("span", { className: "tw-slot-dims", "aria-hidden": true }, "") : null
+      ),
       h(
         "div",
         {
@@ -3696,6 +3756,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             width: fill ? "100%" : BOX,
             height: fill ? void 0 : BOX,
             aspectRatio: fill ? "1" : void 0,
+            maxWidth: "100%",
+            overflow: "hidden",
             borderRadius: 10,
             background: c.layer2,
             border: "1px solid " + c.borderStrong,
@@ -3712,10 +3774,13 @@ You can let the plugin move the path and save, or continue saving with the curre
           type: "button",
           onClick: onPlay,
           style: {
-            padding: "6px 16px",
+            padding: "6px 14px",
             borderRadius: 999,
             fontSize: 12,
             cursor: "pointer",
+            whiteSpace: "nowrap",
+            maxWidth: "100%",
+            boxSizing: "border-box",
             border: "1px solid " + c.borderStrong,
             background: c.layer1,
             color: c.text
@@ -3741,6 +3806,9 @@ You can let the plugin move the path and save, or continue saving with the curre
             borderRadius: 999,
             fontSize: 11,
             cursor: "pointer",
+            whiteSpace: "nowrap",
+            maxWidth: "100%",
+            boxSizing: "border-box",
             border: "1px solid " + c.border,
             background: "transparent",
             color: c.text2
@@ -3800,7 +3868,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       cursor: "pointer",
       border: "1px solid " + c.borderStrong,
       background: c.layer2,
-      color: c.text
+      color: c.text,
+      whiteSpace: "nowrap",
+      flex: "0 0 auto"
     };
     const loadingText = uiLang === "en" ? "Loading media…" : "正在加载媒体…";
     const errorText = uiLang === "en" ? "Media failed to load" : "媒体加载失败";
@@ -3888,8 +3958,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           playing.saved ? h("a", {
             href: playing.url,
             download: playing.name,
-            style: { fontSize: 12, color: c.brand, whiteSpace: "nowrap" }
-          }, "下载") : h("span", { style: { fontSize: 11.5, color: c.text2 } }, "临时预览（未保存）"),
+            style: { fontSize: 12, color: c.brand, whiteSpace: "nowrap", flex: "0 0 auto" }
+          }, "下载") : h("span", { style: { fontSize: 11.5, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto" } }, "临时预览（未保存）"),
           h("button", { type: "button", onClick: onClose, style: toneButton }, "关闭")
         ),
         loading ? h(
@@ -3930,8 +4000,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(VideoModal, "VideoModal");
-  function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
+  function ImageSlot({ label, file, dims, reserveDims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
     const inputRef = import_react4.default.useRef(null);
+    const visibleDims = file && dims ? dims : "";
+    const showDimsSlot = Boolean(reserveDims || visibleDims);
     const pick = /* @__PURE__ */ __name((event) => {
       event.stopPropagation();
       onSelect();
@@ -3959,6 +4031,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           alignItems: "center",
           gap: 6,
           width: fill ? "100%" : BOX,
+          maxWidth: "100%",
+          minWidth: 0,
           fontSize: 12,
           outline: "none",
           cursor: "default",
@@ -3968,19 +4042,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "div",
         {
-          className: "tw-slot-label",
-          style: {
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "center",
-            gap: "0 6px",
-            flexWrap: "wrap",
-            textAlign: "center",
-            lineHeight: 1.5
-          }
+          className: "tw-slot-label"
         },
-        label,
-        dims ? h("span", { style: { fontSize: 11, opacity: 0.8 } }, dims) : null
+        h("span", { className: "tw-slot-label-text" }, label),
+        showDimsSlot ? h("span", { className: "tw-slot-dims" }, visibleDims) : null
       ),
       h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept, fill }),
       h(
@@ -4023,7 +4088,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ImageSlot, "ImageSlot");
-  function ImageAddTile({ label, onAdd }) {
+  function ImageAddTile({ label, reserveDims, onAdd }) {
     const [hovered, setHovered] = import_react4.default.useState(false);
     return h(
       "div",
@@ -4034,11 +4099,18 @@ You can let the plugin move the path and save, or continue saving with the curre
           alignItems: "center",
           gap: 6,
           width: BOX,
+          maxWidth: "100%",
+          minWidth: 0,
           fontSize: 12,
           color: c.text2
         }
       },
-      h("div", { style: { lineHeight: 1.5, textAlign: "center" } }, label || "添加参考图"),
+      h(
+        "div",
+        { className: "tw-slot-label" },
+        h("span", { className: "tw-slot-label-text" }, label || "添加参考图"),
+        reserveDims ? h("span", { className: "tw-slot-dims", "aria-hidden": true }, "") : null
+      ),
       h(
         "button",
         {
@@ -4055,6 +4127,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           style: {
             width: BOX,
             height: BOX,
+            maxWidth: "100%",
+            boxSizing: "border-box",
             padding: 0,
             borderRadius: 12,
             display: "flex",
@@ -4263,13 +4337,15 @@ You can let the plugin move the path and save, or continue saving with the curre
     return filled;
   }
   __name(floodFillMaskHoles, "floodFillMaskHoles");
-  function MaskSlot({ label, file, dims, disabled, onEdit }) {
+  function MaskSlot({ label, file, dims, reserveDims, disabled, onEdit, onError }) {
     const [broken, setBroken] = import_react5.default.useState(false);
     const [hovered, setHovered] = import_react5.default.useState(false);
     import_react5.default.useEffect(() => {
       setBroken(false);
     }, [file]);
     const showImage = Boolean(file) && !broken;
+    const visibleDims = showImage && dims ? dims : "";
+    const showDimsSlot = Boolean(reserveDims || visibleDims);
     return h(
       "div",
       {
@@ -4279,6 +4355,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           alignItems: "center",
           gap: 6,
           width: BOX,
+          maxWidth: "100%",
+          minWidth: 0,
           fontSize: 12,
           color: c.text2
         }
@@ -4286,18 +4364,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "div",
         {
-          style: {
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "center",
-            gap: "0 6px",
-            flexWrap: "wrap",
-            textAlign: "center",
-            lineHeight: 1.5
-          }
+          className: "tw-slot-label"
         },
-        label,
-        dims ? h("span", { style: { fontSize: 11, opacity: 0.8 } }, dims) : null
+        h("span", { className: "tw-slot-label-text" }, label),
+        showDimsSlot ? h("span", { className: "tw-slot-dims" }, visibleDims) : null
       ),
       h(
         "button",
@@ -4328,6 +4398,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             position: "relative",
             width: BOX,
             height: BOX,
+            maxWidth: "100%",
+            boxSizing: "border-box",
             padding: 0,
             borderRadius: 12,
             overflow: "hidden",
@@ -4338,10 +4410,14 @@ You can let the plugin move the path and save, or continue saving with the curre
           }
         },
         showImage ? h("img", {
+          key: file,
           src: API + "/image?path=" + encodeURIComponent(file),
           alt: "",
           draggable: false,
-          onError: /* @__PURE__ */ __name(() => setBroken(true), "onError"),
+          onError: /* @__PURE__ */ __name(() => {
+            setBroken(true);
+            if (onError) onError();
+          }, "onError"),
           style: { width: "100%", height: "100%", objectFit: "contain", display: "block", background: "#000" }
         }) : h(
           "div",
@@ -5416,7 +5492,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         },
         h(
           "div",
-          { style: { display: "flex", alignItems: "center", gap: 10, position: "sticky", top: -20, background: c.layer1, padding: "4px 0 10px", borderBottom: "1px solid " + c.border } },
+          { style: { display: "flex", alignItems: "center", gap: 10, position: "sticky", top: -20, zIndex: 2, background: c.layer1, padding: "4px 0 10px", borderBottom: "1px solid " + c.border } },
           h("div", { style: { fontSize: 16, fontWeight: 600, color: c.text } }, title),
           h("div", { style: { flex: 1 } }),
           h("button", {
@@ -12857,17 +12933,19 @@ You can let the plugin move the path and save, or continue saving with the curre
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
+                flexWrap: "wrap",
                 padding: "5px 8px",
                 borderRadius: 8,
                 border: "1px solid " + c.border,
                 background: c.layer2,
-                fontSize: 12
+                fontSize: 12,
+                minWidth: 0
               }
             },
             h("span", {
               title: file.path,
               style: {
-                flex: "1 1 auto",
+                flex: "1 1 160px",
                 minWidth: 0,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -12878,7 +12956,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             }, file.name),
             h(
               "span",
-              { style: { fontSize: 11, color: c.text2, whiteSpace: "nowrap" } },
+              { style: { fontSize: 11, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto", fontVariantNumeric: "tabular-nums" } },
               file.at ? new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""
             ),
             h("button", {
@@ -12889,14 +12967,14 @@ You can let the plugin move the path and save, or continue saving with the curre
                 saved: true,
                 path: file.path
               }), "onClick"),
-              style: segmentAction
+              style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
             }, "播放"),
             h("button", {
               type: "button",
               onClick: /* @__PURE__ */ __name(() => run(async () => {
                 await call("POST", "/reveal", { path: file.path });
               }), "onClick"),
-              style: segmentAction
+              style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
             }, "文件夹")
           )) : h("div", { style: { fontSize: 11.5, color: c.text2 } }, "还没有完成的长视频")
         )
@@ -13027,35 +13105,6 @@ You can let the plugin move the path and save, or continue saving with the curre
         value,
         disabled: value === "forced" && !referenceMap.forcedAllowed
       }, label)));
-      const audioModeNote = mode === "ref" ? h(
-        "div",
-        {
-          style: {
-            fontSize: 11,
-            lineHeight: 1.55,
-            color: audioModeWarn ? c.warn : c.text2,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
-            overflowWrap: "anywhere"
-          }
-        },
-        h("span", null, audioModeHint),
-        audioChoice === "generate" && autoWouldForce ? h("button", {
-          type: "button",
-          onClick: /* @__PURE__ */ __name(() => patchShot(shot.id, { audio: "auto" }), "onClick"),
-          style: {
-            padding: "2px 8px",
-            borderRadius: 6,
-            border: "1px solid " + SLOT_BUTTON_BORDER,
-            background: c.layer2,
-            color: c.text,
-            fontSize: 10.5,
-            cursor: "pointer"
-          }
-        }, "改用自动") : null
-      ) : null;
       const refFields = refKeys.map((key) => h(
         "div",
         { key, style: { minWidth: 0 } },
@@ -13409,7 +13458,8 @@ You can let the plugin move the path and save, or continue saving with the curre
               display: "flex",
               alignItems: "center",
               gap: 8,
-              flexWrap: "wrap"
+              flexWrap: "wrap",
+              overflowWrap: "anywhere"
             }
           },
           h("span", null, audioModeHint),
@@ -13471,7 +13521,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("div", { style: { flex: 1 } }),
           h(
             "label",
-            { style: { display: "flex", alignItems: "center", gap: 6, cursor: "pointer" } },
+            { style: { display: "flex", alignItems: "center", gap: 6, cursor: "pointer", whiteSpace: "nowrap", flex: "0 0 auto" } },
             h("input", {
               type: "checkbox",
               checked: shot.manual,
@@ -14101,7 +14151,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 ),
                 h(
                   "span",
-                  { style: { fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: "nowrap" } },
+                  { style: { fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } },
                   runRow.status === "queued" ? "等待" : (runRow.progress ? Math.round(runRow.progress) + "% · " : "") + runRow.elapsed + "秒"
                 )
               ),
@@ -14339,8 +14389,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       const editSlotLabelNodes = editSlotLabels.map((label, index) => {
         if (index < 2) return label;
         return h(
-          import_react15.default.Fragment,
-          null,
+          "span",
+          {
+            style: { display: "inline-flex", alignItems: "center", gap: 4, maxWidth: "100%" }
+          },
           label,
           h("button", {
             type: "button",
@@ -14353,7 +14405,6 @@ You can let the plugin move the path and save, or continue saving with the curre
             style: {
               width: 18,
               height: 18,
-              marginLeft: 2,
               padding: 0,
               borderRadius: 999,
               border: "1px solid " + c.borderStrong,
@@ -14380,8 +14431,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       const redrawRefLabelNodes = redrawRefLabels.map((label, index) => {
         if (index < 2) return label;
         return h(
-          import_react15.default.Fragment,
-          null,
+          "span",
+          {
+            style: { display: "inline-flex", alignItems: "center", gap: 4, maxWidth: "100%" }
+          },
           label,
           h("button", {
             type: "button",
@@ -14394,7 +14447,6 @@ You can let the plugin move the path and save, or continue saving with the curre
             style: {
               width: 18,
               height: 18,
-              marginLeft: 2,
               padding: 0,
               borderRadius: 999,
               border: "1px solid " + c.borderStrong,
@@ -14597,7 +14649,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 width: 280,
                 maxWidth: "100%",
                 flex: "0 1 280px",
-                minWidth: 180
+                minWidth: 0
               })
             })
           ),
@@ -14621,6 +14673,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 label: editSlotLabelNodes[index] || "参考图",
                 file: path || "",
                 dims: path && imageEditDims[path] ? imageEditDims[path].w + "×" + imageEditDims[path].h : "",
+                reserveDims: true,
                 active: imageEditActive === index,
                 onSelect: /* @__PURE__ */ __name(() => setImageEditActive(index), "onSelect"),
                 onFile: /* @__PURE__ */ __name((file) => replaceImageEditRef(index, file), "onFile"),
@@ -14628,7 +14681,16 @@ You can let the plugin move the path and save, or continue saving with the curre
                   if (path) setZoom({ path });
                 }, "onOpen"),
                 onMeta: /* @__PURE__ */ __name((width, height) => {
-                  if (!path || !(width > 0 && height > 0)) return;
+                  if (!path) return;
+                  if (!(width > 0 && height > 0)) {
+                    setImageEditDims((prev) => {
+                      if (!Object.prototype.hasOwnProperty.call(prev, path)) return prev;
+                      const next = Object.assign({}, prev);
+                      delete next[path];
+                      return next;
+                    });
+                    return;
+                  }
                   setImageEditDims((prev) => Object.assign({}, prev, { [path]: { w: width, h: height } }));
                 }, "onMeta"),
                 onClear: /* @__PURE__ */ __name(() => clearImageEditRef(index), "onClear"),
@@ -14637,6 +14699,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               imageEditSources.length < IMAGE_EDIT_MAX_REFS ? h(ImageAddTile, {
                 key: "edit-ref-add",
                 label: "添加参考图",
+                reserveDims: true,
                 onAdd: appendImageEditSlot
               }) : null
             ] : [
@@ -14645,6 +14708,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 label: "底图",
                 file: imageSource,
                 dims: imageSourceDims ? imageSourceDims.w + "×" + imageSourceDims.h : "",
+                reserveDims: true,
                 active: imageRedrawFocus === "base",
                 onSelect: /* @__PURE__ */ __name(() => setImageRedrawFocus("base"), "onSelect"),
                 onFile: /* @__PURE__ */ __name((file) => {
@@ -14656,6 +14720,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 }, "onOpen"),
                 onMeta: /* @__PURE__ */ __name((width, height) => {
                   if (width > 0 && height > 0) setImageRedrawDims({ w: width, h: height });
+                  else setImageRedrawDims(null);
                 }, "onMeta"),
                 onClear: /* @__PURE__ */ __name(() => {
                   setImageRedrawSource("");
@@ -14674,13 +14739,16 @@ You can let the plugin move the path and save, or continue saving with the curre
                 label: "遮罩",
                 file: imageRedrawMask,
                 dims: imageRedrawMaskDims ? imageRedrawMaskDims.w + "×" + imageRedrawMaskDims.h : "",
+                reserveDims: true,
                 disabled: !imageSource,
-                onEdit: openRedrawMaskEditor
+                onEdit: openRedrawMaskEditor,
+                onError: /* @__PURE__ */ __name(() => setImageRedrawMaskDims(null), "onError")
               }),
               ...imageRedrawRefs.map((path, index) => h(ImageSlot, {
                 key: "redraw-ref-" + index,
                 label: redrawRefLabelNodes[index] || "参考图",
                 file: path || "",
+                reserveDims: true,
                 active: imageRedrawFocus === "ref:" + index,
                 onSelect: /* @__PURE__ */ __name(() => setImageRedrawFocus("ref:" + index), "onSelect"),
                 onFile: /* @__PURE__ */ __name((file) => replaceImageRedrawRef(index, file), "onFile"),
@@ -14693,6 +14761,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               imageRedrawRefs.length < IMAGE_EDIT_MAX_REFS ? h(ImageAddTile, {
                 key: "redraw-ref-add",
                 label: "添加参考图",
+                reserveDims: true,
                 onAdd: appendImageRedrawRefSlot
               }) : null
             ]
@@ -14967,7 +15036,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("span", { style: { color: c.text2 } }, "MP"),
             h(
               "span",
-              { style: { color: c.text2, fontFamily: mono } },
+              { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", minWidth: "10ch" } },
               imageSizePending ? "读取参考图尺寸…" : sizeValue
             ),
             h(
@@ -15148,20 +15217,24 @@ You can let the plugin move the path and save, or continue saving with the curre
                 }
               }, row.name || "image")
             ),
-            h("div", {
-              style: {
-                fontSize: 10.5,
-                color: c.text2,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis"
-              }
-            }, [
-              (row.mode || "text") === "edit" ? "图生图" : (row.mode || "text") === "redraw" ? "重绘" : "文生图",
-              row.width && row.height ? row.width + "×" + row.height : row.size,
-              row.seed !== void 0 && row.seed !== null && row.seed !== "" ? "种子 " + row.seed : "",
-              row.bytes ? Math.round(row.bytes / 1024) + " KB" : ""
-            ].filter(Boolean).join(" · "))
+            (() => {
+              const resultFacts = [
+                (row.mode || "text") === "edit" ? "图生图" : (row.mode || "text") === "redraw" ? "重绘" : "文生图",
+                row.width && row.height ? row.width + "×" + row.height : row.size,
+                row.seed !== void 0 && row.seed !== null && row.seed !== "" ? "种子 " + row.seed : "",
+                row.bytes ? Math.round(row.bytes / 1024) + " KB" : ""
+              ].filter(Boolean).join(" · ");
+              return h("div", {
+                title: resultFacts,
+                style: {
+                  fontSize: 10.5,
+                  color: c.text2,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis"
+                }
+              }, resultFacts);
+            })()
           )))
         ) : null
       );
@@ -15348,6 +15421,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             }
           }, file.name || "image"),
           h("div", {
+            title: facts,
             style: {
               fontSize: 10.5,
               color: c.text2,
@@ -15863,7 +15937,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         ) : null;
         return h(
           "div",
-          { key: "remake-ref-" + index, style: { display: "grid", gap: 6, width: "100%" } },
+          { key: "remake-ref-" + index, style: { display: "grid", gap: 6, width: "100%", minWidth: 0 } },
           h(ImageSlot, {
             label,
             file: row.path,
@@ -15897,7 +15971,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
             }, "正在上传 " + remakeUpload.name),
             h("div", { style: { flex: 1 } }),
-            h("span", { style: { fontFamily: mono, color: c.text } }, remakeUpload.pct + "%")
+            h("span", { style: { fontFamily: mono, fontVariantNumeric: "tabular-nums", color: c.text } }, remakeUpload.pct + "%")
           ),
           h(
             "div",
@@ -15941,8 +16015,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           },
           remakeGuide ? h(
             "div",
-            { style: { display: "grid", gap: 8, justifyItems: "center", padding: 12 } },
-            h("div", { style: { fontSize: 12.5, fontFamily: mono } }, pathName(remakeGuide)),
+            { style: { display: "grid", gap: 8, justifyItems: "center", padding: 12, minWidth: 0, maxWidth: "100%", boxSizing: "border-box" } },
+            h("div", { style: { fontSize: 12.5, fontFamily: mono, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", textAlign: "center" } }, pathName(remakeGuide)),
             h(
               "div",
               { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
@@ -16022,27 +16096,27 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("span", { style: { color: c.text2 } }, "太大可以重新压缩"),
             h("div", { style: { flex: 1 } }),
             remakeGuide ? smallBtn("压缩 / 转码", () => setRemakeTool({ type: "transcode", crf: "20", height: "" })) : null
+          ),
+          h(
+            "div",
+            { className: "tw-spec-row" },
+            h("span", { style: { minWidth: 52, flex: "0 0 auto", color: c.text2 } }, "帧数"),
+            h("span", {
+              style: { fontFamily: mono, color: guideFrames ? framesLegal ? c.ok : c.warn : c.text2 }
+            }, guideFrames ? guideFrames + " 帧" : "未选择视频"),
+            framesLegal ? h("span", { style: { color: c.ok } }, "✔ 17n+5") : null,
+            guideFrames && !framesLegal ? h(
+              "span",
+              { style: { color: c.warn } },
+              "必须是 17n+5（最接近 " + legalFrames(guideFrames) + "）"
+            ) : null,
+            h("div", { style: { flex: 1 } }),
+            remakeGuide && !framesLegal ? smallBtn(
+              "裁到 " + legalFrames(guideFrames) + " 帧",
+              () => runTool({ action: "frames", frames: legalFrames(guideFrames) }),
+              { primary: true }
+            ) : null
           )
-        ),
-        h(
-          "div",
-          { className: "tw-spec-row" },
-          h("span", { style: { minWidth: 52, flex: "0 0 auto", color: c.text2 } }, "帧数"),
-          h("span", {
-            style: { fontFamily: mono, color: guideFrames ? framesLegal ? c.ok : c.warn : c.text2 }
-          }, guideFrames ? guideFrames + " 帧" : "未选择视频"),
-          framesLegal ? h("span", { style: { color: c.ok } }, "✔ 17n+5") : null,
-          guideFrames && !framesLegal ? h(
-            "span",
-            { style: { color: c.warn } },
-            "必须是 17n+5（最接近 " + legalFrames(guideFrames) + "）"
-          ) : null,
-          h("div", { style: { flex: 1 } }),
-          remakeGuide && !framesLegal ? smallBtn(
-            "裁到 " + legalFrames(guideFrames) + " 帧",
-            () => runTool({ action: "frames", frames: legalFrames(guideFrames) }),
-            { primary: true }
-          ) : null
         ),
         // Tool output stays visible: where it is, and a way to open the folder.
         remakeToolResult ? h(
@@ -16068,10 +16142,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           ),
           h(
             "span",
-            { style: { fontFamily: mono, color: c.text, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+            { style: { flex: "1 1 120px", fontFamily: mono, color: c.text, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
             remakeToolResult.name
           ),
-          h("div", { style: { flex: 1 } }),
           smallBtn("打开文件夹", () => run(async () => {
             await call("POST", "/reveal", { path: remakeToolResult.path });
           }))
@@ -16237,17 +16310,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           { style: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12 } },
           h("span", { style: { color: c.text2 } }, "比例"),
           h("select", {
+            className: "tw-select tw-select-compact",
             value: remakeAspect,
-            onChange: /* @__PURE__ */ __name((event) => setRemakeAspect(event.target.value), "onChange"),
-            style: {
-              padding: "5px 10px",
-              borderRadius: 8,
-              fontSize: 12,
-              color: c.text,
-              background: "var(--dsw-alias-bg-layer-1)",
-              border: "1px solid " + c.border,
-              outline: "none"
-            }
+            onChange: /* @__PURE__ */ __name((event) => setRemakeAspect(event.target.value), "onChange")
           }, [
             ["auto", "跟随引导视频"],
             ["9:16", "9:16"],
@@ -16264,7 +16329,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             inputMode: "decimal",
             placeholder: "0.38",
             onChange: /* @__PURE__ */ __name((event) => setRemakeMP(event.target.value), "onChange"),
-            style: Object.assign({}, inputStyle, { width: 66 })
+            style: Object.assign({}, inputStyle, { width: 66, height: 34 })
           }),
           h("span", { style: { color: c.text2 } }, "MP"),
           h("span", { style: { color: c.text2, fontFamily: mono } }, sizeValue),
@@ -16558,7 +16623,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         ) : null;
         return h(
           "div",
-          { key: "scene-ref-" + index, style: { display: "grid", gap: 6, width: "100%" } },
+          { key: "scene-ref-" + index, style: { display: "grid", gap: 6, width: "100%", minWidth: 0 } },
           h(ImageSlot, {
             label,
             file: row.path,
@@ -16657,7 +16722,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             { style: { display: "flex", gap: 10, fontSize: 11.5, color: c.text2 } },
             h("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "正在上传 " + sceneUpload.name),
             h("div", { style: { flex: 1 } }),
-            h("span", { style: { fontFamily: mono, color: c.text } }, sceneUpload.pct + "%")
+            h("span", { style: { fontFamily: mono, fontVariantNumeric: "tabular-nums", color: c.text } }, sceneUpload.pct + "%")
           ),
           h(
             "div",
@@ -16681,7 +16746,6 @@ You can let the plugin move the path and save, or continue saving with the curre
               background: "var(--dsw-alias-bg-layer-1)"
             }
           },
-          h("input", { type: "file", accept: "video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v", style: { display: "none" }, onChange: pickScene }),
           h("label", {
             style: {
               display: "inline-flex",
@@ -16696,10 +16760,10 @@ You can let the plugin move the path and save, or continue saving with the curre
               background: "var(--dsw-alias-bg-layer-2)"
             }
           }, "选择视频", h("input", { type: "file", accept: "video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v", style: { display: "none" }, onChange: pickScene })),
-          h("span", { style: { fontSize: 12, color: c.text2 } }, sceneGuide ? pathName(sceneGuide) : "或把视频拖到这里"),
+          h("span", { style: { fontSize: 12, color: c.text2, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", textAlign: "center", fontFamily: sceneGuide ? mono : void 0 } }, sceneGuide ? pathName(sceneGuide) : "或把视频拖到这里"),
           sceneGuide ? h(
             "div",
-            { style: { display: "flex", gap: 8 } },
+            { style: { display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" } },
             tiny("播放", () => setPlaying({
               name: pathName(sceneGuide),
               url: API + "/clip?path=" + encodeURIComponent(sceneGuide),
@@ -16741,7 +16805,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             "div",
             { className: "tw-spec-row" },
             h("span", { style: { minWidth: 48, flex: "0 0 auto", color: c.text2 } }, "时长"),
-            h("span", { style: { fontFamily: mono, color: c.text } }, sceneGuide ? secondsText + " 秒" : "未选择视频")
+            h("span", { style: { fontFamily: mono, color: sceneGuide ? c.text : c.text2 } }, sceneGuide ? secondsText + " 秒" : "未选择视频")
           ),
           h(
             "div",
@@ -16782,17 +16846,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           { style: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 12 } },
           h("span", { style: { color: c.text2 } }, "比例"),
           h("select", {
+            className: "tw-select tw-select-compact",
             value: sceneAspect,
-            onChange: /* @__PURE__ */ __name((event) => setSceneAspect(event.target.value), "onChange"),
-            style: {
-              padding: "5px 10px",
-              borderRadius: 8,
-              fontSize: 12,
-              color: c.text,
-              background: "var(--dsw-alias-bg-layer-1)",
-              border: "1px solid " + c.border,
-              outline: "none"
-            }
+            onChange: /* @__PURE__ */ __name((event) => setSceneAspect(event.target.value), "onChange")
           }, [
             ["auto", "跟随视频"],
             ["9:16", "9:16"],
@@ -16807,7 +16863,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             inputMode: "decimal",
             placeholder: "0.38",
             onChange: /* @__PURE__ */ __name((event) => setSceneMP(event.target.value), "onChange"),
-            style: Object.assign({}, inputStyle, { width: 66 })
+            style: Object.assign({}, inputStyle, { width: 66, height: 34 })
           }),
           h("span", { style: { color: c.text2 } }, "MP"),
           h("span", { style: { fontFamily: mono } }, sizeValue),
@@ -18611,7 +18667,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           )) : null,
           h(
             "div",
-            { style: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12, position: "sticky", bottom: 0, background: c.layer1 } },
+            { style: { display: "flex", gap: 10, justifyContent: "flex-end", borderTop: "1px solid " + c.border, paddingTop: 12, position: "sticky", bottom: 0, zIndex: 2, background: c.layer1 } },
             button(lt("取消", "Cancel"), closeLlmModal, { disabled: llmBusy }),
             button(lt("保存", "Save"), saveLlmSelection, { primary: true, disabled: !canSaveSelection })
           )
@@ -19937,8 +19993,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         })])
       });
     }), "addShot");
+    const clearDimsKey = /* @__PURE__ */ __name((key, expectedFile) => {
+      setDims((prev) => clearSlotDims(prev, key, expectedFile));
+    }, "clearDimsKey");
     const removeShot = /* @__PURE__ */ __name((id) => {
+      if (form.shots.length <= 1) return;
       if (slot && slot.shotId === id) setSlot(null);
+      setDims((prev) => clearShotDims(prev, id));
       setForm((prev) => prev.shots.length <= 1 ? prev : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) }));
     }, "removeShot");
     const framesFor = /* @__PURE__ */ __name((shot) => shot.manual ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds)) : framesForSeconds(shot.seconds), "framesFor");
@@ -20819,6 +20880,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageEditSources(["", ""]);
       setImageEditAspect("auto");
       setImageEditDims({});
+      setDims({});
       setImageEditActive(null);
       setImageRedrawFocus("");
       setImageRedrawSource("");
@@ -21178,6 +21240,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (!res.ok) throw new Error(payload.error || "上传失败 HTTP " + res.status);
       const dest = target || pasteSlot();
       if (!dest) throw new Error("没有可以放置图片的位置");
+      clearDimsKey(dest.shotId + ":" + dest.field);
       patchShot(dest.shotId, { [dest.field]: payload.path });
       flash((isVideoPath(payload.path) ? "视频" : "图片") + "已存入输入文件夹");
     }), "acceptImage");
@@ -21418,33 +21481,43 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "onDrop");
     const imageField = /* @__PURE__ */ __name((shot, field2, label, opts) => {
       const key = shot.id + ":" + field2;
+      const currentFile = shot[field2] || "";
       const allowVideo = field2.startsWith("ref");
       const fill = Boolean(opts && opts.fill);
-      if (allowVideo && isVideoPath(shot[field2])) {
+      const currentDims = getSlotDims(dims, key, currentFile);
+      const clearField = /* @__PURE__ */ __name(() => {
+        clearDimsKey(key);
+        patchShot(shot.id, { [field2]: "" });
+      }, "clearField");
+      if (allowVideo && isVideoPath(currentFile)) {
         return h(VideoSlot, {
           label,
-          file: shot[field2],
+          file: currentFile,
           fill,
+          reserveDims: true,
           onPlay: /* @__PURE__ */ __name(() => setPlaying({
-            name: String(shot[field2]).split(/[\\/]/).pop(),
-            url: API + "/clip?path=" + encodeURIComponent(shot[field2]),
+            name: String(currentFile).split(/[\\/]/).pop(),
+            url: API + "/clip?path=" + encodeURIComponent(currentFile),
             saved: false,
-            path: shot[field2]
+            path: currentFile
           }), "onPlay"),
-          onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [field2]: "" }), "onClear")
+          onClear: clearField
         });
       }
       return h(ImageSlot, {
         label,
-        file: shot[field2],
-        dims: dims[key],
+        file: currentFile,
+        dims: currentDims,
+        reserveDims: true,
         active: Boolean(slot && slot.shotId === shot.id && slot.field === field2),
         fill,
         onSelect: /* @__PURE__ */ __name(() => setSlot({ shotId: shot.id, field: field2 }), "onSelect"),
         onFile: /* @__PURE__ */ __name((file) => acceptImage(file, { shotId: shot.id, field: field2 }, allowVideo), "onFile"),
-        onOpen: /* @__PURE__ */ __name(() => setZoom({ path: shot[field2] }), "onOpen"),
-        onMeta: /* @__PURE__ */ __name((w, hh) => setDims((prev) => Object.assign({}, prev, { [key]: w + "×" + hh })), "onMeta"),
-        onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [field2]: "" }), "onClear"),
+        onOpen: /* @__PURE__ */ __name(() => setZoom({ path: currentFile }), "onOpen"),
+        onMeta: /* @__PURE__ */ __name((w, hh) => {
+          setDims((prev) => setSlotDims(prev, key, currentFile, w, hh));
+        }, "onMeta"),
+        onClear: clearField,
         accept: allowVideo ? "image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" : void 0
       });
     }, "imageField");
@@ -22294,7 +22367,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 "span",
                 { style: { whiteSpace: "nowrap" } },
                 h("span", { style: { color: c.text2 } }, label + " "),
-                h("span", { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500 } }, value)
+                h("span", { style: { color: tone || c.text, fontFamily: mono, fontWeight: 500, fontVariantNumeric: "tabular-nums" } }, value)
               ), "cell");
               const vramRatio = sys.vramUsedMB && sys.vramTotalMB ? sys.vramUsedMB / sys.vramTotalMB : 0;
               const ramRatio = sys.ramTotalMB ? (sys.ramTotalMB - sys.ramFreeMB) / sys.ramTotalMB : 0;
@@ -22724,13 +22797,16 @@ You can let the plugin move the path and save, or continue saving with the curre
         // Floating dropdown menu layer: direct child of .tw-shell, outside the
         // scrolled .tw-panel-root and outside .tw-nav-scroll's mask context.
         shellMenu ? h("div", { className: "tw-shell-menu-layer" }, shellMenu.node) : null,
-        // Toast / engine-starting stack anchored cleanly to .tw-shell.
+        // Toast / engine-starting stack sits at bottom-center on the main workbench
+        // so it never covers header utility actions, and moves to top-center when a
+        // modal is open so it never blocks bottom-row Cancel/Save buttons.
         toast || engine.status === "starting" ? h(
           "div",
           {
             style: {
               position: "absolute",
-              top: 16,
+              top: hasOpenModal ? 12 : void 0,
+              bottom: hasOpenModal ? void 0 : 18,
               left: "50%",
               transform: "translateX(-50%)",
               zIndex: 10010,

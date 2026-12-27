@@ -118,23 +118,7 @@ export function createShotTabRenderers(ctx) {
       key: value, value,
       disabled: value === 'forced' && !referenceMap.forcedAllowed,
     }, label)))
-    const audioModeNote = mode === 'ref' ? h('div', {
-      style: {
-        fontSize: 11, lineHeight: 1.55, color: audioModeWarn ? c.warn : c.text2,
-        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
-        overflowWrap: 'anywhere',
-      },
-    },
-      h('span', null, audioModeHint),
-      audioChoice === 'generate' && autoWouldForce ? h('button', {
-        type: 'button',
-        onClick: () => patchShot(shot.id, { audio: 'auto' }),
-        style: {
-          padding: '2px 8px', borderRadius: 6, border: '1px solid ' + SLOT_BUTTON_BORDER,
-          background: c.layer2, color: c.text, fontSize: 10.5, cursor: 'pointer',
-        },
-      }, '改用自动') : null) : null
-    // All eight slots are always on screen: what you can see is what the
+    // All nine slots are always on screen: what you can see is what the
     // panel can do, and nothing appears or disappears while filling them.
     const refFields = refKeys.map((key) => h('div', { key, style: { minWidth: 0 } },
       imageField(shot, key, refLabels[key], { fill: true })))
@@ -368,6 +352,7 @@ export function createShotTabRenderers(ctx) {
       style: {
         fontSize: 11, lineHeight: 1.55, color: audioModeWarn ? c.warn : c.text2,
         marginTop: -4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+        overflowWrap: 'anywhere',
       },
     },
     h('span', null, audioModeHint),
@@ -414,7 +399,7 @@ export function createShotTabRenderers(ctx) {
       h('span', { style: { color: c.brand, fontFamily: mono } }, '≈ ' + estimate(shot)),
       h('span', null, '（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）'),
       h('div', { style: { flex: 1 } }),
-      h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' } },
+      h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' } },
         h('input', {
           type: 'checkbox', checked: shot.manual,
           onChange: (e) => patchShot(shot.id, { manual: e.target.checked }),

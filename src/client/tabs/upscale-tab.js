@@ -439,7 +439,7 @@ export function renderUpscaleTab(ctx) {
                 (runRow.status === 'running' || runRow.status === 'orphan') && !runRow.progress
                   ? h('div', { className: 'tw-indet', style: { height: 5 } })
                   : bar(runRow.progress, runRow.status === 'failed' ? c.error : (runRow.status === 'done' ? c.ok : c.brand))),
-              h('span', { style: { fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: 'nowrap' } },
+              h('span', { style: { fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
                 runRow.status === 'queued'
                   ? '等待'
                   : (runRow.progress ? Math.round(runRow.progress) + '% · ' : '') + runRow.elapsed + '秒')),

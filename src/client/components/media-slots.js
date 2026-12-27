@@ -39,6 +39,7 @@ function ImageBox({ file, active, onFile, onOpen, onMeta, onClear, accept, fill 
     },
   style: {
 position: 'relative', width: fill ? '100%' : BOX, height: fill ? undefined : BOX,
+maxWidth: '100%', boxSizing: 'border-box',
 aspectRatio: fill ? '1' : undefined, flex: fill ? undefined : '0 0 auto',
 borderRadius: 12, overflow: 'hidden',
 background: over ? c.layer1 : (showImage ? c.layer2 : EMPTY_SLOT_BG),
@@ -49,6 +50,7 @@ boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
   },
   showImage
     ? h('img', {
+        key: file,
         src: API + '/image?path=' + encodeURIComponent(file),
         alt: '', draggable: false,
         onClick: (event) => {
@@ -58,7 +60,10 @@ boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
             onOpen()
           }
         },
-        onError: () => setBroken(true),
+        onError: () => {
+          setBroken(true)
+          if (onMeta) onMeta(0, 0)
+        },
         onLoad: (event) => { if (onMeta) onMeta(event.target.naturalWidth, event.target.naturalHeight) },
         style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
       })
@@ -107,12 +112,17 @@ boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
 // so selecting a paste target never has to open the file dialog.
 // A reference slot can hold a clip as well as a still, so it needs its own
 // tile instead of an <img> that would just fail to load.
-function VideoSlot({ label, file, onPlay, onClear, fill }) {
-  return h('div', { style: { display: 'grid', gap: 6, width: fill ? '100%' : BOX, minWidth: 0 } },
-    h('div', { style: { fontSize: 11.5, color: c.text, textAlign: fill ? 'center' : undefined } }, label),
+function VideoSlot({ label, file, reserveDims, onPlay, onClear, fill }) {
+  return h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: fill ? '100%' : BOX, maxWidth: '100%', minWidth: 0, fontSize: 12 } },
+    h('div', {
+      className: 'tw-slot-label',
+    },
+      h('span', { className: 'tw-slot-label-text' }, label),
+      reserveDims ? h('span', { className: 'tw-slot-dims', 'aria-hidden': true }, '') : null),
     h('div', {
       style: {
         width: fill ? '100%' : BOX, height: fill ? undefined : BOX, aspectRatio: fill ? '1' : undefined,
+        maxWidth: '100%', overflow: 'hidden',
         borderRadius: 10, background: c.layer2,
         border: '1px solid ' + c.borderStrong, display: 'grid', placeItems: 'center',
         gap: 8, padding: 12, boxSizing: 'border-box', alignContent: 'center', minWidth: 0,
@@ -121,7 +131,8 @@ function VideoSlot({ label, file, onPlay, onClear, fill }) {
     h('button', {
       type: 'button', onClick: onPlay,
       style: {
-        padding: '6px 16px', borderRadius: 999, fontSize: 12, cursor: 'pointer',
+        padding: '6px 14px', borderRadius: 999, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap',
+        maxWidth: '100%', boxSizing: 'border-box',
         border: '1px solid ' + c.borderStrong, background: c.layer1, color: c.text,
       },
     }, '▶ 播放'),
@@ -135,7 +146,8 @@ function VideoSlot({ label, file, onPlay, onClear, fill }) {
     h('button', {
       type: 'button', onClick: onClear,
       style: {
-        padding: '3px 10px', borderRadius: 999, fontSize: 11, cursor: 'pointer',
+        padding: '3px 10px', borderRadius: 999, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
+        maxWidth: '100%', boxSizing: 'border-box',
         border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
       },
     }, '移除')))
@@ -191,6 +203,7 @@ function VideoModal({ playing, onClose, onReveal }) {
   const toneButton = {
     padding: '4px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
     border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+    whiteSpace: 'nowrap', flex: '0 0 auto',
   }
   const loadingText = uiLang === 'en' ? 'Loading media…' : '正在加载媒体…'
   const errorText = uiLang === 'en' ? 'Media failed to load' : '媒体加载失败'
@@ -241,8 +254,8 @@ function VideoModal({ playing, onClose, onReveal }) {
     }, '在文件夹中查看') : null,
     playing.saved ? h('a', {
       href: playing.url, download: playing.name,
-      style: { fontSize: 12, color: c.brand, whiteSpace: 'nowrap' },
-    }, '下载') : h('span', { style: { fontSize: 11.5, color: c.text2 } }, '临时预览（未保存）'),
+      style: { fontSize: 12, color: c.brand, whiteSpace: 'nowrap', flex: '0 0 auto' },
+    }, '下载') : h('span', { style: { fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '临时预览（未保存）'),
     h('button', { type: 'button', onClick: onClose, style: toneButton }, '关闭')),
   loading
     ? h('div', { style: messageStyle, role: 'status', 'aria-live': 'polite' },
@@ -269,8 +282,10 @@ function VideoModal({ playing, onClose, onReveal }) {
           })
   ))
 }
-function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
+function ImageSlot({ label, file, dims, reserveDims, active, onSelect, onFile, onOpen, onMeta, onClear, accept, fill }) {
   const inputRef = React.useRef(null)
+  const visibleDims = file && dims ? dims : ''
+  const showDimsSlot = Boolean(reserveDims || visibleDims)
   const pick = (event) => {
     event.stopPropagation()
     onSelect()
@@ -284,19 +299,16 @@ function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta
     onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(event); } },
     style: {
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-      width: fill ? '100%' : BOX, fontSize: 12, outline: 'none', cursor: 'default',
+      width: fill ? '100%' : BOX, maxWidth: '100%', minWidth: 0,
+      fontSize: 12, outline: 'none', cursor: 'default',
       color: active ? c.brand : (file ? c.text : c.text2),
     },
   },
     h('div', {
       className: 'tw-slot-label',
-      style: {
-        display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0 6px',
-        flexWrap: 'wrap', textAlign: 'center', lineHeight: 1.5,
-      },
     },
-      label,
-      dims ? h('span', { style: { fontSize: 11, opacity: 0.8 } }, dims) : null),
+      h('span', { className: 'tw-slot-label-text' }, label),
+      showDimsSlot ? h('span', { className: 'tw-slot-dims' }, visibleDims) : null),
     h(ImageBox, { file, active, onFile, onOpen, onMeta, onClear, accept, fill }),
     h('div', { style: { display: 'flex', gap: 6, marginTop: 2, flexWrap: 'wrap', justifyContent: 'center' } },
       h('button', {
@@ -323,15 +335,17 @@ function ImageSlot({ label, file, dims, active, onSelect, onFile, onOpen, onMeta
   )
 }
 
-function ImageAddTile({ label, onAdd }) {
+function ImageAddTile({ label, reserveDims, onAdd }) {
   const [hovered, setHovered] = React.useState(false)
   return h('div', {
     style: {
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-      width: BOX, fontSize: 12, color: c.text2,
+      width: BOX, maxWidth: '100%', minWidth: 0, fontSize: 12, color: c.text2,
     },
   },
-    h('div', { style: { lineHeight: 1.5, textAlign: 'center' } }, label || '添加参考图'),
+    h('div', { className: 'tw-slot-label' },
+      h('span', { className: 'tw-slot-label-text' }, label || '添加参考图'),
+      reserveDims ? h('span', { className: 'tw-slot-dims', 'aria-hidden': true }, '') : null),
     h('button', {
       type: 'button',
       title: '添加参考图方框',
@@ -340,7 +354,7 @@ function ImageAddTile({ label, onAdd }) {
       onPointerEnter: (event) => { if (event.pointerType === 'mouse') setHovered(true) },
       onPointerLeave: (event) => { if (event.pointerType === 'mouse') setHovered(false) },
       style: {
-        width: BOX, height: BOX, padding: 0, borderRadius: 12,
+        width: BOX, height: BOX, maxWidth: '100%', boxSizing: 'border-box', padding: 0, borderRadius: 12,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', color: hovered ? c.brand : c.text2,
         border: '1px dashed ' + (hovered ? c.brand : EMPTY_SLOT_BORDER),

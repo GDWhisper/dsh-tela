@@ -424,9 +424,9 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
     ].filter(Boolean).join('  ·  ')),
     h('div', { className: 'tw-job-bar' },
       bar(job.progress, tone)),
-    h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: 'nowrap' } },
+    h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
       Math.round(job.progress || 0) + '% · ' + took),
-    h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, whiteSpace: 'nowrap' } },
+    h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
       clock(job.createdAt) + (done && job.completedAt ? ' → ' + clock(job.completedAt) : '')),
     failed && job.error ? h('span', {
       title: job.error,

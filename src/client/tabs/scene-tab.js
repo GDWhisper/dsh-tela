@@ -180,7 +180,7 @@ export function renderSceneTab(ctx) {
               background: c.layer1, border: '1px solid ' + c.border, outline: 'none',
             },
           })) : null
-      return h('div', { key: 'scene-ref-' + index, style: { display: 'grid', gap: 6, width: '100%' } },
+      return h('div', { key: 'scene-ref-' + index, style: { display: 'grid', gap: 6, width: '100%', minWidth: 0 } },
         h(ImageSlot, {
           label,
           file: row.path,
@@ -264,7 +264,7 @@ export function renderSceneTab(ctx) {
             h('div', { style: { display: 'flex', gap: 10, fontSize: 11.5, color: c.text2 } },
               h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, '正在上传 ' + sceneUpload.name),
               h('div', { style: { flex: 1 } }),
-              h('span', { style: { fontFamily: mono, color: c.text } }, sceneUpload.pct + '%')),
+              h('span', { style: { fontFamily: mono, fontVariantNumeric: 'tabular-nums', color: c.text } }, sceneUpload.pct + '%')),
             h('div', { style: { height: 4, borderRadius: 999, overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-2)' } },
               h('div', { style: { width: sceneUpload.pct + '%', height: '100%', background: c.brand, transition: 'width .2s ease' } })))
         : null,
@@ -276,7 +276,6 @@ export function renderSceneTab(ctx) {
           borderRadius: 12, border: '1px dashed ' + c.border, background: 'var(--dsw-alias-bg-layer-1)',
         },
       },
-      h('input', { type: 'file', accept: 'video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v', style: { display: 'none' }, onChange: pickScene }),
       h('label', {
         style: {
           display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 9,
@@ -284,9 +283,9 @@ export function renderSceneTab(ctx) {
           background: 'var(--dsw-alias-bg-layer-2)',
         },
       }, '选择视频', h('input', { type: 'file', accept: 'video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v', style: { display: 'none' }, onChange: pickScene })),
-      h('span', { style: { fontSize: 12, color: c.text2 } }, sceneGuide ? pathName(sceneGuide) : '或把视频拖到这里'),
+      h('span', { style: { fontSize: 12, color: c.text2, minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere', textAlign: 'center', fontFamily: sceneGuide ? mono : undefined } }, sceneGuide ? pathName(sceneGuide) : '或把视频拖到这里'),
       sceneGuide
-        ? h('div', { style: { display: 'flex', gap: 8 } },
+        ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' } },
             tiny('播放', () => setPlaying({
               name: pathName(sceneGuide),
               url: API + '/clip?path=' + encodeURIComponent(sceneGuide),
@@ -307,7 +306,7 @@ export function renderSceneTab(ctx) {
           sceneGuide && !fpsOk ? tiny('转成 24fps', () => runTool({ action: 'fps', fps: 24 }), { primary: true }) : null),
         h('div', { className: 'tw-spec-row' },
           h('span', { style: { minWidth: 48, flex: '0 0 auto', color: c.text2 } }, '时长'),
-          h('span', { style: { fontFamily: mono, color: c.text } }, sceneGuide ? secondsText + ' 秒' : '未选择视频')),
+          h('span', { style: { fontFamily: mono, color: sceneGuide ? c.text : c.text2 } }, sceneGuide ? secondsText + ' 秒' : '未选择视频')),
         h('div', { className: 'tw-spec-row' },
           h('span', { style: { minWidth: 48, flex: '0 0 auto', color: c.text2 } }, '帧数'),
           h('span', { style: { fontFamily: mono, color: sceneFrames ? (framesLegal ? c.ok : c.warn) : c.text2 } },
@@ -328,12 +327,9 @@ export function renderSceneTab(ctx) {
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
         h('span', { style: { color: c.text2 } }, '比例'),
         h('select', {
+          className: 'tw-select tw-select-compact',
           value: sceneAspect,
           onChange: (event) => setSceneAspect(event.target.value),
-          style: {
-            padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text,
-            background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none',
-          },
         }, [
           ['auto', '跟随视频'],
           ['9:16', '9:16'],
@@ -346,7 +342,7 @@ export function renderSceneTab(ctx) {
         h('input', {
           value: sceneMP, inputMode: 'decimal', placeholder: '0.38',
           onChange: (event) => setSceneMP(event.target.value),
-          style: Object.assign({}, inputStyle, { width: 66 }),
+          style: Object.assign({}, inputStyle, { width: 66, height: 34 }),
         }),
         h('span', { style: { color: c.text2 } }, 'MP'),
         h('span', { style: { fontFamily: mono } }, sizeValue),

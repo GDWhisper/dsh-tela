@@ -346,7 +346,7 @@ export function renderRemakeTab(ctx) {
               background: c.layer1, border: '1px solid ' + c.border, outline: 'none',
             },
           })) : null
-      return h('div', { key: 'remake-ref-' + index, style: { display: 'grid', gap: 6, width: '100%' } },
+      return h('div', { key: 'remake-ref-' + index, style: { display: 'grid', gap: 6, width: '100%', minWidth: 0 } },
         h(ImageSlot, {
           label,
           file: row.path,
@@ -372,7 +372,7 @@ export function renderRemakeTab(ctx) {
               style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
             }, '正在上传 ' + remakeUpload.name),
             h('div', { style: { flex: 1 } }),
-            h('span', { style: { fontFamily: mono, color: c.text } }, remakeUpload.pct + '%')),
+            h('span', { style: { fontFamily: mono, fontVariantNumeric: 'tabular-nums', color: c.text } }, remakeUpload.pct + '%')),
             h('div', {
               style: {
                 height: 4, borderRadius: 999, overflow: 'hidden',
@@ -401,8 +401,8 @@ export function renderRemakeTab(ctx) {
         },
       },
       remakeGuide
-        ? h('div', { style: { display: 'grid', gap: 8, justifyItems: 'center', padding: 12 } },
-            h('div', { style: { fontSize: 12.5, fontFamily: mono } }, pathName(remakeGuide)),
+        ? h('div', { style: { display: 'grid', gap: 8, justifyItems: 'center', padding: 12, minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' } },
+            h('div', { style: { fontSize: 12.5, fontFamily: mono, minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere', textAlign: 'center' } }, pathName(remakeGuide)),
             h('div', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
               guideFrames + ' 帧 · ' + seconds + ' 秒' + (guideFps ? ' · ' + guideFps.toFixed(2) + ' fps' : '')),
             h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' } },
@@ -449,7 +449,7 @@ export function renderRemakeTab(ctx) {
           h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '体积'),
           h('span', { style: { color: c.text2 } }, '太大可以重新压缩'),
           h('div', { style: { flex: 1 } }),
-          remakeGuide ? smallBtn('压缩 / 转码', () => setRemakeTool({ type: 'transcode', crf: '20', height: '' })) : null)),
+          remakeGuide ? smallBtn('压缩 / 转码', () => setRemakeTool({ type: 'transcode', crf: '20', height: '' })) : null),
         h('div', { className: 'tw-spec-row' },
           h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '帧数'),
           h('span', {
@@ -464,7 +464,7 @@ export function renderRemakeTab(ctx) {
           remakeGuide && !framesLegal
             ? smallBtn('裁到 ' + legalFrames(guideFrames) + ' 帧',
                 () => runTool({ action: 'frames', frames: legalFrames(guideFrames) }), { primary: true })
-            : null),
+            : null)),
       // Tool output stays visible: where it is, and a way to open the folder.
       remakeToolResult
         ? h('div', {
@@ -477,9 +477,8 @@ export function renderRemakeTab(ctx) {
           },
           h('span', { style: { color: c.ok } },
             remakeToolResult.action === 'fps' ? '已转成 24fps' : (remakeToolResult.action === 'trim' ? '已截取片段' : '已压缩')),
-          h('span', { style: { fontFamily: mono, color: c.text, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+          h('span', { style: { flex: '1 1 120px', fontFamily: mono, color: c.text, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
             remakeToolResult.name),
-          h('div', { style: { flex: 1 } }),
           smallBtn('打开文件夹', () => run(async () => {
             await call('POST', '/reveal', { path: remakeToolResult.path })
           })))
@@ -595,12 +594,9 @@ export function renderRemakeTab(ctx) {
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12 } },
         h('span', { style: { color: c.text2 } }, '比例'),
         h('select', {
+          className: 'tw-select tw-select-compact',
           value: remakeAspect,
           onChange: (event) => setRemakeAspect(event.target.value),
-          style: {
-            padding: '5px 10px', borderRadius: 8, fontSize: 12, color: c.text,
-            background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border, outline: 'none',
-          },
         }, [
           ['auto', '跟随引导视频'],
           ['9:16', '9:16'],
@@ -615,7 +611,7 @@ export function renderRemakeTab(ctx) {
         h('input', {
           value: remakeMP, inputMode: 'decimal', placeholder: '0.38',
           onChange: (event) => setRemakeMP(event.target.value),
-          style: Object.assign({}, inputStyle, { width: 66 }),
+          style: Object.assign({}, inputStyle, { width: 66, height: 34 }),
         }),
         h('span', { style: { color: c.text2 } }, 'MP'),
         h('span', { style: { color: c.text2, fontFamily: mono } }, sizeValue),

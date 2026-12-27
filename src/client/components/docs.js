@@ -29,7 +29,7 @@ function DocModal({ title, onClose, children }) {
       boxSizing: 'border-box',
     },
   },
-  h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, position: 'sticky', top: -20, background: c.layer1, padding: '4px 0 10px', borderBottom: '1px solid ' + c.border } },
+  h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, position: 'sticky', top: -20, zIndex: 2, background: c.layer1, padding: '4px 0 10px', borderBottom: '1px solid ' + c.border } },
     h('div', { style: { fontSize: 16, fontWeight: 600, color: c.text } }, title),
     h('div', { style: { flex: 1 } }),
     h('button', {
