@@ -12,7 +12,7 @@ English | [中文](README.zh.md)
 - **Inspiration tab** — browse POSE & CHARACTER Atlas character cards, poses/depth maps, clothing, and portraits; favorite items or send them into any workflow (requires the Atlas MCP server configured in DSH)
 - **AI prompt tools** — prompt expansion, long-video planning, and per-segment writing through the chat model configured in DSH, with editable per-function prompt styles
 - **Model configuration** — one-click tela/ffmpeg install or point at an existing `tela.exe`; per-function model versions with explicit absolute paths, candidate scanning (including an optional ComfyUI models folder), saved LoRAs, and sampling parameters
-- **Monitoring** — engine logs, VRAM/RAM usage, running jobs, and progress in the panel; English / 中文 UI
+- **Monitoring** — engine logs, VRAM/RAM usage, running jobs, and progress in the panel; English / Chinese UI
 
 ## Screenshots
 
@@ -50,9 +50,9 @@ English | [中文](README.zh.md)
    # or download the .tgz from the latest GitHub Release and pass its URL to `dsh plugin add`
    ```
 
-2. Enable the plugin and open **Tela** in the left sidebar. Use **Install engine / 一键下载并安装** to install tela and ffmpeg, or point **Engine settings / 引擎设置** at an existing `tela.exe`.
-3. Open **模型下载** beside **说明文档** (or [docs/MODELS.md](docs/en/MODELS.md)) and download the models for your GPU tier. They can live anywhere; compatible files already under a ComfyUI folder can be reused.
-4. In a function, click the version beside the tab or **修改配置**, add a version with **＋ 新增版本**, and set its file paths (candidate dropdown, file picker, or typed path). A fresh install starts with no model versions; see [docs/INSTALL.md](docs/en/INSTALL.md) for the full walkthrough.
+2. Enable the plugin and open **Tela** in the left sidebar. Use **Download and install in one click** to install tela and ffmpeg, or point **Engine settings** at an existing `tela.exe`.
+3. Open **Model downloads** beside **Documentation** (or [docs/MODELS.md](docs/en/MODELS.md)) and download the models for your GPU tier. They can live anywhere; compatible files already under a ComfyUI folder can be reused.
+4. In a function, click the version beside the tab or **Modify configuration**, add a version with **＋ Add version**, and set its file paths (candidate dropdown, file picker, or typed path). A fresh install starts with no model versions; see [docs/INSTALL.md](docs/en/INSTALL.md) for the full walkthrough.
 
 > **H3-Image warning:** the ordinary ComfyUI / Comfy-Org NVFP4 H3-Image DiT (e.g. `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`) is **not compatible with Tela**, even though the filename says NVFP4. Use the Tela-supported H3-Image weights listed in [docs/MODELS.md](docs/en/MODELS.md); Tela NVFP4 requires a Blackwell GPU (RTX 50-series / RTX PRO 6000 / GB10), RTX 30/40 must use INT8 or INT4.
 
