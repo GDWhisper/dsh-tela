@@ -2,11 +2,7 @@
 
 Unofficial Windows plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) that installs, configures, and drives the local [tela](https://github.com/sfumato-ai/tela) (MiniMax-H3 / H3-Image) engine from a DSH panel.
 
-> **Unofficial community project.** Not affiliated with, sponsored by, or endorsed by Sfumato AI / ScrapeGraphAI Inc. This repository does not include tela source code, tela binaries, or model weights; those keep their own licenses (see [License](#license)).
-
 English | [中文](README.zh.md)
-
-Repository: <https://github.com/GDWhisper/dsh-tela> · [Latest release](https://github.com/GDWhisper/dsh-tela/releases/latest) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela) · [Changelog](CHANGELOG.md)
 
 ## Features
 
@@ -17,6 +13,25 @@ Repository: <https://github.com/GDWhisper/dsh-tela> · [Latest release](https://
 - **AI prompt tools** — prompt expansion, long-video planning, and per-segment writing through the chat model configured in DSH, with editable per-function prompt styles
 - **Model configuration** — one-click tela/ffmpeg install or point at an existing `tela.exe`; per-function model versions with explicit absolute paths, candidate scanning (including an optional ComfyUI models folder), saved LoRAs, and sampling parameters
 - **Monitoring** — engine logs, VRAM/RAM usage, running jobs, and progress in the panel; English / 中文 UI
+
+## Screenshots
+
+![First/last-frame panel](assets/screenshots/01-first-last-frame-en.png)
+
+<details>
+<summary>More screenshots</summary>
+
+![Long-video panel](assets/screenshots/02-long-video-en.png)
+
+![Model configuration](assets/screenshots/03-model-settings-en.png)
+
+![Video library](assets/screenshots/04-video-library-en.png)
+
+![Text-to-image panel](assets/screenshots/06-text-to-image-en.png)
+
+</details>
+
+> Model-configuration and video-library screenshots show paths from a development machine.
 
 ## Requirements
 
@@ -61,25 +76,6 @@ Everything runs locally and talks to a local tela HTTP server. The plugin uses t
 - Switching functions, model versions, or model files requires an engine restart (about 30 seconds); the panel switches automatically before the next generation when no job is running
 - Model validation, upscaling, and engine start can take a long time and depend on the local GPU and files
 
-## Screenshots
-
-![First/last-frame panel](assets/screenshots/01-first-last-frame-en.png)
-
-<details>
-<summary>More screenshots</summary>
-
-![Long-video panel](assets/screenshots/02-long-video-en.png)
-
-![Model configuration](assets/screenshots/03-model-settings-en.png)
-
-![Video library](assets/screenshots/04-video-library-en.png)
-
-![Text-to-image panel](assets/screenshots/06-text-to-image-en.png)
-
-</details>
-
-> Model-configuration and video-library screenshots show paths from a development machine.
-
 ## License
 
 - Plugin code: **Apache License 2.0** — see [LICENSE](LICENSE).
@@ -103,3 +99,9 @@ node --check index.js
 npm run build:client   # rebuild client.js from src/client/
 npm test               # node:test suites under test/
 ```
+
+---
+
+Repository: <https://github.com/GDWhisper/dsh-tela> · [Latest release](https://github.com/GDWhisper/dsh-tela/releases/latest) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela) · [Changelog](CHANGELOG.md)
+
+> **Unofficial community project.** Not affiliated with, sponsored by, or endorsed by Sfumato AI / ScrapeGraphAI Inc. This repository does not include tela source code, tela binaries, or model weights; those keep their own licenses (see [License](#license)).

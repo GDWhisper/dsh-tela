@@ -2,11 +2,7 @@
 
 **Tela 工作台**是一个非官方 Windows DSH 插件，用来在 DSH 面板里安装、配置并驱动本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 / H3-Image）引擎。
 
-> **本项目是社区作品**，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重；它们各自遵守自己的许可证（见[许可证](#许可证)）。
-
 [English](README.md) | 中文
-
-仓库：<https://github.com/GDWhisper/dsh-tela> · [最新发布](https://github.com/GDWhisper/dsh-tela/releases/latest) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela) · [更新记录](CHANGELOG.md)
 
 ## 功能
 
@@ -17,6 +13,25 @@
 - **AI 提示词工具** — 通过 DSH 里已配置的对话模型做提示词扩写、长视频规划与逐段写作，并可按功能保存可编辑的提示词风格
 - **模型配置** — 一键安装/更新 tela 与 ffmpeg，或指定已有的 `tela.exe`；每个功能保存多个模型版本，版本里明确记录绝对路径、LoRA 和采样参数，并可扫描 Tela 模型目录与可选添加的 ComfyUI 模型目录生成候选
 - **监控与界面** — 面板内查看引擎日志、显存/内存、运行任务与进度；中英文界面可切换
+
+## 截图
+
+![首尾帧面板（中文界面）](assets/screenshots/05-first-last-frame-zh.png)
+
+<details>
+<summary>更多截图</summary>
+
+![长视频面板（英文界面）](assets/screenshots/02-long-video-en.png)
+
+![模型配置（英文界面）](assets/screenshots/03-model-settings-en.png)
+
+![视频库（英文界面）](assets/screenshots/04-video-library-en.png)
+
+![文生图面板（英文界面）](assets/screenshots/06-text-to-image-en.png)
+
+</details>
+
+> 模型配置和视频库截图中的路径为开发机环境，仅作示意。
 
 ## 要求
 
@@ -61,25 +76,6 @@
 - 切换功能、模型版本或模型文件内容需要重启引擎（约 30 秒）；没有任务在跑时，面板会在下一次生成前自动切换
 - 模型校验、超分和引擎启动可能耗时较长，取决于本地显卡和文件
 
-## 截图
-
-![首尾帧面板（中文界面）](assets/screenshots/05-first-last-frame-zh.png)
-
-<details>
-<summary>更多截图</summary>
-
-![长视频面板（英文界面）](assets/screenshots/02-long-video-en.png)
-
-![模型配置（英文界面）](assets/screenshots/03-model-settings-en.png)
-
-![视频库（英文界面）](assets/screenshots/04-video-library-en.png)
-
-![文生图面板（英文界面）](assets/screenshots/06-text-to-image-en.png)
-
-</details>
-
-> 模型配置和视频库截图中的路径为开发机环境，仅作示意。
-
 ## 许可证
 
 - 插件代码：**Apache License 2.0** 许可证，见 [LICENSE](LICENSE)。
@@ -103,3 +99,9 @@ node --check index.js
 npm run build:client   # 从 src/client/ 重新生成 client.js
 npm test               # test/ 下的 node:test 测试套件
 ```
+
+---
+
+仓库：<https://github.com/GDWhisper/dsh-tela> · [最新发布](https://github.com/GDWhisper/dsh-tela/releases/latest) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela) · [更新记录](CHANGELOG.md)
+
+> **本项目是社区作品**，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重；它们各自遵守自己的许可证（见[许可证](#许可证)）。
