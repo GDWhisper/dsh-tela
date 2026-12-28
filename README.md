@@ -18,20 +18,6 @@ Repository: <https://github.com/GDWhisper/dsh-tela> · [Latest release](https://
 - **Model configuration** — one-click tela/ffmpeg install or point at an existing `tela.exe`; per-function model versions with explicit absolute paths, candidate scanning (including an optional ComfyUI models folder), saved LoRAs, and sampling parameters
 - **Monitoring** — engine logs, VRAM/RAM usage, running jobs, and progress in the panel; English / 中文 UI
 
-## Screenshots
-
-![First/last-frame panel](assets/screenshots/01-first-last-frame-en.png)
-
-![Long-video panel](assets/screenshots/02-long-video-en.png)
-
-![Model configuration](assets/screenshots/03-model-settings-en.png)
-
-![Video library](assets/screenshots/04-video-library-en.png)
-
-![Text-to-image panel](assets/screenshots/06-text-to-image-en.png)
-
-> Model-configuration and video-library screenshots show paths from a development machine.
-
 ## Requirements
 
 - **Windows only** (the plugin uses PowerShell and Windows commands)
@@ -75,11 +61,34 @@ Everything runs locally and talks to a local tela HTTP server. The plugin uses t
 - Switching functions, model versions, or model files requires an engine restart (about 30 seconds); the panel switches automatically before the next generation when no job is running
 - Model validation, upscaling, and engine start can take a long time and depend on the local GPU and files
 
+## Screenshots
+
+![First/last-frame panel](assets/screenshots/01-first-last-frame-en.png)
+
+<details>
+<summary>More screenshots</summary>
+
+![Long-video panel](assets/screenshots/02-long-video-en.png)
+
+![Model configuration](assets/screenshots/03-model-settings-en.png)
+
+![Video library](assets/screenshots/04-video-library-en.png)
+
+![Text-to-image panel](assets/screenshots/06-text-to-image-en.png)
+
+</details>
+
+> Model-configuration and video-library screenshots show paths from a development machine.
+
 ## License
 
 - Plugin code: **Apache License 2.0** — see [LICENSE](LICENSE).
 - [tela](https://github.com/sfumato-ai/tela) is a separate ScrapeGraphAI Inc. (Sfumato AI) project under the Business Source License 1.1; your use of tela is governed by [its license](https://github.com/sfumato-ai/tela/blob/main/LICENSE).
 - MiniMax-H3 / H3-Image weights and other model files are distributed by their respective publishers under their own licenses. Do not redistribute them unless the applicable license allows it.
+
+## Acknowledgements
+
+This project began as a fork of [gjunyoung/dsh-tela](https://github.com/gjunyoung/dsh-tela), originally created by **gjunyoung**, and has since evolved independently in this repository. Thanks also to [Sfumato AI](https://github.com/sfumato-ai/tela) for the tela engine, and to the publishers of the MiniMax-H3 / H3-Image model weights.
 
 ## Development
 

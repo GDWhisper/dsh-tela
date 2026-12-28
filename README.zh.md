@@ -18,20 +18,6 @@
 - **模型配置** — 一键安装/更新 tela 与 ffmpeg，或指定已有的 `tela.exe`；每个功能保存多个模型版本，版本里明确记录绝对路径、LoRA 和采样参数，并可扫描 Tela 模型目录与可选添加的 ComfyUI 模型目录生成候选
 - **监控与界面** — 面板内查看引擎日志、显存/内存、运行任务与进度；中英文界面可切换
 
-## 截图
-
-![首尾帧面板（中文界面）](assets/screenshots/05-first-last-frame-zh.png)
-
-![长视频面板（英文界面）](assets/screenshots/02-long-video-en.png)
-
-![模型配置（英文界面）](assets/screenshots/03-model-settings-en.png)
-
-![视频库（英文界面）](assets/screenshots/04-video-library-en.png)
-
-![文生图面板（英文界面）](assets/screenshots/06-text-to-image-en.png)
-
-> 模型配置和视频库截图中的路径为开发机环境，仅作示意。
-
 ## 要求
 
 - **目前仅支持 Windows**（插件使用 PowerShell 和 Windows 命令）
@@ -75,11 +61,34 @@
 - 切换功能、模型版本或模型文件内容需要重启引擎（约 30 秒）；没有任务在跑时，面板会在下一次生成前自动切换
 - 模型校验、超分和引擎启动可能耗时较长，取决于本地显卡和文件
 
+## 截图
+
+![首尾帧面板（中文界面）](assets/screenshots/05-first-last-frame-zh.png)
+
+<details>
+<summary>更多截图</summary>
+
+![长视频面板（英文界面）](assets/screenshots/02-long-video-en.png)
+
+![模型配置（英文界面）](assets/screenshots/03-model-settings-en.png)
+
+![视频库（英文界面）](assets/screenshots/04-video-library-en.png)
+
+![文生图面板（英文界面）](assets/screenshots/06-text-to-image-en.png)
+
+</details>
+
+> 模型配置和视频库截图中的路径为开发机环境，仅作示意。
+
 ## 许可证
 
 - 插件代码：**Apache License 2.0** 许可证，见 [LICENSE](LICENSE)。
 - [tela](https://github.com/sfumato-ai/tela) 是 ScrapeGraphAI Inc.（Sfumato AI）的独立项目，使用 Business Source License 1.1；你对 tela 的使用受其[许可证](https://github.com/sfumato-ai/tela/blob/main/LICENSE)约束。
 - MiniMax-H3 / H3-Image 权重及其他模型文件由各自发行方按其许可证分发；除非适用许可证允许，不要二次分发这些文件。
+
+## 致谢
+
+本项目最初源自 [gjunyoung/dsh-tela](https://github.com/gjunyoung/dsh-tela)，原作者为 **gjunyoung**；此后已在本仓库独立演进。同时感谢 tela 引擎作者 [Sfumato AI](https://github.com/sfumato-ai/tela)，以及 MiniMax-H3 / H3-Image 模型权重的发行方。
 
 ## 开发
 
