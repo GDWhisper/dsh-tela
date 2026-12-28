@@ -77,7 +77,7 @@ Everything runs locally and talks to a local tela HTTP server. The plugin uses t
 
 ## License
 
-- Plugin code: **MIT** — see [LICENSE](LICENSE).
+- Plugin code: **Apache License 2.0** — see [LICENSE](LICENSE).
 - [tela](https://github.com/sfumato-ai/tela) is a separate ScrapeGraphAI Inc. (Sfumato AI) project under the Business Source License 1.1; your use of tela is governed by [its license](https://github.com/sfumato-ai/tela/blob/main/LICENSE).
 - MiniMax-H3 / H3-Image weights and other model files are distributed by their respective publishers under their own licenses. Do not redistribute them unless the applicable license allows it.
 
