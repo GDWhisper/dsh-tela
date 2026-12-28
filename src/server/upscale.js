@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, promises as fsp } from 'node:fs'
 import path from 'node:path'
 import { buildEngineRenderArgs } from '../../engine-settings.js'
+import { compactObject, roundSeconds } from './history.js'
 
 export function createUpscaleService(ctx) {
   const { runOnce, env, paths, engine, state, services } = ctx
@@ -123,6 +124,7 @@ export function createUpscaleService(ctx) {
       source: saved.source || '',
       output: saved.output || '',
       model: saved.model || '',
+      modelKind: saved.modelKind || '',
       scale: saved.scale || 2,
       kind: saved.kind || upscaleSourceKind(saved.source || saved.output || ''),
       status: 'orphan',
@@ -226,9 +228,78 @@ export function createUpscaleService(ctx) {
       record.child = null
       record.status = done ? 'done' : 'failed'
       record.progress = done ? 100 : 0
-      record.elapsed = Math.round((Date.now() - (record.startedAt || Date.now())) / 1000)
+      const completedAt = Date.now()
+      const elapsedMs = Math.max(0, completedAt - (record.startedAt || completedAt))
+      record.elapsed = Math.round(elapsedMs / 1000)
+      record.completedAt = completedAt
+      record.elapsedMs = elapsedMs
+      const elapsedS = roundSeconds(elapsedMs)
+      record.elapsedS = elapsedS
       record.stage = message
       record.error = done ? null : message
+      const mediaKind = record.kind || upscaleSourceKind(record.output || record.source || '')
+      let outputBytes = 0
+      let dimensions = null
+      if (done && record.output) {
+        try { outputBytes = (await fsp.stat(record.output)).size } catch { /* best effort */ }
+        if (mediaKind === 'image') {
+          dimensions = await services.engine.pngFileDimensions(record.output).catch(() => null)
+        }
+        try {
+          const entry = compactObject({
+            file: path.basename(record.output),
+            historyId: record.id,
+            kind: mediaKind,
+            source: path.basename(record.source || ''),
+            model: record.model || '',
+            modelKind: record.modelKind || '',
+            scale: record.scale,
+            bytes: outputBytes || null,
+            startedAt: record.startedAt || completedAt,
+            completedAt,
+            elapsedMs,
+            elapsedS,
+            at: completedAt,
+            savedAt: completedAt,
+          })
+          if (mediaKind === 'image') {
+            entry.name = path.basename(record.output, path.extname(record.output))
+            entry.mode = 'upscale'
+            entry.width = dimensions ? dimensions.width : 0
+            entry.height = dimensions ? dimensions.height : 0
+            entry.size = dimensions ? dimensions.width + 'x' + dimensions.height : ''
+            entry.format = path.extname(record.output).slice(1).toLowerCase()
+          }
+          await services.engine.writeIndexEntry(entry)
+        } catch { /* index is best effort */ }
+      }
+      if (services.history) {
+        services.history.recordHistory({
+          id: record.id,
+          kind: 'upscale',
+          pageId: 'upscale',
+          mode: mediaKind,
+          status: done ? 'completed' : 'failed',
+          name: path.basename(record.output || record.source || ''),
+          file: done ? path.basename(record.output) : '',
+          path: done ? record.output : '',
+          source: path.basename(record.source || ''),
+          model: record.model || '',
+          modelKind: record.modelKind || '',
+          width: dimensions ? dimensions.width : null,
+          height: dimensions ? dimensions.height : null,
+          size: dimensions ? dimensions.width + 'x' + dimensions.height : '',
+          bytes: outputBytes || null,
+          params: compactObject({ scale: record.scale, mediaKind }),
+          createdAt: record.createdAt || record.startedAt || completedAt,
+          startedAt: record.startedAt || completedAt,
+          completedAt,
+          savedAt: done ? completedAt : null,
+          elapsedMs,
+          elapsedS,
+          error: done ? null : message,
+        }).catch(() => undefined)
+      }
       changed = true
       services.telemetry.diag(`orphan upscale finished pid=${record.pid} status=${record.status}`)
     }
@@ -428,7 +499,7 @@ export function createUpscaleService(ctx) {
     const id = 'up_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
     const created = Number(createdAt) > 0 ? Number(createdAt) : Date.now()
     const record = {
-      id, source: file, output, model: model.label, modelPath: model.path,
+      id, source: file, output, model: model.label, modelKind: model.family, modelPath: model.path,
       kind, scale: factor, status: 'running', progress: 0, elapsed: 0, error: null,
       createdAt: created, startedAt: Date.now(), log: [],
     }
@@ -437,13 +508,13 @@ export function createUpscaleService(ctx) {
     services.telemetry.diag(`upscale start id=${id} kind=${kind} model=${model.label} x${factor} src=${file}`)
     services.telemetry.pushState(true)
     await rememberUpscaleRun({
-      id, pid: null, kind, source: file, output, model: model.label, scale: factor, createdAt: record.createdAt, startedAt: record.startedAt,
+      id, pid: null, kind, source: file, output, model: model.label, modelKind: model.family, scale: factor, createdAt: record.createdAt, startedAt: record.startedAt,
     })
 
     const child = spawn(state.detection.exe || TELA_EXE, args, { env: services.engine.childEnv(), windowsHide: true })
     record.child = child
     await rememberUpscaleRun({
-      id, pid: child.pid, kind, source: file, output, model: model.label, scale: factor, createdAt: record.createdAt, startedAt: record.startedAt,
+      id, pid: child.pid, kind, source: file, output, model: model.label, modelKind: model.family, scale: factor, createdAt: record.createdAt, startedAt: record.startedAt,
     })
     const feed = (chunk) => {
       const text = String(chunk)
@@ -467,26 +538,46 @@ export function createUpscaleService(ctx) {
       record.elapsed = Math.round((Date.now() - record.startedAt) / 1000)
     }, 1000)
     timer.unref?.()
+    let terminalHandled = false
     child.on('close', async (code) => {
+      if (terminalHandled) return
+      terminalHandled = true
       clearInterval(timer)
       record.child = null
-      record.elapsed = Math.round((Date.now() - record.startedAt) / 1000)
-      if (code === 0 && existsSync(output)) {
+      const completedAt = Date.now()
+      const elapsedMs = Math.max(0, completedAt - record.startedAt)
+      const elapsedS = roundSeconds(elapsedMs)
+      record.elapsed = Math.round(elapsedMs / 1000)
+      record.completedAt = completedAt
+      record.elapsedMs = elapsedMs
+      record.elapsedS = elapsedS
+      if (!record.cancelled && code === 0 && existsSync(output)) {
         record.status = 'done'
         record.progress = 100
+        let outputBytes = 0
+        let dimensions = null
+        try { outputBytes = (await fsp.stat(output)).size } catch { /* best effort */ }
+        if (kind === 'image') {
+          dimensions = await services.engine.pngFileDimensions(output).catch(() => null)
+        }
         try {
-          const now = Date.now()
-          const entry = {
+          const entry = compactObject({
             file: path.basename(output),
+            historyId: id,
             kind,
             source: path.basename(file),
             model: model.label,
+            modelKind: model.family,
             scale: factor,
-            at: now,
-            savedAt: now,
-          }
+            bytes: outputBytes || null,
+            startedAt: record.startedAt,
+            completedAt,
+            elapsedMs,
+            elapsedS,
+            at: completedAt,
+            savedAt: completedAt,
+          })
           if (kind === 'image') {
-            const dimensions = await services.engine.pngFileDimensions(output).catch(() => null)
             entry.name = path.basename(output, path.extname(output))
             entry.mode = 'upscale'
             entry.width = dimensions ? dimensions.width : 0
@@ -496,12 +587,60 @@ export function createUpscaleService(ctx) {
           }
           await services.engine.writeIndexEntry(entry)
         } catch { /* index is best effort */ }
-        services.telemetry.diag(`upscale done id=${id} kind=${kind} out=${path.basename(output)} ${record.elapsed}s`)
+        if (services.history) {
+          services.history.recordHistory({
+            id,
+            kind: 'upscale',
+            pageId: 'upscale',
+            mode: kind,
+            status: 'completed',
+            name: path.basename(output, path.extname(output)),
+            file: path.basename(output),
+            path: output,
+            source: path.basename(file),
+            model: model.label,
+            modelKind: model.family,
+            checkpoint: path.basename(model.path || ''),
+            width: dimensions ? dimensions.width : null,
+            height: dimensions ? dimensions.height : null,
+            size: dimensions ? dimensions.width + 'x' + dimensions.height : '',
+            bytes: outputBytes || null,
+            params: compactObject({ scale: factor, mediaKind: kind }),
+            createdAt: record.createdAt || record.startedAt,
+            startedAt: record.startedAt,
+            completedAt,
+            savedAt: completedAt,
+            elapsedMs,
+            elapsedS,
+          }).catch(() => undefined)
+        }
+        services.telemetry.diag(`upscale done id=${id} kind=${kind} out=${path.basename(output)} ${elapsedS}s`)
       } else {
         record.status = 'failed'
         const tail = record.log.join('').split(/\r?\n/).filter(Boolean).slice(-3).join(' ')
         // A user cancel is not a crash: keep the reason the user actually caused.
         record.error = record.cancelled ? '已取消' : (tail.slice(-300) || ('退出码 ' + code))
+        if (services.history) {
+          services.history.recordHistory({
+            id,
+            kind: 'upscale',
+            pageId: 'upscale',
+            mode: kind,
+            status: record.cancelled ? 'cancelled' : 'failed',
+            name: path.basename(file),
+            source: path.basename(file),
+            model: model.label,
+            modelKind: model.family,
+            checkpoint: path.basename(model.path || ''),
+            params: compactObject({ scale: factor, mediaKind: kind }),
+            createdAt: record.createdAt || record.startedAt,
+            startedAt: record.startedAt,
+            completedAt,
+            elapsedMs,
+            elapsedS,
+            error: record.error,
+          }).catch(() => undefined)
+        }
         services.telemetry.diag(`upscale failed id=${id} code=${code}`)
         // A killed or crashed render leaves a truncated file behind; drop it so the
         // library never shows an unplayable clip or image.
@@ -512,10 +651,40 @@ export function createUpscaleService(ctx) {
       pumpUpscale()
     })
     child.on('error', (error) => {
+      if (terminalHandled) return
+      terminalHandled = true
       clearInterval(timer)
+      const completedAt = Date.now()
+      const elapsedMs = Math.max(0, completedAt - record.startedAt)
+      const elapsedS = roundSeconds(elapsedMs)
       record.status = 'failed'
       record.error = String((error && error.message) || error)
+      record.elapsed = Math.round(elapsedMs / 1000)
+      record.completedAt = completedAt
+      record.elapsedMs = elapsedMs
+      record.elapsedS = elapsedS
       record.child = null
+      if (services.history) {
+        services.history.recordHistory({
+          id,
+          kind: 'upscale',
+          pageId: 'upscale',
+          mode: kind,
+          status: record.cancelled ? 'cancelled' : 'failed',
+          name: path.basename(file),
+          source: path.basename(file),
+          model: model.label,
+          modelKind: model.family,
+          checkpoint: path.basename(model.path || ''),
+          params: compactObject({ scale: factor, mediaKind: kind }),
+          createdAt: record.createdAt || record.startedAt,
+          startedAt: record.startedAt,
+          completedAt,
+          elapsedMs,
+          elapsedS,
+          error: record.error,
+        }).catch(() => undefined)
+      }
       fsp.rm(output, { force: true }).catch(() => undefined)
       rememberUpscaleRun(null)
       services.telemetry.pushState(true)

@@ -1,6 +1,7 @@
 // Long-film chained shot execution, completed job saving, and video library output listing.
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
+import { compactObject, normalizePromptHead, roundSeconds } from './history.js'
 
 export function createLongFilmService(ctx) {
   const { engineBase, jobs, services } = ctx
@@ -10,15 +11,20 @@ export function createLongFilmService(ctx) {
   const longFilm = {
     running: false, stage: '', index: 0, total: 0, currentJobId: '', error: '',
     output: '', outputName: '', clips: [], mode: '', stamp: '',
-    startedAt: 0, finishedAt: 0, cancelRequested: false, cancelled: false,
+    startedAt: 0, finishedAt: 0, elapsedS: null, cancelRequested: false, cancelled: false,
     dynamic: null, prompts: [], currentPrompt: '',
   }
   function longFilmSnapshot() {
+    const elapsedS = longFilm.finishedAt && longFilm.startedAt
+      ? roundSeconds(longFilm.finishedAt - longFilm.startedAt)
+      : (longFilm.running && longFilm.startedAt
+        ? roundSeconds(Date.now() - longFilm.startedAt)
+        : longFilm.elapsedS)
     return {
       running: longFilm.running, stage: longFilm.stage, index: longFilm.index, total: longFilm.total,
       currentJobId: longFilm.currentJobId, error: longFilm.error, output: longFilm.output,
       outputName: longFilm.outputName, clips: longFilm.clips.slice(), mode: longFilm.mode,
-      startedAt: longFilm.startedAt, finishedAt: longFilm.finishedAt,
+      startedAt: longFilm.startedAt, finishedAt: longFilm.finishedAt, elapsedS,
       cancelRequested: longFilm.cancelRequested, cancelled: longFilm.cancelled,
       dynamic: Boolean(longFilm.dynamic), prompts: (longFilm.prompts || []).slice(),
       currentPrompt: longFilm.currentPrompt || '',
@@ -36,19 +42,95 @@ export function createLongFilmService(ctx) {
     await fsp.writeFile(target, bytes)
     if (record) record.savedTo = target
     services.telemetry.pushState(true)
-    await services.engine.writeIndexEntry({
-      file: path.basename(target),
+    const savedAt = Date.now()
+    const snap = record && record.snapshot ? record.snapshot : {}
+    const createdAt = record && record.createdAt ? Number(record.createdAt) : 0
+    const completedAt = (record && record.completedAt)
+      || (snap.completed_at ? Math.round(snap.completed_at * 1000) : savedAt)
+    const rawElapsedS = Number(snap.elapsed_s)
+    const elapsedMs = (record && Number.isFinite(record.elapsedMs))
+      ? record.elapsedMs
+      : (Number.isFinite(rawElapsedS) && rawElapsedS > 0
+        ? Math.round(rawElapsedS * 1000)
+        : (createdAt > 0 && completedAt >= createdAt ? Math.round(completedAt - createdAt) : null))
+    const elapsedS = (record && Number.isFinite(record.elapsedS))
+      ? record.elapsedS
+      : (Number.isFinite(rawElapsedS) && rawElapsedS > 0
+        ? Number(rawElapsedS.toFixed(1))
+        : (elapsedMs !== null ? roundSeconds(elapsedMs) : null))
+    const historyId = record ? (record.historyId || record.id || id) : id
+    const fileName = path.basename(target)
+    await services.engine.writeIndexEntry(compactObject({
+      file: fileName,
+      kind: 'video',
       job: id,
+      historyId,
+      pageId: record ? record.pageId : '',
       name: stem || base,
       source: record ? record.source : '',
-      promptHead: record ? record.promptHead : '',
+      promptHead: record ? normalizePromptHead(record.promptHead || record.prompt || '', 160) : '',
       size: record ? record.size : '',
       frames: record ? record.frames : null,
       seconds: record ? record.seconds : null,
       seed: record ? record.seed : null,
-      savedAt: Date.now(),
-    }).catch((error) => services.telemetry.diag(`index write failed: ${String((error && error.message) || error)}`))
-    services.telemetry.diag(`saved ${id} -> ${path.basename(target)}`)
+      seedRandom: record ? Boolean(record.seedRandom) : null,
+      bytes: bytes.length,
+      model: record ? record.model : '',
+      modelKind: record ? record.modelKind : '',
+      checkpoint: record ? record.checkpoint : '',
+      params: record ? record.params : null,
+      createdAt: createdAt || null,
+      startedAt: createdAt || null,
+      completedAt: completedAt || null,
+      elapsedMs,
+      elapsedS,
+      savedAt,
+    })).catch((error) => services.telemetry.diag(`index write failed: ${String((error && error.message) || error)}`))
+    if (services.history) {
+      const patched = await services.history.patchHistory(historyId, {
+        file: fileName,
+        path: target,
+        bytes: bytes.length,
+        savedAt,
+        completedAt,
+        elapsedMs,
+        elapsedS,
+        status: 'completed',
+      }).catch(() => null)
+      if (!patched && record) {
+        record.historyRecorded = true
+        await services.history.recordHistory({
+          id: historyId,
+          kind: 'video',
+          pageId: record.pageId || '',
+          mode: record.modelKind || '',
+          status: 'completed',
+          name: stem || base,
+          file: fileName,
+          path: target,
+          source: record.source || '',
+          prompt: record.prompt || record.promptHead || '',
+          promptHead: record.promptHead || '',
+          model: record.model || '',
+          modelKind: record.modelKind || '',
+          checkpoint: record.checkpoint || '',
+          seed: record.seed,
+          seedRandom: Boolean(record.seedRandom),
+          size: record.size || '',
+          frames: record.frames || null,
+          seconds: record.seconds || null,
+          bytes: bytes.length,
+          params: record.params || null,
+          createdAt: createdAt || savedAt,
+          startedAt: createdAt || savedAt,
+          completedAt,
+          savedAt,
+          elapsedMs,
+          elapsedS,
+        }).catch(() => undefined)
+      }
+    }
+    services.telemetry.diag(`saved ${id} -> ${fileName}`)
     return { path: target, bytes: bytes.length }
   }
 
@@ -56,6 +138,58 @@ export function createLongFilmService(ctx) {
     const clips = []
     let previous = ''
     const en = /^en/i.test(String(lang || ''))
+    const runStartedAt = longFilm.startedAt || Date.now()
+    const historyId = services.history ? services.history.newHistoryId('long') : ('long_' + runStartedAt.toString(36))
+    const session = ctx.engine && ctx.engine.session ? ctx.engine.session : {}
+    const totalFrames = shots.reduce((sum, shot) => sum + (Number(shot && shot.frames) || 0), 0)
+    const totalSeconds = shots.reduce((sum, shot) => sum + (Number(shot && shot.seconds) || 0), 0) || (totalFrames > 0 ? totalFrames / 24 : 0)
+    const firstSize = String((shots[0] && shots[0].size) || '')
+    const ideaText = dynamic && dynamic.idea ? String(dynamic.idea) : ''
+    const recordLongHistory = (status, extra = {}) => {
+      if (!services.history) return
+      const finishedAt = extra.completedAt || Date.now()
+      const elapsedMs = Math.max(0, finishedAt - runStartedAt)
+      const elapsedS = roundSeconds(elapsedMs)
+      longFilm.elapsedS = elapsedS
+      const promptList = (longFilm.prompts || []).filter((text) => String(text || '').trim())
+      const combinedPrompt = ideaText
+        ? (promptList.length ? `${ideaText}\n\n${promptList.map((p, idx) => `[${idx + 1}] ${p}`).join('\n\n')}` : ideaText)
+        : promptList.map((p, idx) => `[${idx + 1}] ${p}`).join('\n\n')
+      services.history.recordHistory({
+        id: historyId,
+        kind: 'long-video',
+        pageId: 'feature',
+        mode: dynamic ? 'auto' : 'manual',
+        status,
+        name: base,
+        file: extra.file || '',
+        path: extra.path || '',
+        source: 'long-video',
+        prompt: combinedPrompt,
+        promptHead: normalizePromptHead(ideaText || promptList[0] || '', 160),
+        model: session.versionName || '',
+        modelKind: session.kind || '',
+        checkpoint: session.checkpoint || '',
+        size: firstSize,
+        frames: totalFrames || null,
+        seconds: totalSeconds > 0 ? Number(totalSeconds.toFixed(2)) : null,
+        params: compactObject({
+          clipCount: shots.length,
+          completedClips: clips.length,
+          clips: clips.map((clip) => clip.name),
+          concatMode: extra.concatMode || '',
+          dynamic: Boolean(dynamic),
+          audioMode: (shots[0] && shots[0].audio) || '',
+        }),
+        createdAt: runStartedAt,
+        startedAt: runStartedAt,
+        completedAt: finishedAt,
+        savedAt: extra.file ? finishedAt : null,
+        elapsedMs,
+        elapsedS,
+        error: extra.error || null,
+      }).catch((err) => services.telemetry.diag(`long-film history write failed: ${String((err && err.message) || err)}`))
+    }
     try {
       for (let i = 0; i < shots.length; i += 1) {
         const shot = shots[i]
@@ -65,6 +199,7 @@ export function createLongFilmService(ctx) {
           longFilm.finishedAt = Date.now()
           longFilm.cancelled = true
           longFilm.stage = en ? 'Canceled' : '已取消'
+          recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
           services.telemetry.pushState(true)
           return
         }
@@ -95,6 +230,7 @@ export function createLongFilmService(ctx) {
             longFilm.finishedAt = Date.now()
             longFilm.cancelled = true
             longFilm.stage = en ? 'Canceled' : '已取消'
+            recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
             services.telemetry.pushState(true)
             return
           }
@@ -107,6 +243,7 @@ export function createLongFilmService(ctx) {
         services.telemetry.pushState(true)
         const record = await services.engine.submitJob({
           source: shot.source || ('longfilm-' + stamp + '-' + i),
+          page: 'fl',
           name,
           prompt,
           first,
@@ -159,29 +296,52 @@ export function createLongFilmService(ctx) {
           longFilm.finishedAt = Date.now()
           longFilm.cancelled = true
           longFilm.stage = en ? 'Canceled' : '已取消'
+          recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
           services.telemetry.pushState(true)
           return
         }
       }
       longFilm.stage = en ? 'Merging long video' : '合并长视频'
       services.telemetry.pushState(true)
-      const merged = await services.mediaFfmpeg.concatVideos(clips.map((clip) => clip.path), base, 'long-video')
+      const merged = await services.mediaFfmpeg.concatVideos(clips.map((clip) => clip.path), base, 'long-video', {
+        historyId,
+        promptHead: normalizePromptHead(ideaText || (longFilm.prompts && longFilm.prompts[0]) || '', 160),
+        model: session.versionName || '',
+        modelKind: session.kind || '',
+        checkpoint: session.checkpoint || '',
+        size: firstSize,
+        frames: totalFrames || null,
+        seconds: totalSeconds > 0 ? Number(totalSeconds.toFixed(2)) : null,
+        startedAt: runStartedAt,
+        clipCount: clips.length,
+        clips: clips.map((clip) => clip.name),
+      })
+      const finishedAt = Date.now()
       longFilm.output = merged.path
       longFilm.outputName = merged.name
       longFilm.mode = merged.mode
       longFilm.stage = en ? 'Done' : '完成'
       longFilm.running = false
-      longFilm.finishedAt = Date.now()
+      longFilm.finishedAt = finishedAt
+      longFilm.elapsedS = roundSeconds(finishedAt - runStartedAt)
       longFilm.currentJobId = ''
+      recordLongHistory('completed', {
+        file: merged.name,
+        path: merged.path,
+        concatMode: merged.mode,
+        completedAt: finishedAt,
+      })
       services.telemetry.pushState(true)
-      services.telemetry.pushLog((en ? '[Long video] Completed ' : '[长视频] 完成 ') + merged.name)
-      services.telemetry.diag(`long-film done ${merged.name} (${merged.mode})`)
+      services.telemetry.pushLog((en ? '[Long video] Completed ' : '[长视频] 完成 ') + merged.name + ` (${longFilm.elapsedS}s)`)
+      services.telemetry.diag(`long-film done ${merged.name} (${merged.mode}) ${longFilm.elapsedS}s`)
     } catch (error) {
       longFilm.running = false
       longFilm.finishedAt = Date.now()
+      longFilm.elapsedS = roundSeconds(longFilm.finishedAt - runStartedAt)
       longFilm.currentJobId = ''
       longFilm.error = String((error && error.message) || error)
       longFilm.stage = en ? 'Failed' : '失败'
+      recordLongHistory('failed', { completedAt: longFilm.finishedAt, error: longFilm.error })
       services.telemetry.diag(`long-film failed: ${longFilm.error}`)
       services.telemetry.pushState(true)
     }
@@ -197,7 +357,7 @@ export function createLongFilmService(ctx) {
     Object.assign(longFilm, {
       running: true, stage: en ? 'Preparing' : '准备', index: 0, total: shots.length, currentJobId: '',
       error: '', output: '', outputName: '', clips: [], mode: '', stamp: base,
-      startedAt: Date.now(), finishedAt: 0, cancelRequested: false, cancelled: false,
+      startedAt: Date.now(), finishedAt: 0, elapsedS: 0, cancelRequested: false, cancelled: false,
       dynamic, prompts: shots.map((shot) => (dynamic ? '' : String(shot.prompt || ''))),
       currentPrompt: '',
     })

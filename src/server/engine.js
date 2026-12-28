@@ -16,6 +16,7 @@ import {
   engineLaunchSignature,
 } from '../../engine-settings.js'
 import { resolveReferenceAudioMode } from './media-ffmpeg.js'
+import { buildSessionParamsSummary, compactObject, normalizePromptHead, roundSeconds } from './history.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -664,6 +665,55 @@ export function createEngineService(ctx) {
 
   let engineStartChain = Promise.resolve()
 
+  function recordVideoJobHistory(job, status, errorMsg = '') {
+    if (!job || job.historyRecorded || !services.history) return
+    if (status === 'failed' && job.savedTo) return
+    job.historyRecorded = true
+    const snap = job.snapshot || {}
+    const completedAt = snap.completed_at
+      ? Math.round(snap.completed_at * 1000)
+      : Date.now()
+    const createdAt = Number(job.createdAt) || completedAt
+    const rawElapsedS = Number(snap.elapsed_s)
+    const elapsedMs = Number.isFinite(rawElapsedS) && rawElapsedS > 0
+      ? Math.round(rawElapsedS * 1000)
+      : Math.max(0, completedAt - createdAt)
+    const elapsedS = Number.isFinite(rawElapsedS) && rawElapsedS > 0
+      ? Number(rawElapsedS.toFixed(1))
+      : roundSeconds(elapsedMs)
+    job.completedAt = completedAt
+    job.elapsedMs = elapsedMs
+    job.elapsedS = elapsedS
+    services.history.recordHistory({
+      id: job.historyId || job.id,
+      kind: 'video',
+      pageId: job.pageId || '',
+      mode: job.modelKind || '',
+      status,
+      name: job.name || '',
+      file: job.savedTo ? path.basename(job.savedTo) : '',
+      path: job.savedTo || '',
+      source: job.source || '',
+      prompt: job.prompt || job.promptHead || '',
+      promptHead: job.promptHead || '',
+      model: job.model || '',
+      modelKind: job.modelKind || '',
+      checkpoint: job.checkpoint || '',
+      seed: job.seed,
+      seedRandom: Boolean(job.seedRandom),
+      size: job.size || '',
+      frames: job.frames || null,
+      seconds: job.seconds || null,
+      params: job.params || null,
+      createdAt,
+      startedAt: createdAt,
+      completedAt,
+      elapsedMs,
+      elapsedS,
+      error: errorMsg || snap.error || null,
+    }).catch((err) => services.telemetry.diag(`video history write failed: ${String((err && err.message) || err)}`))
+  }
+
   function failUnfinishedJobs(message) {
     let changed = false
     for (const job of jobs.values()) {
@@ -674,6 +724,7 @@ export function createEngineService(ctx) {
         error: message,
         progress: (job.snapshot && job.snapshot.progress) || 0,
       })
+      recordVideoJobHistory(job, 'failed', message)
       changed = true
     }
     return changed
@@ -707,6 +758,7 @@ export function createEngineService(ctx) {
       versionName: target.versionName,
       kind: target.kind,
       fingerprint: target.fingerprint,
+      paramsSummary: buildSessionParamsSummary(target.version, target.pageId),
       launchSignature: engineLaunchSignature(resources, engineOptions),
       startedAt: Date.now(),
       served: '',
@@ -946,21 +998,42 @@ export function createEngineService(ctx) {
     const res = await fetch(`${engineBase()}/v1/videos`, { method: 'POST', body: form })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
+    const session = engine.session || {}
+    const jobParams = compactObject(Object.assign({}, session.paramsSummary || {}, {
+      audioMode,
+      latentSpec: latentSpec || '',
+      hasFirst: Boolean(input.first),
+      hasLast: Boolean(input.last),
+      refCount: refs.length || null,
+      audioRefCount: audios.length || null,
+      pins: pinsValue || '',
+    }))
     const record = {
       id: payload.id,
+      historyId: payload.id,
       source: String(input.source || ''),
+      pageId: String(input.page || session.pageId || ''),
+      model: String(session.versionName || ''),
+      modelKind: String(session.kind || ''),
+      checkpoint: String(session.checkpoint || ''),
       name: String(input.name || '').trim() || String(input.prompt || '').replace(/\s+/g, ' ').slice(0, 60),
       size: payload.size,
       frames: payload.frames,
       seconds: payload.seconds,
       seed,
       seedRandom: randomSeed,
-      promptHead: String(input.prompt || '').slice(0, 90),
+      prompt: String(input.prompt || ''),
+      promptHead: normalizePromptHead(input.prompt || '', 160),
+      params: jobParams,
       first: input.first || '',
       last: input.last || '',
       refs: uploadedRefs,
       createdAt: Date.now(),
+      completedAt: null,
+      elapsedMs: null,
+      elapsedS: null,
       savedTo: null,
+      historyRecorded: false,
       snapshot: payload,
     }
     jobs.set(payload.id, record)
@@ -977,7 +1050,12 @@ export function createEngineService(ctx) {
       payload.error = String(payload.error.message || payload.error.code || JSON.stringify(payload.error))
     }
     const record = jobs.get(id)
-    if (record) record.snapshot = payload
+    if (record) {
+      record.snapshot = payload
+      if (payload.status === 'completed' || payload.status === 'failed') {
+        recordVideoJobHistory(record, payload.status, payload.error || '')
+      }
+    }
     return payload
   }
 
@@ -1197,14 +1275,7 @@ export function createEngineService(ctx) {
     let maskInvert = false
     let extraRefs = []
     let facefix = false
-    if (mode === 'text') {
-      response = await fetch(`${engineBase()}/v1/images/generations`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fields),
-        signal: AbortSignal.timeout(600000),
-      })
-    } else {
+    if (mode !== 'text') {
       if (mode === 'edit') {
         const rawPaths = Array.isArray(input.images)
           ? input.images
@@ -1256,7 +1327,34 @@ export function createEngineService(ctx) {
         }
         for (const file of refPaths) extraRefs.push(await readSourceImage(file, '参考图'))
       }
-      if (mode === 'redraw') {
+    }
+    const session = engine.session || {}
+    const imagePageId = imagePageIdForMode(mode)
+    const imageParams = compactObject(Object.assign({}, session.paramsSummary || {}, {
+      denoise: denoise !== null ? denoise : null,
+      maskUsed: Boolean(mask),
+      maskGrow: mask && maskGrow > 0 ? maskGrow : null,
+      maskFeather: mask && maskFeather > 0 ? maskFeather : null,
+      maskInvert: mask && maskInvert ? true : null,
+      facefix: facefix ? true : null,
+      snapback: snapbackOption ? snapbackOption === 'snapback=on' : null,
+      refCount: mode === 'edit' ? sources.length : (extraRefs.length || null),
+    }))
+    const startedAt = Date.now()
+    const historyIdBase = services.history
+      ? services.history.newHistoryId('img')
+      : ('img_' + startedAt.toString(36))
+    let payload
+    let buffers
+    try {
+      if (mode === 'text') {
+        response = await fetch(`${engineBase()}/v1/images/generations`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(fields),
+          signal: AbortSignal.timeout(600000),
+        })
+      } else if (mode === 'redraw') {
         // Tela's multipart /v1/images/edits requires at least one image/ref
         // upload. A redraw can legitimately have no extra reference images, so
         // use the JSON form, where a canvas-only edit is accepted.
@@ -1299,70 +1397,194 @@ export function createEngineService(ctx) {
           signal: AbortSignal.timeout(600000),
         })
       }
+      payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        const message = payload && (payload.error?.message || payload.error || payload.message)
+        throw new Error(message ? String(message) : `图片生成失败 HTTP ${response.status}`)
+      }
+      buffers = await decodeImageResult(payload)
+      if (!buffers.length) throw new Error('引擎没有返回图片')
+    } catch (error) {
+      const failedAt = Date.now()
+      const elapsedMs = Math.max(0, failedAt - startedAt)
+      if (services.history) {
+        services.history.recordHistory({
+          id: historyIdBase,
+          kind: 'image',
+          pageId: imagePageId,
+          mode,
+          status: 'failed',
+          name: safeStem(input.name) || '',
+          source: sources.map((item) => item.name).join(', '),
+          prompt,
+          promptHead: normalizePromptHead(prompt, 160),
+          model: session.versionName || '',
+          modelKind: session.kind || '',
+          checkpoint: session.checkpoint || '',
+          seed: Number(seed),
+          seedRandom: randomSeed,
+          size: size || '',
+          format: outputFormat,
+          params: imageParams,
+          createdAt: startedAt,
+          startedAt,
+          completedAt: failedAt,
+          elapsedMs,
+          elapsedS: roundSeconds(elapsedMs),
+          error: String((error && error.message) || error),
+        }).catch(() => undefined)
+      }
+      throw error
     }
-    const payload = await response.json().catch(() => ({}))
-    if (!response.ok) {
-      const message = payload && (payload.error?.message || payload.error || payload.message)
-      throw new Error(message ? String(message) : `图片生成失败 HTTP ${response.status}`)
-    }
-    const buffers = await decodeImageResult(payload)
-    if (!buffers.length) throw new Error('引擎没有返回图片')
+    const completedAt = Date.now()
+    const elapsedMs = Math.max(0, completedAt - startedAt)
+    const elapsedS = roundSeconds(elapsedMs)
     const dir = imageOutputDir()
-    if (!dir) throw new Error('还没有输出目录')
-    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-    const fallbackPrefix = mode === 'edit' ? 'image-edit' : (mode === 'redraw' ? 'redraw' : 'image')
-    const stemBase = safeStem(input.name) || `${fallbackPrefix}-${stamp}`
-    const requestedDimensions = size ? size.split('x').map(Number) : [0, 0]
     const saved = []
-    for (let index = 0; index < buffers.length; index += 1) {
-      const suffix = buffers.length > 1 ? '-' + String(index + 1).padStart(2, '0') : ''
-      const target = await uniqueFile(dir, stemBase + suffix, '.' + outputFormat)
-      await fsp.writeFile(target, buffers[index])
-      const info = await fsp.stat(target)
-      const fileName = path.basename(target)
-      const actual = pngImageDimensions(buffers[index])
-      const imageWidth = actual ? actual.width : requestedDimensions[0]
-      const imageHeight = actual ? actual.height : requestedDimensions[1]
-      const imageSize = imageWidth && imageHeight ? `${imageWidth}x${imageHeight}` : size
-      const indexEntry = {
-        file: fileName,
-        kind: 'image',
-        name: stemBase,
-        job: '',
-        source: sources.map((item) => item.name).join(', '),
-        promptHead: prompt.slice(0, 160),
-        seed: Number(seed),
-        seedRandom: randomSeed,
-        size: imageSize || '',
-        width: imageWidth,
-        height: imageHeight,
-        format: outputFormat,
-        model: engine.session && engine.session.versionName ? engine.session.versionName : '',
-        savedAt: Date.now(),
-        mode,
+    try {
+      if (!dir) throw new Error('还没有输出目录')
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+      const fallbackPrefix = mode === 'edit' ? 'image-edit' : (mode === 'redraw' ? 'redraw' : 'image')
+      const stemBase = safeStem(input.name) || `${fallbackPrefix}-${stamp}`
+      const requestedDimensions = size ? size.split('x').map(Number) : [0, 0]
+      for (let index = 0; index < buffers.length; index += 1) {
+        const suffix = buffers.length > 1 ? '-' + String(index + 1).padStart(2, '0') : ''
+        const target = await uniqueFile(dir, stemBase + suffix, '.' + outputFormat)
+        await fsp.writeFile(target, buffers[index])
+        const info = await fsp.stat(target)
+        const fileName = path.basename(target)
+        const actual = pngImageDimensions(buffers[index])
+        const imageWidth = actual ? actual.width : requestedDimensions[0]
+        const imageHeight = actual ? actual.height : requestedDimensions[1]
+        const imageSize = imageWidth && imageHeight ? `${imageWidth}x${imageHeight}` : size
+        const historyId = buffers.length > 1 ? `${historyIdBase}_${index + 1}` : historyIdBase
+        const promptHead = normalizePromptHead(prompt, 160)
+        const modelName = session.versionName || ''
+        const modelKind = session.kind || ''
+        const checkpoint = session.checkpoint || ''
+        const indexEntry = compactObject({
+          file: fileName,
+          kind: 'image',
+          pageId: imagePageId,
+          historyId,
+          name: stemBase,
+          job: '',
+          source: sources.map((item) => item.name).join(', '),
+          promptHead,
+          seed: Number(seed),
+          seedRandom: randomSeed,
+          size: imageSize || '',
+          width: imageWidth,
+          height: imageHeight,
+          format: outputFormat,
+          bytes: info.size,
+          model: modelName,
+          modelKind,
+          checkpoint,
+          params: imageParams,
+          startedAt,
+          completedAt,
+          elapsedMs,
+          elapsedS,
+          savedAt: completedAt,
+          mode,
+        })
+        if (denoise !== null) indexEntry.denoise = denoise
+        await writeIndexEntry(indexEntry).catch((error) => services.telemetry.diag(`image index write failed: ${String((error && error.message) || error)}`))
+        if (services.history) {
+          await services.history.recordHistory({
+            id: historyId,
+            kind: 'image',
+            pageId: imagePageId,
+            mode,
+            status: 'completed',
+            name: stemBase,
+            file: fileName,
+            path: target,
+            source: sources.map((item) => item.name).join(', '),
+            prompt,
+            promptHead,
+            model: modelName,
+            modelKind,
+            checkpoint,
+            seed: Number(seed),
+            seedRandom: randomSeed,
+            size: imageSize || '',
+            width: imageWidth,
+            height: imageHeight,
+            format: outputFormat,
+            bytes: info.size,
+            params: imageParams,
+            createdAt: startedAt,
+            startedAt,
+            completedAt,
+            savedAt: completedAt,
+            elapsedMs,
+            elapsedS,
+          }).catch((error) => services.telemetry.diag(`image history write failed: ${String((error && error.message) || error)}`))
+        }
+        const resultRow = compactObject({
+          name: fileName,
+          path: target,
+          bytes: info.size,
+          at: info.mtimeMs,
+          historyId,
+          seed: Number(seed),
+          seedRandom: randomSeed,
+          promptHead,
+          size: imageSize || '',
+          width: imageWidth,
+          height: imageHeight,
+          format: outputFormat,
+          model: modelName,
+          modelKind,
+          startedAt,
+          completedAt,
+          elapsedMs,
+          elapsedS,
+          mode,
+        })
+        if (denoise !== null) resultRow.denoise = denoise
+        saved.push(resultRow)
       }
-      if (denoise !== null) indexEntry.denoise = denoise
-      await writeIndexEntry(indexEntry).catch((error) => services.telemetry.diag(`image index write failed: ${String((error && error.message) || error)}`))
-      const resultRow = {
-        name: fileName,
-        path: target,
-        bytes: info.size,
-        at: info.mtimeMs,
-        seed: Number(seed),
-        seedRandom: randomSeed,
-        promptHead: prompt.slice(0, 160),
-        size: imageSize || '',
-        width: imageWidth,
-        height: imageHeight,
-        format: outputFormat,
-        mode,
+    } catch (error) {
+      const failedAt = Date.now()
+      const totalElapsedMs = Math.max(0, failedAt - startedAt)
+      if (services.history) {
+        services.history.recordHistory({
+          id: historyIdBase,
+          kind: 'image',
+          pageId: imagePageId,
+          mode,
+          status: 'failed',
+          name: safeStem(input.name) || '',
+          source: sources.map((item) => item.name).join(', '),
+          prompt,
+          promptHead: normalizePromptHead(prompt, 160),
+          model: session.versionName || '',
+          modelKind: session.kind || '',
+          checkpoint: session.checkpoint || '',
+          seed: Number(seed),
+          seedRandom: randomSeed,
+          size: size || '',
+          format: outputFormat,
+          params: imageParams,
+          createdAt: startedAt,
+          startedAt,
+          completedAt: failedAt,
+          elapsedMs: totalElapsedMs,
+          elapsedS: roundSeconds(totalElapsedMs),
+          error: String((error && error.message) || error),
+        }).catch(() => undefined)
       }
-      if (denoise !== null) resultRow.denoise = denoise
-      saved.push(resultRow)
+      throw error
     }
     const resultSize = saved.length ? saved[0].size : (size || '')
-    services.telemetry.diag(`image generated mode=${mode} n=${saved.length} size=${resultSize} seed=${seed} format=${outputFormat}`)
-    return { images: saved, seed: Number(seed), seedRandom: randomSeed, size: resultSize, n: saved.length, format: outputFormat, mode }
+    services.telemetry.diag(`image generated mode=${mode} n=${saved.length} size=${resultSize} seed=${seed} format=${outputFormat} ${elapsedS}s`)
+    return {
+      images: saved, seed: Number(seed), seedRandom: randomSeed, size: resultSize,
+      n: saved.length, format: outputFormat, mode, elapsedMs, elapsedS,
+    }
   }
 
   function imagePageIdForMode(mode) {
@@ -1414,6 +1636,7 @@ export function createEngineService(ctx) {
 
 
   async function readIndex() {
+    if (services.history) return services.history.readIndex()
     try {
       return JSON.parse(await fsp.readFile(state.INDEX_FILE, 'utf8'))
     } catch {
@@ -1422,6 +1645,7 @@ export function createEngineService(ctx) {
   }
 
   async function writeIndexEntry(entry) {
+    if (services.history) return services.history.writeIndexEntry(entry)
     const index = await readIndex()
     index[entry.file] = entry
     await fsp.mkdir(path.dirname(state.INDEX_FILE), { recursive: true })

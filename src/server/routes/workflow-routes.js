@@ -313,12 +313,11 @@ export function createRoutes(ctx) {
       const body = await readJsonBody(req)
       const record = upscales.get(String(body.id || ''))
       if (!record) return sendJson(res, 404, { error: '没有这条超分任务' })
-      // An adopted orphan has no handle here; marking it failed would lie while the
-      // GPU keeps working.
-      if (record.status === 'orphan' || !record.child) {
-        if (record.status === 'orphan') {
-          return sendJson(res, 409, { error: '这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe' })
-        }
+      if (record.status === 'orphan') {
+        return sendJson(res, 409, { error: '这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe' })
+      }
+      if (record.status === 'done' || record.status === 'failed') {
+        return sendJson(res, 409, { error: '超分任务已结束' })
       }
       if (record.child) {
         try { record.child.kill() } catch { /* already gone */ }
@@ -326,6 +325,27 @@ export function createRoutes(ctx) {
       record.cancelled = true
       record.status = 'failed'
       record.error = '已取消'
+      if (!record.child && services.history) {
+        const now = Date.now()
+        const elapsedMs = Math.max(0, now - (record.startedAt || now))
+        services.history.recordHistory({
+          id: record.id,
+          kind: 'upscale',
+          pageId: 'upscale',
+          mode: record.kind || '',
+          status: 'cancelled',
+          name: path.basename(record.source || ''),
+          source: path.basename(record.source || ''),
+          model: record.model || '',
+          params: { scale: record.scale, mediaKind: record.kind },
+          createdAt: record.createdAt || record.startedAt || now,
+          startedAt: record.startedAt || now,
+          completedAt: now,
+          elapsedMs,
+          elapsedS: Number((elapsedMs / 1000).toFixed(1)),
+          error: '已取消',
+        }).catch(() => undefined)
+      }
       pushState(true)
       return sendJson(res, 200, { id: record.id, status: record.status })
     }

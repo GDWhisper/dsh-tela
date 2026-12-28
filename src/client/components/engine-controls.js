@@ -809,7 +809,7 @@ function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
   const isModelPage = Boolean(pageId && pageId !== 'upscale')
   if (!isModelPage) {
   const tabLabel = tab === 'outputs' ? '视频库'
-    : (tab === 'images' ? '图片库' : (tab === 'logs' ? '引擎日志' : (MODEL_PAGE_LABELS[pageId] || '当前功能')))
+    : (tab === 'images' ? '图片库' : (tab === 'history' ? '生成历史' : (tab === 'logs' ? '引擎日志' : (MODEL_PAGE_LABELS[pageId] || '当前功能'))))
     const viewLabel = pageId ? '当前功能' : '当前页签'
     let tone = c.idle
     let stateText = tab === 'upscale' ? '超分不需要启动生成引擎' : '引擎未启动'

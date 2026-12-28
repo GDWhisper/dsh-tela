@@ -1222,6 +1222,11 @@ Object.assign(EN_DICT, {
   '生成中…': 'Generating…',
   '上次生成失败：': 'Last generation failed: ',
   '当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。': 'No new images generated on this tab yet; view saved images in the Image Library at top right.',
+  '生成历史': 'History',
+  '耗时': 'Elapsed',
+  '详情': 'Details',
+  '没有耗时记录': 'No timing record',
+  '查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。': 'Browse generation records, elapsed times, model settings, prompts, and failures across all workflows.',
 })
 
 export { EN_DICT }

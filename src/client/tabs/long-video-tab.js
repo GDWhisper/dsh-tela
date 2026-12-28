@@ -1,6 +1,6 @@
 // Long-video workflow tab: multi-segment serial generation and AI-assisted script planning.
 import { h, uiLang } from '../i18n/runtime.js'
-import { API, c, mono, RATIOS, call } from '../api.js'
+import { API, c, mono, RATIOS, call, formatElapsed, formatShortTime } from '../api.js'
 import { field, input, NumberBox } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
@@ -12,7 +12,7 @@ export function renderLongVideoTab(ctx) {
     imageBusyNow, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot,
     longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment,
     promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm,
-    setLongSegmentCount, setLongSlot, setPlaying, setZoom, shellRef, splitLongMaster,
+    setLongSegmentCount, setLongSlot, setMetaDetail, setPlaying, setZoom, shellRef, splitLongMaster,
     startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
   } = ctx
   const longMode = longForm.mode === 'manual' ? 'manual' : 'auto'
@@ -113,7 +113,14 @@ export function renderLongVideoTab(ctx) {
   const finishedLongVideos = (outputs || [])
     .filter((file) => (file.meta && file.meta.source === 'long-video')
       || /^(?:长视频|long-video)-\d{4}-\d{4}(?:_\d+)?\.mp4$/i.test(String(file.name || '')))
-    .slice(0, 1)
+    .slice(0, 10)
+  const longElapsedS = longFilmInfo.elapsedS !== undefined && longFilmInfo.elapsedS !== null
+    ? Number(longFilmInfo.elapsedS)
+    : (longFilmInfo.finishedAt && longFilmInfo.startedAt
+      ? Math.max(0, (longFilmInfo.finishedAt - longFilmInfo.startedAt) / 1000)
+      : (longFilmInfo.running && longFilmInfo.startedAt
+        ? Math.max(0, (Date.now() - longFilmInfo.startedAt) / 1000)
+        : null))
   const longVideoView = () => h('div', { style: { display: 'grid', gap: 14 } },
     h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' } },
       h('div', { style: { fontSize: 14, fontWeight: 600, color: c.text } }, '长视频'),
@@ -400,9 +407,10 @@ export function renderLongVideoTab(ctx) {
       longFilmJob ? h('div', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
         '当前任务 ' + (longFilmJob.status || '') + ' · ' + Math.round(longFilmJob.progress || 0) + '%'
           + (longFilmJob.error ? ' · ' + longFilmJob.error : '')) : null,
-      h('div', { style: { fontSize: 11.5, color: c.text2 } },
-        '已完成 ' + (longFilmInfo.clips || []).length + ' 段'
-          + (longFilmInfo.cancelRequested ? ' · 已请求停止（当前段跑完后停）' : '')),
+      h('div', { style: { fontSize: 11.5, color: c.text2, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+        h('span', null, '已完成 ' + (longFilmInfo.clips || []).length + ' 段'),
+        longElapsedS !== null ? h('span', null, '· ' + (uiLang === 'en' ? 'Elapsed ' : '已耗时 ') + formatElapsed(longElapsedS, uiLang)) : null,
+        longFilmInfo.cancelRequested ? h('span', null, '· ' + (uiLang === 'en' ? 'Stop requested (will stop after the current clip)' : '已请求停止（当前段跑完后停）')) : null),
       h('div', { style: { display: 'flex', gap: 8 } },
         h('button', {
           type: 'button', disabled: Boolean(longFilmInfo.cancelRequested), onClick: cancelLongFilm,
@@ -418,13 +426,18 @@ export function renderLongVideoTab(ctx) {
             background: c.layer2, display: 'grid', gap: 8,
           },
         },
-        longFilmInfo.error ? h('div', { style: { fontSize: 12, color: c.error } }, '失败：' + longFilmInfo.error) : null,
-        longFilmInfo.cancelled ? h('div', { style: { fontSize: 12, color: c.warn } },
-          '已停止；已经完成的段落保留在视频库。') : null,
+        longFilmInfo.error ? h('div', { style: { fontSize: 12, color: c.error } },
+          (uiLang === 'en' ? 'Failed: ' : '失败：') + longFilmInfo.error
+          + (longElapsedS !== null ? (uiLang === 'en' ? ' (' : '（耗时 ') + formatElapsed(longElapsedS, uiLang) + (uiLang === 'en' ? ')' : '）') : '')) : null,
+        longFilmInfo.cancelled ? h('div', { style: { fontSize: 12, color: c.warn, display: 'flex', gap: 6, flexWrap: 'wrap' } },
+          h('span', null, '已停止；已经完成的段落保留在视频库。'),
+          longElapsedS !== null ? h('span', null, (uiLang === 'en' ? 'Elapsed ' : '已耗时 ') + formatElapsed(longElapsedS, uiLang)) : null) : null,
         longFilmInfo.output ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
           h('span', { style: { fontSize: 12, color: c.text } },
             '已合并：' + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop())
               + (longFilmInfo.mode === 'reencode' ? '（参数不一致，已重新编码）' : (longFilmInfo.mode === 'copy' ? '（无损拼接）' : ''))),
+          longElapsedS !== null ? h('span', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
+            '· ' + (uiLang === 'en' ? 'Total ' : '总耗时 ') + formatElapsed(longElapsedS, uiLang)) : null,
           h('button', {
             type: 'button',
             onClick: () => setPlaying({
@@ -466,35 +479,57 @@ export function renderLongVideoTab(ctx) {
       h('div', { style: { display: 'grid', gap: 6 } },
         h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '已完成的长视频'),
         finishedLongVideos.length
-          ? finishedLongVideos.map((file) => h('div', {
-            key: file.path,
-            style: {
-              display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '5px 8px', borderRadius: 8,
-              border: '1px solid ' + c.border, background: c.layer2, fontSize: 12, minWidth: 0,
+          ? finishedLongVideos.map((file) => {
+            const meta = file.meta || {}
+            const clipElapsed = meta.elapsedS !== undefined && meta.elapsedS !== null
+              ? formatElapsed(meta.elapsedS, uiLang) : ''
+            const infoParts = [
+              meta.clipCount ? (meta.clipCount + (uiLang === 'en' ? ' clips' : ' 段')) : '',
+              clipElapsed ? ((uiLang === 'en' ? '' : '耗时 ') + clipElapsed) : '',
+              file.at ? formatShortTime(file.at, uiLang) : '',
+            ].filter(Boolean).join(' · ')
+            return h('div', {
+              key: file.path,
+              style: {
+                display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '5px 8px', borderRadius: 8,
+                border: '1px solid ' + c.border, background: c.layer2, fontSize: 12, minWidth: 0,
+              },
             },
-          },
-          h('span', {
-            title: file.path,
-            style: {
-              flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap', fontFamily: mono, color: c.text,
-            },
-          }, file.name),
-          h('span', { style: { fontSize: 11, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' } },
-            file.at ? new Date(file.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''),
-          h('button', {
-            type: 'button',
-            onClick: () => setPlaying({
-              name: file.name, url: API + '/clip?path=' + encodeURIComponent(file.path),
-              saved: true, path: file.path,
-            }),
-            style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
-          }, '播放'),
-          h('button', {
-            type: 'button',
-            onClick: () => run(async () => { await call('POST', '/reveal', { path: file.path }) }),
-            style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
-          }, '文件夹')))
+            h('span', {
+              title: file.path,
+              style: {
+                flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap', fontFamily: mono, color: c.text,
+              },
+            }, file.name),
+            h('span', { style: { fontSize: 11, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' } },
+              infoParts),
+            setMetaDetail ? h('button', {
+              type: 'button',
+              onClick: () => setMetaDetail(Object.assign({
+                kind: 'long-video',
+                name: meta.name || file.name,
+                file: file.name,
+                path: file.path,
+                bytes: file.bytes,
+                savedAt: file.at,
+              }, meta)),
+              style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
+            }, uiLang === 'en' ? 'Details' : '详情') : null,
+            h('button', {
+              type: 'button',
+              onClick: () => setPlaying({
+                name: file.name, url: API + '/clip?path=' + encodeURIComponent(file.path),
+                saved: true, path: file.path,
+              }),
+              style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
+            }, '播放'),
+            h('button', {
+              type: 'button',
+              onClick: () => run(async () => { await call('POST', '/reveal', { path: file.path }) }),
+              style: Object.assign({}, segmentAction, { whiteSpace: 'nowrap', flex: '0 0 auto' }),
+            }, '文件夹'))
+          })
           : h('div', { style: { fontSize: 11.5, color: c.text2 } }, '还没有完成的长视频'))
     )
   )

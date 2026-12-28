@@ -169,6 +169,9 @@ export function createRoutes(ctx) {
       try {
         await fsp.unlink(target)
         probeCache.delete(target)
+        if (services.history) {
+          await services.history.deleteIndexEntries([path.basename(target)]).catch(() => undefined)
+        }
         diag(`deleted ${path.basename(target)}`)
         return sendJson(res, 200, { deleted: true })
       } catch (error) {
@@ -196,8 +199,42 @@ export function createRoutes(ctx) {
           failed.push({ path: path.basename(target), error: String((error && error.message) || error) })
         }
       }
+      if (deleted.length && services.history) {
+        await services.history.deleteIndexEntries(deleted).catch(() => undefined)
+      }
       diag(`deleted ${deleted.length} file(s)${failed.length ? ', ' + failed.length + ' failed' : ''}`)
       return sendJson(res, 200, { deleted, failed })
+    }
+
+    // Persistent generation history (completed / failed / cancelled across all workflows).
+    if (sub === '/history' && method === 'GET') {
+      const size = Math.max(1, Math.min(200, Number(url.searchParams.get('size')) || 50))
+      const page = Number(url.searchParams.get('page')) || 1
+      const kind = url.searchParams.get('kind') || 'all'
+      const status = url.searchParams.get('status') || 'all'
+      const q = url.searchParams.get('q') || ''
+      return sendJson(res, 200, await services.history.listHistory({ page, size, kind, status, q }))
+    }
+
+    if (sub === '/history/item' && method === 'GET') {
+      const id = url.searchParams.get('id') || ''
+      if (!id) return sendJson(res, 400, { error: 'missing id' })
+      const entry = await services.history.getHistoryEntry(id)
+      if (!entry) return sendJson(res, 404, { error: '没有找到这条历史记录' })
+      return sendJson(res, 200, { item: entry })
+    }
+
+    if (sub === '/history/delete' && method === 'POST') {
+      const body = await readJsonBody(req).catch(() => ({}))
+      const ids = Array.isArray(body.ids) ? body.ids : (body.id ? [body.id] : [])
+      const removed = await services.history.deleteHistory(ids)
+      return sendJson(res, 200, { removed })
+    }
+
+    if (sub === '/history/clear' && method === 'POST') {
+      const body = await readJsonBody(req).catch(() => ({}))
+      const removed = await services.history.clearHistory(body.kind || 'all')
+      return sendJson(res, 200, { removed })
     }
 
     // Thumbnails and the zoom view read whatever image path the form holds.

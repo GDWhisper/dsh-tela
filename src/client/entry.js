@@ -109,6 +109,8 @@ import { createImageTabRenderers } from './tabs/image-tab.js'
 import { renderRemakeTab } from './tabs/remake-tab.js'
 import { renderSceneTab } from './tabs/scene-tab.js'
 import { renderLibraryTab } from './tabs/library-tab.js'
+import { renderHistoryTab } from './tabs/history-tab.js'
+import { MetaDetailModal } from './modals/meta-detail-modal.js'
 import { renderPresetModal } from './modals/preset-modal.js'
 import { renderEngineSettingsModal, renderWorkbenchSettingsModal } from './modals/settings-modals.js'
 import { renderLlmModal } from './modals/llm-modal.js'
@@ -758,6 +760,8 @@ return Boolean(
   const [imagePageInfo, setImagePageInfo] = React.useState({ page: 1, pages: 1, total: 0 })
   const [pendingImageDelete, setPendingImageDelete] = React.useState(null)
   const [imageSelected, setImageSelected] = React.useState({})
+  const [metaDetail, setMetaDetail] = React.useState(null)
+  const [historyRefreshTick, setHistoryRefreshTick] = React.useState(0)
   async function loadImageLibrary(targetPage) {
     const info = await call('GET', '/images?page=' + targetPage + '&size=48')
     setImageClips(info.images || [])
@@ -2174,6 +2178,7 @@ return Boolean(
       if (info.page !== page) setPage(info.page)
     }
     if (tab === 'images') await loadImageLibrary(imagePage)
+    if (tab === 'history') setHistoryRefreshTick((tick) => tick + 1)
     flash('已刷新当前数据', c.ok)
   })
 
@@ -3056,7 +3061,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
   // 首尾帧 and 参考图 are separate queues: different checkpoint, different
   // material, and a preset that only applies after a restart.
   const tabs = [['fl', '首尾帧'], ['ref', '参考图'], ['image', '文生图'], ['imgedit', '图生图'], ['redraw', '重绘'], ['feature', '长视频'], ['remake', '人物替换'], ['scene', '场景替换'], ['upscale', '超分']]
-  const utilityTabs = [['outputs', '视频库'], ['images', '图片库'], ['logs', '引擎日志']]
+  const utilityTabs = [['outputs', '视频库'], ['images', '图片库'], ['history', '生成历史'], ['logs', '引擎日志']]
   const tabLabelOf = (targetId) => {
     const match = tabs.concat(utilityTabs).find(([id]) => id === targetId)
     return match ? match[1] : targetId
@@ -3265,7 +3270,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     openModelEditor(targetPage, (info && info.activeVersionId) || '')
   }
   const hasOpenModal = Boolean(
-    playing || (tab === 'remake' && remakeTool) || presetForm || settingsForm || llmModal || llmDeleteConfirm
+    playing || metaDetail || (tab === 'remake' && remakeTool) || presetForm || settingsForm || llmModal || llmDeleteConfirm
     || comfyDirHint || zoom || (redrawMaskOpen && imageRedrawSource) || helpModal
     || mergeList || presetCloseOpen || modelConfigHome || modelEditor
     || promptManager || imageTemplateManager || preflight || clearOpen
@@ -3376,7 +3381,8 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setImageRedrawPromptBusy, setImageRedrawPromptSettings, setImageRedrawPromptUndo,
     setImageRedrawSeed, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected,
     setImageTextPromptSettings, setLlmDeleteConfirm, setLlmModal, setLongForm, setLongSegmentCount,
-    setLongSlot, setMergeList, setPendingImageDelete, setPlaying, setPresetForm,
+    setLongSlot, setMergeList, setMetaDetail, setPendingImageDelete, setPlaying, setPresetForm,
+    historyRefreshTick,
     setPresetTextEncoder, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt,
     setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH,
     setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen,
@@ -3838,7 +3844,8 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
         ),
       ) : null,
       tab === 'outputs' ? renderLibraryTab(panelViewCtx) : null,
-  tab === 'images' ? imageLibraryView() : null,
+      tab === 'images' ? imageLibraryView() : null,
+      tab === 'history' ? renderHistoryTab(panelViewCtx) : null,
   tab === 'feature' ? longVideoView() : null,
   tab === 'image' ? imageView('text') : null,
   tab === 'imgedit' ? imageView('edit') : null,
@@ -3905,6 +3912,14 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       key: playing.url,
       playing,
       onClose: () => setPlaying(null),
+      onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
+    }) : null,
+    metaDetail ? h(MetaDetailModal, {
+      item: metaDetail,
+      flash,
+      onClose: () => setMetaDetail(null),
+      onPlay: (target) => setPlaying(target),
+      onZoom: (target) => setZoom(target),
       onReveal: (target) => run(async () => { await call('POST', '/reveal', { path: target }) }),
     }) : null,
     remakeToolOverlay,

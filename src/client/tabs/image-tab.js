@@ -1,7 +1,7 @@
 // H3-Image workflows (text-to-image, image-edit, redraw) and image library tab.
 import React from 'react'
-import { h } from '../i18n/runtime.js'
-import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
+import { h, uiLang } from '../i18n/runtime.js'
+import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, formatElapsed, formatShortTime, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot, ImageAddTile } from '../components/media-slots.js'
 import { MaskSlot } from '../components/mask-editor.js'
@@ -30,9 +30,10 @@ export function createImageTabRenderers(ctx) {
     setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
     setImageRedrawPromptBusy, setImageRedrawPromptSettings, setImageRedrawPromptUndo,
     setImageRedrawSeed, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected,
-    setImageTextPromptSettings, setPendingImageDelete, setTab, setZoom, state, toggleImageSelected,
+    setImageTextPromptSettings, setMetaDetail, setPendingImageDelete, setTab, setZoom, state, toggleImageSelected,
     workInProgress, navigateTab, returnOrigin, returnFromLibrary,
   } = ctx
+  const en = uiLang === 'en'
 
   // --- H3-Image tab ---------------------------------------------------------
   const imageView = (mode = 'text') => {
@@ -871,21 +872,48 @@ export function createImageTabRenderers(ctx) {
         }, row.name || 'image'),
         ),
         (() => {
+          const elapsedText = row.elapsedS !== undefined && row.elapsedS !== null
+            ? formatElapsed(row.elapsedS, uiLang) : ''
           const resultFacts = [
             (row.mode || 'text') === 'edit'
               ? '图生图'
               : ((row.mode || 'text') === 'redraw' ? '重绘' : '文生图'),
             row.width && row.height ? row.width + '×' + row.height : row.size,
+            elapsedText ? (en ? elapsedText : '用时 ' + elapsedText) : '',
             row.seed !== undefined && row.seed !== null && row.seed !== '' ? '种子 ' + row.seed : '',
             row.bytes ? (Math.round(row.bytes / 1024) + ' KB') : '',
           ].filter(Boolean).join(' · ')
-          return h('div', {
-            title: resultFacts,
-            style: {
-              fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
-              overflow: 'hidden', textOverflow: 'ellipsis',
+          const subMeta = [
+            row.model || '',
+            row.completedAt || row.at ? formatShortTime(row.completedAt || row.at, uiLang) : '',
+          ].filter(Boolean).join(' · ')
+          return h('div', { style: { display: 'grid', gap: 3 } },
+            h('div', {
+              title: resultFacts,
+              style: {
+                fontSize: 10.5, color: c.text2, whiteSpace: 'nowrap',
+                overflow: 'hidden', textOverflow: 'ellipsis',
+              },
+            }, resultFacts),
+            subMeta || setMetaDetail ? h('div', {
+              style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: c.text2 },
             },
-          }, resultFacts)
+            subMeta ? h('span', {
+              title: subMeta,
+              style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+            }, subMeta) : h('span', { style: { flex: 1 } }),
+            setMetaDetail ? h('button', {
+              type: 'button',
+              onClick: () => setMetaDetail(Object.assign({
+                kind: 'image',
+                file: row.name,
+              }, row)),
+              style: {
+                padding: '2px 7px', borderRadius: 6, fontSize: 10.5, cursor: 'pointer',
+                border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
+                flex: '0 0 auto',
+              },
+            }, en ? 'Details' : '详情') : null) : null)
         })())))
         : h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.6 } },
           '当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。')
@@ -930,15 +958,24 @@ export function createImageTabRenderers(ctx) {
     const imageCard = (file) => {
       const meta = file.meta || {}
       const isSelected = Boolean(imageSelected[file.path])
+      const elapsedText = meta.elapsedS !== undefined && meta.elapsedS !== null
+        ? formatElapsed(meta.elapsedS, uiLang) : ''
       const facts = [
         meta.mode === 'edit' ? '图生图'
           : (meta.mode === 'redraw' ? '重绘'
             : (meta.mode === 'text' ? '文生图'
               : (meta.mode === 'upscale' ? '超分' + (meta.scale ? ' ×' + meta.scale : '') : ''))),
         meta.width && meta.height ? meta.width + '×' + meta.height : (meta.size || ''),
+        elapsedText ? (en ? elapsedText : '用时 ' + elapsedText) : '',
         meta.seed !== undefined && meta.seed !== null ? '种子 ' + meta.seed : '',
         file.bytes ? (Math.round(file.bytes / 1024) + ' KB') : '',
       ].filter(Boolean).join(' · ')
+      const subTip = [
+        meta.model ? (en ? 'Model: ' : '模型：') + meta.model : '',
+        elapsedText ? (en ? 'Elapsed: ' : '耗时：') + elapsedText : '',
+        meta.promptHead || '',
+        file.path,
+      ].filter(Boolean).join('\n')
       const cardAction = (label, onClick, danger) => h('button', {
         type: 'button', onClick,
         style: Object.assign({}, actionStyle, danger
@@ -1004,7 +1041,7 @@ export function createImageTabRenderers(ctx) {
         },
       })),
       h('div', {
-        title: meta.promptHead || file.path,
+        title: subTip,
         style: {
           minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           fontFamily: mono, fontSize: 11.5, color: c.text,
@@ -1019,6 +1056,14 @@ export function createImageTabRenderers(ctx) {
       }, facts),
       h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
         cardAction('查看', () => setZoom({ path: file.path })),
+        setMetaDetail ? cardAction(en ? 'Details' : '详情', () => setMetaDetail(Object.assign({
+          kind: meta.mode === 'upscale' ? 'upscale' : 'image',
+          name: meta.name || file.name,
+          file: file.name,
+          path: file.path,
+          bytes: file.bytes,
+          savedAt: file.at,
+        }, meta))) : null,
         cardAction('文件夹', () => run(async () => {
           await call('POST', '/reveal', { path: file.path })
         })),

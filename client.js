@@ -52,7 +52,7 @@ var __dshTelaPlugin = (() => {
   __export(entry_exports, {
     default: () => entry_default
   });
-  var import_react18 = __toESM(require_react(), 1);
+  var import_react20 = __toESM(require_react(), 1);
 
   // src/client/i18n/runtime.js
   var import_react = __toESM(require_react(), 1);
@@ -1281,7 +1281,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     "正在启动或切换引擎，请稍候…": "Starting or switching the engine, please wait…",
     "生成中…": "Generating…",
     "上次生成失败：": "Last generation failed: ",
-    "当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。": "No new images generated on this tab yet; view saved images in the Image Library at top right."
+    "当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。": "No new images generated on this tab yet; view saved images in the Image Library at top right.",
+    "生成历史": "History",
+    "耗时": "Elapsed",
+    "详情": "Details",
+    "没有耗时记录": "No timing record",
+    "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。": "Browse generation records, elapsed times, model settings, prompts, and failures across all workflows."
   });
 
   // src/client/i18n/dynamic-rules.js
@@ -1331,7 +1336,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^当前显卡（(.+?)）不支持 NVFP4（仅 RTX 50 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 INT8 或 INT4\/W4A8。$/, (match) => "Current GPU (" + match[1] + ") does not support NVFP4 (RTX 50 Blackwell / PRO 6000 / GB10 only); choose INT8 or INT4/W4A8."],
       [/^当前组合已对齐：([A-Z0-9]+) 主模型 \+ ([A-Z0-9]+) 文本编码器(.*)。$/, (match) => "Stack aligned: " + match[1] + " checkpoint + " + match[2] + " text encoder" + translateString2(match[3], false) + "."],
       [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => "Mixed tiers: " + match[1] + " checkpoint + " + match[2] + " text encoder (allowed by Tela, though matching tiers balance VRAM and speed better)."],
-      [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => "Split into " + match[1] + " clips and filled into the clip prompt boxes below"]
+      [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => "Split into " + match[1] + " clips and filled into the clip prompt boxes below"],
+      [/^用时 (.+)$/, (match) => "Elapsed " + match[1]],
+      [/^生成耗时：(.+)$/, (match) => "Generation time: " + match[1]]
     ];
     return DYNAMIC_RULES2;
   }
@@ -1634,7 +1641,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-job-error{flex:0 1 auto;max-width:100%;font-size:11px;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere;line-height:1.45}",
       // Video library table (desktop) -> stacked cards (narrow container).
       ".tw-lib-table{width:100%;min-width:0;display:grid;gap:0;overflow-x:auto}",
-      ".tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:24px minmax(110px,1fr) 50px 80px 80px 64px 92px minmax(196px,410px);gap:8px;align-items:center;min-width:0}",
+      ".tw-lib-head,.tw-lib-row{display:grid;grid-template-columns:24px minmax(110px,1fr) 48px 60px 78px 78px 62px 90px minmax(220px,430px);gap:8px;align-items:center;min-width:0}",
       ".tw-lib-head{padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}",
       ".tw-lib-row{padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".tw-lib-check{display:flex;align-items:center}",
@@ -1642,6 +1649,24 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-lib-stat{text-align:right;white-space:nowrap}",
       ".tw-lib-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;min-width:0}",
       ".tw-lib-stats{display:contents}",
+      // History table and metadata detail modal.
+      ".tw-hist-table{width:100%;min-width:0;display:grid;gap:0;overflow-x:auto}",
+      ".tw-hist-head,.tw-hist-row{display:grid;grid-template-columns:126px minmax(150px,1fr) 110px 72px 58px 94px minmax(136px,168px);gap:8px;align-items:center;min-width:0}",
+      ".tw-hist-head{padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:600}",
+      ".tw-hist-row{padding:8px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-hist-kind{font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".tw-hist-main{min-width:0;display:grid;gap:2px}",
+      ".tw-hist-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-weight:500}",
+      ".tw-hist-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-hist-err{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-state-error-primary)}",
+      ".tw-hist-stats{display:contents}",
+      ".tw-hist-stat{text-align:right;white-space:nowrap}",
+      ".tw-hist-model{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}",
+      ".tw-hist-actions{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;min-width:0}",
+      ".tw-meta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}",
+      ".tw-meta-cell{display:grid;gap:2px;padding:7px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-width:0}",
+      ".tw-meta-label{font-size:10.5px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-meta-val{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       // Indeterminate stripe: tela gives no percentage when stderr is a pipe.
       ".tw-indet{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border-radius:999px}",
       '.tw-indet::after{content:"";position:absolute;top:0;bottom:0;width:38%;border-radius:999px;',
@@ -1963,6 +1988,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions{grid-column:2;justify-content:flex-start;gap:5px;margin-top:4px}',
       '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
       '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-hist-head{display:none}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-hist-row{grid-template-columns:minmax(0,1fr);gap:5px;padding:10px 2px}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-hist-stats{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-hist-stat{text-align:left}',
+      '.tw-shell[data-tw-narrow~="900"] .tw-hist-actions{justify-content:flex-start}',
       '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-strip:not(.no-sys) .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
       '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-engine-model-wrap{display:grid;gap:8px}',
       '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-engine-model-action{max-width:none}',
@@ -2504,6 +2534,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     upscale: "放大已有视频或图片；不需要启动生成引擎，开始前若有引擎在运行则先停止。",
     outputs: "播放、查看、删除和合并已经保存的视频。",
     images: "查看、打开文件夹和删除已经保存的图片。",
+    history: "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。",
     logs: "查看引擎运行日志；启动或切换异常时先看这里。"
   };
   function engineSessionText(pages, engine) {
@@ -2795,6 +2826,53 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
     return nextBase === base ? "" : dir + nextBase;
   }, "replaceDwdStepPath");
+  var formatElapsed = /* @__PURE__ */ __name((seconds, lang = "zh") => {
+    const value = Number(seconds);
+    if (!Number.isFinite(value) || value < 0) return "";
+    const en = lang === "en";
+    if (value < 60) {
+      const rounded = value >= 10 || Number.isInteger(value) ? Math.round(value) : Number(value.toFixed(1));
+      return en ? rounded + "s" : rounded + "秒";
+    }
+    const total = Math.round(value);
+    const hours = Math.floor(total / 3600);
+    const mins = Math.floor(total % 3600 / 60);
+    const secs = total % 60;
+    if (hours > 0) {
+      return en ? hours + "h " + String(mins).padStart(2, "0") + "m" : hours + "时" + String(mins).padStart(2, "0") + "分";
+    }
+    return en ? mins + "m " + String(secs).padStart(2, "0") + "s" : mins + "分" + String(secs).padStart(2, "0") + "秒";
+  }, "formatElapsed");
+  var formatShortTime = /* @__PURE__ */ __name((ms, lang = "zh") => {
+    const num = Number(ms);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    try {
+      return new Date(num).toLocaleString(lang === "en" ? "en-US" : "zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    } catch {
+      return "";
+    }
+  }, "formatShortTime");
+  var formatFullTime = /* @__PURE__ */ __name((ms, lang = "zh") => {
+    const num = Number(ms);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    try {
+      return new Date(num).toLocaleString(lang === "en" ? "en-US" : "zh-CN", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    } catch {
+      return "";
+    }
+  }, "formatFullTime");
   var shortStamp = /* @__PURE__ */ __name(() => {
     const d = /* @__PURE__ */ new Date();
     const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
@@ -7220,7 +7298,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     ), "renderBar");
     const isModelPage = Boolean(pageId && pageId !== "upscale");
     if (!isModelPage) {
-      const tabLabel = tab === "outputs" ? "视频库" : tab === "images" ? "图片库" : tab === "logs" ? "引擎日志" : MODEL_PAGE_LABELS[pageId] || "当前功能";
+      const tabLabel = tab === "outputs" ? "视频库" : tab === "images" ? "图片库" : tab === "history" ? "生成历史" : tab === "logs" ? "引擎日志" : MODEL_PAGE_LABELS[pageId] || "当前功能";
       const viewLabel = pageId ? "当前功能" : "当前页签";
       let tone2 = c.idle;
       let stateText2 = tab === "upscale" ? "超分不需要启动生成引擎" : "引擎未启动";
@@ -12474,6 +12552,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setLongForm,
       setLongSegmentCount,
       setLongSlot,
+      setMetaDetail,
       setPlaying,
       setZoom,
       shellRef,
@@ -12599,7 +12678,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const longSecondValues = longForm.segments.map((seg) => String(seg.seconds));
     const longUniformSeconds = longSecondValues.every((value) => value === longSecondValues[0]) ? longSecondValues[0] : "";
     const longTotalSeconds = longForm.segments.reduce((sum, seg) => sum + framesFor(longShotOf(seg)) / 24, 0);
-    const finishedLongVideos = (outputs || []).filter((file) => file.meta && file.meta.source === "long-video" || /^(?:长视频|long-video)-\d{4}-\d{4}(?:_\d+)?\.mp4$/i.test(String(file.name || ""))).slice(0, 1);
+    const finishedLongVideos = (outputs || []).filter((file) => file.meta && file.meta.source === "long-video" || /^(?:长视频|long-video)-\d{4}-\d{4}(?:_\d+)?\.mp4$/i.test(String(file.name || ""))).slice(0, 10);
+    const longElapsedS = longFilmInfo.elapsedS !== void 0 && longFilmInfo.elapsedS !== null ? Number(longFilmInfo.elapsedS) : longFilmInfo.finishedAt && longFilmInfo.startedAt ? Math.max(0, (longFilmInfo.finishedAt - longFilmInfo.startedAt) / 1e3) : longFilmInfo.running && longFilmInfo.startedAt ? Math.max(0, (Date.now() - longFilmInfo.startedAt) / 1e3) : null;
     const longVideoView = /* @__PURE__ */ __name(() => h(
       "div",
       { style: { display: "grid", gap: 14 } },
@@ -12993,8 +13073,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           ) : null,
           h(
             "div",
-            { style: { fontSize: 11.5, color: c.text2 } },
-            "已完成 " + (longFilmInfo.clips || []).length + " 段" + (longFilmInfo.cancelRequested ? " · 已请求停止（当前段跑完后停）" : "")
+            { style: { fontSize: 11.5, color: c.text2, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
+            h("span", null, "已完成 " + (longFilmInfo.clips || []).length + " 段"),
+            longElapsedS !== null ? h("span", null, "· " + (uiLang === "en" ? "Elapsed " : "已耗时 ") + formatElapsed(longElapsedS, uiLang)) : null,
+            longFilmInfo.cancelRequested ? h("span", null, "· " + (uiLang === "en" ? "Stop requested (will stop after the current clip)" : "已请求停止（当前段跑完后停）")) : null
           ),
           h(
             "div",
@@ -13022,11 +13104,16 @@ You can let the plugin move the path and save, or continue saving with the curre
               gap: 8
             }
           },
-          longFilmInfo.error ? h("div", { style: { fontSize: 12, color: c.error } }, "失败：" + longFilmInfo.error) : null,
+          longFilmInfo.error ? h(
+            "div",
+            { style: { fontSize: 12, color: c.error } },
+            (uiLang === "en" ? "Failed: " : "失败：") + longFilmInfo.error + (longElapsedS !== null ? (uiLang === "en" ? " (" : "（耗时 ") + formatElapsed(longElapsedS, uiLang) + (uiLang === "en" ? ")" : "）") : "")
+          ) : null,
           longFilmInfo.cancelled ? h(
             "div",
-            { style: { fontSize: 12, color: c.warn } },
-            "已停止；已经完成的段落保留在视频库。"
+            { style: { fontSize: 12, color: c.warn, display: "flex", gap: 6, flexWrap: "wrap" } },
+            h("span", null, "已停止；已经完成的段落保留在视频库。"),
+            longElapsedS !== null ? h("span", null, (uiLang === "en" ? "Elapsed " : "已耗时 ") + formatElapsed(longElapsedS, uiLang)) : null
           ) : null,
           longFilmInfo.output ? h(
             "div",
@@ -13036,6 +13123,11 @@ You can let the plugin move the path and save, or continue saving with the curre
               { style: { fontSize: 12, color: c.text } },
               "已合并：" + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop()) + (longFilmInfo.mode === "reencode" ? "（参数不一致，已重新编码）" : longFilmInfo.mode === "copy" ? "（无损拼接）" : "")
             ),
+            longElapsedS !== null ? h(
+              "span",
+              { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
+              "· " + (uiLang === "en" ? "Total " : "总耗时 ") + formatElapsed(longElapsedS, uiLang)
+            ) : null,
             h("button", {
               type: "button",
               onClick: /* @__PURE__ */ __name(() => setPlaying({
@@ -13105,58 +13197,79 @@ You can let the plugin move the path and save, or continue saving with the curre
           "div",
           { style: { display: "grid", gap: 6 } },
           h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, "已完成的长视频"),
-          finishedLongVideos.length ? finishedLongVideos.map((file) => h(
-            "div",
-            {
-              key: file.path,
-              style: {
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                flexWrap: "wrap",
-                padding: "5px 8px",
-                borderRadius: 8,
-                border: "1px solid " + c.border,
-                background: c.layer2,
-                fontSize: 12,
-                minWidth: 0
-              }
-            },
-            h("span", {
-              title: file.path,
-              style: {
-                flex: "1 1 160px",
-                minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontFamily: mono,
-                color: c.text
-              }
-            }, file.name),
-            h(
-              "span",
-              { style: { fontSize: 11, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto", fontVariantNumeric: "tabular-nums" } },
-              file.at ? new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""
-            ),
-            h("button", {
-              type: "button",
-              onClick: /* @__PURE__ */ __name(() => setPlaying({
-                name: file.name,
-                url: API + "/clip?path=" + encodeURIComponent(file.path),
-                saved: true,
-                path: file.path
-              }), "onClick"),
-              style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
-            }, "播放"),
-            h("button", {
-              type: "button",
-              onClick: /* @__PURE__ */ __name(() => run(async () => {
-                await call("POST", "/reveal", { path: file.path });
-              }), "onClick"),
-              style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
-            }, "文件夹")
-          )) : h("div", { style: { fontSize: 11.5, color: c.text2 } }, "还没有完成的长视频")
+          finishedLongVideos.length ? finishedLongVideos.map((file) => {
+            const meta = file.meta || {};
+            const clipElapsed = meta.elapsedS !== void 0 && meta.elapsedS !== null ? formatElapsed(meta.elapsedS, uiLang) : "";
+            const infoParts = [
+              meta.clipCount ? meta.clipCount + (uiLang === "en" ? " clips" : " 段") : "",
+              clipElapsed ? (uiLang === "en" ? "" : "耗时 ") + clipElapsed : "",
+              file.at ? formatShortTime(file.at, uiLang) : ""
+            ].filter(Boolean).join(" · ");
+            return h(
+              "div",
+              {
+                key: file.path,
+                style: {
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  padding: "5px 8px",
+                  borderRadius: 8,
+                  border: "1px solid " + c.border,
+                  background: c.layer2,
+                  fontSize: 12,
+                  minWidth: 0
+                }
+              },
+              h("span", {
+                title: file.path,
+                style: {
+                  flex: "1 1 160px",
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontFamily: mono,
+                  color: c.text
+                }
+              }, file.name),
+              h(
+                "span",
+                { style: { fontSize: 11, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto", fontVariantNumeric: "tabular-nums" } },
+                infoParts
+              ),
+              setMetaDetail ? h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => setMetaDetail(Object.assign({
+                  kind: "long-video",
+                  name: meta.name || file.name,
+                  file: file.name,
+                  path: file.path,
+                  bytes: file.bytes,
+                  savedAt: file.at
+                }, meta)), "onClick"),
+                style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
+              }, uiLang === "en" ? "Details" : "详情") : null,
+              h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => setPlaying({
+                  name: file.name,
+                  url: API + "/clip?path=" + encodeURIComponent(file.path),
+                  saved: true,
+                  path: file.path
+                }), "onClick"),
+                style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
+              }, "播放"),
+              h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => run(async () => {
+                  await call("POST", "/reveal", { path: file.path });
+                }), "onClick"),
+                style: Object.assign({}, segmentAction, { whiteSpace: "nowrap", flex: "0 0 auto" })
+              }, "文件夹")
+            );
+          }) : h("div", { style: { fontSize: 11.5, color: c.text2 } }, "还没有完成的长视频")
         )
       )
     ), "longVideoView");
@@ -14499,6 +14612,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageSeed,
       setImageSelected,
       setImageTextPromptSettings,
+      setMetaDetail,
       setPendingImageDelete,
       setTab,
       setZoom,
@@ -14509,6 +14623,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       returnOrigin,
       returnFromLibrary
     } = ctx;
+    const en = uiLang === "en";
     const imageView = /* @__PURE__ */ __name((mode = "text") => {
       const imageInput = {
         padding: "5px 10px",
@@ -15514,22 +15629,59 @@ You can let the plugin move the path and save, or continue saving with the curre
               }, row.name || "image")
             ),
             (() => {
+              const elapsedText = row.elapsedS !== void 0 && row.elapsedS !== null ? formatElapsed(row.elapsedS, uiLang) : "";
               const resultFacts = [
                 (row.mode || "text") === "edit" ? "图生图" : (row.mode || "text") === "redraw" ? "重绘" : "文生图",
                 row.width && row.height ? row.width + "×" + row.height : row.size,
+                elapsedText ? en ? elapsedText : "用时 " + elapsedText : "",
                 row.seed !== void 0 && row.seed !== null && row.seed !== "" ? "种子 " + row.seed : "",
                 row.bytes ? Math.round(row.bytes / 1024) + " KB" : ""
               ].filter(Boolean).join(" · ");
-              return h("div", {
-                title: resultFacts,
-                style: {
-                  fontSize: 10.5,
-                  color: c.text2,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis"
-                }
-              }, resultFacts);
+              const subMeta = [
+                row.model || "",
+                row.completedAt || row.at ? formatShortTime(row.completedAt || row.at, uiLang) : ""
+              ].filter(Boolean).join(" · ");
+              return h(
+                "div",
+                { style: { display: "grid", gap: 3 } },
+                h("div", {
+                  title: resultFacts,
+                  style: {
+                    fontSize: 10.5,
+                    color: c.text2,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis"
+                  }
+                }, resultFacts),
+                subMeta || setMetaDetail ? h(
+                  "div",
+                  {
+                    style: { display: "flex", alignItems: "center", gap: 6, fontSize: 10.5, color: c.text2 }
+                  },
+                  subMeta ? h("span", {
+                    title: subMeta,
+                    style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
+                  }, subMeta) : h("span", { style: { flex: 1 } }),
+                  setMetaDetail ? h("button", {
+                    type: "button",
+                    onClick: /* @__PURE__ */ __name(() => setMetaDetail(Object.assign({
+                      kind: "image",
+                      file: row.name
+                    }, row)), "onClick"),
+                    style: {
+                      padding: "2px 7px",
+                      borderRadius: 6,
+                      fontSize: 10.5,
+                      cursor: "pointer",
+                      border: "1px solid " + c.border,
+                      background: "transparent",
+                      color: c.text2,
+                      flex: "0 0 auto"
+                    }
+                  }, en ? "Details" : "详情") : null
+                ) : null
+              );
             })()
           ))) : h(
             "div",
@@ -15603,12 +15755,20 @@ You can let the plugin move the path and save, or continue saving with the curre
       const imageCard = /* @__PURE__ */ __name((file) => {
         const meta = file.meta || {};
         const isSelected = Boolean(imageSelected[file.path]);
+        const elapsedText = meta.elapsedS !== void 0 && meta.elapsedS !== null ? formatElapsed(meta.elapsedS, uiLang) : "";
         const facts = [
           meta.mode === "edit" ? "图生图" : meta.mode === "redraw" ? "重绘" : meta.mode === "text" ? "文生图" : meta.mode === "upscale" ? "超分" + (meta.scale ? " ×" + meta.scale : "") : "",
           meta.width && meta.height ? meta.width + "×" + meta.height : meta.size || "",
+          elapsedText ? en ? elapsedText : "用时 " + elapsedText : "",
           meta.seed !== void 0 && meta.seed !== null ? "种子 " + meta.seed : "",
           file.bytes ? Math.round(file.bytes / 1024) + " KB" : ""
         ].filter(Boolean).join(" · ");
+        const subTip = [
+          meta.model ? (en ? "Model: " : "模型：") + meta.model : "",
+          elapsedText ? (en ? "Elapsed: " : "耗时：") + elapsedText : "",
+          meta.promptHead || "",
+          file.path
+        ].filter(Boolean).join("\n");
         const cardAction = /* @__PURE__ */ __name((label, onClick, danger) => h("button", {
           type: "button",
           onClick,
@@ -15709,7 +15869,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             }
           })),
           h("div", {
-            title: meta.promptHead || file.path,
+            title: subTip,
             style: {
               minWidth: 0,
               overflow: "hidden",
@@ -15734,6 +15894,14 @@ You can let the plugin move the path and save, or continue saving with the curre
             "div",
             { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
             cardAction("查看", () => setZoom({ path: file.path })),
+            setMetaDetail ? cardAction(en ? "Details" : "详情", () => setMetaDetail(Object.assign({
+              kind: meta.mode === "upscale" ? "upscale" : "image",
+              name: meta.name || file.name,
+              file: file.name,
+              path: file.path,
+              bytes: file.bytes,
+              savedAt: file.at
+            }, meta))) : null,
             cardAction("文件夹", () => run(async () => {
               await call("POST", "/reveal", { path: file.path });
             })),
@@ -17262,6 +17430,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       run,
       selected,
       setMergeList,
+      setMetaDetail,
       setPlaying,
       setSelected,
       state,
@@ -17269,6 +17438,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       returnOrigin,
       returnFromLibrary
     } = ctx;
+    const en = uiLang === "en";
     return h(
       "section",
       {
@@ -17413,147 +17583,186 @@ You can let the plugin move the path and save, or continue saving with the curre
             ),
             h("span", null, "文件名"),
             h("span", { className: "tw-lib-stat" }, "时长"),
+            h("span", { className: "tw-lib-stat" }, en ? "Elapsed" : "耗时"),
             h("span", { className: "tw-lib-stat" }, "分辨率"),
             h("span", { className: "tw-lib-stat" }, "种子"),
             h("span", { className: "tw-lib-stat" }, "大小"),
             h("span", { className: "tw-lib-stat" }, "保存时间"),
             h("span", { className: "tw-lib-stat" }, "操作")
           ),
-          clips.map((file) => h(
-            "div",
-            {
-              key: file.path,
-              className: "tw-lib-row"
-            },
-            h(
-              "span",
-              { className: "tw-lib-check" },
-              h("input", {
-                type: "checkbox",
-                checked: Boolean(selected[file.path]),
-                onChange: /* @__PURE__ */ __name(() => toggleSelected(file.path), "onChange")
-              })
-            ),
-            h("span", {
-              title: file.path,
-              className: "tw-lib-name",
-              style: { fontFamily: mono }
-            }, file.name),
-            h(
+          clips.map((file) => {
+            const meta = file.meta || {};
+            const elapsedText = meta.elapsedS !== void 0 && meta.elapsedS !== null ? formatElapsed(meta.elapsedS, uiLang) : "";
+            const nameTip = [
+              file.path,
+              meta.model ? (en ? "Model: " : "模型：") + meta.model : "",
+              elapsedText ? (en ? "Elapsed: " : "耗时：") + elapsedText : "",
+              meta.promptHead ? meta.promptHead : ""
+            ].filter(Boolean).join("\n");
+            return h(
               "div",
-              { className: "tw-lib-stats" },
+              {
+                key: file.path,
+                className: "tw-lib-row"
+              },
               h(
                 "span",
-                { className: "tw-lib-stat", style: { fontFamily: mono } },
-                file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + "s" : "—"
+                { className: "tw-lib-check" },
+                h("input", {
+                  type: "checkbox",
+                  checked: Boolean(selected[file.path]),
+                  onChange: /* @__PURE__ */ __name(() => toggleSelected(file.path), "onChange")
+                })
               ),
-              h(
-                "span",
-                { className: "tw-lib-stat", style: { fontFamily: mono } },
-                file.probe && file.probe.width ? file.probe.width + "×" + file.probe.height : "—"
-              ),
-              // Seed comes from the library index: it is what makes a clip
-              // reproducible, so it belongs in the table.
               h("span", {
-                title: file.meta && file.meta.seed ? "种子 " + file.meta.seed : "没有种子记录",
-                className: "tw-lib-stat",
+                title: nameTip,
+                className: "tw-lib-name",
                 style: { fontFamily: mono }
-              }, file.meta && file.meta.seed ? file.meta.seed : "—"),
+              }, file.name),
               h(
-                "span",
-                { className: "tw-lib-stat" },
-                Math.round(file.bytes / 1024 / 102.4) / 10 + " MB"
+                "div",
+                { className: "tw-lib-stats" },
+                h(
+                  "span",
+                  { className: "tw-lib-stat", style: { fontFamily: mono } },
+                  file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + "s" : "—"
+                ),
+                h("span", {
+                  title: elapsedText ? (en ? "Generation time: " : "生成耗时：") + elapsedText : en ? "No timing record" : "没有耗时记录",
+                  className: "tw-lib-stat",
+                  style: { fontFamily: mono, color: elapsedText ? c.text : c.text2 }
+                }, elapsedText || "—"),
+                h(
+                  "span",
+                  { className: "tw-lib-stat", style: { fontFamily: mono } },
+                  file.probe && file.probe.width ? file.probe.width + "×" + file.probe.height : "—"
+                ),
+                // Seed comes from the library index: it is what makes a clip
+                // reproducible, so it belongs in the table.
+                h("span", {
+                  title: meta.seed ? "种子 " + meta.seed : "没有种子记录",
+                  className: "tw-lib-stat",
+                  style: { fontFamily: mono }
+                }, meta.seed ? meta.seed : "—"),
+                h(
+                  "span",
+                  { className: "tw-lib-stat" },
+                  Math.round(file.bytes / 1024 / 102.4) / 10 + " MB"
+                ),
+                h(
+                  "span",
+                  { className: "tw-lib-stat", style: { fontSize: 11 } },
+                  new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+                )
               ),
               h(
-                "span",
-                { className: "tw-lib-stat", style: { fontSize: 11 } },
-                new Date(file.at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+                "div",
+                { className: "tw-lib-actions" },
+                h("button", {
+                  type: "button",
+                  onClick: /* @__PURE__ */ __name(() => setPlaying({
+                    name: file.name,
+                    url: API + "/clip?path=" + encodeURIComponent(file.path),
+                    saved: true,
+                    path: file.path
+                  }), "onClick"),
+                  style: {
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    cursor: "pointer",
+                    border: "1px solid " + c.borderStrong,
+                    background: c.layer1,
+                    color: c.text
+                  }
+                }, "播放"),
+                setMetaDetail ? h("button", {
+                  type: "button",
+                  onClick: /* @__PURE__ */ __name(() => setMetaDetail(Object.assign({
+                    kind: meta.kind || "video",
+                    name: meta.name || file.name,
+                    file: file.name,
+                    path: file.path,
+                    bytes: file.bytes,
+                    savedAt: file.at,
+                    size: file.probe && file.probe.width ? file.probe.width + "x" + file.probe.height : meta.size || "",
+                    seconds: file.probe && file.probe.duration ? file.probe.duration : meta.seconds
+                  }, meta)), "onClick"),
+                  style: {
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    cursor: "pointer",
+                    border: "1px solid " + c.border,
+                    background: "transparent",
+                    color: c.text2,
+                    whiteSpace: "nowrap"
+                  }
+                }, en ? "Details" : "详情") : null,
+                h("button", {
+                  type: "button",
+                  onClick: /* @__PURE__ */ __name(() => run(async () => {
+                    await call("POST", "/reveal", { path: file.path });
+                  }), "onClick"),
+                  style: {
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    cursor: "pointer",
+                    border: "1px solid " + c.border,
+                    background: "transparent",
+                    color: c.text2,
+                    whiteSpace: "nowrap"
+                  }
+                }, "在文件夹中打开"),
+                h("button", {
+                  type: "button",
+                  onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "fl"), "onClick"),
+                  title: "提取这条视频的最后一帧，在首尾帧功能新建一个镜头并填成首帧",
+                  style: {
+                    padding: "5px 8px",
+                    borderRadius: 8,
+                    fontSize: 11.5,
+                    cursor: "pointer",
+                    border: "1px solid " + c.borderStrong,
+                    background: c.layer2,
+                    color: c.text,
+                    whiteSpace: "nowrap"
+                  }
+                }, "续首尾帧"),
+                h("button", {
+                  type: "button",
+                  onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "ref"), "onClick"),
+                  title: "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1",
+                  style: {
+                    padding: "5px 8px",
+                    borderRadius: 8,
+                    fontSize: 11.5,
+                    cursor: "pointer",
+                    border: "1px solid " + c.borderStrong,
+                    background: c.layer2,
+                    color: c.text,
+                    whiteSpace: "nowrap"
+                  }
+                }, "续参考图"),
+                h("button", {
+                  type: "button",
+                  className: "tw-lib-del",
+                  onClick: /* @__PURE__ */ __name(() => askDelete([file.path]), "onClick"),
+                  style: {
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    cursor: "pointer",
+                    border: "1px solid " + c.error,
+                    background: "transparent",
+                    color: c.error,
+                    whiteSpace: "nowrap"
+                  }
+                }, "删除")
               )
-            ),
-            h(
-              "div",
-              { className: "tw-lib-actions" },
-              h("button", {
-                type: "button",
-                onClick: /* @__PURE__ */ __name(() => setPlaying({
-                  name: file.name,
-                  url: API + "/clip?path=" + encodeURIComponent(file.path),
-                  saved: true,
-                  path: file.path
-                }), "onClick"),
-                style: {
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  fontSize: 12,
-                  cursor: "pointer",
-                  border: "1px solid " + c.borderStrong,
-                  background: c.layer1,
-                  color: c.text
-                }
-              }, "播放"),
-              h("button", {
-                type: "button",
-                onClick: /* @__PURE__ */ __name(() => run(async () => {
-                  await call("POST", "/reveal", { path: file.path });
-                }), "onClick"),
-                style: {
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  fontSize: 12,
-                  cursor: "pointer",
-                  border: "1px solid " + c.border,
-                  background: "transparent",
-                  color: c.text2,
-                  whiteSpace: "nowrap"
-                }
-              }, "在文件夹中打开"),
-              h("button", {
-                type: "button",
-                onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "fl"), "onClick"),
-                title: "提取这条视频的最后一帧，在首尾帧功能新建一个镜头并填成首帧",
-                style: {
-                  padding: "5px 8px",
-                  borderRadius: 8,
-                  fontSize: 11.5,
-                  cursor: "pointer",
-                  border: "1px solid " + c.borderStrong,
-                  background: c.layer2,
-                  color: c.text,
-                  whiteSpace: "nowrap"
-                }
-              }, "续首尾帧"),
-              h("button", {
-                type: "button",
-                onClick: /* @__PURE__ */ __name(() => continueFromFrame(file.path, "ref"), "onClick"),
-                title: "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1",
-                style: {
-                  padding: "5px 8px",
-                  borderRadius: 8,
-                  fontSize: 11.5,
-                  cursor: "pointer",
-                  border: "1px solid " + c.borderStrong,
-                  background: c.layer2,
-                  color: c.text,
-                  whiteSpace: "nowrap"
-                }
-              }, "续参考图"),
-              h("button", {
-                type: "button",
-                className: "tw-lib-del",
-                onClick: /* @__PURE__ */ __name(() => askDelete([file.path]), "onClick"),
-                style: {
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  fontSize: 12,
-                  cursor: "pointer",
-                  border: "1px solid " + c.error,
-                  background: "transparent",
-                  color: c.error,
-                  whiteSpace: "nowrap"
-                }
-              }, "删除")
-            )
-          ))
+            );
+          })
         ),
         pager
       ) : h(
@@ -17564,6 +17773,784 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(renderLibraryTab, "renderLibraryTab");
+
+  // src/client/tabs/history-tab.js
+  var import_react19 = __toESM(require_react(), 1);
+
+  // src/client/modals/meta-detail-modal.js
+  var import_react18 = __toESM(require_react(), 1);
+  var KIND_LABELS = {
+    video: { zh: "视频", en: "Video" },
+    image: { zh: "图片", en: "Image" },
+    "long-video": { zh: "长视频", en: "Long video" },
+    upscale: { zh: "超分", en: "Upscale" }
+  };
+  var MODE_LABELS = {
+    text: { zh: "文生图", en: "Text-to-image" },
+    edit: { zh: "图生图", en: "Image edit" },
+    redraw: { zh: "重绘", en: "Redraw" },
+    auto: { zh: "AI 动态", en: "AI dynamic" },
+    manual: { zh: "手动分镜", en: "Manual" },
+    upscale: { zh: "超分", en: "Upscale" },
+    concat: { zh: "合并", en: "Merge" }
+  };
+  var STATUS_LABELS = {
+    completed: { zh: "完成", en: "Done" },
+    failed: { zh: "失败", en: "Failed" },
+    cancelled: { zh: "已取消", en: "Canceled" }
+  };
+  function formatHistoryKindLabel(kind, mode, en) {
+    if (kind === "image" && mode && MODE_LABELS[mode]) {
+      return en ? MODE_LABELS[mode].en : MODE_LABELS[mode].zh;
+    }
+    const entry = KIND_LABELS[kind];
+    const base = entry ? en ? entry.en : entry.zh : kind || (en ? "Unknown" : "未知");
+    if (mode && MODE_LABELS[mode] && kind !== "image" && mode !== kind) {
+      return base + " · " + (en ? MODE_LABELS[mode].en : MODE_LABELS[mode].zh);
+    }
+    return base;
+  }
+  __name(formatHistoryKindLabel, "formatHistoryKindLabel");
+  function MetaDetailModal({ item, onClose, onPlay, onZoom, onReveal, flash }) {
+    const en = uiLang === "en";
+    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const [fullRecord, setFullRecord] = import_react18.default.useState(null);
+    const [loading, setLoading] = import_react18.default.useState(false);
+    const seqRef = import_react18.default.useRef(0);
+    const mountedRef = import_react18.default.useRef(true);
+    import_react18.default.useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
+    }, []);
+    import_react18.default.useEffect(() => {
+      const seq = ++seqRef.current;
+      setFullRecord(null);
+      if (!item || item.prompt || !item.historyId) {
+        setLoading(false);
+        return void 0;
+      }
+      setLoading(true);
+      call("GET", "/history/item?id=" + encodeURIComponent(item.historyId)).then((res) => {
+        if (!mountedRef.current || seq !== seqRef.current) return;
+        if (res && res.item) setFullRecord(res.item);
+      }).catch(() => {
+      }).finally(() => {
+        if (mountedRef.current && seq === seqRef.current) setLoading(false);
+      });
+      return void 0;
+    }, [item && item.historyId, item && item.path, item && item.name]);
+    import_react18.default.useEffect(() => {
+      if (!item) return void 0;
+      const onKey = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") onClose();
+      }, "onKey");
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [item, onClose]);
+    if (!item) return null;
+    const merged = Object.assign({}, item, fullRecord || {}, {
+      params: Object.assign({}, item && item.params || {}, fullRecord && fullRecord.params || {})
+    });
+    const kind = merged.kind || (merged.mediaKind === "image" ? "image" : "video");
+    const status = merged.status || "completed";
+    const statusTone = status === "completed" ? c.ok : status === "cancelled" ? c.warn : c.error;
+    const elapsedText = merged.elapsedS !== void 0 && merged.elapsedS !== null && merged.elapsedS !== "" ? formatElapsed(merged.elapsedS, uiLang) : merged.elapsedMs !== void 0 && merged.elapsedMs !== null ? formatElapsed(merged.elapsedMs / 1e3, uiLang) : "";
+    const promptText = merged.prompt || merged.promptHead || "";
+    const sizeText = merged.width && merged.height ? merged.width + "×" + merged.height : merged.size ? String(merged.size).replace("x", "×") : "";
+    const params = merged.params || {};
+    const facts = [
+      [tr("类型", "Type"), formatHistoryKindLabel(kind, merged.mode, en)],
+      [tr("状态", "Status"), STATUS_LABELS[status] ? en ? STATUS_LABELS[status].en : STATUS_LABELS[status].zh : status, statusTone],
+      elapsedText ? [tr("生成耗时", "Gen time"), elapsedText, c.brand] : null,
+      merged.model ? [tr("模型版本", "Model"), merged.model + (merged.modelKind ? " (" + merged.modelKind + ")" : "")] : null,
+      merged.checkpoint ? [tr("权重文件", "Checkpoint"), merged.checkpoint] : null,
+      sizeText ? [tr("分辨率", "Resolution"), sizeText] : null,
+      merged.frames ? [tr("帧数", "Frames"), String(merged.frames)] : null,
+      merged.seconds ? [tr("视频时长", "Clip length"), Number(merged.seconds).toFixed(2) + (en ? "s" : " 秒")] : null,
+      merged.seed !== void 0 && merged.seed !== null && merged.seed !== "" ? [tr("种子", "Seed"), String(merged.seed) + (merged.seedRandom ? en ? " (random)" : "（随机）" : "")] : null,
+      merged.bytes ? [tr("文件大小", "Size"), merged.bytes >= 1048576 ? (merged.bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(merged.bytes / 1024)) + " KB"] : null,
+      merged.startedAt ? [tr("开始时间", "Started"), formatFullTime(merged.startedAt, uiLang)] : null,
+      merged.completedAt ? [tr("完成时间", "Completed"), formatFullTime(merged.completedAt, uiLang)] : null,
+      merged.savedAt && merged.savedAt !== merged.completedAt ? [tr("保存时间", "Saved"), formatFullTime(merged.savedAt, uiLang)] : null,
+      merged.source ? [tr("来源", "Source"), merged.source] : null,
+      merged.file ? [tr("文件名", "File"), merged.file] : null
+    ].filter(Boolean);
+    const paramRows = [
+      params.steps ? ["steps", String(params.steps)] : null,
+      params.knots ? ["knots", String(params.knots)] : null,
+      params.sampler ? ["sampler", String(params.sampler)] : null,
+      params.cfg !== void 0 ? ["cfg", String(params.cfg)] : null,
+      params.shift ? ["shift", String(params.shift)] : null,
+      params.scheduleMode ? [tr("调度模式", "Schedule"), String(params.scheduleMode)] : null,
+      params.latentPlan ? [tr("二采步数", "Latent plan"), String(params.latentPlan)] : null,
+      params.latentSpec ? [tr("二采参数", "Latent spec"), String(params.latentSpec)] : null,
+      params.audioMode ? [tr("音频模式", "Audio mode"), String(params.audioMode)] : null,
+      params.denoise !== void 0 || merged.denoise !== void 0 ? [tr("降噪", "Denoise"), String(params.denoise !== void 0 ? params.denoise : merged.denoise)] : null,
+      params.maskUsed ? [tr("遮罩", "Mask"), tr("已使用", "Used") + (params.maskGrow ? " · " + tr("扩张 ", "grow ") + params.maskGrow : "") + (params.maskFeather ? " · " + tr("羽化 ", "feather ") + params.maskFeather : "") + (params.maskInvert ? " · " + tr("反选", "invert") : "")] : null,
+      params.facefix ? ["facefix", tr("开启", "On")] : null,
+      params.snapback !== void 0 ? ["snapback", params.snapback ? tr("开启", "On") : tr("关闭", "Off")] : null,
+      params.refCount ? [tr("参考素材数", "Ref count"), String(params.refCount)] : null,
+      params.audioRefCount ? [tr("参考音频数", "Audio refs"), String(params.audioRefCount)] : null,
+      params.pins ? ["pins", String(params.pins)] : null,
+      params.scale || merged.scale ? [tr("超分倍率", "Scale"), "×" + (params.scale || merged.scale)] : null,
+      params.clipCount || merged.clipCount ? [tr("分段数", "Clips"), String(params.clipCount || merged.clipCount)] : null,
+      params.concatMode || merged.concatMode ? [tr("拼接方式", "Merge mode"), String(params.concatMode || merged.concatMode)] : null,
+      Array.isArray(params.loras) && params.loras.length ? ["LoRA", params.loras.map((l) => l.name + " (" + l.strength + ", " + l.apply + ")").join("\n")] : null
+    ].filter(Boolean);
+    const clipList = Array.isArray(params.clips) && params.clips.length ? params.clips : Array.isArray(merged.clips) ? merged.clips : [];
+    const copyText = /* @__PURE__ */ __name((text, label) => {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => flash && flash(tr("已复制", "Copied ") + label, c.ok)).catch(() => flash && flash(tr("复制失败", "Copy failed"), c.error));
+        return;
+      }
+      if (flash) flash(tr("当前环境不支持自动复制", "Clipboard copy is unavailable here"), c.warn);
+    }, "copyText");
+    const hasFile = Boolean(merged.path) && merged.fileExists !== false;
+    const canOpenImage = hasFile && (kind === "image" || kind === "upscale" && /\.(?:png|jpe?g|webp)$/i.test(merged.path || merged.file || ""));
+    const canPlayVideo = hasFile && !canOpenImage && /\.(?:mp4|mov|webm|mkv)$/i.test(merged.path || merged.file || "");
+    return h(
+      "div",
+      {
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-label": tr("生成详情", "Generation details"),
+        onClick: onClose,
+        style: {
+          position: "fixed",
+          inset: 0,
+          zIndex: 10020,
+          background: "rgba(0,0,0,0.52)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 16
+        }
+      },
+      h(
+        "div",
+        {
+          className: "tw-modal-card",
+          onClick: /* @__PURE__ */ __name((event) => event.stopPropagation(), "onClick"),
+          style: {
+            width: "min(680px, 100%)",
+            maxHeight: "min(86vh, 780px)",
+            display: "grid",
+            gridTemplateRows: "auto minmax(0,1fr) auto",
+            borderRadius: 14,
+            border: "1px solid " + c.borderStrong,
+            background: c.layer1,
+            boxShadow: "0 24px 64px rgba(0,0,0,0.34)",
+            overflow: "hidden"
+          }
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "12px 16px",
+              borderBottom: "1px solid " + c.border
+            }
+          },
+          h("div", {
+            style: {
+              flex: 1,
+              minWidth: 0,
+              fontSize: 14,
+              fontWeight: 600,
+              color: c.text,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap"
+            },
+            title: merged.name || merged.file || ""
+          }, merged.name || merged.file || tr("生成详情", "Generation details")),
+          h("button", {
+            type: "button",
+            onClick: onClose,
+            className: "tw-file-btn",
+            style: { padding: "4px 10px", fontSize: 12 }
+          }, tr("关闭", "Close"))
+        ),
+        h(
+          "div",
+          {
+            style: { padding: 16, overflowY: "auto", display: "grid", gap: 14, alignContent: "start" }
+          },
+          merged.error ? h("div", {
+            style: {
+              padding: "8px 12px",
+              borderRadius: 8,
+              fontSize: 12,
+              color: c.error,
+              border: "1px solid color-mix(in srgb, " + c.error + " 40%, transparent)",
+              background: "color-mix(in srgb, " + c.error + " 10%, transparent)",
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere"
+            }
+          }, merged.error) : null,
+          h(
+            "div",
+            { className: "tw-meta-grid" },
+            facts.map(([label, value, color], idx) => h(
+              "div",
+              {
+                key: "fact-" + idx,
+                className: "tw-meta-cell"
+              },
+              h("span", { className: "tw-meta-label" }, label),
+              h("span", {
+                className: "tw-meta-val",
+                style: { color: color || c.text, fontFamily: mono },
+                title: String(value)
+              }, String(value))
+            ))
+          ),
+          promptText || loading ? h(
+            "div",
+            { style: { display: "grid", gap: 6 } },
+            h(
+              "div",
+              { style: { display: "flex", alignItems: "center", gap: 8 } },
+              h(
+                "span",
+                { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+                tr("提示词", "Prompt") + (loading ? tr("（加载完整内容…）", " (loading full prompt…)") : "")
+              ),
+              promptText ? h("button", {
+                type: "button",
+                className: "tw-file-btn",
+                onClick: /* @__PURE__ */ __name(() => copyText(promptText, tr("提示词", "prompt")), "onClick"),
+                style: { padding: "2px 8px", fontSize: 11, marginLeft: "auto" }
+              }, tr("复制提示词", "Copy prompt")) : null
+            ),
+            h("pre", {
+              style: {
+                margin: 0,
+                padding: "10px 12px",
+                borderRadius: 9,
+                border: "1px solid " + c.border,
+                background: c.layer2,
+                fontSize: 12,
+                lineHeight: 1.6,
+                color: c.text,
+                fontFamily: mono,
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+                maxHeight: 220,
+                overflow: "auto"
+              }
+            }, promptText || "—")
+          ) : null,
+          paramRows.length ? h(
+            "div",
+            { style: { display: "grid", gap: 6 } },
+            h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, tr("生成参数", "Parameters")),
+            h("div", {
+              style: {
+                display: "grid",
+                gap: 6,
+                padding: "10px 12px",
+                borderRadius: 9,
+                border: "1px solid " + c.border,
+                background: c.layer2
+              }
+            }, paramRows.map(([k, v], idx) => h(
+              "div",
+              {
+                key: "param-" + idx,
+                style: { display: "grid", gridTemplateColumns: "110px minmax(0,1fr)", gap: 8, fontSize: 11.5 }
+              },
+              h("span", { style: { color: c.text2 } }, k),
+              h("span", { style: { color: c.text, fontFamily: mono, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, v)
+            )))
+          ) : null,
+          clipList.length ? h(
+            "div",
+            { style: { display: "grid", gap: 6 } },
+            h(
+              "div",
+              { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+              tr("合并片段（" + clipList.length + "）", "Merged clips (" + clipList.length + ")")
+            ),
+            h("div", {
+              style: {
+                padding: "8px 12px",
+                borderRadius: 9,
+                border: "1px solid " + c.border,
+                background: c.layer2,
+                fontSize: 11.5,
+                fontFamily: mono,
+                color: c.text2,
+                display: "grid",
+                gap: 3
+              }
+            }, clipList.map((clip, i) => h("div", { key: "clip-" + i }, i + 1 + ". " + clip)))
+          ) : null
+        ),
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+              padding: "10px 16px",
+              borderTop: "1px solid " + c.border,
+              background: c.layer2
+            }
+          },
+          merged.seed !== void 0 && merged.seed !== null && merged.seed !== "" ? h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            onClick: /* @__PURE__ */ __name(() => copyText(String(merged.seed), tr("种子", "seed")), "onClick"),
+            style: { padding: "5px 11px", fontSize: 12 }
+          }, tr("复制种子", "Copy seed")) : null,
+          canOpenImage && merged.path && onZoom ? h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            onClick: /* @__PURE__ */ __name(() => {
+              onClose();
+              onZoom({ path: merged.path });
+            }, "onClick"),
+            style: { padding: "5px 11px", fontSize: 12 }
+          }, tr("查看图片", "View image")) : null,
+          canPlayVideo && onPlay ? h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            onClick: /* @__PURE__ */ __name(() => {
+              onClose();
+              onPlay({
+                name: merged.file || merged.name,
+                url: API + "/clip?path=" + encodeURIComponent(merged.path),
+                saved: true,
+                path: merged.path
+              });
+            }, "onClick"),
+            style: { padding: "5px 11px", fontSize: 12 }
+          }, tr("播放视频", "Play video")) : null,
+          hasFile && onReveal ? h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            onClick: /* @__PURE__ */ __name(() => onReveal(merged.path), "onClick"),
+            style: { padding: "5px 11px", fontSize: 12 }
+          }, tr("打开所在文件夹", "Open folder")) : null,
+          h("div", { style: { flex: 1 } }),
+          h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            onClick: onClose,
+            style: { padding: "5px 14px", fontSize: 12 }
+          }, tr("关闭", "Close"))
+        )
+      )
+    );
+  }
+  __name(MetaDetailModal, "MetaDetailModal");
+
+  // src/client/tabs/history-tab.js
+  function HistoryTabView(ctx) {
+    const { flash, run, setMetaDetail, setPlaying, setZoom, historyRefreshTick } = ctx;
+    const en = uiLang === "en";
+    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const [items, setItems] = import_react19.default.useState(null);
+    const [summary, setSummary] = import_react19.default.useState(null);
+    const [page, setPage] = import_react19.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react19.default.useState({ page: 1, pages: 1, total: 0 });
+    const [kindFilter, setKindFilter] = import_react19.default.useState("all");
+    const [statusFilter, setStatusFilter] = import_react19.default.useState("all");
+    const [queryInput, setQueryInput] = import_react19.default.useState("");
+    const [query, setQuery] = import_react19.default.useState("");
+    const [clearConfirm, setClearConfirm] = import_react19.default.useState(false);
+    const seqRef = import_react19.default.useRef(0);
+    const mountedRef = import_react19.default.useRef(true);
+    const flashRef = import_react19.default.useRef(flash);
+    flashRef.current = flash;
+    const prevQueryRef = import_react19.default.useRef(queryInput.trim());
+    import_react19.default.useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
+    }, []);
+    import_react19.default.useEffect(() => {
+      const trimmed = queryInput.trim();
+      if (trimmed === prevQueryRef.current) return void 0;
+      const timer = setTimeout(() => {
+        prevQueryRef.current = trimmed;
+        setPage(1);
+        setQuery(trimmed);
+      }, 220);
+      return () => clearTimeout(timer);
+    }, [queryInput]);
+    import_react19.default.useEffect(() => {
+      setClearConfirm(false);
+    }, [kindFilter]);
+    const loadHistory = import_react19.default.useCallback((targetPage, nextKind, nextStatus, nextQuery) => {
+      const seq = ++seqRef.current;
+      const params = new URLSearchParams({
+        page: String(targetPage),
+        size: "50",
+        kind: nextKind,
+        status: nextStatus
+      });
+      if (nextQuery) params.set("q", nextQuery);
+      call("GET", "/history?" + params.toString()).then((info) => {
+        if (!mountedRef.current || seq !== seqRef.current) return;
+        setItems(Array.isArray(info.items) ? info.items : []);
+        setSummary(info.summary || null);
+        setPageInfo({ page: info.page || 1, pages: info.pages || 1, total: info.total || 0 });
+        if (info.page && info.page !== targetPage) setPage(info.page);
+      }).catch((error) => {
+        if (!mountedRef.current || seq !== seqRef.current) return;
+        setItems([]);
+        if (flashRef.current) flashRef.current(String(error && error.message || error), c.error);
+      });
+    }, []);
+    import_react19.default.useEffect(() => {
+      loadHistory(page, kindFilter, statusFilter, query);
+    }, [page, kindFilter, statusFilter, query, historyRefreshTick, loadHistory]);
+    const deleteOne = /* @__PURE__ */ __name((id) => run(async () => {
+      await call("POST", "/history/delete", { id });
+      loadHistory(page, kindFilter, statusFilter, query);
+      flash(tr("已删除该条记录", "History entry deleted"), c.ok);
+    }), "deleteOne");
+    const clearCurrent = /* @__PURE__ */ __name(() => run(async () => {
+      setClearConfirm(false);
+      const out = await call("POST", "/history/clear", { kind: kindFilter });
+      loadHistory(1, kindFilter, statusFilter, query);
+      flash(tr("已清空 " + (out.removed || 0) + " 条历史记录", "Cleared " + (out.removed || 0) + " history record(s)"), c.ok);
+    }), "clearCurrent");
+    const pillStyle = /* @__PURE__ */ __name((active) => ({
+      padding: "4px 10px",
+      borderRadius: 999,
+      fontSize: 11.5,
+      cursor: "pointer",
+      whiteSpace: "nowrap",
+      border: "1px solid " + (active ? c.brand : c.border),
+      background: active ? "color-mix(in srgb, " + c.brand + " 14%, transparent)" : c.layer2,
+      color: active ? c.brand : c.text2,
+      fontWeight: active ? 600 : 400
+    }), "pillStyle");
+    const avgChips = [];
+    if (summary && summary.byKind) {
+      const order = [["video", tr("视频", "Video")], ["image", tr("图片", "Image")], ["long-video", tr("长视频", "Long")], ["upscale", tr("超分", "Upscale")]];
+      for (const [k, label] of order) {
+        const bucket = summary.byKind[k];
+        if (bucket && bucket.avgElapsedS !== null && bucket.avgElapsedS !== void 0) {
+          avgChips.push(label + (en ? " avg " : " 均耗 ") + formatElapsed(bucket.avgElapsedS, uiLang));
+        }
+      }
+    }
+    return h(
+      "section",
+      {
+        style: {
+          border: "1px solid " + c.borderStrong,
+          borderRadius: 12,
+          background: c.layer1,
+          boxShadow: "0 1px 3px rgba(0,0,0,0.07)",
+          padding: 16,
+          display: "grid",
+          gap: 12
+        }
+      },
+      h(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+        h(
+          "div",
+          { style: { fontSize: 13, fontWeight: 600, color: c.text } },
+          tr("生成历史（" + pageInfo.total + "）", "History (" + pageInfo.total + ")")
+        ),
+        summary ? h(
+          "span",
+          { style: { fontSize: 11.5, color: c.text2 } },
+          tr(
+            "完成 " + summary.completed + " · 失败 " + summary.failed + (summary.cancelled ? " · 取消 " + summary.cancelled : ""),
+            summary.completed + " done · " + summary.failed + " failed" + (summary.cancelled ? " · " + summary.cancelled + " canceled" : "")
+          )
+        ) : null,
+        avgChips.length ? h("span", {
+          style: {
+            fontSize: 11,
+            color: c.text2,
+            fontFamily: mono,
+            padding: "2px 8px",
+            borderRadius: 999,
+            border: "1px solid " + c.border,
+            background: c.layer2
+          }
+        }, avgChips.join(" · ")) : null,
+        h("div", { style: { flex: 1 } }),
+        h("button", {
+          type: "button",
+          className: "tw-file-btn",
+          onClick: /* @__PURE__ */ __name(() => loadHistory(page, kindFilter, statusFilter, query), "onClick"),
+          style: { padding: "4px 10px", fontSize: 12 }
+        }, tr("刷新", "Refresh")),
+        clearConfirm ? h(
+          "div",
+          { style: { display: "inline-flex", gap: 6, alignItems: "center" } },
+          h("button", {
+            type: "button",
+            onClick: clearCurrent,
+            style: {
+              padding: "4px 10px",
+              borderRadius: 8,
+              fontSize: 12,
+              cursor: "pointer",
+              border: "1px solid " + c.error,
+              background: c.error,
+              color: "#fff"
+            }
+          }, tr("确认清空", "Confirm clear")),
+          h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            onClick: /* @__PURE__ */ __name(() => setClearConfirm(false), "onClick"),
+            style: { padding: "4px 10px", fontSize: 12 }
+          }, tr("取消", "Cancel"))
+        ) : (() => {
+          const clearCount = !summary ? 0 : kindFilter === "all" ? summary.total || 0 : summary.byKind && summary.byKind[kindFilter] && summary.byKind[kindFilter].count || 0;
+          return h("button", {
+            type: "button",
+            disabled: clearCount === 0,
+            onClick: /* @__PURE__ */ __name(() => setClearConfirm(true), "onClick"),
+            style: {
+              padding: "4px 10px",
+              borderRadius: 8,
+              fontSize: 12,
+              cursor: clearCount > 0 ? "pointer" : "default",
+              opacity: clearCount > 0 ? 1 : 0.5,
+              border: "1px solid " + c.error,
+              background: "transparent",
+              color: c.error
+            }
+          }, kindFilter === "all" ? tr("清空全部", "Clear all") : tr("清空当前类型", "Clear type"));
+        })()
+      ),
+      h(
+        "div",
+        { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+        h(
+          "div",
+          { style: { display: "flex", gap: 5, flexWrap: "wrap" } },
+          [["all", tr("全部", "All")], ["video", tr("视频", "Video")], ["image", tr("图片", "Image")], ["long-video", tr("长视频", "Long video")], ["upscale", tr("超分", "Upscale")]].map(([id, label]) => h("button", {
+            key: "kind-" + id,
+            type: "button",
+            style: pillStyle(kindFilter === id),
+            onClick: /* @__PURE__ */ __name(() => {
+              setPage(1);
+              setKindFilter(id);
+            }, "onClick")
+          }, label))
+        ),
+        h(
+          "select",
+          {
+            value: statusFilter,
+            "aria-label": tr("状态筛选", "Filter by status"),
+            onChange: /* @__PURE__ */ __name((event) => {
+              setPage(1);
+              setStatusFilter(event.target.value);
+            }, "onChange"),
+            style: {
+              padding: "4px 9px",
+              borderRadius: 8,
+              fontSize: 12,
+              color: c.text,
+              background: c.layer2,
+              border: "1px solid " + c.border,
+              outline: "none"
+            }
+          },
+          h("option", { value: "all" }, tr("全部状态", "All statuses")),
+          h("option", { value: "completed" }, tr("完成", "Completed")),
+          h("option", { value: "failed" }, tr("失败", "Failed")),
+          h("option", { value: "cancelled" }, tr("已取消", "Canceled"))
+        ),
+        h("input", {
+          value: queryInput,
+          onChange: /* @__PURE__ */ __name((event) => setQueryInput(event.target.value), "onChange"),
+          placeholder: tr("搜索名称 / 提示词 / 模型 / 种子…", "Search name / prompt / model / seed…"),
+          style: {
+            flex: "1 1 200px",
+            minWidth: 160,
+            maxWidth: 320,
+            padding: "5px 10px",
+            borderRadius: 8,
+            fontSize: 12,
+            color: c.text,
+            background: c.layer2,
+            border: "1px solid " + c.border,
+            outline: "none"
+          }
+        })
+      ),
+      items === null ? h("div", {
+        className: "tw-skel-rows",
+        role: "status",
+        "aria-busy": "true",
+        "aria-label": tr("读取中…", "Loading…")
+      }, [0, 1, 2, 3, 4].map((i) => h("div", { key: "h-skel-" + i, className: "tw-skel tw-skel-row", "aria-hidden": "true" }))) : items.length ? h(
+        "div",
+        null,
+        h(
+          "div",
+          { className: "tw-hist-table" },
+          h(
+            "div",
+            { className: "tw-hist-head" },
+            h("span", null, tr("类型", "Type")),
+            h("span", null, tr("名称 / 提示词", "Name / Prompt")),
+            h("span", { className: "tw-hist-stat" }, tr("模型", "Model")),
+            h("span", { className: "tw-hist-stat" }, tr("耗时", "Elapsed")),
+            h("span", { className: "tw-hist-stat" }, tr("状态", "Status")),
+            h("span", { className: "tw-hist-stat" }, tr("时间", "Time")),
+            h("span", { className: "tw-hist-stat" }, tr("操作", "Actions"))
+          ),
+          items.map((row) => {
+            const statusTone = row.status === "completed" ? c.ok : row.status === "cancelled" ? c.warn : c.error;
+            const statusText = row.status === "completed" ? tr("完成", "Done") : row.status === "cancelled" ? tr("取消", "Canceled") : tr("失败", "Failed");
+            const hasFile = Boolean(row.path) && row.fileExists !== false;
+            const canZoom = hasFile && (row.kind === "image" || /\.(?:png|jpe?g|webp)$/i.test(row.path));
+            const canPlay = hasFile && !canZoom && /\.(?:mp4|mov|webm|mkv)$/i.test(row.path);
+            const elapsedText = row.elapsedS !== void 0 && row.elapsedS !== null ? formatElapsed(row.elapsedS, uiLang) : "—";
+            const whenMs = row.completedAt || row.savedAt || row.startedAt || row.createdAt;
+            const missingTag = row.path && row.fileExists === false ? tr("文件已删除", "File deleted") : "";
+            const subLine = [missingTag, row.promptHead, row.size ? row.size.replace("x", "×") : "", row.seed !== void 0 && row.seed !== null ? (en ? "seed " : "种子 ") + row.seed : ""].filter(Boolean).join(" · ");
+            return h(
+              "div",
+              { key: row.id, className: "tw-hist-row" },
+              h("span", { className: "tw-hist-kind" }, formatHistoryKindLabel(row.kind, row.mode, en)),
+              h(
+                "div",
+                { className: "tw-hist-main" },
+                h("div", {
+                  className: "tw-hist-name",
+                  title: row.name || row.file || row.id
+                }, row.name || row.file || row.id),
+                subLine ? h("div", { className: "tw-hist-sub", title: row.promptHead || subLine }, subLine) : null,
+                row.error ? h("div", { className: "tw-hist-err", title: row.error }, row.error) : null
+              ),
+              h(
+                "div",
+                { className: "tw-hist-stats" },
+                h(
+                  "span",
+                  { className: "tw-hist-stat tw-hist-model", title: row.model || row.checkpoint || "" },
+                  row.model || row.checkpoint || "—"
+                ),
+                h(
+                  "span",
+                  { className: "tw-hist-stat", style: { fontFamily: mono, fontVariantNumeric: "tabular-nums" } },
+                  elapsedText
+                ),
+                h("span", { className: "tw-hist-stat", style: { color: statusTone, fontWeight: 500 } }, statusText),
+                h(
+                  "span",
+                  { className: "tw-hist-stat", style: { fontSize: 11, fontVariantNumeric: "tabular-nums" } },
+                  formatShortTime(whenMs, uiLang) || "—"
+                )
+              ),
+              h(
+                "div",
+                { className: "tw-hist-actions" },
+                h("button", {
+                  type: "button",
+                  className: "tw-file-btn",
+                  onClick: /* @__PURE__ */ __name(() => setMetaDetail(Object.assign({}, row, { historyId: row.id })), "onClick"),
+                  style: { padding: "4px 8px", fontSize: 11.5 }
+                }, tr("详情", "Details")),
+                canZoom ? h("button", {
+                  type: "button",
+                  className: "tw-file-btn",
+                  onClick: /* @__PURE__ */ __name(() => setZoom({ path: row.path }), "onClick"),
+                  style: { padding: "4px 8px", fontSize: 11.5 }
+                }, tr("查看", "View")) : null,
+                canPlay ? h("button", {
+                  type: "button",
+                  className: "tw-file-btn",
+                  onClick: /* @__PURE__ */ __name(() => setPlaying({
+                    name: row.file || row.name,
+                    url: API + "/clip?path=" + encodeURIComponent(row.path),
+                    saved: true,
+                    path: row.path
+                  }), "onClick"),
+                  style: { padding: "4px 8px", fontSize: 11.5 }
+                }, tr("播放", "Play")) : null,
+                h("button", {
+                  type: "button",
+                  onClick: /* @__PURE__ */ __name(() => deleteOne(row.id), "onClick"),
+                  style: {
+                    padding: "4px 8px",
+                    borderRadius: 7,
+                    fontSize: 11.5,
+                    cursor: "pointer",
+                    border: "1px solid transparent",
+                    background: "transparent",
+                    color: c.error
+                  }
+                }, tr("删除", "Delete"))
+              )
+            );
+          })
+        ),
+        pageInfo.pages > 1 ? h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              gap: 10,
+              alignItems: "center",
+              justifyContent: "center",
+              marginTop: 12,
+              fontSize: 12,
+              color: c.text2,
+              flexWrap: "wrap"
+            }
+          },
+          h("button", {
+            type: "button",
+            disabled: pageInfo.page <= 1,
+            onClick: /* @__PURE__ */ __name(() => setPage(Math.max(1, pageInfo.page - 1)), "onClick"),
+            className: "tw-file-btn",
+            style: { padding: "5px 12px", fontSize: 12, opacity: pageInfo.page <= 1 ? 0.5 : 1 }
+          }, tr("‹ 上一页", "‹ Prev")),
+          h("span", null, tr(
+            "第 " + pageInfo.page + " / " + pageInfo.pages + " 页 · 共 " + pageInfo.total + " 条",
+            "Page " + pageInfo.page + " / " + pageInfo.pages + " · " + pageInfo.total + " items"
+          )),
+          h("button", {
+            type: "button",
+            disabled: pageInfo.page >= pageInfo.pages,
+            onClick: /* @__PURE__ */ __name(() => setPage(Math.min(pageInfo.pages, pageInfo.page + 1)), "onClick"),
+            className: "tw-file-btn",
+            style: { padding: "5px 12px", fontSize: 12, opacity: pageInfo.page >= pageInfo.pages ? 0.5 : 1 }
+          }, tr("下一页 ›", "Next ›"))
+        ) : null
+      ) : h(
+        "div",
+        { style: { fontSize: 12, color: c.text2, padding: "12px 0" } },
+        tr(
+          "还没有匹配的生成历史记录。之后完成的视频、图片、长视频、超分及失败记录都会保存在这里。",
+          "No matching history records yet. Completed and failed videos, images, long videos, and upscales will appear here."
+        )
+      )
+    );
+  }
+  __name(HistoryTabView, "HistoryTabView");
+  function renderHistoryTab(ctx) {
+    return h(HistoryTabView, ctx);
+  }
+  __name(renderHistoryTab, "renderHistoryTab");
 
   // src/client/modals/preset-modal.js
   function renderPresetModal(ctx) {
@@ -19362,7 +20349,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(PanelSafe, "PanelSafe");
   function Panel() {
     useUiLang();
-    const [tab, setTab] = import_react18.default.useState(() => {
+    const [tab, setTab] = import_react20.default.useState(() => {
       try {
         const saved = window.localStorage.getItem(TAB_KEY) || "fl";
         return saved === "jobs" ? "fl" : saved;
@@ -19370,9 +20357,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         return "fl";
       }
     });
-    const panelRootRef = import_react18.default.useRef(null);
-    const panelEngagedRef = import_react18.default.useRef(false);
-    import_react18.default.useEffect(() => {
+    const panelRootRef = import_react20.default.useRef(null);
+    const panelEngagedRef = import_react20.default.useRef(false);
+    import_react20.default.useEffect(() => {
       const mark = /* @__PURE__ */ __name((event) => {
         const root = panelRootRef.current;
         const target = event.target;
@@ -19428,10 +20415,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         target && target.nodeType && root.contains(target) || active && root.contains(active)
       );
     }, "workbenchOwnsPaste");
-    const shellRef = import_react18.default.useRef(null);
-    const [shellMenu, setShellMenu] = import_react18.default.useState(null);
-    const shellMenuRef = import_react18.default.useRef(null);
-    const shellMenuApi = import_react18.default.useMemo(() => ({
+    const shellRef = import_react20.default.useRef(null);
+    const [shellMenu, setShellMenu] = import_react20.default.useState(null);
+    const shellMenuRef = import_react20.default.useRef(null);
+    const shellMenuApi = import_react20.default.useMemo(() => ({
       show(id, node, onClose) {
         const prev = shellMenuRef.current;
         if (prev && prev.id !== id && typeof prev.onClose === "function") {
@@ -19452,40 +20439,40 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
     }), []);
-    const remakeToolRunnerRef = import_react18.default.useRef(null);
-    const navCardRef = import_react18.default.useRef(null);
-    const navScrollRef = import_react18.default.useRef(null);
-    const tabScrollRef = import_react18.default.useRef({});
-    const pendingScrollRef = import_react18.default.useRef(null);
-    const [returnOrigin, setReturnOrigin] = import_react18.default.useState(null);
-    const tabRef = import_react18.default.useRef(tab);
+    const remakeToolRunnerRef = import_react20.default.useRef(null);
+    const navCardRef = import_react20.default.useRef(null);
+    const navScrollRef = import_react20.default.useRef(null);
+    const tabScrollRef = import_react20.default.useRef({});
+    const pendingScrollRef = import_react20.default.useRef(null);
+    const [returnOrigin, setReturnOrigin] = import_react20.default.useState(null);
+    const tabRef = import_react20.default.useRef(tab);
     tabRef.current = tab;
-    const returnOriginRef = import_react18.default.useRef(returnOrigin);
+    const returnOriginRef = import_react20.default.useRef(returnOrigin);
     returnOriginRef.current = returnOrigin;
-    const [navOverflow, setNavOverflow] = import_react18.default.useState({ left: false, right: false });
-    const syncNavOverflow = import_react18.default.useCallback(() => {
+    const [navOverflow, setNavOverflow] = import_react20.default.useState({ left: false, right: false });
+    const syncNavOverflow = import_react20.default.useCallback(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const left = container.scrollLeft > 1;
       const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
       setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
     }, []);
-    const mobileMenuElRef = import_react18.default.useRef(null);
-    const mobileMenuBtnRef = import_react18.default.useRef(null);
-    const mobileMenuIdRef = import_react18.default.useRef("head-menu");
-    const mobileMenuActionsRef = import_react18.default.useRef(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = import_react18.default.useState(false);
-    const [mobileMenuPos, setMobileMenuPos] = import_react18.default.useState(null);
-    const [mobileEngineOpen, setMobileEngineOpen] = import_react18.default.useState(false);
-    const refreshMenuElRef = import_react18.default.useRef(null);
-    const refreshMenuBtnRef = import_react18.default.useRef(null);
-    const refreshMenuIdRef = import_react18.default.useRef("refresh-menu");
-    const [refreshMenuOpen, setRefreshMenuOpen] = import_react18.default.useState(false);
-    const [refreshMenuPos, setRefreshMenuPos] = import_react18.default.useState(null);
-    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react18.default.useState(false);
-    const [reloadingPlugin, setReloadingPlugin] = import_react18.default.useState(false);
-    const reloadingPluginRef = import_react18.default.useRef(false);
-    const toggleRefreshMenu = import_react18.default.useCallback(() => {
+    const mobileMenuElRef = import_react20.default.useRef(null);
+    const mobileMenuBtnRef = import_react20.default.useRef(null);
+    const mobileMenuIdRef = import_react20.default.useRef("head-menu");
+    const mobileMenuActionsRef = import_react20.default.useRef(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = import_react20.default.useState(false);
+    const [mobileMenuPos, setMobileMenuPos] = import_react20.default.useState(null);
+    const [mobileEngineOpen, setMobileEngineOpen] = import_react20.default.useState(false);
+    const refreshMenuElRef = import_react20.default.useRef(null);
+    const refreshMenuBtnRef = import_react20.default.useRef(null);
+    const refreshMenuIdRef = import_react20.default.useRef("refresh-menu");
+    const [refreshMenuOpen, setRefreshMenuOpen] = import_react20.default.useState(false);
+    const [refreshMenuPos, setRefreshMenuPos] = import_react20.default.useState(null);
+    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react20.default.useState(false);
+    const [reloadingPlugin, setReloadingPlugin] = import_react20.default.useState(false);
+    const reloadingPluginRef = import_react20.default.useRef(false);
+    const toggleRefreshMenu = import_react20.default.useCallback(() => {
       if (refreshMenuOpen) {
         setRefreshMenuOpen(false);
         return;
@@ -19516,7 +20503,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setRefreshMenuOpen(true);
     }, [refreshMenuOpen]);
-    const toggleMobileMenu = import_react18.default.useCallback(() => {
+    const toggleMobileMenu = import_react20.default.useCallback(() => {
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
         return;
@@ -19547,7 +20534,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setMobileMenuOpen(true);
     }, [mobileMenuOpen]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!mobileMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -19587,7 +20574,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [mobileMenuOpen]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!mobileMenuOpen) {
         shellMenuApi.hide(mobileMenuIdRef.current);
         return void 0;
@@ -19636,11 +20623,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       shellMenuApi.show(mobileMenuIdRef.current, node, close);
       return void 0;
     }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
-    import_react18.default.useEffect(() => () => {
+    import_react20.default.useEffect(() => () => {
       shellMenuApi.hide(mobileMenuIdRef.current);
       shellMenuApi.hide(refreshMenuIdRef.current);
     }, [shellMenuApi]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!refreshMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -19691,7 +20678,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (width > 680) setMobileMenuOpen(false);
       if (width <= 680) setRefreshMenuOpen(false);
     }, "syncPanelVars");
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       syncPanelVars();
       const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
       window.addEventListener("resize", onResize);
@@ -19706,13 +20693,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, []);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(TAB_KEY, tab);
       } catch {
       }
     }, [tab]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       const intent = pendingScrollRef.current;
       if (!intent) return void 0;
       pendingScrollRef.current = null;
@@ -19752,7 +20739,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
       };
     }, [tab]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -19784,53 +20771,53 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [syncNavOverflow]);
-    const [playing, setPlaying] = import_react18.default.useState(null);
-    const [zoom, setZoom] = import_react18.default.useState(null);
-    const [dims, setDims] = import_react18.default.useState({});
-    const [toast, setToast] = import_react18.default.useState(null);
-    const [upscaleSel, setUpscaleSel] = import_react18.default.useState({});
-    const [upscaleExtra, setUpscaleExtra] = import_react18.default.useState([]);
-    const [upscaleSourceKind, setUpscaleSourceKind] = import_react18.default.useState("video");
-    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react18.default.useState(null);
-    const [remakeGuide, setRemakeGuide] = import_react18.default.useState(() => readRemakeDraft().guide || "");
-    const [remakeGuideFrames, setRemakeGuideFrames] = import_react18.default.useState(() => readRemakeDraft().frames || 0);
-    const [remakeGuideFps, setRemakeGuideFps] = import_react18.default.useState(() => readRemakeDraft().fps || 0);
-    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react18.default.useState(() => readRemakeDraft().seconds || 0);
-    const [remakeGuideW, setRemakeGuideW] = import_react18.default.useState(() => readRemakeDraft().width || 0);
-    const [remakeGuideH, setRemakeGuideH] = import_react18.default.useState(() => readRemakeDraft().height || 0);
-    const [remakeRefs, setRemakeRefs] = import_react18.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
-    const [remakePrompt, setRemakePrompt] = import_react18.default.useState(() => readRemakeDraft().prompt || "");
-    const [remakeIdea, setRemakeIdea] = import_react18.default.useState(() => readRemakeDraft().idea || "");
-    const [remakeSkillNotes, setRemakeSkillNotes] = import_react18.default.useState(() => readRemakeDraft().skillNotes || "");
-    const [remakePinsOpen, setRemakePinsOpen] = import_react18.default.useState(false);
-    const [remakeActiveRef, setRemakeActiveRef] = import_react18.default.useState(null);
-    const [remakePromptBusy, setRemakePromptBusy] = import_react18.default.useState(false);
-    const [remakeAspect, setRemakeAspect] = import_react18.default.useState(() => readRemakeDraft().aspect || "auto");
-    const [remakeMP, setRemakeMP] = import_react18.default.useState(() => readRemakeDraft().mp || "0.38");
-    const [remakeBase, setRemakeBase] = import_react18.default.useState(() => readRemakeDraft().base || "");
-    const [remakeBaseAt, setRemakeBaseAt] = import_react18.default.useState("0");
-    const [remakeBaseFrame, setRemakeBaseFrame] = import_react18.default.useState(() => readRemakeDraft().baseFrame || 0);
-    const [remakeTool, setRemakeTool] = import_react18.default.useState(null);
-    const [presetForm, setPresetForm] = import_react18.default.useState(null);
-    const [presetCloseOpen, setPresetCloseOpen] = import_react18.default.useState(false);
-    const [presetTextEncoder, setPresetTextEncoder] = import_react18.default.useState("");
-    const presetTextEncoderBase = import_react18.default.useRef("");
-    const presetDrafts = import_react18.default.useRef({});
-    const [modelEditor, setModelEditor] = import_react18.default.useState(null);
-    const [modelConfigHome, setModelConfigHome] = import_react18.default.useState(false);
-    const [versionManager, setVersionManager] = import_react18.default.useState(null);
-    const [preflight, setPreflight] = import_react18.default.useState(null);
-    const [settingsForm, setSettingsForm] = import_react18.default.useState(null);
-    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react18.default.useState(false);
-    const [llmModal, setLlmModal] = import_react18.default.useState(null);
-    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react18.default.useState(null);
-    const llmReqSeqRef = import_react18.default.useRef(0);
-    const llmModelInfoSeqRef = import_react18.default.useRef(0);
-    const llmModalSessionRef = import_react18.default.useRef(0);
-    const llmRowSeqRef = import_react18.default.useRef(1);
-    const [comfyDirHint, setComfyDirHint] = import_react18.default.useState(null);
-    const [installingTela, setInstallingTela] = import_react18.default.useState(false);
-    import_react18.default.useEffect(() => {
+    const [playing, setPlaying] = import_react20.default.useState(null);
+    const [zoom, setZoom] = import_react20.default.useState(null);
+    const [dims, setDims] = import_react20.default.useState({});
+    const [toast, setToast] = import_react20.default.useState(null);
+    const [upscaleSel, setUpscaleSel] = import_react20.default.useState({});
+    const [upscaleExtra, setUpscaleExtra] = import_react20.default.useState([]);
+    const [upscaleSourceKind, setUpscaleSourceKind] = import_react20.default.useState("video");
+    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react20.default.useState(null);
+    const [remakeGuide, setRemakeGuide] = import_react20.default.useState(() => readRemakeDraft().guide || "");
+    const [remakeGuideFrames, setRemakeGuideFrames] = import_react20.default.useState(() => readRemakeDraft().frames || 0);
+    const [remakeGuideFps, setRemakeGuideFps] = import_react20.default.useState(() => readRemakeDraft().fps || 0);
+    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react20.default.useState(() => readRemakeDraft().seconds || 0);
+    const [remakeGuideW, setRemakeGuideW] = import_react20.default.useState(() => readRemakeDraft().width || 0);
+    const [remakeGuideH, setRemakeGuideH] = import_react20.default.useState(() => readRemakeDraft().height || 0);
+    const [remakeRefs, setRemakeRefs] = import_react20.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
+    const [remakePrompt, setRemakePrompt] = import_react20.default.useState(() => readRemakeDraft().prompt || "");
+    const [remakeIdea, setRemakeIdea] = import_react20.default.useState(() => readRemakeDraft().idea || "");
+    const [remakeSkillNotes, setRemakeSkillNotes] = import_react20.default.useState(() => readRemakeDraft().skillNotes || "");
+    const [remakePinsOpen, setRemakePinsOpen] = import_react20.default.useState(false);
+    const [remakeActiveRef, setRemakeActiveRef] = import_react20.default.useState(null);
+    const [remakePromptBusy, setRemakePromptBusy] = import_react20.default.useState(false);
+    const [remakeAspect, setRemakeAspect] = import_react20.default.useState(() => readRemakeDraft().aspect || "auto");
+    const [remakeMP, setRemakeMP] = import_react20.default.useState(() => readRemakeDraft().mp || "0.38");
+    const [remakeBase, setRemakeBase] = import_react20.default.useState(() => readRemakeDraft().base || "");
+    const [remakeBaseAt, setRemakeBaseAt] = import_react20.default.useState("0");
+    const [remakeBaseFrame, setRemakeBaseFrame] = import_react20.default.useState(() => readRemakeDraft().baseFrame || 0);
+    const [remakeTool, setRemakeTool] = import_react20.default.useState(null);
+    const [presetForm, setPresetForm] = import_react20.default.useState(null);
+    const [presetCloseOpen, setPresetCloseOpen] = import_react20.default.useState(false);
+    const [presetTextEncoder, setPresetTextEncoder] = import_react20.default.useState("");
+    const presetTextEncoderBase = import_react20.default.useRef("");
+    const presetDrafts = import_react20.default.useRef({});
+    const [modelEditor, setModelEditor] = import_react20.default.useState(null);
+    const [modelConfigHome, setModelConfigHome] = import_react20.default.useState(false);
+    const [versionManager, setVersionManager] = import_react20.default.useState(null);
+    const [preflight, setPreflight] = import_react20.default.useState(null);
+    const [settingsForm, setSettingsForm] = import_react20.default.useState(null);
+    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react20.default.useState(false);
+    const [llmModal, setLlmModal] = import_react20.default.useState(null);
+    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react20.default.useState(null);
+    const llmReqSeqRef = import_react20.default.useRef(0);
+    const llmModelInfoSeqRef = import_react20.default.useRef(0);
+    const llmModalSessionRef = import_react20.default.useRef(0);
+    const llmRowSeqRef = import_react20.default.useRef(1);
+    const [comfyDirHint, setComfyDirHint] = import_react20.default.useState(null);
+    const [installingTela, setInstallingTela] = import_react20.default.useState(false);
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
           guide: remakeGuide,
@@ -19852,85 +20839,85 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
-    const [sceneGuide, setSceneGuide] = import_react18.default.useState(() => readSceneDraft().guide || "");
-    const [sceneFrames, setSceneFrames] = import_react18.default.useState(() => readSceneDraft().frames || 0);
-    const [sceneFps, setSceneFps] = import_react18.default.useState(() => readSceneDraft().fps || 0);
-    const [sceneSeconds, setSceneSeconds] = import_react18.default.useState(() => readSceneDraft().seconds || 0);
-    const [scenePxW, setScenePxW] = import_react18.default.useState(() => readSceneDraft().width || 0);
-    const [scenePxH, setScenePxH] = import_react18.default.useState(() => readSceneDraft().height || 0);
-    const [sceneRefs, setSceneRefs] = import_react18.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
-    const [scenePrompt, setScenePrompt] = import_react18.default.useState(() => readSceneDraft().prompt || "");
-    const [sceneActiveRef, setSceneActiveRef] = import_react18.default.useState(null);
-    const [sceneAspect, setSceneAspect] = import_react18.default.useState(() => readSceneDraft().aspect || "auto");
-    const [sceneMP, setSceneMP] = import_react18.default.useState(() => readSceneDraft().mp || "0.38");
-    const [sceneUpload, setSceneUpload] = import_react18.default.useState(null);
-    const [imageName, setImageName] = import_react18.default.useState(() => readImageModeDraft().text.name);
-    const [imageEditName, setImageEditName] = import_react18.default.useState(() => readImageModeDraft().edit.name);
-    const [imageRedrawName, setImageRedrawName] = import_react18.default.useState(() => readImageModeDraft().redraw.name);
-    const [imagePrompt, setImagePrompt] = import_react18.default.useState(() => readImagePromptDraft(tab).text);
-    const [imageEditPrompt, setImageEditPrompt] = import_react18.default.useState(() => readImagePromptDraft(tab).edit);
-    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react18.default.useState(() => readImagePromptDraft(tab).redraw);
-    const [imageAspect, setImageAspect] = import_react18.default.useState(() => readImageModeDraft().text.aspect);
-    const [imageMP, setImageMP] = import_react18.default.useState(() => readImageModeDraft().text.mp);
-    const [imageSeed, setImageSeed] = import_react18.default.useState(() => readImageModeDraft().text.seed);
-    const [imageCount, setImageCount] = import_react18.default.useState(() => readImageModeDraft().text.count);
-    const [imageEditMP, setImageEditMP] = import_react18.default.useState(() => readImageModeDraft().edit.mp);
-    const [imageEditSeed, setImageEditSeed] = import_react18.default.useState(() => readImageModeDraft().edit.seed);
-    const [imageEditCount, setImageEditCount] = import_react18.default.useState(() => readImageModeDraft().edit.count);
-    const [imageEditSources, setImageEditSources] = import_react18.default.useState(() => {
+    const [sceneGuide, setSceneGuide] = import_react20.default.useState(() => readSceneDraft().guide || "");
+    const [sceneFrames, setSceneFrames] = import_react20.default.useState(() => readSceneDraft().frames || 0);
+    const [sceneFps, setSceneFps] = import_react20.default.useState(() => readSceneDraft().fps || 0);
+    const [sceneSeconds, setSceneSeconds] = import_react20.default.useState(() => readSceneDraft().seconds || 0);
+    const [scenePxW, setScenePxW] = import_react20.default.useState(() => readSceneDraft().width || 0);
+    const [scenePxH, setScenePxH] = import_react20.default.useState(() => readSceneDraft().height || 0);
+    const [sceneRefs, setSceneRefs] = import_react20.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
+    const [scenePrompt, setScenePrompt] = import_react20.default.useState(() => readSceneDraft().prompt || "");
+    const [sceneActiveRef, setSceneActiveRef] = import_react20.default.useState(null);
+    const [sceneAspect, setSceneAspect] = import_react20.default.useState(() => readSceneDraft().aspect || "auto");
+    const [sceneMP, setSceneMP] = import_react20.default.useState(() => readSceneDraft().mp || "0.38");
+    const [sceneUpload, setSceneUpload] = import_react20.default.useState(null);
+    const [imageName, setImageName] = import_react20.default.useState(() => readImageModeDraft().text.name);
+    const [imageEditName, setImageEditName] = import_react20.default.useState(() => readImageModeDraft().edit.name);
+    const [imageRedrawName, setImageRedrawName] = import_react20.default.useState(() => readImageModeDraft().redraw.name);
+    const [imagePrompt, setImagePrompt] = import_react20.default.useState(() => readImagePromptDraft(tab).text);
+    const [imageEditPrompt, setImageEditPrompt] = import_react20.default.useState(() => readImagePromptDraft(tab).edit);
+    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react20.default.useState(() => readImagePromptDraft(tab).redraw);
+    const [imageAspect, setImageAspect] = import_react20.default.useState(() => readImageModeDraft().text.aspect);
+    const [imageMP, setImageMP] = import_react20.default.useState(() => readImageModeDraft().text.mp);
+    const [imageSeed, setImageSeed] = import_react20.default.useState(() => readImageModeDraft().text.seed);
+    const [imageCount, setImageCount] = import_react20.default.useState(() => readImageModeDraft().text.count);
+    const [imageEditMP, setImageEditMP] = import_react20.default.useState(() => readImageModeDraft().edit.mp);
+    const [imageEditSeed, setImageEditSeed] = import_react20.default.useState(() => readImageModeDraft().edit.seed);
+    const [imageEditCount, setImageEditCount] = import_react20.default.useState(() => readImageModeDraft().edit.count);
+    const [imageEditSources, setImageEditSources] = import_react20.default.useState(() => {
       const draft = readImageDraft();
       const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
       const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [imageEditAspect, setImageEditAspect] = import_react18.default.useState(() => readImageModeDraft().edit.aspect);
-    const [imageEditSnapback, setImageEditSnapback] = import_react18.default.useState(() => readImageDraft().editSnapback !== false);
-    const [imageEditDims, setImageEditDims] = import_react18.default.useState({});
-    const [imageEditActive, setImageEditActive] = import_react18.default.useState(null);
-    const [imageRedrawFocus, setImageRedrawFocus] = import_react18.default.useState("");
-    const [imageRedrawSource, setImageRedrawSource] = import_react18.default.useState(() => readImageDraft().redrawSource || "");
-    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react18.default.useState(() => {
+    const [imageEditAspect, setImageEditAspect] = import_react20.default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditSnapback, setImageEditSnapback] = import_react20.default.useState(() => readImageDraft().editSnapback !== false);
+    const [imageEditDims, setImageEditDims] = import_react20.default.useState({});
+    const [imageEditActive, setImageEditActive] = import_react20.default.useState(null);
+    const [imageRedrawFocus, setImageRedrawFocus] = import_react20.default.useState("");
+    const [imageRedrawSource, setImageRedrawSource] = import_react20.default.useState(() => readImageDraft().redrawSource || "");
+    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react20.default.useState(() => {
       const saved = readImageDraft().denoise;
       const value = Number(saved);
       return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
     });
-    const [imageRedrawDims, setImageRedrawDims] = import_react18.default.useState(null);
-    const [imageRedrawSeed, setImageRedrawSeed] = import_react18.default.useState(() => readImageModeDraft().redraw.seed);
-    const [imageRedrawCount, setImageRedrawCount] = import_react18.default.useState(() => readImageModeDraft().redraw.count);
-    const [imageRedrawMask, setImageRedrawMask] = import_react18.default.useState(() => readImageDraft().redrawMask || "");
-    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react18.default.useState(null);
-    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react18.default.useState(() => Boolean(readImageDraft().redrawFacefix));
-    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react18.default.useState(
+    const [imageRedrawDims, setImageRedrawDims] = import_react20.default.useState(null);
+    const [imageRedrawSeed, setImageRedrawSeed] = import_react20.default.useState(() => readImageModeDraft().redraw.seed);
+    const [imageRedrawCount, setImageRedrawCount] = import_react20.default.useState(() => readImageModeDraft().redraw.count);
+    const [imageRedrawMask, setImageRedrawMask] = import_react20.default.useState(() => readImageDraft().redrawMask || "");
+    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react20.default.useState(null);
+    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react20.default.useState(() => Boolean(readImageDraft().redrawFacefix));
+    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react20.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskGrow)
     );
-    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react18.default.useState(
+    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react20.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskFeather)
     );
-    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react18.default.useState(
+    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react20.default.useState(
       () => Boolean(readImageDraft().redrawMaskInvert)
     );
-    const [imageRedrawRefs, setImageRedrawRefs] = import_react18.default.useState(() => {
+    const [imageRedrawRefs, setImageRedrawRefs] = import_react20.default.useState(() => {
       const saved = readImageDraft().redrawRefs;
       const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [redrawMaskOpen, setRedrawMaskOpen] = import_react18.default.useState(false);
-    const [imageProgress, setImageProgress] = import_react18.default.useState(null);
-    const [imageOutcomes, setImageOutcomes] = import_react18.default.useState({});
-    const [imagePromptBusy, setImagePromptBusy] = import_react18.default.useState(false);
-    const [imagePromptUndo, setImagePromptUndo] = import_react18.default.useState("");
-    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react18.default.useState(false);
-    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react18.default.useState("");
-    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react18.default.useState(false);
-    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react18.default.useState("");
-    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().text);
-    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().edit);
-    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().redraw);
-    const [imageTemplateManager, setImageTemplateManager] = import_react18.default.useState(null);
-    const [imageResults, setImageResults] = import_react18.default.useState(() => readImageResults());
-    const [longForm, setLongForm] = import_react18.default.useState(() => {
+    const [redrawMaskOpen, setRedrawMaskOpen] = import_react20.default.useState(false);
+    const [imageProgress, setImageProgress] = import_react20.default.useState(null);
+    const [imageOutcomes, setImageOutcomes] = import_react20.default.useState({});
+    const [imagePromptBusy, setImagePromptBusy] = import_react20.default.useState(false);
+    const [imagePromptUndo, setImagePromptUndo] = import_react20.default.useState("");
+    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react20.default.useState(false);
+    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react20.default.useState("");
+    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react20.default.useState(false);
+    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react20.default.useState("");
+    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react20.default.useState(() => readImagePromptSettings().text);
+    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react20.default.useState(() => readImagePromptSettings().edit);
+    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react20.default.useState(() => readImagePromptSettings().redraw);
+    const [imageTemplateManager, setImageTemplateManager] = import_react20.default.useState(null);
+    const [imageResults, setImageResults] = import_react20.default.useState(() => readImageResults());
+    const [longForm, setLongForm] = import_react20.default.useState(() => {
       const fallback = freshLongForm();
       try {
         const raw = window.localStorage.getItem(LONG_KEY);
@@ -19958,8 +20945,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         return fallback;
       }
     });
-    const [longPromptBusy, setLongPromptBusy] = import_react18.default.useState(false);
-    import_react18.default.useEffect(() => {
+    const [longPromptBusy, setLongPromptBusy] = import_react20.default.useState(false);
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(LONG_KEY, JSON.stringify({
           name: longForm.name,
@@ -19977,7 +20964,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [longForm]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(SCENE_KEY, JSON.stringify({
           guide: sceneGuide,
@@ -19994,7 +20981,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
           name: imageName,
@@ -20054,13 +21041,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageRedrawMaskFeather,
       imageRedrawMaskInvert
     ]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
       } catch {
       }
     }, [imageResults]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
           text: imageTextPromptSettings,
@@ -20070,22 +21057,24 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings]);
-    const [remakeToolResult, setRemakeToolResult] = import_react18.default.useState(null);
-    const [remakeUpload, setRemakeUpload] = import_react18.default.useState(null);
-    const columnRef = import_react18.default.useRef(null);
-    const [promptBusy, setPromptBusy] = import_react18.default.useState(null);
-    const [undoMap, setUndoMap] = import_react18.default.useState({});
-    const [checkingUpdate, setCheckingUpdate] = import_react18.default.useState(false);
-    const [updateInfo, setUpdateInfo] = import_react18.default.useState(null);
-    const [scanning, setScanning] = import_react18.default.useState(false);
-    const [clips, setClips] = import_react18.default.useState(null);
-    const [selected, setSelected] = import_react18.default.useState({});
-    const [pendingDelete, setPendingDelete] = import_react18.default.useState(null);
-    const [imageClips, setImageClips] = import_react18.default.useState(null);
-    const [imagePage, setImagePage] = import_react18.default.useState(1);
-    const [imagePageInfo, setImagePageInfo] = import_react18.default.useState({ page: 1, pages: 1, total: 0 });
-    const [pendingImageDelete, setPendingImageDelete] = import_react18.default.useState(null);
-    const [imageSelected, setImageSelected] = import_react18.default.useState({});
+    const [remakeToolResult, setRemakeToolResult] = import_react20.default.useState(null);
+    const [remakeUpload, setRemakeUpload] = import_react20.default.useState(null);
+    const columnRef = import_react20.default.useRef(null);
+    const [promptBusy, setPromptBusy] = import_react20.default.useState(null);
+    const [undoMap, setUndoMap] = import_react20.default.useState({});
+    const [checkingUpdate, setCheckingUpdate] = import_react20.default.useState(false);
+    const [updateInfo, setUpdateInfo] = import_react20.default.useState(null);
+    const [scanning, setScanning] = import_react20.default.useState(false);
+    const [clips, setClips] = import_react20.default.useState(null);
+    const [selected, setSelected] = import_react20.default.useState({});
+    const [pendingDelete, setPendingDelete] = import_react20.default.useState(null);
+    const [imageClips, setImageClips] = import_react20.default.useState(null);
+    const [imagePage, setImagePage] = import_react20.default.useState(1);
+    const [imagePageInfo, setImagePageInfo] = import_react20.default.useState({ page: 1, pages: 1, total: 0 });
+    const [pendingImageDelete, setPendingImageDelete] = import_react20.default.useState(null);
+    const [imageSelected, setImageSelected] = import_react20.default.useState({});
+    const [metaDetail, setMetaDetail] = import_react20.default.useState(null);
+    const [historyRefreshTick, setHistoryRefreshTick] = import_react20.default.useState(0);
     async function loadImageLibrary(targetPage) {
       const info = await call("GET", "/images?page=" + targetPage + "&size=48");
       setImageClips(info.images || []);
@@ -20112,11 +21101,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       return rows;
     }
     __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
-    const [clearOpen, setClearOpen] = import_react18.default.useState(false);
-    const [helpModal, setHelpModal] = import_react18.default.useState("");
-    const [mergeList, setMergeList] = import_react18.default.useState(null);
-    const [page, setPage] = import_react18.default.useState(1);
-    const [pageInfo, setPageInfo] = import_react18.default.useState({ page: 1, pages: 1, total: 0 });
+    const [clearOpen, setClearOpen] = import_react20.default.useState(false);
+    const [helpModal, setHelpModal] = import_react20.default.useState("");
+    const [mergeList, setMergeList] = import_react20.default.useState(null);
+    const [page, setPage] = import_react20.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react20.default.useState({ page: 1, pages: 1, total: 0 });
     const flash = /* @__PURE__ */ __name((text, tone) => {
       setToast({ text, tone: tone || c.ok });
       if (tone === c.error) {
@@ -20127,15 +21116,15 @@ You can let the plugin move the path and save, or continue saving with the curre
         }).catch(() => void 0);
       }
     }, "flash");
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!toast) return void 0;
       const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
       return () => clearTimeout(timer);
     }, [toast]);
-    const [state, setState] = import_react18.default.useState(null);
-    const [promptPrefs, setPromptPrefs] = import_react18.default.useState(loadPromptPrefs);
-    const [promptManager, setPromptManager] = import_react18.default.useState(null);
-    const promptProfilesView = import_react18.default.useMemo(() => {
+    const [state, setState] = import_react20.default.useState(null);
+    const [promptPrefs, setPromptPrefs] = import_react20.default.useState(loadPromptPrefs);
+    const [promptManager, setPromptManager] = import_react20.default.useState(null);
+    const promptProfilesView = import_react20.default.useMemo(() => {
       const source = state && state.promptProfiles;
       const base = fallbackPromptProfiles();
       if (!source || typeof source !== "object") return base;
@@ -20146,13 +21135,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return out;
     }, [state && state.promptProfiles]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
       } catch {
       }
     }, [promptPrefs]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       const source = state && state.promptProfiles;
       if (!source) return;
       setPromptPrefs((prev) => {
@@ -20246,8 +21235,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         stamp: Date.now() + Math.random()
       }, options || {}));
     }, "openImageTemplateManager");
-    const [busy, setBusy] = import_react18.default.useState(false);
-    const [drafts, setDrafts] = import_react18.default.useState(() => {
+    const [busy, setBusy] = import_react20.default.useState(false);
+    const [drafts, setDrafts] = import_react20.default.useState(() => {
       const fresh = /* @__PURE__ */ __name((mode) => ({
         version: 2,
         shots: [newShot(mode === "fl" ? "generate" : "auto")]
@@ -20304,22 +21293,22 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
     const bucket = tab === "ref" ? "ref" : "fl";
     const form = drafts[bucket];
-    const setForm = import_react18.default.useCallback((updater) => {
+    const setForm = import_react20.default.useCallback((updater) => {
       setDrafts((prev) => {
         const current = prev[bucket];
         const next = typeof updater === "function" ? updater(current) : updater;
         return Object.assign({}, prev, { [bucket]: next });
       });
     }, [bucket]);
-    const [slot, setSlot] = import_react18.default.useState(null);
-    import_react18.default.useEffect(() => {
+    const [slot, setSlot] = import_react20.default.useState(null);
+    import_react20.default.useEffect(() => {
       setSlot(null);
     }, [tab]);
-    const [longSlot, setLongSlot] = import_react18.default.useState(false);
-    const [videoAudioMeta, setVideoAudioMeta] = import_react18.default.useState({});
-    const [audioPanelsOpen, setAudioPanelsOpen] = import_react18.default.useState({});
+    const [longSlot, setLongSlot] = import_react20.default.useState(false);
+    const [videoAudioMeta, setVideoAudioMeta] = import_react20.default.useState({});
+    const [audioPanelsOpen, setAudioPanelsOpen] = import_react20.default.useState({});
     const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
       const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
       if (!missing.length) return void 0;
@@ -20344,7 +21333,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [referenceVideoKey, videoAudioMeta]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!form || !Array.isArray(form.shots)) return;
       const needsFix = form.shots.some((shot) => {
         if (shot.audio !== "forced") return false;
@@ -20364,7 +21353,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return changed ? Object.assign({}, prev, { shots }) : prev;
       });
     }, [form.shots, videoAudioMeta, setForm]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       const candidates = /* @__PURE__ */ new Set();
       const add = /* @__PURE__ */ __name((value) => {
         if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
@@ -20500,13 +21489,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
       return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
     }, "estimate");
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
       } catch {
       }
     }, [drafts, tab]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (tab !== "feature") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -20529,7 +21518,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       window.addEventListener("paste", onPaste2);
       return () => window.removeEventListener("paste", onPaste2);
     }, [tab]);
-    const refresh = import_react18.default.useCallback(async () => {
+    const refresh = import_react20.default.useCallback(async () => {
       try {
         const next = await call("GET", "/state");
         reportFullState(next);
@@ -20539,7 +21528,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }, []);
     const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (tab !== "upscale") return void 0;
       refresh();
       let alive = true;
@@ -20552,11 +21541,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [tab, upscaleDoneCount, refresh]);
-    const stateRef = import_react18.default.useRef(null);
-    import_react18.default.useEffect(() => {
+    const stateRef = import_react20.default.useRef(null);
+    import_react20.default.useEffect(() => {
       stateRef.current = state;
     }, [state]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       refresh();
       let fallback = null;
       if (typeof window.EventSource !== "function") {
@@ -20695,7 +21684,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       await ensureEngineForPage(pageId);
       flash("引擎已切换到当前模型版本", c.ok);
     }), "switchCurrentEngine");
-    const [switching, setSwitching] = import_react18.default.useState(false);
+    const [switching, setSwitching] = import_react20.default.useState(false);
     const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
       setSwitching(true);
       try {
@@ -21045,7 +22034,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
     const llmModalDshModel = llmModal ? llmModal.model || "" : "";
     const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
       if (!llmModalDshProvider || !llmModalDshModel) return;
       const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
@@ -21416,6 +22405,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (info.page !== page) setPage(info.page);
       }
       if (tab === "images") await loadImageLibrary(imagePage);
+      if (tab === "history") setHistoryRefreshTick((tick) => tick + 1);
       flash("已刷新当前数据", c.ok);
     }), "softRefresh");
     const executePluginReload = /* @__PURE__ */ __name(async () => {
@@ -21447,7 +22437,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "requestPluginReload");
     mobileMenuActionsRef.current.softRefresh = softRefresh;
     mobileMenuActionsRef.current.requestPluginReload = requestPluginReload;
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!refreshMenuOpen) {
         shellMenuApi.hide(refreshMenuIdRef.current);
         return void 0;
@@ -21946,7 +22936,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return current;
       });
     }, "removeImageRedrawRefSlot");
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -22164,7 +23154,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const log = state ? state.log : [];
     const modelPagesState = state && state.modelPages;
     const modelPages = modelPagesState || {};
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const active = container.querySelector(".tw-nav-tab.is-active");
@@ -22202,7 +23192,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
     const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
     const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (!longFilmFinishedAt) return void 0;
       refresh();
       return void 0;
@@ -22251,7 +23241,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · 已提交「" + (shot.name || "片段 " + (form.shots.indexOf(shot) + 1)) + "」");
     }), "submitShot");
     const tabs = [["fl", "首尾帧"], ["ref", "参考图"], ["image", "文生图"], ["imgedit", "图生图"], ["redraw", "重绘"], ["feature", "长视频"], ["remake", "人物替换"], ["scene", "场景替换"], ["upscale", "超分"]];
-    const utilityTabs = [["outputs", "视频库"], ["images", "图片库"], ["logs", "引擎日志"]];
+    const utilityTabs = [["outputs", "视频库"], ["images", "图片库"], ["history", "生成历史"], ["logs", "引擎日志"]];
     const tabLabelOf = /* @__PURE__ */ __name((targetId) => {
       const match = tabs.concat(utilityTabs).find(([id]) => id === targetId);
       return match ? match[1] : targetId;
@@ -22374,11 +23364,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       else next[target] = true;
       return next;
     }), "toggleSelected");
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       setSelected({});
     }, [page]);
     const savedJobsKey = state && Array.isArray(state.jobs) ? state.jobs.map((job) => String(job.id) + ":" + String(job.savedTo || "")).join("|") : "";
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (tab !== "outputs") return void 0;
       let alive = true;
       const load = /* @__PURE__ */ __name(async () => {
@@ -22398,12 +23388,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         clearInterval(timer);
       };
     }, [tab, page, savedJobsKey]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       if (tab !== "images") return void 0;
       loadImageLibrary(imagePage).catch(() => void 0);
       return void 0;
     }, [tab, imagePage]);
-    import_react18.default.useEffect(() => {
+    import_react20.default.useEffect(() => {
       setImageSelected({});
     }, [tab, imagePage]);
     const currentModelPageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab] || null;
@@ -22454,7 +23444,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       openModelEditor(targetPage, info && info.activeVersionId || "");
     }, "configureEnginePage");
     const hasOpenModal = Boolean(
-      playing || tab === "remake" && remakeTool || presetForm || settingsForm || llmModal || llmDeleteConfirm || comfyDirHint || zoom || redrawMaskOpen && imageRedrawSource || helpModal || mergeList || presetCloseOpen || modelConfigHome || modelEditor || promptManager || imageTemplateManager || preflight || clearOpen || reloadConfirmOpen || pendingDelete || pendingImageDelete
+      playing || metaDetail || tab === "remake" && remakeTool || presetForm || settingsForm || llmModal || llmDeleteConfirm || comfyDirHint || zoom || redrawMaskOpen && imageRedrawSource || helpModal || mergeList || presetCloseOpen || modelConfigHome || modelEditor || promptManager || imageTemplateManager || preflight || clearOpen || reloadConfirmOpen || pendingDelete || pendingImageDelete
     );
     const remakeToolOverlay = tab === "remake" && remakeTool ? h(
       "div",
@@ -22753,9 +23743,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       setLongSegmentCount,
       setLongSlot,
       setMergeList,
+      setMetaDetail,
       setPendingImageDelete,
       setPlaying,
       setPresetForm,
+      historyRefreshTick,
       setPresetTextEncoder,
       setRemakeActiveRef,
       setRemakeAspect,
@@ -23407,6 +24399,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               ) : null,
               tab === "outputs" ? renderLibraryTab(panelViewCtx) : null,
               tab === "images" ? imageLibraryView() : null,
+              tab === "history" ? renderHistoryTab(panelViewCtx) : null,
               tab === "feature" ? longVideoView() : null,
               tab === "image" ? imageView("text") : null,
               tab === "imgedit" ? imageView("edit") : null,
@@ -23517,6 +24510,16 @@ You can let the plugin move the path and save, or continue saving with the curre
           key: playing.url,
           playing,
           onClose: /* @__PURE__ */ __name(() => setPlaying(null), "onClose"),
+          onReveal: /* @__PURE__ */ __name((target) => run(async () => {
+            await call("POST", "/reveal", { path: target });
+          }), "onReveal")
+        }) : null,
+        metaDetail ? h(MetaDetailModal, {
+          item: metaDetail,
+          flash,
+          onClose: /* @__PURE__ */ __name(() => setMetaDetail(null), "onClose"),
+          onPlay: /* @__PURE__ */ __name((target) => setPlaying(target), "onPlay"),
+          onZoom: /* @__PURE__ */ __name((target) => setZoom(target), "onZoom"),
           onReveal: /* @__PURE__ */ __name((target) => run(async () => {
             await call("POST", "/reveal", { path: target });
           }), "onReveal")

@@ -195,12 +195,13 @@ export function createMediaFfmpeg({
 
   // Merge clips in the order given. Stream copy first; if codecs/resolutions/audio
   // differ, fall back to a regular H.264/AAC encode.
-  async function concatVideos(files, stem, source) {
+  async function concatVideos(files, stem, source, meta = null) {
     if (!existsSync(getFfmpeg())) throw new Error('没有找到 ffmpeg：' + getFfmpeg())
     if (!Array.isArray(files) || files.length < 2) throw new Error('至少需要 2 个视频')
     const target = await uniqueOutput(stem)
     const listFile = path.join(os.tmpdir(), `tela_concat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.txt`)
     const lines = files.map((file) => `file '${String(file).replace(/'/g, "'\\''")}'`)
+    const extra = meta && typeof meta === 'object' ? meta : {}
     try {
       await fsp.writeFile(listFile, lines.join('\n') + '\n', 'utf8')
       let mode = 'copy'
@@ -218,11 +219,39 @@ export function createMediaFfmpeg({
         ], { timeout: 20 * 60 * 1000 })
         if (!existsSync(target)) throw new Error('没有生成文件')
       }
+      const savedAt = Date.now()
+      const entry = {
+        file: path.basename(target),
+        kind: source === 'long-video' ? 'long-video' : 'video',
+        job: '',
+        name: stem,
+        source: source || '',
+        promptHead: extra.promptHead || '',
+        size: extra.size || '',
+        frames: extra.frames ?? null,
+        seconds: extra.seconds ?? null,
+        seed: extra.seed ?? null,
+        concatMode: mode,
+        clipCount: extra.clipCount || files.length,
+        clips: Array.isArray(extra.clips) && extra.clips.length ? extra.clips : files.map((f) => path.basename(String(f))),
+        savedAt,
+      }
+      if (extra.historyId) entry.historyId = extra.historyId
+      if (extra.model) entry.model = extra.model
+      if (extra.modelKind) entry.modelKind = extra.modelKind
+      if (extra.checkpoint) entry.checkpoint = extra.checkpoint
+      if (extra.startedAt) {
+        entry.startedAt = extra.startedAt
+        entry.completedAt = savedAt
+        entry.elapsedMs = Math.max(0, savedAt - extra.startedAt)
+        entry.elapsedS = Number((entry.elapsedMs / 1000).toFixed(1))
+      } else {
+        if (extra.completedAt) entry.completedAt = extra.completedAt
+        if (Number.isFinite(Number(extra.elapsedMs))) entry.elapsedMs = extra.elapsedMs
+        if (Number.isFinite(Number(extra.elapsedS))) entry.elapsedS = extra.elapsedS
+      }
       diag(`concat ${files.length} clips (${mode}) -> ${path.basename(target)}`)
-      await writeIndexEntry({
-        file: path.basename(target), job: '', name: stem, source: source || '',
-        promptHead: '', size: '', frames: null, seconds: null, seed: null, savedAt: Date.now(),
-      }).catch((error) => diag(`concat index write failed: ${String((error && error.message) || error)}`))
+      await writeIndexEntry(entry).catch((error) => diag(`concat index write failed: ${String((error && error.message) || error)}`))
       return { path: target, name: path.basename(target), mode }
     } catch (error) {
       try { await fsp.rm(target, { force: true }) } catch { /* ignore */ }

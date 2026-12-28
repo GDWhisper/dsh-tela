@@ -12,6 +12,7 @@ import { createServerContext, PLUGIN_NAME } from './src/server/context.js'
 import { createConfigStore } from './src/server/config-store.js'
 import { createTelemetry } from './src/server/telemetry.js'
 import { createEngineService } from './src/server/engine.js'
+import { createHistoryService } from './src/server/history.js'
 import { createUpscaleService } from './src/server/upscale.js'
 import { createLongFilmService } from './src/server/longfilm.js'
 import { createModelConfigService } from './src/server/model-config.js'
@@ -48,6 +49,7 @@ const {
 
 services.configStore = createConfigStore(serverCtx)
 services.telemetry = createTelemetry(serverCtx)
+services.history = createHistoryService(serverCtx)
 services.engine = createEngineService(serverCtx)
 services.upscale = createUpscaleService(serverCtx)
 services.longfilm = createLongFilmService(serverCtx)

@@ -1,12 +1,13 @@
 // Video output library tab: listing, multi-select merge/delete, playback, and continue-from-frame.
-import { h } from '../i18n/runtime.js'
-import { API, c, mono, call } from '../api.js'
+import { h, uiLang } from '../i18n/runtime.js'
+import { API, c, mono, call, formatElapsed } from '../api.js'
 
 export function renderLibraryTab(ctx) {
   const {
     askDelete, clips, continueFromFrame, engine, pageInfo, pageSelected, pager, run, selected,
-    setMergeList, setPlaying, setSelected, state, toggleSelected, returnOrigin, returnFromLibrary,
+    setMergeList, setMetaDetail, setPlaying, setSelected, state, toggleSelected, returnOrigin, returnFromLibrary,
   } = ctx
+  const en = uiLang === 'en'
 
   return h('section', {
         style: {
@@ -97,12 +98,23 @@ export function renderLibraryTab(ctx) {
                 })),
               h('span', null, '文件名'),
               h('span', { className: 'tw-lib-stat' }, '时长'),
+              h('span', { className: 'tw-lib-stat' }, en ? 'Elapsed' : '耗时'),
               h('span', { className: 'tw-lib-stat' }, '分辨率'),
               h('span', { className: 'tw-lib-stat' }, '种子'),
               h('span', { className: 'tw-lib-stat' }, '大小'),
               h('span', { className: 'tw-lib-stat' }, '保存时间'),
               h('span', { className: 'tw-lib-stat' }, '操作')),
-              clips.map((file) => h('div', {
+              clips.map((file) => {
+                const meta = file.meta || {}
+                const elapsedText = meta.elapsedS !== undefined && meta.elapsedS !== null
+                  ? formatElapsed(meta.elapsedS, uiLang) : ''
+                const nameTip = [
+                  file.path,
+                  meta.model ? (en ? 'Model: ' : '模型：') + meta.model : '',
+                  elapsedText ? (en ? 'Elapsed: ' : '耗时：') + elapsedText : '',
+                  meta.promptHead ? meta.promptHead : '',
+                ].filter(Boolean).join('\n')
+                return h('div', {
                 key: file.path,
                 className: 'tw-lib-row',
               },
@@ -113,21 +125,26 @@ export function renderLibraryTab(ctx) {
                   onChange: () => toggleSelected(file.path),
                 })),
               h('span', {
-                title: file.path,
+                title: nameTip,
                 className: 'tw-lib-name',
                 style: { fontFamily: mono },
               }, file.name),
               h('div', { className: 'tw-lib-stats' },
                 h('span', { className: 'tw-lib-stat', style: { fontFamily: mono } },
                   file.probe && file.probe.duration ? file.probe.duration.toFixed(1) + 's' : '—'),
+                h('span', {
+                  title: elapsedText ? (en ? 'Generation time: ' : '生成耗时：') + elapsedText : (en ? 'No timing record' : '没有耗时记录'),
+                  className: 'tw-lib-stat',
+                  style: { fontFamily: mono, color: elapsedText ? c.text : c.text2 },
+                }, elapsedText || '—'),
                 h('span', { className: 'tw-lib-stat', style: { fontFamily: mono } },
                   file.probe && file.probe.width ? file.probe.width + '×' + file.probe.height : '—'),
                 // Seed comes from the library index: it is what makes a clip
                 // reproducible, so it belongs in the table.
                 h('span', {
-                  title: file.meta && file.meta.seed ? '种子 ' + file.meta.seed : '没有种子记录',
+                  title: meta.seed ? '种子 ' + meta.seed : '没有种子记录',
                   className: 'tw-lib-stat', style: { fontFamily: mono },
-                }, file.meta && file.meta.seed ? file.meta.seed : '—'),
+                }, meta.seed ? meta.seed : '—'),
                 h('span', { className: 'tw-lib-stat' },
                   (Math.round(file.bytes / 1024 / 102.4) / 10) + ' MB'),
                 h('span', { className: 'tw-lib-stat', style: { fontSize: 11 } },
@@ -146,6 +163,24 @@ export function renderLibraryTab(ctx) {
                     border: '1px solid ' + c.borderStrong, background: c.layer1, color: c.text,
                   },
                 }, '播放'),
+                setMetaDetail ? h('button', {
+                  type: 'button',
+                  onClick: () => setMetaDetail(Object.assign({
+                    kind: meta.kind || 'video',
+                    name: meta.name || file.name,
+                    file: file.name,
+                    path: file.path,
+                    bytes: file.bytes,
+                    savedAt: file.at,
+                    size: file.probe && file.probe.width ? file.probe.width + 'x' + file.probe.height : (meta.size || ''),
+                    seconds: file.probe && file.probe.duration ? file.probe.duration : meta.seconds,
+                  }, meta)),
+                  style: {
+                    padding: '6px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
+                    border: '1px solid ' + c.border, background: 'transparent', color: c.text2,
+                    whiteSpace: 'nowrap',
+                  },
+                }, en ? 'Details' : '详情') : null,
                 h('button', {
                   type: 'button',
                   onClick: () => run(async () => { await call('POST', '/reveal', { path: file.path }) }),
@@ -184,7 +219,8 @@ export function renderLibraryTab(ctx) {
                     border: '1px solid ' + c.error, background: 'transparent', color: c.error,
                     whiteSpace: 'nowrap',
                   },
-                }, '删除'))))),
+                }, '删除')))
+              })),
             pager)
           : h('div', { style: { fontSize: 12, color: c.text2 } },
             '视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。'))

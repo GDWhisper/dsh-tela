@@ -292,6 +292,7 @@ const TAB_HINTS = {
   upscale: '放大已有视频或图片；不需要启动生成引擎，开始前若有引擎在运行则先停止。',
   outputs: '播放、查看、删除和合并已经保存的视频。',
   images: '查看、打开文件夹和删除已经保存的图片。',
+  history: '查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。',
   logs: '查看引擎运行日志；启动或切换异常时先看这里。',
 }
 function engineSessionText(pages, engine) {
@@ -557,6 +558,53 @@ const replaceDwdStepPath = (value, step) => {
     (_, _number, suffix) => String(step) + suffix)
   return nextBase === base ? '' : dir + nextBase
 }
+const formatElapsed = (seconds, lang = 'zh') => {
+  const value = Number(seconds)
+  if (!Number.isFinite(value) || value < 0) return ''
+  const en = lang === 'en'
+  if (value < 60) {
+    const rounded = value >= 10 || Number.isInteger(value) ? Math.round(value) : Number(value.toFixed(1))
+    return en ? rounded + 's' : rounded + '秒'
+  }
+  const total = Math.round(value)
+  const hours = Math.floor(total / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  if (hours > 0) {
+    return en
+      ? hours + 'h ' + String(mins).padStart(2, '0') + 'm'
+      : hours + '时' + String(mins).padStart(2, '0') + '分'
+  }
+  return en
+    ? mins + 'm ' + String(secs).padStart(2, '0') + 's'
+    : mins + '分' + String(secs).padStart(2, '0') + '秒'
+}
+
+const formatShortTime = (ms, lang = 'zh') => {
+  const num = Number(ms)
+  if (!Number.isFinite(num) || num <= 0) return ''
+  try {
+    return new Date(num).toLocaleString(lang === 'en' ? 'en-US' : 'zh-CN', {
+      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    })
+  } catch {
+    return ''
+  }
+}
+
+const formatFullTime = (ms, lang = 'zh') => {
+  const num = Number(ms)
+  if (!Number.isFinite(num) || num <= 0) return ''
+  try {
+    return new Date(num).toLocaleString(lang === 'en' ? 'en-US' : 'zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    })
+  } catch {
+    return ''
+  }
+}
+
 const shortStamp = () => {
   const d = new Date()
   const pad = (n) => String(n).padStart(2, '0')
@@ -877,6 +925,9 @@ export {
   pathName,
   replaceDwdStepPath,
   shortStamp,
+  formatElapsed,
+  formatShortTime,
+  formatFullTime,
   defaultNamePrefix,
   ShellMenuContext,
   computeShellMenuPos,
