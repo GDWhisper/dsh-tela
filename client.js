@@ -1218,6 +1218,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     "推荐 INT4/W4A8": "INT4/W4A8 recommended",
     "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查": 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check',
     "读取失败": "Failed to load",
+    "重载中…": "Reloading…",
+    "重载插件界面？": "Reload plugin UI?",
+    "当前有生成或安装任务正在后台运行。重载会刷新当前 DSH 页面并重新扫描模型缓存；后台引擎进程和已提交任务不会中断。": "A generation or install job is running in the background. Reloading refreshes the DSH page and rescans model caches without stopping the background engine or submitted jobs.",
+    "确认重载": "Reload now",
     "VAE（Flux.2）": "VAE (Flux.2)",
     "官方配套": "Official match",
     "非 8B": "Not 8B",
@@ -1581,7 +1585,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-head-link{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);height:32px;padding:0 10px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
       "@media (hover:hover){.tw-head-link:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
       ".tw-head-btn{appearance:none;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);height:32px;padding:0 11px;border-radius:8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}",
+      ".tw-head-btn:disabled{opacity:.55;cursor:default}",
       "@media (hover:hover){.tw-head-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 34%,transparent)}.tw-head-btn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent)}}",
+      ".tw-head-split{display:inline-flex;align-items:stretch}",
+      ".tw-head-split>.tw-head-btn:first-child{border-top-right-radius:0;border-bottom-right-radius:0;padding-right:9px}",
+      ".tw-head-split>.tw-head-split-caret{border-top-left-radius:0;border-bottom-left-radius:0;border-left:none;padding:0 7px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-head-split>button:focus-visible{position:relative;z-index:1;outline-offset:-2px}",
+      ".tw-head-menu-sub{display:block;font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.4;margin-top:2px}",
       ".tw-head-sep{width:1px;height:16px;background:var(--dsw-alias-border-l2);margin:0 2px;flex:0 0 auto}",
       ".tw-param-grid{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;align-items:end;min-width:0}",
       ".tw-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;align-items:end}",
@@ -19263,6 +19273,45 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [mobileMenuOpen, setMobileMenuOpen] = import_react18.default.useState(false);
     const [mobileMenuPos, setMobileMenuPos] = import_react18.default.useState(null);
     const [mobileEngineOpen, setMobileEngineOpen] = import_react18.default.useState(false);
+    const refreshMenuElRef = import_react18.default.useRef(null);
+    const refreshMenuBtnRef = import_react18.default.useRef(null);
+    const refreshMenuIdRef = import_react18.default.useRef("refresh-menu");
+    const [refreshMenuOpen, setRefreshMenuOpen] = import_react18.default.useState(false);
+    const [refreshMenuPos, setRefreshMenuPos] = import_react18.default.useState(null);
+    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react18.default.useState(false);
+    const [reloadingPlugin, setReloadingPlugin] = import_react18.default.useState(false);
+    const reloadingPluginRef = import_react18.default.useRef(false);
+    const toggleRefreshMenu = import_react18.default.useCallback(() => {
+      if (refreshMenuOpen) {
+        setRefreshMenuOpen(false);
+        return;
+      }
+      const btn = refreshMenuBtnRef.current;
+      if (btn) {
+        const pos = computeShellMenuPos(btn, shellRef.current, {
+          minWidth: 210,
+          maxWidth: 260,
+          align: "right",
+          minFlip: 140,
+          maxHeight: 260
+        });
+        setRefreshMenuPos({
+          position: "absolute",
+          top: pos.top,
+          bottom: pos.bottom,
+          left: pos.left,
+          right: "auto",
+          width: pos.width,
+          minWidth: 0,
+          maxWidth: "none",
+          maxHeight: pos.maxHeight,
+          overflowY: "auto"
+        });
+      } else {
+        setRefreshMenuPos(null);
+      }
+      setRefreshMenuOpen(true);
+    }, [refreshMenuOpen]);
     const toggleMobileMenu = import_react18.default.useCallback(() => {
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
@@ -19371,6 +19420,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           mobileMenuActionsRef.current.setHelpModal("thanks");
         }, "onClick") }, uiLang === "en" ? "Credits" : "致谢"),
         h("div", { className: "tw-head-menu-sep" }),
+        h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item", onClick: /* @__PURE__ */ __name(() => {
+          close();
+          mobileMenuActionsRef.current.requestPluginReload();
+        }, "onClick") }, uiLang === "en" ? "Reload plugin UI…" : "重载插件界面…"),
         h("button", { type: "button", role: "menuitem", className: "tw-head-menu-item is-danger", onClick: /* @__PURE__ */ __name(() => {
           close();
           mobileMenuActionsRef.current.setClearOpen(true);
@@ -19381,7 +19434,48 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
     import_react18.default.useEffect(() => () => {
       shellMenuApi.hide(mobileMenuIdRef.current);
+      shellMenuApi.hide(refreshMenuIdRef.current);
     }, [shellMenuApi]);
+    import_react18.default.useEffect(() => {
+      if (!refreshMenuOpen) return void 0;
+      const onPointerDown = /* @__PURE__ */ __name((event) => {
+        const target = event.target;
+        if (refreshMenuBtnRef.current && refreshMenuBtnRef.current.contains(target)) return;
+        if (refreshMenuElRef.current && refreshMenuElRef.current.contains(target)) return;
+        setRefreshMenuOpen(false);
+      }, "onPointerDown");
+      const onKeyDown = /* @__PURE__ */ __name((event) => {
+        if (event.key === "Escape") {
+          setRefreshMenuOpen(false);
+          if (refreshMenuBtnRef.current && typeof refreshMenuBtnRef.current.focus === "function") {
+            refreshMenuBtnRef.current.focus({ preventScroll: true });
+          }
+        }
+      }, "onKeyDown");
+      const onScroll = /* @__PURE__ */ __name((event) => {
+        if (refreshMenuElRef.current && refreshMenuElRef.current.contains(event.target)) return;
+        setRefreshMenuOpen(false);
+      }, "onScroll");
+      let observer = null;
+      const shellEl = shellRef.current;
+      if (shellEl && typeof ResizeObserver === "function") {
+        const prevW = shellEl.clientWidth;
+        const prevH = shellEl.clientHeight;
+        observer = new ResizeObserver(() => {
+          if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setRefreshMenuOpen(false);
+        });
+        observer.observe(shellEl);
+      }
+      document.addEventListener("pointerdown", onPointerDown, true);
+      window.addEventListener("keydown", onKeyDown);
+      document.addEventListener("scroll", onScroll, true);
+      return () => {
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        window.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("scroll", onScroll, true);
+        if (observer) observer.disconnect();
+      };
+    }, [refreshMenuOpen]);
     const syncPanelVars = /* @__PURE__ */ __name(() => {
       const element = shellRef.current || panelRootRef.current;
       if (!element) return;
@@ -19391,6 +19485,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         element.setAttribute("data-tw-narrow", narrow);
       }
       if (width > 680) setMobileMenuOpen(false);
+      if (width <= 680) setRefreshMenuOpen(false);
     }, "syncPanelVars");
     import_react18.default.useEffect(() => {
       syncPanelVars();
@@ -21074,6 +21169,84 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (tab === "images") await loadImageLibrary(imagePage);
       flash("已刷新当前数据", c.ok);
     }), "softRefresh");
+    const executePluginReload = /* @__PURE__ */ __name(async () => {
+      if (reloadingPluginRef.current) return;
+      reloadingPluginRef.current = true;
+      setReloadConfirmOpen(false);
+      setReloadingPlugin(true);
+      try {
+        await call("POST", "/reload", {});
+      } catch {
+      }
+      try {
+        window.location.reload();
+      } catch {
+        reloadingPluginRef.current = false;
+        setReloadingPlugin(false);
+      }
+    }, "executePluginReload");
+    const requestPluginReload = /* @__PURE__ */ __name(() => {
+      if (reloadingPluginRef.current) return;
+      const installingNow = Boolean(
+        state && state.engine && state.engine.install && state.engine.install.running || state && state.engine && state.engine.ffmpegInstall && state.engine.ffmpegInstall.running || engine && engine.status === "starting"
+      );
+      if (workInProgress || installingNow) {
+        setReloadConfirmOpen(true);
+        return;
+      }
+      executePluginReload();
+    }, "requestPluginReload");
+    mobileMenuActionsRef.current.softRefresh = softRefresh;
+    mobileMenuActionsRef.current.requestPluginReload = requestPluginReload;
+    import_react18.default.useEffect(() => {
+      if (!refreshMenuOpen) {
+        shellMenuApi.hide(refreshMenuIdRef.current);
+        return void 0;
+      }
+      const close = /* @__PURE__ */ __name(() => setRefreshMenuOpen(false), "close");
+      const node = h(
+        "div",
+        {
+          ref: refreshMenuElRef,
+          id: "tw-refresh-menu",
+          className: "tw-head-menu",
+          role: "menu",
+          "aria-label": uiLang === "en" ? "Refresh and reload" : "刷新与重载",
+          style: refreshMenuPos || void 0
+        },
+        h("button", {
+          type: "button",
+          role: "menuitem",
+          className: "tw-head-menu-item",
+          onClick: /* @__PURE__ */ __name(() => {
+            close();
+            mobileMenuActionsRef.current.softRefresh();
+          }, "onClick")
+        }, h(
+          "span",
+          null,
+          uiLang === "en" ? "Refresh data" : "刷新数据",
+          h("span", { className: "tw-head-menu-sub" }, uiLang === "en" ? "Re-fetch engine, library, and upscale status" : "重新读取引擎状态、成片与超分列表")
+        )),
+        h("div", { className: "tw-head-menu-sep" }),
+        h("button", {
+          type: "button",
+          role: "menuitem",
+          className: "tw-head-menu-item",
+          onClick: /* @__PURE__ */ __name(() => {
+            close();
+            mobileMenuActionsRef.current.requestPluginReload();
+          }, "onClick")
+        }, h(
+          "span",
+          null,
+          uiLang === "en" ? "Reload plugin UI" : "重载插件界面",
+          h("span", { className: "tw-head-menu-sub" }, uiLang === "en" ? "Rescan models & config, then reload page" : "重检环境与模型缓存，并刷新页面加载最新界面")
+        ))
+      );
+      shellMenuApi.show(refreshMenuIdRef.current, node, close);
+      return void 0;
+    }, [refreshMenuOpen, refreshMenuPos, uiLang, shellMenuApi]);
     const continueFromFrame = /* @__PURE__ */ __name((sourcePath, target) => run(async () => {
       const out = await call("POST", "/extract-last-frame", { path: sourcePath, lang: uiLang });
       setDrafts((prev) => {
@@ -21997,7 +22170,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       openModelEditor(targetPage, info && info.activeVersionId || "");
     }, "configureEnginePage");
     const hasOpenModal = Boolean(
-      playing || tab === "remake" && remakeTool || presetForm || settingsForm || llmModal || llmDeleteConfirm || comfyDirHint || zoom || redrawMaskOpen && imageRedrawSource || helpModal || mergeList || presetCloseOpen || modelConfigHome || modelEditor || promptManager || imageTemplateManager || preflight || clearOpen || pendingDelete || pendingImageDelete
+      playing || tab === "remake" && remakeTool || presetForm || settingsForm || llmModal || llmDeleteConfirm || comfyDirHint || zoom || redrawMaskOpen && imageRedrawSource || helpModal || mergeList || presetCloseOpen || modelConfigHome || modelEditor || promptManager || imageTemplateManager || preflight || clearOpen || reloadConfirmOpen || pendingDelete || pendingImageDelete
     );
     const remakeToolOverlay = tab === "remake" && remakeTool ? h(
       "div",
@@ -22443,12 +22616,29 @@ You can let the plugin move the path and save, or continue saving with the curre
                   title: uiLang === "en" ? "Workbench interface preferences (shortcut icon, language, auto-save, DSH local image tools). Takes effect immediately." : "工作台界面与插件偏好（快捷图标、语言、自动保存、DSH 本地生图开关），修改后立即生效",
                   onClick: /* @__PURE__ */ __name(() => setWorkbenchSettingsOpen(true), "onClick")
                 }, uiLang === "en" ? "Workbench Settings" : "工作台设置"),
-                h("button", {
-                  type: "button",
-                  className: "tw-head-btn",
-                  title: "重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）",
-                  onClick: softRefresh
-                }, "刷新"),
+                h(
+                  "div",
+                  { className: "tw-head-split" },
+                  h("button", {
+                    type: "button",
+                    className: "tw-head-btn",
+                    disabled: reloadingPlugin,
+                    title: "重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）",
+                    onClick: softRefresh
+                  }, reloadingPlugin ? "重载中…" : "刷新"),
+                  h("button", {
+                    ref: refreshMenuBtnRef,
+                    type: "button",
+                    className: "tw-head-btn tw-head-split-caret",
+                    disabled: reloadingPlugin,
+                    "aria-label": uiLang === "en" ? "Refresh or reload plugin" : "刷新或重载插件",
+                    "aria-haspopup": "menu",
+                    "aria-controls": refreshMenuOpen ? "tw-refresh-menu" : void 0,
+                    "aria-expanded": refreshMenuOpen,
+                    title: uiLang === "en" ? "More refresh & reload options" : "更多刷新与重载选项",
+                    onClick: toggleRefreshMenu
+                  }, "▾")
+                ),
                 h("button", {
                   type: "button",
                   className: "tw-head-btn is-danger",
@@ -22464,6 +22654,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                   {
                     type: "button",
                     className: "tw-head-icon-btn",
+                    disabled: reloadingPlugin,
                     "aria-label": uiLang === "en" ? "Refresh" : "刷新",
                     title: uiLang === "en" ? "Refresh" : "刷新",
                     onClick: softRefresh
@@ -23174,6 +23365,13 @@ You can let the plugin move the path and save, or continue saving with the curre
           confirmLabel: "清空草稿",
           onConfirm: clearDraftsNow,
           onCancel: /* @__PURE__ */ __name(() => setClearOpen(false), "onCancel")
+        }) : null,
+        reloadConfirmOpen ? h(ConfirmDialog, {
+          title: "重载插件界面？",
+          detail: "当前有生成或安装任务正在后台运行。重载会刷新当前 DSH 页面并重新扫描模型缓存；后台引擎进程和已提交任务不会中断。",
+          confirmLabel: "确认重载",
+          onConfirm: executePluginReload,
+          onCancel: /* @__PURE__ */ __name(() => setReloadConfirmOpen(false), "onCancel")
         }) : null,
         pendingDelete ? h(ConfirmDialog, {
           title: "删除 " + pendingDelete.length + " 条成片？",

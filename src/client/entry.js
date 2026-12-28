@@ -226,6 +226,35 @@ return Boolean(
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [mobileMenuPos, setMobileMenuPos] = React.useState(null)
   const [mobileEngineOpen, setMobileEngineOpen] = React.useState(false)
+  const refreshMenuElRef = React.useRef(null)
+  const refreshMenuBtnRef = React.useRef(null)
+  const refreshMenuIdRef = React.useRef('refresh-menu')
+  const [refreshMenuOpen, setRefreshMenuOpen] = React.useState(false)
+  const [refreshMenuPos, setRefreshMenuPos] = React.useState(null)
+  const [reloadConfirmOpen, setReloadConfirmOpen] = React.useState(false)
+  const [reloadingPlugin, setReloadingPlugin] = React.useState(false)
+  const reloadingPluginRef = React.useRef(false)
+  const toggleRefreshMenu = React.useCallback(() => {
+    if (refreshMenuOpen) {
+      setRefreshMenuOpen(false)
+      return
+    }
+    const btn = refreshMenuBtnRef.current
+    if (btn) {
+      const pos = computeShellMenuPos(btn, shellRef.current, {
+        minWidth: 210, maxWidth: 260, align: 'right', minFlip: 140, maxHeight: 260,
+      })
+      setRefreshMenuPos({
+        position: 'absolute',
+        top: pos.top, bottom: pos.bottom, left: pos.left, right: 'auto',
+        width: pos.width, minWidth: 0, maxWidth: 'none',
+        maxHeight: pos.maxHeight, overflowY: 'auto',
+      })
+    } else {
+      setRefreshMenuPos(null)
+    }
+    setRefreshMenuOpen(true)
+  }, [refreshMenuOpen])
   const toggleMobileMenu = React.useCallback(() => {
     if (mobileMenuOpen) {
       setMobileMenuOpen(false)
@@ -307,13 +336,55 @@ return Boolean(
     h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('models') } }, uiLang === 'en' ? 'Model downloads' : '模型下载'),
     h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.setHelpModal('thanks') } }, uiLang === 'en' ? 'Credits' : '致谢'),
     h('div', { className: 'tw-head-menu-sep' }),
+    h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item', onClick: () => { close(); mobileMenuActionsRef.current.requestPluginReload() } }, uiLang === 'en' ? 'Reload plugin UI…' : '重载插件界面…'),
     h('button', { type: 'button', role: 'menuitem', className: 'tw-head-menu-item is-danger', onClick: () => { close(); mobileMenuActionsRef.current.setClearOpen(true) } }, uiLang === 'en' ? 'Clear drafts…' : '清空草稿…'))
     shellMenuApi.show(mobileMenuIdRef.current, node, close)
     return undefined
   }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi])
   React.useEffect(() => () => {
     shellMenuApi.hide(mobileMenuIdRef.current)
+    shellMenuApi.hide(refreshMenuIdRef.current)
   }, [shellMenuApi])
+  React.useEffect(() => {
+    if (!refreshMenuOpen) return undefined
+    const onPointerDown = (event) => {
+      const target = event.target
+      if (refreshMenuBtnRef.current && refreshMenuBtnRef.current.contains(target)) return
+      if (refreshMenuElRef.current && refreshMenuElRef.current.contains(target)) return
+      setRefreshMenuOpen(false)
+    }
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setRefreshMenuOpen(false)
+        if (refreshMenuBtnRef.current && typeof refreshMenuBtnRef.current.focus === 'function') {
+          refreshMenuBtnRef.current.focus({ preventScroll: true })
+        }
+      }
+    }
+    const onScroll = (event) => {
+      if (refreshMenuElRef.current && refreshMenuElRef.current.contains(event.target)) return
+      setRefreshMenuOpen(false)
+    }
+    let observer = null
+    const shellEl = shellRef.current
+    if (shellEl && typeof ResizeObserver === 'function') {
+      const prevW = shellEl.clientWidth
+      const prevH = shellEl.clientHeight
+      observer = new ResizeObserver(() => {
+        if (shellEl.clientWidth !== prevW || shellEl.clientHeight !== prevH) setRefreshMenuOpen(false)
+      })
+      observer.observe(shellEl)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown)
+    document.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('scroll', onScroll, true)
+      if (observer) observer.disconnect()
+    }
+  }, [refreshMenuOpen])
   const syncPanelVars = () => {
     const element = shellRef.current || panelRootRef.current
     if (!element) return
@@ -325,6 +396,7 @@ return Boolean(
       element.setAttribute('data-tw-narrow', narrow)
     }
     if (width > 680) setMobileMenuOpen(false)
+    if (width <= 680) setRefreshMenuOpen(false)
   }
   React.useEffect(() => {
     syncPanelVars()
@@ -2055,6 +2127,69 @@ return Boolean(
     flash('已刷新当前数据', c.ok)
   })
 
+  const executePluginReload = async () => {
+    if (reloadingPluginRef.current) return
+    reloadingPluginRef.current = true
+    setReloadConfirmOpen(false)
+    setReloadingPlugin(true)
+    try {
+      await call('POST', '/reload', {})
+    } catch { /* still reload UI even if host probe errored */ }
+    try {
+      window.location.reload()
+    } catch {
+      reloadingPluginRef.current = false
+      setReloadingPlugin(false)
+    }
+  }
+
+  const requestPluginReload = () => {
+    if (reloadingPluginRef.current) return
+    const installingNow = Boolean(
+      (state && state.engine && state.engine.install && state.engine.install.running)
+      || (state && state.engine && state.engine.ffmpegInstall && state.engine.ffmpegInstall.running)
+      || (engine && engine.status === 'starting'),
+    )
+    if (workInProgress || installingNow) {
+      setReloadConfirmOpen(true)
+      return
+    }
+    executePluginReload()
+  }
+  mobileMenuActionsRef.current.softRefresh = softRefresh
+  mobileMenuActionsRef.current.requestPluginReload = requestPluginReload
+
+  React.useEffect(() => {
+    if (!refreshMenuOpen) {
+      shellMenuApi.hide(refreshMenuIdRef.current)
+      return undefined
+    }
+    const close = () => setRefreshMenuOpen(false)
+    const node = h('div', {
+      ref: refreshMenuElRef,
+      id: 'tw-refresh-menu',
+      className: 'tw-head-menu',
+      role: 'menu',
+      'aria-label': uiLang === 'en' ? 'Refresh and reload' : '刷新与重载',
+      style: refreshMenuPos || undefined,
+    },
+    h('button', {
+      type: 'button', role: 'menuitem', className: 'tw-head-menu-item',
+      onClick: () => { close(); mobileMenuActionsRef.current.softRefresh() },
+    }, h('span', null,
+      uiLang === 'en' ? 'Refresh data' : '刷新数据',
+      h('span', { className: 'tw-head-menu-sub' }, uiLang === 'en' ? 'Re-fetch engine, library, and upscale status' : '重新读取引擎状态、成片与超分列表'))),
+    h('div', { className: 'tw-head-menu-sep' }),
+    h('button', {
+      type: 'button', role: 'menuitem', className: 'tw-head-menu-item',
+      onClick: () => { close(); mobileMenuActionsRef.current.requestPluginReload() },
+    }, h('span', null,
+      uiLang === 'en' ? 'Reload plugin UI' : '重载插件界面',
+      h('span', { className: 'tw-head-menu-sub' }, uiLang === 'en' ? 'Rescan models & config, then reload page' : '重检环境与模型缓存，并刷新页面加载最新界面'))))
+    shellMenuApi.show(refreshMenuIdRef.current, node, close)
+    return undefined
+  }, [refreshMenuOpen, refreshMenuPos, uiLang, shellMenuApi])
+
   // Pull the last frame of a finished clip and start the next shot with it:
   // as the first frame (首尾帧) or as reference image 1 (参考图).
   const continueFromFrame = (sourcePath, target) => run(async () => {
@@ -3040,7 +3175,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     || comfyDirHint || zoom || (redrawMaskOpen && imageRedrawSource) || helpModal
     || mergeList || presetCloseOpen || modelConfigHome || modelEditor
     || promptManager || imageTemplateManager || preflight || clearOpen
-    || pendingDelete || pendingImageDelete,
+    || reloadConfirmOpen || pendingDelete || pendingImageDelete,
   )
   const remakeToolOverlay = tab === 'remake' && remakeTool
     ? h('div', {
@@ -3234,12 +3369,26 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
               : '工作台界面与插件偏好（快捷图标、语言、自动保存、DSH 本地生图开关），修改后立即生效',
             onClick: () => setWorkbenchSettingsOpen(true),
           }, uiLang === 'en' ? 'Workbench Settings' : '工作台设置'),
-          h('button', {
-            type: 'button',
-            className: 'tw-head-btn',
-            title: '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）',
-            onClick: softRefresh,
-          }, '刷新'),
+          h('div', { className: 'tw-head-split' },
+            h('button', {
+              type: 'button',
+              className: 'tw-head-btn',
+              disabled: reloadingPlugin,
+              title: '重新读取引擎状态、视频库、图片库和超分列表（不会离开当前页签）',
+              onClick: softRefresh,
+            }, reloadingPlugin ? '重载中…' : '刷新'),
+            h('button', {
+              ref: refreshMenuBtnRef,
+              type: 'button',
+              className: 'tw-head-btn tw-head-split-caret',
+              disabled: reloadingPlugin,
+              'aria-label': uiLang === 'en' ? 'Refresh or reload plugin' : '刷新或重载插件',
+              'aria-haspopup': 'menu',
+              'aria-controls': refreshMenuOpen ? 'tw-refresh-menu' : undefined,
+              'aria-expanded': refreshMenuOpen,
+              title: uiLang === 'en' ? 'More refresh & reload options' : '更多刷新与重载选项',
+              onClick: toggleRefreshMenu,
+            }, '▾')),
           h('button', {
             type: 'button',
             className: 'tw-head-btn is-danger',
@@ -3252,6 +3401,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
           h('button', {
             type: 'button',
             className: 'tw-head-icon-btn',
+            disabled: reloadingPlugin,
             'aria-label': uiLang === 'en' ? 'Refresh' : '刷新',
             title: uiLang === 'en' ? 'Refresh' : '刷新',
             onClick: softRefresh,
@@ -3817,6 +3967,13 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       confirmLabel: '清空草稿',
       onConfirm: clearDraftsNow,
       onCancel: () => setClearOpen(false),
+    }) : null,
+    reloadConfirmOpen ? h(ConfirmDialog, {
+      title: '重载插件界面？',
+      detail: '当前有生成或安装任务正在后台运行。重载会刷新当前 DSH 页面并重新扫描模型缓存；后台引擎进程和已提交任务不会中断。',
+      confirmLabel: '确认重载',
+      onConfirm: executePluginReload,
+      onCancel: () => setReloadConfirmOpen(false),
     }) : null,
     pendingDelete ? h(ConfirmDialog, {
       title: '删除 ' + pendingDelete.length + ' 条成片？',

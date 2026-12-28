@@ -21,10 +21,12 @@ export function createRoutes(ctx) {
   const { upscaleSnapshot, findUpscalers } = services.upscale
   const { longFilmSnapshot, listOutputsWithProbe } = services.longfilm
   const { SETTINGS_KEYS, PAGE_DEFS, ensureConfigMigrated, modelPagesSnapshot, hasActiveWork } = services.modelConfig
+  const { rescanModelCandidates } = services.modelConfig
   const { imageToolsSnapshot, setImageToolsEnabled, dismissImageToolsIssue, recheckImageToolsAfterConfigChange } = services.imageTools
   const { listPromptProfiles } = services.promptProfiles
   const { resolveActiveLlmState } = services.llmBridge
   const { telaInstall, ffmpegInstall } = services.installer
+  let reloadInFlight = null
 
   return async function route(req, res, host, url, sub, method) {
     // One long-lived connection replaces polling: the Host pushes engine status and
@@ -442,6 +444,34 @@ export function createRoutes(ctx) {
       await writeConfig({ autoSave: state.autoSaveEnabled })
       diag(`auto-save ${state.autoSaveEnabled ? 'on' : 'off'}`)
       return sendJson(res, 200, { autoSave: state.autoSaveEnabled })
+    }
+
+    // Reload plugin host state: clear cached version/candidate probes, re-read
+    // profile paths/settings, re-detect tela/ffmpeg, and re-check DSH image tools.
+    if (sub === '/reload' && method === 'POST') {
+      if (!reloadInFlight) {
+        reloadInFlight = (async () => {
+          const busyInstallOrStart = Boolean(telaInstall.running || ffmpegInstall.running || state.engineStartPending > 0)
+          await services.engine.loadRuntimeSettingsFromConfig()
+          if (busyInstallOrStart) {
+            await refreshPaths()
+          } else {
+            state.installedVersionCache = null
+            await detectTela()
+          }
+          await rescanModelCandidates().catch((err) => diag(`reload rescan failed: ${String((err && err.message) || err)}`))
+          await recheckImageToolsAfterConfigChange('').catch((err) => diag(`reload imageTools failed: ${String((err && err.message) || err)}`))
+          diag(`plugin reloaded exe=${state.detection.exe || '-'} models=${paths.models || '-'} skippedDetect=${busyInstallOrStart}`)
+          pushState(true)
+          return {
+            ok: true,
+            version: state.detection.exe ? await installedVersion() : null,
+            detected: detectionSummary(),
+            imageTools: imageToolsSnapshot(),
+          }
+        })().finally(() => { reloadInFlight = null })
+      }
+      return sendJson(res, 200, await reloadInFlight)
     }
 
     // Resource caps are start-up flags: remember them, apply on next start.

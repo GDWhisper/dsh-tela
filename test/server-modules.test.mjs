@@ -164,6 +164,22 @@ test('modularized HTTP routes dispatch cleanly across route groups', async () =>
     const upRes = await invokeRoute('GET', '/upscalers')
     assert.equal(upRes.statusCode, 200)
 
+    const reloadRes = await invokeRoute('POST', '/reload', {})
+    assert.equal(reloadRes.statusCode, 200)
+    assert.equal(reloadRes.json.ok, true)
+    assert.ok(reloadRes.json.detected && typeof reloadRes.json.detected === 'object')
+    assert.ok(reloadRes.json.imageTools && typeof reloadRes.json.imageTools === 'object')
+
+    // Concurrent POST /reload requests share single-flight execution cleanly
+    const [r1, r2] = await Promise.all([
+      invokeRoute('POST', '/reload', {}),
+      invokeRoute('POST', '/reload', {}),
+    ])
+    assert.equal(r1.statusCode, 200)
+    assert.equal(r2.statusCode, 200)
+    assert.equal(r1.json.ok, true)
+    assert.equal(r2.json.ok, true)
+
     // Verify /preview reaches validation (400 missing id) without throwing ReferenceError on os
     const prevMissing = await invokeRoute('GET', '/preview')
     assert.equal(prevMissing.statusCode, 400)

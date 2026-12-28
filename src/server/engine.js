@@ -297,7 +297,7 @@ export function createEngineService(ctx) {
     const config = await services.configStore.readConfig().catch(() => ({}))
     if (typeof config.autoSave === 'boolean') state.autoSaveEnabled = config.autoSave
     try { state.configuredPort = validatePort(config.port, DEFAULT_PORT) } catch { state.configuredPort = DEFAULT_PORT }
-    if (!engine.child && !engine.adopted) state.PORT = state.configuredPort
+    if (!engine.child && !engine.adopted && state.engineStartPending === 0) state.PORT = state.configuredPort
     try { state.IDLE_FREE_MIN = validateIdleMinutes(config.idleFreeMin, '闲置释放显存时间', DEFAULT_IDLE_FREE_MIN) } catch { state.IDLE_FREE_MIN = DEFAULT_IDLE_FREE_MIN }
     try { state.IDLE_STOP_MIN = validateIdleMinutes(config.idleStopMin, '闲置自动停止时间', DEFAULT_IDLE_STOP_MIN) } catch { state.IDLE_STOP_MIN = DEFAULT_IDLE_STOP_MIN }
   }
