@@ -2415,54 +2415,247 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-skel-rows{display:grid;gap:8px;min-height:292px;align-content:start}",
       ".tw-skel-row{height:42px;border-radius:8px}",
       "@media (prefers-reduced-motion:reduce){.tw-tab-stage{animation:none}.tw-skel{animation:none}}",
-      // Inspiration tab (POSE & CHARACTER Atlas)
-      ".tw-insp-root{display:grid;gap:12px;min-width:0}",
-      ".tw-insp-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}",
-      ".tw-insp-subtabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
-      ".tw-insp-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
-      ".tw-insp-popover{position:absolute;top:calc(100% + 6px);right:0;z-index:40;width:min(300px,calc(100vw - 32px));padding:12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 12px 32px rgba(0,0,0,.22);display:grid;gap:8px}",
-      ".tw-insp-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}",
-      ".tw-insp-used-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}",
-      ".tw-insp-basket{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2)}",
-      ".tw-insp-basket-slots{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}",
-      ".tw-insp-slot{display:grid;gap:6px;padding:8px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:1px dashed var(--dsw-alias-border-l2);min-width:0}",
-      ".tw-insp-slot.is-filled{border-style:solid;border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,var(--dsw-alias-border-l2))}",
-      ".tw-insp-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}",
-      ".tw-insp-card{display:grid;grid-template-rows:auto 1fr;border-radius:10px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-width:0}",
-      ".tw-insp-thumb-wrap{position:relative;display:block;width:100%;min-width:0}",
-      ".tw-insp-thumb-btn{position:relative;display:block;width:100%;aspect-ratio:3/4;padding:0;margin:0;border:none;background:var(--dsw-alias-bg-layer-1);cursor:pointer;overflow:hidden}",
+      // Inspiration tab (POSE & CHARACTER Atlas): a browsable gallery paired with
+      // a visual recipe studio. Surfaces use theme-aware ink mixes because the
+      // light theme's layer-1/2 are both pure white, which flattened the old panels.
+      ".tw-insp-root{--insp-surface:var(--dsw-alias-bg-layer-1);--insp-well:color-mix(in srgb,var(--dsw-alias-label-primary) 4.5%,var(--dsw-alias-bg-base));--insp-well-2:color-mix(in srgb,var(--dsw-alias-label-primary) 7.5%,var(--dsw-alias-bg-base));--insp-line:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);--insp-line-2:color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);--insp-line-3:color-mix(in srgb,var(--dsw-alias-label-primary) 28%,transparent);--insp-shadow:0 1px 2px rgba(0,0,0,.06),0 16px 34px -24px rgba(0,0,0,.45);display:grid;gap:14px;min-width:0;container-type:inline-size;container-name:insp}",
+      ".tw-insp-root>*{min-width:0}",
+      ".tw-insp-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:12px;background:var(--insp-well);border:1px solid var(--insp-line);max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;box-sizing:border-box}",
+      ".tw-insp-tabs::-webkit-scrollbar{display:none}",
+      ".tw-insp-tab{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease,border-color .15s ease}",
+      "@media (hover:hover){.tw-insp-tab:hover:not(.is-active){color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,transparent)}}",
+      ".tw-insp-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-color:var(--insp-line);box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px -8px rgba(0,0,0,.25)}",
+      ".tw-insp-tab-label{min-width:0;overflow:hidden;text-overflow:ellipsis}",
+      ".tw-insp-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;box-sizing:border-box}",
+      ".tw-insp-tab.is-active .tw-insp-tab-count{background:color-mix(in srgb,var(--dsw-alias-label-primary) 11%,transparent);color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".tw-insp-sfw{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;transition:border-color .15s ease,background-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-insp-sfw:hover{border-color:var(--insp-line-3);color:var(--dsw-alias-label-primary)}}",
+      ".tw-insp-sfw-dot{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-success-primary) 18%,transparent);flex:0 0 auto}",
+      ".tw-insp-sfw.is-off{color:var(--dsw-alias-label-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--insp-surface))}",
+      ".tw-insp-sfw.is-off .tw-insp-sfw-dot{background:var(--dsw-alias-state-warn-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-warn-primary) 18%,transparent)}",
+      ".tw-insp-popover{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:min(320px,calc(100vw - 32px));padding:14px;border-radius:14px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--insp-line-2);box-shadow:0 18px 44px -12px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.12);display:grid;gap:10px;color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-pop-title{font-size:12.5px;font-weight:500}",
+      ".tw-insp-pop-desc{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
+      ".tw-insp-pop-check{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-pop-foot{display:flex;justify-content:flex-end}",
+      ".tw-insp-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .08s ease,opacity .15s ease}",
+      "@media (hover:hover){.tw-insp-btn:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,var(--insp-surface));border-color:var(--insp-line-3)}}",
+      ".tw-insp-btn:active:not(:disabled){transform:translateY(1px)}",
+      ".tw-insp-btn:disabled{opacity:.5;cursor:default;box-shadow:none}",
+      ".tw-insp-btn.is-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 18px -12px color-mix(in srgb,var(--dsw-alias-brand-primary) 70%,transparent)}",
+      "@media (hover:hover){.tw-insp-btn.is-primary:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 86%,var(--dsw-alias-bg-base));border-color:transparent}}",
+      ".tw-insp-btn.is-quiet{background:transparent;border-color:transparent;box-shadow:none;color:var(--dsw-alias-label-secondary);padding:0 9px}",
+      "@media (hover:hover){.tw-insp-btn.is-quiet:hover:not(:disabled){background:var(--insp-well-2);color:var(--dsw-alias-label-primary);border-color:transparent}}",
+      ".tw-insp-btn.is-danger{color:var(--dsw-alias-state-error-primary)}",
+      "@media (hover:hover){.tw-insp-btn.is-danger:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);border-color:transparent}}",
+      ".tw-insp-btn.is-danger-solid{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:#fff}",
+      "@media (hover:hover){.tw-insp-btn.is-danger-solid:hover:not(:disabled){background:var(--dsw-alias-state-error-primary);border-color:transparent;filter:brightness(1.06)}}",
+      ".tw-insp-btn.is-fav{color:var(--dsw-alias-state-warn-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 46%,var(--insp-line-2));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--insp-surface))}",
+      ".tw-insp-btn.is-small{height:30px;padding:0 10px;font-size:11.5px}",
+      ".tw-insp-tab:focus-visible,.tw-insp-sfw:focus-visible,.tw-insp-btn:focus-visible,.tw-insp-target:focus-visible,.tw-insp-addbtn:focus-visible,.tw-insp-minibtn:focus-visible,.tw-insp-iconbtn:focus-visible,.tw-insp-chip:focus-visible,.tw-insp-toggle:focus-visible,.tw-insp-search-clear:focus-visible,.tw-insp-seg-btn:focus-visible,.tw-insp-depth button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
+      ".tw-insp-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;border-radius:14px;background:var(--insp-well);border:1px solid var(--insp-line);min-width:0}",
+      ".tw-insp-search{position:relative;flex:1 1 230px;min-width:170px;display:flex;align-items:center}",
+      ".tw-insp-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);display:grid;place-items:center;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));pointer-events:none}",
+      ".tw-panel .tw-insp-root input.tw-insp-input{height:34px;padding:0 11px;border-radius:9px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1;box-sizing:border-box;outline:none;box-shadow:none;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}",
+      ".tw-panel .tw-insp-root input.tw-insp-input::placeholder{color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))}",
+      "@media (hover:hover){.tw-panel .tw-insp-root input.tw-insp-input:hover{border-color:var(--insp-line-3)}}",
+      ".tw-panel .tw-insp-root input.tw-insp-input:focus{border-color:var(--dsw-alias-label-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);outline:none}",
+      ".tw-panel .tw-insp-root .tw-insp-search input.tw-insp-search-input{height:36px;width:100%;flex:1 1 auto;min-width:0;padding:0 34px 0 33px}",
+      ".tw-insp-search-input::-webkit-search-cancel-button,.tw-insp-search-input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}",
+      ".tw-insp-search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:grid;place-items:center;padding:0;border:none;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}",
+      "@media (hover:hover){.tw-insp-search-clear:hover{background:var(--insp-well-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-insp-filter-fields{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-field{display:inline-flex;align-items:center;gap:6px;min-width:0}",
+      ".tw-insp-field-label{font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:0 0 auto}",
+      '.tw-panel .tw-insp-root .tw-insp-select{appearance:none;-webkit-appearance:none;height:36px;padding:0 30px 0 11px;border-radius:9px;border:1px solid var(--insp-line-2);background-color:var(--insp-surface);background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%2712%27 viewBox=%270 0 12 12%27%3E%3Cpath d=%27M2.5 4.5 6 8l3.5-3.5%27 fill=%27none%27 stroke=%27%2381858c%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:34px;box-sizing:border-box;cursor:pointer;max-width:100%;min-width:0;transition:border-color .15s ease,box-shadow .15s ease}',
+      "@media (hover:hover){.tw-panel .tw-insp-root .tw-insp-select:hover{border-color:var(--insp-line-3)}}",
+      ".tw-panel .tw-insp-root .tw-insp-select:focus{outline:none;border-color:var(--dsw-alias-label-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent)}",
+      ".tw-insp-toggle{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-insp-toggle:hover{border-color:var(--insp-line-3);color:var(--dsw-alias-label-primary)}}",
+      ".tw-insp-toggle.is-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--insp-surface));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-filter-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}",
+      ".tw-insp-filters .tw-insp-btn{height:36px}",
+      ".tw-insp-filters .tw-insp-btn.is-small{height:30px}",
+      ".tw-insp-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--insp-surface);border:1px solid var(--insp-line);box-shadow:0 1px 2px rgba(0,0,0,.05);box-sizing:border-box}",
+      ".tw-insp-seg-btn{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);height:28px;padding:0 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
+      "@media (hover:hover){.tw-insp-seg-btn:hover:not(.is-active){color:var(--dsw-alias-label-primary)}}",
+      ".tw-insp-seg-btn.is-active{background:var(--dsw-alias-button-ghost-active-fill, var(--insp-well-2));color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-filter-note{font-size:11.5px;color:var(--dsw-alias-label-secondary);line-height:1.5;min-width:0}",
+      ".tw-insp-filter-note-grow{flex:1 1 140px}",
+      ".tw-insp-used-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;min-width:0}",
+      ".tw-insp-notice{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--dsw-alias-bg-base));border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 32%,transparent);font-size:12px;line-height:1.5;color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-note{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);padding:0 2px}",
+      ".tw-insp-loading{padding:30px 16px;text-align:center;font-size:12px;color:var(--dsw-alias-label-secondary)}",
+      ".tw-insp-studio{border-radius:16px;background:var(--insp-surface);border:1px solid var(--insp-line);box-shadow:var(--insp-shadow);min-width:0}",
+      ".tw-insp-studio-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;min-width:0}",
+      ".tw-insp-studio.is-open .tw-insp-studio-head{border-bottom:1px solid var(--insp-line)}",
+      ".tw-insp-studio-titlewrap{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-studio-title{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-studio-ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-label-primary);flex:0 0 auto}",
+      ".tw-insp-studio-name{font-size:13.5px;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-primary);white-space:nowrap}",
+      ".tw-insp-mode{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;background:var(--insp-well);border:1px solid var(--insp-line);color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:500;white-space:nowrap}",
+      ".tw-insp-studio-count{font-size:11px;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums;white-space:nowrap}",
+      ".tw-insp-studio-hint{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);min-width:0}",
+      ".tw-insp-studio-minis{display:flex;align-items:center;gap:4px;flex:0 0 auto}",
+      ".tw-insp-studio-mini{position:relative;width:28px;height:28px;border-radius:7px;overflow:hidden;border:1px solid var(--insp-line-2);background:var(--insp-well);flex:0 0 auto}",
+      ".tw-insp-studio-mini img{width:100%;height:100%;object-fit:cover;display:block}",
+      ".tw-insp-studio-mini span{position:absolute;right:1px;bottom:1px;min-width:13px;height:13px;padding:0 3px;border-radius:5px;background:rgba(15,23,42,.8);color:#fff;font-size:9px;line-height:13px;text-align:center;font-variant-numeric:tabular-nums;box-sizing:border-box}",
+      ".tw-insp-studio-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}",
+      ".tw-insp-studio-body{display:grid;gap:14px;padding:14px;min-width:0}",
+      ".tw-insp-refs{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}",
+      ".tw-insp-ref{position:relative;min-width:0;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:var(--insp-well);animation:tw-insp-pop .22s ease-out}",
+      "@keyframes tw-insp-pop{from{opacity:.35;transform:scale(.985)}to{opacity:1;transform:none}}",
+      ".tw-insp-ref.is-filled{border:1px solid var(--insp-line-2);box-shadow:0 1px 2px rgba(0,0,0,.08)}",
+      ".tw-insp-ref.is-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;text-align:center;border:1px dashed var(--insp-line-2);box-sizing:border-box}",
+      ".tw-insp-ref-media{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;margin:0;border:none;background:var(--dsw-alias-bg-base);cursor:zoom-in}",
+      ".tw-insp-ref-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}",
+      "@media (hover:hover){.tw-insp-ref.is-filled:hover .tw-insp-ref-media img{transform:scale(1.035)}}",
+      ".tw-insp-ref-media:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-3px}",
+      '.tw-insp-ref.is-filled::after{content:"";position:absolute;left:0;right:0;bottom:0;height:68px;background:linear-gradient(to top,rgba(8,10,14,.84),rgba(8,10,14,.42) 55%,transparent);pointer-events:none}',
+      ".tw-insp-ref.is-muted .tw-insp-ref-media img{filter:grayscale(.4) brightness(.72)}",
+      ".tw-insp-ref-top{position:absolute;top:8px;left:8px;right:40px;z-index:2;display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0;pointer-events:none}",
+      ".tw-insp-ref-no{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 6px;border-radius:6px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font-size:10px;font-weight:500;line-height:1;letter-spacing:.02em;white-space:nowrap;flex:0 0 auto;box-shadow:0 1px 3px rgba(0,0,0,.25)}",
+      ".tw-insp-ref-kind{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;background:rgba(15,23,42,.62);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(6px);color:#fff;font-size:10px;font-weight:500;line-height:1;white-space:nowrap;flex:0 0 auto}",
+      ".tw-insp-ref-warn{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;background:rgba(245,158,11,.94);color:#1b1300;font-size:10px;font-weight:500;line-height:1;white-space:nowrap;flex:0 0 auto}",
+      ".tw-insp-ref-remove{position:absolute;top:7px;right:7px;z-index:3;width:24px;height:24px;display:grid;place-items:center;padding:0;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(15,23,42,.62);backdrop-filter:blur(6px);color:#fff;cursor:pointer;transition:background-color .14s ease,transform .08s ease}",
+      "@media (hover:hover){.tw-insp-ref-remove:hover{background:rgba(185,28,28,.88)}}",
+      ".tw-insp-ref-remove:active{transform:scale(.94)}",
+      ".tw-insp-ref-remove:focus-visible{outline:2px solid #fff;outline-offset:2px}",
+      ".tw-insp-ref-foot{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:8px 9px;pointer-events:none;min-width:0}",
+      ".tw-insp-ref-name{min-width:0;flex:1 1 auto;font-size:11.5px;font-weight:500;line-height:1.35;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-insp-ref-empty-plus{display:grid;place-items:center;width:30px;height:30px;border-radius:999px;background:var(--insp-surface);border:1px solid var(--insp-line-2);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgba(0,0,0,.06)}",
+      ".tw-insp-ref-empty-title{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-ref-empty-sub{font-size:11px;line-height:1.35;color:var(--dsw-alias-label-secondary)}",
+      ".tw-insp-depth{display:inline-flex;align-items:center;padding:2px;border-radius:8px;background:rgba(15,23,42,.68);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);pointer-events:auto;flex:0 0 auto}",
+      ".tw-insp-depth button{appearance:none;border:none;background:transparent;color:rgba(255,255,255,.74);font:inherit;font-size:10px;font-weight:500;line-height:1;height:20px;padding:0 7px;border-radius:6px;cursor:pointer;white-space:nowrap}",
+      ".tw-insp-depth button.is-on{background:rgba(255,255,255,.94);color:#111318}",
+      ".tw-insp-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+      ".tw-panel .tw-insp-root .tw-insp-tools .tw-insp-select{height:34px;line-height:32px;padding-right:28px}",
+      ".tw-insp-tools .tw-insp-btn{height:34px}",
+      ".tw-insp-tools-sep{width:1px;height:20px;background:var(--insp-line-2);margin:0 2px;flex:0 0 auto}",
+      ".tw-insp-save-btn{margin-left:auto}",
+      ".tw-insp-savebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;border-radius:11px;background:var(--insp-well);border:1px solid var(--insp-line);min-width:0}",
+      ".tw-panel .tw-insp-root .tw-insp-savebar input.tw-insp-input{flex:1 1 200px;min-width:0;width:auto}",
+      ".tw-insp-prompt{display:grid;gap:6px;min-width:0}",
+      ".tw-insp-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-prompt-label{font-size:11.5px;font-weight:500;letter-spacing:.02em;color:var(--dsw-alias-label-secondary)}",
+      ".tw-insp-prompt-meta{font-size:11px;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}",
+      ".tw-insp-prompt-meta.is-stale{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary))}",
+      ".tw-panel .tw-insp-root .tw-insp-textarea{display:block;width:100%;box-sizing:border-box;min-height:112px;padding:10px 12px;border-radius:11px;border:1px solid var(--insp-line-2);background:var(--insp-well);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1.65;resize:vertical;outline:none;box-shadow:none;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}",
+      ".tw-panel .tw-insp-root .tw-insp-textarea::placeholder{color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))}",
+      "@media (hover:hover){.tw-panel .tw-insp-root .tw-insp-textarea:hover{border-color:var(--insp-line-3)}}",
+      ".tw-panel .tw-insp-root .tw-insp-textarea:focus{background:var(--insp-surface);border-color:var(--dsw-alias-label-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);outline:none}",
+      ".tw-insp-export{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--insp-well);border:1px solid var(--insp-line);min-width:0}",
+      ".tw-insp-export-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-export-label{font-size:11.5px;font-weight:500;color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:0 0 auto}",
+      ".tw-insp-export-hint{font-size:11px;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));white-space:nowrap;flex:0 0 auto}",
+      ".tw-insp-order{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 240px}",
+      ".tw-insp-order-chip{display:inline-flex;align-items:center;gap:6px;height:38px;padding:3px 10px 3px 3px;border-radius:10px;background:var(--insp-surface);border:1px solid var(--insp-line);min-width:0;max-width:min(300px,100%);box-sizing:border-box}",
+      ".tw-insp-order-thumb{width:30px;height:30px;border-radius:7px;overflow:hidden;background:var(--insp-well);flex:0 0 auto}",
+      ".tw-insp-order-thumb img{width:100%;height:100%;object-fit:cover;display:block}",
+      ".tw-insp-order-no{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font-size:9.5px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;flex:0 0 auto;box-sizing:border-box}",
+      ".tw-insp-order-name{min-width:0;font-size:11.5px;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-insp-order-empty{font-size:11.5px;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))}",
+      ".tw-insp-targets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-target{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,transform .08s ease,opacity .15s ease}",
+      "@media (hover:hover){.tw-insp-target:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,var(--insp-surface));border-color:var(--insp-line-3)}}",
+      ".tw-insp-target:active:not(:disabled){transform:translateY(1px)}",
+      ".tw-insp-target:disabled{opacity:.45;cursor:default}",
+      ".tw-insp-target.is-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);box-shadow:0 1px 2px rgba(0,0,0,.16),0 6px 14px -10px color-mix(in srgb,var(--dsw-alias-brand-primary) 70%,transparent)}",
+      "@media (hover:hover){.tw-insp-target.is-primary:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 86%,var(--dsw-alias-bg-base));border-color:transparent}}",
+      ".tw-insp-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));min-width:0}",
+      ".tw-insp-card{position:relative;align-self:start;display:grid;grid-template-rows:auto 1fr;border-radius:13px;overflow:hidden;border:1px solid var(--insp-line);background:var(--insp-surface);min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 24px -22px rgba(0,0,0,.4);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}",
+      "@media (hover:hover){.tw-insp-card:hover{transform:translateY(-2px);border-color:var(--insp-line-3);box-shadow:0 2px 4px rgba(0,0,0,.06),0 18px 34px -22px rgba(0,0,0,.45)}}",
+      ".tw-insp-card.is-in-basket{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 46%,var(--insp-line));box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 30%,transparent),0 12px 24px -22px rgba(0,0,0,.4)}",
+      ".tw-insp-thumb-wrap{position:relative;display:block;width:100%;min-width:0;background:var(--insp-well)}",
+      ".tw-insp-thumb-btn{position:relative;display:block;width:100%;aspect-ratio:3/4;padding:0;margin:0;border:none;background:var(--insp-well);cursor:pointer;overflow:hidden}",
       ".tw-insp-thumb-btn.is-landscape{aspect-ratio:3/2}",
-      ".tw-insp-thumb{display:block;width:100%;height:100%;object-fit:cover}",
-      ".tw-insp-zoom-btn{position:absolute;bottom:6px;right:6px;z-index:2;width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.24);border-radius:7px;background:rgba(15,23,42,.58);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:zoom-in;backdrop-filter:blur(4px);transition:background-color .14s ease,border-color .14s ease,transform .08s ease}",
+      ".tw-insp-thumb{display:block;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}",
+      "@media (hover:hover){.tw-insp-card:hover .tw-insp-thumb{transform:scale(1.035)}}",
+      ".tw-insp-thumb-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}",
+      ".tw-insp-thumb-fallback{display:flex;align-items:center;justify-content:center;height:100%;padding:14px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);text-align:center;box-sizing:border-box}",
+      ".tw-insp-zoom-btn{position:absolute;bottom:7px;right:7px;z-index:2;width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.24);border-radius:8px;background:rgba(15,23,42,.58);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:zoom-in;backdrop-filter:blur(5px);transition:background-color .14s ease,border-color .14s ease,transform .08s ease}",
       "@media (hover:hover){.tw-insp-zoom-btn:hover{background:rgba(15,23,42,.86);border-color:rgba(255,255,255,.45)}}",
       ".tw-insp-zoom-btn:active{transform:scale(.94)}",
-      ".tw-insp-zoom-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;background:rgba(15,23,42,.88)}",
-      ".tw-insp-slot-thumb-btn{padding:0;margin:0;border:none;background:var(--dsw-alias-bg-layer-2);cursor:zoom-in;border-radius:6px;overflow:hidden;flex:none;display:block;width:42px;height:42px}",
-      ".tw-insp-slot-thumb-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}",
-      ".tw-lightbox-close{position:absolute;top:16px;right:16px;z-index:2;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(15,23,42,.62);color:#fff;font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(4px);transition:background-color .14s ease,border-color .14s ease}",
-      "@media (hover:hover){.tw-lightbox-close:hover{background:rgba(15,23,42,.88);border-color:rgba(255,255,255,.5)}}",
-      ".tw-lightbox-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
-      ".tw-insp-badge{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:600;color:#fff;background:rgba(15,23,42,.72);backdrop-filter:blur(4px)}",
+      ".tw-insp-zoom-btn:focus-visible{outline:2px solid #fff;outline-offset:2px;background:rgba(15,23,42,.88)}",
+      ".tw-insp-badge{position:absolute;top:7px;left:7px;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:500;line-height:1.25;color:#fff;background:rgba(15,23,42,.72);backdrop-filter:blur(4px)}",
       ".tw-insp-badge.is-nsfw{background:rgba(185,28,28,.88)}",
       ".tw-insp-badge.is-depth{background:rgba(37,99,235,.85)}",
       ".tw-insp-badge.is-recipe{background:rgba(124,58,237,.86)}",
-      ".tw-insp-meta{display:grid;gap:5px;padding:8px;align-content:start;min-width:0}",
-      ".tw-insp-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-insp-sub{font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-insp-card-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}",
+      ".tw-insp-meta{display:grid;gap:4px;padding:10px;align-content:start;min-width:0}",
+      ".tw-insp-title{font-size:12.5px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-insp-sub{font-size:11px;line-height:1.35;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px}",
+      ".tw-insp-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;min-width:0}",
+      ".tw-insp-addbtn{appearance:none;-webkit-appearance:none;flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--insp-line-2);background:var(--insp-well);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;font-weight:500;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .08s ease}",
+      "@media (hover:hover){.tw-insp-addbtn:hover:not(:disabled){border-color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--insp-well))}}",
+      ".tw-insp-addbtn:active:not(:disabled){transform:translateY(1px)}",
+      ".tw-insp-addbtn:disabled{opacity:.5;cursor:default}",
+      ".tw-insp-addbtn.is-on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}",
+      "@media (hover:hover){.tw-insp-addbtn.is-on:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 86%,var(--dsw-alias-bg-base));border-color:transparent}}",
+      ".tw-insp-iconbtn{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:8px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-secondary);cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .08s ease}",
+      "@media (hover:hover){.tw-insp-iconbtn:hover:not(:disabled){background:var(--insp-well-2);border-color:var(--insp-line-3);color:var(--dsw-alias-label-primary)}}",
+      ".tw-insp-iconbtn:active:not(:disabled){transform:translateY(1px)}",
+      ".tw-insp-iconbtn:disabled{opacity:.5;cursor:default}",
+      ".tw-insp-iconbtn.is-on{color:var(--dsw-alias-state-warn-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 45%,var(--insp-line-2));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--insp-surface))}",
+      "@media (hover:hover){.tw-insp-iconbtn.is-on:hover:not(:disabled){color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}}",
+      "@media (hover:hover){.tw-insp-iconbtn.is-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--insp-surface))}}",
+      ".tw-insp-iconbtn.is-lg{width:34px;height:34px;border-radius:10px}",
+      ".tw-insp-minibtn{appearance:none;-webkit-appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease}",
+      "@media (hover:hover){.tw-insp-minibtn:hover:not(:disabled){background:var(--insp-well-2);border-color:var(--insp-line-3)}}",
+      ".tw-insp-minibtn:disabled{opacity:.5;cursor:default}",
       ".tw-insp-pager{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:4px}",
-      ".tw-insp-empty{padding:36px 16px;text-align:center;font-size:12.5px;color:var(--dsw-alias-label-secondary);border-radius:10px;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}",
-      ".tw-insp-footer{font-size:11px;color:var(--dsw-alias-label-secondary);text-align:center;padding:6px 4px;line-height:1.5}",
-      ".tw-insp-modal-backdrop{position:fixed;inset:0;z-index:10005;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}",
-      ".tw-insp-modal{width:min(820px,100%);max-height:90vh;overflow:auto;padding:16px;border-radius:14px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 20px 60px rgba(0,0,0,.35);display:grid;gap:12px;box-sizing:border-box}",
-      ".tw-insp-modal-body{display:grid;gap:14px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}",
-      ".tw-insp-modal-media{min-width:0}",
-      ".tw-insp-modal-img-wrap{position:relative;display:block;width:100%;border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-2)}",
+      ".tw-insp-pager .tw-insp-btn{height:32px}",
+      ".tw-insp-pager-info{font-size:11.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}",
+      ".tw-insp-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:42px 20px;border-radius:14px;border:1px dashed var(--insp-line-2);background:var(--insp-well);text-align:center}",
+      ".tw-insp-empty-ico{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;background:var(--insp-surface);border:1px solid var(--insp-line);color:var(--dsw-alias-label-secondary);box-shadow:0 1px 2px rgba(0,0,0,.06);margin-bottom:4px}",
+      ".tw-insp-empty-title{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-empty-text{font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);max-width:420px;overflow-wrap:anywhere}",
+      ".tw-insp-empty .tw-insp-btn{margin-top:8px}",
+      ".tw-insp-empty.is-error .tw-insp-empty-ico{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 32%,var(--insp-line))}",
+      ".tw-insp-footer{font-size:11px;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));text-align:center;padding:2px 4px 0;line-height:1.6}",
+      ".tw-insp-modal-backdrop{--insp-surface:var(--dsw-alias-bg-layer-1);--insp-well:color-mix(in srgb,var(--dsw-alias-label-primary) 4.5%,var(--dsw-alias-bg-base));--insp-well-2:color-mix(in srgb,var(--dsw-alias-label-primary) 7.5%,var(--dsw-alias-bg-base));--insp-line:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);--insp-line-2:color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);--insp-line-3:color-mix(in srgb,var(--dsw-alias-label-primary) 28%,transparent);position:fixed;inset:0;z-index:10005;background:rgba(0,0,0,.55);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;animation:tw-insp-fade .16s ease-out}",
+      "@keyframes tw-insp-fade{from{opacity:0}to{opacity:1}}",
+      ".tw-insp-modal{width:min(860px,100%);max-height:90vh;overflow:auto;padding:16px 18px 18px;border-radius:18px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--insp-line-2);box-shadow:0 28px 80px -20px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.15);display:grid;gap:14px;box-sizing:border-box;animation:tw-insp-dialog .18s ease-out}",
+      "@keyframes tw-insp-dialog{from{opacity:0;transform:translateY(6px) scale(.99)}to{opacity:1;transform:none}}",
+      ".tw-insp-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}",
+      ".tw-insp-modal-heading{display:grid;gap:4px;min-width:0}",
+      ".tw-insp-modal-titleline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-modal-type{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;background:var(--insp-well);border:1px solid var(--insp-line);color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:500;white-space:nowrap}",
+      ".tw-insp-modal-title{font-size:15px;font-weight:500;line-height:1.3;color:var(--dsw-alias-label-primary);min-width:0;overflow-wrap:anywhere}",
+      ".tw-insp-modal-sub{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}",
+      ".tw-insp-modal-body{display:grid;gap:16px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}",
+      ".tw-insp-modal-media{display:grid;gap:10px;min-width:0}",
+      ".tw-insp-modal-img-wrap{position:relative;display:block;width:100%;border-radius:12px;overflow:hidden;background:var(--insp-well);border:1px solid var(--insp-line)}",
       ".tw-insp-modal-img-btn{display:block;width:100%;padding:0;margin:0;border:none;background:transparent;cursor:zoom-in}",
-      ".tw-insp-modal-img-wrap .tw-insp-zoom-btn{bottom:8px;right:8px;width:32px;height:32px;border-radius:8px}",
-      ".tw-insp-modal-info{display:grid;gap:8px;min-width:0}",
-      "@media (max-width:680px){.tw-insp-basket-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-modal-body{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.tw-insp-used-tools{margin-left:0}}",
-      "@media (max-width:540px){.tw-insp-basket-slots{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-popover{left:0;right:auto;width:min(280px,calc(100vw - 40px))}}"
+      ".tw-insp-modal-img-btn img{display:block;width:100%;max-height:58vh;object-fit:contain}",
+      ".tw-insp-modal-img-wrap .tw-insp-zoom-btn{bottom:8px;right:8px;width:32px;height:32px;border-radius:9px}",
+      ".tw-insp-modal-info{display:grid;gap:10px;min-width:0;align-content:start}",
+      ".tw-insp-detail-block{display:grid;gap:5px;min-width:0}",
+      ".tw-insp-sect-label{font-size:11px;font-weight:500;letter-spacing:.03em;color:var(--dsw-alias-label-secondary)}",
+      ".tw-insp-summary{font-size:12.5px;line-height:1.65;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}",
+      ".tw-insp-keywords{font-size:11.5px;line-height:1.55;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--dsw-alias-label-secondary);background:var(--insp-well);border:1px solid var(--insp-line);padding:8px 10px;border-radius:9px;overflow-wrap:anywhere}",
+      ".tw-insp-palette{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-tag{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;background:var(--insp-well);border:1px solid var(--insp-line);font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap}",
+      ".tw-insp-chip-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}",
+      ".tw-insp-chip{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;font-weight:400;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,color .14s ease}",
+      "@media (hover:hover){.tw-insp-chip:hover{border-color:var(--insp-line-3);color:var(--dsw-alias-label-primary)}}",
+      ".tw-insp-chip.is-on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font-weight:500}",
+      ".tw-insp-angles{display:grid;gap:6px}",
+      ".tw-insp-modal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".tw-insp-modal-divider{height:1px;background:var(--insp-line);margin:2px 0}",
+      ".tw-insp-modal-send{display:grid;gap:8px;min-width:0}",
+      ".tw-insp-meta-line{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));overflow-wrap:anywhere}",
+      ".tw-insp-inline-note{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
+      ".tw-insp-inline-note.is-error{color:var(--dsw-alias-state-error-primary)}",
+      "@container insp (max-width: 860px){.tw-insp-save-btn{margin-left:0}.tw-insp-export-hint{display:none}}",
+      "@container insp (max-width: 720px){.tw-insp-actions{width:100%}.tw-insp-popover{left:0;right:auto}.tw-insp-used-tools{margin-left:0}.tw-insp-refs{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-search{flex-basis:100%}.tw-insp-filter-fields{flex:1 1 100%}.tw-insp-filter-actions{flex:1 1 100%;justify-content:flex-end}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}}",
+      "@container insp (max-width: 470px){.tw-insp-tabs{width:100%;flex-wrap:wrap;overflow-x:visible;row-gap:2px}.tw-insp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tw-insp-meta{padding:8px}.tw-insp-studio-head{padding:10px 12px}.tw-insp-studio-body{padding:10px;gap:12px}.tw-insp-refs{gap:8px}.tw-insp-ref-empty-sub{display:none}.tw-insp-field-label{display:none}.tw-insp-tools .tw-insp-field{flex:1 1 110px}.tw-insp-tools .tw-insp-field .tw-insp-select{width:100%}.tw-insp-order{flex-basis:100%}.tw-insp-export{padding:10px}.tw-insp-filter-actions .tw-insp-btn{flex:1 1 auto}.tw-insp-card-actions{gap:4px}.tw-insp-minibtn{padding:0 7px}}",
+      "@container insp (max-width: 360px){.tw-insp-ref{aspect-ratio:4/3}.tw-insp-tab{padding:0 9px}.tw-insp-studio-actions{margin-left:0}}",
+      "@media (max-width:680px){.tw-insp-modal{padding:14px}.tw-insp-modal-body{grid-template-columns:1fr}.tw-insp-modal-img-btn img{max-height:44vh}}",
+      "@media (prefers-reduced-motion:reduce){.tw-insp-root *,.tw-insp-modal-backdrop,.tw-insp-modal-backdrop *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.tw-insp-card:hover,.tw-insp-ref.is-filled:hover .tw-insp-ref-media img{transform:none!important}}",
+      "@media (pointer:coarse){.tw-panel .tw-insp-root input.tw-insp-input,.tw-panel .tw-insp-root .tw-insp-textarea,.tw-panel .tw-insp-root .tw-insp-select{font-size:16px}.tw-insp-tab,.tw-insp-sfw,.tw-insp-addbtn,.tw-insp-minibtn,.tw-insp-iconbtn,.tw-insp-target,.tw-insp-btn.is-small,.tw-insp-chip,.tw-insp-seg-btn{height:36px}.tw-insp-iconbtn{width:36px}.tw-insp-ref-remove,.tw-insp-search-clear,.tw-insp-zoom-btn{width:34px;height:34px}.tw-insp-depth button{height:26px}}"
     ].join("");
     const previous = document.getElementById(STYLE_ID);
     if (previous) {
@@ -18925,6 +19118,34 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(adaptInspirationPrompt, "adaptInspirationPrompt");
 
+  // src/client/inspiration-favorite.js
+  function buildInspirationFavoriteItemPayload(item, normalized, fid) {
+    const source = item && typeof item === "object" ? item : {};
+    return {
+      id: fid,
+      kind: "item",
+      itemId: normalized.id,
+      // The server rejects item favorites without a recognized type.
+      type: normalized.type,
+      name: source.name || source.title || source.name_en || normalized.id || "",
+      name_en: source.name_en || source.title_en || "",
+      category: source.category || "",
+      angle: source.angle || "",
+      tier: source.tier || "",
+      style: source.style || "",
+      image_url: normalized.image_url,
+      thumbnail_url: normalized.thumbnail_url,
+      mannequin_url: normalized.mannequin_url,
+      depth_url: normalized.depth_url,
+      depth_thumbnail_url: normalized.depth_thumbnail_url,
+      variant: normalized.variant,
+      source: normalized.source,
+      license: normalized.license,
+      is_nsfw: normalized.is_nsfw
+    };
+  }
+  __name(buildInspirationFavoriteItemPayload, "buildInspirationFavoriteItemPayload");
+
   // src/client/tabs/inspiration-tab.js
   var BASKET_KEY = "tela-workbench.inspiration-basket.v1";
   var SFW_KEY = "tela-workbench.inspiration-sfw.v1";
@@ -19073,9 +19294,29 @@ You can let the plugin move the path and save, or continue saving with the curre
     return item.name || item.title || item.name_en || item.id || "";
   }
   __name(displayTitle, "displayTitle");
+  var ENGLISH_STYLE_TERMS = { "写实": "Realistic", "二次元": "Anime" };
+  var ENGLISH_HAIR_LENGTH_TERMS = {
+    "短发": "Short",
+    "中短发": "Medium",
+    "中长发": "Medium",
+    "长发": "Long",
+    "超短发": "Very short",
+    "超长发": "Very long"
+  };
+  function englishTerm(value, en, table, alt) {
+    if (!en || !value) return value;
+    return alt || table[value] || value;
+  }
+  __name(englishTerm, "englishTerm");
+  function entryName(entry, en) {
+    if (typeof entry === "string") return entry;
+    if (!entry || typeof entry !== "object") return "";
+    return en && entry.name_en ? entry.name_en : entry.name || "";
+  }
+  __name(entryName, "entryName");
   function displaySub(item, en) {
     if (item.type === "character") {
-      const parts = [en ? item.category_en || item.category : item.category, item.style].filter(Boolean);
+      const parts = [en ? item.category_en || item.category : item.category, englishTerm(item.style, en, ENGLISH_STYLE_TERMS, item.style_en)].filter(Boolean);
       return parts.join(" · ");
     }
     if (item.type === "pose") {
@@ -19083,17 +19324,117 @@ You can let the plugin move the path and save, or continue saving with the curre
       return parts.join(" · ");
     }
     if (item.type === "costume") {
-      const parts = [item.tier, en ? item.category_en || item.category : item.category].filter(Boolean);
+      const parts = [englishTerm(item.tier, en, ENGLISH_STYLE_TERMS, item.tier_en), en ? item.category_en || item.category : item.category].filter(Boolean);
       return parts.join(" · ");
     }
     if (item.type === "portrait") {
-      const parts = [item.hair_length, en ? item.hairstyle_en || item.hairstyle : item.hairstyle].filter(Boolean);
+      const parts = [englishTerm(item.hair_length, en, ENGLISH_HAIR_LENGTH_TERMS, item.hair_length_en), en ? item.hairstyle_en || item.hairstyle : item.hairstyle].filter(Boolean);
       return parts.join(" · ");
     }
     return "";
   }
   __name(displaySub, "displaySub");
   var SEND_TARGET_LABELS = Object.fromEntries(SEND_TARGETS.map((t) => [t.id, t]));
+  function iconSvg(size, style, children, filled) {
+    return h("svg", {
+      viewBox: "0 0 24 24",
+      width: size,
+      height: size,
+      "aria-hidden": true,
+      focusable: "false",
+      fill: filled ? "currentColor" : "none",
+      stroke: filled ? "none" : "currentColor",
+      strokeWidth: 1.7,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      style: Object.assign({ display: "block", flex: "0 0 auto" }, style || null)
+    }, ...children);
+  }
+  __name(iconSvg, "iconSvg");
+  function SearchIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("circle", { cx: 11, cy: 11, r: 7 }),
+      h("path", { d: "M20 20l-3.6-3.6" })
+    ]);
+  }
+  __name(SearchIcon, "SearchIcon");
+  function CloseIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [h("path", { d: "M6 6l12 12M18 6L6 18" })]);
+  }
+  __name(CloseIcon, "CloseIcon");
+  function PlusIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [h("path", { d: "M12 5v14M5 12h14" })]);
+  }
+  __name(PlusIcon, "PlusIcon");
+  function CheckIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [h("path", { d: "M5 12.5l4.5 4.5L19 7.5" })]);
+  }
+  __name(CheckIcon, "CheckIcon");
+  function StarIcon({ size = 16, style, filled = false } = {}) {
+    return iconSvg(size, style, [h("path", { d: "M12 3.6l2.62 5.31 5.86.85-4.24 4.13 1 5.84L12 16.95l-5.24 2.78 1-5.84L3.52 9.76l5.86-.85L12 3.6z" })], filled);
+  }
+  __name(StarIcon, "StarIcon");
+  function InfoIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("circle", { cx: 12, cy: 12, r: 8.5 }),
+      h("path", { d: "M12 11v5" }),
+      h("path", { d: "M12 7.6h.01" })
+    ]);
+  }
+  __name(InfoIcon, "InfoIcon");
+  function TrashIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("path", { d: "M4 7h16" }),
+      h("path", { d: "M9 7V4h6v3" }),
+      h("path", { d: "M6 7l1 13h10l1-13" }),
+      h("path", { d: "M10 11v5M14 11v5" })
+    ]);
+  }
+  __name(TrashIcon, "TrashIcon");
+  function ShuffleIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("path", { d: "M3.5 7h3.1c4.7 0 6.3 10 11 10h3" }),
+      h("path", { d: "M17.4 14l3.2 3-3.2 3" }),
+      h("path", { d: "M3.5 17h3.1c1.3 0 2.3-.5 3.2-1.4" }),
+      h("path", { d: "M14.2 8.4c.8-.9 1.9-1.4 3.4-1.4h3" }),
+      h("path", { d: "M17.4 4l3.2 3-3.2 3" })
+    ]);
+  }
+  __name(ShuffleIcon, "ShuffleIcon");
+  function SparkIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("path", { d: "M12 3.5c.7 4 2.8 6.1 6.8 6.8-4 .7-6.1 2.8-6.8 6.8-.7-4-2.8-6.1-6.8-6.8 4-.7 6.1-2.8 6.8-6.8z" }),
+      h("path", { d: "M18.5 15.5v3M17 17h3" })
+    ]);
+  }
+  __name(SparkIcon, "SparkIcon");
+  function ChevronDownIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [h("path", { d: "M6 9l6 6 6-6" })]);
+  }
+  __name(ChevronDownIcon, "ChevronDownIcon");
+  function LayersIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("path", { d: "M12 3.5L21 8l-9 4.5L3 8l9-4.5z" }),
+      h("path", { d: "M3 12.5L12 17l9-4.5" }),
+      h("path", { d: "M3 16.5L12 21l9-4.5" })
+    ]);
+  }
+  __name(LayersIcon, "LayersIcon");
+  function ImageIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("rect", { x: 3.5, y: 5, width: 17, height: 14, rx: 2.5 }),
+      h("circle", { cx: 9, cy: 10, r: 1.5 }),
+      h("path", { d: "M5.5 16.5l4.2-4.2 3.2 3 2.8-2.6 4.3 4.3" })
+    ]);
+  }
+  __name(ImageIcon, "ImageIcon");
+  function HistoryIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("circle", { cx: 12, cy: 12, r: 8.5 }),
+      h("path", { d: "M12 7.5V12l3 1.8" })
+    ]);
+  }
+  __name(HistoryIcon, "HistoryIcon");
   function assetTypeLabel(type, tr) {
     return {
       character: tr("角色卡", "Character"),
@@ -19190,6 +19531,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [cacheBusy, setCacheBusy] = import_react20.default.useState(false);
     const [detailModal, setDetailModal] = import_react20.default.useState(null);
     const mountedRef = import_react20.default.useRef(true);
+    const studioRef = import_react20.default.useRef(null);
+    const revealStudioRef = import_react20.default.useRef(false);
     const searchSeqRef = import_react20.default.useRef(0);
     const detailSeqRef = import_react20.default.useRef(0);
     const recipeSeqRef = import_react20.default.useRef(0);
@@ -19203,6 +19546,37 @@ You can let the plugin move the path and save, or continue saving with the curre
         mountedRef.current = false;
       };
     }, []);
+    const revealStudioIfNeeded = import_react20.default.useCallback(() => {
+      const el = studioRef.current;
+      if (!el || typeof el.scrollIntoView !== "function") return;
+      const rect = el.getBoundingClientRect();
+      const scroller = typeof el.closest === "function" ? el.closest(".tw-panel-root") : null;
+      const view = scroller ? scroller.getBoundingClientRect() : null;
+      const top = view ? view.top : 0;
+      const bottom = view ? view.bottom : window.innerHeight || 0;
+      if (rect.top < top || rect.top >= bottom - 80) {
+        const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      }
+    }, []);
+    const isStudioHeaderVisible = import_react20.default.useCallback(() => {
+      const el = studioRef.current;
+      if (!el || typeof el.getBoundingClientRect !== "function") return true;
+      const rect = el.getBoundingClientRect();
+      const scroller = typeof el.closest === "function" ? el.closest(".tw-panel-root") : null;
+      const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight || 0 };
+      return rect.top >= view.top && rect.top < view.bottom - 80;
+    }, []);
+    import_react20.default.useEffect(() => {
+      if (!basketOpen || !revealStudioRef.current) return void 0;
+      revealStudioRef.current = false;
+      if (typeof window.requestAnimationFrame !== "function") {
+        revealStudioIfNeeded();
+        return void 0;
+      }
+      const id = window.requestAnimationFrame(revealStudioIfNeeded);
+      return () => window.cancelAnimationFrame(id);
+    }, [basketOpen, revealStudioIfNeeded]);
     import_react20.default.useEffect(() => {
       if (!detailModal && !sfwMenuOpen) return void 0;
       const onKeyDown = /* @__PURE__ */ __name((e) => {
@@ -19270,18 +19644,21 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, []);
-    import_react20.default.useEffect(() => {
-      let alive = true;
-      const initFavSeq = ++favSeqRef.current;
-      const initUsedSeq = ++usedSeqRef.current;
+    const refreshStats = import_react20.default.useCallback(() => {
       call("GET", "/inspiration/stats").then((data) => {
-        if (alive) {
+        if (mountedRef.current) {
           setStats(data);
           setStatsError("");
         }
       }).catch((err) => {
-        if (alive) setStatsError(String(err && err.message || err));
+        if (mountedRef.current) setStatsError(String(err && err.message || err));
       });
+    }, []);
+    import_react20.default.useEffect(() => {
+      let alive = true;
+      const initFavSeq = ++favSeqRef.current;
+      const initUsedSeq = ++usedSeqRef.current;
+      refreshStats();
       setFavLoading(true);
       call("GET", "/inspiration/favorites").then((data) => {
         if (alive && initFavSeq === favSeqRef.current) {
@@ -19402,23 +19779,93 @@ You can let the plugin move the path and save, or continue saving with the curre
       setOffset(0);
       setRandomTick((v) => v + 1);
     }, "triggerRandom");
+    const clearSearch = /* @__PURE__ */ __name(() => {
+      setQueryInput("");
+      if (searchTerm) {
+        setSearchTerm("");
+        setOffset(0);
+        setRandomTick(0);
+      }
+    }, "clearSearch");
+    const resetFilters = /* @__PURE__ */ __name(() => {
+      setQueryInput("");
+      setSearchTerm("");
+      setOffset(0);
+      setRandomTick(0);
+      setFilters((prev) => ({
+        category: "",
+        style: "",
+        gender: "",
+        system: "",
+        angle: "",
+        poseDepth: prev.poseDepth,
+        tier: "",
+        source: "",
+        hairstyle: "",
+        hairLength: "",
+        popularOnly: false
+      }));
+    }, "resetFilters");
     const favIdSet = import_react20.default.useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
     const orderedRefs = import_react20.default.useMemo(
       () => orderedRefsFromSlots(basket.slots, basket.useDepth),
       [basket.slots, basket.useDepth]
     );
     const basketCount = Object.values(basket.slots).filter(Boolean).length;
+    const basketSig = orderedRefs.map((ref) => ref.type + ":" + ref.id + ":" + (ref.variant || "")).join("|") + "|" + basket.stylePreset + "|" + basket.lang + (basket.useDepth ? "|depth" : "");
+    const [promptStale, setPromptStale] = import_react20.default.useState(false);
+    const promptTrackRef = import_react20.default.useRef({ prompt: basket.prompt, sig: basketSig });
+    const promptFreshRef = import_react20.default.useRef(false);
+    import_react20.default.useEffect(() => {
+      const prev = promptTrackRef.current;
+      const promptChanged = basket.prompt !== prev.prompt;
+      const sigChanged = basketSig !== prev.sig;
+      promptTrackRef.current = { prompt: basket.prompt, sig: basketSig };
+      if (promptFreshRef.current) {
+        promptFreshRef.current = false;
+        if (promptStale) setPromptStale(false);
+      } else if (promptChanged) {
+        if (promptStale) setPromptStale(false);
+      } else if (sigChanged) {
+        const stale = Boolean(String(basket.prompt || "").trim());
+        if (stale !== promptStale) setPromptStale(stale);
+      }
+    }, [basket.prompt, basketSig, promptStale]);
+    const favTabCount = import_react20.default.useMemo(
+      () => favorites.filter((fav) => !(sfwOnly && fav.is_nsfw)).length,
+      [favorites, sfwOnly]
+    );
+    const usedTabCount = import_react20.default.useMemo(
+      () => usedItems.filter((entry) => !(sfwOnly && entry.is_nsfw)).length,
+      [usedItems, sfwOnly]
+    );
+    const hasActiveFilters = Boolean(
+      queryInput.trim() || searchTerm || filters.category || filters.style || filters.gender || filters.system || filters.angle || filters.tier || filters.source || filters.hairstyle || filters.hairLength || filters.popularOnly
+    );
     const isItemInBasket = /* @__PURE__ */ __name((item) => {
       const key = slotKeyForType(item.type);
       const cur = basket.slots[key];
-      return Boolean(cur && cur.id === (item.itemId || item.id));
+      if (!cur || cur.id !== (item.itemId || item.id)) return false;
+      if (key !== "pose") return true;
+      const wantDepth = item.variant ? item.variant === "depth" : Boolean(filters.poseDepth);
+      return cur.variant === "depth" === wantDepth;
     }, "isItemInBasket");
+    const setBasketPoseDepth = /* @__PURE__ */ __name((next) => {
+      const depth = Boolean(next);
+      setBasket((prev) => {
+        const pose = prev.slots.pose;
+        const nextSlots = pose ? Object.assign({}, prev.slots, { pose: Object.assign({}, pose, { variant: depth ? "depth" : "default" }) }) : prev.slots;
+        return Object.assign({}, prev, { useDepth: depth, slots: nextSlots });
+      });
+    }, "setBasketPoseDepth");
     const toggleBasketItem = /* @__PURE__ */ __name((item, explicitDepth) => {
       const key = slotKeyForType(item.type);
       const forceDepth = key === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item.variant ? item.variant === "depth" : Boolean(filters.poseDepth) : false;
       const normalized = normalizeBasketItem(item, key === "pose" ? forceDepth : void 0);
       if (!normalized) return;
       recipeSeqRef.current += 1;
+      const existing = basket.slots[key];
+      const removing = Boolean(existing && existing.id === normalized.id && (key !== "pose" || existing.variant === normalized.variant));
       setBasket((prev) => {
         const nextSlots = Object.assign({}, prev.slots);
         const cur = nextSlots[key];
@@ -19430,6 +19877,17 @@ You can let the plugin move the path and save, or continue saving with the curre
         const nextUseDepth = key === "pose" ? normalized.variant === "depth" : prev.useDepth;
         return Object.assign({}, prev, { slots: nextSlots, useDepth: nextUseDepth });
       });
+      if (!removing) {
+        if (basketOpen) {
+          if (!isStudioHeaderVisible() && flashRef.current) {
+            const addedName = en && normalized.name_en ? normalized.name_en : normalized.label || "";
+            flashRef.current(tr("已加入组合篮：", "Added to basket: ") + addedName, c.ok);
+          }
+        } else {
+          revealStudioRef.current = true;
+          setBasketOpen(true);
+        }
+      }
     }, "toggleBasketItem");
     const removeBasketSlot = /* @__PURE__ */ __name((key) => {
       recipeSeqRef.current += 1;
@@ -19459,26 +19917,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           const forceDepth = item.type === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item.variant ? item.variant === "depth" : Boolean(filters.poseDepth) : void 0;
           const normalized = normalizeBasketItem(item, forceDepth);
           if (!normalized) return;
-          const payload = Object.assign({
-            id: fid,
-            kind: "item",
-            itemId: normalized.id,
-            name: displayTitle(item, false),
-            name_en: item.name_en || item.title_en || "",
-            category: item.category || "",
-            angle: item.angle || "",
-            tier: item.tier || "",
-            style: item.style || "",
-            image_url: normalized.image_url,
-            thumbnail_url: normalized.thumbnail_url,
-            mannequin_url: normalized.mannequin_url,
-            depth_url: normalized.depth_url,
-            depth_thumbnail_url: normalized.depth_thumbnail_url,
-            variant: normalized.variant,
-            source: normalized.source,
-            license: normalized.license,
-            is_nsfw: normalized.is_nsfw
-          });
+          const payload = buildInspirationFavoriteItemPayload(item, normalized, fid);
           const res = await call("POST", "/inspiration/favorites", payload);
           if (mountedRef.current && seq === favSeqRef.current) {
             setFavorites(Array.isArray(res && res.items) ? res.items : []);
@@ -19599,6 +20038,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
         const res = await call("POST", "/inspiration/recipe", body);
         if (!mountedRef.current || seq !== recipeSeqRef.current) return;
+        promptFreshRef.current = true;
         const refImages = Array.isArray(res && res.reference_images) ? res.reference_images : [];
         setBasket((prev) => {
           const nextSlots = Object.assign({}, prev.slots);
@@ -19639,9 +20079,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         };
         const res = await call("POST", "/inspiration/sheet-prompt", body);
         if (!mountedRef.current || seq !== recipeSeqRef.current) return;
-        const promptText = String(res && (res.prompt || res.text) || "");
-        if (promptText) {
-          setBasket((prev) => Object.assign({}, prev, { prompt: promptText }));
+        const promptText2 = String(res && (res.prompt || res.text) || "");
+        if (promptText2) {
+          promptFreshRef.current = true;
+          setBasket((prev) => Object.assign({}, prev, { prompt: promptText2 }));
           setBasketOpen(true);
           if (flashRef.current) flashRef.current(tr("已生成角色设定卡提示词", "Character sheet prompt generated"), c.ok);
         }
@@ -19701,6 +20142,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "handleSend");
     const restoreFavoriteToBasket = /* @__PURE__ */ __name((fav) => {
       if (fav.kind === "recipe") {
+        promptFreshRef.current = true;
         setBasket((prev) => Object.assign({}, prev, {
           slots: fav.slots && typeof fav.slots === "object" ? Object.assign({}, fav.slots) : {},
           useDepth: Boolean(fav.useDepth),
@@ -19713,7 +20155,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         return;
       }
       const first = Array.isArray(fav.refs) && fav.refs[0] ? fav.refs[0] : fav;
-      toggleBasketItem(first);
+      if (!first) return;
+      const key = slotKeyForType(first.type);
+      const cur = basket.slots[key];
+      const firstId = first.itemId || first.id;
+      const wantDepth = key === "pose" && (first.variant ? first.variant === "depth" : Boolean(filters.poseDepth));
+      const variantMatches = key !== "pose" || Boolean(cur && cur.variant === "depth" === Boolean(wantDepth));
+      if (!(cur && cur.id === firstId && variantMatches)) toggleBasketItem(first);
       setBasketOpen(true);
     }, "restoreFavoriteToBasket");
     const charCategories = stats && Array.isArray(stats.character_categories) ? stats.character_categories : [];
@@ -19738,58 +20186,69 @@ You can let the plugin move the path and save, or continue saving with the curre
         return true;
       });
     }, [usedItems, sfwOnly, usedFilter]);
-    const pillStyle = /* @__PURE__ */ __name((active) => ({
-      padding: "5px 11px",
-      borderRadius: 999,
-      fontSize: 12,
-      cursor: "pointer",
-      whiteSpace: "nowrap",
-      border: "1px solid " + (active ? c.brand : c.border),
-      background: active ? "color-mix(in srgb, " + c.brand + " 14%, transparent)" : "transparent",
-      color: active ? c.brand : c.text2,
-      fontWeight: active ? 600 : 500
-    }), "pillStyle");
-    const selectStyle = {
-      padding: "5px 8px",
-      borderRadius: 8,
-      fontSize: 12,
-      color: c.text,
-      background: c.layer1,
-      border: "1px solid " + c.border,
-      maxWidth: "100%",
-      boxSizing: "border-box"
-    };
-    const miniBtn = /* @__PURE__ */ __name((active, tone) => ({
-      padding: "4px 8px",
-      borderRadius: 7,
-      fontSize: 11.5,
-      cursor: "pointer",
-      whiteSpace: "nowrap",
-      border: "1px solid " + (active ? tone || c.brand : c.border),
-      background: active ? "color-mix(in srgb, " + (tone || c.brand) + " 14%, transparent)" : c.layer1,
-      color: active ? tone || c.brand : c.text2,
-      fontWeight: active ? 600 : 400
-    }), "miniBtn");
     const totals = stats && stats.totals ? stats.totals : null;
+    const tabs = [
+      ["character", tr("角色卡", "Characters"), totals ? totals.characters : null],
+      ["pose", tr("姿势", "Poses"), totals ? sfwOnly ? totals.poses_sfw : totals.poses_total : null],
+      ["costume", tr("服装", "Costumes"), totals ? sfwOnly ? totals.costumes_sfw : totals.costumes_total : null],
+      ["portrait", tr("人像", "Portraits"), totals ? totals.portraits : null],
+      ["used", tr("使用过", "Used"), usedTabCount || null],
+      ["favorites", tr("收藏夹", "Favorites"), favTabCount || null]
+    ];
+    const sfwMenu = sfwMenuOpen ? h(
+      "div",
+      { className: "tw-insp-popover", role: "dialog", "aria-label": tr("内容安全筛选", "Content safety filter") },
+      h("div", { className: "tw-insp-pop-title" }, tr("内容安全筛选", "Content Safety Filter")),
+      h(
+        "div",
+        { className: "tw-insp-pop-desc" },
+        tr(
+          "严格遵循源站默认设置：默认隐藏 18+ 性感/双人姿势与内衣分类。仅供合法艺术与人体动态学习参考。",
+          "Mirrors the source default: hides 18+ poses and lingerie categories. For lawful art study and reference only."
+        )
+      ),
+      h(
+        "label",
+        { className: "tw-insp-pop-check" },
+        h("input", {
+          type: "checkbox",
+          checked: sfwOnly,
+          onChange: /* @__PURE__ */ __name((e) => {
+            const nextSfw = Boolean(e.target.checked);
+            setSfwOnly(nextSfw);
+            setOffset(0);
+            if (nextSfw) {
+              setFilters((prev) => Object.assign({}, prev, { category: "", system: "" }));
+            }
+          }, "onChange")
+        }),
+        tr("开启 SFW 安全模式（推荐）", "Enable SFW safe mode (recommended)")
+      ),
+      h(
+        "div",
+        { className: "tw-insp-pop-foot" },
+        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen(false), "onClick") }, tr("完成", "Done"))
+      )
+    ) : null;
     const topBar = h(
       "div",
       { className: "tw-insp-topbar" },
       h(
         "div",
-        { className: "tw-insp-subtabs" },
-        [
-          ["character", tr("角色卡", "Characters"), totals ? totals.characters : null],
-          ["pose", tr("姿势", "Poses"), totals ? sfwOnly ? totals.poses_sfw : totals.poses_total : null],
-          ["costume", tr("服装", "Costumes"), totals ? sfwOnly ? totals.costumes_sfw : totals.costumes_total : null],
-          ["portrait", tr("人像", "Portraits"), totals ? totals.portraits : null],
-          ["used", tr("使用过", "Used"), filteredUsed.length || null],
-          ["favorites", tr("收藏夹", "Favorites"), filteredFavorites.length || null]
-        ].map(([id, label, count]) => h("button", {
-          key: id,
-          type: "button",
-          style: pillStyle(subTab === id),
-          onClick: /* @__PURE__ */ __name(() => switchSubTab(id), "onClick")
-        }, label + (count ? " (" + count + ")" : "")))
+        { className: "tw-insp-tabs", role: "tablist", "aria-label": tr("素材分类", "Asset categories") },
+        tabs.map(([id, label, count]) => h(
+          "button",
+          {
+            key: id,
+            type: "button",
+            role: "tab",
+            "aria-selected": subTab === id ? "true" : "false",
+            className: "tw-insp-tab" + (subTab === id ? " is-active" : ""),
+            onClick: /* @__PURE__ */ __name(() => switchSubTab(id), "onClick")
+          },
+          h("span", { className: "tw-insp-tab-label" }, label),
+          count ? h("span", { className: "tw-insp-tab-count" }, String(count)) : null
+        ))
       ),
       h(
         "div",
@@ -19797,428 +20256,422 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { ref: sfwWrapRef, style: { position: "relative" } },
-          h("button", {
-            type: "button",
-            style: miniBtn(!sfwOnly, c.warn),
-            title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
-            onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen((v) => !v), "onClick")
-          }, sfwOnly ? tr("SFW 安全模式：开", "SFW: ON") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")),
-          sfwMenuOpen ? h(
-            "div",
-            { className: "tw-insp-popover" },
-            h(
-              "div",
-              { style: { fontSize: 12, fontWeight: 600, color: c.text } },
-              tr("内容安全筛选", "Content Safety Filter")
-            ),
-            h(
-              "div",
-              { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.55 } },
-              tr(
-                "严格遵循源站默认设置：默认隐藏 18+ 性感/双人姿势与内衣分类。仅供合法艺术与人体动态学习参考。",
-                "Mirrors the source default: hides 18+ poses and lingerie categories. For lawful art study and reference only."
-              )
-            ),
-            h(
-              "label",
-              { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", color: c.text } },
-              h("input", {
-                type: "checkbox",
-                checked: sfwOnly,
-                onChange: /* @__PURE__ */ __name((e) => {
-                  const nextSfw = Boolean(e.target.checked);
-                  setSfwOnly(nextSfw);
-                  setOffset(0);
-                  if (nextSfw) {
-                    setFilters((prev) => Object.assign({}, prev, { category: "", system: "" }));
-                  }
-                }, "onChange")
-              }),
-              tr("开启 SFW 安全模式（推荐）", "Enable SFW safe mode (recommended)")
-            ),
-            h(
-              "div",
-              { style: { display: "flex", justifyContent: "flex-end" } },
-              h(
-                "button",
-                { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen(false), "onClick") },
-                tr("完成", "Done")
-              )
-            )
-          ) : null
-        ),
-        h("button", {
-          type: "button",
-          style: miniBtn(basketOpen || basketCount > 0, c.brand),
-          onClick: /* @__PURE__ */ __name(() => setBasketOpen((v) => !v), "onClick")
-        }, tr("组合篮", "Basket") + (basketCount ? " (" + basketCount + ")" : ""))
+          h(
+            "button",
+            {
+              type: "button",
+              className: "tw-insp-sfw" + (sfwOnly ? " is-on" : " is-off"),
+              title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
+              "aria-haspopup": "dialog",
+              "aria-expanded": sfwMenuOpen ? "true" : "false",
+              onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen((v) => !v), "onClick")
+            },
+            h("span", { className: "tw-insp-sfw-dot", "aria-hidden": true }),
+            sfwOnly ? tr("SFW 安全模式：开", "SFW safe mode: on") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")
+          ),
+          sfwMenu
+        )
       )
     );
-    const filterBar = subTab !== "favorites" && subTab !== "used" ? h(
-      "div",
-      { className: "tw-insp-filters" },
-      h("input", {
-        type: "search",
-        value: queryInput,
-        placeholder: subTab === "character" ? tr("搜角色/风格/服装，如 旗袍、JK、cyberpunk…", "Search character, outfit, style...") : subTab === "pose" ? tr("搜动作/编号，如 坐姿、回头、P001…", "Search pose or ID, e.g. sitting, P001...") : subTab === "costume" ? tr("搜服装/关键词，如 汉服、水手服、denim…", "Search outfit, e.g. hanfu, sailor, denim...") : tr("搜发型/发长，如 波波头、短发、wolf cut…", "Search hairstyle, e.g. bob, wolf cut..."),
-        onChange: /* @__PURE__ */ __name((e) => setQueryInput(e.target.value), "onChange"),
-        onKeyDown: /* @__PURE__ */ __name((e) => {
-          if (e.key === "Enter") triggerSearch();
-        }, "onKeyDown"),
-        style: Object.assign({}, selectStyle, { flex: "1 1 200px", minWidth: 160 })
-      }),
-      subTab === "character" ? [
-        h(
-          "select",
-          { key: "cat", value: filters.category, onChange: /* @__PURE__ */ __name((e) => applyFilter({ category: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部分类", "All categories")),
-          charCategories.map((cat) => h("option", { key: cat.name, value: cat.name }, cat.name + " (" + cat.count + ")"))
-        ),
-        h(
-          "select",
-          { key: "sty", value: filters.style, onChange: /* @__PURE__ */ __name((e) => applyFilter({ style: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部画风", "All styles")),
-          h("option", { value: "写实" }, tr("写实", "Realistic")),
-          h("option", { value: "二次元" }, tr("二次元", "Anime"))
-        ),
-        h(
-          "select",
-          { key: "gen", value: filters.gender, onChange: /* @__PURE__ */ __name((e) => applyFilter({ gender: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("不限性别", "Any gender")),
-          h("option", { value: "女" }, tr("女", "Female")),
-          h("option", { value: "男" }, tr("男", "Male"))
-        )
-      ] : null,
-      subTab === "pose" ? [
-        h(
-          "select",
-          { key: "sys", value: filters.system, onChange: /* @__PURE__ */ __name((e) => applyFilter({ system: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部体系", "All systems")),
-          poseSystems.filter((s) => !sfwOnly || !s.is_nsfw).map((s) => h("option", { key: s.name, value: s.name }, s.name + (s.count ? " (" + s.count + ")" : "")))
-        ),
-        h(
-          "select",
-          { key: "pcat", value: filters.category, onChange: /* @__PURE__ */ __name((e) => applyFilter({ category: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部动作", "All actions")),
+    const searchPlaceholder = subTab === "character" ? tr("搜角色/风格/服装，如 旗袍、JK、cyberpunk…", "Search character, outfit, style...") : subTab === "pose" ? tr("搜动作/编号，如 坐姿、回头、P001…", "Search pose or ID, e.g. sitting, P001...") : subTab === "costume" ? tr("搜服装/关键词，如 汉服、水手服、denim…", "Search outfit, e.g. hanfu, sailor, denim...") : tr("搜发型/发长，如 波波头、短发、wolf cut…", "Search hairstyle, e.g. bob, wolf cut...");
+    const selectField = /* @__PURE__ */ __name((key, zh, en2, value, onChange, options) => h(
+      "label",
+      { className: "tw-insp-field", key },
+      h("span", { className: "tw-insp-field-label" }, tr(zh, en2)),
+      h("select", { className: "tw-insp-select", value, "aria-label": tr(zh, en2), onChange }, options)
+    ), "selectField");
+    let browseFields = [];
+    if (subTab === "character") {
+      browseFields = [
+        selectField("cat", "分类", "Category", filters.category, (e) => applyFilter({ category: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部分类", "All categories")),
+          charCategories.map((cat) => h("option", { key: cat.name, value: cat.name }, entryName(cat, en) + " (" + cat.count + ")"))
+        ]),
+        selectField("style", "画风", "Style", filters.style, (e) => applyFilter({ style: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部画风", "All styles")),
+          h("option", { key: "写实", value: "写实" }, tr("写实", "Realistic")),
+          h("option", { key: "二次元", value: "二次元" }, tr("二次元", "Anime"))
+        ]),
+        selectField("gender", "性别", "Gender", filters.gender, (e) => applyFilter({ gender: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("不限性别", "Any gender")),
+          h("option", { key: "女", value: "女" }, tr("女", "Female")),
+          h("option", { key: "男", value: "男" }, tr("男", "Male"))
+        ])
+      ];
+    } else if (subTab === "pose") {
+      browseFields = [
+        selectField("system", "体系", "System", filters.system, (e) => applyFilter({ system: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部体系", "All systems")),
+          poseSystems.filter((s) => !sfwOnly || !s.is_nsfw).map((s) => h("option", { key: s.name, value: s.name }, entryName(s, en) + (s.count ? " (" + s.count + ")" : "")))
+        ]),
+        selectField("pcat", "动作", "Action", filters.category, (e) => applyFilter({ category: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部动作", "All actions")),
           poseCategories.map((cat) => {
             const val = typeof cat === "string" ? cat : cat.name || "";
             const cnt = typeof cat === "object" && cat && cat.count ? " (" + cat.count + ")" : "";
-            return h("option", { key: val, value: val }, val + cnt);
+            return h("option", { key: val, value: val }, (entryName(cat, en) || val) + cnt);
           })
-        ),
-        h(
-          "select",
-          { key: "ang", value: filters.angle, onChange: /* @__PURE__ */ __name((e) => applyFilter({ angle: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部视角", "All angles")),
+        ]),
+        selectField("angle", "视角", "Angle", filters.angle, (e) => applyFilter({ angle: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部视角", "All angles")),
           [["正面", "Front"], ["斜侧", "3/4"], ["侧面", "Side"], ["俯视", "High"], ["仰视", "Low"]].map(([zh, eng]) => h("option", { key: zh, value: zh }, tr(zh, eng)))
-        ),
+        ]),
         h("button", {
-          key: "dep",
+          key: "depth",
           type: "button",
-          style: miniBtn(filters.poseDepth, c.brand),
+          className: "tw-insp-toggle" + (filters.poseDepth ? " is-on" : ""),
+          "aria-pressed": filters.poseDepth ? "true" : "false",
           onClick: /* @__PURE__ */ __name(() => applyFilter({ poseDepth: !filters.poseDepth }), "onClick")
         }, filters.poseDepth ? tr("当前：深度图", "Mode: Depth") : tr("当前：素体图", "Mode: Mannequin"))
-      ] : null,
-      subTab === "costume" ? [
-        h(
-          "select",
-          { key: "tier", value: filters.tier, onChange: /* @__PURE__ */ __name((e) => applyFilter({ tier: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部类型", "All tiers")),
-          h("option", { value: "现实" }, tr("现实", "Realistic")),
-          h("option", { value: "二次元" }, tr("二次元", "Anime"))
-        ),
-        h(
-          "select",
-          { key: "src", value: filters.source, onChange: /* @__PURE__ */ __name((e) => applyFilter({ source: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部来源", "All sources")),
-          h("option", { value: "gia-real" }, tr("ギア · 现实", "Gia · Realistic")),
-          h("option", { value: "shisei" }, tr("中国历代 (Shisei)", "Chinese dynasties (Shisei)")),
-          h("option", { value: "gia-anime" }, tr("ギア · 二次元", "Gia · Anime")),
-          h("option", { value: "charadb" }, tr("CharaDB · 二次元", "CharaDB · Anime"))
-        ),
-        costumeCategories.length ? h(
-          "select",
-          { key: "ccat", value: filters.category, onChange: /* @__PURE__ */ __name((e) => applyFilter({ category: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部分类", "All categories")),
+      ];
+    } else if (subTab === "costume") {
+      browseFields = [
+        selectField("tier", "类型", "Type", filters.tier, (e) => applyFilter({ tier: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部类型", "All tiers")),
+          h("option", { key: "现实", value: "现实" }, tr("现实", "Realistic")),
+          h("option", { key: "二次元", value: "二次元" }, tr("二次元", "Anime"))
+        ]),
+        selectField("source", "来源", "Source", filters.source, (e) => applyFilter({ source: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部来源", "All sources")),
+          h("option", { key: "gia-real", value: "gia-real" }, tr("ギア · 现实", "Gia · Realistic")),
+          h("option", { key: "shisei", value: "shisei" }, tr("中国历代 (Shisei)", "Chinese dynasties (Shisei)")),
+          h("option", { key: "gia-anime", value: "gia-anime" }, tr("ギア · 二次元", "Gia · Anime")),
+          h("option", { key: "charadb", value: "charadb" }, tr("CharaDB · 二次元", "CharaDB · Anime"))
+        ]),
+        costumeCategories.length ? selectField("ccat", "分类", "Category", filters.category, (e) => applyFilter({ category: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部分类", "All categories")),
           costumeCategories.filter((cat) => !sfwOnly || !(typeof cat === "object" && cat && cat.is_nsfw)).slice(0, 60).map((cat) => {
             const val = typeof cat === "string" ? cat : cat.name || "";
             const cnt = typeof cat === "object" && cat && cat.count ? " (" + cat.count + ")" : "";
-            return h("option", { key: val, value: val }, val + cnt);
+            return h("option", { key: val, value: val }, (entryName(cat, en) || val) + cnt);
           })
-        ) : null
-      ] : null,
-      subTab === "portrait" ? [
-        h(
-          "select",
-          { key: "hl", value: filters.hairLength, onChange: /* @__PURE__ */ __name((e) => applyFilter({ hairLength: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部发长", "All lengths")),
+        ]) : null
+      ].filter(Boolean);
+    } else if (subTab === "portrait") {
+      browseFields = [
+        selectField("length", "发长", "Length", filters.hairLength, (e) => applyFilter({ hairLength: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部发长", "All lengths")),
           (portraitLengths.length ? portraitLengths : [
             { name: "短发", name_en: "Short" },
             { name: "中长发", name_en: "Medium" },
             { name: "长发", name_en: "Long" }
           ]).map((x) => {
             const val = typeof x === "string" ? x : x.name || "";
-            const label = typeof x === "string" ? x : en && x.name_en ? x.name_en : val;
+            const label = typeof x === "string" ? englishTerm(x, en, ENGLISH_HAIR_LENGTH_TERMS) : en && x.name_en ? x.name_en : englishTerm(val, en, ENGLISH_HAIR_LENGTH_TERMS);
             const cnt = typeof x === "object" && x && x.count ? " (" + x.count + ")" : "";
             return h("option", { key: val, value: val }, label + cnt);
           })
-        ),
-        portraitHairstyles.length ? h(
-          "select",
-          { key: "hs", value: filters.hairstyle, onChange: /* @__PURE__ */ __name((e) => applyFilter({ hairstyle: e.target.value }), "onChange"), style: selectStyle },
-          h("option", { value: "" }, tr("全部发型", "All hairstyles")),
+        ]),
+        portraitHairstyles.length ? selectField("style", "发型", "Hairstyle", filters.hairstyle, (e) => applyFilter({ hairstyle: e.target.value }), [
+          h("option", { key: "", value: "" }, tr("全部发型", "All hairstyles")),
           portraitHairstyles.map((x) => {
             const val = typeof x === "string" ? x : x.name || "";
             const cnt = typeof x === "object" && x && x.count ? " (" + x.count + ")" : "";
-            return h("option", { key: val, value: val }, val + cnt);
+            return h("option", { key: val, value: val }, (entryName(x, en) || val) + cnt);
           })
-        ) : null,
+        ]) : null,
         h("button", {
-          key: "pop",
+          key: "popular",
           type: "button",
-          style: miniBtn(filters.popularOnly, c.brand),
+          className: "tw-insp-toggle" + (filters.popularOnly ? " is-on" : ""),
+          "aria-pressed": filters.popularOnly ? "true" : "false",
           onClick: /* @__PURE__ */ __name(() => applyFilter({ popularOnly: !filters.popularOnly }), "onClick")
         }, tr("热门", "Popular"))
-      ] : null,
-      h("button", { type: "button", style: miniBtn(true, c.brand), onClick: triggerSearch }, tr("搜索", "Search")),
-      h("button", { type: "button", style: miniBtn(false), onClick: triggerRandom }, tr("随机一组", "Random"))
-    ) : subTab === "used" ? h(
-      "div",
-      { className: "tw-insp-filters" },
-      h("button", { type: "button", style: pillStyle(usedFilter === "all"), onClick: /* @__PURE__ */ __name(() => setUsedFilter("all"), "onClick") }, tr("全部", "All")),
-      h("button", { type: "button", style: pillStyle(usedFilter === "item"), onClick: /* @__PURE__ */ __name(() => setUsedFilter("item"), "onClick") }, tr("单图素材", "Single items")),
-      h("button", { type: "button", style: pillStyle(usedFilter === "recipe"), onClick: /* @__PURE__ */ __name(() => setUsedFilter("recipe"), "onClick") }, tr("搭配配方", "Recipes")),
-      h(
+      ].filter(Boolean);
+    }
+    let filterBar;
+    if (subTab === "favorites" || subTab === "used") {
+      const isUsed = subTab === "used";
+      const active = isUsed ? usedFilter : favFilter;
+      const setActive = isUsed ? setUsedFilter : setFavFilter;
+      filterBar = h(
         "div",
-        { className: "tw-insp-used-tools" },
-        cacheInfo ? h(
-          "span",
-          { style: { fontSize: 11.5, color: c.text2 } },
-          tr(
-            "已下载 " + cacheInfo.totalFiles + " 张 (" + formatBytes(cacheInfo.totalBytes) + ") · 可清理 " + cacheInfo.removableFiles + " 张",
-            cacheInfo.totalFiles + " cached (" + formatBytes(cacheInfo.totalBytes) + ") · " + cacheInfo.removableFiles + " removable"
-          )
-        ) : null,
-        h("button", {
-          type: "button",
-          disabled: cacheBusy || !(cacheInfo && cacheInfo.removableFiles > 0),
-          title: tr(
-            "仅清理未出现在当前草稿里的灵感下载图；使用记录和收藏夹不会丢，下次发送会自动重下",
-            "Removes only downloaded inspiration images not used in current drafts; index entries are preserved and auto-redownloaded if needed."
-          ),
-          style: miniBtn(Boolean(cacheInfo && cacheInfo.removableFiles > 0), c.brand),
-          onClick: runCacheCleanup
-        }, cacheBusy ? tr("清理中…", "Cleaning…") : tr("清理未使用的下载图", "Clean unused images")),
-        usedItems.length > 0 ? clearUsedConfirm ? h(
-          import_react20.default.Fragment,
-          null,
-          h("button", { type: "button", style: miniBtn(true, c.error), onClick: clearAllUsed }, tr("确认清空", "Confirm")),
-          h("button", { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(false), "onClick") }, tr("取消", "Cancel"))
-        ) : h("button", { type: "button", style: miniBtn(false, c.error), onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(true), "onClick") }, tr("清空记录", "Clear index")) : null
-      )
-    ) : h(
-      "div",
-      { className: "tw-insp-filters" },
-      h("button", { type: "button", style: pillStyle(favFilter === "all"), onClick: /* @__PURE__ */ __name(() => setFavFilter("all"), "onClick") }, tr("全部", "All")),
-      h("button", { type: "button", style: pillStyle(favFilter === "item"), onClick: /* @__PURE__ */ __name(() => setFavFilter("item"), "onClick") }, tr("单图素材", "Single items")),
-      h("button", { type: "button", style: pillStyle(favFilter === "recipe"), onClick: /* @__PURE__ */ __name(() => setFavFilter("recipe"), "onClick") }, tr("搭配配方", "Saved recipes")),
-      h(
-        "span",
-        { style: { fontSize: 11.5, color: c.text2, marginLeft: "auto" } },
-        tr("共 " + filteredFavorites.length + " 条收藏（仅保存在本机）", filteredFavorites.length + " saved locally")
-      )
-    );
-    const slotLabels = [
-      ["character", tr("角色卡", "Character")],
-      ["portrait", tr("人像", "Portrait")],
-      ["costume", tr("服装", "Costume")],
-      ["pose", tr("姿势", "Pose")]
-    ];
-    const basketPanel = basketOpen ? h(
-      "div",
-      { className: "tw-insp-basket" },
-      h(
-        "div",
-        { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+        { className: "tw-insp-filters" },
         h(
           "div",
-          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
-          h(
-            "span",
-            { style: { fontWeight: 600, fontSize: 13, color: c.text } },
-            tr("组合篮与配方工作台", "Composition Basket & Recipe")
-          ),
-          h(
-            "span",
-            { style: { fontSize: 11.5, color: c.text2 } },
-            basket.slots.character ? tr("当前：角色卡模式（角色卡优先于人像）", "Mode: Character Sheet (overrides Portrait)") : tr("当前：混搭模式（人像 + 服装 + 姿势）", "Mode: Mix (Portrait + Costume + Pose)")
-          )
+          { className: "tw-insp-seg", role: "tablist", "aria-label": tr("筛选", "Filter") },
+          [["all", tr("全部", "All")], ["item", tr("单图素材", "Single items")], ["recipe", isUsed ? tr("搭配配方", "Recipes") : tr("保存的配方", "Saved recipes")]].map(([id, label]) => h("button", {
+            key: id,
+            type: "button",
+            role: "tab",
+            "aria-selected": active === id ? "true" : "false",
+            className: "tw-insp-seg-btn" + (active === id ? " is-active" : ""),
+            onClick: /* @__PURE__ */ __name(() => setActive(id), "onClick")
+          }, label))
         ),
         h(
+          "span",
+          { className: "tw-insp-filter-note" + (isUsed ? " tw-insp-filter-note-grow" : "") },
+          isUsed ? cacheInfo ? tr(
+            "已下载 " + cacheInfo.totalFiles + " 张 (" + formatBytes(cacheInfo.totalBytes) + ") · 可清理 " + cacheInfo.removableFiles + " 张",
+            cacheInfo.totalFiles + " cached (" + formatBytes(cacheInfo.totalBytes) + ") · " + cacheInfo.removableFiles + " removable"
+          ) : "" : tr("共 " + filteredFavorites.length + " 条收藏（仅保存在本机）", filteredFavorites.length + " saved locally")
+        ),
+        isUsed ? h(
           "div",
-          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-          h(
-            "button",
-            { type: "button", style: miniBtn(false), disabled: recipeBusy, onClick: /* @__PURE__ */ __name(() => generateRecipe(true), "onClick") },
-            tr("随机补齐/搭配", "Random fill")
-          ),
-          basketCount > 0 ? h(
-            "button",
-            { type: "button", style: miniBtn(false, c.error), onClick: clearBasket },
-            tr("清空", "Clear")
-          ) : null,
-          h(
-            "button",
-            { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setBasketOpen(false), "onClick") },
-            tr("收起", "Hide")
-          )
-        )
-      ),
-      h(
-        "div",
-        { className: "tw-insp-basket-slots" },
-        slotLabels.map(([key, label]) => {
-          const slotItem = basket.slots[key];
-          const thumb = slotItem ? key === "pose" ? (basket.useDepth ? slotItem.depth_thumbnail_url : slotItem.thumbnail_url) || slotItem.thumbnail_url || slotItem.image_url : slotItem.thumbnail_url || slotItem.image_url : "";
-          return h(
-            "div",
-            { key, className: "tw-insp-slot" + (slotItem ? " is-filled" : "") },
-            h(
-              "div",
-              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: c.text2 } },
-              h("span", null, label),
-              slotItem ? h("button", {
-                type: "button",
-                onClick: /* @__PURE__ */ __name(() => removeBasketSlot(key), "onClick"),
-                style: { border: "none", background: "transparent", color: c.text2, cursor: "pointer", padding: 0, fontSize: 12 }
-              }, "×") : null
+          { className: "tw-insp-used-tools" },
+          h("button", {
+            type: "button",
+            disabled: cacheBusy || !(cacheInfo && cacheInfo.removableFiles > 0),
+            title: tr(
+              "仅清理未出现在当前草稿里的灵感下载图；使用记录和收藏夹不会丢，下次发送会自动重下",
+              "Removes only downloaded inspiration images not used in current drafts; index entries are preserved and auto-redownloaded if needed."
             ),
-            slotItem ? h(
-              "div",
-              { style: { display: "flex", gap: 8, alignItems: "center", minWidth: 0 } },
-              h("button", {
-                type: "button",
-                className: "tw-insp-slot-thumb-btn",
-                title: tr("查看大图", "View full image"),
-                "aria-label": tr("查看大图", "View full image"),
-                onClick: /* @__PURE__ */ __name(() => openZoom(resolveFullImageUrl(slotItem, key === "pose" ? basket.useDepth : void 0, thumb), slotItem.label, slotItem.label), "onClick")
-              }, h("img", { src: proxySrc(thumb), alt: slotItem.label, style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } })),
-              h(
-                "div",
-                { style: { minWidth: 0, flex: 1 } },
-                h("div", { style: { fontSize: 11.5, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, slotItem.label),
-                key === "pose" ? h(
-                  "label",
-                  { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: c.text2, marginTop: 2, cursor: "pointer" } },
-                  h("input", {
-                    type: "checkbox",
-                    checked: Boolean(basket.useDepth),
-                    onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { useDepth: Boolean(e.target.checked) })), "onChange")
-                  }),
-                  tr("使用深度图", "Depth map")
-                ) : null
-              )
-            ) : h(
-              "div",
-              { style: { fontSize: 11, color: c.text3 || c.text2, padding: "10px 0" } },
-              tr("在下方点「＋组合」加入", 'Click "+ Add" below')
-            )
-          );
-        })
+            className: "tw-insp-btn is-small",
+            onClick: runCacheCleanup
+          }, cacheBusy ? tr("清理中…", "Cleaning…") : tr("清理未使用的下载图", "Clean unused images")),
+          usedItems.length > 0 ? clearUsedConfirm ? h(
+            import_react20.default.Fragment,
+            null,
+            h("button", { type: "button", className: "tw-insp-btn is-small is-danger-solid", onClick: clearAllUsed }, tr("确认清空", "Confirm")),
+            h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(false), "onClick") }, tr("取消", "Cancel"))
+          ) : h("button", { type: "button", className: "tw-insp-btn is-small is-danger", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(true), "onClick") }, tr("清空记录", "Clear index")) : null
+        ) : null
+      );
+    } else {
+      filterBar = h(
+        "div",
+        { className: "tw-insp-filters" },
+        h(
+          "div",
+          { className: "tw-insp-search" },
+          h("span", { className: "tw-insp-search-ico" }, h(SearchIcon, { size: 15 })),
+          h("input", {
+            type: "search",
+            className: "tw-insp-search-input tw-insp-input",
+            value: queryInput,
+            placeholder: searchPlaceholder,
+            "aria-label": tr("搜索素材", "Search assets"),
+            onChange: /* @__PURE__ */ __name((e) => setQueryInput(e.target.value), "onChange"),
+            onKeyDown: /* @__PURE__ */ __name((e) => {
+              if (e.key === "Enter") triggerSearch();
+            }, "onKeyDown")
+          }),
+          queryInput ? h("button", {
+            type: "button",
+            className: "tw-insp-search-clear",
+            title: tr("清空搜索", "Clear search"),
+            "aria-label": tr("清空搜索", "Clear search"),
+            onClick: clearSearch
+          }, h(CloseIcon, { size: 14 })) : null
+        ),
+        browseFields.length ? h("div", { className: "tw-insp-filter-fields" }, browseFields) : null,
+        h(
+          "div",
+          { className: "tw-insp-filter-actions" },
+          hasActiveFilters ? h("button", { type: "button", className: "tw-insp-btn is-quiet", onClick: resetFilters }, tr("重置", "Reset")) : null,
+          h("button", { type: "button", className: "tw-insp-btn is-primary", onClick: triggerSearch }, tr("搜索", "Search")),
+          h("button", {
+            type: "button",
+            className: "tw-insp-btn",
+            title: tr("在当前筛选范围内随机换一组", "Shuffle within the current filters"),
+            onClick: triggerRandom
+          }, h(ShuffleIcon, { size: 14 }), tr("随机一组", "Random"))
+        )
+      );
+    }
+    const slotLabels = [
+      ["character", "角色卡", "Character"],
+      ["portrait", "人像", "Portrait"],
+      ["costume", "服装", "Costume"],
+      ["pose", "姿势", "Pose"]
+    ];
+    const renderRefTile = /* @__PURE__ */ __name((key, labelZh, labelEn) => {
+      const label = tr(labelZh, labelEn);
+      const slotItem = basket.slots[key];
+      if (!slotItem) {
+        return h(
+          "div",
+          { key, className: "tw-insp-ref is-empty" },
+          h("span", { className: "tw-insp-ref-empty-plus", "aria-hidden": true }, h(PlusIcon, { size: 15 })),
+          h("span", { className: "tw-insp-ref-empty-title" }, label),
+          h("span", { className: "tw-insp-ref-empty-sub" }, tr("从图库添加", "Add from gallery"))
+        );
+      }
+      const useDepth = key === "pose" && Boolean(basket.useDepth);
+      const thumb = key === "pose" ? (useDepth ? slotItem.depth_thumbnail_url : slotItem.thumbnail_url) || slotItem.thumbnail_url || slotItem.image_url : slotItem.thumbnail_url || slotItem.image_url;
+      const full = resolveFullImageUrl(slotItem, key === "pose" ? useDepth : void 0, thumb);
+      const orderIdx = orderedRefs.findIndex((ref) => ref.type === key);
+      const overridden = key === "portrait" && Boolean(basket.slots.character);
+      const tileLabel = en && slotItem.name_en ? slotItem.name_en : slotItem.label || label;
+      const tileKey = key + ":" + slotItem.id + (key === "pose" ? useDepth ? ":depth" : ":body" : "");
+      return h(
+        "div",
+        { key: tileKey, className: "tw-insp-ref is-filled" + (overridden ? " is-muted" : "") },
+        h("button", {
+          type: "button",
+          className: "tw-insp-ref-media",
+          title: tr("查看大图", "View full image"),
+          "aria-label": tr("查看大图：", "View full image: ") + tileLabel,
+          onClick: /* @__PURE__ */ __name(() => openZoom(full, tileLabel, tileLabel), "onClick")
+        }, thumb ? h("img", { src: proxySrc(thumb), alt: tileLabel }) : null),
+        h(
+          "div",
+          { className: "tw-insp-ref-top" },
+          orderIdx >= 0 ? h("span", { className: "tw-insp-ref-no", title: tr("参考顺序 图", "Reference order: image ") + (orderIdx + 1) }, tr("图", "Img ") + (orderIdx + 1)) : null,
+          h("span", { className: "tw-insp-ref-kind" }, label),
+          overridden ? h("span", {
+            className: "tw-insp-ref-warn",
+            title: tr("角色卡优先于人像，此人像不会作为参考发送", "Character sheet overrides the portrait; it will not be sent")
+          }, tr("未参与", "Not sent")) : null
+        ),
+        h("button", {
+          type: "button",
+          className: "tw-insp-ref-remove",
+          title: tr("移除", "Remove"),
+          "aria-label": tr("移除", "Remove") + " " + tileLabel,
+          onClick: /* @__PURE__ */ __name(() => removeBasketSlot(key), "onClick")
+        }, h(CloseIcon, { size: 13 })),
+        h(
+          "div",
+          { className: "tw-insp-ref-foot" },
+          h("span", { className: "tw-insp-ref-name", title: tileLabel }, tileLabel),
+          key === "pose" ? h(
+            "div",
+            { className: "tw-insp-depth", role: "group", "aria-label": tr("姿势参考类型", "Pose reference type") },
+            h("button", {
+              type: "button",
+              className: !basket.useDepth ? "is-on" : "",
+              "aria-pressed": !basket.useDepth ? "true" : "false",
+              onClick: /* @__PURE__ */ __name(() => setBasketPoseDepth(false), "onClick")
+            }, tr("素体", "Body")),
+            h("button", {
+              type: "button",
+              className: basket.useDepth ? "is-on" : "",
+              "aria-pressed": basket.useDepth ? "true" : "false",
+              onClick: /* @__PURE__ */ __name(() => setBasketPoseDepth(true), "onClick")
+            }, tr("深度", "Depth"))
+          ) : null
+        )
+      );
+    }, "renderRefTile");
+    const refsRow = h(
+      "div",
+      { className: "tw-insp-refs" },
+      slotLabels.map(([key, zh, eng]) => renderRefTile(key, zh, eng))
+    );
+    const toolsRow = h(
+      "div",
+      { className: "tw-insp-tools" },
+      h(
+        "label",
+        { className: "tw-insp-field" },
+        h("span", { className: "tw-insp-field-label" }, tr("风格", "Style")),
+        h("select", {
+          className: "tw-insp-select",
+          value: basket.stylePreset,
+          "aria-label": tr("画面风格", "Visual style"),
+          onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { stylePreset: e.target.value })), "onChange")
+        }, STYLE_PRESETS.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng))))
       ),
       h(
-        "div",
-        { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
-        h("select", {
-          value: basket.stylePreset,
-          onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { stylePreset: e.target.value })), "onChange"),
-          style: selectStyle
-        }, STYLE_PRESETS.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng)))),
+        "label",
+        { className: "tw-insp-field" },
+        h("span", { className: "tw-insp-field-label" }, tr("语言", "Language")),
         h(
           "select",
           {
+            className: "tw-insp-select",
             value: basket.lang,
-            onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { lang: e.target.value })), "onChange"),
-            style: selectStyle
+            "aria-label": tr("提示词语言", "Prompt language"),
+            onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { lang: e.target.value })), "onChange")
           },
           h("option", { value: "zh" }, tr("中文提示词", "Chinese prompt")),
           h("option", { value: "en" }, tr("英文提示词", "English prompt"))
-        ),
-        h("button", {
-          type: "button",
-          disabled: recipeBusy,
-          style: miniBtn(true, c.brand),
-          onClick: /* @__PURE__ */ __name(() => generateRecipe(false), "onClick")
-        }, recipeBusy ? tr("生成中…", "Generating…") : tr("生成配方提示词", "Generate recipe prompt")),
-        h("select", {
-          value: basket.sheetTemplate,
-          onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { sheetTemplate: e.target.value })), "onChange"),
-          style: selectStyle
-        }, SHEET_TEMPLATES.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng)))),
-        h("button", {
-          type: "button",
-          disabled: sheetBusy,
-          style: miniBtn(false),
-          onClick: generateSheetPrompt
-        }, sheetBusy ? tr("生成中…", "Generating…") : tr("角色设定卡提示词", "Sheet prompt")),
-        basketCount > 0 ? h("button", {
-          type: "button",
-          style: miniBtn(false),
-          onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen((v) => !v), "onClick")
-        }, tr("保存配方到收藏夹", "Save recipe")) : null
+        )
       ),
-      saveDialogOpen ? h(
-        "div",
-        { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
-        h("input", {
-          type: "text",
-          value: favSaveName,
-          placeholder: tr("给这套搭配起个名字（可选）", "Name this recipe (optional)"),
-          onChange: /* @__PURE__ */ __name((e) => setFavSaveName(e.target.value), "onChange"),
-          onKeyDown: /* @__PURE__ */ __name((e) => {
-            if (e.key === "Enter") saveBasketRecipeFavorite();
-          }, "onKeyDown"),
-          style: Object.assign({}, selectStyle, { flex: "1 1 220px" })
-        }),
-        h("button", { type: "button", style: miniBtn(true, c.ok), onClick: saveBasketRecipeFavorite }, tr("确认保存", "Save")),
-        h("button", { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen(false), "onClick") }, tr("取消", "Cancel"))
-      ) : null,
-      orderedRefs.length > 0 ? h(
-        "div",
-        { style: { fontSize: 11.5, color: c.text2, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
-        h("span", null, tr("参考顺序：", "Order:")),
-        orderedRefs.map((r, i) => h("span", {
-          key: r.type + "-" + r.id,
-          style: { padding: "2px 7px", borderRadius: 6, background: c.layer2, border: "1px solid " + c.border, color: c.text, fontFamily: mono, fontSize: 11 }
-        }, tr("图" + (i + 1) + " ", "Img " + (i + 1) + " ") + ((en && r.name_en ? r.name_en : r.label) || "").slice(0, 18)))
-      ) : null,
-      h("textarea", {
-        value: basket.prompt,
-        rows: 4,
-        placeholder: tr("点击「生成配方提示词」或「角色设定卡提示词」，也可以直接在这里修改…", 'Click "Generate recipe prompt" or edit directly here...'),
-        onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { prompt: e.target.value })), "onChange"),
-        style: {
-          width: "100%",
-          boxSizing: "border-box",
-          padding: "8px 10px",
-          borderRadius: 8,
-          fontSize: 12,
-          lineHeight: 1.55,
-          color: c.text,
-          background: c.layer1,
-          border: "1px solid " + c.border,
-          resize: "vertical"
-        }
+      h("button", {
+        type: "button",
+        className: "tw-insp-btn is-primary",
+        disabled: recipeBusy,
+        onClick: /* @__PURE__ */ __name(() => generateRecipe(false), "onClick")
+      }, h(SparkIcon, { size: 14 }), recipeBusy ? tr("生成中…", "Generating…") : tr("生成配方提示词", "Generate recipe prompt")),
+      h("span", { className: "tw-insp-tools-sep", "aria-hidden": true }),
+      h(
+        "label",
+        { className: "tw-insp-field" },
+        h("span", { className: "tw-insp-field-label" }, tr("版式", "Layout")),
+        h("select", {
+          className: "tw-insp-select",
+          value: basket.sheetTemplate,
+          "aria-label": tr("设定卡版式", "Sheet layout"),
+          onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { sheetTemplate: e.target.value })), "onChange")
+        }, SHEET_TEMPLATES.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng))))
+      ),
+      h("button", {
+        type: "button",
+        className: "tw-insp-btn",
+        disabled: sheetBusy,
+        onClick: generateSheetPrompt
+      }, sheetBusy ? tr("生成中…", "Generating…") : tr("角色设定卡提示词", "Sheet prompt")),
+      basketCount > 0 ? h("button", {
+        type: "button",
+        className: "tw-insp-btn is-quiet tw-insp-save-btn",
+        "aria-expanded": saveDialogOpen ? "true" : "false",
+        onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen((v) => !v), "onClick")
+      }, h(StarIcon, { size: 14 }), tr("保存配方", "Save recipe")) : null
+    );
+    const saveRow = basketCount > 0 && saveDialogOpen ? h(
+      "div",
+      { className: "tw-insp-savebar" },
+      h("input", {
+        type: "text",
+        className: "tw-insp-input",
+        value: favSaveName,
+        autoFocus: true,
+        placeholder: tr("给这套搭配起个名字（可选）", "Name this recipe (optional)"),
+        "aria-label": tr("配方名称", "Recipe name"),
+        onChange: /* @__PURE__ */ __name((e) => setFavSaveName(e.target.value), "onChange"),
+        onKeyDown: /* @__PURE__ */ __name((e) => {
+          if (e.key === "Enter") saveBasketRecipeFavorite();
+        }, "onKeyDown")
       }),
+      h("button", { type: "button", className: "tw-insp-btn is-primary is-small", onClick: saveBasketRecipeFavorite }, tr("确认保存", "Save")),
+      h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen(false), "onClick") }, tr("取消", "Cancel"))
+    ) : null;
+    const promptText = String(basket.prompt || "");
+    const promptBlock = h(
+      "div",
+      { className: "tw-insp-prompt" },
       h(
         "div",
-        { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
-        h("span", { style: { fontSize: 11.5, color: c.text2, marginRight: 2 } }, tr("发送到：", "Send to:")),
-        SEND_TARGETS.map((target) => h("button", {
+        { className: "tw-insp-prompt-head" },
+        h("span", { className: "tw-insp-prompt-label" }, tr("提示词", "Prompt")),
+        h("span", { className: "tw-insp-prompt-meta" + (promptStale ? " is-stale" : "") }, promptStale ? tr("素材或选项已变更，建议重新生成提示词", "Inputs changed — regenerate the prompt") : promptText.trim() ? tr(promptText.length + " 字符 · 可直接编辑", promptText.length + " chars · editable") : tr("生成后可在这里微调", "Generate, then fine-tune here"))
+      ),
+      h("textarea", {
+        className: "tw-insp-textarea",
+        value: basket.prompt,
+        rows: 4,
+        placeholder: tr("点击「生成配方提示词」或「角色设定卡提示词」，也可以直接在这里修改…", 'Click "Generate recipe prompt" or "Sheet prompt", or type here...'),
+        "aria-label": tr("配方提示词", "Recipe prompt"),
+        onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { prompt: e.target.value })), "onChange")
+      })
+    );
+    const orderStrip = orderedRefs.length ? orderedRefs.map((ref, i) => {
+      const rthumb = ref.thumbnail_url || ref.image_url || "";
+      const rlabel = (en && ref.name_en ? ref.name_en : ref.label) || "";
+      return h(
+        "span",
+        { key: ref.type + "-" + ref.id + "-" + i, className: "tw-insp-order-chip", title: rlabel },
+        h("span", { className: "tw-insp-order-thumb" }, rthumb ? h("img", { src: proxySrc(rthumb), alt: rlabel }) : null),
+        h("span", { className: "tw-insp-order-no" }, String(i + 1)),
+        h("span", { className: "tw-insp-order-name" }, rlabel)
+      );
+    }) : h("span", { className: "tw-insp-order-empty" }, tr("添加素材后按发送顺序显示在这里", "Added assets appear here in send order"));
+    const targetButtons = h(
+      "div",
+      { className: "tw-insp-targets" },
+      SEND_TARGETS.map((target) => {
+        const blocked = target.needImages ? !orderedRefs.length : !basket.prompt.trim();
+        const busy = sendBusy === target.id;
+        const blockedHint = target.needImages ? tr("先添加至少一张参考图", "Add at least one reference image first") : tr("先填写或生成提示词", "Enter or generate a prompt first");
+        return h("button", {
           key: target.id,
           type: "button",
-          disabled: Boolean(sendBusy) || target.needImages && !orderedRefs.length || !target.needImages && !basket.prompt.trim(),
-          style: miniBtn(target.id === "imgedit" && orderedRefs.length > 0, c.brand),
+          className: "tw-insp-target" + (target.id === "imgedit" ? " is-primary" : ""),
+          disabled: Boolean(sendBusy) || blocked,
+          title: blocked ? blockedHint : void 0,
           onClick: /* @__PURE__ */ __name(() => handleSend(
             target.id,
             orderedRefs,
@@ -20226,9 +20679,93 @@ You can let the plugin move the path and save, or continue saving with the curre
             orderedRefs[0] ? orderedRefs[0].label : "",
             { slots: basket.slots, stylePreset: basket.stylePreset, lang: basket.lang, useDepth: basket.useDepth, mode: basket.slots.character ? "character" : "mix" }
           ), "onClick")
-        }, sendBusy === target.id ? tr("下载中…", "Sending…") : tr(target.zh, target.en)))
+        }, busy ? tr("下载中…", "Sending…") : tr(target.zh, target.en));
+      })
+    );
+    const exportBlock = h(
+      "div",
+      { className: "tw-insp-export" },
+      h(
+        "div",
+        { className: "tw-insp-export-row" },
+        h("span", { className: "tw-insp-export-label" }, tr("参考顺序", "Reference order")),
+        h("div", { className: "tw-insp-order" }, orderStrip),
+        orderedRefs.length ? h("span", { className: "tw-insp-export-hint" }, tr("按此顺序作为参考图发送", "Sent as references in this order")) : null
+      ),
+      h(
+        "div",
+        { className: "tw-insp-export-row" },
+        h("span", { className: "tw-insp-export-label" }, tr("发送到", "Send to")),
+        targetButtons
       )
-    ) : null;
+    );
+    const studioHeader = h(
+      "div",
+      { className: "tw-insp-studio-head" },
+      h(
+        "div",
+        { className: "tw-insp-studio-titlewrap" },
+        h(
+          "div",
+          { className: "tw-insp-studio-title" },
+          h("span", { className: "tw-insp-studio-ico", "aria-hidden": true }, h(LayersIcon, { size: 15 })),
+          h("span", { className: "tw-insp-studio-name" }, tr("组合篮", "Basket")),
+          h("span", { className: "tw-insp-mode" }, basket.slots.character ? tr("角色卡模式", "Character mode") : tr("混搭模式", "Mix mode")),
+          h("span", { className: "tw-insp-studio-count" }, basketCount + " / 4")
+        ),
+        !basketOpen ? orderedRefs.length ? h("div", { className: "tw-insp-studio-minis" }, orderedRefs.map((ref, i) => {
+          const turl = ref.thumbnail_url || ref.image_url || "";
+          const refLabel = en && ref.name_en ? ref.name_en : ref.label || "";
+          return h(
+            "span",
+            {
+              key: ref.type + "-" + ref.id + "-" + i,
+              className: "tw-insp-studio-mini",
+              title: tr("参考图 " + (i + 1) + " · ", "Reference " + (i + 1) + " · ") + refLabel
+            },
+            turl ? h("img", { src: proxySrc(turl), alt: refLabel }) : null,
+            h("span", null, String(i + 1))
+          );
+        })) : h("span", { className: "tw-insp-studio-hint" }, tr("挑几件素材，一键生成搭配配方", "Pick a few assets, then generate a recipe")) : null
+      ),
+      h(
+        "div",
+        { className: "tw-insp-studio-actions" },
+        h("button", {
+          type: "button",
+          className: "tw-insp-btn is-quiet",
+          disabled: recipeBusy,
+          title: tr("随机补齐缺失素材并生成提示词", "Fill missing slots randomly and generate a prompt"),
+          onClick: /* @__PURE__ */ __name(() => generateRecipe(true), "onClick")
+        }, h(ShuffleIcon, { size: 14 }), recipeBusy ? tr("搭配中…", "Mixing…") : tr("随机搭配", "Surprise me")),
+        basketOpen && basketCount > 0 ? h("button", {
+          type: "button",
+          className: "tw-insp-btn is-quiet is-danger",
+          onClick: clearBasket
+        }, tr("清空", "Clear")) : null,
+        h(
+          "button",
+          {
+            type: "button",
+            className: "tw-insp-btn" + (basketOpen ? "" : " is-primary"),
+            "aria-expanded": basketOpen ? "true" : "false",
+            onClick: /* @__PURE__ */ __name(() => setBasketOpen((v) => !v), "onClick")
+          },
+          basketOpen ? tr("收起", "Collapse") : tr("展开配方", "Open recipe"),
+          h(ChevronDownIcon, { size: 13, style: { transform: basketOpen ? "rotate(180deg)" : "none", transition: "transform .16s ease" } })
+        )
+      )
+    );
+    const studioPanel = h(
+      "section",
+      {
+        ref: studioRef,
+        className: "tw-insp-studio" + (basketOpen ? " is-open" : ""),
+        "aria-label": tr("组合篮与配方工作台", "Composition basket and recipe studio")
+      },
+      studioHeader,
+      basketOpen ? h("div", { className: "tw-insp-studio-body" }, refsRow, toolsRow, saveRow, promptBlock, exportBlock) : null
+    );
     const renderAssetCard = /* @__PURE__ */ __name((item) => {
       const key = (item.type || subTab) + ":" + (item.itemId || item.id);
       const inBasket = isItemInBasket(item);
@@ -20240,8 +20777,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const fullUrl = resolveFullImageUrl(item, showDepth, thumb);
       const zoomCaption = [title, sub].filter(Boolean).join(" · ");
       return h(
-        "div",
-        { key, className: "tw-insp-card" },
+        "article",
+        { key, className: "tw-insp-card" + (inBasket ? " is-in-basket" : "") },
         h(
           "div",
           { className: "tw-insp-thumb-wrap" },
@@ -20250,6 +20787,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             {
               type: "button",
               className: "tw-insp-thumb-btn" + (item.type === "character" ? " is-landscape" : ""),
+              title: tr("查看详情", "Open details"),
+              "aria-label": tr("查看详情：", "Open details: ") + title,
               onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
             },
             h("img", {
@@ -20267,26 +20806,36 @@ You can let the plugin move the path and save, or continue saving with the curre
           "div",
           { className: "tw-insp-meta" },
           h("div", { className: "tw-insp-title", title }, title),
-          h("div", { className: "tw-insp-sub" }, sub),
+          h("div", { className: "tw-insp-sub", title: sub || void 0 }, sub || " "),
           h(
             "div",
             { className: "tw-insp-card-actions" },
+            h(
+              "button",
+              {
+                type: "button",
+                className: "tw-insp-addbtn" + (inBasket ? " is-on" : ""),
+                "aria-pressed": inBasket ? "true" : "false",
+                onClick: /* @__PURE__ */ __name(() => toggleBasketItem(item), "onClick")
+              },
+              inBasket ? h(CheckIcon, { size: 13 }) : h(PlusIcon, { size: 13 }),
+              inBasket ? tr("已加入", "Added") : tr("加入组合", "Add")
+            ),
             h("button", {
               type: "button",
-              style: miniBtn(inBasket, c.brand),
-              onClick: /* @__PURE__ */ __name(() => toggleBasketItem(item), "onClick")
-            }, inBasket ? tr("✓ 已在篮", "✓ Added") : tr("＋ 组合", "+ Add")),
-            h("button", {
-              type: "button",
-              style: miniBtn(isFav, c.warn),
-              title: isFav ? tr("取消收藏", "Unfavorite") : tr("收藏", "Favorite"),
+              className: "tw-insp-iconbtn" + (isFav ? " is-on" : ""),
+              title: isFav ? tr("取消收藏", "Remove favorite") : tr("收藏", "Add to favorites"),
+              "aria-label": isFav ? tr("取消收藏", "Remove favorite") : tr("收藏", "Add to favorites"),
+              "aria-pressed": isFav ? "true" : "false",
               onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(item), "onClick")
-            }, isFav ? "★" : "☆"),
+            }, h(StarIcon, { size: 15, filled: isFav })),
             h("button", {
               type: "button",
-              style: miniBtn(false),
+              className: "tw-insp-iconbtn",
+              title: tr("查看详情", "Details"),
+              "aria-label": tr("查看详情：", "Details: ") + title,
               onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
-            }, tr("详情", "Details"))
+            }, h(InfoIcon, { size: 15 }))
           )
         )
       );
@@ -20297,8 +20846,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       const sendList = isRecipe ? fav.refs || [] : [normalizeBasketItem(fav, fav.variant === "depth")].filter(Boolean);
       const firstRef = isRecipe ? firstRefOfEntry(fav) : fav;
       const fullUrl = thumb ? resolveFullImageUrl(firstRef, firstRef && firstRef.type === "pose" ? Boolean(fav.useDepth || firstRef.variant === "depth") : void 0, fav.image_url || thumb) : "";
+      const favLabel = en && fav.name_en ? fav.name_en : fav.name;
       return h(
-        "div",
+        "article",
         { key: fav.id, className: "tw-insp-card" },
         h(
           "div",
@@ -20308,24 +20858,26 @@ You can let the plugin move the path and save, or continue saving with the curre
             {
               type: "button",
               className: "tw-insp-thumb-btn" + (!isRecipe && fav.type === "character" ? " is-landscape" : ""),
+              title: favLabel,
+              "aria-label": tr("打开：", "Open: ") + favLabel,
               onClick: /* @__PURE__ */ __name(() => {
                 if (isRecipe) restoreFavoriteToBasket(fav);
                 else openDetail(fav);
               }, "onClick")
             },
-            thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: fav.name, className: "tw-insp-thumb" }) : null,
+            thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: favLabel, className: "tw-insp-thumb" }) : null,
             h(
               "span",
               { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") },
               isRecipe ? tr("配方 · " + sendList.length + " 图", "Recipe · " + sendList.length) : assetTypeLabel(fav.type, tr)
             )
           ),
-          renderZoomBtn(fullUrl, fav.name, fav.name)
+          renderZoomBtn(fullUrl, favLabel, favLabel)
         ),
         h(
           "div",
           { className: "tw-insp-meta" },
-          h("div", { className: "tw-insp-title", title: fav.name }, fav.name),
+          h("div", { className: "tw-insp-title", title: favLabel }, favLabel),
           h(
             "div",
             { className: "tw-insp-sub" },
@@ -20336,20 +20888,22 @@ You can let the plugin move the path and save, or continue saving with the curre
             { className: "tw-insp-card-actions" },
             h("button", {
               type: "button",
-              style: miniBtn(true, c.brand),
+              className: "tw-insp-addbtn" + (isRecipe ? " is-on" : ""),
               onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(fav), "onClick")
-            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "+ Basket")),
+            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "Add")),
             h("button", {
               type: "button",
               disabled: Boolean(sendBusy),
-              style: miniBtn(false),
-              onClick: /* @__PURE__ */ __name(() => handleSend("imgedit", sendList, fav.prompt || "", fav.name), "onClick")
+              className: "tw-insp-minibtn",
+              onClick: /* @__PURE__ */ __name(() => handleSend("imgedit", sendList, fav.prompt || "", favLabel), "onClick")
             }, tr("发图生图", "To Edit")),
             h("button", {
               type: "button",
-              style: miniBtn(false, c.error),
+              className: "tw-insp-iconbtn is-danger",
+              title: tr("删除收藏", "Delete favorite"),
+              "aria-label": tr("删除收藏", "Delete favorite"),
               onClick: /* @__PURE__ */ __name(() => deleteFavoriteById(fav.id), "onClick")
-            }, tr("删除", "Delete"))
+            }, h(TrashIcon, { size: 15 }))
           )
         )
       );
@@ -20372,7 +20926,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const firstRef = single || firstRefOfEntry(entry);
       const fullUrl = thumb ? resolveFullImageUrl(firstRef, firstRef && firstRef.type === "pose" ? Boolean(entry.useDepth || firstRef.variant === "depth") : void 0, entry.image_url || thumb) : "";
       return h(
-        "div",
+        "article",
         { key: entry.id, className: "tw-insp-card" },
         h(
           "div",
@@ -20382,15 +20936,13 @@ You can let the plugin move the path and save, or continue saving with the curre
             {
               type: "button",
               className: "tw-insp-thumb-btn" + (single && single.type === "character" ? " is-landscape" : ""),
+              title: displayName,
+              "aria-label": tr("载入到组合篮：", "Load into basket: ") + displayName,
               onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
             },
-            thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: displayName, className: "tw-insp-thumb" }) : h(
-              "div",
-              { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 12, fontSize: 11.5, color: c.text2, textAlign: "center" } },
-              (entry.prompt || displayName).slice(0, 48)
-            ),
+            thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: displayName, className: "tw-insp-thumb" }) : h("div", { className: "tw-insp-thumb-fallback" }, (entry.prompt || displayName).slice(0, 48)),
             h("span", { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") }, typeLabel),
-            entry.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw", style: { left: "auto", right: 6 } }, "18+") : null
+            entry.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw", style: { left: "auto", right: 8 } }, "18+") : null
           ),
           renderZoomBtn(fullUrl, displayName, displayName)
         ),
@@ -20404,13 +20956,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             { className: "tw-insp-card-actions" },
             h("button", {
               type: "button",
-              style: miniBtn(true, c.brand),
-              onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
-            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "+ Basket")),
-            h("button", {
-              type: "button",
               disabled: Boolean(sendBusy),
-              style: miniBtn(false),
+              className: "tw-insp-addbtn is-on",
               onClick: /* @__PURE__ */ __name(() => handleSend(
                 entry.target || "imgedit",
                 refs,
@@ -20422,9 +20969,16 @@ You can let the plugin move the path and save, or continue saving with the curre
             }, sendBusy === busyKey ? entry.target === "image" ? tr("发送中…", "Sending…") : tr("下载中…", "Sending…") : tr("再次发送", "Send again")),
             h("button", {
               type: "button",
-              style: miniBtn(false, c.error),
+              className: "tw-insp-minibtn",
+              onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
+            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "Add")),
+            h("button", {
+              type: "button",
+              className: "tw-insp-iconbtn is-danger",
+              title: tr("删除记录", "Delete entry"),
+              "aria-label": tr("删除记录", "Delete entry"),
               onClick: /* @__PURE__ */ __name(() => deleteUsedById(entry.id), "onClick")
-            }, tr("删除", "Delete"))
+            }, h(TrashIcon, { size: 15 }))
           )
         )
       );
@@ -20442,19 +20996,39 @@ You can let the plugin move the path and save, or continue saving with the curre
       const angles = detailModal.detail && Array.isArray(detailModal.detail.all_angles) ? detailModal.detail.all_angles : [];
       const sendItem = normalizeBasketItem(base, useDepth);
       const isFav = favIdSet.has(itemFavId(base));
+      const modalTitle = displayTitle(base, en);
+      const modalSub = [base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(" · ");
+      const modalCaption = [modalTitle, base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(" · ");
+      const slotKey = slotKeyForType(base.type);
+      const existingSlot = basket.slots[slotKey];
+      const sameId = Boolean(existingSlot && existingSlot.id === (base.itemId || base.id));
+      const nextVariant = useDepth ? "depth" : "default";
+      const sameVariant = sameId && (base.type !== "pose" || existingSlot.variant === nextVariant);
+      const basketActionLabel = sameVariant ? tr("从组合篮移除", "Remove from basket") : sameId && base.type === "pose" ? useDepth ? tr("更新为深度图", "Switch to depth") : tr("更新为素体图", "Switch to mannequin") : tr("加入组合篮", "Add to basket");
       return h(
         "div",
-        { className: "tw-insp-modal" },
+        { className: "tw-insp-modal", role: "dialog", "aria-modal": "true", "aria-label": modalTitle },
         h(
           "div",
-          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
+          { className: "tw-insp-modal-head" },
           h(
             "div",
-            { style: { minWidth: 0 } },
-            h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, displayTitle(base, en)),
-            h("div", { style: { fontSize: 11.5, color: c.text2 } }, [base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(" · "))
+            { className: "tw-insp-modal-heading" },
+            h(
+              "div",
+              { className: "tw-insp-modal-titleline" },
+              h("span", { className: "tw-insp-modal-type" }, assetTypeLabel(base.type, tr)),
+              h("div", { className: "tw-insp-modal-title" }, modalTitle)
+            ),
+            modalSub ? h("div", { className: "tw-insp-modal-sub" }, modalSub) : null
           ),
-          h("button", { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setDetailModal(null), "onClick") }, tr("关闭", "Close"))
+          h("button", {
+            type: "button",
+            className: "tw-insp-iconbtn is-lg",
+            title: tr("关闭", "Close"),
+            "aria-label": tr("关闭", "Close"),
+            onClick: /* @__PURE__ */ __name(() => setDetailModal(null), "onClick")
+          }, h(CloseIcon, { size: 16 }))
         ),
         h(
           "div",
@@ -20462,68 +21036,43 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "div",
             { className: "tw-insp-modal-media" },
-            (() => {
-              const modalTitle = displayTitle(base, en);
-              const modalCaption = [modalTitle, base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(" · ");
-              return h(
-                "div",
-                { className: "tw-insp-modal-img-wrap" },
-                h("button", {
-                  type: "button",
-                  className: "tw-insp-modal-img-btn",
-                  title: tr("查看大图", "View full image"),
-                  "aria-label": tr("查看大图", "View full image"),
-                  onClick: /* @__PURE__ */ __name(() => openZoom(previewUrl, modalCaption, modalTitle), "onClick")
-                }, h("img", { src: proxySrc(previewUrl), alt: modalTitle, style: { display: "block", width: "100%", maxHeight: "58vh", objectFit: "contain" } })),
-                renderZoomBtn(previewUrl, modalCaption, modalTitle, 16, true)
-              );
-            })(),
-            isPose ? h(
+            h(
               "div",
-              { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
+              { className: "tw-insp-modal-img-wrap" },
               h("button", {
                 type: "button",
-                style: miniBtn(!useDepth, c.brand),
+                className: "tw-insp-modal-img-btn",
+                title: tr("查看大图", "View full image"),
+                "aria-label": tr("查看大图", "View full image"),
+                onClick: /* @__PURE__ */ __name(() => openZoom(previewUrl, modalCaption, modalTitle), "onClick")
+              }, h("img", { src: proxySrc(previewUrl), alt: modalTitle })),
+              renderZoomBtn(previewUrl, modalCaption, modalTitle, 16, true)
+            ),
+            isPose ? h(
+              "div",
+              { className: "tw-insp-chip-row" },
+              h("button", {
+                type: "button",
+                className: "tw-insp-chip" + (!useDepth ? " is-on" : ""),
                 onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, { useDepth: false })), "onClick")
               }, tr("3D 素体图", "Mannequin")),
               h("button", {
                 type: "button",
-                style: miniBtn(useDepth, c.brand),
+                className: "tw-insp-chip" + (useDepth ? " is-on" : ""),
                 onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, { useDepth: true })), "onClick")
               }, tr("深度图 (Depth)", "Depth map"))
-            ) : null
-          ),
-          h(
-            "div",
-            { className: "tw-insp-modal-info" },
-            detailModal.loading ? h("div", { style: { fontSize: 12, color: c.text2 } }, tr("正在加载详情…", "Loading details…")) : null,
-            detailModal.error ? h("div", { style: { fontSize: 12, color: c.error } }, detailModal.error) : null,
-            base.outfit_summary ? h(
-              "div",
-              { style: { fontSize: 12, lineHeight: 1.55, color: c.text } },
-              en ? base.outfit_summary_en || base.outfit_summary : base.outfit_summary
-            ) : null,
-            base.english_keywords ? h(
-              "div",
-              { style: { fontSize: 11.5, fontFamily: mono, color: c.text2, background: c.layer2, padding: "6px 8px", borderRadius: 8 } },
-              base.english_keywords
-            ) : null,
-            Array.isArray(base.palette) && base.palette.length ? h(
-              "div",
-              { style: { fontSize: 11.5, color: c.text2 } },
-              tr("配色：", "Palette: ") + base.palette.join(en ? ", " : "、")
             ) : null,
             angles.length > 1 ? h(
               "div",
-              { style: { display: "grid", gap: 6 } },
-              h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text2 } }, tr("切换角度：", "Angles:")),
+              { className: "tw-insp-angles" },
+              h("div", { className: "tw-insp-sect-label" }, tr("切换角度", "Switch angle")),
               h(
                 "div",
-                { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+                { className: "tw-insp-chip-row" },
                 angles.map((ang) => h("button", {
                   key: ang.id,
                   type: "button",
-                  style: miniBtn(base.id === ang.id, c.brand),
+                  className: "tw-insp-chip" + (base.id === ang.id ? " is-on" : ""),
                   onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, {
                     detail: Object.assign({}, prev.detail, {
                       id: ang.id,
@@ -20538,97 +21087,104 @@ You can let the plugin move the path and save, or continue saving with the curre
                   })), "onClick")
                 }, en && ang.angle_en ? ang.angle_en : ang.angle))
               )
-            ) : null,
-            base.source || base.license ? h(
+            ) : null
+          ),
+          h(
+            "div",
+            { className: "tw-insp-modal-info" },
+            detailModal.loading ? h("div", { className: "tw-insp-inline-note" }, tr("正在加载详情…", "Loading details…")) : null,
+            detailModal.error ? h("div", { className: "tw-insp-inline-note is-error" }, detailModal.error) : null,
+            base.outfit_summary ? h(
               "div",
-              { style: { fontSize: 11, color: c.text2, lineHeight: 1.5, borderTop: "1px solid " + c.border, paddingTop: 8 } },
-              [base.source, base.license].filter(Boolean).join(" · ")
+              { className: "tw-insp-detail-block" },
+              h("div", { className: "tw-insp-sect-label" }, tr("造型摘要", "Summary")),
+              h("div", { className: "tw-insp-summary" }, en ? base.outfit_summary_en || base.outfit_summary : base.outfit_summary)
+            ) : null,
+            base.english_keywords ? h(
+              "div",
+              { className: "tw-insp-detail-block" },
+              h("div", { className: "tw-insp-sect-label" }, tr("英文关键词", "English keywords")),
+              h("div", { className: "tw-insp-keywords" }, base.english_keywords)
+            ) : null,
+            Array.isArray(base.palette) && base.palette.length ? h(
+              "div",
+              { className: "tw-insp-palette" },
+              h("span", { className: "tw-insp-sect-label" }, tr("配色", "Palette")),
+              base.palette.map((tone) => h("span", { key: String(tone), className: "tw-insp-tag" }, String(tone)))
             ) : null,
             h(
               "div",
-              { style: { display: "flex", gap: 6, flexWrap: "wrap", paddingTop: 4 } },
-              (() => {
-                const slotKey = slotKeyForType(base.type);
-                const existingSlot = basket.slots[slotKey];
-                const sameId = Boolean(existingSlot && existingSlot.id === (base.itemId || base.id));
-                const nextVariant = useDepth ? "depth" : "default";
-                const sameVariant = sameId && (base.type !== "pose" || existingSlot.variant === nextVariant);
-                const label = sameVariant ? tr("从组合篮移除", "Remove from basket") : sameId && base.type === "pose" ? useDepth ? tr("更新为深度图", "Switch to depth") : tr("更新为素体图", "Switch to mannequin") : tr("加入组合篮", "Add to basket");
-                return h("button", {
-                  type: "button",
-                  style: miniBtn(true, c.brand),
-                  onClick: /* @__PURE__ */ __name(() => {
-                    toggleBasketItem(base, useDepth);
-                    setBasketOpen(true);
-                  }, "onClick")
-                }, label);
-              })(),
+              { className: "tw-insp-modal-actions" },
               h("button", {
                 type: "button",
-                style: miniBtn(isFav, c.warn),
+                className: "tw-insp-btn is-primary",
+                onClick: /* @__PURE__ */ __name(() => toggleBasketItem(base, useDepth), "onClick")
+              }, sameVariant ? h(CheckIcon, { size: 14 }) : h(PlusIcon, { size: 14 }), basketActionLabel),
+              h("button", {
+                type: "button",
+                className: "tw-insp-btn" + (isFav ? " is-fav" : ""),
                 onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(base, useDepth), "onClick")
-              }, isFav ? tr("★ 已收藏", "★ Favorited") : tr("☆ 收藏", "☆ Favorite"))
+              }, h(StarIcon, { size: 14, filled: isFav }), isFav ? tr("已收藏", "Favorited") : tr("收藏", "Favorite"))
             ),
+            h("div", { className: "tw-insp-modal-divider", "aria-hidden": true }),
             h(
               "div",
-              { style: { display: "grid", gap: 6, borderTop: "1px solid " + c.border, paddingTop: 8 } },
-              h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text2 } }, tr("直接发送到工作台：", "Send directly to:")),
+              { className: "tw-insp-modal-send" },
+              h("div", { className: "tw-insp-sect-label" }, tr("直接发送到", "Send directly to")),
               h(
                 "div",
-                { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+                { className: "tw-insp-targets" },
                 SEND_TARGETS.filter((t) => t.id !== "image").map((target) => h("button", {
                   key: target.id,
                   type: "button",
                   disabled: Boolean(sendBusy) || !sendItem,
-                  style: miniBtn(false),
+                  className: "tw-insp-target" + (target.id === "imgedit" ? " is-primary" : ""),
                   onClick: /* @__PURE__ */ __name(() => handleSend(target.id, [sendItem], base.english_keywords || displayTitle(base, en), displayTitle(base, en)), "onClick")
                 }, sendBusy === target.id ? tr("下载中…", "Sending…") : tr(target.zh, target.en)))
               )
-            )
+            ),
+            base.source || base.license ? h(
+              "div",
+              { className: "tw-insp-meta-line" },
+              [base.source, base.license].filter(Boolean).join(" · ")
+            ) : null
           )
         )
       );
     })()) : null;
+    const renderEmpty = /* @__PURE__ */ __name((icon, title, text, action, isError) => h(
+      "div",
+      { className: "tw-insp-empty" + (isError ? " is-error" : "") },
+      h("div", { className: "tw-insp-empty-ico", "aria-hidden": true }, icon),
+      h("div", { className: "tw-insp-empty-title" }, title),
+      h("div", { className: "tw-insp-empty-text" }, text),
+      action || null
+    ), "renderEmpty");
     const pageNum = Math.floor(offset / 12) + 1;
     const totalPages = Math.max(1, Math.ceil(totalMatched / 12));
-    return h(
-      "div",
-      { className: "tw-insp-root" },
-      topBar,
-      statsError ? h(
-        "div",
-        { style: { fontSize: 12, color: c.warn, padding: "6px 10px", borderRadius: 8, background: c.layer2 } },
-        tr("参考库统计加载失败：", "Failed to load gallery stats: ") + statsError
-      ) : null,
-      filterBar,
-      basketPanel,
-      subTab === "used" ? h(
-        import_react20.default.Fragment,
-        null,
-        h(
-          "div",
-          { style: { fontSize: 11.5, color: c.text2, padding: "0 2px" } },
-          tr(
-            "这里仅保存发送记录索引，不强留图片文件；清理本地下载图后，再次发送会自动按原址重新下载。",
-            "Stores index entries only (not image files). After cleaning local downloads, re-sending automatically fetches the image again."
-          )
-        ),
-        usedLoading ? h("div", { style: { fontSize: 12, color: c.text2, padding: 16 } }, tr("正在读取使用记录…", "Loading used history…")) : filteredUsed.length ? h("div", { className: "tw-insp-grid" }, filteredUsed.map(renderUsedCard)) : h(
-          "div",
-          { className: "tw-insp-empty" },
-          tr(
-            "还没有使用记录。把角色卡、姿势、服装、人像或搭配配方发送到任意工作流后，会自动记在这里。",
-            "No used entries yet. Anything you send to a workflow is indexed here automatically."
-          )
-        )
-      ) : subTab === "favorites" ? favLoading ? h("div", { style: { fontSize: 12, color: c.text2, padding: 16 } }, tr("正在读取收藏夹…", "Loading favorites…")) : filteredFavorites.length ? h("div", { className: "tw-insp-grid" }, filteredFavorites.map(renderFavoriteCard)) : h(
-        "div",
-        { className: "tw-insp-empty" },
+    let content;
+    if (subTab === "used") {
+      content = usedLoading ? h("div", { className: "tw-insp-loading" }, tr("正在读取使用记录…", "Loading used history…")) : filteredUsed.length ? h("div", { className: "tw-insp-grid" }, filteredUsed.map(renderUsedCard)) : renderEmpty(
+        h(HistoryIcon, { size: 20 }),
+        tr("还没有使用记录", "No used entries yet"),
         tr(
-          "还没有收藏。浏览角色卡、姿势、服装或人像时点 ☆ 收藏，或在组合篮里保存搭配配方。",
-          "No favorites yet. Click ☆ on any asset or save a recipe from the basket."
-        )
-      ) : loading && !items ? h(
+          "把角色卡、姿势、服装、人像或搭配配方发送到任意工作流后，会自动记在这里。",
+          "Anything you send to a workflow is indexed here automatically."
+        ),
+        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => switchSubTab("character"), "onClick") }, tr("去挑素材", "Browse assets"))
+      );
+    } else if (subTab === "favorites") {
+      content = favLoading ? h("div", { className: "tw-insp-loading" }, tr("正在读取收藏夹…", "Loading favorites…")) : filteredFavorites.length ? h("div", { className: "tw-insp-grid" }, filteredFavorites.map(renderFavoriteCard)) : renderEmpty(
+        h(StarIcon, { size: 20 }),
+        tr("收藏夹还是空的", "No favorites yet"),
+        tr(
+          "浏览角色卡、姿势、服装或人像时点星形按钮收藏，或在组合篮里保存搭配配方。",
+          "Star any asset while browsing, or save a recipe from the basket."
+        ),
+        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => switchSubTab("character"), "onClick") }, tr("去挑素材", "Browse assets"))
+      );
+    } else if (loading && !items) {
+      content = h(
         "div",
         { className: "tw-skel-grid" },
         Array.from({ length: 8 }, (_, i) => h(
@@ -20638,35 +21194,32 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("div", { className: "tw-skel", style: { height: 16, width: "75%" } }),
           h("div", { className: "tw-skel", style: { height: 14, width: "50%" } })
         ))
-      ) : errorMsg ? h(
-        "div",
-        { className: "tw-insp-empty", style: { color: c.error } },
-        tr("加载失败：", "Load failed: ") + errorMsg,
-        h(
-          "div",
-          { style: { marginTop: 8 } },
-          h("button", { type: "button", style: miniBtn(true, c.brand), onClick: /* @__PURE__ */ __name(() => fetchSearch(subTab, { random: randomTick > 0 }), "onClick") }, tr("重试", "Retry"))
-        )
-      ) : items && items.length ? h(
+      );
+    } else if (errorMsg) {
+      content = renderEmpty(
+        h(ImageIcon, { size: 20 }),
+        tr("加载失败", "Load failed"),
+        errorMsg,
+        h("button", { type: "button", className: "tw-insp-btn is-primary", onClick: /* @__PURE__ */ __name(() => fetchSearch(subTab, { random: randomTick > 0 }), "onClick") }, tr("重试", "Retry")),
+        true
+      );
+    } else if (items && items.length) {
+      content = h(
         import_react20.default.Fragment,
         null,
-        h(
-          "div",
-          { className: "tw-insp-grid", style: { opacity: loading ? 0.65 : 1, transition: "opacity 140ms ease" } },
-          items.map(renderAssetCard)
-        ),
+        h("div", { className: "tw-insp-grid", style: { opacity: loading ? 0.6 : 1, transition: "opacity 140ms ease" } }, items.map(renderAssetCard)),
         randomTick === 0 ? h(
           "div",
           { className: "tw-insp-pager" },
           h("button", {
             type: "button",
+            className: "tw-insp-btn",
             disabled: offset <= 0,
-            style: miniBtn(false),
             onClick: /* @__PURE__ */ __name(() => setOffset(Math.max(0, offset - 12)), "onClick")
           }, tr("‹ 上一页", "‹ Prev")),
           h(
             "span",
-            { style: { fontSize: 12, color: c.text2 } },
+            { className: "tw-insp-pager-info" },
             tr(
               "第 " + pageNum + " / " + totalPages + " 页 · 共 " + totalMatched + " 条",
               "Page " + pageNum + " / " + totalPages + " · " + totalMatched + " total"
@@ -20674,18 +21227,51 @@ You can let the plugin move the path and save, or continue saving with the curre
           ),
           h("button", {
             type: "button",
+            className: "tw-insp-btn",
             disabled: offset + 12 >= totalMatched,
-            style: miniBtn(false),
             onClick: /* @__PURE__ */ __name(() => setOffset(offset + 12), "onClick")
           }, tr("下一页 ›", "Next ›"))
         ) : null
-      ) : h("div", { className: "tw-insp-empty" }, tr("没有匹配的参考素材，试试换个关键词或筛选条件。", "No matching assets found. Try different keywords or filters.")),
+      );
+    } else {
+      content = renderEmpty(
+        h(SearchIcon, { size: 20 }),
+        tr("没有匹配的素材", "No matching assets"),
+        tr("试试换个关键词，或清除当前的搜索与筛选条件。", "Try different keywords, or clear the current search and filters."),
+        hasActiveFilters ? h("button", { type: "button", className: "tw-insp-btn", onClick: resetFilters }, tr("清除搜索与筛选", "Clear search & filters")) : null
+      );
+    }
+    return h(
+      import_react20.default.Fragment,
+      null,
       h(
         "div",
-        { className: "tw-insp-footer" },
-        tr(
-          "数据源：POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · 在线按需拉取，不打包原站图库；二次元服装来自 CharaDB，仅供个人学习与创作参考。",
-          "Source: POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · Loaded on demand, not bundled; CharaDB anime outfits are for personal AI reference only."
+        { className: "tw-insp-root" },
+        topBar,
+        statsError ? h(
+          "div",
+          { className: "tw-insp-notice" },
+          h("span", null, tr("参考库统计加载失败：", "Failed to load gallery stats: ") + statsError),
+          h("button", { type: "button", className: "tw-insp-btn is-small", onClick: refreshStats }, tr("重试", "Retry"))
+        ) : null,
+        filterBar,
+        studioPanel,
+        subTab === "used" ? h(
+          "div",
+          { className: "tw-insp-note" },
+          tr(
+            "这里仅保存发送记录索引，不强留图片文件；清理本地下载图后，再次发送会自动按原址重新下载。",
+            "Stores index entries only (not image files). After cleaning local downloads, re-sending automatically fetches the image again."
+          )
+        ) : null,
+        content,
+        h(
+          "div",
+          { className: "tw-insp-footer" },
+          tr(
+            "数据源：POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · 在线按需拉取，不打包原站图库；二次元服装来自 CharaDB，仅供个人学习与创作参考。",
+            "Source: POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · Loaded on demand, not bundled; CharaDB anime outfits are for personal AI reference only."
+          )
         )
       ),
       detailOverlay

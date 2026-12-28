@@ -15,6 +15,7 @@ import {
   createInspirationService,
 } from '../src/server/inspiration.js'
 import { adaptInspirationPrompt } from '../src/server/inspiration-prompt.js'
+import { buildInspirationFavoriteItemPayload } from '../src/client/inspiration-favorite.js'
 import { __handleForTest } from '../index.js'
 
 async function invokeRoute(method, urlPath, body) {
@@ -455,4 +456,27 @@ test('used index deduplicates, preserves favorites, and cleanupDownloads only re
   } finally {
     await fsp.rm(tmp, { recursive: true, force: true })
   }
+})
+
+test('single-item favorite payload carries type and passes server sanitization', () => {
+  const image = 'https://ai-pose-gallery.anhao.app/img/character/char_001.webp'
+  const normalized = {
+    type: 'character', id: 'char_001', image_url: image, thumbnail_url: image,
+    mannequin_url: '', depth_url: '', depth_thumbnail_url: '', variant: 'default',
+    source: 'Atlas', license: 'CC', is_nsfw: false,
+  }
+  const payload = buildInspirationFavoriteItemPayload(
+    { type: 'character', title: '林清禾', name_en: 'Lin Qinghe', image_url: image },
+    normalized,
+    'item:character:char_001',
+  )
+  assert.equal(payload.type, 'character')
+  const clean = sanitizeFavoriteEntry(payload)
+  assert.ok(clean, 'server sanitizer must accept the client favorite payload')
+  assert.equal(clean.type, 'character')
+  assert.equal(clean.name_en, 'Lin Qinghe')
+  // Without type the server rejects the item; this is the shape that returned 400.
+  const legacy = Object.assign({}, payload)
+  delete legacy.type
+  assert.equal(sanitizeFavoriteEntry(legacy), null)
 })
