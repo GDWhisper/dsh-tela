@@ -71,8 +71,10 @@ export function createTelemetry(ctx) {
         parked: Boolean(engine.parked),
         running: Boolean(engine.child || engine.adopted),
         readyAt: engine.readyAt,
+        ...(engine.session ? { session: { ...engine.session } } : {}),
         // The page's event handler only merges this frame, so anything it must
-        // redraw live (installer progress, exe detection) has to be in here.
+        // redraw live (installer progress, exe detection, active model session)
+        // has to be in here.
         install: {
           running: services.installer.telaInstall.running, stage: services.installer.telaInstall.stage, percent: services.installer.telaInstall.percent,
           received: services.installer.telaInstall.received, total: services.installer.telaInstall.total, asset: services.installer.telaInstall.asset,

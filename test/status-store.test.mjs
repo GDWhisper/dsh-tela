@@ -197,6 +197,31 @@ test('telemetry quickState includes job name and source for closed-panel notific
   assert.equal(frame.jobs.length, 1)
   assert.equal(frame.jobs[0].name, 'shot-03')
   assert.equal(frame.jobs[0].source, 'fl')
+  assert.equal('session' in frame.engine, false, 'absent engine.session must be omitted so SSE merge cannot wipe it')
+
+  const liveSession = {
+    pageId: 'image',
+    versionId: 'v-ideogram',
+    versionName: 'Ideogram 4.6 (INT8)',
+    kind: 'ideogram4',
+    fingerprint: '{"pageId":"image"}',
+  }
+  const telemetryWithSession = createTelemetry({
+    engine: { status: 'ready', parked: false, child: {}, adopted: false, readyAt: 1, session: liveSession },
+    jobs: new Map(),
+    sseClients: new Set(),
+    state: { imageWork: 1 },
+    services: {
+      installer: { telaInstall: { running: false }, ffmpegInstall: { running: false } },
+      configStore: { detectionSummary: () => ({}) },
+      imageTools: { imageToolsSnapshot: () => ({}) },
+      upscale: { upscaleSnapshot: () => [] },
+      longfilm: { longFilmSnapshot: () => ({ running: false }) },
+    },
+  })
+  const sessionFrame = telemetryWithSession.quickState()
+  assert.deepEqual(sessionFrame.engine.session, liveSession)
+  assert.notEqual(sessionFrame.engine.session, liveSession, 'quickState should clone engine.session')
 })
 
 test('deriveTelaStatus handles orphan upscales and concurrent running tasks cleanly', () => {
