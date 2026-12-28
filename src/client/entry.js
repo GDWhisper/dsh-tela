@@ -490,6 +490,7 @@ return Boolean(
     return slots
   })
   const [imageEditAspect, setImageEditAspect] = React.useState(() => readImageModeDraft().edit.aspect)
+  const [imageEditSnapback, setImageEditSnapback] = React.useState(() => readImageDraft().editSnapback !== false)
   const [imageEditDims, setImageEditDims] = React.useState({})
   const [imageEditActive, setImageEditActive] = React.useState(null)
   const [imageRedrawFocus, setImageRedrawFocus] = React.useState('')
@@ -591,6 +592,7 @@ return Boolean(
         editName: imageEditName, editMP: imageEditMP, editSeed: imageEditSeed, editCount: imageEditCount,
         redrawName: imageRedrawName, redrawSeed: imageRedrawSeed, redrawCount: imageRedrawCount,
         editSlots: imageEditSources, editAspect: imageEditAspect,
+        editSnapback: imageEditSnapback,
         redrawSource: imageRedrawSource, denoise: imageRedrawDenoise,
         redrawMask: imageRedrawMask, redrawFacefix: imageRedrawFacefix, redrawRefs: imageRedrawRefs,
         redrawMaskGrow: imageRedrawMaskGrow, redrawMaskFeather: imageRedrawMaskFeather,
@@ -602,6 +604,7 @@ return Boolean(
     imageEditName, imageEditMP, imageEditSeed, imageEditCount,
     imageRedrawName, imageRedrawSeed, imageRedrawCount,
     imageEditSources, imageEditAspect, imageRedrawSource, imageRedrawDenoise,
+    imageEditSnapback,
     imageRedrawMask, imageRedrawFacefix, imageRedrawRefs,
     imageRedrawMaskGrow, imageRedrawMaskFeather, imageRedrawMaskInvert,
   ])
@@ -3113,6 +3116,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     imageClips, imageCount, imageEditActive, imageEditAspect, imageEditCount, imageEditDims,
     imageEditMP, imageEditName, imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings,
     imageEditPromptUndo, imageEditSeed, imageEditSources, imageField, imageMP, imageName,
+    imageEditSnapback,
     imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawCount,
     imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask,
     imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert,
@@ -3135,6 +3139,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
+    setImageEditSnapback,
     setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,

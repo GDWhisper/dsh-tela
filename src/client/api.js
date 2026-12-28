@@ -354,9 +354,18 @@ const MODEL_VERSION_KINDS = {
     { id: 'latent', label: '二采' },
     { id: 'standard', label: '其他 H3' },
   ],
-  image: [{ id: 'image', label: 'H3-Image' }],
-  imgedit: [{ id: 'image', label: 'H3-Image' }],
-  repaint: [{ id: 'ref2va', label: 'Ref2VA' }],
+  image: [
+    { id: 'image', label: 'H3-Image' },
+    { id: 'ideogram4', label: 'Ideogram 4.6' },
+  ],
+  imgedit: [
+    { id: 'image', label: 'H3-Image' },
+    { id: 'ideogram4', label: 'Ideogram 4.6' },
+  ],
+  repaint: [
+    { id: 'ref2va', label: 'Ref2VA' },
+    { id: 'ideogram4', label: 'Ideogram 4.6' },
+  ],
   remake: [{ id: 'standard', label: 'Viggle' }],
   scene: [{ id: 'standard', label: 'Viggle' }],
   upscale: [
@@ -404,7 +413,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'latentUpscaler', required: true },
     ]
   }
-  if (pageId === 'image') {
+  if (pageId === 'image' || ((pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4')) {
     return [
       { role: 'checkpoint', required: true },
       { role: 'textEncoder', required: true },

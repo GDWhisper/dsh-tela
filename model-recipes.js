@@ -31,6 +31,29 @@ export const TIER_META = {
     summaryEn: 'Sfumato Tela-calibrated NVFP4 for RTX 50 / PRO 6000 / GB10 only; LoRAs must use :branch.',
   },
 }
+export const IDEOGRAM_TIER_ORDER = ['int8', 'bf16']
+export const IDEOGRAM_TIER_META = {
+  int8: {
+    id: 'int8',
+    label: 'INT8 推荐（ConvRot）',
+    labelEn: 'INT8 Recommended (ConvRot)',
+    shortLabel: 'INT8',
+    summary: '官方 INT8-ConvRot（9 GB DiT + 8.8 GB 8B 编码器 + Flux.2 VAE），默认 12 步 Euler、CFG-free。',
+    summaryEn: 'Official INT8-ConvRot (9 GB DiT + 8.8 GB 8B encoder + Flux.2 VAE), 12-step CFG-free Euler.',
+  },
+  bf16: {
+    id: 'bf16',
+    label: 'BF16 参考画质',
+    labelEn: 'BF16 Reference Quality',
+    shortLabel: 'BF16',
+    summary: '官方 BF16 权重（18 GB DiT + 16.4 GB 8B 编码器 + Flux.2 VAE），显存与磁盘占用更大。',
+    summaryEn: 'Official BF16 weights (18 GB DiT + 16.4 GB 8B encoder + Flux.2 VAE), higher VRAM/disk usage.',
+  },
+}
+
+export function isIdeogramKind(pageId, kind) {
+  return (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4'
+}
 
 function baseNameLower(file) {
   return path.basename(String(file || '')).toLowerCase()
@@ -190,21 +213,23 @@ function detectLoraVariant(name) {
 }
 
 /** True if a checkpoint file belongs to the expected family for `pageId`. */
-export function checkpointMatchesPage(pageId, file) {
+export function checkpointMatchesPage(pageId, file, kind = '') {
   const name = baseNameLower(file)
   if (!name) return 'unknown'
   const isFl = /fl2va|fl_2va/.test(name)
   const isRef = /ref2va|ref_2va/.test(name)
   const isImg = /h3[_-]?image|image[_-]?h3/.test(name)
+  const isIdeogram = /ideogram/.test(name)
   const isViggle = /viggle/.test(name)
   const isSwap = isViggle && /swap/.test(name)
   const isEdit = isViggle && /edit/.test(name)
 
-  if (pageId === 'fl') return isFl ? 'match' : ((isRef || isImg || isViggle) ? 'wrong' : 'unknown')
-  if (pageId === 'ref' || pageId === 'repaint') return isRef ? 'match' : ((isFl || isImg || isViggle) ? 'wrong' : 'unknown')
-  if (pageId === 'image' || pageId === 'imgedit') return isImg ? 'match' : ((isFl || isRef || isViggle) ? 'wrong' : 'unknown')
-  if (pageId === 'remake') return isSwap ? 'match' : ((isEdit || isFl || isRef || isImg) ? 'wrong' : 'unknown')
-  if (pageId === 'scene') return isEdit ? 'match' : ((isSwap || isFl || isRef || isImg) ? 'wrong' : 'unknown')
+  if (isIdeogramKind(pageId, kind)) return isIdeogram ? 'match' : ((isFl || isRef || isImg || isViggle) ? 'wrong' : 'unknown')
+  if (pageId === 'fl') return isFl ? 'match' : ((isRef || isImg || isIdeogram || isViggle) ? 'wrong' : 'unknown')
+  if (pageId === 'ref' || pageId === 'repaint') return isRef ? 'match' : ((isFl || isImg || isIdeogram || isViggle) ? 'wrong' : 'unknown')
+  if (pageId === 'image' || pageId === 'imgedit') return isImg ? 'match' : ((isFl || isRef || isIdeogram || isViggle) ? 'wrong' : 'unknown')
+  if (pageId === 'remake') return isSwap ? 'match' : ((isEdit || isFl || isRef || isImg || isIdeogram) ? 'wrong' : 'unknown')
+  if (pageId === 'scene') return isEdit ? 'match' : ((isSwap || isFl || isRef || isImg || isIdeogram) ? 'wrong' : 'unknown')
   return 'unknown'
 }
 
@@ -218,9 +243,10 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
   let score = 0
   let badge = ''
   let note = ''
+  const ideogram = isIdeogramKind(pageId, kind)
 
   if (role === 'checkpoint') {
-    const family = checkpointMatchesPage(pageId, name)
+    const family = checkpointMatchesPage(pageId, name, kind)
     if (family === 'wrong') return { compatible: 'wrong', score: -1000, tier, badge: '不匹配', note: '非当前功能主模型系列' }
     if (family === 'unknown') {
       return {
@@ -232,7 +258,10 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
       }
     }
     score += 100
-    if ((pageId === 'image' || pageId === 'imgedit') && isUnsupportedComfyImageNvfp4(name)) {
+    if (ideogram && (tier === 'int4' || tier === 'nvfp4')) {
+      return { compatible: 'wrong', score: -900, tier, badge: '不支持', note: 'Ideogram 4.6 仅支持 INT8 / BF16 主模型，不支持 INT4 或 NVFP4。' }
+    }
+    if (!ideogram && (pageId === 'image' || pageId === 'imgedit') && isUnsupportedComfyImageNvfp4(name)) {
       return {
         compatible: 'wrong',
         score: -900,
@@ -250,13 +279,14 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
         note: `当前显卡（${gpu.gpuName || gpu.arch}）不支持 NVFP4。`,
       }
     }
+    const metaMap = ideogram ? IDEOGRAM_TIER_META : TIER_META
     if (targetTier && tier === targetTier) {
       score += 60
       compatible = 'recommended'
-      badge = '推荐 · ' + (TIER_META[tier]?.shortLabel || tier.toUpperCase())
+      badge = '推荐 · ' + (metaMap[tier]?.shortLabel || tier.toUpperCase())
     } else if (tier) {
-      score += tier === 'int8' ? 30 : (tier === 'int4' ? 25 : (tier === 'nvfp4' ? 20 : 10))
-      badge = TIER_META[tier]?.shortLabel || tier.toUpperCase()
+      score += tier === 'int8' ? 30 : (tier === 'int4' ? 25 : (tier === 'nvfp4' ? 20 : 15))
+      badge = metaMap[tier]?.shortLabel || tier.toUpperCase()
     }
     // Prefer official pruned convrot checkpoints over unpruned when equal tier.
     if (/pruned/.test(name)) score += 6
@@ -266,6 +296,30 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
   }
 
   if (role === 'textEncoder') {
+    if (ideogram) {
+      if (/(?:^|[_-])32b(?:[_.-]|$)/.test(name)) {
+        return { compatible: 'wrong', score: -1000, tier, badge: '32B', note: 'Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器，不使用 H3 的 32B 编码器。' }
+      }
+      if (/(?:^|[_-])(?:2|4)b(?:[_.-]|$)/.test(name)) {
+        return { compatible: 'wrong', score: -1000, tier, badge: '非 8B', note: 'Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器。' }
+      }
+      if (/qwen3[_-]?vl/.test(name) && /(?:^|[_-])8b(?:[_.-]|$)/.test(name)) score += 100
+      else {
+        return { compatible: 'caution', score: -300, tier, badge: '非 8B', note: '文件名未标明 Qwen3-VL-8B' }
+      }
+      if (tier === 'nvfp4' && gpu && gpu.supportsNvfp4 === false) {
+        return { compatible: 'wrong', score: -800, tier, badge: '仅 Blackwell', note: `当前显卡（${gpu.gpuName || gpu.arch}）不支持 NVFP4 文本编码器。` }
+      }
+      if (targetTier && tier === targetTier) {
+        score += 60
+        compatible = 'recommended'
+        badge = '配套 · ' + (IDEOGRAM_TIER_META[tier]?.shortLabel || tier.toUpperCase())
+      } else if (tier) {
+        score += tier === 'int8' ? 30 : (tier === 'bf16' ? 20 : 15)
+        badge = IDEOGRAM_TIER_META[tier]?.shortLabel || tier.toUpperCase()
+      }
+      return { compatible, score, tier, badge, note }
+    }
     if (/(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/.test(name)) {
       return {
         compatible: 'wrong',
@@ -323,6 +377,18 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
   }
 
   if (role === 'imageVae') {
+    if (ideogram) {
+      if (/flux2[_-]?vae/.test(name)) {
+        return { compatible: 'recommended', score: 160, tier: 'bf16', badge: '官方配套', note: 'Ideogram 4.6 配套 Flux.2 32-ch VAE' }
+      }
+      if (/minimax|h3[_-]?image[_-]?vae|ostris/.test(name)) {
+        return { compatible: 'wrong', score: -900, tier, badge: 'H3 VAE', note: '这是 MiniMax-H3 图片 VAE；Ideogram 4.6 需要 flux2-vae.safetensors。' }
+      }
+      return { compatible: 'caution', score: -200, tier, badge: '未知 VAE', note: '请确认是否为 Flux.2 32-ch VAE（flux2-vae.safetensors）' }
+    }
+    if (/flux2[_-]?vae/.test(name)) {
+      return { compatible: 'wrong', score: -900, tier, badge: 'Flux.2 VAE', note: '这是 Ideogram 4.6 用的 Flux.2 VAE，不能用于 H3-Image / Ref2VA。' }
+    }
     if (/ostris/.test(name)) {
       return { compatible: 'recommended', score: 160, tier: 'fp16', badge: 'Tela 推荐', note: 'Ostris 2D 图片 VAE，Tela 默认优先' }
     }
@@ -391,6 +457,7 @@ function pickBestCandidate(rows, pageId, kind, role, options) {
 /** Return the required + useful roles for a page/kind stack. */
 export function stackRolesFor(pageId, kind) {
   if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
+  if (isIdeogramKind(pageId, kind)) return ['checkpoint', 'textEncoder', 'imageVae']
   if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
   if (pageId === 'imgedit' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
   if (pageId === 'fl' && kind === 'dwd') return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
@@ -433,6 +500,41 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
         ready: missing.length === 0,
         partial: missing.length > 0 && missing.length < 2,
         missingRoles: missing,
+        files,
+        loraApply: 'fold',
+        recommendedLora: null,
+      }
+    })
+  }
+
+  if (isIdeogramKind(pageId, kind)) {
+    const roles = stackRolesFor(pageId, kind)
+    return IDEOGRAM_TIER_ORDER.map((tier) => {
+      const meta = IDEOGRAM_TIER_META[tier]
+      const files = {}
+      const missingRoles = []
+      let foundCount = 0
+      for (const role of roles) {
+        const requireTier = (role === 'checkpoint' || role === 'textEncoder') ? tier : ''
+        const picked = pickBestCandidate(cand[role], pageId, kind, role, { targetTier: tier, requireTier, gpu: gpuProfile })
+        files[role] = picked ? picked.path : ''
+        if (picked) foundCount += 1
+        else missingRoles.push(role)
+      }
+      return {
+        id: tier,
+        tier,
+        label: meta.label,
+        labelEn: meta.labelEn,
+        summary: meta.summary,
+        summaryEn: meta.summaryEn,
+        recommended: tier === 'int8',
+        supported: true,
+        ready: missingRoles.length === 0,
+        partial: foundCount > 0 && missingRoles.length > 0,
+        missingRoles,
+        requiredCount: roles.length,
+        foundCount,
         files,
         loraApply: 'fold',
         recommendedLora: null,
@@ -527,12 +629,15 @@ export function suggestCompanionsForCheckpoint(pageId, kind, checkpointPath, cur
     const existing = String(files[role] || '').trim()
     if (existing) continue
     // Prefer matching tier for textEncoder, fall back to best valid 32B encoder if exact tier missing.
+    const ideogram = isIdeogramKind(pageId, effectiveKind)
+    const allowedTiers = ideogram ? IDEOGRAM_TIER_ORDER : TIER_ORDER
     let picked = null
-    if (role === 'textEncoder' && tier && TIER_ORDER.includes(tier)) {
+    if (role === 'textEncoder' && tier && allowedTiers.includes(tier)) {
       picked = pickBestCandidate(cand[role], pageId, effectiveKind, role, { targetTier: tier, requireTier: tier, gpu: gpuProfile })
     }
     if (!picked) {
-      picked = pickBestCandidate(cand[role], pageId, effectiveKind, role, { targetTier: tier || gpuProfile.recommendedTier, gpu: gpuProfile })
+      const fallbackTier = ideogram ? (tier === 'bf16' ? 'bf16' : 'int8') : (tier || gpuProfile.recommendedTier)
+      picked = pickBestCandidate(cand[role], pageId, effectiveKind, role, { targetTier: fallbackTier, gpu: gpuProfile })
     }
     if (picked) {
       files[role] = picked.path
@@ -567,6 +672,7 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   const files = (version && version.files) || {}
   const kind = (version && version.kind) || ''
   const gpuProfile = gpu || null
+  const ideogram = isIdeogramKind(pageId, kind)
 
   const ckpt = String(files.checkpoint || '').trim()
   const textEnc = String(files.textEncoder || '').trim()
@@ -575,8 +681,18 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   const ckptTier = detectPrecisionTier(ckpt)
   const textTier = detectPrecisionTier(textEnc)
 
+  // 0. Hard guard: Ideogram 4.6 only supports INT8 or BF16 DiT checkpoints.
+  if (ideogram && ckpt && (ckptTier === 'int4' || ckptTier === 'nvfp4')) {
+    errors.push({
+      role: 'checkpoint',
+      roleLabel: '大模型',
+      path: ckpt,
+      message: 'Ideogram 4.6 仅支持 INT8（ideogram_4.6_int8_convrot）或 BF16（ideogram_4.6_bf16）主模型，不支持 INT4 或 NVFP4。',
+    })
+  }
+
   // 1. Hard guard: Comfy-Org / community H3-Image NVFP4 cannot run in Tela.
-  if ((pageId === 'image' || pageId === 'imgedit') && ckpt && isUnsupportedComfyImageNvfp4(ckpt)) {
+  if (!ideogram && (pageId === 'image' || pageId === 'imgedit') && ckpt && isUnsupportedComfyImageNvfp4(ckpt)) {
     errors.push({
       role: 'checkpoint',
       roleLabel: '大模型',
@@ -588,7 +704,7 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   // 2. Hard guard: NVFP4 requires Blackwell (sm_120/sm_121).
   if (gpuProfile && gpuProfile.supportsNvfp4 === false) {
     const gpuDesc = gpuProfile.gpuName || gpuProfile.arch || '当前显卡'
-    if (ckpt && ckptTier === 'nvfp4') {
+    if (!ideogram && ckpt && ckptTier === 'nvfp4') {
       errors.push({
         role: 'checkpoint',
         roleLabel: '大模型',
@@ -601,7 +717,9 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
         role: 'textEncoder',
         roleLabel: '文本编码器',
         path: textEnc,
-        message: `${gpuDesc} 不支持 NVFP4-AWQ 文本编码器（仅 Blackwell 可运行）；请改选 INT8 或 INT4 文本编码器。`,
+        message: ideogram
+          ? `${gpuDesc} 不支持 NVFP4 文本编码器（仅 Blackwell 可运行）；请改选 INT8 或 BF16 的 Qwen3-VL-8B 文本编码器。`
+          : `${gpuDesc} 不支持 NVFP4-AWQ 文本编码器（仅 Blackwell 可运行）；请改选 INT8 或 INT4 文本编码器。`,
       })
     }
   }
@@ -625,7 +743,7 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   }
 
   // 4. Soft warning: imgedit / repaint without videoVae (needed for reference image encoding).
-  if (pageId === 'imgedit' && !videoVae) {
+  if (!ideogram && pageId === 'imgedit' && !videoVae) {
     warnings.push({
       role: 'videoVae',
       roleLabel: '视频 VAE',
@@ -635,9 +753,11 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   }
 
   // 5. Soft warning: checkpoint vs text encoder precision mismatch (allowed by Tela, worth flagging).
-  if (ckptTier && textTier && TIER_ORDER.includes(ckptTier) && TIER_ORDER.includes(textTier) && ckptTier !== textTier) {
-    const ckptLabel = TIER_META[ckptTier].shortLabel
-    const textLabel = TIER_META[textTier].shortLabel
+  const compareTiers = ideogram ? IDEOGRAM_TIER_ORDER : TIER_ORDER
+  const compareMeta = ideogram ? IDEOGRAM_TIER_META : TIER_META
+  if (ckptTier && textTier && compareTiers.includes(ckptTier) && compareTiers.includes(textTier) && ckptTier !== textTier) {
+    const ckptLabel = compareMeta[ckptTier].shortLabel
+    const textLabel = compareMeta[textTier].shortLabel
     warnings.push({
       role: 'textEncoder',
       roleLabel: '文本编码器',
@@ -647,7 +767,7 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   }
 
   // 6. Soft warning: LoRA FL2VA/Ref2VA variant mismatch on fl/ref/repaint.
-  if (pageId === 'fl' || pageId === 'ref' || pageId === 'repaint') {
+  if (!ideogram && (pageId === 'fl' || pageId === 'ref' || pageId === 'repaint')) {
     for (const item of (version && version.loras) || []) {
       if (!item || !item.path) continue
       const lname = baseNameLower(item.path)
@@ -671,7 +791,7 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
   }
 
   // 7. Soft warning: INT8 on <= 16 GB GPU (works with offloading, slower).
-  if (gpuProfile && gpuProfile.vramTotalMB && gpuProfile.vramTotalMB <= 17000 && ckptTier === 'int8' && textTier === 'int8') {
+  if (!ideogram && gpuProfile && gpuProfile.vramTotalMB && gpuProfile.vramTotalMB <= 17000 && ckptTier === 'int8' && textTier === 'int8') {
     warnings.push({
       role: 'checkpoint',
       roleLabel: '大模型',
@@ -679,9 +799,17 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
       message: `当前显卡显存为 ${gpuProfile.vramGB} GB，全套 INT8 需要频繁卸载到内存；如果速度偏慢，建议改用 INT4 / W4A8 组合。`,
     })
   }
+  if (ideogram && gpuProfile && gpuProfile.vramTotalMB && gpuProfile.vramTotalMB <= 25000 && ckptTier === 'bf16') {
+    warnings.push({
+      role: 'checkpoint',
+      roleLabel: '大模型',
+      path: ckpt,
+      message: `当前显卡显存为 ${gpuProfile.vramGB} GB，Ideogram 4.6 BF16（18 GB DiT）需要较频繁卸载；日常推荐改用官方 INT8-ConvRot（9 GB）。`,
+    })
+  }
 
   // 8. Soft tip: imageVae fallback vs Ostris recommended.
-  if ((pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && imageVae && /minimax_h3_image_vae/i.test(imageVae)) {
+  if (!ideogram && (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && imageVae && /minimax_h3_image_vae/i.test(imageVae)) {
     warnings.push({
       role: 'imageVae',
       roleLabel: '图片 VAE',

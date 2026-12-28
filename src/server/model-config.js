@@ -8,6 +8,7 @@ import {
   buildRecommendedStacks,
   analyzeVersionCompatibility,
   rankCandidatesForPage,
+  isIdeogramKind,
 } from '../../model-recipes.js'
 
 export function createModelConfigService(ctx) {
@@ -289,19 +290,28 @@ export function createModelConfigService(ctx) {
     image: {
       label: '文生图',
       pipeline: 'image',
-      kinds: [{ id: 'image', label: 'H3-Image' }],
+      kinds: [
+        { id: 'image', label: 'H3-Image' },
+        { id: 'ideogram4', label: 'Ideogram 4.6' },
+      ],
       roles: ['checkpoint', 'textEncoder', 'imageVae'],
     },
     imgedit: {
       label: '图生图',
       pipeline: 'image',
-      kinds: [{ id: 'image', label: 'H3-Image' }],
+      kinds: [
+        { id: 'image', label: 'H3-Image' },
+        { id: 'ideogram4', label: 'Ideogram 4.6' },
+      ],
       roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
     },
     repaint: {
       label: '重绘',
       pipeline: 'image',
-      kinds: [{ id: 'ref2va', label: 'Ref2VA' }],
+      kinds: [
+        { id: 'ref2va', label: 'Ref2VA' },
+        { id: 'ideogram4', label: 'Ideogram 4.6' },
+      ],
       roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
     },
     remake: {
@@ -339,7 +349,7 @@ export function createModelConfigService(ctx) {
   }
   const MODEL_PATH_KEYS = [
     'checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode',
-    'audio-vae', 'image-vae', 'upscaler', 'dwd-adapter', 'controlnet', 'refmod',
+    'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'controlnet', 'refmod',
   ]
   const CANDIDATE_ROLES = [
     'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'upscaler', 'upscalerVae', 'lora',
@@ -356,6 +366,7 @@ export function createModelConfigService(ctx) {
 
   function defaultParamsFor(pageId, kind) {
     if (pageId === 'upscale') return {}
+    if (isIdeogramKind(pageId, kind)) return { steps: '12', sampler: 'euler' }
     if (pageId === 'image' || pageId === 'imgedit') return {}
     if (pageId === 'repaint') {
       return { sampler: 'lcm', knots: TARGET_REFINE_KNOTS, cfg: '1.0', spark: 'on' }
@@ -391,6 +402,7 @@ export function createModelConfigService(ctx) {
       if (kind === 'pika') return 'Pika H3'
       return kind === 'latent' ? '二采' : '其他 H3'
     }
+    if (isIdeogramKind(pageId, kind)) return 'Ideogram 4.6'
     if (pageId === 'image' || pageId === 'imgedit') return 'H3-Image'
     if (pageId === 'repaint') return 'Ref2VA 官方重绘'
     if (pageId === 'remake') return '默认人物替换'
@@ -491,6 +503,13 @@ export function createModelConfigService(ctx) {
       for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
       scheduleMode = ''
     }
+    if (isIdeogramKind(pageId, kind)) {
+      // Ideogram 4.6 is CFG-free Euler only; clear H3-only scheduling fields.
+      for (const key of ['knots', 'shift', 'spark', 'prompt-neg']) delete params[key]
+      if (!params.sampler) params.sampler = 'euler'
+      if (!params.steps) params.steps = '12'
+      files.videoVae = ''
+    }
     const confirmations = {}
     if (source.confirmations && typeof source.confirmations === 'object') {
       for (const [role, record] of Object.entries(source.confirmations)) {
@@ -578,6 +597,7 @@ export function createModelConfigService(ctx) {
 
   function visibleRolesFor(pageId, version) {
     if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
+    if (isIdeogramKind(pageId, version && version.kind)) return ['checkpoint', 'textEncoder', 'imageVae']
     if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
     if (pageId === 'imgedit' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
     if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
@@ -930,27 +950,39 @@ export function createModelConfigService(ctx) {
     const name = path.basename(file).toLowerCase()
     const isH3Fl = /fl2va|fl_2va/.test(name)
     const isH3Ref = /ref2va|ref_2va/.test(name)
+    const isIdeogram = /ideogram/.test(name)
+    const ideogram = isIdeogramKind(pageId, version && version.kind)
     if (role === 'checkpoint') {
+      if (ideogram) {
+        if (/vae|audio|text[_-]?encoder|qwen3|lora/i.test(name)) {
+          return { state: 'wrong', message: '这不是 Ideogram 4.6 主模型' }
+        }
+        if (isIdeogram) return { state: 'ok' }
+        if (isH3Fl || isH3Ref || /h3[_-]?image|image[_-]?h3|viggle/.test(name)) {
+          return { state: 'wrong', message: '这不是 Ideogram 4.6 主模型（请选 ideogram_4.6_* 文件）' }
+        }
+        return { state: 'unknown', message: '无法从文件名确认这是 Ideogram 4.6 主模型' }
+      }
       if (pageId === 'fl') {
         if (isH3Fl) return { state: 'ok' }
-        if (isH3Ref || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FL2VA 主模型（功能需要 FL2VA 系列）' }
+        if (isH3Ref || isIdeogram || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FL2VA 主模型（功能需要 FL2VA 系列）' }
         return { state: 'unknown', message: '无法从文件名确认这是 FL2VA 主模型' }
       }
       if (pageId === 'ref') {
         if (isH3Ref) return { state: 'ok' }
-        if (isH3Fl || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 Ref2VA 主模型（功能需要 Ref2VA 系列）' }
+        if (isH3Fl || isIdeogram || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 Ref2VA 主模型（功能需要 Ref2VA 系列）' }
         return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
       }
       if (pageId === 'remake') {
         if (/viggle/.test(name) && /swap/.test(name)) return { state: 'ok' }
         if (/viggle/.test(name) && /edit/.test(name)) return { state: 'wrong', message: '这是场景替换模型，不是人物替换模型' }
-        if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Swap 模型' }
+        if (isH3Fl || isH3Ref || isIdeogram || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Swap 模型' }
         return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Swap 模型' }
       }
       if (pageId === 'scene') {
         if (/viggle/.test(name) && /edit/.test(name)) return { state: 'ok' }
         if (/viggle/.test(name) && /swap/.test(name)) return { state: 'wrong', message: '这是人物替换模型，不是场景替换模型' }
-        if (isH3Fl || isH3Ref || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Edit 模型' }
+        if (isH3Fl || isH3Ref || isIdeogram || /h3[_-]?image/.test(name)) return { state: 'wrong', message: '这不是 Viggle Remake Edit 模型' }
         return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Edit 模型' }
       }
       if (pageId === 'image' || pageId === 'imgedit') {
@@ -958,7 +990,7 @@ export function createModelConfigService(ctx) {
           return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
         }
         if (/h3[_-]?image|image[_-]?h3/.test(name)) return { state: 'ok' }
-        if (isH3Fl || isH3Ref || /viggle/.test(name)) {
+        if (isH3Fl || isH3Ref || isIdeogram || /viggle/.test(name)) {
           return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
         }
         return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3-Image 主模型' }
@@ -968,13 +1000,29 @@ export function createModelConfigService(ctx) {
           return { state: 'wrong', message: '这不是 Ref2VA 主模型（重绘需要 Ref2VA 系列）' }
         }
         if (isH3Ref) return { state: 'ok' }
-        if (isH3Fl || /h3[_-]?image|viggle/.test(name)) {
+        if (isH3Fl || isIdeogram || /h3[_-]?image|viggle/.test(name)) {
           return { state: 'wrong', message: '这不是 Ref2VA 主模型（重绘需要 Ref2VA 系列）' }
         }
         return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
       }
     }
     if (role === 'textEncoder') {
+      if (ideogram) {
+        if (/qwen3[_-]?vl/.test(name)) {
+          if (/(?:^|[_-])8b(?:[_.-]|$)/.test(name)) return { state: 'ok' }
+          if (/32b/.test(name)) {
+            return { state: 'wrong', message: 'Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器，不能使用 H3 的 32B 编码器' }
+          }
+          if (/(?:^|[_-])(?:2|4)b(?:[_.-]|$)/.test(name)) {
+            return { state: 'wrong', message: 'Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器' }
+          }
+          return { state: 'unknown', message: '无法确认是否为 Qwen3-VL-8B 文本编码器' }
+        }
+        if (/vae|fl2va|ref2va|viggle|ideogram|relayvsr|seedvr|dwd/.test(name)) {
+          return { state: 'wrong', message: '这不是 Qwen3-VL-8B 文本编码器' }
+        }
+        return { state: 'unknown', message: '无法从文件名确认这是 Qwen3-VL-8B 文本编码器' }
+      }
       if (/qwen3[_-]?vl/.test(name)) {
         if (/32b/.test(name)) return { state: 'ok' }
         if (/(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/.test(name)) {
@@ -1002,6 +1050,13 @@ export function createModelConfigService(ctx) {
       return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 音频 VAE' }
     }
     if (role === 'imageVae') {
+      if (ideogram) {
+        if (/flux2[_-]?vae/.test(name)) return { state: 'ok' }
+        if (/video[_-]?vae|audio[_-]?vae|image[_-]?vae|ostris|minimax|seedvr|relayvsr|qwen/.test(name)) {
+          return { state: 'wrong', message: 'Ideogram 4.6 需要 Flux.2 VAE（flux2-vae.safetensors），不能使用 H3 VAE' }
+        }
+        return { state: 'unknown', message: '无法从文件名确认这是 Flux.2 VAE（flux2-vae.safetensors）' }
+      }
       if (/video[_-]?vae|audio[_-]?vae|seedvr|relayvsr|flux2|qwen/.test(name)) {
         return { state: 'wrong', message: '这不是 MiniMax-H3 图片 VAE' }
       }
@@ -1320,6 +1375,9 @@ export function createModelConfigService(ctx) {
       }
     }
     if (pageId === 'remake' || pageId === 'scene' || pageId === 'repaint') {
+      if (isIdeogramKind(pageId, version.kind)) {
+        // Ideogram 4.6 parameter rules are validated below across all image pages.
+      } else {
       const p = version.params || {}
       if (p.knots && !normalizeKnotText(p.knots)) {
         errors.push({ role: 'knots', roleLabel: 'Sigma 值', message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）', path: '' })
@@ -1337,6 +1395,25 @@ export function createModelConfigService(ctx) {
       }
       if (p.audio && !['forced', 'generate', 'none'].includes(String(p.audio).trim())) {
         errors.push({ role: 'audio', roleLabel: 'audio', message: 'audio 仅支持 forced、generate 或 none', path: '' })
+      }
+      }
+    }
+    if (isIdeogramKind(pageId, version.kind)) {
+      const p = version.params || {}
+      const stepsText = String(p.steps === undefined || p.steps === null ? '' : p.steps).trim()
+      if (stepsText) {
+        const n = Number(stepsText)
+        if (!/^\d+$/.test(stepsText) || !Number.isInteger(n) || n < 1 || n > 200) {
+          errors.push({ role: 'steps', roleLabel: '步数', message: 'Ideogram 4.6 步数必须是 1 到 200 的整数（默认 12）', path: '' })
+        }
+      }
+      const samplerText = String(p.sampler || '').trim().toLowerCase()
+      if (samplerText && samplerText !== 'euler') {
+        errors.push({ role: 'sampler', roleLabel: '采样方式', message: 'Ideogram 4.6 仅支持 euler 采样器', path: '' })
+      }
+      const cfgText = String(p.cfg === undefined || p.cfg === null ? '' : p.cfg).trim()
+      if (cfgText && !(Number.isFinite(Number(cfgText)) && Math.abs(Number(cfgText) - 1) < 1e-6)) {
+        errors.push({ role: 'cfg', roleLabel: 'CFG', message: 'Ideogram 4.6 是 CFG-free 模型，CFG 必须为 1.0（或留空）', path: '' })
       }
     }
     // Upscaler and its VAE are a pair; a mismatch would only fail after model
@@ -1487,10 +1564,11 @@ export function createModelConfigService(ctx) {
       return fields
     }
     if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
+      const ideogram = isIdeogramKind(pageId, version.kind)
       for (const role of ['checkpoint', 'textEncoder', 'imageVae']) {
         const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
         fields.push({
-          label: ROLE_LABELS[role],
+          label: (ideogram && role === 'imageVae') ? 'VAE（Flux.2）' : ROLE_LABELS[role],
           value: result.value || '无',
           title: result.title || '',
           state: result.state,
@@ -1589,14 +1667,14 @@ export function createModelConfigService(ctx) {
   function classifyCandidate(role, file) {
     const name = path.basename(file).toLowerCase()
     if (role === 'checkpoint') {
-      if (/vae|qwen3|text.encoder|dwd|relay[_-]?vsr|seedvr|upscaler/i.test(name)) return false
+      if (/vae|qwen3|text.encoder|dwd|relay[_-]?vsr|seedvr|upscaler|lora/i.test(name)) return false
       if (/seedvr|esrgan/i.test(name)) return false
-      return /fl2va|ref2va|viggle|h3[_-]?image|fasth3|anyflow|minimax|turbo|singularity|pruned|int4|nvfp4|int8|bf16/i.test(name)
+      return /fl2va|ref2va|viggle|h3[_-]?image|ideogram|fasth3|anyflow|minimax|turbo|singularity|pruned|int4|nvfp4|int8|bf16/i.test(name)
     }
     if (role === 'textEncoder') return /qwen3[_-]?vl|qwen3vl|text[_-]?encoder/i.test(name)
         if (role === 'videoVae') return /video[_-]?vae|minimax_h3_video_vae|h3_video_vae/i.test(name)
         if (role === 'audioVae') return /audio[_-]?vae|minimax_h3_audio_vae|h3_audio_vae/i.test(name)
-    if (role === 'imageVae') return /image[_-]?vae|h3[_-]?image[_-]?vae/i.test(name) && !/video[_-]?vae|audio[_-]?vae/i.test(name)
+    if (role === 'imageVae') return (/image[_-]?vae|h3[_-]?image[_-]?vae|flux2[_-]?vae/i.test(name)) && !/video[_-]?vae|audio[_-]?vae/i.test(name)
     if (role === 'dwdAdapter') return /dwd/i.test(name) && /adapter|pi[_-]?h3/i.test(name)
     if (role === 'latentUpscaler') return /latent[_-]?upscaler/i.test(name) && /\.safetensors$/i.test(name)
     if (role === 'upscalerVae') {
@@ -1707,8 +1785,9 @@ export function createModelConfigService(ctx) {
     const rankedCandidatesByKind = {}
     for (const kind of PAGE_DEFS[pageId].kinds) {
       recommendedStacksByKind[kind.id] = buildRecommendedStacks(pageId, kind.id, candidates, gpuProfile)
+      const kindTargetTier = isIdeogramKind(pageId, kind.id) ? 'int8' : gpuProfile.recommendedTier
       rankedCandidatesByKind[kind.id] = rankCandidatesForPage(pageId, kind.id, candidates, {
-        targetTier: gpuProfile.recommendedTier,
+        targetTier: kindTargetTier,
         gpu: gpuProfile,
       })
     }

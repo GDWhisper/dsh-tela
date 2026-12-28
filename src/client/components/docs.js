@@ -257,6 +257,18 @@ function ModelDownloadDoc() {
     },
     {
       category: '主模型',
+      title: '文生图 / 图生图 / 重绘（Ideogram 4.6 dev，需先在 HF 同意协议）',
+      folder: 'model\\diffusion_models\\ + text_encoders\\ + vae\\',
+      rows: [
+        { name: '主模型 · INT8（推荐）', repo: 'ideogram-ai/Ideogram-4.6-dev-Comfy', path: 'diffusion_models/ideogram_4.6_int8_convrot.safetensors', note: '9.0 GB；放 model\\diffusion_models\\；默认 12 步 Euler。' },
+        { name: '主模型 · BF16（可选）', repo: 'ideogram-ai/Ideogram-4.6-dev-Comfy', path: 'diffusion_models/ideogram_4.6_bf16.safetensors', note: '18.0 GB；放 model\\diffusion_models\\。' },
+        { name: '文本编码器 · Qwen3-VL 8B INT8', repo: 'ideogram-ai/Ideogram-4.6-dev-Comfy', path: 'text_encoders/qwen3vl_8b_int8_convrot.safetensors', note: '8.8 GB；放 model\\text_encoders\\（无需 Plato Key）。' },
+        { name: '文本编码器 · Qwen3-VL 8B BF16', repo: 'ideogram-ai/Ideogram-4.6-dev-Comfy', path: 'text_encoders/qwen3vl_8b_bf16.safetensors', note: '16.4 GB；放 model\\text_encoders\\。' },
+        { name: 'VAE · Flux.2 32-ch', repo: 'ideogram-ai/Ideogram-4.6-dev-Comfy', path: 'vae/flux2-vae.safetensors', note: '321 MB；放 model\\vae\\；Ideogram 4.6 专用，不需要视频 VAE。' },
+      ],
+    },
+    {
+      category: '主模型',
       title: '人物替换 / 场景替换（Viggle Remake）',
       folder: 'model\\diffusion_models\\',
       rows: [

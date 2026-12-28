@@ -1217,7 +1217,55 @@ You can let the plugin move the path and save, or continue saving with the curre
     "推荐 INT8": "INT8 recommended",
     "推荐 INT4/W4A8": "INT4/W4A8 recommended",
     "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查": 'Candidates only — choose them under "+ Add version" or "Edit" below, then save and check',
-    "读取失败": "Failed to load"
+    "读取失败": "Failed to load",
+    "VAE（Flux.2）": "VAE (Flux.2)",
+    "官方配套": "Official match",
+    "非 8B": "Not 8B",
+    "不支持": "Unsupported",
+    "未知 VAE": "Unknown VAE",
+    "背景锁定（Snapback）": "Lock background (Snapback)",
+    "开启（默认）：锁死未改动区域的背景像素（要求输出尺寸与第一张参考图一致）；关闭：允许全局换光、换背景或多图新场景合成": "On (default): preserves untouched background pixels exact to the first reference image when output size matches; Off: allows global relighting, background swaps, or multi-ref scene fusions",
+    "Ideogram 4.6 · 结果自动保存到输出目录的 image 文件夹": "Ideogram 4.6 · results are saved automatically to the image folder in the output directory",
+    "Ideogram 4.6 · 参考图改图 · 结果自动保存到输出目录的 image 文件夹": "Ideogram 4.6 · reference image editing · results are saved automatically to the image folder in the output directory",
+    "Ideogram 4.6 · 底图重绘 · 结果自动保存到输出目录的 image 文件夹": "Ideogram 4.6 · base image redraw · results are saved automatically to the image folder in the output directory",
+    "Ideogram 4.6 仅支持 INT8 或 BF16 主模型，不支持 INT4 或 NVFP4。": "Ideogram 4.6 only supports INT8 or BF16 checkpoints (INT4 and NVFP4 are unsupported).",
+    "Ideogram 4.6 仅支持 INT8（ideogram_4.6_int8_convrot）或 BF16（ideogram_4.6_bf16）主模型，不支持 INT4 或 NVFP4。": "Ideogram 4.6 only supports INT8 (ideogram_4.6_int8_convrot) or BF16 (ideogram_4.6_bf16) checkpoints; INT4 and NVFP4 are unsupported.",
+    "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。": "Ideogram 4.6 uses the Qwen3-VL-8B text encoder + Flux.2 VAE and does not need an H3 Video VAE.",
+    "H3-Image 使用 Qwen3-VL-32B 文本编码器 + H3 2D 图片 VAE（图生图额外需要 H3 视频 VAE）。": "H3-Image uses Qwen3-VL-32B + H3 2D Image VAE (Image edit also needs an H3 Video VAE).",
+    "Ref2VA 使用 Qwen3-VL-32B 文本编码器 + H3 图片 VAE + 视频 VAE。": "Ref2VA uses Qwen3-VL-32B + H3 Image VAE + Video VAE.",
+    "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）": "Configure the redraw model first in “Edit model configuration” on the right (Ref2VA or Ideogram 4.6 checkpoint, text encoder, and VAE).",
+    "请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）": "Configure the image model first in “Edit model configuration” on the right (H3-Image or Ideogram 4.6 checkpoint, text encoder, and VAE).",
+    "这不是 Ideogram 4.6 主模型": "This is not an Ideogram 4.6 checkpoint",
+    "这不是 Ideogram 4.6 主模型（请选 ideogram_4.6_* 文件）": "This is not an Ideogram 4.6 checkpoint (select an ideogram_4.6_* file)",
+    "无法从文件名确认这是 Ideogram 4.6 主模型": "Cannot confirm from the filename that this is an Ideogram 4.6 checkpoint",
+    "Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器，不能使用 H3 的 32B 编码器": "Ideogram 4.6 requires the Qwen3-VL-8B text encoder and cannot use H3 32B",
+    "Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器": "Ideogram 4.6 requires the Qwen3-VL-8B text encoder",
+    "这不是 Qwen3-VL-8B 文本编码器": "This is not a Qwen3-VL-8B text encoder",
+    "无法从文件名确认这是 Qwen3-VL-8B 文本编码器": "Cannot confirm from the filename that this is a Qwen3-VL-8B text encoder",
+    "无法确认是否为 Qwen3-VL-8B 文本编码器": "Cannot confirm whether this is a Qwen3-VL-8B text encoder",
+    "Ideogram 4.6 需要 Flux.2 VAE（flux2-vae.safetensors），不能使用 H3 VAE": "Ideogram 4.6 requires Flux.2 VAE (flux2-vae.safetensors) and cannot use H3 VAEs",
+    "无法从文件名确认这是 Flux.2 VAE（flux2-vae.safetensors）": "Cannot confirm from the filename that this is Flux.2 VAE (flux2-vae.safetensors)",
+    "Ideogram 4.6 步数必须是 1 到 200 的整数（默认 12）": "Ideogram 4.6 steps must be an integer from 1 to 200 (default 12)",
+    "Ideogram 4.6 仅支持 euler 采样器": "Ideogram 4.6 only supports the euler sampler",
+    "Ideogram 4.6 是 CFG-free 模型，CFG 必须为 1.0（或留空）": "Ideogram 4.6 is CFG-free; CFG must be 1.0 (or left blank)",
+    "引擎没有在运行，请先在「文生图」或「图生图」页启动图片模型": "The engine is not running; start an image model on the “Text to image” or “Image edit” page first",
+    "引擎还在加载图片模型，稍等它就绪": "The engine is still loading the image model; wait a moment for it to become ready",
+    "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器，不使用 H3 的 32B 编码器。": "Ideogram 4.6 uses the Qwen3-VL-8B text encoder and does not use H3 32B.",
+    "Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器。": "Ideogram 4.6 requires the Qwen3-VL-8B text encoder.",
+    "引擎没有在运行，请先在「重绘」页启动重绘模型": "The engine is not running; start a redraw model on the “Redraw” page first",
+    "当前引擎不是图片模型；请先在图片页启动对应模型版本": "The running engine is not an image model; start the corresponding version on the image page first",
+    "当前引擎不是重绘模型；请先在「重绘」页启动对应模型版本": "The running engine is not a redraw model; start the corresponding version on the “Redraw” page first",
+    "文生图 / 图生图 / 重绘（Ideogram 4.6 dev，需先在 HF 同意协议）": "Text to image / Image edit / Redraw (Ideogram 4.6 dev, license-gated on HF)",
+    "主模型 · INT8（推荐）": "Main model · INT8 (recommended)",
+    "主模型 · BF16（可选）": "Main model · BF16 (optional)",
+    "文本编码器 · Qwen3-VL 8B INT8": "Text encoder · Qwen3-VL 8B INT8",
+    "文本编码器 · Qwen3-VL 8B BF16": "Text encoder · Qwen3-VL 8B BF16",
+    "VAE · Flux.2 32-ch": "VAE · Flux.2 32-ch",
+    "9.0 GB；放 model\\diffusion_models\\；默认 12 步 Euler。": "9.0 GB; place in model\\diffusion_models\\; default 12-step Euler.",
+    "18.0 GB；放 model\\diffusion_models\\。": "18.0 GB; place in model\\diffusion_models\\.",
+    "8.8 GB；放 model\\text_encoders\\（无需 Plato Key）。": "8.8 GB; place in model\\text_encoders\\ (no Plato Key needed).",
+    "16.4 GB；放 model\\text_encoders\\。": "16.4 GB; place in model\\text_encoders\\.",
+    "321 MB；放 model\\vae\\；Ideogram 4.6 专用，不需要视频 VAE。": "321 MB; place in model\\vae\\; dedicated to Ideogram 4.6, no Video VAE needed."
   });
 
   // src/client/i18n/dynamic-rules.js
@@ -2465,9 +2513,18 @@ You can let the plugin move the path and save, or continue saving with the curre
       { id: "latent", label: "二采" },
       { id: "standard", label: "其他 H3" }
     ],
-    image: [{ id: "image", label: "H3-Image" }],
-    imgedit: [{ id: "image", label: "H3-Image" }],
-    repaint: [{ id: "ref2va", label: "Ref2VA" }],
+    image: [
+      { id: "image", label: "H3-Image" },
+      { id: "ideogram4", label: "Ideogram 4.6" }
+    ],
+    imgedit: [
+      { id: "image", label: "H3-Image" },
+      { id: "ideogram4", label: "Ideogram 4.6" }
+    ],
+    repaint: [
+      { id: "ref2va", label: "Ref2VA" },
+      { id: "ideogram4", label: "Ideogram 4.6" }
+    ],
     remake: [{ id: "standard", label: "Viggle" }],
     scene: [{ id: "standard", label: "Viggle" }],
     upscale: [
@@ -2524,7 +2581,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         { role: "latentUpscaler", required: true }
       ];
     }
-    if (pageId === "image") {
+    if (pageId === "image" || (pageId === "imgedit" || pageId === "repaint") && kind === "ideogram4") {
       return [
         { role: "checkpoint", required: true },
         { role: "textEncoder", required: true },
@@ -5771,6 +5828,18 @@ You can let the plugin move the path and save, or continue saving with the curre
           { name: "INT8 · Comfy-Org", repo: "Comfy-Org/MiniMax-H3-Image", path: "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", note: "21 GB；Tela 支持的 Comfy-Org 版本。" },
           { name: "INT4/W4A8 · Sfumato", repo: "sfumato-ai/MiniMax-H3-INT4", path: "dit/minimax-h3-image-int4.safetensors", note: "11.78 GB；Tela 校准版。" },
           { name: "NVFP4 · Sfumato · 仅 Blackwell", repo: "sfumato-ai/MiniMax-H3-NVFP4", path: "dit/minimax-h3-image-nvfp4.safetensors", note: "12.83 GB；Tela 校准版。" }
+        ]
+      },
+      {
+        category: "主模型",
+        title: "文生图 / 图生图 / 重绘（Ideogram 4.6 dev，需先在 HF 同意协议）",
+        folder: "model\\diffusion_models\\ + text_encoders\\ + vae\\",
+        rows: [
+          { name: "主模型 · INT8（推荐）", repo: "ideogram-ai/Ideogram-4.6-dev-Comfy", path: "diffusion_models/ideogram_4.6_int8_convrot.safetensors", note: "9.0 GB；放 model\\diffusion_models\\；默认 12 步 Euler。" },
+          { name: "主模型 · BF16（可选）", repo: "ideogram-ai/Ideogram-4.6-dev-Comfy", path: "diffusion_models/ideogram_4.6_bf16.safetensors", note: "18.0 GB；放 model\\diffusion_models\\。" },
+          { name: "文本编码器 · Qwen3-VL 8B INT8", repo: "ideogram-ai/Ideogram-4.6-dev-Comfy", path: "text_encoders/qwen3vl_8b_int8_convrot.safetensors", note: "8.8 GB；放 model\\text_encoders\\（无需 Plato Key）。" },
+          { name: "文本编码器 · Qwen3-VL 8B BF16", repo: "ideogram-ai/Ideogram-4.6-dev-Comfy", path: "text_encoders/qwen3vl_8b_bf16.safetensors", note: "16.4 GB；放 model\\text_encoders\\。" },
+          { name: "VAE · Flux.2 32-ch", repo: "ideogram-ai/Ideogram-4.6-dev-Comfy", path: "vae/flux2-vae.safetensors", note: "321 MB；放 model\\vae\\；Ideogram 4.6 专用，不需要视频 VAE。" }
         ]
       },
       {
@@ -10466,11 +10535,19 @@ You can let the plugin move the path and save, or continue saving with the curre
       setLiveRanked(null);
       setPairingNote("");
       const files = Object.assign({}, draft.files);
+      const switchingFamily = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4" !== (kind === "ideogram4");
+      if (switchingFamily) {
+        for (const key of Object.keys(files)) files[key] = "";
+      }
       for (const item of editorFileRoles(pageId, kind)) {
         if (files[item.role] === void 0) files[item.role] = "";
       }
       const params = Object.assign({}, draft.params);
       const defaults = data.defaults && data.defaults[kind] && data.defaults[kind].params || {};
+      if (switchingFamily) {
+        for (const key of ["steps", "knots", "sampler", "cfg", "shift", "spark", "prompt-neg"]) delete params[key];
+        for (const [key, value] of Object.entries(defaults)) params[key] = value;
+      }
       if (kind === "dwd") {
         for (const [key, value] of Object.entries(defaults)) if (!params[key]) params[key] = value;
       }
@@ -10498,6 +10575,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         name: nextName,
         files,
         params,
+        ...switchingFamily ? { loras: [] } : {},
         latentPlan: "",
         latentCustomSteps: "",
         latentRecipe: "",
@@ -11019,7 +11097,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "candidateSelect");
     const liveCombo = (() => {
       if (pageId === "upscale") return null;
-      if ((pageId === "image" || pageId === "imgedit") && ckptPath && clientIsBadComfyImageNvfp4(ckptPath)) {
+      const isIdeogram = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
+      if (isIdeogram && ckptPath && (ckptTier === "int4" || ckptTier === "nvfp4")) {
+        return {
+          tone: "is-error",
+          text: "Ideogram 4.6 仅支持 INT8 或 BF16 主模型，不支持 INT4 或 NVFP4。"
+        };
+      }
+      if (!isIdeogram && (pageId === "image" || pageId === "imgedit") && ckptPath && clientIsBadComfyImageNvfp4(ckptPath)) {
         return {
           tone: "is-error",
           text: "当前选中的 H3-Image NVFP4 属于 ComfyUI / Comfy-Org 格式，Tela 不支持；请换用 Sfumato 校准版（minimax-h3-image-nvfp4.safetensors）或 INT8 / INT4。"
@@ -11028,14 +11113,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (gpuProfile && gpuProfile.supportsNvfp4 === false && (ckptTier === "nvfp4" || textTier === "nvfp4")) {
         return {
           tone: "is-error",
-          text: "当前显卡（" + (gpuProfile.gpuName || gpuProfile.arch) + "）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 INT4/W4A8。"
+          text: isIdeogram ? "当前显卡（" + (gpuProfile.gpuName || gpuProfile.arch) + "）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 BF16。" : "当前显卡（" + (gpuProfile.gpuName || gpuProfile.arch) + "）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 INT4/W4A8。"
         };
       }
-      if (ckptTier && textTier && ["int8", "int4", "nvfp4"].includes(ckptTier) && ["int8", "int4", "nvfp4"].includes(textTier)) {
+      const allowedTiers = isIdeogram ? ["int8", "bf16"] : ["int8", "int4", "nvfp4"];
+      if (ckptTier && textTier && allowedTiers.includes(ckptTier) && allowedTiers.includes(textTier)) {
         if (ckptTier === textTier) {
           return {
             tone: "is-ok",
-            text: "当前组合已对齐：" + ckptTier.toUpperCase() + " 主模型 + " + textTier.toUpperCase() + " 文本编码器" + (ckptTier === "int8" ? "（LoRA 可用 fold）" : "（LoRA 请用 branch）") + "。"
+            text: "当前组合已对齐：" + ckptTier.toUpperCase() + " 主模型 + " + textTier.toUpperCase() + " 文本编码器" + (ckptTier === "int8" || ckptTier === "bf16" ? "（LoRA 可用 fold）" : "（LoRA 请用 branch）") + "。"
           };
         }
         const matchingEncoder = (rankedCandidates && rankedCandidates.textEncoder || []).find((r) => r.compatible !== "wrong" && r.tier === ckptTier);
@@ -11106,7 +11192,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     ) : null;
     const roleField = /* @__PURE__ */ __name((item) => {
       const role = item.role;
-      const label = MODEL_ROLE_LABELS[role] || role;
+      const isIdeogram = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
+      const label = isIdeogram && role === "imageVae" ? "VAE（Flux.2）" : MODEL_ROLE_LABELS[role] || role;
       const current = String(draft.files && draft.files[role] || "");
       const result = roleResults[role];
       const resultMessage = result && (result.message || result.warning);
@@ -11144,7 +11231,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           }, picking === role + ":" ? "选择中…" : "选择文件")
         ),
         resultMessage ? h("div", { className: messageClass(result) }, resultMessage) : null,
-        (pageId === "image" || pageId === "imgedit") && role === "checkpoint" ? h(
+        !isIdeogram && (pageId === "image" || pageId === "imgedit") && role === "checkpoint" ? h(
           "div",
           { style: { fontSize: 11, color: c.warn, lineHeight: 1.6 } },
           "提醒：NVFP4 H3-Image 主模型只能用 Tela 支持清单里的 Sfumato 版本；普通 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。"
@@ -11519,9 +11606,46 @@ You can let the plugin move the path and save, or continue saving with the curre
         )
       );
     }
-    const showSpecializedSchedule = pageId === "remake" || pageId === "scene" || pageId === "repaint";
+    const isIdeogramDraft = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
+    const showSpecializedSchedule = pageId === "remake" || pageId === "scene" || pageId === "repaint" && !isIdeogramDraft;
     const showNativeInference = pageId === "fl" || pageId === "ref" || showSpecializedSchedule;
     const mt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "mt");
+    const ideogramScheduleSection = isIdeogramDraft ? rawH(
+      "div",
+      { className: "tw-cfg-section" },
+      rawH(
+        "div",
+        { className: "tw-cfg-section-head" },
+        rawH("div", { className: "tw-cfg-section-title" }, mt("Ideogram 4.6 采样设置", "Ideogram 4.6 sampling")),
+        rawH("div", { className: "tw-cfg-section-hint" }, mt("固定 Euler · CFG-free（1.0）", "Fixed Euler · CFG-free (1.0)"))
+      ),
+      rawH(
+        "div",
+        { className: "tw-cfg-grid-2", style: { gap: 10 } },
+        field(mt("步数（默认 12）", "Steps (default 12)"), rawH("input", {
+          className: "tw-cfg-input",
+          value: draft.params.steps === void 0 ? "12" : draft.params.steps,
+          inputMode: "numeric",
+          placeholder: "12",
+          disabled: saving,
+          onChange: /* @__PURE__ */ __name((event) => setParam("steps", event.target.value), "onChange")
+        })),
+        field(mt("采样方式", "Sampler"), rawH("input", {
+          className: "tw-cfg-input",
+          value: "euler",
+          disabled: true,
+          readOnly: true
+        }))
+      ),
+      rawH(
+        "div",
+        { className: "tw-cfg-note", style: { lineHeight: 1.65 } },
+        mt(
+          "Ideogram 4.6 使用 12 步 CFG-free Euler，不支持负面提示词与其他采样器；文生图/多参考图编辑/重绘均共用 Qwen3-VL-8B + Flux.2 VAE。",
+          "Ideogram 4.6 uses 12-step CFG-free Euler (no negative prompt or other samplers). All image modes share Qwen3-VL-8B + Flux.2 VAE."
+        )
+      )
+    ) : null;
     const specializedScheduleSection = showSpecializedSchedule ? rawH(
       "details",
       { className: "tw-cfg-disclosure" },
@@ -11924,7 +12048,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           ),
           h("div", { className: "tw-cfg-actions" }, ...actions)
         ),
-        pageId === "repaint" ? h(
+        pageId === "repaint" && !isIdeogramDraft ? h(
           "div",
           {
             className: "tw-cfg-note",
@@ -11978,7 +12102,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               onChange: /* @__PURE__ */ __name((event) => changeKind(event.target.value), "onChange")
             }, kinds.map((kind) => h("option", { key: kind.id, value: kind.id }, kind.label)))) : null
           ),
-          kinds.length > 1 ? h("div", { className: "tw-cfg-note" }, draft.kind === "dwd" ? "Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。" : draft.kind === "latent" ? "二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。" : "Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。") : null
+          kinds.length > 1 ? h("div", { className: "tw-cfg-note" }, isIdeogramDraft ? "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。" : pageId === "image" || pageId === "imgedit" ? "H3-Image 使用 Qwen3-VL-32B 文本编码器 + H3 2D 图片 VAE（图生图额外需要 H3 视频 VAE）。" : pageId === "repaint" ? "Ref2VA 使用 Qwen3-VL-32B 文本编码器 + H3 图片 VAE + 视频 VAE。" : draft.kind === "dwd" ? "Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。" : draft.kind === "latent" ? "二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。" : "Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。") : null
         ),
         draft.kind === "latent" ? h(
           "div",
@@ -12036,6 +12160,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         ),
         loraSection,
         paramSection,
+        ideogramScheduleSection,
         sigmaSection,
         specializedScheduleSection,
         nativeInferenceSection,
@@ -14228,6 +14353,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageEditPromptSettings,
       imageEditPromptUndo,
       imageEditSeed,
+      imageEditSnapback,
       imageEditSources,
       imageMP,
       imageName,
@@ -14279,6 +14405,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageEditPromptSettings,
       setImageEditPromptUndo,
       setImageEditSeed,
+      setImageEditSnapback,
       setImageMP,
       setImageName,
       setImagePage,
@@ -14457,6 +14584,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const firstEditDims = isEdit && editFilled.length ? imageEditDims[editFilled[0]] || null : null;
       const imageInfo = pageEngineMatch(modelPageId, modelPages, engine);
       const imageConfigured = Boolean(imageInfo && !pageModelNeedsConfig(imageInfo.page));
+      const activeImageKind = imageInfo && imageInfo.summary && imageInfo.summary.kind || "";
+      const isIdeogramActive = activeImageKind === "ideogram4";
       const editRatio = isEdit ? modeAspect === "auto" ? firstEditDims ? [firstEditDims.w, firstEditDims.h] : null : RATIO_MAP[modeAspect] || RATIO_MAP["1:1"] : null;
       const solved = isRedraw ? null : solveSize(isEdit ? editRatio || RATIO_MAP["1:1"] : RATIO_MAP[modeAspect] || RATIOS[2][1], modeMP);
       const sizeValue = solved ? solved.w + "x" + solved.h : "";
@@ -14508,6 +14637,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             if (isEdit) {
               payload.size = sizeValue;
               payload.images = editFilled;
+              if (isIdeogramActive) payload.snapback = Boolean(imageEditSnapback);
             }
             if (isRedraw) {
               payload.image = imageRedrawSource;
@@ -14612,7 +14742,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "div",
               { style: { fontSize: 11.5, color: c.text2 } },
-              isText ? "MiniMax-H3-Image · 结果自动保存到输出目录的 image 文件夹" : isEdit ? "MiniMax-H3-Image · 参考图改图 · 结果自动保存到输出目录的 image 文件夹" : "Ref2VA · 底图重绘 · 结果自动保存到输出目录的 image 文件夹"
+              isText ? (isIdeogramActive ? "Ideogram 4.6" : "MiniMax-H3-Image") + " · 结果自动保存到输出目录的 image 文件夹" : isEdit ? (isIdeogramActive ? "Ideogram 4.6" : "MiniMax-H3-Image") + " · 参考图改图 · 结果自动保存到输出目录的 image 文件夹" : (isIdeogramActive ? "Ideogram 4.6" : "Ref2VA") + " · 底图重绘 · 结果自动保存到输出目录的 image 文件夹"
             ),
             h("div", { style: { flex: 1 } }),
             h("button", {
@@ -15042,7 +15172,21 @@ You can let the plugin move the path and save, or continue saving with the curre
               placeholder: "-1",
               onChange: /* @__PURE__ */ __name((event) => setModeSeed(event.target.value), "onChange"),
               style: Object.assign({}, imageInput, { width: 130 })
-            })
+            }),
+            isEdit && isIdeogramActive ? h(
+              "label",
+              {
+                title: "开启（默认）：锁死未改动区域的背景像素（要求输出尺寸与第一张参考图一致）；关闭：允许全局换光、换背景或多图新场景合成",
+                style: { display: "inline-flex", alignItems: "center", gap: 6, color: c.text, cursor: "pointer", userSelect: "none" }
+              },
+              h("input", {
+                type: "checkbox",
+                checked: Boolean(imageEditSnapback),
+                onChange: /* @__PURE__ */ __name((event) => setImageEditSnapback(event.target.checked), "onChange"),
+                style: { margin: 0, accentColor: c.brand }
+              }),
+              h("span", null, "背景锁定（Snapback）")
+            ) : null
           ),
           h(
             "div",
@@ -15084,7 +15228,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { fontSize: 11.5, color: c.text2 } },
-              !imageConfigured ? isRedraw ? "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 主模型、文本编码器和图片 VAE）" : "请先在右侧「修改模型配置」里配置图片模型（H3-Image 主模型、文本编码器和图片 VAE）" : busy ? imageProgress && imageProgress.total > 1 ? "正在生成 " + Math.min(imageProgress.total, imageProgress.done + 1) + " / " + imageProgress.total + "…" : "正在生成图片，请稍候…" : !sourceReady ? isEdit ? imageSizePending ? "正在读取参考图尺寸…" : "请先上传参考图" : "请先上传底图" : !promptReady ? "请先写提示词，或选择固定底稿" : ""
+              !imageConfigured ? isRedraw ? "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : "请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : busy ? imageProgress && imageProgress.total > 1 ? "正在生成 " + Math.min(imageProgress.total, imageProgress.done + 1) + " / " + imageProgress.total + "…" : "正在生成图片，请稍候…" : !sourceReady ? isEdit ? imageSizePending ? "正在读取参考图尺寸…" : "请先上传参考图" : "请先上传底图" : !promptReady ? "请先写提示词，或选择固定底稿" : ""
             ),
             h("div", { style: { flex: 1 } }),
             h("span", { style: { fontSize: 11, color: c.text2 } }, "PNG")
@@ -19402,6 +19546,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       return slots;
     });
     const [imageEditAspect, setImageEditAspect] = import_react18.default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditSnapback, setImageEditSnapback] = import_react18.default.useState(() => readImageDraft().editSnapback !== false);
     const [imageEditDims, setImageEditDims] = import_react18.default.useState({});
     const [imageEditActive, setImageEditActive] = import_react18.default.useState(null);
     const [imageRedrawFocus, setImageRedrawFocus] = import_react18.default.useState("");
@@ -19529,6 +19674,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           redrawCount: imageRedrawCount,
           editSlots: imageEditSources,
           editAspect: imageEditAspect,
+          editSnapback: imageEditSnapback,
           redrawSource: imageRedrawSource,
           denoise: imageRedrawDenoise,
           redrawMask: imageRedrawMask,
@@ -19560,6 +19706,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageEditAspect,
       imageRedrawSource,
       imageRedrawDenoise,
+      imageEditSnapback,
       imageRedrawMask,
       imageRedrawFacefix,
       imageRedrawRefs,
@@ -21992,6 +22139,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageField,
       imageMP,
       imageName,
+      imageEditSnapback,
       imagePageInfo,
       imageProgress,
       imagePrompt,
@@ -22113,6 +22261,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageEditSeed,
       setImageMP,
       setImageName,
+      setImageEditSnapback,
       setImagePage,
       setImageProgress,
       setImagePrompt,

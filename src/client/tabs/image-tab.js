@@ -13,7 +13,7 @@ export function createImageTabRenderers(ctx) {
     clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount,
     imageEditActive, imageEditAspect, imageEditCount, imageEditDims, imageEditMP, imageEditName,
     imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings, imageEditPromptUndo,
-    imageEditSeed, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt,
+    imageEditSeed, imageEditSnapback, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt,
     imagePromptBusy, imagePromptUndo, imageRedrawCount, imageRedrawDenoise, imageRedrawDims,
     imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims,
     imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawName,
@@ -23,7 +23,7 @@ export function createImageTabRenderers(ctx) {
     removeImageEditSlot, removeImageRedrawRefSlot, replaceImageEditRef, replaceImageRedrawRef, run,
     setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
-    setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
+    setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageEditSnapback, setImageMP, setImageName,
     setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
@@ -165,6 +165,8 @@ export function createImageTabRenderers(ctx) {
       : null
     const imageInfo = pageEngineMatch(modelPageId, modelPages, engine)
     const imageConfigured = Boolean(imageInfo && !pageModelNeedsConfig(imageInfo.page))
+    const activeImageKind = (imageInfo && imageInfo.summary && imageInfo.summary.kind) || ''
+    const isIdeogramActive = activeImageKind === 'ideogram4'
     const editRatio = isEdit
       ? (modeAspect === 'auto'
           ? (firstEditDims ? [firstEditDims.w, firstEditDims.h] : null)
@@ -229,6 +231,7 @@ export function createImageTabRenderers(ctx) {
           if (isEdit) {
             payload.size = sizeValue
             payload.images = editFilled
+            if (isIdeogramActive) payload.snapback = Boolean(imageEditSnapback)
           }
           if (isRedraw) {
             payload.image = imageRedrawSource
@@ -335,10 +338,10 @@ export function createImageTabRenderers(ctx) {
         h('div', { style: { fontSize: 15, fontWeight: 600, color: c.text } }, modeLabel),
         h('div', { style: { fontSize: 11.5, color: c.text2 } },
           isText
-            ? 'MiniMax-H3-Image · 结果自动保存到输出目录的 image 文件夹'
+            ? ((isIdeogramActive ? 'Ideogram 4.6' : 'MiniMax-H3-Image') + ' · 结果自动保存到输出目录的 image 文件夹')
             : (isEdit
-              ? 'MiniMax-H3-Image · 参考图改图 · 结果自动保存到输出目录的 image 文件夹'
-              : 'Ref2VA · 底图重绘 · 结果自动保存到输出目录的 image 文件夹')),
+              ? ((isIdeogramActive ? 'Ideogram 4.6' : 'MiniMax-H3-Image') + ' · 参考图改图 · 结果自动保存到输出目录的 image 文件夹')
+              : ((isIdeogramActive ? 'Ideogram 4.6' : 'Ref2VA') + ' · 底图重绘 · 结果自动保存到输出目录的 image 文件夹'))),
         h('div', { style: { flex: 1 } }),
         h('button', {
           type: 'button',
@@ -661,7 +664,18 @@ export function createImageTabRenderers(ctx) {
             value: modeSeed, inputMode: 'numeric', placeholder: '-1',
             onChange: (event) => setModeSeed(event.target.value),
             style: Object.assign({}, imageInput, { width: 130 }),
-          })),
+          }),
+          isEdit && isIdeogramActive ? h('label', {
+            title: '开启（默认）：锁死未改动区域的背景像素（要求输出尺寸与第一张参考图一致）；关闭：允许全局换光、换背景或多图新场景合成',
+            style: { display: 'inline-flex', alignItems: 'center', gap: 6, color: c.text, cursor: 'pointer', userSelect: 'none' },
+          },
+            h('input', {
+              type: 'checkbox',
+              checked: Boolean(imageEditSnapback),
+              onChange: (event) => setImageEditSnapback(event.target.checked),
+              style: { margin: 0, accentColor: c.brand },
+            }),
+            h('span', null, '背景锁定（Snapback）')) : null),
       h('div', {
         style: {
           display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
@@ -689,8 +703,8 @@ export function createImageTabRenderers(ctx) {
         h('span', { style: { fontSize: 11.5, color: c.text2 } },
           !imageConfigured
             ? (isRedraw
-              ? '请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 主模型、文本编码器和图片 VAE）'
-              : '请先在右侧「修改模型配置」里配置图片模型（H3-Image 主模型、文本编码器和图片 VAE）')
+              ? '请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）'
+              : '请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）')
             : (busy
               ? (imageProgress && imageProgress.total > 1
                 ? '正在生成 ' + Math.min(imageProgress.total, imageProgress.done + 1)

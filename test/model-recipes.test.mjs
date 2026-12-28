@@ -298,3 +298,107 @@ test('analyzeVersionCompatibility warns on full INT8 with <= 16GB VRAM and repai
   assert.ok(res.warnings.some((w) => /频繁卸载/.test(w.message)))
   assert.ok(res.warnings.some((w) => /重绘/.test(w.message)))
 })
+
+test('Ideogram 4.6 stacks, ranking, companion pairing, and compatibility rules', () => {
+  const rtx4090 = classifyGpuProfile({ gpuName: 'RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  const ideoCandidates = {
+    checkpoint: [
+      ...SAMPLE_CANDIDATES.checkpoint,
+      { name: 'ideogram_4.6_int8_convrot.safetensors', path: 'D:/m/diffusion_models/ideogram_4.6_int8_convrot.safetensors', bytes: 9e9 },
+      { name: 'ideogram_4.6_bf16.safetensors', path: 'D:/m/diffusion_models/ideogram_4.6_bf16.safetensors', bytes: 18e9 },
+    ],
+    textEncoder: [
+      ...SAMPLE_CANDIDATES.textEncoder,
+      { name: 'qwen3vl_8b_int8_convrot.safetensors', path: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors', bytes: 8.8e9 },
+      { name: 'qwen3vl_8b_bf16.safetensors', path: 'D:/m/text_encoders/qwen3vl_8b_bf16.safetensors', bytes: 16.4e9 },
+    ],
+    imageVae: [
+      ...SAMPLE_CANDIDATES.imageVae,
+      { name: 'flux2-vae.safetensors', path: 'D:/m/vae/flux2-vae.safetensors', bytes: 321e6 },
+    ],
+    videoVae: SAMPLE_CANDIDATES.videoVae,
+    lora: SAMPLE_CANDIDATES.lora,
+  }
+
+  // Recommended stacks on image/imgedit/repaint ideogram4 have INT8 + BF16 and no videoVae
+  const stacks = buildRecommendedStacks('imgedit', 'ideogram4', ideoCandidates, rtx4090)
+  assert.deepEqual(stacks.map((s) => s.tier), ['int8', 'bf16'])
+  assert.equal(stacks[0].ready, true)
+  assert.equal(stacks[0].recommended, true)
+  assert.match(stacks[0].files.checkpoint, /ideogram_4\.6_int8_convrot/)
+  assert.match(stacks[0].files.textEncoder, /qwen3vl_8b_int8_convrot/)
+  assert.match(stacks[0].files.imageVae, /flux2-vae/)
+  assert.equal(stacks[0].files.videoVae, undefined)
+  assert.equal(stacks[1].ready, true)
+  assert.match(stacks[1].files.checkpoint, /ideogram_4\.6_bf16/)
+  assert.match(stacks[1].files.textEncoder, /qwen3vl_8b_bf16/)
+
+  // Mutual isolation: H3 files are wrong under ideogram4, Ideogram/Flux.2 files are wrong under H3
+  assert.equal(scoreCandidateForContext('image', 'ideogram4', 'checkpoint', 'minimax_h3_image_pruned_int8_convrot.safetensors').compatible, 'wrong')
+  assert.equal(scoreCandidateForContext('image', 'ideogram4', 'textEncoder', 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors').compatible, 'wrong')
+  assert.equal(scoreCandidateForContext('image', 'ideogram4', 'imageVae', 'ostris_h3_image_vae_fp16.safetensors').compatible, 'wrong')
+  assert.equal(scoreCandidateForContext('image', 'image', 'checkpoint', 'ideogram_4.6_int8_convrot.safetensors').compatible, 'wrong')
+  assert.equal(scoreCandidateForContext('image', 'image', 'imageVae', 'flux2-vae.safetensors').compatible, 'wrong')
+
+  // Companion auto-pairing picks 8B encoder + flux2-vae
+  const paired = suggestCompanionsForCheckpoint(
+    'repaint', 'ideogram4',
+    'D:/m/diffusion_models/ideogram_4.6_bf16.safetensors',
+    { checkpoint: 'D:/m/diffusion_models/ideogram_4.6_bf16.safetensors', textEncoder: '', imageVae: '' },
+    [], ideoCandidates, rtx4090,
+  )
+  assert.match(paired.files.textEncoder, /qwen3vl_8b_bf16/)
+  assert.match(paired.files.imageVae, /flux2-vae/)
+
+  // Compatibility analysis: no missing videoVae warning on imgedit ideogram4, rejects INT4/NVFP4 DiT
+  const okIdeo = analyzeVersionCompatibility('imgedit', {
+    kind: 'ideogram4',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/ideogram_4.6_int8_convrot.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/flux2-vae.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(okIdeo.errors.length, 0)
+  assert.equal(okIdeo.warnings.length, 0)
+
+  const badIdeo = analyzeVersionCompatibility('image', {
+    kind: 'ideogram4',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/ideogram_4.6_int4.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/flux2-vae.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(badIdeo.errors.length, 1)
+  assert.match(badIdeo.errors[0].message, /INT8.*BF16/)
+
+  // Non-Qwen3 8B files must not score as ok/recommended under ideogram4
+  assert.equal(scoreCandidateForContext('image', 'ideogram4', 'textEncoder', 'llama3_8b_int8.safetensors').compatible, 'caution')
+
+  // NVFP4 Ideogram checkpoint + NVFP4 encoder on non-Blackwell: single checkpoint error (no duplicate), encoder advises INT8/BF16
+  const nvfp4Ideo = analyzeVersionCompatibility('image', {
+    kind: 'ideogram4',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/ideogram_4.6_nvfp4.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_8b_nvfp4.safetensors',
+      imageVae: 'D:/m/vae/flux2-vae.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(nvfp4Ideo.errors.filter((e) => e.role === 'checkpoint').length, 1)
+  assert.equal(nvfp4Ideo.errors.filter((e) => e.role === 'textEncoder').length, 1)
+  assert.match(nvfp4Ideo.errors.find((e) => e.role === 'textEncoder').message, /INT8.*BF16/)
+
+  // Mixed INT8 + BF16 warning and BF16 low-VRAM warning
+  const bf16Warn = analyzeVersionCompatibility('image', {
+    kind: 'ideogram4',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/ideogram_4.6_bf16.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/flux2-vae.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(bf16Warn.errors.length, 0)
+  assert.ok(bf16Warn.warnings.some((w) => /档位不一致/.test(w.message)))
+  assert.ok(bf16Warn.warnings.some((w) => /BF16/.test(w.message)))
+})

@@ -120,6 +120,21 @@
 
 文生图和图生图是两个独立的模型配置页，两者都需要 [文本编码器](#公共模型文本编码器) 和 [图片 VAE](#公共模型vae)，并可以分别设置 LoRA。**图生图（带参考图）还需要一个 H3 视频 VAE** 来编码输入图片；请在图生图版本的「视频 VAE」一栏选择它（`minimax_h3_video_vae_int8_convrot.safetensors` 或 fp16 版都可以，若文件在 ComfyUI 的嵌套子文件夹里也能选）。文生图版本不需要视频 VAE；图生图缺视频 VAE 时 Tela 的 latent 参考图编辑会报 video VAE encoder not found。
 
+## 主模型：文生图 / 图生图 / 重绘（Ideogram 4.6 dev）
+
+Ideogram 4.6 dev 是独立的文生图、文字排版、多参考图编辑与蒙版重绘模型（12 步 CFG-free Euler），**不使用 H3 的 32B 编码器与 H3 VAE**，需要下面配套的 **Qwen3-VL-8B** 文本编码器和 **Flux.2 VAE**（不需要视频 VAE，也不需要 Plato Key）。官方仓库为协议受限仓库，下载前请先在 Hugging Face 页面登录并同意许可协议。
+
+| 用途 | 来源 → 文件 | 放置目录 | 国内（HF 镜像） | 国外（Hugging Face） |
+|---|---|---|---|---|
+| 主模型 · INT8（推荐） | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `diffusion_models/ideogram_4.6_int8_convrot.safetensors`（9.0 GB） | `model\diffusion_models\` | [国内](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors) | [国外](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors) |
+| 主模型 · BF16（可选） | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `diffusion_models/ideogram_4.6_bf16.safetensors`（18.0 GB） | `model\diffusion_models\` | [国内](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors) | [国外](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors) |
+| 文本编码器 · 8B INT8（默认） | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `text_encoders/qwen3vl_8b_int8_convrot.safetensors`（8.8 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) | [国外](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) |
+| 文本编码器 · 8B BF16（可选） | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `text_encoders/qwen3vl_8b_bf16.safetensors`（16.4 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_bf16.safetensors) | [国外](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_bf16.safetensors) |
+| VAE · Flux.2 32-ch | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `vae/flux2-vae.safetensors`（321 MB） | `model\vae\` | [国内](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/vae/flux2-vae.safetensors) | [国外](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/vae/flux2-vae.safetensors) |
+
+- 在「文生图」「图生图」「重绘」的模型版本配置里，将「模型类型」选为 **Ideogram 4.6** 即可配置，支持一键推荐套组和自动配对。
+- 图生图页选中 Ideogram 4.6 版本时会显示 **背景锁定（Snapback）** 开关：开启（默认）会在输出尺寸与第一张参考图一致时锁死未改动区域像素；全局换光、换背景或多图合成时可关闭。
+
 ## 超分：RelayVSR 2x（可选）
 
 模型放 `model\upscale_models\`，VAE 放 `model\vae\`。超分功能的模型版本需要同时选择模型和匹配的 VAE（2x 配 2x）。

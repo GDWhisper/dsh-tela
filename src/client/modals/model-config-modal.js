@@ -370,11 +370,20 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     setLiveRanked(null)
     setPairingNote('')
     const files = Object.assign({}, draft.files)
+    const switchingFamily = ((pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint')
+      && ((draft.kind === 'ideogram4') !== (kind === 'ideogram4')))
+    if (switchingFamily) {
+      for (const key of Object.keys(files)) files[key] = ''
+    }
     for (const item of editorFileRoles(pageId, kind)) {
       if (files[item.role] === undefined) files[item.role] = ''
     }
     const params = Object.assign({}, draft.params)
     const defaults = (data.defaults && data.defaults[kind] && data.defaults[kind].params) || {}
+    if (switchingFamily) {
+      for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift', 'spark', 'prompt-neg']) delete params[key]
+      for (const [key, value] of Object.entries(defaults)) params[key] = value
+    }
     if (kind === 'dwd') {
       for (const [key, value] of Object.entries(defaults)) if (!params[key]) params[key] = value
     }
@@ -399,6 +408,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     }
     touch(Object.assign({}, draft, {
       kind, name: nextName, files, params,
+      ...(switchingFamily ? { loras: [] } : {}),
       latentPlan: '',
       latentCustomSteps: '',
       latentRecipe: '',
@@ -898,7 +908,14 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   // Live client-side compatibility hint (updates immediately while editing before Save).
   const liveCombo = (() => {
     if (pageId === 'upscale') return null
-    if ((pageId === 'image' || pageId === 'imgedit') && ckptPath && clientIsBadComfyImageNvfp4(ckptPath)) {
+    const isIdeogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && draft.kind === 'ideogram4'
+    if (isIdeogram && ckptPath && (ckptTier === 'int4' || ckptTier === 'nvfp4')) {
+      return {
+        tone: 'is-error',
+        text: 'Ideogram 4.6 仅支持 INT8 或 BF16 主模型，不支持 INT4 或 NVFP4。',
+      }
+    }
+    if (!isIdeogram && (pageId === 'image' || pageId === 'imgedit') && ckptPath && clientIsBadComfyImageNvfp4(ckptPath)) {
       return {
         tone: 'is-error',
         text: '当前选中的 H3-Image NVFP4 属于 ComfyUI / Comfy-Org 格式，Tela 不支持；请换用 Sfumato 校准版（minimax-h3-image-nvfp4.safetensors）或 INT8 / INT4。',
@@ -907,14 +924,17 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     if (gpuProfile && gpuProfile.supportsNvfp4 === false && (ckptTier === 'nvfp4' || textTier === 'nvfp4')) {
       return {
         tone: 'is-error',
-        text: '当前显卡（' + (gpuProfile.gpuName || gpuProfile.arch) + '）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 INT4/W4A8。',
+        text: isIdeogram
+          ? '当前显卡（' + (gpuProfile.gpuName || gpuProfile.arch) + '）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 BF16。'
+          : '当前显卡（' + (gpuProfile.gpuName || gpuProfile.arch) + '）不支持 NVFP4（仅 RTX 50 Blackwell / PRO 6000 / GB10 可运行）；请改选 INT8 或 INT4/W4A8。',
       }
     }
-    if (ckptTier && textTier && ['int8', 'int4', 'nvfp4'].includes(ckptTier) && ['int8', 'int4', 'nvfp4'].includes(textTier)) {
+    const allowedTiers = isIdeogram ? ['int8', 'bf16'] : ['int8', 'int4', 'nvfp4']
+    if (ckptTier && textTier && allowedTiers.includes(ckptTier) && allowedTiers.includes(textTier)) {
       if (ckptTier === textTier) {
         return {
           tone: 'is-ok',
-          text: '当前组合已对齐：' + ckptTier.toUpperCase() + ' 主模型 + ' + textTier.toUpperCase() + ' 文本编码器' + (ckptTier === 'int8' ? '（LoRA 可用 fold）' : '（LoRA 请用 branch）') + '。',
+          text: '当前组合已对齐：' + ckptTier.toUpperCase() + ' 主模型 + ' + textTier.toUpperCase() + ' 文本编码器' + ((ckptTier === 'int8' || ckptTier === 'bf16') ? '（LoRA 可用 fold）' : '（LoRA 请用 branch）') + '。',
         }
       }
       const matchingEncoder = ((rankedCandidates && rankedCandidates.textEncoder) || [])
@@ -988,7 +1008,8 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   const roleField = (item) => {
     const role = item.role
-    const label = MODEL_ROLE_LABELS[role] || role
+    const isIdeogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && draft.kind === 'ideogram4'
+    const label = (isIdeogram && role === 'imageVae') ? 'VAE（Flux.2）' : (MODEL_ROLE_LABELS[role] || role)
     const current = String((draft.files && draft.files[role]) || '')
     const result = roleResults[role]
     const resultMessage = result && (result.message || result.warning)
@@ -1018,7 +1039,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       resultMessage
         ? h('div', { className: messageClass(result) }, resultMessage)
         : null,
-      (pageId === 'image' || pageId === 'imgedit') && role === 'checkpoint'
+      !isIdeogram && (pageId === 'image' || pageId === 'imgedit') && role === 'checkpoint'
         ? h('div', { style: { fontSize: 11, color: c.warn, lineHeight: 1.6 } },
             '提醒：NVFP4 H3-Image 主模型只能用 Tela 支持清单里的 Sfumato 版本；普通 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。')
         : null)
@@ -1280,9 +1301,26 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         + '填写时数量必须等于上方总步数加一，否则不能保存。'))
   }
 
-  const showSpecializedSchedule = pageId === 'remake' || pageId === 'scene' || pageId === 'repaint'
+  const isIdeogramDraft = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && draft.kind === 'ideogram4'
+  const showSpecializedSchedule = pageId === 'remake' || pageId === 'scene' || (pageId === 'repaint' && !isIdeogramDraft)
   const showNativeInference = pageId === 'fl' || pageId === 'ref' || showSpecializedSchedule
   const mt = (zh, en) => (uiLang === 'en' ? en : zh)
+  const ideogramScheduleSection = isIdeogramDraft ? rawH('div', { className: 'tw-cfg-section' },
+    rawH('div', { className: 'tw-cfg-section-head' },
+      rawH('div', { className: 'tw-cfg-section-title' }, mt('Ideogram 4.6 采样设置', 'Ideogram 4.6 sampling')),
+      rawH('div', { className: 'tw-cfg-section-hint' }, mt('固定 Euler · CFG-free（1.0）', 'Fixed Euler · CFG-free (1.0)'))),
+    rawH('div', { className: 'tw-cfg-grid-2', style: { gap: 10 } },
+      field(mt('步数（默认 12）', 'Steps (default 12)'), rawH('input', {
+        className: 'tw-cfg-input', value: draft.params.steps === undefined ? '12' : draft.params.steps, inputMode: 'numeric',
+        placeholder: '12', disabled: saving,
+        onChange: (event) => setParam('steps', event.target.value),
+      })),
+      field(mt('采样方式', 'Sampler'), rawH('input', {
+        className: 'tw-cfg-input', value: 'euler', disabled: true, readOnly: true,
+      }))),
+    rawH('div', { className: 'tw-cfg-note', style: { lineHeight: 1.65 } },
+      mt('Ideogram 4.6 使用 12 步 CFG-free Euler，不支持负面提示词与其他采样器；文生图/多参考图编辑/重绘均共用 Qwen3-VL-8B + Flux.2 VAE。',
+        'Ideogram 4.6 uses 12-step CFG-free Euler (no negative prompt or other samplers). All image modes share Qwen3-VL-8B + Flux.2 VAE.'))) : null
   const specializedScheduleSection = showSpecializedSchedule ? rawH('details', { className: 'tw-cfg-disclosure' },
     rawH('summary', null, mt('调度与采样参数（默认折叠，保留官方默认）', 'Schedule & sampling params (collapsed, keeps official defaults)')),
     rawH('div', { className: 'tw-cfg-disclosure-body' },
@@ -1566,7 +1604,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           draft.id && draft.id === data.activeVersionId ? h('span', { className: 'tw-cfg-pill ok' }, '当前使用') : null,
           pendingMigration ? h('span', { className: 'tw-cfg-pill warn' }, '待确认') : null),
         h('div', { className: 'tw-cfg-actions' }, ...actions)),
-      pageId === 'repaint'
+      pageId === 'repaint' && !isIdeogramDraft
         ? h('div', {
             className: 'tw-cfg-note',
             style: {
@@ -1605,11 +1643,17 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           onChange: (event) => changeKind(event.target.value),
         }, kinds.map((kind) => h('option', { key: kind.id, value: kind.id }, kind.label)))) : null),
         kinds.length > 1
-          ? h('div', { className: 'tw-cfg-note' }, draft.kind === 'dwd'
+          ? h('div', { className: 'tw-cfg-note' }, isIdeogramDraft
+          ? 'Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。'
+          : (pageId === 'image' || pageId === 'imgedit'
+          ? 'H3-Image 使用 Qwen3-VL-32B 文本编码器 + H3 2D 图片 VAE（图生图额外需要 H3 视频 VAE）。'
+          : (pageId === 'repaint'
+          ? 'Ref2VA 使用 Qwen3-VL-32B 文本编码器 + H3 图片 VAE + 视频 VAE。'
+          : (draft.kind === 'dwd'
           ? 'Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。'
             : (draft.kind === 'latent'
           ? '二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。'
-          : 'Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。'))
+          : 'Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。')))))
           : null),
       draft.kind === 'latent' ? h('div', {
         className: 'tw-cfg-note',
@@ -1642,6 +1686,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         roles.map((item) => roleField(item))),
       loraSection,
       paramSection,
+      ideogramScheduleSection,
       sigmaSection,
       specializedScheduleSection,
       nativeInferenceSection,

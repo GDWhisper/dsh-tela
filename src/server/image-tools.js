@@ -283,7 +283,7 @@ export function createImageToolsService(ctx) {
         pageId,
         short: '未配置' + label + '模型',
         error: imageToolsConfigError(
-          '「' + label + '」页还没有配置 H3-Image 模型；请先在「模型配置」里配置对应模型版本。',
+          '「' + label + '」页还没有配置图片模型；请先在「模型配置」里配置对应模型版本。',
           'IMAGE_TOOLS_UNCONFIGURED',
           pageId,
         ),
@@ -296,7 +296,7 @@ export function createImageToolsService(ctx) {
         pageId,
         short: '未配置' + label + '模型',
         error: imageToolsConfigError(
-          '「' + label + '」页还没有可用的 H3-Image 模型版本；请先在「模型配置」里添加并启用模型版本。',
+          '「' + label + '」页还没有可用的图片模型版本；请先在「模型配置」里添加并启用模型版本。',
           'IMAGE_TOOLS_UNCONFIGURED',
           pageId,
         ),
@@ -602,7 +602,7 @@ export function createImageToolsService(ctx) {
       if (allowed.has('image')) {
       disposers.push(tools.register({
       name: 'tela_generate_image',
-      description: '根据提示词生成一张图片（H3-Image）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到 Tela 图片库；这个工具不会生成视频。默认 1:1、约 4MP。',
+      description: '根据提示词生成一张图片（支持 H3-Image / Ideogram 4.6）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到 Tela 图片库；这个工具不会生成视频。默认 1:1、约 4MP。',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -635,7 +635,7 @@ export function createImageToolsService(ctx) {
       if (allowed.has('imgedit')) {
       disposers.push(tools.register({
       name: 'tela_edit_image',
-      description: '根据文字指令修改已有图片（H3-Image 图生图）。当用户想改图、换背景、加删元素、调整风格或对刚生成的图片继续修改时使用。请先用你自己的语言能力写出完整、具体的修改提示词。若当前用户消息附带了图片，省略 images，工具会自动使用当前消息里的图片；修改之前生成的图片时，把那张图片的保存路径填进 images。最多 16 张参考图。',
+      description: '根据文字指令修改已有图片（支持 H3-Image / Ideogram 4.6 图生图）。当用户想改图、换背景、加删元素、调整风格或对刚生成的图片继续修改时使用。请先用你自己的语言能力写出完整、具体的修改提示词。若当前用户消息附带了图片，省略 images，工具会自动使用当前消息里的图片；修改之前生成的图片时，把那张图片的保存路径填进 images。最多 16 张参考图。',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -654,6 +654,10 @@ export function createImageToolsService(ctx) {
           },
           megapixels: { type: 'number', description: '可选，约多少百万像素，有效范围 0.1 到 16，默认 4；省略比例时按参考图比例计算。' },
           seed: { type: 'integer', description: '可选种子，-1 表示随机；省略也随机。' },
+          snapback: {
+            type: 'boolean',
+            description: '仅 Ideogram 4.6 生效：true（默认）锁死未改动区域的背景像素；换背景、全局换光或多图新场景合成时请传 false。',
+          },
         },
       },
       output,
@@ -665,7 +669,8 @@ export function createImageToolsService(ctx) {
         const sources = await telaImageToolEditSources(exec, args, hostCtx)
         const size = telaImageToolSize(args, sources.fallbackParts)
         const seed = telaImageToolSeed(args)
-        const result = await services.engine.executeImageWork('edit', { prompt, images: sources.paths, size, seed }, { ensure: true })
+        const snapback = typeof args?.snapback === 'boolean' ? args.snapback : undefined
+        const result = await services.engine.executeImageWork('edit', { prompt, images: sources.paths, size, seed, snapback }, { ensure: true })
         return telaImageToolValue(hostCtx, result)
       },
     }))

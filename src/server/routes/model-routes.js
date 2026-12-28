@@ -4,6 +4,8 @@ import {
   suggestCompanionsForCheckpoint,
   rankCandidatesForPage,
   detectPrecisionTier,
+  isIdeogramKind,
+  IDEOGRAM_TIER_ORDER,
 } from '../../../model-recipes.js'
 
 export function createRoutes(ctx) {
@@ -48,7 +50,10 @@ export function createRoutes(ctx) {
     const suggestion = suggestCompanionsForCheckpoint(
       pageId, kind, checkpointPath, currentFiles, currentLoras, candidates, gpuProfile,
     )
-    const targetTier = detectPrecisionTier(checkpointPath) || gpuProfile.recommendedTier
+    const detected = detectPrecisionTier(checkpointPath)
+    const targetTier = isIdeogramKind(pageId, kind)
+      ? (IDEOGRAM_TIER_ORDER.includes(detected) ? detected : 'int8')
+      : (detected || gpuProfile.recommendedTier)
     const rankedCandidates = rankCandidatesForPage(pageId, kind, candidates, {
       targetTier,
       gpu: gpuProfile,

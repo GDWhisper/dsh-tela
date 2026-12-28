@@ -122,6 +122,21 @@ Put these models in `model\diffusion_models\`. The three below are the H3-Image 
 
 Text to image and Image edit are two independent model configuration pages. Both need a [text encoder](#shared-models-text-encoder) and an [Image VAE](#shared-models-vae), and LoRA can be set separately. **Image edit (with reference images) also needs an H3 video VAE** to encode input images; select it in the "Video VAE" field of the Image edit version (`minimax_h3_video_vae_int8_convrot.safetensors` or the fp16 version both work, and files in nested ComfyUI subfolders can also be selected). The Text to image version does not need a Video VAE; if Image edit is missing a Video VAE, Tela's latent reference-image editing reports `video VAE encoder not found`.
 
+## Main models: Text to image / Image edit / Redraw (Ideogram 4.6 dev)
+
+Ideogram 4.6 dev is a standalone text-to-image, typography, multi-reference editing, and masked inpainting model (12-step CFG-free Euler). It **does not use H3's 32B encoder or H3 VAEs**; instead it uses **Qwen3-VL-8B** and **Flux.2 VAE** (no Video VAE and no Plato Key required). The official Hugging Face repository is license-gated — log in and accept the license on Hugging Face before downloading.
+
+| Purpose | Source → file | Folder | Mirror (HF mirror) | Hugging Face |
+|---|---|---|---|---|
+| Main model · INT8 (recommended) | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `diffusion_models/ideogram_4.6_int8_convrot.safetensors` (9.0 GB) | `model\diffusion_models\` | [Mirror](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors) |
+| Main model · BF16 (optional) | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `diffusion_models/ideogram_4.6_bf16.safetensors` (18.0 GB) | `model\diffusion_models\` | [Mirror](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors) | [Hugging Face](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors) |
+| Text encoder · 8B INT8 (default) | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `text_encoders/qwen3vl_8b_int8_convrot.safetensors` (8.8 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) |
+| Text encoder · 8B BF16 (optional) | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `text_encoders/qwen3vl_8b_bf16.safetensors` (16.4 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_bf16.safetensors) | [Hugging Face](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/text_encoders/qwen3vl_8b_bf16.safetensors) |
+| VAE · Flux.2 32-ch | `ideogram-ai/Ideogram-4.6-dev-Comfy` → `vae/flux2-vae.safetensors` (321 MB) | `model\vae\` | [Mirror](https://hf-mirror.com/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/vae/flux2-vae.safetensors) | [Hugging Face](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/vae/flux2-vae.safetensors) |
+
+- In the model version configuration for Text to image, Image edit, or Redraw, choose **Ideogram 4.6** as the model type to use one-click recommended stacks and companion auto-pairing.
+- When an Ideogram 4.6 version is active on the Image edit page, a **Lock background (Snapback)** toggle appears: On (default) locks untouched pixels when output dimensions match the first reference image; turn Off for global relights, background swaps, or multi-ref scene fusions.
+
 ## Upscale: RelayVSR 2x (optional)
 
 Put models in `model\upscale_models\` and the VAE in `model\vae\`. The model version in the Upscale feature needs both a model and a matching VAE (2x with 2x).

@@ -324,6 +324,7 @@ export function createEngineService(ctx) {
     const dwd = pageId === 'fl' && version.kind === 'dwd'
     const pikaH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'pika'
     const ordinaryH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'standard'
+    const ideogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && version.kind === 'ideogram4'
     const ordinaryScheduleMode = ordinaryH3 ? normaliseScheduleMode(version.scheduleMode) : ''
     let hasStepSetting = false
     for (const [key, value] of Object.entries(version.params || {})) {
@@ -333,6 +334,8 @@ export function createEngineService(ctx) {
           // The two-stage total is controlled by latentPlan, not by a raw steps
           // parameter left in an old config or hidden from the form.
           if ((latent || dwd) && key === 'steps') continue
+          // Ideogram 4.6 is CFG-free Euler; strip H3-only or conflicting keys.
+          if (ideogram && (key === 'knots' || key === 'shift' || key === 'spark' || key === 'cfg' || key === 'sampler' || key === 'prompt-neg')) continue
           // Pi-H3 DWD always runs the fixed pi-H3 1.5 recipe. Sampling
           // parameters left in older configs are deliberately ignored.
           if (dwd && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
@@ -369,6 +372,10 @@ export function createEngineService(ctx) {
       lines.push('shift=12/3')
       const dwdSteps = dwdAdapterStepCount(version)
       if (dwdSteps >= 1) lines.push('steps=' + String(dwdSteps))
+    }
+    if (ideogram) {
+      lines.push('sampler=euler')
+      if (!hasStepSetting) lines.push('steps=12')
     }
     await fsp.writeFile(file, lines.join('\r\n') + '\r\n', 'utf8')
     return file
@@ -588,11 +595,16 @@ export function createEngineService(ctx) {
     ]
     const imagePage = services.modelConfig.PAGE_DEFS[pageId] && services.modelConfig.PAGE_DEFS[pageId].pipeline === 'image'
     if (imagePage) {
-      // H3-Image uses the 2D image VAE instead of the video/audio pair.
-      args.push('--image-vae', version.files.imageVae)
-      // Reference images (image-to-image / redraw) are still encoded through the
-      // H3 video VAE encoder. Pass it explicitly so nested ComfyUI folders work.
-      if (version.files.videoVae) args.push('--video-vae', version.files.videoVae)
+      if (version.kind === 'ideogram4') {
+        // Ideogram 4.6 uses Flux.2 32-ch VAE via --vae (no H3 image/video VAE).
+        args.push('--vae', version.files.imageVae)
+      } else {
+        // H3-Image uses the 2D image VAE instead of the video/audio pair.
+        args.push('--image-vae', version.files.imageVae)
+        // Reference images (image-to-image / redraw) are still encoded through the
+        // H3 video VAE encoder. Pass it explicitly so nested ComfyUI folders work.
+        if (version.files.videoVae) args.push('--video-vae', version.files.videoVae)
+      }
     } else {
       if (version.kind !== 'dwd') {
         args.push('--quant', 'vae-video-dec=' + (opts.quantVaeVideoDec || videoDecodeQuant(version)))
@@ -1169,6 +1181,13 @@ export function createEngineService(ctx) {
       response_format: 'b64_json',
     }
     if (size) fields.size = size
+    const isIdeogramSession = Boolean(engine.session && engine.session.kind === 'ideogram4')
+    let snapbackOption = ''
+    if (mode === 'edit' && isIdeogramSession && input.snapback !== undefined && input.snapback !== null && String(input.snapback).trim() !== '') {
+      const rawSnap = input.snapback
+      const snapOn = rawSnap === true || rawSnap === 1 || String(rawSnap).trim().toLowerCase() === 'on' || String(rawSnap).trim().toLowerCase() === 'true'
+      snapbackOption = snapOn ? 'snapback=on' : 'snapback=off'
+    }
     let response
     let sources = []
     let denoise = null
@@ -1267,6 +1286,9 @@ export function createEngineService(ctx) {
           } else {
             form.set(key, String(value))
           }
+        }
+        if (snapbackOption) {
+          form.set('options', JSON.stringify([snapbackOption]))
         }
         for (const source of sources) {
           form.append('image', new Blob([source.bytes], { type: source.type }), source.name)
@@ -1373,15 +1395,15 @@ export function createEngineService(ctx) {
       const snapshot = live ? await health() : null
       if (!snapshot || !snapshot.ready) {
         throw Object.assign(new Error(live
-          ? '引擎还在加载' + (mode === 'redraw' ? '重绘模型' : 'H3-Image 模型') + '，稍等它就绪'
+          ? '引擎还在加载' + (mode === 'redraw' ? '重绘模型' : '图片模型') + '，稍等它就绪'
           : (mode === 'redraw'
-            ? '引擎没有在运行，请先在「重绘」页启动 Ref2VA 模型'
-            : '引擎没有在运行，请先在「文生图」或「图生图」页启动 H3-Image 模型')), { status: 409 })
+            ? '引擎没有在运行，请先在「重绘」页启动重绘模型'
+            : '引擎没有在运行，请先在「文生图」或「图生图」页启动图片模型')), { status: 409 })
       }
       if (!engine.session || engine.session.pageId !== pageId) {
         throw Object.assign(new Error(mode === 'redraw'
-          ? '当前引擎不是重绘模型；请先在「重绘」页启动对应 Ref2VA 模型版本'
-          : '当前引擎不是 H3-Image 模型；请先在图片页启动对应模型版本'), { status: 409 })
+          ? '当前引擎不是重绘模型；请先在「重绘」页启动对应模型版本'
+          : '当前引擎不是图片模型；请先在图片页启动对应模型版本'), { status: 409 })
       }
       return await generateImage({ ...(input || {}), mode })
     } finally {

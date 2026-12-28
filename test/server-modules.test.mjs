@@ -178,3 +178,177 @@ test('modularized HTTP routes dispatch cleanly across route groups', async () =>
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('Ideogram 4.6 runtime preset & serve args use --vae and fixed CFG-free Euler', async () => {
+  const ctx = createServerContext()
+  ctx.services.configStore = { profileDir: () => '' }
+  ctx.services.modelConfig = {
+    MODEL_PATH_KEYS: ['checkpoint', 'text-encoder', 'vae', 'image-vae', 'video-vae'],
+    PAGE_DEFS: { image: { pipeline: 'image' }, imgedit: { pipeline: 'image' }, repaint: { pipeline: 'image' } },
+    normalizeKnotText: (v) => String(v || ''),
+  }
+  const engineSvc = createEngineService(ctx)
+  const version = {
+    id: 'test-ideo-preset',
+    name: 'Ideogram 4.6',
+    kind: 'ideogram4',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/ideogram_4.6_int8_convrot.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/flux2-vae.safetensors',
+      videoVae: 'D:/m/vae/minimax_h3_video_vae_int8_convrot.safetensors',
+    },
+    params: { steps: '16', sampler: 'lcm', cfg: '4.0', spark: 'on', 'prompt-neg': 'bad' },
+    loras: [],
+  }
+  const presetFile = await engineSvc.writeRuntimePreset('imgedit', version)
+  try {
+    const body = await fsp.readFile(presetFile, 'utf8')
+    assert.match(body, /checkpoint=D:\/m\/diffusion_models\/ideogram_4\.6_int8_convrot\.safetensors/)
+    assert.match(body, /steps=16/)
+    assert.match(body, /sampler=euler/)
+    assert.doesNotMatch(body, /cfg=|spark=|prompt-neg=|sampler=lcm/)
+    for (const page of ['image', 'imgedit', 'repaint']) {
+      const args = engineSvc.buildServeArgs(page, version, presetFile, { vramBudget: 'auto', gpuLimit: 100 })
+      assert.ok(args.includes('--vae'))
+      assert.equal(args[args.indexOf('--vae') + 1], 'D:/m/vae/flux2-vae.safetensors')
+      assert.ok(!args.includes('--image-vae'))
+      assert.ok(!args.includes('--video-vae'))
+      assert.equal(args[args.indexOf('--text-encoder') + 1], 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors')
+    }
+  } finally {
+    await fsp.rm(presetFile, { force: true }).catch(() => undefined)
+  }
+})
+
+test('generateImage forwards snapback option on ideogram4 edits and omits it on H3-Image', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-snapback-test-'))
+  const srcImg = path.join(tmpDir, 'ref.png')
+  // Minimal valid 1x1 PNG
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  await fsp.writeFile(srcImg, tinyPng)
+  const ctx = createServerContext()
+  ctx.state.OUTPUT_DIR = tmpDir
+  ctx.state.INDEX_FILE = path.join(tmpDir, 'library.json')
+  ctx.services.configStore = { readConfig: async () => ({}) }
+  ctx.services.telemetry = { diag: () => undefined }
+  const engineSvc = createEngineService(ctx)
+  const origFetch = globalThis.fetch
+  const captured = []
+  globalThis.fetch = async (url, init) => {
+    captured.push({ url: String(url), body: init && init.body })
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [{ b64_json: tinyPng.toString('base64') }] }),
+    }
+  }
+  try {
+    ctx.engine.session = { pageId: 'imgedit', kind: 'ideogram4', versionName: 'Ideogram 4.6' }
+    await engineSvc.generateImage({ mode: 'edit', prompt: 'relight', images: [srcImg], snapback: false })
+    await engineSvc.generateImage({ mode: 'edit', prompt: 'swap mug', images: [srcImg], snapback: true })
+    ctx.engine.session = { pageId: 'imgedit', kind: 'image', versionName: 'H3-Image' }
+    await engineSvc.generateImage({ mode: 'edit', prompt: 'h3 edit', images: [srcImg], snapback: false })
+    assert.equal(captured.length, 3)
+    assert.equal(captured[0].body.get('options'), JSON.stringify(['snapback=off']))
+    assert.equal(captured[1].body.get('options'), JSON.stringify(['snapback=on']))
+    assert.equal(captured[2].body.get('options'), null)
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('model-config validates Ideogram 4.6 params, strips stale H3 fields, and exposes summary.kind', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-ideo-val-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const writeDummySafetensors = async (file) => {
+    const header = Buffer.from(JSON.stringify({ w: { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(header.length), 0)
+    await fsp.writeFile(file, Buffer.concat([len, header, Buffer.alloc(2)]))
+  }
+  try {
+    // Write an empty schema v2 config for this isolated tmpDir (configMigrationPromise is process-scoped).
+    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+      schemaVersion: 2,
+      imageEditSplitDone: true,
+      pageConfigs: {
+        fl: { activeVersionId: '', versions: [] },
+        ref: { activeVersionId: '', versions: [] },
+        image: { activeVersionId: '', versions: [] },
+        imgedit: { activeVersionId: '', versions: [] },
+        repaint: { activeVersionId: '', versions: [] },
+        remake: { activeVersionId: '', versions: [] },
+        scene: { activeVersionId: '', versions: [] },
+        upscale: { activeVersionId: '', versions: [] },
+      },
+    }), 'utf8')
+    const ckpt = path.join(tmpDir, 'ideogram_4.6_int8_convrot.safetensors')
+    const enc = path.join(tmpDir, 'qwen3vl_8b_int8_convrot.safetensors')
+    const vae = path.join(tmpDir, 'flux2-vae.safetensors')
+    const loraLike = path.join(tmpDir, 'ideogram_4.6_style_lora.safetensors')
+    await Promise.all([writeDummySafetensors(ckpt), writeDummySafetensors(enc), writeDummySafetensors(vae), writeDummySafetensors(loraLike)])
+
+    const badParams = await invokeRoute('POST', '/model-config/check', {
+      page: 'imgedit',
+      version: {
+        name: 'Ideogram Bad',
+        kind: 'ideogram4',
+        files: { checkpoint: loraLike, textEncoder: enc, imageVae: vae, videoVae: vae },
+        params: { steps: '0', sampler: 'lcm', cfg: '4.0', knots: '1,0', spark: 'on' },
+      },
+    })
+    assert.equal(badParams.statusCode, 200)
+    const errs = badParams.json.version.validation.errors
+    assert.ok(errs.some((e) => e.role === 'checkpoint'))
+    assert.ok(errs.some((e) => e.role === 'steps'))
+    assert.ok(errs.some((e) => e.role === 'sampler'))
+    assert.ok(errs.some((e) => e.role === 'cfg'))
+    assert.equal(badParams.json.version.files.videoVae, '')
+    assert.equal(badParams.json.version.params.knots, undefined)
+    assert.equal(badParams.json.version.params.spark, undefined)
+
+    const saved = await invokeRoute('POST', '/model-config/save', {
+      page: 'imgedit',
+      activate: true,
+      version: {
+        name: 'Ideogram Ready',
+        kind: 'ideogram4',
+        files: { checkpoint: ckpt, textEncoder: enc, imageVae: vae },
+        params: { steps: '12', sampler: 'euler' },
+      },
+    })
+    assert.equal(saved.statusCode, 200)
+    assert.equal(saved.json.version.validation.ok, true)
+
+    const stateRes = await invokeRoute('GET', '/state')
+    assert.equal(stateRes.statusCode, 200)
+    assert.equal(stateRes.json.modelPages.imgedit.summary.kind, 'ideogram4')
+    assert.ok(stateRes.json.modelPages.imgedit.summary.fields.some((f) => f.label === 'VAE（Flux.2）'))
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('model-config API exposes ideogram4 kind on image, imgedit, and repaint pages', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-ideo-test-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  try {
+    for (const page of ['image', 'imgedit', 'repaint']) {
+      const res = await invokeRoute('GET', '/model-config?page=' + page)
+      assert.equal(res.statusCode, 200)
+      assert.ok(res.json.kinds.some((k) => k.id === 'ideogram4' && k.label === 'Ideogram 4.6'))
+      assert.ok(Array.isArray(res.json.recommendedStacksByKind.ideogram4))
+      assert.deepEqual(res.json.recommendedStacksByKind.ideogram4.map((s) => s.tier), ['int8', 'bf16'])
+    }
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
