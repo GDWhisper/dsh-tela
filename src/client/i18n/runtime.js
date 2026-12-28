@@ -2,6 +2,7 @@
 import React from 'react'
 import { EN_DICT } from './en-dict.js'
 import { createDynamicRules } from './dynamic-rules.js'
+import { localizeEngineErrorText } from './engine-errors.js'
 
 const rawH = React.createElement
 const LANG_KEY = 'tela-workbench.lang.v1'
@@ -94,8 +95,22 @@ function buildPhraseRegex() {
   return phraseRegex
 }
 function translateString(input, exactOnly) {
-  if (uiLang !== 'en' || typeof input !== 'string') return input
-  if (!/[\u4e00-\u9fff]/.test(input)) return input
+  if (typeof input !== 'string') return input
+  // Raw tela engine errors are English in both UI languages; localize them
+  // to plain language for display (<pre> engine logs stay verbatim via
+  // exactOnly). In zh mode and for pure-English text in en mode the engine
+  // pass runs first; in en mode with Chinese text the ZH->EN pipeline runs
+  // first (so prefixes like '第 1 张失败：' translate and their tails are
+  // localized by recursion), then any remaining engine phrase in the
+  // result is localized. Engine results are not cached, so switching
+  // language cannot poison the translation cache.
+  if (uiLang !== 'en' || !/[\u4e00-\u9fff]/.test(input)) {
+    if (!exactOnly) {
+      const localized = localizeEngineErrorText(input, uiLang)
+      if (localized !== null) return localized
+    }
+    return input
+  }
   const cacheKey = (exactOnly ? 'e:' : 'l:') + input
   const cached = translationCache.get(cacheKey)
   if (cached !== undefined) return cached
@@ -118,6 +133,10 @@ function translateString(input, exactOnly) {
   }
   if (result === undefined) result = input
   translationCache.set(cacheKey, result)
+  if (!exactOnly) {
+    const localized = localizeEngineErrorText(result, uiLang)
+    if (localized !== null) return localized
+  }
   return result
 }
 function translateChild(child, exactOnly) {
@@ -127,11 +146,14 @@ function translateChild(child, exactOnly) {
 }
 const h = (type, props, ...children) => {
   let nextProps = props
-  if (uiLang === 'en' && props && typeof props === 'object') {
+  // translateString is a no-op for ordinary zh text and for non-engine
+  // English text, so running it in both languages only changes engine
+  // error phrases (text children and title/aria attrs alike).
+  if (props && typeof props === 'object') {
     const attrKeys = type === 'optgroup' ? ['placeholder', 'title', 'aria-label', 'label'] : ['placeholder', 'title', 'aria-label']
     for (const key of attrKeys) {
       const value = props[key]
-      if (typeof value === 'string' && /[\u4e00-\u9fff]/.test(value)) {
+      if (typeof value === 'string') {
         const translated = translateString(value, false)
         if (translated !== value) {
           if (nextProps === props) nextProps = Object.assign({}, props)
@@ -140,7 +162,6 @@ const h = (type, props, ...children) => {
       }
     }
   }
-  if (uiLang !== 'en') return rawH(type, nextProps, ...children)
   const exactOnly = type === 'pre'
   return rawH(type, nextProps, ...children.map((child) => translateChild(child, exactOnly)))
 }

@@ -1,5 +1,5 @@
 // Engine/path/CLI settings modal and workbench preferences modal.
-import { rawH, uiLang, setUiLang } from '../i18n/runtime.js'
+import { rawH, h, uiLang, setUiLang } from '../i18n/runtime.js'
 import { c, mono, call } from '../api.js'
 import { button } from '../components/primitives.js'
 import { HeaderEntrySetting } from '../components/dsh-slots.js'
@@ -296,7 +296,7 @@ export function renderEngineSettingsModal(ctx) {
                 Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH('div', { key: i }, '· ' + w)))
             : null)),
 
-      settingsForm.error ? rawH('div', { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null),
+      settingsForm.error ? h('div', { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null),
       rawH('div', { className: 'tw-settings-modal-foot' },
         button(st('取消', 'Cancel'), () => setSettingsForm(null), { disabled: settingsForm.saving }),
         button(settingsForm.saving ? st('保存中…', 'Saving…') : st('保存', 'Save'), saveSettings, { primary: true, disabled: settingsForm.saving }))))
