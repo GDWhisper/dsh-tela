@@ -1679,14 +1679,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       // Navigation: static tabs in the top row; active page's model version sits
       // in the fixed meta row beneath so switching tabs never shifts siblings.
       ".tw-nav{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:36px;min-width:0}",
-      ".tw-nav-scroll-wrap{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}",
-      ".tw-nav-scroll{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;min-height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:40px}",
+      ".tw-nav-scroll-wrap{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0;border-radius:11px;background:color-mix(in srgb,#000 6%,var(--dsw-alias-bg-layer-2));border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 13%,transparent);box-shadow:inset 0 1px 3px rgba(0,0,0,.16);box-sizing:border-box}",
+      ".tw-nav-scroll{display:flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0;min-height:42px;padding:5px 5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:40px;box-sizing:border-box}",
       ".tw-nav-scroll.has-fade-right{-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%)}",
       ".tw-nav-scroll.has-fade-left{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 100%)}",
       ".tw-nav-scroll.has-fade-left.has-fade-right{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 36px),transparent 100%)}",
       ".tw-nav-arrow{appearance:none;-webkit-appearance:none;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:26px;height:28px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 92%,transparent);color:var(--dsw-alias-label-secondary);box-shadow:0 2px 6px rgba(0,0,0,.08);display:grid;place-items:center;cursor:pointer;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
-      ".tw-nav-arrow.is-left{left:0}",
-      ".tw-nav-arrow.is-right{right:0}",
+      ".tw-nav-arrow.is-left{left:3px}",
+      ".tw-nav-arrow.is-right{right:3px}",
       "@media (hover:hover){.tw-nav-arrow:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
       ".tw-nav-scroll::-webkit-scrollbar{display:none}",
       ".tw-mask-stage{scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior:contain}",
@@ -1695,10 +1695,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-mask-stage::-webkit-scrollbar-thumb{background:#7d7d7d;border:3px solid #171717;border-radius:7px}",
       "@media (hover:hover){.tw-mask-stage::-webkit-scrollbar-thumb:hover{background:#9a9a9a}}",
       ".tw-mask-stage::-webkit-scrollbar-corner{background:#171717}",
-      ".tw-nav-scroll>.tw-nav-tab{flex:0 0 auto}",
-      ".tw-nav-tab{appearance:none;-webkit-appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}",
-      "@media (hover:hover){.tw-nav-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
-      ".tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.05)}",
+      ".tw-nav-scroll>.tw-nav-tab{flex:0 0 auto;position:relative}",
+      ".tw-nav-tab{appearance:none;-webkit-appearance:none;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);padding:6px 12px;border-radius:8px;font:inherit;font-size:13px;font-weight:500;line-height:1.2;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}",
+      '.tw-nav-scroll>.tw-nav-tab+.tw-nav-tab::before{content:"";position:absolute;left:-4px;top:22%;bottom:22%;width:1px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);box-shadow:1px 0 0 color-mix(in srgb,var(--dsw-alias-bg-layer-1) 48%,transparent);pointer-events:none;transition:opacity .15s ease}',
+      ".tw-nav-scroll>.tw-nav-tab.is-active::before,.tw-nav-scroll>.tw-nav-tab.is-active+.tw-nav-tab::before,.tw-nav-scroll>.tw-nav-tab:focus-visible::before,.tw-nav-scroll>.tw-nav-tab:focus-visible+.tw-nav-tab::before{opacity:0}",
+      "@media (hover:hover){.tw-nav-scroll>.tw-nav-tab:not(.is-active):hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 80%,transparent);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgba(0,0,0,.08)}.tw-nav-scroll>.tw-nav-tab:hover::before,.tw-nav-scroll>.tw-nav-tab:hover+.tw-nav-tab::before{opacity:0}}",
+      "@media (hover:hover){.tw-nav-util-desktop .tw-nav-tab:not(.is-active):hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}}",
+      ".tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);box-shadow:0 1px 4px rgba(0,0,0,.18),0 1px 1px rgba(0,0,0,.12)}",
+      ".tw-nav-util-desktop .tw-nav-tab.is-active{background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 4px rgba(0,0,0,.14)}",
       ".tw-nav-meta{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-height:28px;min-width:0}",
       ".tw-nav-version-wrap{position:relative;display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto;min-width:0;max-width:100%}",
       ".tw-nav-version-label{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:0 0 auto}",
@@ -1735,18 +1739,20 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-menu-item.is-open{background:var(--dsw-alias-bg-layer-2)}",
       ".tw-menu-cascade .tw-menu-head{padding:2px 9px 4px}",
       ".tw-menu-note{padding:6px 9px 3px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
-      ".tw-engine-model{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:12px;min-height:40px;padding:7px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;min-width:0;box-sizing:border-box}",
+      ".tw-engine-model-wrap{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;min-width:0}",
+      ".tw-engine-model-action{flex:0 1 auto;display:flex;align-items:center;min-width:0;max-width:min(440px,46%)}",
+      ".tw-engine-model{flex:1 1 auto;display:flex;align-items:center;gap:6px 10px;flex-wrap:nowrap;height:48px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;color:var(--dsw-alias-label-secondary);line-height:1.35;min-width:0;box-sizing:border-box}",
       ".tw-engine-model-label{flex:0 0 auto;white-space:nowrap}",
       ".tw-engine-model-current{flex:1 1 120px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;flex:0 1 auto}",
-      ".tw-engine-model-status{min-width:0;overflow-wrap:break-word}",
+      ".tw-engine-model-session{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;flex:0 1 auto;overflow:hidden}",
+      ".tw-engine-model-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".tw-engine-model>.tw-file-btn{flex:0 0 auto}",
       ".tw-engine-model-state{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-idle-primary);flex:0 0 auto}",
       ".tw-start-pair{position:relative;display:inline-flex;align-items:stretch;min-width:0;max-width:100%;flex:0 1 auto;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.12)}",
-      ".tw-start-main{appearance:none;border:none;height:34px;flex:1 0 auto;min-width:0;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}",
+      ".tw-start-main{appearance:none;border:none;height:34px;flex:0 0 auto;min-width:0;padding:0 13px;border-radius:9px 0 0 9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:filter .15s ease}",
       "@media (hover:hover){.tw-start-main:hover:not(:disabled){filter:brightness(1.06)}}",
       ".tw-start-main:disabled{opacity:.55;cursor:default}",
-      ".tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 180px;min-width:84px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}",
+      ".tw-start-pick{appearance:none;border:none;border-left:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);height:34px;flex:0 1 200px;min-width:72px;display:inline-flex;align-items:center;gap:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);padding:0 11px;border-radius:0 9px 9px 0;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color .15s ease}",
       "@media (hover:hover){.tw-start-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1)}}",
       ".tw-start-pick:disabled{opacity:.55;cursor:default}",
       ".tw-start-pick-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
@@ -1885,7 +1891,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-nav-util-desktop{display:flex;gap:4px;align-items:center;flex-wrap:wrap}",
       ".tw-slot-btn-short{display:none}",
       ".tw-engine-mobile-bar{display:none}",
-      ".tw-engine-desktop-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
+      ".tw-engine-desktop-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
       ".tw-engine-mobile-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}",
       ".tw-engine-mobile-toggle{appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:2px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:0 0 auto}",
       ".tw-engine-mobile-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);flex:0 0 auto}",
@@ -1924,13 +1930,16 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="680"] .tw-engine-mobile-bar{display:grid;gap:8px}',
       '.tw-shell[data-tw-narrow~="680"] .tw-engine-desktop-row,.tw-shell[data-tw-narrow~="680"] .tw-engine-model-wrap,.tw-shell[data-tw-narrow~="680"] .tw-engine-env-row{display:none}',
       '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-desktop-row{display:flex;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1);gap:8px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:block}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-wrap{display:grid;gap:8px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-action{max-width:none}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model{flex-wrap:wrap;height:auto;min-height:40px;padding:8px 12px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-model-status{white-space:normal;overflow-wrap:break-word}',
       '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row{display:flex}',
       '.tw-shell[data-tw-narrow~="680"] .tw-engine-card.is-open .tw-engine-env-row>.tw-nav-util-desktop{display:none}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-card{padding:8px 10px!important;gap:8px!important}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav{flex-wrap:nowrap;height:auto;gap:0}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll-wrap{flex:1 1 100%;width:100%;min-height:34px}',
-      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:34px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll-wrap{flex:1 1 100%;width:100%;min-height:38px}',
+      '.tw-shell[data-tw-narrow~="680"] .tw-nav-scroll{flex:1 1 100%;width:100%;min-height:38px}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-arrow{display:none}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-tab{padding:6px 10px;font-size:12.5px}',
       '.tw-shell[data-tw-narrow~="680"] .tw-nav-meta{min-height:0;padding-top:2px}',
@@ -1954,6 +1963,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions button{padding:4px 9px!important;font-size:11.5px!important;border-radius:7px!important}',
       '.tw-shell[data-tw-narrow~="900"] .tw-lib-actions .tw-lib-del{border-color:transparent!important;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)!important}',
       '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-strip:not(.no-sys) .tw-strip-toggle{margin-left:0;padding-left:0;border-left:none;width:100%;justify-content:space-between;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-engine-model-wrap{display:grid;gap:8px}',
+      '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-engine-model-action{max-width:none}',
+      '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-engine-model{flex-wrap:wrap;height:auto;min-height:44px;padding:8px 12px}',
+      '.tw-shell[data-tw-narrow~="820"]:not([data-tw-narrow~="680"]) .tw-engine-model-status{white-space:normal;overflow-wrap:break-word}',
       '.tw-shell[data-tw-narrow~="760"] .tw-steps-grid{grid-template-columns:minmax(0,1fr)}',
       '.tw-shell[data-tw-narrow~="760"] .tw-param-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}',
       '.tw-shell[data-tw-narrow~="640"] .tw-mask-modal{width:calc(100% - 16px);height:calc(100% - 16px);border-radius:12px}',
@@ -6196,7 +6209,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       height: 34,
       fontSize: 12.5,
       width: "auto",
-      minWidth: 96
+      minWidth: 0
     };
     const tone = engine.status === "ready" ? parked ? c.text2 : c.ok : engine.status === "starting" ? c.warn : engine.status === "error" ? c.error : c.idle;
     const label = engine.status === "ready" ? parked ? "就绪 · 显存已释放" : "就绪" : engine.status === "starting" ? "启动中…" : engine.status === "error" ? "出错" : "已停止";
@@ -6393,9 +6406,18 @@ You can let the plugin move the path and save, or continue saving with the curre
             color: c.text
           }
         }, parked ? "显存已释放" : "释放显存") : null,
-        engine.status === "ready" ? button("停止", onStop, { disabled: busy, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : startControl || (startDisabled ? button("启动引擎", onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : button("启动引擎", onStart, { primary: true, disabled: busy || engine.status === "starting", style: { height: 34, padding: "0 12px", fontSize: 12.5 } }))
+        engine.status === "ready" ? button("停止", onStop, { disabled: busy, style: { height: 34, padding: "0 12px", fontSize: 12.5 } }) : null
       ),
-      modelStatus ? h("div", { className: "tw-engine-model-wrap", style: { width: "100%" } }, modelStatus) : null,
+      (() => {
+        const startAction = engine.status === "ready" ? null : startControl || (startDisabled ? button("启动引擎", onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: "0 12px", fontSize: 12.5, flex: "0 0 auto" } }) : button("启动引擎", onStart, { primary: true, disabled: busy || engine.status === "starting", style: { height: 34, padding: "0 12px", fontSize: 12.5, flex: "0 0 auto" } }));
+        if (!modelStatus && !startAction) return null;
+        return h(
+          "div",
+          { className: "tw-engine-model-wrap" },
+          modelStatus || null,
+          startAction ? h("div", { className: "tw-engine-model-action" }, startAction) : null
+        );
+      })(),
       // Discovery: which binary we found, and whether the model layout it sees
       // is complete. This is the row a first-time user reads first.
       detected && !detected.exe ? h(

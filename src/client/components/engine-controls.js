@@ -35,7 +35,7 @@ function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, 
   // still "running", so it must not read as stopped.
   const parked = Boolean(engine.parked) && engine.status === 'ready'
   const selectStyle = {
-    height: 34, fontSize: 12.5, width: 'auto', minWidth: 96,
+    height: 34, fontSize: 12.5, width: 'auto', minWidth: 0,
   }
   const tone = engine.status === 'ready' ? (parked ? c.text2 : c.ok) : (engine.status === 'starting' ? c.warn : (engine.status === 'error' ? c.error : c.idle))
   const label = engine.status === 'ready'
@@ -227,11 +227,19 @@ function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, 
       : null,
     engine.status === 'ready'
       ? button('停止', onStop, { disabled: busy, style: { height: 34, padding: '0 12px', fontSize: 12.5 } })
-      : (startControl || (startDisabled
-        ? button('启动引擎', onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: '0 12px', fontSize: 12.5 } })
-        : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 34, padding: '0 12px', fontSize: 12.5 } }))),
+      : null,
   ),
-  modelStatus ? h('div', { className: 'tw-engine-model-wrap', style: { width: '100%' } }, modelStatus) : null,
+  (() => {
+    const startAction = engine.status === 'ready'
+      ? null
+      : (startControl || (startDisabled
+        ? button('启动引擎', onStart, { primary: true, disabled: true, title: startTitle, style: { height: 34, padding: '0 12px', fontSize: 12.5, flex: '0 0 auto' } })
+        : button('启动引擎', onStart, { primary: true, disabled: busy || engine.status === 'starting', style: { height: 34, padding: '0 12px', fontSize: 12.5, flex: '0 0 auto' } })))
+    if (!modelStatus && !startAction) return null
+    return h('div', { className: 'tw-engine-model-wrap' },
+      modelStatus || null,
+      startAction ? h('div', { className: 'tw-engine-model-action' }, startAction) : null)
+  })(),
   // Discovery: which binary we found, and whether the model layout it sees
   // is complete. This is the row a first-time user reads first.
   detected && !detected.exe
