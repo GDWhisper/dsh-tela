@@ -2177,9 +2177,19 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-insp-slot.is-filled{border-style:solid;border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,var(--dsw-alias-border-l2))}",
       ".tw-insp-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}",
       ".tw-insp-card{display:grid;grid-template-rows:auto 1fr;border-radius:10px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-width:0}",
+      ".tw-insp-thumb-wrap{position:relative;display:block;width:100%;min-width:0}",
       ".tw-insp-thumb-btn{position:relative;display:block;width:100%;aspect-ratio:3/4;padding:0;margin:0;border:none;background:var(--dsw-alias-bg-layer-1);cursor:pointer;overflow:hidden}",
       ".tw-insp-thumb-btn.is-landscape{aspect-ratio:3/2}",
       ".tw-insp-thumb{display:block;width:100%;height:100%;object-fit:cover}",
+      ".tw-insp-zoom-btn{position:absolute;bottom:6px;right:6px;z-index:2;width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.24);border-radius:7px;background:rgba(15,23,42,.58);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:zoom-in;backdrop-filter:blur(4px);transition:background-color .14s ease,border-color .14s ease,transform .08s ease}",
+      "@media (hover:hover){.tw-insp-zoom-btn:hover{background:rgba(15,23,42,.86);border-color:rgba(255,255,255,.45)}}",
+      ".tw-insp-zoom-btn:active{transform:scale(.94)}",
+      ".tw-insp-zoom-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;background:rgba(15,23,42,.88)}",
+      ".tw-insp-slot-thumb-btn{padding:0;margin:0;border:none;background:var(--dsw-alias-bg-layer-2);cursor:zoom-in;border-radius:6px;overflow:hidden;flex:none;display:block;width:42px;height:42px}",
+      ".tw-insp-slot-thumb-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}",
+      ".tw-lightbox-close{position:absolute;top:16px;right:16px;z-index:2;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(15,23,42,.62);color:#fff;font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(4px);transition:background-color .14s ease,border-color .14s ease}",
+      "@media (hover:hover){.tw-lightbox-close:hover{background:rgba(15,23,42,.88);border-color:rgba(255,255,255,.5)}}",
+      ".tw-lightbox-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
       ".tw-insp-badge{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:600;color:#fff;background:rgba(15,23,42,.72);backdrop-filter:blur(4px)}",
       ".tw-insp-badge.is-nsfw{background:rgba(185,28,28,.88)}",
       ".tw-insp-badge.is-depth{background:rgba(37,99,235,.85)}",
@@ -2195,6 +2205,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-insp-modal{width:min(820px,100%);max-height:90vh;overflow:auto;padding:16px;border-radius:14px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 20px 60px rgba(0,0,0,.35);display:grid;gap:12px;box-sizing:border-box}",
       ".tw-insp-modal-body{display:grid;gap:14px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}",
       ".tw-insp-modal-media{min-width:0}",
+      ".tw-insp-modal-img-wrap{position:relative;display:block;width:100%;border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-2)}",
+      ".tw-insp-modal-img-btn{display:block;width:100%;padding:0;margin:0;border:none;background:transparent;cursor:zoom-in}",
+      ".tw-insp-modal-img-wrap .tw-insp-zoom-btn{bottom:8px;right:8px;width:32px;height:32px;border-radius:8px}",
       ".tw-insp-modal-info{display:grid;gap:8px;min-width:0}",
       "@media (max-width:680px){.tw-insp-basket-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-modal-body{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.tw-insp-used-tools{margin-left:0}}",
       "@media (max-width:540px){.tw-insp-basket-slots{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-popover{left:0;right:auto;width:min(280px,calc(100vw - 40px))}}"
@@ -3221,6 +3234,26 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(Icon, "Icon");
+  function ZoomInIcon({ size = 16, strokeWidth = 1.9 } = {}) {
+    return h(
+      "svg",
+      {
+        viewBox: "0 0 24 24",
+        width: size,
+        height: size,
+        "aria-hidden": true,
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth,
+        strokeLinecap: "round",
+        style: { display: "block" }
+      },
+      h("circle", { cx: 10.5, cy: 10.5, r: 6.5 }),
+      h("path", { d: "M15.6 15.6 L21 21" }),
+      h("path", { d: "M8 10.5 H13 M10.5 8 V13" })
+    );
+  }
+  __name(ZoomInIcon, "ZoomInIcon");
   var chip = /* @__PURE__ */ __name((label, tone) => h("span", {
     style: {
       display: "inline-flex",
@@ -3559,7 +3592,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(MergeDialog, "MergeDialog");
-  function Lightbox({ file, onClose }) {
+  function Lightbox({ file, src, caption, alt, fixed, zIndex, onClose }) {
+    const imgSrc = src || (file ? API + "/image?path=" + encodeURIComponent(file) : "");
+    const label = caption !== void 0 ? caption : file || "";
+    const isFilePath = !src && Boolean(file);
     const [view, setView] = import_react3.default.useState({ scale: 1, x: 0, y: 0 });
     const [dragging, setDragging] = import_react3.default.useState(false);
     const overlayRef = import_react3.default.useRef(null);
@@ -3568,10 +3604,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     const suppressClickRef = import_react3.default.useRef(false);
     import_react3.default.useEffect(() => {
       const onKey = /* @__PURE__ */ __name((event) => {
-        if (event.key === "Escape") onClose();
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
       }, "onKey");
-      window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
+      window.addEventListener("keydown", onKey, true);
+      return () => window.removeEventListener("keydown", onKey, true);
     }, [onClose]);
     import_react3.default.useEffect(() => {
       setView({ scale: 1, x: 0, y: 0 });
@@ -3579,7 +3618,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       dragRef.current = null;
       dragMovedRef.current = false;
       suppressClickRef.current = false;
-    }, [file]);
+    }, [imgSrc]);
     import_react3.default.useEffect(() => {
       const node = overlayRef.current;
       if (!node) return void 0;
@@ -3659,8 +3698,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         className: "tw-panel-overlay",
         onClick: handleOverlayClick,
         style: {
+          position: fixed ? "fixed" : void 0,
           background: "rgba(0,0,0,0.72)",
-          zIndex: 9999,
+          zIndex: zIndex || 9999,
           overflow: "hidden",
           display: "flex",
           alignItems: "center",
@@ -3669,9 +3709,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           cursor: "zoom-out"
         }
       },
+      h("button", {
+        type: "button",
+        className: "tw-lightbox-close",
+        title: "关闭",
+        "aria-label": "关闭",
+        onClick: /* @__PURE__ */ __name((event) => {
+          event.stopPropagation();
+          onClose();
+        }, "onClick")
+      }, "×"),
       h("img", {
-        src: API + "/image?path=" + encodeURIComponent(file),
-        alt: "",
+        src: imgSrc,
+        alt: alt || label || "",
         draggable: false,
         onPointerDown: startDrag,
         onPointerMove: moveDrag,
@@ -3700,21 +3750,26 @@ You can let the plugin move the path and save, or continue saving with the curre
           touchAction: "none"
         }
       }),
-      h("div", {
+      label ? h("div", {
         style: {
           position: "absolute",
           bottom: 18,
-          left: 0,
-          right: 0,
+          left: "50%",
+          transform: "translateX(-50%)",
+          maxWidth: "calc(100% - 48px)",
           textAlign: "center",
           color: "#fff",
           fontSize: 12,
-          opacity: 0.85,
-          fontFamily: mono,
-          padding: "0 24px",
-          wordBreak: "break-all"
+          lineHeight: 1.4,
+          background: "rgba(15,23,42,0.68)",
+          backdropFilter: "blur(4px)",
+          padding: "4px 12px",
+          borderRadius: 8,
+          wordBreak: "break-word",
+          fontFamily: isFilePath ? mono : void 0,
+          pointerEvents: "none"
         }
-      }, file)
+      }, label) : null
     );
   }
   __name(Lightbox, "Lightbox");
@@ -3961,22 +4016,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           alignItems: "center",
           justifyContent: "center"
         }
-      }, h(
-        "svg",
-        {
-          viewBox: "0 0 24 24",
-          width: 36,
-          height: 36,
-          "aria-hidden": true,
-          fill: "none",
-          stroke: "currentColor",
-          strokeWidth: 2,
-          strokeLinecap: "round"
-        },
-        h("circle", { cx: 10.5, cy: 10.5, r: 6.5 }),
-        h("path", { d: "M15.6 15.6 L21 21" }),
-        h("path", { d: "M8 10.5 H13 M10.5 8 V13" })
-      )) : null,
+      }, h(ZoomInIcon, { size: 36, strokeWidth: 2 })) : null,
       showImage ? h("button", {
         type: "button",
         title: "清除",
@@ -18667,6 +18707,23 @@ You can let the plugin move the path and save, or continue saving with the curre
     return API + "/inspiration/proxy?url=" + encodeURIComponent(rawUrl);
   }
   __name(proxySrc, "proxySrc");
+  function resolveFullImageUrl(item, useDepth, fallback) {
+    if (!item || typeof item !== "object") return fallback || "";
+    if (item.type === "pose") {
+      const preferDepth = useDepth !== void 0 ? Boolean(useDepth) : item.variant === "depth";
+      return (preferDepth ? item.depth_url : item.mannequin_url) || item.image_url || fallback || "";
+    }
+    return item.image_url || fallback || "";
+  }
+  __name(resolveFullImageUrl, "resolveFullImageUrl");
+  function firstRefOfEntry(entry) {
+    if (!entry || typeof entry !== "object") return null;
+    if (Array.isArray(entry.refs) && entry.refs[0]) return entry.refs[0];
+    const slots = entry.slots && typeof entry.slots === "object" ? entry.slots : null;
+    if (slots) return slots.character || slots.portrait || slots.costume || slots.pose || null;
+    return null;
+  }
+  __name(firstRefOfEntry, "firstRefOfEntry");
   function readLocalJson(key, fallback) {
     try {
       const raw = window.localStorage.getItem(key);
@@ -18810,13 +18867,33 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(formatUsedTime, "formatUsedTime");
   function InspirationTabView(ctx) {
-    const { flash, onSendToWorkflow, getActiveDraftPaths, usedTick } = ctx;
+    const { flash, onSendToWorkflow, onZoom, getActiveDraftPaths, usedTick } = ctx;
     const en = uiLang === "en";
     const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const flashRef = import_react20.default.useRef(flash);
     flashRef.current = flash;
     const getActivePathsRef = import_react20.default.useRef(getActiveDraftPaths);
     getActivePathsRef.current = getActiveDraftPaths;
+    const openZoom = /* @__PURE__ */ __name((rawUrl, caption, altText) => {
+      if (!rawUrl || !onZoom) return;
+      onZoom({ src: proxySrc(rawUrl), caption: caption || "", alt: altText || "", fixed: true, zIndex: 10050 });
+    }, "openZoom");
+    const renderZoomBtn = /* @__PURE__ */ __name((rawUrl, caption, altText, iconSize = 15, decorative = false) => {
+      if (!rawUrl || !onZoom) return null;
+      const label = tr("查看大图", "View full image");
+      return h("button", {
+        type: "button",
+        className: "tw-insp-zoom-btn",
+        title: decorative ? void 0 : label,
+        "aria-label": decorative ? void 0 : label,
+        "aria-hidden": decorative ? true : void 0,
+        tabIndex: decorative ? -1 : void 0,
+        onClick: /* @__PURE__ */ __name((e) => {
+          e.stopPropagation();
+          openZoom(rawUrl, caption, altText);
+        }, "onClick")
+      }, h(ZoomInIcon, { size: iconSize, strokeWidth: 2 }));
+    }, "renderZoomBtn");
     const [subTab, setSubTab] = import_react20.default.useState("character");
     const [stats, setStats] = import_react20.default.useState(null);
     const [statsError, setStatsError] = import_react20.default.useState("");
@@ -19767,7 +19844,13 @@ You can let the plugin move the path and save, or continue saving with the curre
             slotItem ? h(
               "div",
               { style: { display: "flex", gap: 8, alignItems: "center", minWidth: 0 } },
-              h("img", { src: proxySrc(thumb), alt: slotItem.label, style: { width: 42, height: 42, objectFit: "cover", borderRadius: 6, flex: "none", background: c.layer2 } }),
+              h("button", {
+                type: "button",
+                className: "tw-insp-slot-thumb-btn",
+                title: tr("查看大图", "View full image"),
+                "aria-label": tr("查看大图", "View full image"),
+                onClick: /* @__PURE__ */ __name(() => openZoom(resolveFullImageUrl(slotItem, key === "pose" ? basket.useDepth : void 0, thumb), slotItem.label, slotItem.label), "onClick")
+              }, h("img", { src: proxySrc(thumb), alt: slotItem.label, style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } })),
               h(
                 "div",
                 { style: { minWidth: 0, flex: 1 } },
@@ -19900,30 +19983,39 @@ You can let the plugin move the path and save, or continue saving with the curre
       const isFav = favIdSet.has(itemFavId(item));
       const showDepth = item.type === "pose" && Boolean(filters.poseDepth);
       const thumb = item.type === "pose" ? (showDepth ? item.depth_thumbnail_url : item.thumbnail_url) || item.thumbnail_url || item.image_url : item.thumbnail_url || item.image_url;
+      const title = displayTitle(item, en);
+      const sub = displaySub(item, en);
+      const fullUrl = resolveFullImageUrl(item, showDepth, thumb);
+      const zoomCaption = [title, sub].filter(Boolean).join(" · ");
       return h(
         "div",
         { key, className: "tw-insp-card" },
         h(
-          "button",
-          {
-            type: "button",
-            className: "tw-insp-thumb-btn" + (item.type === "character" ? " is-landscape" : ""),
-            onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
-          },
-          h("img", {
-            src: proxySrc(thumb),
-            loading: "lazy",
-            alt: displayTitle(item, en),
-            className: "tw-insp-thumb"
-          }),
-          item.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw" }, "18+") : null,
-          showDepth ? h("span", { className: "tw-insp-badge is-depth" }, "DEPTH") : null
+          "div",
+          { className: "tw-insp-thumb-wrap" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "tw-insp-thumb-btn" + (item.type === "character" ? " is-landscape" : ""),
+              onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
+            },
+            h("img", {
+              src: proxySrc(thumb),
+              loading: "lazy",
+              alt: title,
+              className: "tw-insp-thumb"
+            }),
+            item.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw" }, "18+") : null,
+            showDepth ? h("span", { className: "tw-insp-badge is-depth" }, "DEPTH") : null
+          ),
+          renderZoomBtn(fullUrl, zoomCaption, title)
         ),
         h(
           "div",
           { className: "tw-insp-meta" },
-          h("div", { className: "tw-insp-title", title: displayTitle(item, en) }, displayTitle(item, en)),
-          h("div", { className: "tw-insp-sub" }, displaySub(item, en)),
+          h("div", { className: "tw-insp-title", title }, title),
+          h("div", { className: "tw-insp-sub" }, sub),
           h(
             "div",
             { className: "tw-insp-card-actions" },
@@ -19951,25 +20043,32 @@ You can let the plugin move the path and save, or continue saving with the curre
       const isRecipe = fav.kind === "recipe";
       const thumb = fav.thumbnail_url || fav.image_url || "";
       const sendList = isRecipe ? fav.refs || [] : [normalizeBasketItem(fav, fav.variant === "depth")].filter(Boolean);
+      const firstRef = isRecipe ? firstRefOfEntry(fav) : fav;
+      const fullUrl = thumb ? resolveFullImageUrl(firstRef, firstRef && firstRef.type === "pose" ? Boolean(fav.useDepth || firstRef.variant === "depth") : void 0, fav.image_url || thumb) : "";
       return h(
         "div",
         { key: fav.id, className: "tw-insp-card" },
         h(
-          "button",
-          {
-            type: "button",
-            className: "tw-insp-thumb-btn" + (!isRecipe && fav.type === "character" ? " is-landscape" : ""),
-            onClick: /* @__PURE__ */ __name(() => {
-              if (isRecipe) restoreFavoriteToBasket(fav);
-              else openDetail(fav);
-            }, "onClick")
-          },
-          thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: fav.name, className: "tw-insp-thumb" }) : null,
+          "div",
+          { className: "tw-insp-thumb-wrap" },
           h(
-            "span",
-            { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") },
-            isRecipe ? tr("配方 · " + sendList.length + " 图", "Recipe · " + sendList.length) : assetTypeLabel(fav.type, tr)
-          )
+            "button",
+            {
+              type: "button",
+              className: "tw-insp-thumb-btn" + (!isRecipe && fav.type === "character" ? " is-landscape" : ""),
+              onClick: /* @__PURE__ */ __name(() => {
+                if (isRecipe) restoreFavoriteToBasket(fav);
+                else openDetail(fav);
+              }, "onClick")
+            },
+            thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: fav.name, className: "tw-insp-thumb" }) : null,
+            h(
+              "span",
+              { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") },
+              isRecipe ? tr("配方 · " + sendList.length + " 图", "Recipe · " + sendList.length) : assetTypeLabel(fav.type, tr)
+            )
+          ),
+          renderZoomBtn(fullUrl, fav.name, fav.name)
         ),
         h(
           "div",
@@ -20018,23 +20117,30 @@ You can let the plugin move the path and save, or continue saving with the curre
         entry.useCount > 1 ? tr("用过 " + entry.useCount + " 次", entry.useCount + "×") : "",
         formatUsedTime(entry.usedAt)
       ].filter(Boolean).join(" · ");
+      const firstRef = single || firstRefOfEntry(entry);
+      const fullUrl = thumb ? resolveFullImageUrl(firstRef, firstRef && firstRef.type === "pose" ? Boolean(entry.useDepth || firstRef.variant === "depth") : void 0, entry.image_url || thumb) : "";
       return h(
         "div",
         { key: entry.id, className: "tw-insp-card" },
         h(
-          "button",
-          {
-            type: "button",
-            className: "tw-insp-thumb-btn" + (single && single.type === "character" ? " is-landscape" : ""),
-            onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
-          },
-          thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: displayName, className: "tw-insp-thumb" }) : h(
-            "div",
-            { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 12, fontSize: 11.5, color: c.text2, textAlign: "center" } },
-            (entry.prompt || displayName).slice(0, 48)
+          "div",
+          { className: "tw-insp-thumb-wrap" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "tw-insp-thumb-btn" + (single && single.type === "character" ? " is-landscape" : ""),
+              onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
+            },
+            thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: displayName, className: "tw-insp-thumb" }) : h(
+              "div",
+              { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 12, fontSize: 11.5, color: c.text2, textAlign: "center" } },
+              (entry.prompt || displayName).slice(0, 48)
+            ),
+            h("span", { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") }, typeLabel),
+            entry.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw", style: { left: "auto", right: 6 } }, "18+") : null
           ),
-          h("span", { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") }, typeLabel),
-          entry.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw", style: { left: "auto", right: 6 } }, "18+") : null
+          renderZoomBtn(fullUrl, displayName, displayName)
         ),
         h(
           "div",
@@ -20104,7 +20210,22 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "div",
             { className: "tw-insp-modal-media" },
-            h("img", { src: proxySrc(previewUrl), alt: displayTitle(base, en), style: { width: "100%", maxHeight: "58vh", objectFit: "contain", borderRadius: 10, background: c.layer2 } }),
+            (() => {
+              const modalTitle = displayTitle(base, en);
+              const modalCaption = [modalTitle, base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(" · ");
+              return h(
+                "div",
+                { className: "tw-insp-modal-img-wrap" },
+                h("button", {
+                  type: "button",
+                  className: "tw-insp-modal-img-btn",
+                  title: tr("查看大图", "View full image"),
+                  "aria-label": tr("查看大图", "View full image"),
+                  onClick: /* @__PURE__ */ __name(() => openZoom(previewUrl, modalCaption, modalTitle), "onClick")
+                }, h("img", { src: proxySrc(previewUrl), alt: modalTitle, style: { display: "block", width: "100%", maxHeight: "58vh", objectFit: "contain" } })),
+                renderZoomBtn(previewUrl, modalCaption, modalTitle, 16, true)
+              );
+            })(),
             isPose ? h(
               "div",
               { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
@@ -26361,6 +26482,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               tab === "inspiration" ? renderInspirationTab({
                 flash,
                 onSendToWorkflow: sendInspirationToWorkflow,
+                onZoom: /* @__PURE__ */ __name((target) => setZoom(target), "onZoom"),
                 getActiveDraftPaths: collectActiveDraftPaths,
                 usedTick: inspUsedTick
               }) : null,
@@ -26523,7 +26645,15 @@ You can let the plugin move the path and save, or continue saving with the curre
           }, "onConfirm"),
           onCancel: /* @__PURE__ */ __name(() => setComfyDirHint(null), "onCancel")
         }) : null,
-        zoom ? h(Lightbox, { file: zoom.path, onClose: /* @__PURE__ */ __name(() => setZoom(null), "onClose") }) : null,
+        zoom ? h(Lightbox, {
+          file: zoom.path,
+          src: zoom.src,
+          caption: zoom.caption,
+          alt: zoom.alt,
+          fixed: Boolean(zoom.fixed),
+          zIndex: zoom.zIndex,
+          onClose: /* @__PURE__ */ __name(() => setZoom(null), "onClose")
+        }) : null,
         redrawMaskOpen && imageRedrawSource ? h(MaskEditorModal, {
           basePath: imageRedrawSource,
           maskPath: imageRedrawMask,

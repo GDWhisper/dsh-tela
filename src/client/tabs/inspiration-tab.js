@@ -5,6 +5,7 @@ import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { API, c, mono, call } from '../api.js'
 import { adaptInspirationPrompt } from '../../server/inspiration-prompt.js'
+import { ZoomInIcon } from '../components/primitives.js'
 
 export { adaptInspirationPrompt }
 
@@ -43,6 +44,23 @@ const SEND_TARGETS = [
 function proxySrc(rawUrl) {
   if (!rawUrl) return ''
   return API + '/inspiration/proxy?url=' + encodeURIComponent(rawUrl)
+}
+
+function resolveFullImageUrl(item, useDepth, fallback) {
+  if (!item || typeof item !== 'object') return fallback || ''
+  if (item.type === 'pose') {
+    const preferDepth = useDepth !== undefined ? Boolean(useDepth) : item.variant === 'depth'
+    return (preferDepth ? item.depth_url : item.mannequin_url) || item.image_url || fallback || ''
+  }
+  return item.image_url || fallback || ''
+}
+
+function firstRefOfEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null
+  if (Array.isArray(entry.refs) && entry.refs[0]) return entry.refs[0]
+  const slots = entry.slots && typeof entry.slots === 'object' ? entry.slots : null
+  if (slots) return slots.character || slots.portrait || slots.costume || slots.pose || null
+  return null
 }
 
 function readLocalJson(key, fallback) {
@@ -196,13 +214,33 @@ function formatUsedTime(ts) {
 }
 
 export function InspirationTabView(ctx) {
-  const { flash, onSendToWorkflow, getActiveDraftPaths, usedTick } = ctx
+  const { flash, onSendToWorkflow, onZoom, getActiveDraftPaths, usedTick } = ctx
   const en = uiLang === 'en'
   const tr = (zh, eng) => (en ? eng : zh)
   const flashRef = React.useRef(flash)
   flashRef.current = flash
   const getActivePathsRef = React.useRef(getActiveDraftPaths)
   getActivePathsRef.current = getActiveDraftPaths
+  const openZoom = (rawUrl, caption, altText) => {
+    if (!rawUrl || !onZoom) return
+    onZoom({ src: proxySrc(rawUrl), caption: caption || '', alt: altText || '', fixed: true, zIndex: 10050 })
+  }
+  const renderZoomBtn = (rawUrl, caption, altText, iconSize = 15, decorative = false) => {
+    if (!rawUrl || !onZoom) return null
+    const label = tr('查看大图', 'View full image')
+    return h('button', {
+      type: 'button',
+      className: 'tw-insp-zoom-btn',
+      title: decorative ? undefined : label,
+      'aria-label': decorative ? undefined : label,
+      'aria-hidden': decorative ? true : undefined,
+      tabIndex: decorative ? -1 : undefined,
+      onClick: (e) => {
+        e.stopPropagation()
+        openZoom(rawUrl, caption, altText)
+      },
+    }, h(ZoomInIcon, { size: iconSize, strokeWidth: 2 }))
+  }
 
   const [subTab, setSubTab] = React.useState('character') // character | pose | costume | portrait | used | favorites
   const [stats, setStats] = React.useState(null)
@@ -1080,7 +1118,13 @@ export function InspirationTabView(ctx) {
             }, '×') : null,
           ),
           slotItem ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 } },
-            h('img', { src: proxySrc(thumb), alt: slotItem.label, style: { width: 42, height: 42, objectFit: 'cover', borderRadius: 6, flex: 'none', background: c.layer2 } }),
+            h('button', {
+              type: 'button',
+              className: 'tw-insp-slot-thumb-btn',
+              title: tr('查看大图', 'View full image'),
+              'aria-label': tr('查看大图', 'View full image'),
+              onClick: () => openZoom(resolveFullImageUrl(slotItem, key === 'pose' ? basket.useDepth : undefined, thumb), slotItem.label, slotItem.label),
+            }, h('img', { src: proxySrc(thumb), alt: slotItem.label, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } })),
             h('div', { style: { minWidth: 0, flex: 1 } },
               h('div', { style: { fontSize: 11.5, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, slotItem.label),
               key === 'pose' ? h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: c.text2, marginTop: 2, cursor: 'pointer' } },
@@ -1188,24 +1232,31 @@ export function InspirationTabView(ctx) {
     const thumb = item.type === 'pose'
       ? ((showDepth ? item.depth_thumbnail_url : item.thumbnail_url) || item.thumbnail_url || item.image_url)
       : (item.thumbnail_url || item.image_url)
+    const title = displayTitle(item, en)
+    const sub = displaySub(item, en)
+    const fullUrl = resolveFullImageUrl(item, showDepth, thumb)
+    const zoomCaption = [title, sub].filter(Boolean).join(' · ')
     return h('div', { key, className: 'tw-insp-card' },
-      h('button', {
-        type: 'button',
-        className: 'tw-insp-thumb-btn' + (item.type === 'character' ? ' is-landscape' : ''),
-        onClick: () => openDetail(item),
-      },
-      h('img', {
-        src: proxySrc(thumb),
-        loading: 'lazy',
-        alt: displayTitle(item, en),
-        className: 'tw-insp-thumb',
-      }),
-      item.is_nsfw ? h('span', { className: 'tw-insp-badge is-nsfw' }, '18+') : null,
-      showDepth ? h('span', { className: 'tw-insp-badge is-depth' }, 'DEPTH') : null,
+      h('div', { className: 'tw-insp-thumb-wrap' },
+        h('button', {
+          type: 'button',
+          className: 'tw-insp-thumb-btn' + (item.type === 'character' ? ' is-landscape' : ''),
+          onClick: () => openDetail(item),
+        },
+        h('img', {
+          src: proxySrc(thumb),
+          loading: 'lazy',
+          alt: title,
+          className: 'tw-insp-thumb',
+        }),
+        item.is_nsfw ? h('span', { className: 'tw-insp-badge is-nsfw' }, '18+') : null,
+        showDepth ? h('span', { className: 'tw-insp-badge is-depth' }, 'DEPTH') : null,
+        ),
+        renderZoomBtn(fullUrl, zoomCaption, title),
       ),
       h('div', { className: 'tw-insp-meta' },
-        h('div', { className: 'tw-insp-title', title: displayTitle(item, en) }, displayTitle(item, en)),
-        h('div', { className: 'tw-insp-sub' }, displaySub(item, en)),
+        h('div', { className: 'tw-insp-title', title }, title),
+        h('div', { className: 'tw-insp-sub' }, sub),
         h('div', { className: 'tw-insp-card-actions' },
           h('button', {
             type: 'button',
@@ -1232,20 +1283,25 @@ export function InspirationTabView(ctx) {
     const isRecipe = fav.kind === 'recipe'
     const thumb = fav.thumbnail_url || fav.image_url || ''
     const sendList = isRecipe ? (fav.refs || []) : [normalizeBasketItem(fav, fav.variant === 'depth')].filter(Boolean)
+    const firstRef = isRecipe ? firstRefOfEntry(fav) : fav
+    const fullUrl = thumb ? resolveFullImageUrl(firstRef, firstRef && firstRef.type === 'pose' ? Boolean(fav.useDepth || firstRef.variant === 'depth') : undefined, fav.image_url || thumb) : ''
     return h('div', { key: fav.id, className: 'tw-insp-card' },
-      h('button', {
-        type: 'button',
-        className: 'tw-insp-thumb-btn' + (!isRecipe && fav.type === 'character' ? ' is-landscape' : ''),
-        onClick: () => {
-          if (isRecipe) restoreFavoriteToBasket(fav)
-          else openDetail(fav)
+      h('div', { className: 'tw-insp-thumb-wrap' },
+        h('button', {
+          type: 'button',
+          className: 'tw-insp-thumb-btn' + (!isRecipe && fav.type === 'character' ? ' is-landscape' : ''),
+          onClick: () => {
+            if (isRecipe) restoreFavoriteToBasket(fav)
+            else openDetail(fav)
+          },
         },
-      },
-      thumb ? h('img', { src: proxySrc(thumb), loading: 'lazy', alt: fav.name, className: 'tw-insp-thumb' }) : null,
-      h('span', { className: 'tw-insp-badge' + (isRecipe ? ' is-recipe' : '') },
-        isRecipe
-          ? tr('配方 · ' + sendList.length + ' 图', 'Recipe · ' + sendList.length)
-          : assetTypeLabel(fav.type, tr)),
+        thumb ? h('img', { src: proxySrc(thumb), loading: 'lazy', alt: fav.name, className: 'tw-insp-thumb' }) : null,
+        h('span', { className: 'tw-insp-badge' + (isRecipe ? ' is-recipe' : '') },
+          isRecipe
+            ? tr('配方 · ' + sendList.length + ' 图', 'Recipe · ' + sendList.length)
+            : assetTypeLabel(fav.type, tr)),
+        ),
+        renderZoomBtn(fullUrl, fav.name, fav.name),
       ),
       h('div', { className: 'tw-insp-meta' },
         h('div', { className: 'tw-insp-title', title: fav.name }, fav.name),
@@ -1292,18 +1348,23 @@ export function InspirationTabView(ctx) {
       entry.useCount > 1 ? tr('用过 ' + entry.useCount + ' 次', entry.useCount + '×') : '',
       formatUsedTime(entry.usedAt),
     ].filter(Boolean).join(' · ')
+    const firstRef = single || firstRefOfEntry(entry)
+    const fullUrl = thumb ? resolveFullImageUrl(firstRef, firstRef && firstRef.type === 'pose' ? Boolean(entry.useDepth || firstRef.variant === 'depth') : undefined, entry.image_url || thumb) : ''
     return h('div', { key: entry.id, className: 'tw-insp-card' },
-      h('button', {
-        type: 'button',
-        className: 'tw-insp-thumb-btn' + (single && single.type === 'character' ? ' is-landscape' : ''),
-        onClick: () => restoreFavoriteToBasket(entry),
-      },
-      thumb
-        ? h('img', { src: proxySrc(thumb), loading: 'lazy', alt: displayName, className: 'tw-insp-thumb' })
-        : h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', padding: 12, fontSize: 11.5, color: c.text2, textAlign: 'center' } },
-          (entry.prompt || displayName).slice(0, 48)),
-      h('span', { className: 'tw-insp-badge' + (isRecipe ? ' is-recipe' : '') }, typeLabel),
-      entry.is_nsfw ? h('span', { className: 'tw-insp-badge is-nsfw', style: { left: 'auto', right: 6 } }, '18+') : null,
+      h('div', { className: 'tw-insp-thumb-wrap' },
+        h('button', {
+          type: 'button',
+          className: 'tw-insp-thumb-btn' + (single && single.type === 'character' ? ' is-landscape' : ''),
+          onClick: () => restoreFavoriteToBasket(entry),
+        },
+        thumb
+          ? h('img', { src: proxySrc(thumb), loading: 'lazy', alt: displayName, className: 'tw-insp-thumb' })
+          : h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', padding: 12, fontSize: 11.5, color: c.text2, textAlign: 'center' } },
+            (entry.prompt || displayName).slice(0, 48)),
+        h('span', { className: 'tw-insp-badge' + (isRecipe ? ' is-recipe' : '') }, typeLabel),
+        entry.is_nsfw ? h('span', { className: 'tw-insp-badge is-nsfw', style: { left: 'auto', right: 6 } }, '18+') : null,
+        ),
+        renderZoomBtn(fullUrl, displayName, displayName),
       ),
       h('div', { className: 'tw-insp-meta' },
         h('div', { className: 'tw-insp-title', title: displayName }, displayName),
@@ -1363,7 +1424,20 @@ export function InspirationTabView(ctx) {
       ),
       h('div', { className: 'tw-insp-modal-body' },
         h('div', { className: 'tw-insp-modal-media' },
-          h('img', { src: proxySrc(previewUrl), alt: displayTitle(base, en), style: { width: '100%', maxHeight: '58vh', objectFit: 'contain', borderRadius: 10, background: c.layer2 } }),
+          (() => {
+            const modalTitle = displayTitle(base, en)
+            const modalCaption = [modalTitle, base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(' · ')
+            return h('div', { className: 'tw-insp-modal-img-wrap' },
+              h('button', {
+                type: 'button',
+                className: 'tw-insp-modal-img-btn',
+                title: tr('查看大图', 'View full image'),
+                'aria-label': tr('查看大图', 'View full image'),
+                onClick: () => openZoom(previewUrl, modalCaption, modalTitle),
+              }, h('img', { src: proxySrc(previewUrl), alt: modalTitle, style: { display: 'block', width: '100%', maxHeight: '58vh', objectFit: 'contain' } })),
+              renderZoomBtn(previewUrl, modalCaption, modalTitle, 16, true),
+            )
+          })(),
           isPose ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 } },
             h('button', {
               type: 'button',

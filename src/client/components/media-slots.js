@@ -11,7 +11,7 @@ import {
   BOX,
   pathName,
 } from '../api.js'
-import { button } from './primitives.js'
+import { button, ZoomInIcon } from './primitives.js'
 
 // ComfyUI's LoadImage shape: one square, a plus when empty, the picture when
 // filled. The path is never shown; the file lives in the input folder.
@@ -94,13 +94,7 @@ boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
       background: 'rgba(0,0,0,0.38)', color: '#fff',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     },
-  }, h('svg', {
-    viewBox: '0 0 24 24', width: 36, height: 36, 'aria-hidden': true,
-    fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round',
-  },
-  h('circle', { cx: 10.5, cy: 10.5, r: 6.5 }),
-  h('path', { d: 'M15.6 15.6 L21 21' }),
-  h('path', { d: 'M8 10.5 H13 M10.5 8 V13' }))) : null,
+  }, h(ZoomInIcon, { size: 36, strokeWidth: 2 })) : null,
   showImage ? h('button', {
     type: 'button', title: '清除', className: 'tw-slot-clear',
     onClick: (event) => { event.stopPropagation(); onClear() },

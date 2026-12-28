@@ -14,6 +14,17 @@ import { API, c, mono } from '../api.js'
   h('path', { d: 'M2.5 9 H21.5 M2.5 15 H21.5', stroke: 'currentColor', strokeWidth: 1.1, opacity: 0.55 }))
 }
 
+function ZoomInIcon({ size = 16, strokeWidth = 1.9 } = {}) {
+  return h('svg', {
+    viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': true,
+    fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round',
+    style: { display: 'block' },
+  },
+  h('circle', { cx: 10.5, cy: 10.5, r: 6.5 }),
+  h('path', { d: 'M15.6 15.6 L21 21' }),
+  h('path', { d: 'M8 10.5 H13 M10.5 8 V13' }))
+}
+
 const chip = (label, tone) => h('span', {
   style: {
     display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 9px',
@@ -223,7 +234,10 @@ function MergeDialog({ paths, onMove, onRemove, onConfirm, onCancel }) {
     }, '开始合并'))))
 }
 
-function Lightbox({ file, onClose }) {
+function Lightbox({ file, src, caption, alt, fixed, zIndex, onClose }) {
+  const imgSrc = src || (file ? API + '/image?path=' + encodeURIComponent(file) : '')
+  const label = caption !== undefined ? caption : (file || '')
+  const isFilePath = !src && Boolean(file)
   const [view, setView] = React.useState({ scale: 1, x: 0, y: 0 })
   const [dragging, setDragging] = React.useState(false)
   const overlayRef = React.useRef(null)
@@ -231,9 +245,16 @@ function Lightbox({ file, onClose }) {
   const dragMovedRef = React.useRef(false)
   const suppressClickRef = React.useRef(false)
   React.useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    // Capture phase ensures Escape closes only the top-most lightbox without
+    // also dismissing an underlying modal (e.g. Inspiration detail modal).
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
   React.useEffect(() => {
     setView({ scale: 1, x: 0, y: 0 })
@@ -241,7 +262,7 @@ function Lightbox({ file, onClose }) {
     dragRef.current = null
     dragMovedRef.current = false
     suppressClickRef.current = false
-  }, [file])
+  }, [imgSrc])
   React.useEffect(() => {
     const node = overlayRef.current
     if (!node) return undefined
@@ -313,12 +334,20 @@ function Lightbox({ file, onClose }) {
     className: 'tw-panel-overlay',
     onClick: handleOverlayClick,
     style: {
-      background: 'rgba(0,0,0,0.72)', zIndex: 9999, overflow: 'hidden',
+      position: fixed ? 'fixed' : undefined,
+      background: 'rgba(0,0,0,0.72)', zIndex: zIndex || 9999, overflow: 'hidden',
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'zoom-out',
     },
   },
+  h('button', {
+    type: 'button',
+    className: 'tw-lightbox-close',
+    title: '关闭',
+    'aria-label': '关闭',
+    onClick: (event) => { event.stopPropagation(); onClose() },
+  }, '×'),
   h('img', {
-    src: API + '/image?path=' + encodeURIComponent(file), alt: '',
+    src: imgSrc, alt: alt || label || '',
     draggable: false,
     onPointerDown: startDrag,
     onPointerMove: moveDrag,
@@ -344,12 +373,17 @@ function Lightbox({ file, onClose }) {
       userSelect: 'none', touchAction: 'none',
     },
   }),
-  h('div', {
+  label ? h('div', {
     style: {
-      position: 'absolute', bottom: 18, left: 0, right: 0, textAlign: 'center',
-      color: '#fff', fontSize: 12, opacity: 0.85, fontFamily: mono, padding: '0 24px', wordBreak: 'break-all',
+      position: 'absolute', bottom: 18, left: '50%', transform: 'translateX(-50%)',
+      maxWidth: 'calc(100% - 48px)', textAlign: 'center',
+      color: '#fff', fontSize: 12, lineHeight: 1.4,
+      background: 'rgba(15,23,42,0.68)', backdropFilter: 'blur(4px)',
+      padding: '4px 12px', borderRadius: 8, wordBreak: 'break-word',
+      fontFamily: isFilePath ? mono : undefined,
+      pointerEvents: 'none',
     },
-  }, file))
+  }, label) : null)
 }
 
 function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
@@ -437,6 +471,7 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
 
 export {
   Icon,
+  ZoomInIcon,
   chip,
   button,
   field,
