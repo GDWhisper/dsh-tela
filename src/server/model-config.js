@@ -9,6 +9,7 @@ import {
   analyzeVersionCompatibility,
   rankCandidatesForPage,
   isIdeogramKind,
+  isFlux2SmallVae,
 } from '../../model-recipes.js'
 
 export function createModelConfigService(ctx) {
@@ -1051,6 +1052,9 @@ export function createModelConfigService(ctx) {
     }
     if (role === 'imageVae') {
       if (ideogram) {
+        if (isFlux2SmallVae(name)) {
+          return { state: 'wrong', message: 'Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道）；精简版 Flux.2 VAE（如 flux2-vae_small，384 通道）会导致解码器维度不匹配报错' }
+        }
         if (/flux2[_-]?vae/.test(name)) return { state: 'ok' }
         if (/video[_-]?vae|audio[_-]?vae|image[_-]?vae|ostris|minimax|seedvr|relayvsr|qwen/.test(name)) {
           return { state: 'wrong', message: 'Ideogram 4.6 需要 Flux.2 VAE（flux2-vae.safetensors），不能使用 H3 VAE' }

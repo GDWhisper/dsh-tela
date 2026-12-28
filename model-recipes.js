@@ -55,6 +55,11 @@ export function isIdeogramKind(pageId, kind) {
   return (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4'
 }
 
+export function isFlux2SmallVae(file) {
+  const name = baseNameLower(file)
+  return /flux2[_-]?vae.*[_.-](?:small|tiny|mini)(?:[_.-]|$)|flux2[_-]?(?:small|tiny|mini)[_-]?vae/.test(name)
+}
+
 function baseNameLower(file) {
   return path.basename(String(file || '')).toLowerCase()
 }
@@ -378,6 +383,9 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
 
   if (role === 'imageVae') {
     if (ideogram) {
+      if (isFlux2SmallVae(name)) {
+        return { compatible: 'wrong', score: -900, tier, badge: '精简版不兼容', note: 'Ideogram 4.6 需要完整版 flux2-vae.safetensors（约 321 MB，512 通道）；精简版（如 flux2-vae_small，384 通道）会导致解码器维度不匹配报错。' }
+      }
       if (/flux2[_-]?vae/.test(name)) {
         return { compatible: 'recommended', score: 160, tier: 'bf16', badge: '官方配套', note: 'Ideogram 4.6 配套 Flux.2 32-ch VAE' }
       }
@@ -688,6 +696,16 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
       roleLabel: '大模型',
       path: ckpt,
       message: 'Ideogram 4.6 仅支持 INT8（ideogram_4.6_int8_convrot）或 BF16（ideogram_4.6_bf16）主模型，不支持 INT4 或 NVFP4。',
+    })
+  }
+
+  // 0b. Hard guard: Ideogram 4.6 requires full Flux.2 VAE (512-ch decoder), not flux2-vae_small (384-ch).
+  if (ideogram && imageVae && isFlux2SmallVae(imageVae)) {
+    errors.push({
+      role: 'imageVae',
+      roleLabel: 'VAE（Flux.2）',
+      path: imageVae,
+      message: 'Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道，decoder.conv_in.bias 为 2048 字节）；当前选择的是精简版 Flux.2 VAE（384 通道），生图时会报维度不匹配错误。请改选 flux2-vae.safetensors。',
     })
   }
 

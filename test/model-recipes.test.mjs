@@ -8,6 +8,7 @@ import {
   checkpointMatchesPage,
   scoreCandidateForContext,
   buildRecommendedStacks,
+  isFlux2SmallVae,
   suggestCompanionsForCheckpoint,
   analyzeVersionCompatibility,
   rankCandidatesForPage,
@@ -388,6 +389,42 @@ test('Ideogram 4.6 stacks, ranking, companion pairing, and compatibility rules',
   assert.equal(nvfp4Ideo.errors.filter((e) => e.role === 'checkpoint').length, 1)
   assert.equal(nvfp4Ideo.errors.filter((e) => e.role === 'textEncoder').length, 1)
   assert.match(nvfp4Ideo.errors.find((e) => e.role === 'textEncoder').message, /INT8.*BF16/)
+
+  // Small Flux.2 VAE (384-ch decoder) must be blocked and never auto-paired over full flux2-vae.safetensors
+  assert.equal(isFlux2SmallVae('flux2-vae_small.safetensors'), true)
+  assert.equal(isFlux2SmallVae('flux2-vae.small.safetensors'), true)
+  assert.equal(isFlux2SmallVae('flux2_vae-tiny.safetensors'), true)
+  assert.equal(isFlux2SmallVae('flux2_small_vae.safetensors'), true)
+  assert.equal(isFlux2SmallVae('flux2-vae.safetensors'), false)
+  assert.equal(isFlux2SmallVae('flux2-vae-smallish.safetensors'), false)
+  assert.equal(isFlux2SmallVae('D:/m/small/flux2-vae.safetensors'), false)
+  const ideoWithSmallVae = {
+    ...ideoCandidates,
+    imageVae: [
+      { name: 'flux2-vae_small.safetensors', path: 'D:/m/vae/flux2-vae_small.safetensors', bytes: 238e6 },
+      ...ideoCandidates.imageVae,
+    ],
+  }
+  assert.equal(scoreCandidateForContext('image', 'ideogram4', 'imageVae', 'flux2-vae_small.safetensors').compatible, 'wrong')
+  const stacksWithSmall = buildRecommendedStacks('image', 'ideogram4', ideoWithSmallVae, rtx4090)
+  assert.match(stacksWithSmall[0].files.imageVae, /flux2-vae\.safetensors$/)
+  const pairedWithSmall = suggestCompanionsForCheckpoint(
+    'image', 'ideogram4',
+    'D:/m/diffusion_models/ideogram_4.6_int8_convrot.safetensors',
+    { checkpoint: 'D:/m/diffusion_models/ideogram_4.6_int8_convrot.safetensors', textEncoder: '', imageVae: '' },
+    [], ideoWithSmallVae, rtx4090,
+  )
+  assert.match(pairedWithSmall.files.imageVae, /flux2-vae\.safetensors$/)
+  const smallVaeCompat = analyzeVersionCompatibility('image', {
+    kind: 'ideogram4',
+    files: {
+      checkpoint: 'D:/m/diffusion_models/ideogram_4.6_int8_convrot.safetensors',
+      textEncoder: 'D:/m/text_encoders/qwen3vl_8b_int8_convrot.safetensors',
+      imageVae: 'D:/m/vae/flux2-vae_small.safetensors',
+    },
+  }, rtx4090)
+  assert.equal(smallVaeCompat.errors.filter((e) => e.role === 'imageVae').length, 1)
+  assert.match(smallVaeCompat.errors[0].message, /flux2-vae\.safetensors/)
 
   // Mixed INT8 + BF16 warning and BF16 low-VRAM warning
   const bf16Warn = analyzeVersionCompatibility('image', {

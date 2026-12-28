@@ -597,6 +597,7 @@ return Boolean(
   })
   const [redrawMaskOpen, setRedrawMaskOpen] = React.useState(false)
   const [imageProgress, setImageProgress] = React.useState(null)
+  const [imageOutcomes, setImageOutcomes] = React.useState({})
   const [imagePromptBusy, setImagePromptBusy] = React.useState(false)
   const [imagePromptUndo, setImagePromptUndo] = React.useState('')
   const [imageEditPromptBusy, setImageEditPromptBusy] = React.useState(false)
@@ -2083,6 +2084,7 @@ return Boolean(
     setImageRedrawRefs(['', ''])
     setRedrawMaskOpen(false)
     setImageProgress(null)
+    setImageOutcomes({})
     setImageResults([])
     setUpscaleSel({})
     setUpscaleExtra([])
@@ -3123,11 +3125,18 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
   const configPageInfo = modelPages[configTargetPage] || null
   const currentPageInfo = currentModelPageId ? (modelPages[currentModelPageId] || null) : null
   const currentPageNeedsConfig = pageModelNeedsConfig(currentPageInfo)
+  const currentPageKind = (currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind) || ''
   const navHint = currentPageNeedsConfig
     ? (currentPageInfo.summary.migrationPending
       ? '旧配置待确认：请在右侧「修改模型配置」里核对并勾选确认。'
       : '先完成模型配置：点右侧「修改模型配置」填写模型文件。')
-    : (TAB_HINTS[tab] || '')
+    : (currentPageKind === 'ideogram4' && tab === 'image'
+      ? '用 Ideogram 4.6 从文字生成图片；生成结果保存在输出目录的 image 文件夹。'
+      : (currentPageKind === 'ideogram4' && tab === 'imgedit'
+        ? '用 Ideogram 4.6 按参考图改图；结果和文生图保存在同一个 image 文件夹。'
+        : (currentPageKind === 'ideogram4' && tab === 'redraw'
+          ? '用 Ideogram 4.6 对单张底图重绘；结果保存在同一个 image 文件夹。'
+          : (TAB_HINTS[tab] || ''))))
   const startEngineAtPage = (targetPage, displayLabel) => run(async () => {
     await ensureEngineForPage(targetPage)
     const targetInfo = modelPages[targetPage]
@@ -3252,7 +3261,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     imageEditMP, imageEditName, imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings,
     imageEditPromptUndo, imageEditSeed, imageEditSources, imageField, imageMP, imageName,
     imageEditSnapback,
-    imagePageInfo, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawCount,
+    imagePageInfo, imageOutcomes, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawCount,
     imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask,
     imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert,
     imageRedrawName, imageRedrawPrompt, imageRedrawPromptBusy, imageRedrawPromptSettings,
@@ -3275,7 +3284,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
     setImageEditSnapback,
-    setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
     setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,

@@ -1210,6 +1210,18 @@ Object.assign(EN_DICT, {
   '8.8 GB；放 model\\text_encoders\\（无需 Plato Key）。': '8.8 GB; place in model\\text_encoders\\ (no Plato Key needed).',
   '16.4 GB；放 model\\text_encoders\\。': '16.4 GB; place in model\\text_encoders\\.',
   '321 MB；放 model\\vae\\；Ideogram 4.6 专用，不需要视频 VAE。': '321 MB; place in model\\vae\\; dedicated to Ideogram 4.6, no Video VAE needed.',
+  '精简版不兼容': 'Small variant incompatible',
+  'Ideogram 4.6 需要完整版 flux2-vae.safetensors（约 321 MB，512 通道）；精简版（如 flux2-vae_small，384 通道）会导致解码器维度不匹配报错。': 'Ideogram 4.6 requires the full flux2-vae.safetensors (~321 MB, 512-ch); small variants (such as flux2-vae_small, 384-ch) cause a decoder dimension mismatch error.',
+  'Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道，decoder.conv_in.bias 为 2048 字节）；当前选择的是精简版 Flux.2 VAE（384 通道），生图时会报维度不匹配错误。请改选 flux2-vae.safetensors。': 'Ideogram 4.6 requires the full flux2-vae.safetensors (512-ch, decoder.conv_in.bias = 2048 bytes); the selected small Flux.2 VAE (384-ch) fails with a dimension mismatch during generation. Select flux2-vae.safetensors instead.',
+  'Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道）；精简版 Flux.2 VAE（如 flux2-vae_small，384 通道）会导致解码器维度不匹配报错': 'Ideogram 4.6 requires the full flux2-vae.safetensors (512-ch); small Flux.2 VAEs (such as flux2-vae_small, 384-ch) cause a decoder dimension mismatch error',
+  '用 Ideogram 4.6 从文字生成图片；生成结果保存在输出目录的 image 文件夹。': 'Use Ideogram 4.6 to generate images from text; results are saved in the image folder inside the output directory.',
+  '用 Ideogram 4.6 按参考图改图；结果和文生图保存在同一个 image 文件夹。': 'Use Ideogram 4.6 to edit images from reference images; results are saved in the same image folder as Text to image.',
+  '用 Ideogram 4.6 对单张底图重绘；结果保存在同一个 image 文件夹。': 'Use Ideogram 4.6 to redraw a single base image; results are saved in the same image folder.',
+  '启动引擎中…': 'Starting engine…',
+  '正在启动或切换引擎，请稍候…': 'Starting or switching the engine, please wait…',
+  '生成中…': 'Generating…',
+  '上次生成失败：': 'Last generation failed: ',
+  '当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。': 'No new images generated on this tab yet; view saved images in the Image Library at top right.',
 })
 
 export { EN_DICT }

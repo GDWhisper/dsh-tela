@@ -1269,7 +1269,19 @@ You can let the plugin move the path and save, or continue saving with the curre
     "18.0 GB；放 model\\diffusion_models\\。": "18.0 GB; place in model\\diffusion_models\\.",
     "8.8 GB；放 model\\text_encoders\\（无需 Plato Key）。": "8.8 GB; place in model\\text_encoders\\ (no Plato Key needed).",
     "16.4 GB；放 model\\text_encoders\\。": "16.4 GB; place in model\\text_encoders\\.",
-    "321 MB；放 model\\vae\\；Ideogram 4.6 专用，不需要视频 VAE。": "321 MB; place in model\\vae\\; dedicated to Ideogram 4.6, no Video VAE needed."
+    "321 MB；放 model\\vae\\；Ideogram 4.6 专用，不需要视频 VAE。": "321 MB; place in model\\vae\\; dedicated to Ideogram 4.6, no Video VAE needed.",
+    "精简版不兼容": "Small variant incompatible",
+    "Ideogram 4.6 需要完整版 flux2-vae.safetensors（约 321 MB，512 通道）；精简版（如 flux2-vae_small，384 通道）会导致解码器维度不匹配报错。": "Ideogram 4.6 requires the full flux2-vae.safetensors (~321 MB, 512-ch); small variants (such as flux2-vae_small, 384-ch) cause a decoder dimension mismatch error.",
+    "Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道，decoder.conv_in.bias 为 2048 字节）；当前选择的是精简版 Flux.2 VAE（384 通道），生图时会报维度不匹配错误。请改选 flux2-vae.safetensors。": "Ideogram 4.6 requires the full flux2-vae.safetensors (512-ch, decoder.conv_in.bias = 2048 bytes); the selected small Flux.2 VAE (384-ch) fails with a dimension mismatch during generation. Select flux2-vae.safetensors instead.",
+    "Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道）；精简版 Flux.2 VAE（如 flux2-vae_small，384 通道）会导致解码器维度不匹配报错": "Ideogram 4.6 requires the full flux2-vae.safetensors (512-ch); small Flux.2 VAEs (such as flux2-vae_small, 384-ch) cause a decoder dimension mismatch error",
+    "用 Ideogram 4.6 从文字生成图片；生成结果保存在输出目录的 image 文件夹。": "Use Ideogram 4.6 to generate images from text; results are saved in the image folder inside the output directory.",
+    "用 Ideogram 4.6 按参考图改图；结果和文生图保存在同一个 image 文件夹。": "Use Ideogram 4.6 to edit images from reference images; results are saved in the same image folder as Text to image.",
+    "用 Ideogram 4.6 对单张底图重绘；结果保存在同一个 image 文件夹。": "Use Ideogram 4.6 to redraw a single base image; results are saved in the same image folder.",
+    "启动引擎中…": "Starting engine…",
+    "正在启动或切换引擎，请稍候…": "Starting or switching the engine, please wait…",
+    "生成中…": "Generating…",
+    "上次生成失败：": "Last generation failed: ",
+    "当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。": "No new images generated on this tab yet; view saved images in the Image Library at top right."
   });
 
   // src/client/i18n/dynamic-rules.js
@@ -1297,6 +1309,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^删除 (\d+) 张图片？$/, (match) => "Delete " + match[1] + " images?"],
       [/^删除 (\d+) 张$/, (match) => "Delete " + match[1]],
       [/^正在生成 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
+      [/^生成中 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
+      [/^已生成 (\d+) 张图片（用时 (\d+) 秒）$/, (match) => "Generated " + match[1] + (match[1] === "1" ? " image" : " images") + " (" + match[2] + "s)"],
+      [/^已生成：(.+?)（用时 (\d+) 秒）$/, (match) => "Generated: " + match[1] + " (" + match[2] + "s)"],
+      [/^已生成 (\d+) 张；第 (\d+) 张失败：(.+)$/, (match) => "Generated " + match[1] + (match[1] === "1" ? " image" : " images") + "; image " + match[2] + " failed: " + translateString2(match[3], false)],
+      [/^第 (\d+) 张失败：(.+)$/, (match) => "Image " + match[1] + " failed: " + translateString2(match[2], false)],
       [/^从扫描结果选择（共 (\d+) 个候选）$/, (match) => "Select from scan results (" + match[1] + " found)"],
       [/^从扫描结果选择（(\d+) 个匹配候选 \/ (\d+) 个不推荐）$/, (match) => "Select from scan results (" + match[1] + " matching / " + match[2] + " not recommended)"],
       [/^从扫描结果选择（(\d+) 个匹配候选）$/, (match) => "Select from scan results (" + match[1] + " matching)"],
@@ -14367,6 +14384,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageEditSources,
       imageMP,
       imageName,
+      imageOutcomes,
       imagePageInfo,
       imageProgress,
       imagePrompt,
@@ -14419,6 +14437,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageMP,
       setImageName,
       setImagePage,
+      setImageOutcomes,
       setImageProgress,
       setImagePrompt,
       setImagePromptBusy,
@@ -14631,11 +14650,23 @@ You can let the plugin move the path and save, or continue saving with the curre
           ...Array.isArray(imageResults) ? imageResults : [],
           ...readImageResults()
         ]);
-        await ensureEngineForPage(modelPageId);
+        let startedAt = Date.now();
+        let generating = false;
         let completed = 0;
         let lastName = "";
-        setImageProgress({ done: 0, total: count });
+        let lastPath = "";
+        setImageOutcomes((prev) => {
+          if (!prev || !prev[mode]) return prev;
+          const next = Object.assign({}, prev);
+          delete next[mode];
+          return next;
+        });
+        setImageProgress({ mode, phase: "starting", done: 0, total: count });
         try {
+          await ensureEngineForPage(modelPageId);
+          generating = true;
+          startedAt = Date.now();
+          setImageProgress({ mode, phase: "generating", done: 0, total: count });
           for (let index = 0; index < count; index += 1) {
             const payload = {
               prompt,
@@ -14667,6 +14698,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             if (generated.length) {
               const last = generated[generated.length - 1];
               lastName = last && last.name || lastName;
+              lastPath = last && last.path || lastPath;
             }
             completed += generated.length;
             sessionResults = normalizeImageResults([
@@ -14678,18 +14710,36 @@ You can let the plugin move the path and save, or continue saving with the curre
             } catch {
             }
             setImageResults(sessionResults);
-            setImageProgress({ done: completed, total: count });
+            setImageProgress({ mode, phase: "generating", done: completed, total: count });
           }
         } catch (error) {
-          if (count > 1) {
-            const reason = String(error && error.message || error);
-            throw new Error(completed > 0 ? "已生成 " + completed + " 张；第 " + (completed + 1) + " 张失败：" + reason : "第 1 张失败：" + reason);
-          }
+          const rawReason = String(error && error.message || error);
+          const finalMessage = generating && count > 1 ? completed > 0 ? "已生成 " + completed + " 张；第 " + (completed + 1) + " 张失败：" + rawReason : "第 1 张失败：" + rawReason : rawReason;
+          setImageOutcomes((prev) => Object.assign({}, prev, {
+            [mode]: {
+              ok: false,
+              at: Date.now(),
+              text: finalMessage
+            }
+          }));
+          if (generating && count > 1) throw new Error(finalMessage);
           throw error;
         } finally {
           setImageProgress(null);
         }
-        flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · " + (count > 1 ? "已生成 " + completed + " 张图片" : "已生成：" + (lastName || outputName)));
+        const elapsedS = Math.max(1, Math.round((Date.now() - startedAt) / 1e3));
+        const doneText = count > 1 ? "已生成 " + completed + " 张图片（用时 " + elapsedS + " 秒）" : "已生成：" + (lastName || outputName) + "（用时 " + elapsedS + " 秒）";
+        setImageOutcomes((prev) => Object.assign({}, prev, {
+          [mode]: {
+            ok: true,
+            at: Date.now(),
+            count: completed,
+            name: lastName || outputName,
+            path: lastPath,
+            text: doneText
+          }
+        }));
+        flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · " + doneText);
       }), "submitImage");
       const expandImagePrompt = /* @__PURE__ */ __name(() => run(async () => {
         const idea = modePrompt.trim();
@@ -14735,6 +14785,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         background: active ? c.layer1 : c.layer2,
         color: active ? c.text : c.text2
       }), "promptLanguageButton");
+      const modeProgress = imageProgress && imageProgress.mode === mode ? imageProgress : null;
+      const modeOutcome = imageOutcomes && imageOutcomes[mode] ? imageOutcomes[mode] : null;
+      const activeActionLabel = modeProgress ? modeProgress.phase === "starting" ? "启动引擎中…" : modeProgress.total > 1 ? "生成中 " + Math.min(modeProgress.total, modeProgress.done + 1) + " / " + modeProgress.total + "…" : "生成中…" : actionLabel;
       const latest = (Array.isArray(imageResults) ? imageResults : []).filter((row) => (row && row.mode ? row.mode : "text") === mode);
       return h(
         "div",
@@ -15210,7 +15263,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 borderTop: "1px solid " + c.border
               }
             },
-            button(actionLabel, submitImage, {
+            button(activeActionLabel, submitImage, {
               primary: true,
               disabled: busy || !imageConfigured || !promptReady || !sourceReady
             }),
@@ -15238,7 +15291,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { fontSize: 11.5, color: c.text2 } },
-              !imageConfigured ? isRedraw ? "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : "请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : busy ? imageProgress && imageProgress.total > 1 ? "正在生成 " + Math.min(imageProgress.total, imageProgress.done + 1) + " / " + imageProgress.total + "…" : "正在生成图片，请稍候…" : !sourceReady ? isEdit ? imageSizePending ? "正在读取参考图尺寸…" : "请先上传参考图" : "请先上传底图" : !promptReady ? "请先写提示词，或选择固定底稿" : ""
+              !imageConfigured ? isRedraw ? "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : "请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : busy ? modeProgress && modeProgress.phase === "starting" ? "正在启动或切换引擎，请稍候…" : modeProgress && modeProgress.total > 1 ? "正在生成 " + Math.min(modeProgress.total, modeProgress.done + 1) + " / " + modeProgress.total + "…" : "正在生成图片，请稍候…" : !sourceReady ? isEdit ? imageSizePending ? "正在读取参考图尺寸…" : "请先上传参考图" : "请先上传底图" : !promptReady ? "请先写提示词，或选择固定底稿" : ""
             ),
             h("div", { style: { flex: 1 } }),
             h("span", { style: { fontSize: 11, color: c.text2 } }, "PNG")
@@ -15249,9 +15302,52 @@ You can let the plugin move the path and save, or continue saving with the curre
             pages: modelPages,
             engine,
             workRunning: workInProgress
-          })
+          }),
+          modeOutcome ? h(
+            "div",
+            {
+              role: modeOutcome.ok ? "status" : "alert",
+              style: {
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
+                padding: "9px 12px",
+                borderRadius: 10,
+                fontSize: 12,
+                border: "1px solid " + (modeOutcome.ok ? c.ok : c.error),
+                background: c.layer2,
+                color: modeOutcome.ok ? c.text : c.error
+              }
+            },
+            h("span", {
+              style: {
+                width: 7,
+                height: 7,
+                borderRadius: 999,
+                flex: "0 0 auto",
+                background: modeOutcome.ok ? c.ok : c.error
+              }
+            }),
+            h(
+              "span",
+              {
+                style: { flex: "1 1 200px", minWidth: 0, overflowWrap: "anywhere" }
+              },
+              new Date(modeOutcome.at).toLocaleTimeString(),
+              " · ",
+              modeOutcome.ok ? null : "上次生成失败：",
+              modeOutcome.text
+            ),
+            modeOutcome.ok && modeOutcome.path ? h("button", {
+              type: "button",
+              className: "tw-file-btn",
+              onClick: /* @__PURE__ */ __name(() => setZoom({ path: modeOutcome.path }), "onClick"),
+              style: { padding: "3px 9px", fontSize: 11.5 }
+            }, "查看") : null
+          ) : null
         ),
-        latest.length ? h(
+        h(
           "section",
           {
             className: "tw-card",
@@ -15264,9 +15360,24 @@ You can let the plugin move the path and save, or continue saving with the curre
               "div",
               { style: { fontSize: 13, fontWeight: 600, color: c.text } },
               "生成结果（" + latest.length + "）"
-            )
+            ),
+            h("div", { style: { flex: 1 } }),
+            latest.length && state && state.imageDir ? h("button", {
+              type: "button",
+              className: "tw-file-btn",
+              onClick: /* @__PURE__ */ __name(() => run(async () => {
+                await call("POST", "/reveal", { path: state.imageDir });
+              }), "onClick"),
+              style: { padding: "4px 10px", fontSize: 11.5 }
+            }, "打开文件夹") : null,
+            h("button", {
+              type: "button",
+              className: "tw-file-btn",
+              onClick: /* @__PURE__ */ __name(() => setTab("images"), "onClick"),
+              style: { padding: "4px 10px", fontSize: 11.5 }
+            }, "图片库")
           ),
-          h("div", {
+          latest.length ? h("div", {
             style: {
               display: "grid",
               gap: 12,
@@ -15381,8 +15492,12 @@ You can let the plugin move the path and save, or continue saving with the curre
                 }
               }, resultFacts);
             })()
-          )))
-        ) : null
+          ))) : h(
+            "div",
+            { style: { fontSize: 12, color: c.text2, lineHeight: 1.6 } },
+            "当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。"
+          )
+        )
       );
     }, "imageView");
     const imageLibraryView = /* @__PURE__ */ __name(() => {
@@ -19674,6 +19789,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
     const [redrawMaskOpen, setRedrawMaskOpen] = import_react18.default.useState(false);
     const [imageProgress, setImageProgress] = import_react18.default.useState(null);
+    const [imageOutcomes, setImageOutcomes] = import_react18.default.useState({});
     const [imagePromptBusy, setImagePromptBusy] = import_react18.default.useState(false);
     const [imagePromptUndo, setImagePromptUndo] = import_react18.default.useState("");
     const [imageEditPromptBusy, setImageEditPromptBusy] = import_react18.default.useState(false);
@@ -21129,6 +21245,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageRedrawRefs(["", ""]);
       setRedrawMaskOpen(false);
       setImageProgress(null);
+      setImageOutcomes({});
       setImageResults([]);
       setUpscaleSel({});
       setUpscaleExtra([]);
@@ -22131,7 +22248,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const configPageInfo = modelPages[configTargetPage] || null;
     const currentPageInfo = currentModelPageId ? modelPages[currentModelPageId] || null : null;
     const currentPageNeedsConfig = pageModelNeedsConfig(currentPageInfo);
-    const navHint = currentPageNeedsConfig ? currentPageInfo.summary.migrationPending ? "旧配置待确认：请在右侧「修改模型配置」里核对并勾选确认。" : "先完成模型配置：点右侧「修改模型配置」填写模型文件。" : TAB_HINTS[tab] || "";
+    const currentPageKind = currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind || "";
+    const navHint = currentPageNeedsConfig ? currentPageInfo.summary.migrationPending ? "旧配置待确认：请在右侧「修改模型配置」里核对并勾选确认。" : "先完成模型配置：点右侧「修改模型配置」填写模型文件。" : currentPageKind === "ideogram4" && tab === "image" ? "用 Ideogram 4.6 从文字生成图片；生成结果保存在输出目录的 image 文件夹。" : currentPageKind === "ideogram4" && tab === "imgedit" ? "用 Ideogram 4.6 按参考图改图；结果和文生图保存在同一个 image 文件夹。" : currentPageKind === "ideogram4" && tab === "redraw" ? "用 Ideogram 4.6 对单张底图重绘；结果保存在同一个 image 文件夹。" : TAB_HINTS[tab] || "";
     const startEngineAtPage = /* @__PURE__ */ __name((targetPage, displayLabel) => run(async () => {
       await ensureEngineForPage(targetPage);
       const targetInfo = modelPages[targetPage];
@@ -22314,6 +22432,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageName,
       imageEditSnapback,
       imagePageInfo,
+      imageOutcomes,
       imageProgress,
       imagePrompt,
       imagePromptBusy,
@@ -22436,6 +22555,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageName,
       setImageEditSnapback,
       setImagePage,
+      setImageOutcomes,
       setImageProgress,
       setImagePrompt,
       setImagePromptBusy,

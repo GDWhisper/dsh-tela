@@ -13,7 +13,7 @@ export function createImageTabRenderers(ctx) {
     clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount,
     imageEditActive, imageEditAspect, imageEditCount, imageEditDims, imageEditMP, imageEditName,
     imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings, imageEditPromptUndo,
-    imageEditSeed, imageEditSnapback, imageEditSources, imageMP, imageName, imagePageInfo, imageProgress, imagePrompt,
+    imageEditSeed, imageEditSnapback, imageEditSources, imageMP, imageName, imageOutcomes, imagePageInfo, imageProgress, imagePrompt,
     imagePromptBusy, imagePromptUndo, imageRedrawCount, imageRedrawDenoise, imageRedrawDims,
     imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims,
     imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawName,
@@ -24,7 +24,7 @@ export function createImageTabRenderers(ctx) {
     setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageEditSnapback, setImageMP, setImageName,
-    setImagePage, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
     setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
@@ -215,11 +215,23 @@ export function createImageTabRenderers(ctx) {
         ...(Array.isArray(imageResults) ? imageResults : []),
         ...readImageResults(),
       ])
-      await ensureEngineForPage(modelPageId)
+      let startedAt = Date.now()
+      let generating = false
       let completed = 0
       let lastName = ''
-      setImageProgress({ done: 0, total: count })
+      let lastPath = ''
+      setImageOutcomes((prev) => {
+        if (!prev || !prev[mode]) return prev
+        const next = Object.assign({}, prev)
+        delete next[mode]
+        return next
+      })
+      setImageProgress({ mode, phase: 'starting', done: 0, total: count })
       try {
+        await ensureEngineForPage(modelPageId)
+        generating = true
+        startedAt = Date.now()
+        setImageProgress({ mode, phase: 'generating', done: 0, total: count })
         for (let index = 0; index < count; index += 1) {
           const payload = {
             prompt,
@@ -251,6 +263,7 @@ export function createImageTabRenderers(ctx) {
           if (generated.length) {
             const last = generated[generated.length - 1]
             lastName = (last && last.name) || lastName
+            lastPath = (last && last.path) || lastPath
           }
           completed += generated.length
           sessionResults = normalizeImageResults([
@@ -261,24 +274,42 @@ export function createImageTabRenderers(ctx) {
             window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(sessionResults))
           } catch { /* storage blocked */ }
           setImageResults(sessionResults)
-          setImageProgress({ done: completed, total: count })
+          setImageProgress({ mode, phase: 'generating', done: completed, total: count })
         }
       } catch (error) {
-        if (count > 1) {
-          const reason = String((error && error.message) || error)
-          throw new Error(completed > 0
-            ? '已生成 ' + completed + ' 张；第 ' + (completed + 1) + ' 张失败：' + reason
-            : '第 1 张失败：' + reason)
-        }
+        const rawReason = String((error && error.message) || error)
+        const finalMessage = generating && count > 1
+          ? (completed > 0
+            ? '已生成 ' + completed + ' 张；第 ' + (completed + 1) + ' 张失败：' + rawReason
+            : '第 1 张失败：' + rawReason)
+          : rawReason
+        setImageOutcomes((prev) => Object.assign({}, prev, {
+          [mode]: {
+            ok: false,
+            at: Date.now(),
+            text: finalMessage,
+          },
+        }))
+        if (generating && count > 1) throw new Error(finalMessage)
         throw error
       } finally {
         setImageProgress(null)
       }
-      flash(new Date().toLocaleTimeString() + ' · ' + (
-        count > 1
-          ? '已生成 ' + completed + ' 张图片'
-          : '已生成：' + (lastName || outputName)
-      ))
+      const elapsedS = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
+      const doneText = count > 1
+        ? '已生成 ' + completed + ' 张图片（用时 ' + elapsedS + ' 秒）'
+        : '已生成：' + (lastName || outputName) + '（用时 ' + elapsedS + ' 秒）'
+      setImageOutcomes((prev) => Object.assign({}, prev, {
+        [mode]: {
+          ok: true,
+          at: Date.now(),
+          count: completed,
+          name: lastName || outputName,
+          path: lastPath,
+          text: doneText,
+        },
+      }))
+      flash(new Date().toLocaleTimeString() + ' · ' + doneText)
     })
     const expandImagePrompt = () => run(async () => {
       const idea = modePrompt.trim()
@@ -327,6 +358,15 @@ export function createImageTabRenderers(ctx) {
     })
     // Results persist in one sessionStorage list, but each tab renders only
     // rows belonging to its own image mode.
+    const modeProgress = imageProgress && imageProgress.mode === mode ? imageProgress : null
+    const modeOutcome = imageOutcomes && imageOutcomes[mode] ? imageOutcomes[mode] : null
+    const activeActionLabel = modeProgress
+      ? (modeProgress.phase === 'starting'
+        ? '启动引擎中…'
+        : (modeProgress.total > 1
+          ? '生成中 ' + Math.min(modeProgress.total, modeProgress.done + 1) + ' / ' + modeProgress.total + '…'
+          : '生成中…'))
+      : actionLabel
     const latest = (Array.isArray(imageResults) ? imageResults : [])
       .filter((row) => (row && row.mode ? row.mode : 'text') === mode)
     return h('div', { style: { display: 'grid', gap: 16 } },
@@ -682,7 +722,7 @@ export function createImageTabRenderers(ctx) {
           paddingTop: 12, borderTop: '1px solid ' + c.border,
         },
       },
-        button(actionLabel, submitImage, {
+        button(activeActionLabel, submitImage, {
           primary: true,
           disabled: busy || !imageConfigured || !promptReady || !sourceReady,
         }),
@@ -706,10 +746,12 @@ export function createImageTabRenderers(ctx) {
               ? '请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）'
               : '请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）')
             : (busy
-              ? (imageProgress && imageProgress.total > 1
-                ? '正在生成 ' + Math.min(imageProgress.total, imageProgress.done + 1)
-                  + ' / ' + imageProgress.total + '…'
-                : '正在生成图片，请稍候…')
+              ? (modeProgress && modeProgress.phase === 'starting'
+                ? '正在启动或切换引擎，请稍候…'
+                : (modeProgress && modeProgress.total > 1
+                  ? '正在生成 ' + Math.min(modeProgress.total, modeProgress.done + 1)
+                    + ' / ' + modeProgress.total + '…'
+                  : '正在生成图片，请稍候…'))
               : (!sourceReady
                 ? (isEdit
                   ? (imageSizePending ? '正在读取参考图尺寸…' : '请先上传参考图')
@@ -720,15 +762,56 @@ export function createImageTabRenderers(ctx) {
       h(SubmitEngineHint, {
         pageId: modelPageId, taskLabel: modeLabel, pages: modelPages,
         engine, workRunning: workInProgress,
-      })),
-      latest.length ? h('section', {
+      }),
+      modeOutcome ? h('div', {
+        role: modeOutcome.ok ? 'status' : 'alert',
+        style: {
+          display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+          padding: '9px 12px', borderRadius: 10, fontSize: 12,
+          border: '1px solid ' + (modeOutcome.ok ? c.ok : c.error),
+          background: c.layer2,
+          color: modeOutcome.ok ? c.text : c.error,
+        },
+      },
+        h('span', {
+          style: {
+            width: 7, height: 7, borderRadius: 999, flex: '0 0 auto',
+            background: modeOutcome.ok ? c.ok : c.error,
+          },
+        }),
+        h('span', {
+          style: { flex: '1 1 200px', minWidth: 0, overflowWrap: 'anywhere' },
+        },
+          new Date(modeOutcome.at).toLocaleTimeString(),
+          ' · ',
+          modeOutcome.ok ? null : '上次生成失败：',
+          modeOutcome.text),
+        modeOutcome.ok && modeOutcome.path ? h('button', {
+          type: 'button', className: 'tw-file-btn',
+          onClick: () => setZoom({ path: modeOutcome.path }),
+          style: { padding: '3px 9px', fontSize: 11.5 },
+        }, '查看') : null) : null),
+      h('section', {
         className: 'tw-card',
         style: { padding: 16, display: 'grid', gap: 12 },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
         h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
-          '生成结果（' + latest.length + '）')),
-      h('div', {
+          '生成结果（' + latest.length + '）'),
+        h('div', { style: { flex: 1 } }),
+        latest.length && state && state.imageDir ? h('button', {
+          type: 'button', className: 'tw-file-btn',
+          onClick: () => run(async () => {
+            await call('POST', '/reveal', { path: state.imageDir })
+          }),
+          style: { padding: '4px 10px', fontSize: 11.5 },
+        }, '打开文件夹') : null,
+        h('button', {
+          type: 'button', className: 'tw-file-btn',
+          onClick: () => setTab('images'),
+          style: { padding: '4px 10px', fontSize: 11.5 },
+        }, '图片库')),
+      latest.length ? h('div', {
         style: {
           display: 'grid', gap: 12,
           gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
@@ -804,7 +887,9 @@ export function createImageTabRenderers(ctx) {
             },
           }, resultFacts)
         })())))
-      ) : null
+        : h('div', { style: { fontSize: 12, color: c.text2, lineHeight: 1.6 } },
+          '当前还没有本页新生成的图片；已保存的历史图片可在右上角「图片库」中查看。')
+      )
     )
   }
   const imageLibraryView = () => {
