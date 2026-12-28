@@ -623,7 +623,7 @@ function ensureStyles() {
     // Tab content transition, library return link, and anti-collapse loading skeletons.
     '.tw-tab-stage{min-width:0;animation:tw-tab-enter .16s ease-out}',
     '@keyframes tw-tab-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}',
-    '.tw-lib-back{height:28px;padding:0 10px;font-size:12px;border-radius:8px}',
+    '.tw-lib-back{height:28px;padding:0 12px;font-size:12px;border-radius:8px}',
     '.tw-lib-back:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
     '.tw-skel{border-radius:8px;background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-2)) 50%,var(--dsw-alias-bg-layer-2) 75%);background-size:200% 100%;animation:tw-skel-shimmer 1.3s ease-in-out infinite}',
     '@keyframes tw-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}',

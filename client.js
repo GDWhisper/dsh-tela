@@ -2121,7 +2121,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       // Tab content transition, library return link, and anti-collapse loading skeletons.
       ".tw-tab-stage{min-width:0;animation:tw-tab-enter .16s ease-out}",
       "@keyframes tw-tab-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}",
-      ".tw-lib-back{height:28px;padding:0 10px;font-size:12px;border-radius:8px}",
+      ".tw-lib-back{height:28px;padding:0 12px;font-size:12px;border-radius:8px}",
       ".tw-lib-back:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}",
       ".tw-skel{border-radius:8px;background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-2)) 50%,var(--dsw-alias-bg-layer-2) 75%);background-size:200% 100%;animation:tw-skel-shimmer 1.3s ease-in-out infinite}",
       "@keyframes tw-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}",
@@ -15754,36 +15754,39 @@ You can let the plugin move the path and save, or continue saving with the curre
         },
         h(
           "div",
-          { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 } },
-          returnOrigin && returnOrigin.fromTab !== "images" ? h("button", {
-            type: "button",
-            className: "tw-file-btn tw-lib-back",
-            onClick: /* @__PURE__ */ __name(() => returnFromLibrary && returnFromLibrary(), "onClick")
-          }, "← 返回" + returnOrigin.label) : null,
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 } },
           h(
             "div",
             { style: { fontSize: 13, fontWeight: 600, color: c.text } },
             "图片库（" + imagePageInfo.total + "）"
           ),
-          h("div", { style: { flex: 1 } }),
-          h("button", {
-            type: "button",
-            disabled: !imageDir,
-            onClick: /* @__PURE__ */ __name(() => run(async () => {
-              if (!imageDir) throw new Error("图片文件夹还没有创建");
-              await call("POST", "/reveal", { path: imageDir });
-            }), "onClick"),
-            style: {
-              padding: "5px 12px",
-              borderRadius: 8,
-              fontSize: 12,
-              cursor: imageDir ? "pointer" : "default",
-              opacity: imageDir ? 1 : 0.55,
-              border: "1px solid " + c.borderStrong,
-              background: c.layer2,
-              color: c.text
-            }
-          }, "打开文件夹")
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" } },
+            returnOrigin && returnOrigin.fromTab !== "images" ? h("button", {
+              type: "button",
+              className: "tw-file-btn tw-lib-back",
+              onClick: /* @__PURE__ */ __name(() => returnFromLibrary && returnFromLibrary(), "onClick")
+            }, "← 返回" + returnOrigin.label) : null,
+            h("button", {
+              type: "button",
+              disabled: !imageDir,
+              onClick: /* @__PURE__ */ __name(() => run(async () => {
+                if (!imageDir) throw new Error("图片文件夹还没有创建");
+                await call("POST", "/reveal", { path: imageDir });
+              }), "onClick"),
+              style: {
+                padding: "5px 12px",
+                borderRadius: 8,
+                fontSize: 12,
+                cursor: imageDir ? "pointer" : "default",
+                opacity: imageDir ? 1 : 0.55,
+                border: "1px solid " + c.borderStrong,
+                background: c.layer2,
+                color: c.text
+              }
+            }, "打开文件夹")
+          )
         ),
         h(
           "div",
@@ -17279,33 +17282,36 @@ You can let the plugin move the path and save, or continue saving with the curre
       },
       h(
         "div",
-        { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 } },
-        returnOrigin && returnOrigin.fromTab !== "outputs" ? h("button", {
-          type: "button",
-          className: "tw-file-btn tw-lib-back",
-          onClick: /* @__PURE__ */ __name(() => returnFromLibrary && returnFromLibrary(), "onClick")
-        }, "← 返回" + returnOrigin.label) : null,
+        { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 } },
         h(
           "div",
           { style: { fontSize: 13, fontWeight: 600, color: c.text } },
           "视频库（" + pageInfo.total + "）"
         ),
-        h("div", { style: { flex: 1 } }),
-        h("button", {
-          type: "button",
-          onClick: /* @__PURE__ */ __name(() => run(async () => {
-            await call("POST", "/reveal", { path: state && state.videoDir || engine.output });
-          }), "onClick"),
-          style: {
-            padding: "5px 12px",
-            borderRadius: 8,
-            fontSize: 12,
-            cursor: "pointer",
-            border: "1px solid " + c.borderStrong,
-            background: c.layer2,
-            color: c.text
-          }
-        }, "打开文件夹")
+        h(
+          "div",
+          { style: { display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginLeft: "auto" } },
+          returnOrigin && returnOrigin.fromTab !== "outputs" ? h("button", {
+            type: "button",
+            className: "tw-file-btn tw-lib-back",
+            onClick: /* @__PURE__ */ __name(() => returnFromLibrary && returnFromLibrary(), "onClick")
+          }, "← 返回" + returnOrigin.label) : null,
+          h("button", {
+            type: "button",
+            onClick: /* @__PURE__ */ __name(() => run(async () => {
+              await call("POST", "/reveal", { path: state && state.videoDir || engine.output });
+            }), "onClick"),
+            style: {
+              padding: "5px 12px",
+              borderRadius: 8,
+              fontSize: 12,
+              cursor: "pointer",
+              border: "1px solid " + c.borderStrong,
+              background: c.layer2,
+              color: c.text
+            }
+          }, "打开文件夹")
+        )
       ),
       h(
         "div",

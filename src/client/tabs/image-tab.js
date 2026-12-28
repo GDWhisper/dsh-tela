@@ -1030,27 +1030,27 @@ export function createImageTabRenderers(ctx) {
         boxShadow: '0 1px 3px rgba(0,0,0,0.07)', padding: 16,
       },
     },
-    h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 4 } },
-      returnOrigin && returnOrigin.fromTab !== 'images' ? h('button', {
-        type: 'button',
-        className: 'tw-file-btn tw-lib-back',
-        onClick: () => returnFromLibrary && returnFromLibrary(),
-      }, '← 返回' + returnOrigin.label) : null,
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 } },
       h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
         '图片库（' + imagePageInfo.total + '）'),
-      h('div', { style: { flex: 1 } }),
-      h('button', {
-        type: 'button', disabled: !imageDir,
-        onClick: () => run(async () => {
-          if (!imageDir) throw new Error('图片文件夹还没有创建')
-          await call('POST', '/reveal', { path: imageDir })
-        }),
-        style: {
-          padding: '5px 12px', borderRadius: 8, fontSize: 12,
-          cursor: imageDir ? 'pointer' : 'default', opacity: imageDir ? 1 : 0.55,
-          border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
-        },
-      }, '打开文件夹')),
+      h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' } },
+        returnOrigin && returnOrigin.fromTab !== 'images' ? h('button', {
+          type: 'button',
+          className: 'tw-file-btn tw-lib-back',
+          onClick: () => returnFromLibrary && returnFromLibrary(),
+        }, '← 返回' + returnOrigin.label) : null,
+        h('button', {
+          type: 'button', disabled: !imageDir,
+          onClick: () => run(async () => {
+            if (!imageDir) throw new Error('图片文件夹还没有创建')
+            await call('POST', '/reveal', { path: imageDir })
+          }),
+          style: {
+            padding: '5px 12px', borderRadius: 8, fontSize: 12,
+            cursor: imageDir ? 'pointer' : 'default', opacity: imageDir ? 1 : 0.55,
+            border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
+          },
+        }, '打开文件夹'))),
     h('div', { style: { fontSize: 11.5, color: c.text2, marginBottom: 10, fontFamily: mono, wordBreak: 'break-all' } },
       imageDir ? '输出到 tela 安装文件夹下的 output\\image' : ''),
     h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 } },
