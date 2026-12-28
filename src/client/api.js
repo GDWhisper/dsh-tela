@@ -294,6 +294,7 @@ const TAB_HINTS = {
   outputs: '播放、查看、删除和合并已经保存的视频。',
   images: '查看、打开文件夹和删除已经保存的图片。',
   history: '查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。',
+  inspiration: '浏览 POSE & CHARACTER Atlas 角色卡、姿势/深度图、服装与人像，自由搭配或收藏并一键发送到各工作流。',
   logs: '查看引擎运行日志；启动或切换异常时先看这里。',
 }
 function engineSessionText(pages, engine) {

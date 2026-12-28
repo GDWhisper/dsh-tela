@@ -110,6 +110,7 @@ import { renderRemakeTab } from './tabs/remake-tab.js'
 import { renderSceneTab } from './tabs/scene-tab.js'
 import { renderLibraryTab } from './tabs/library-tab.js'
 import { renderHistoryTab } from './tabs/history-tab.js'
+import { renderInspirationTab } from './tabs/inspiration-tab.js'
 import { MetaDetailModal } from './modals/meta-detail-modal.js'
 import { renderPresetModal } from './modals/preset-modal.js'
 import { renderEngineSettingsModal, renderWorkbenchSettingsModal } from './modals/settings-modals.js'
@@ -2277,6 +2278,129 @@ return Boolean(
       : '已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成', c.ok)
   })
 
+  const sendInspirationToWorkflow = async ({ target, items, prompt, label }) => {
+    const en = uiLang === 'en'
+    const originTab = tabRef.current
+    const list = Array.isArray(items) ? items : []
+    const downloaded = []
+    if (target !== 'image' && list.length > 0) {
+      const out = await call('POST', '/inspiration/download', {
+        items: list.map((it) => ({
+          type: it.type,
+          id: it.id,
+          url: it.image_url,
+          variant: it.variant === 'depth' ? 'depth' : 'default',
+          label: it.label || '',
+        })),
+      })
+      const files = Array.isArray(out && out.files) ? out.files : []
+      for (const f of files) {
+        if (f && f.path) downloaded.push(f.path)
+      }
+      if (!downloaded.length) {
+        throw new Error(en ? 'No reference images downloaded.' : '未能下载到参考图')
+      }
+    }
+    const shouldNavigate = tabRef.current === originTab
+    if (shouldNavigate) {
+      if (panelRootRef.current) tabScrollRef.current[tabRef.current] = panelRootRef.current.scrollTop
+      setReturnOrigin(null)
+      pendingScrollRef.current = { kind: 'top' }
+    }
+
+    if (target === 'imgedit') {
+      const nextSlots = downloaded.slice(0, IMAGE_EDIT_MAX_REFS)
+      while (nextSlots.length < 2) nextSlots.push('')
+      setImageEditSources(nextSlots)
+      setImageEditDims({})
+      setImageEditActive(0)
+      if (prompt) {
+        setImageEditPromptUndo(imageEditPrompt.trim() ? imageEditPrompt : '')
+        setImageEditPrompt(prompt)
+      }
+      if (shouldNavigate) setTab('imgedit')
+      flash(en
+        ? ('Sent ' + downloaded.length + ' reference image(s) to Image Edit.')
+        : ('已将 ' + downloaded.length + ' 张参考图' + (prompt ? '与配方提示词' : '') + '发送到图生图'), c.ok)
+      return
+    }
+    if (target === 'image') {
+      if (prompt) {
+        setImagePromptUndo(imagePrompt.trim() ? imagePrompt : '')
+        setImagePrompt(prompt)
+      }
+      if (shouldNavigate) setTab('image')
+      flash(en ? 'Sent prompt to Text-to-Image.' : '已将提示词发送到文生图', c.ok)
+      return
+    }
+    if (target === 'ref') {
+      const refs = downloaded.slice(0, 9)
+      setDrafts((prev) => {
+        const bucket = prev.ref || { version: 2, shots: [] }
+        const shots = Array.isArray(bucket.shots) ? bucket.shots : []
+        const previous = shots[shots.length - 1]
+        const fresh = newShot('auto')
+        if (previous) {
+          for (const key of ['ratio', 'mp', 'seconds', 'audio', 'manual', 'sizeText', 'framesText']) {
+            if (previous[key] !== undefined) fresh[key] = previous[key]
+          }
+        }
+        fresh.seed = '-1'
+        fresh.name = label ? String(label).slice(0, 32) : ''
+        if (prompt) fresh.prompt = prompt
+        refs.forEach((p, idx) => { fresh['ref' + (idx + 1)] = p })
+        return Object.assign({}, prev, {
+          ref: Object.assign({}, bucket, { shots: [fresh].concat(shots) }),
+        })
+      })
+      if (shouldNavigate) setTab('ref')
+      flash(en
+        ? ('Created Reference shot with ' + refs.length + ' image(s).')
+        : ('已新建参考图镜头（在最上面）：已填入 ' + refs.length + ' 张参考图' + (prompt ? '与 <Picture N> 提示词' : '')), c.ok)
+      return
+    }
+    if (target === 'fl-first' || target === 'fl-last') {
+      const filePath = downloaded[0]
+      setDrafts((prev) => {
+        const bucket = prev.fl || { version: 2, shots: [] }
+        const shots = Array.isArray(bucket.shots) ? bucket.shots : []
+        const previous = shots[shots.length - 1]
+        const fresh = newShot('generate')
+        if (previous) {
+          for (const key of ['ratio', 'mp', 'seconds', 'audio', 'manual', 'sizeText', 'framesText']) {
+            if (previous[key] !== undefined) fresh[key] = previous[key]
+          }
+        }
+        if (fresh.audio === 'auto') fresh.audio = 'generate'
+        fresh.seed = '-1'
+        fresh.name = label ? String(label).slice(0, 32) : ''
+        if (prompt) fresh.prompt = prompt
+        if (target === 'fl-last') fresh.last = filePath
+        else fresh.first = filePath
+        return Object.assign({}, prev, {
+          fl: Object.assign({}, bucket, { shots: [fresh].concat(shots) }),
+        })
+      })
+      if (shouldNavigate) setTab('fl')
+      flash(en
+        ? ('Created First/Last shot with ' + (target === 'fl-last' ? 'last' : 'first') + ' frame.')
+        : ('已新建首尾帧镜头（在最上面）：已填入' + (target === 'fl-last' ? '尾帧' : '首帧')), c.ok)
+      return
+    }
+    if (target === 'remake') {
+      const nextRefs = normalizeRefSlots(
+        downloaded.slice(0, 4).map((p) => ({ path: p, pin: '' })),
+        4,
+      )
+      setRemakeRefs(nextRefs)
+      setRemakeActiveRef(0)
+      if (shouldNavigate) setTab('remake')
+      flash(en
+        ? ('Sent ' + Math.min(4, downloaded.length) + ' reference image(s) to Person Replacement.')
+        : ('已将 ' + Math.min(4, downloaded.length) + ' 张参考图填入人物替换'), c.ok)
+    }
+  }
+
   // The same task rows are used by every page: keyframe shots, Viggle
   // remake and scene replacements all get the same preview/save/discard/continue
   // actions instead of page-specific result cards.
@@ -3061,7 +3185,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
   // 首尾帧 and 参考图 are separate queues: different checkpoint, different
   // material, and a preset that only applies after a restart.
   const tabs = [['fl', '首尾帧'], ['ref', '参考图'], ['image', '文生图'], ['imgedit', '图生图'], ['redraw', '重绘'], ['feature', '长视频'], ['remake', '人物替换'], ['scene', '场景替换'], ['upscale', '超分']]
-  const utilityTabs = [['outputs', '视频库'], ['images', '图片库'], ['history', '生成历史'], ['logs', '引擎日志']]
+  const utilityTabs = [['inspiration', '灵感'], ['outputs', '视频库'], ['images', '图片库'], ['history', '生成历史'], ['logs', '引擎日志']]
   const tabLabelOf = (targetId) => {
     const match = tabs.concat(utilityTabs).find(([id]) => id === targetId)
     return match ? match[1] : targetId
@@ -3846,6 +3970,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       tab === 'outputs' ? renderLibraryTab(panelViewCtx) : null,
       tab === 'images' ? imageLibraryView() : null,
       tab === 'history' ? renderHistoryTab(panelViewCtx) : null,
+      tab === 'inspiration' ? renderInspirationTab({ flash, onSendToWorkflow: sendInspirationToWorkflow }) : null,
   tab === 'feature' ? longVideoView() : null,
   tab === 'image' ? imageView('text') : null,
   tab === 'imgedit' ? imageView('edit') : null,

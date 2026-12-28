@@ -52,13 +52,13 @@ var __dshTelaPlugin = (() => {
   __export(entry_exports, {
     default: () => entry_default
   });
-  var import_react20 = __toESM(require_react(), 1);
+  var import_react21 = __toESM(require_react(), 1);
 
   // src/client/i18n/runtime.js
   var import_react = __toESM(require_react(), 1);
 
   // src/client/i18n/en-dict.js
-  var EN_DICT = { "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到 tela 安装文件夹下的 model\\vae 里。": "ComfyUI users: open ComfyUI's vae folder and copy minimax_h3_video_vae_*.safetensors and minimax_h3_audio_vae_fp32.safetensors into model\\vae in the tela installation folder.", "ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "Once ComfyUI users set the ComfyUI model directory, those models are used automatically and don't need to be downloaded; if you can't find them there, you can also copy the text encoder files into model\\text_encoders in the tela installation folder.", " 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。": " developed the local MiniMax-H3 video generation engine. Tela Workbench just wraps it as an easier-to-use panel in DSH; the actual inference, models, presets, and video generation all come from tela.", " 放参考图（最多 9 张）、参考视频、参考音频，写六段式提示词；参考图会按顺序对应 <Picture 1>、<Picture 2> 等标签。": " add reference images (up to 9), reference videos, and reference audio, then write a six-part prompt; reference images correspond in order to <Picture 1>, <Picture 2>, etc.", "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）": "· INT8 main model: qwen3vl_32b_minimax_h3_int8_convrot.safetensors (about 27 GB)", "模型放在别的位置（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 里）？那就填「模型目录」那一格。": 'Models stored elsewhere (neither in model under the tela installation folder nor in ComfyUI)? Then fill in the "Model directory" field.', "1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，保存后会自动扫描。": `1. Open "Path settings" and enter ComfyUI's models folder in "ComfyUI model directory"; it will scan automatically after saving.`, "1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。": '1. In the engine section, click "One-click download and install" and choose an installation folder (drive D recommended). The plugin will automatically install tela and ffmpeg.', " 里 agent-default-model 的 provider / model 两行，然后重启 DSH。": " and set the agent-default-model provider / model lines, then restart DSH.", " 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成": " connects the local tela (the local video generation engine for MiniMax-H3) to DSH. After installation, you can do the following in the panel with just mouse clicks: ", "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors": "· Audio VAE: e.g. minimax_h3_audio_vae_fp32.safetensors", "采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）": "Sampling steps table (defaults to 6-step sampling for the pika H3 build; leave empty to use the default; any custom values must decrease and end with 0)", "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。": "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below.", "「钉帧」把这张固定到某一帧；留空表示不固定。参考帧必须是画过的角色，不是原视频的截图。": '"Pin frame" holds this image at a specific frame; leave empty for no pin. Reference frames must be drawn characters, not screenshots from the original video.', "2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的；不需要复制。": "2. The main model, LoRA, and text encoder can be reused directly from ComfyUI; no need to copy them.", "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）": "(Width and height are rounded to the nearest multiple of 32, same as ComfyUI; frame count follows 17n+5 as required by the H3 model)", "提示词里用 <Audio 1> 指定说话人；有音频时提交会自动切到「生成音频」": 'Use <Audio 1> in the prompt to specify the speaker; when audio is present, submitting automatically switches to "Generate audio"', "tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。": "tela is the underlying video/audio generation engine and must be installed separately first (about 500 MB).", "4. 点「启动引擎」，等它显示就绪，去首尾帧页或参考图页提交第一条视频。": '4. Click "Start engine", wait until it shows ready, then go to the First/Last Frames tab or Reference Images tab to submit your first video.', "新用户（没用过 ComfyUI，本机也没安装 MiniMax 相关模型）": "New users (never used ComfyUI and no MiniMax models installed locally)", "后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量": "Later segments still have prompts; clear or delete them in the segment list first, then reduce the number of segments", "重新查找 tela.exe 并读取 tela doctor 报告": "Find tela.exe again and read the tela doctor report", "六段式提示词：说明人物保留、背景按 <Picture 1> 替换": "Six-part prompt: explain that the person is kept and the background is replaced with <Picture 1>", "需要 MiniMax H3 的视频 VAE 和音频 VAE：": "Requires the MiniMax H3 video VAE and audio VAE:", "上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库）": "An upscale process left over from the previous session is still running (the file will appear in the video library when it finishes)", "显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）": "VRAM limit: cap engine usage to leave room for other programs (takes effect after restarting the engine)", "取一段做新的引导视频（Viggle 建议 3–12 秒）": "Take a segment as the new guide video (Viggle recommends 3–12 s)", "2. 如果模型放在别处，把实际路径填进「模型目录」。": '2. If the models are stored elsewhere, enter the actual path in "Model directory".', "$d.Description = '选择安装文件夹'": "$d.Description = 'Select installation folder'", "清空页面里填写的草稿（不会动配置和已生成的文件）": "Clear the draft entered on this page (configuration and generated files are not affected)", "很慢或卡住可以取消，改用「打开发布页」手动下载": `If it's very slow or stuck, you can cancel and use "Open release page" to download manually`, "分段长文（每段以「片段1：」「片段2：」开头）": "Segmented script (each clip starts with 片段1： or 片段2：)", "_fp32.safetensors）：请放到 ": "_fp32.safetensors): please place it in ", "还没有安装 tela：先点「一键下载并安装」": `tela isn't installed yet: click "One-click download and install" first`, "把长文拆成片段，检查后一次性生成整条长视频": "Split the script into segments, review them, then generate the whole long video in one go", "关闭之后这些修改（包括文本编码器）会丢掉。": "Closing will discard these changes (including the text encoder).", "点一下，自动拆成片段并填到下面的提示词框": "Click to automatically split into segments and fill them into the prompt boxes below", "第 0 步：先切到「场景替换」并启动引擎": 'Step 0: first switch to "Scene replacement" and start the engine', "模型（INT4，16G 显存推荐）：": "Models (INT4, recommended for 16G VRAM):", "第 0 步：先切到「人物替换」并启动引擎": 'Step 0: first switch to "Person replacement" and start the engine', "# 由插件的预设配置生成，可直接修改": "# Generated from the plugin's preset configuration; you can edit it directly", " · 已请求停止（当前段跑完后停）": " · Stop requested (will stop after the current segment finishes)", "还没有配置模型，先去点「配置模型」": 'No models configured yet; click "Configure models" first', " 帧），请在第 ② 步点「裁到 ": ' frames); in Step ②, click "Trim to ', "还没选择（列表里能找到就不用选）": "Not selected yet (no need if you can find it in the list)", "整体想法（你写一句或一段故事）": "Overall idea (write a sentence or a short story)", "视频库是空的，先出片或拖入文件": "The video library is empty; generate a video or drag files in first", "当前模型不支持读图，只用了文字": "The current model doesn't support image input, so only text was used", "打开 tela 官方项目主页": "Open the official tela project page", "根据第 1 段首帧画面，写 ": "Using the first frame of segment 1, write ", " 秒；提示词时间范围要写到 ": " s; the prompt's time range must reach ", "所有文件 (*.*)|*.*": "All files (*.*)|*.*", "原来就用 tela 的用户": "Existing tela users", "长视频至少需要 2 个片段": "Long videos need at least 2 segments", "正在生成 / 已完成的视频": "Videos generating / completed", "下载 ffmpeg 失败：": "Failed to download ffmpeg: ", "至少需要 2 个存在的视频": "At least 2 existing videos are required", "INT4 VAE 下载页": "INT4 VAE download page", "首帧：不用（纯文字开头）": "First frame: none (text-only start)", "· 视频库：勾选状态\n\n": "· Video library: selection state\n\n", "没有附件服务，只用了文字": "No attachment service available; only text was used", "结束时间必须大于开始时间": "End time must be later than start time", "至少要拆出 2 个片段": "Must split into at least 2 segments", "第 1 段首帧（可选）": "Segment 1 first frame (optional)", "只能拖入 mp4 文件": "Only mp4 files can be dropped here", "先做第 ④ 步的提示词": "Complete the prompt in Step ④ first", "加速开关（spark）": "Acceleration switch (spark)", "只能合并视频库里的视频": "Only videos from the video library can be merged", "INT4 模型下载页": "INT4 model download page", "已上传第 1 段首帧": "Segment 1 first frame uploaded", "环境就绪：tela ": "Environment ready: tela ", "纯文字 AI 写长文": "Text-only AI long script", "拖入 mp4 也可以": "You can also drop an mp4 here", " 秒（跟随引导视频）": " s (follows guide video)", "cfg（一般不用改）": "cfg (usually no need to change)", "GitHub 返回 ": "GitHub returned ", "引擎没有返回这个视频": "The engine did not return this video", "tela 项目地址": "tela project URL", "（已读取首帧图片）": " (first frame image read)", "。更换方法：编辑 ": ". To change this, edit ", "已转成 24fps": "Converted to 24fps", "（dsh 工作台）": " (dsh Workbench)", "现在没有在跑长视频": "No long video is running right now", "怎么打开这个面板": "How to open this panel", "INT4 下载页": "INT4 download page", "没有找到放大模型": "No upscale models found", "源文件（视频库）": "Source file (video library)", "已保存到视频库：": "Saved to video library: ", "或把视频拖到这里": "or drag a video here", "不支持的显存上限": "Unsupported VRAM limit", "上传图片/视频": "Upload image/video", "已粘贴为目标帧": "Pasted as target frame", "已刷新当前数据": "Current data refreshed", "拆分长文到片段": "Split script into clips", "已完成的长视频": "Completed long videos", "⚠ 这块显卡（": "⚠ This GPU (", "先做第 ① 步": "Complete Step ① first", " 页 · 共 ": " page · total ", "（引擎未启动）": " (engine not started)", "引擎没有在运行": "The engine is not running", "收到 0 字节": "Received 0 bytes", "正在验证版本": "Verifying version", "选择文件夹…": "Choose folder…", "，点右边按钮": ", click the button on the right", "名称（可选）": "Name (optional)", "跟随引导视频": "Match guide video", "先选引导视频": "Select a guide video first", "没有种子记录": "No seed recorded", "不保存，关闭": "Close without saving", "太大（上限 ": " too large (limit ", "路径不存在：": "Path does not exist: ", " 版本 v": " version v", "草稿里有 ": "The draft has ", "时长（秒）": "Duration (s)", "停止长视频": "Stop long video", " 帧 · ": " frames · ", "可以提交了": "Ready to submit", "打开文件夹": "Open folder", "下一页 ›": "Next page ›", "文本编码器": "Text encoder", "合并失败：": "Merge failed: ", "文件不存在": "File not found", "上传超时": "Upload timed out", "放大查看": "View larger", "启动中…": "Starting…", "环境就绪": "Environment ready", "取消安装": "Cancel installation", "扫描中…": "Scanning…", "未知类型": "unknown type", "，但缺 ": ", but missing ", "已完成 ": "Completed ", "参考图-": "Reference image-", "引擎日志": "Engine logs", "已加入 ": "Added ", " 帧）：": "):", "参考帧 ": "Reference frame ", "已生成：": "Generated: ", "场景替换-": "scene-replacement-", "取消选中": "Deselect", "保存时间": "Saved at", "长视频-": "Long video-", "  片段": "  片段", "未检测": "Not detected", "显存 ": "VRAM ", "缺少：": "Missing: ", "渲染中": "Rendering", "失败：": "Failed: ", "文件夹": "Folder", "已选 ": "Selected ", "预计 ": "Est. ", "（第 ": " (frame ", " 帧）": ")", "清除": "Clear", "移除": "Remove", "下移": "Move down", "停止": "Stop", "失败": "Failed", "播放": "Play", "图片": "Image", "准备": "Preparing", "人物替换": "Person replacement", "钉帧": "Pin frame", "帧数": "Frames", "像素": "px", "可选": "Optional", "温度": "Temp", "强度": "Strength", "从": "From", 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).': 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).', "把 VAE（relayvsr_flash_vae_x2_fp32.safetensors）放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要子文件夹），然后重新扫描。": "Put the VAE (relayvsr_flash_vae_x2_fp32.safetensors) into model\\vae under the tela installation folder (place it directly there, not in a subfolder), then rescan.", "[reference generation] 把 <Video 1> 的背景和场景替换成 <Picture 1> 里的样子，人物、动作、镜头和原声保持不变。": "[reference generation] Replace the background and setting of <Video 1> with those in <Picture 1>, keeping the people, motion, camera, and original audio unchanged.", " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。": ` Play, open in folder, delete; select multiple to "Merge selected" and adjust the order; each row's "Continue from first/last frame" and "Continue with reference image" puts this video's last frame into a new shot.`, "[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。": "[reference generation] Replace the person in <Video 1> with <Subject 1>, keeping the motion, camera, and timing unchanged.", "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）": "· INT4 main model: qwen3vl_32b_minimax_h3_int4.safetensors (approx. 14.7 GB)", "在下面「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，其他都不用填，点保存；模型不用复制。": `Under "ComfyUI model directory" below, enter ComfyUI's models folder; nothing else needs to be filled in. Click Save; you don't need to copy the models.`, " 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长": " s; each clip 0.2–60 s (5–15 s recommended); the AI writes according to the number of clips and durations set here, so don't repeat the clip count or total duration in the overall idea", "做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；钉帧填这张图取自第几帧，留空也行。": "How to: extract a frame from the video → Photoshop the background into the target setting (keep the people as they are) → upload; for the pinned frame, enter which frame this image was taken from, or leave it blank.", "可选：不传图就是纯文字生成。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。": "Optional: no image means text-only generation. Drag and drop, click to upload, or paste with Ctrl+V; later clips automatically continue from the previous clip's last frame.", "<Video 1> (throughout [Shot 1]): 表演、运镜、剪辑与音轨逐帧保留。": "<Video 1> (throughout [Shot 1]): preserve the performance, camera movement, editing, and audio track frame by frame.", "模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*": "Models (*.safetensors)|*.safetensors|All Files (*.*)|*.*", "· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。": `· The guide page in the right sidebar also has a "Tela Workbench" card; close and reopen the tab if it's already open.`, "· 提示词辅助：转 H3 格式、AI 扩写（能否读参考图取决于当前 DSH 模型）。": "· Prompt helpers: convert to H3 format and AI expand (whether reference images can be read depends on the current DSH model).", "新用户：不用填。ComfyUI 用户：填 ComfyUI 的 models 文件夹。": "New users: leave blank. ComfyUI users: enter ComfyUI's models folder.", "留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找": "Leave blank = search the model directory and ComfyUI's text_encoders automatically", "第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧": "Clip 1 can be text only or start from an image; later clips automatically continue from the previous clip's last frame", "标准 H3 三段式提示词；可用上面的 AI 写成长文再拆分，也可以直接粘贴": "Standard H3 three-part prompt; use the AI above to write a long version and split it, or paste it directly", "· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。": "· Managed automatically: tela, ffmpeg, the working directory, and cache are all stored on the drive you choose for installation.", "tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。": "tela needs ffmpeg and ffprobe to read videos, extract frames, and transcode.", "GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）": "GPU limit: lowering usage lets you use the computer while jobs run, at the cost of speed (takes effect after restarting the engine)", "下载包里没有找到 ffmpeg.exe / ffprobe.exe": "ffmpeg.exe / ffprobe.exe not found in the download package", "比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。": "For example: a girl waits on a rainy street at night, sees a boy walk toward her, and the two turn and walk away together.", "没找到人物替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No face-swap model configuration found. Choose a feature and model under Start Engine, then start the engine", "种子（留空或 -1 = 每次随机；填数字 = 固定可复现）": "Seed (blank or -1 = random each time; enter a number = fixed and reproducible)", "六段式，用 <Picture 1> / <Video 1>": "Six-part format, using <Picture 1> / <Video 1>", "新用户留空；ComfyUI 用户填 models 文件夹": "New users leave blank; ComfyUI users enter the models folder", "重新读取引擎状态、视频库和超分列表（不会离开当前页签）": "Reload engine status, video library, and upscaling list (without leaving the current tab)", "开启后，任务完成会自动下载到视频库，不用手动点保存": "When on, finished jobs are automatically downloaded to the video library; no need to click Save manually", "超分需要先关闭生成模型（引擎正在运行，占着显存）": "Upscaling requires stopping the generation model first (the engine is running and using VRAM)", " 个文件已不在（目录变了或被删了），已自动去掉": " files are no longer there (the folder changed or they were deleted) and have been removed automatically", "没有找到 tela.exe，请先安装 tela": "tela.exe not found. Please install tela first.", "请选择安装目录（必须选；建议放在空间大的盘）": "Choose an install directory (required; a drive with plenty of free space is recommended)", "重新编码成更小的文件；高度留空则保持原分辨率": "Re-encode to a smaller file; leave height blank to keep the original resolution", "knots 格式不对：必须递减并以 0 结尾": "Invalid knots format: must be decreasing and end with 0", "· 人物替换：引导视频、参考帧、底图、提示词\n": "· Face swap: guide video, reference frames, base image, prompt\n", "。第一次用的话，先点上面的「配置模型」。": '. First time? Click "Configure Models" above first.', "硬性要求：24 fps、17n+5 帧": "Requirements: 24 fps, 17n+5 frames", "至少需要 2 个片段，每段都要有提示词": "At least 2 clips are required, each with a prompt", "目标帧（painted frame）": "Target frame (painted frame)", "tela 本身不带模型。至少需要：": "tela doesn't include models. You need at least:", "先在「整体想法」里写一句或一段故事": 'Write a sentence or paragraph in "Overall idea" first', "这个 DSH 里没有可用的对话模型": "No chat model is available in this DSH", "$d.Title = '选择文件'": "$d.Title = 'Select File'", "超分模型（RelayVSR）：": "Upscaling model (RelayVSR):", "在右侧栏打开 Tela 工作台": "Open Tela Workbench in the right sidebar", "MiniMax-H3 本地引擎": "MiniMax-H3 local engine", "· 超分：勾选和拖入的源文件\n": "· Upscaling: checked and dragged-in source files\n", "放完以后点下面「重新扫描」。": 'After placing them, click "Rescan" below.', "：把对应文件放到模型目录的 ": ": put the corresponding file in the model directory's ", "引擎已停止，现在可以开始超分": "Engine stopped. You can start upscaling now.", "把 mp4 拖到这里加入列表": "Drag mp4 files here to add them to the list", "请选择要启动的功能和模型：": "Choose the feature and model to start:", "· 视频 / 音频 VAE": "· Video / Audio VAE", "要人物替换的那段，3–12 秒": "The segment to face-swap, 3–12 s", "至少 1 张，最多 4 张": "At least 1, up to 4 images", "这个功能还没有配置过模型": "No models have been configured for this feature yet", "正在解压（可能要几十秒）": "Extracting (this may take several dozen seconds)", "已转成 H3 格式 · ": "Converted to H3 format · ", "：要用场景替换，点右边按钮": ": to use scene replacement, click the button on the right", "下载并安装 ffmpeg": "Download and install ffmpeg", " 要填文件夹，不是文件：": " must be a folder, not a file: ", "已粘贴为第 1 段首帧": "Pasted as the first frame of clip 1", "没有可以放置图片的位置": "No place to put the image", "提示词（H3 三段式）": "Prompt (H3 three-part)", "超分（把已有片子放大）": "Upscale (enlarge an existing video)", "已保存，重启引擎后生效": "Saved. Takes effect after restarting the engine.", "首帧图片没能发给模型：": "Could not send the first-frame image to the model: ", "INT8 模型下载页": "INT8 model download page", "VAE（视频/音频）": "VAE (video/audio)", " · 未读取任何图片": " · No images read", "至少需要 2 个片段": "At least 2 clips are required", "开始超分（先停引擎）": "Start upscaling (stop engine first)", "已转成 24fps：": "Converted to 24 fps: ", "启动或重启引擎后生效": "Takes effect after starting or restarting the engine", "只有模型放在别处才填": "Only fill in if the models are kept elsewhere", " 指向的路径不存在：": " path does not exist: ", "上传失败：网络错误": "Upload failed: network error", "没有需要保存的改动": "No changes to save", "只支持图片或视频：": "Only images or videos are supported: ", "超分模型和 VAE": "Upscaling model and VAE", "引擎正在用别的模型": "Engine is using a different model", " 段缺少尺寸或帧数": " clip is missing size or frame count", "这个预设文件不存在": "This preset file does not exist", " 段还没有提示词": " clip has no prompt yet", "找到 tela ": "Found tela ", "至少放一张参考帧": "Add at least one reference frame", "转成 24fps": "Convert to 24 fps", "找不到模型文件：": "Model file not found: ", "第 1 段首帧：": "Clip 1 first frame: ", "模型配置文件：": "Model config file: ", " · 主模型 ": " · Main model ", "发现新版本 v": "New version v", "AI 正在写…": "AI is writing…", "转 H3 格式": "Convert to H3 format", "打开输出文件夹": "Open output folder", "已保存到视频库": "Saved to video library", "目标帧（必填）": "Target frame (required)", "找不到视频文件": "Video file not found", "等待前面的任务": "Waiting for previous jobs", "不认识的操作：": "Unknown action: ", "一些下载地址": "Download links", "（无损拼接）": " (lossless join)", " · 读取 ": " · Read ", "尾帧（可选）": "Last frame (optional)", " · 约需 ": " · needs about ", "抽一帧当底图": "Extract a frame as base image", "保存到视频库": "Save to video library", "任务已被移除": "The job was removed", "下载大小不对": "Download size mismatch", "路径读不到": "Cannot read path", "版本发布：": "Releases: ", "安装失败：": "Installation failed: ", "检查失败：": "Check failed: ", "先启动引擎": "Start the engine first", "点击或拖入": "Click or drop files", "分辨率未知": "Resolution unknown", "正在上传 ": "Uploading ", "先上传视频": "Upload a video first", "」的模型。": '" model.', "\n…还有 ": "\n…and ", "请选择模型": "Please select a model", "抽帧失败：": "Frame extraction failed: ", "更换素材": "Change media", "长视频：": "Long video: ", "检查更新": "Check for updates", "模型目录": "Model directory", "超分模型": "Upscaling model", "已合并：": "Merged: ", "切换中…": "Switching…", "添加片段": "Add clip", "参考图 ": "Reference image ", "手动指定": "Specify manually", "读取中…": "Loading…", "已截取：": "Trimmed: ", "截取片段": "Trim clip", "渲染中…": "Rendering…", "跟随视频": "Follow video", "视频库（": "Video library (", "采样方式": "Sampling method", "生成第 ": "Generating ", "> 第 ": "> #", "感谢 ": "Thanks to ", "未设置": "Not set", "安装到": "Install to", "种子 ": "Seed ", "片段 ": "Clip ", "实际：": "Actual: ", "已选择": "Selected ", "超分中": "Upscaling", "裁到 ": "Trim to ", "秒 到": "s to ", "尾帧-": "last-frame-", "关闭": "Close", "缺 ": "Missing ", "环境": "Environment", "保存": "Save", " 秒": " s", "音频": "Audio", " 张": " images", "倍率": "Scale", "帧率": "Frame rate", "底图": "Base image", "保持": "Keep", "刷新": "Refresh", "种子": "Seed", "尾帧": "Last frame", "把 RelayVSR 2x 模型放到 tela 安装文件夹下的 model\\upscale_models 里（或 ComfyUI 的 upscale_models 里，如果你填了 ComfyUI 目录）；也可以点「选择模型文件」指定。": "Put the RelayVSR 2x model in model\\upscale_models under the tela install folder (or ComfyUI's upscale_models if you set a ComfyUI folder); you can also click “Select model file” to choose it.", "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）": "· Video VAE: e.g. minimax_h3_video_vae_int8_convrot.safetensors (or minimax_h3_video_vae_fp16.safetensors)", "把 seedvr2 / relayvsr 权重放进 tela 模型根的 upscale_models\\ 目录，或 ComfyUI 的 models\\upscale_models\\ 下": "Put seedvr2 / relayvsr weights in the upscale_models\\ folder under tela's model root, or under ComfyUI's models\\upscale_models\\", "只有模型放在别的位置时才需要填（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 目录里）。新用户和 ComfyUI 用户都不用填。": "Only needed when models are somewhere else (neither in the model folder under the tela install folder nor in the ComfyUI folder). New users and ComfyUI users don't need to fill this in.", "自己下载模型，放到 tela 安装文件夹下的 model 文件夹（例如 D:\\Tela\\model），然后下面的输入框都不用填，点保存。": "Download the models yourself and put them in the model folder under the tela install folder (e.g. D:\\Tela\\model), then leave the fields below blank and click Save.", "自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。": "Auto-install puts ffmpeg.exe and ffprobe.exe in the bin folder under the tela install folder; put them there too if you download them manually.", "实测 · RTX 5060 Ti 16G + DDR5 32G · 15 秒 736×1312 · 耗时约 10 分钟": "Measured · RTX 5060 Ti 16G + DDR5 32G · 15 s at 736×1312 · about 10 minutes", "2. 按页面提示下载模型，放到「安装目录\\model」对应的子文件夹（也提供 HuggingFace 下载链接）。": "2. Download the models as prompted on the page and put them in the matching subfolders under “Install folder\\model” (HuggingFace download links are also provided).", "3. VAE 需要复制到「安装目录\\model\\vae」里，并且平铺不要放子文件夹；超分 VAE 也一样。": "3. VAE files must be copied into “Install folder\\model\\vae” flat, with no subfolders; same for the upscale VAE.", " 源文件来自视频库；在列表里选视频、选超分模型和倍率，开始超分。超分 VAE 要放在「模型目录\\vae」。": " Source files come from the video library; select a video in the list, choose the upscale model and scale, then start upscaling. Put the upscale VAE in “Model folder\\vae”.", "<Subject 1>: 你在 <Picture 1> 里画的人物（保持长相、发型、服装不变）。": "<Subject 1>: The person you drew in <Picture 1> (keep their face, hairstyle, and clothing unchanged).", "模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。": "Models come from tela's model folder and, if set, ComfyUI's model folder; if not found, enter the path manually.", "放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要放子文件夹）。": "Put it in model\\vae under the tela install folder (directly inside, no subfolders).", "人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。": "For person replacement / scene swap you only choose a model; the other settings (sampler, steps, audio, etc.) are the official fixed values and don't need changing.", "），用于指定说话人的音色。请在有对白的段落里用 <Audio N> 标注是谁在说话；": "), used to specify the speaker's voice. In dialogue segments, use <Audio N> to mark who is speaking;", "上次会话的超分进程仍在运行，等它结束再开始（或到任务管理器结束 tela.exe）": "An upscale process from the last session is still running; wait for it to finish before starting (or end tela.exe in Task Manager)", "它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。": "It generates each clip automatically, uses the last frame of the previous clip as the first frame of the next, and finally combines them into one long video.", "如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。": "If you like tela, feel free to Star the project page, report issues, or contribute.", "如果已经有 ComfyUI，在「路径设置」填 ComfyUI 模型目录。": "If you already have ComfyUI, enter the ComfyUI model folder in “Path settings”.", "引擎首次启动要读约 19 GB 权重，通常 20–30 秒，请勿重复点击": "The engine loads about 19 GB of weights on its first start; it usually takes 20–30 s, so don't click repeatedly", "底图只是拿去画：画好后上传到第 ③ 步，并在那张图的「钉帧」里填 ": "The base image is only for painting: once painted, upload it to step ③ and fill in that image's “pin frame” with ", "安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。": "Install the engine, configure models, generate videos, upscale, and save and manage finished clips without using the command line.", "· 左侧边栏点「Tela 工作台」图标：在主区域打开完整面板。": "· Click the “Tela Workbench” icon in the left sidebar to open the full panel in the main area.", "放人物 / 场景 / 道具图或参考视频，走 Ref2VA 管线": "Add character / scene / prop images or reference videos to use the Ref2VA pipeline", "把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致": "Send the first frame of clip 1 to the AI so clip 1's prompt matches this image", "没有找到放大模型（upscale_models 目录为空）": "No upscale models found (the upscale_models folder is empty)", "提取这条视频的最后一帧，在首尾帧页新建一个镜头并填成首帧": "Extract the last frame of this video, then create a new shot on the First/Last frame page and set it as the first frame", "ComfyUI 用户（模型已经在 ComfyUI 里）": "ComfyUI users (models already in ComfyUI)", "先在提示词框里写一句话，比如「两个人在夕阳下接吻」": "First write a sentence in the prompt box, e.g. “two people kissing at sunset”", "建议 3–12 秒，当前偏短或偏长（不影响提交）": "Recommended 3–12 s; current length is too short or too long (won't block submission)", "一键下载并安装 ffmpeg（约 35 MB）": "Download and install ffmpeg in one click (about 35 MB)", "先检查或手动修改长文，再设置全片共用的画面参数": "Review or edit the long text first, then set the visual settings shared by the whole film", "4. 「配置模型」里选好模型后启动引擎即可。": "4. Pick the models in “Configure models”, then start the engine.", "1–2 张：源视频某帧，背景已换成你要的样子": "1–2 images: a frame from the source video with the background changed to the look you want", "引擎正在运行，超分需要独占显存：请先停止引擎": "The engine is running; upscaling needs exclusive GPU memory, so stop the engine first", "发布页里没有找到 Windows 的压缩包": "No Windows archive found on the release page", "模型（sfumato-ai INT4）：": "Model (sfumato-ai INT4):", "放好以后关闭这个窗口，点「重新扫描」。": "Once it's in place, close this window and click “Rescan”.", "不会动：\n· 模型配置 / 路径设置\n": "Unaffected:\n· Model configuration / path settings\n", "留空 = 自动查找 tela.exe": "Leave blank = find tela.exe automatically", "已经装好了？选 tela.exe…": "Already installed? Select tela.exe…", "换过去，引擎会重启（约 30 秒）": " to switch; the engine will restart (about 30 s)", "压缩包里没有找到 tela.exe": "tela.exe not found in the archive", "tela 与模型目录（本机路径）": "tela and model folders (local paths)", "引擎没有在运行，先点「启动引擎」": "The engine isn't running; click “Start engine” first", "已请求停止：当前这段跑完后会停": "Stop requested: it will stop after the current clip finishes", "先做第 ③ 步（放一张目标帧）": "Do step ③ first (add a target frame)", "· 已安装的 tela 和模型": "· Installed tela and models", "· 主模型（首尾帧或参考图）": "· Main model (First/Last frame or Reference)", "tela 面板渲染失败：\n\n": "Failed to render the tela panel:\n\n", "只提交本片段任务，可重复提交": "Submits only this clip's job; you can submit again", "必须是 17n+5（最接近 ": "Must be 17n+5 (closest ", "tela 安装文件夹下的 ": "in the tela install folder: ", "草稿已清空，配置和文件没动": "Draft cleared; configuration and files are untouched", "（未选视频，按 9:16）": "(No video selected, using 9:16)", "（可能不是这个功能的模型）": "(may not be a model for this feature)", "没找到 tela.exe": "tela.exe not found", "放好以后点「重新扫描」。": "Once it's in place, click “Rescan”.", "先上传「第 1 段首帧」": "Upload the “first frame of clip 1” first", "换好人的成片，或原始视频": "A finished video with the person replacementped, or the original video", "找不到 LoRA 文件：": "LoRA file not found: ", " 要填文件，不是文件夹：": " must be a file, not a folder: ", "）。下一步：配置模型。": "). Next: configure models.", "没有可以放置音频的位置": "No place to put the audio", "完成后自动保存到视频库": "Save to the video library automatically when done", "先在下面选择或拖入视频": "Select or drag in a video below first", "先写第 ④ 步的提示词": "Write the prompt for step ④ first", "不支持的 GPU 上限": "Unsupported GPU limit", "（改完重启引擎生效）": "(restart the engine to apply changes)", "tela 已装好（v": "tela installed (v", "音频已存入输入文件夹": "Audio saved to the input folder", "启动（约 30 秒）": " to start (about 30 s)", "首尾帧（FL2VA）": "First/Last frame (FL2VA)", "读不到引导视频的帧数": "Couldn't read the guide video's frame count", "感谢 tela 团队": "Thanks to the tela team", "还有没保存的模型配置": "Unsaved model configuration", "已经有一条长视频在跑": "A long video is already running", "临时预览（未保存）": "Temporary preview (not saved)", "下载 ffmpeg": "Downloading ffmpeg", "分段长文与画面设置": "Segmented long text and visual settings", "先选择要超分的视频": "Select a video to upscale first", "已提交场景替换任务：": "Scene replacement job submitted: ", "安装 ffmpeg": "Installing ffmpeg", "图片没能发给模型：": "Couldn't send the image to the model: ", "文本编码器已更新": "Text encoder updated", "首帧图与整体想法": "First frame and overall idea", "底图已生成（第 ": "Base image generated (#", "太大可以重新压缩": "Too large? You can recompress", "手动选择模型文件": "Select model file manually", "模型没有返回内容": "The model returned no content", "各个功能怎么用": "How each feature works", "· 文本编码器": "· Text encoder", "已写好分段长文": "Segmented long text written", "清晰度（MP）": "Resolution (MP)", "已关闭自动保存": "Auto-save disabled", "选择模型文件…": "Select model file…", "压缩 / 转码": "Compress / transcode", "上传要改的视频": "Upload the video to modify", "文本编码器文件": "Text encoder file", "引擎连接中断：": "Engine connection lost: ", "读不到这个文件": "Couldn't read this file", "文本编码器：": "Text encoder:", "引擎启动成功": "Engine started", "已是最新 v": "Up to date, v", "首帧（可选）": "First frame (optional)", "×2（固定）": "×2 (fixed)", "上传引导视频": "Upload guide video", "已选好模型。": "Model selected. ", "没有生成文件": "No output file was generated", "模型调用失败": "Model call failed", "图片到这里": "Drop image here", "还没有模型": "No models yet", "打开发布页": "Open release page", "（当前 v": "(current v", "引擎加载中": "Engine loading", "AI 扩写": "Expand with AI", "输出文件夹": "Output folder", "未选择视频": "No video selected", "，最接近 ": ", closest ", "本页选中 ": "Selected on this page: ", " 条成片？": " clips?", "释放失败：": "Release failed: ", "处理失败：": "Processing failed: ", "上传图片": "Upload image", "参考图：": "Reference:", "路径设置": "Path settings", "自定义：": "Custom: ", "配置模型": "Configure models", "已保存：": "Saved: ", "各段不同": "Varies per clip", "片段列表": "Clip list", "（可选）": "(optional)", "未知模型": "Unknown model", "停止引擎": "Stop engine", "遗留进程": "Orphaned process", "生成模板": "Generate template", "渲染失败": "Render failed", "已删除 ": "Deleted ", "已选好「": "Selected “", "清空草稿": "Clear draft", " 段尾帧": " end frame", "删不掉：": "Couldn't delete: ", "顶栏：": "Top bar:", "安装中": "Installing", "验证中": "Verifying", " 分钟": " min", "无音频": "No audio", "首尾帧": "First/Last frame", "视频库": "Video library", "已取消": "Canceled", " 帧」": " frames”", "：要用": ": to use ", "删除 ": "Delete ", "取消": "Cancel", "出错": "Error", "完成": "Done", "预览": "Preview", "第 ": "#", "共 ": "Total ", " 个": " items", "约 ": "about ", "时长": "Duration", "抽帧": "Extract frame", "开始": "Start", "致谢": "Credits", "大小": "Size", "首帧": "First frame", "一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。": `One-click install downloads a ~500 MB archive into the tela-install folder next to the install directory, then extracts it to the folder you choose (~1.5 GB). It also downloads and installs ffmpeg/ffprobe automatically (~35 MB download, ~210 MB extracted). The archive is not deleted automatically; delete it yourself if you don't need it. You must choose the install location — pick a drive with plenty of free space. Possible issues: GitHub access is required, and a slow or blocked connection will make the install fail; you can use "Open release page" to download manually instead. The version is chosen automatically based on your GPU driver (CUDA 13.4 or 12.8), and drivers that are too old won't install. After installation, you still need to download models (new users) or configure models (ComfyUI users).`, "AI 写完后会出现在这里，也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...": "AI output will appear here when it's done; you can also write or edit it yourself:\nClip 1:\nintegrated_multimodal_description: ...\n\nClip 2:\n...", "具体文件名、放哪个文件夹，见 docs/INSTALL.md；国内下载慢可以设置 HF_ENDPOINT=https://hf-mirror.com。": "For exact filenames and where to put them, see docs/INSTALL.md; if downloads are slow in China, set HF_ENDPOINT=https://hf-mirror.com.", "缺少 SeedVR2 的 VAE（seedvr2_ema_vae_fp16.safetensors）：请放到模型根的 vae\\ 目录": "Missing SeedVR2 VAE (seedvr2_ema_vae_fp16.safetensors): put it in the vae\\ folder at the model root", " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「转 H3 格式」可整理提示词；提交后自动保存，可在视频库播放。": ' Enter a prompt: you can give only a start frame, only an end frame, both, or text only; click "Convert to H3 format" to organize the prompt; submissions are saved automatically and can be played from the video library.', "<Picture 1> (throughout [Shot 1]): 背景结构、家具、光线方向和色调来自这张目标帧。": "<Picture 1> (throughout [Shot 1]): The background structure, furniture, lighting direction, and color tone come from this target frame.", "只支持 图片 / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a": "Only supports images / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a", "<Subject 1> (throughout [Shot 1]): 外观完全来自 <Picture 1>。": "<Subject 1> (throughout [Shot 1]): The appearance comes entirely from <Picture 1>.", "顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。": "The order is the merge order; each clip's duration can be changed individually. Resolution, aspect ratio, and audio are shared by all clips; clips are automatically re-encoded when resolution or codec settings differ.", "<Subject 1>: 你在 <Picture 1> 里画的角色 —— 描述发型、脸、服装、体型。": "<Subject 1>: The character you drew in <Picture 1> — describe the hairstyle, face, clothing, and body type.", "RelayVSR 2x：一步式关键帧 + Flash 解码器，速度比 SeedVR2 快很多": "RelayVSR 2x: one-step keyframe + Flash decoder, much faster than SeedVR2", "<Video 1> (throughout [Shot 1]): 动作、构图与运镜逐帧保留。": "<Video 1> (throughout [Shot 1]): Motion, composition, and camera movement are preserved frame by frame.", " s: 逐帧跟随 <Video 1> 的动作，把人物替换为 <Subject 1>。": " s: Follow the motion in <Video 1> frame by frame and replace the person with <Subject 1>.", "4. 你的 tela 缓存、成片、输入、日志都在安装目录下，不占 C 盘用户目录。": "4. Your tela cache, finished videos, inputs, and logs all stay in the install directory, so nothing goes in the C: drive user folder.", "当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新扫描。": "The tela.exe currently in use. If you change the install location, you can pick the new one directly; it rescans automatically after saving.", "放到 tela 安装文件夹下的 model\\text_encoders 里。": "Place it in model\\text_encoders under the tela install folder.", "缺少 RelayVSR 的 VAE（relayvsr_flash_vae_x": "Missing RelayVSR VAE (relayvsr_flash_vae_x", "多段自动串行生成，最后拼成一条；需要引擎使用首尾帧 / FL2VA 预设": "Clips are generated automatically one after another and merged into one video at the end; the engine must use the First/Last frame / FL2VA preset", "视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。": 'The video library is empty. After a job finishes, click "Save" in the "Asset queue" and the file will appear here.', "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成": "New First/Last frame shot created (at the top): start frame = previous clip's end frame. Enter a prompt, then generate.", "只支持 wav / mp3 / flac / ogg / m4a": "Only supports wav / mp3 / flac / ogg / m4a", "没找到场景替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No model configuration found for scene replacement. Go to the Start engine section below, select the feature and model, and start the engine.", "硬性要求：24 fps、17n+5 帧；3–12 秒只是建议": "Hard requirements: 24 fps, 17n+5 frames; 3–12 s is only a suggestion", "整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。": "Shared across the whole workbench. Saving triggers an automatic rescan; changes take effect after starting or restarting the engine.", "释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复": "Frees the VRAM used by model weights while keeping the process running; the next render resumes in about 0.5 s", "（DSH 全局默认模型，更换需改 profile 配置）": "(DSH global default model; change it in the profile configuration)", "只读检查：读取本地版本并比对 GitHub 最新发布": "Read-only check: reads the local version and compares it with the latest GitHub release", "的模型配置，去启动引擎下方选择功能和模型，并启动引擎": " model configuration. Go to the Start engine section below, select the feature and model, and start the engine.", "显存已释放，进程保留；下次出片约 0.5 秒恢复": "VRAM released; the process stays running, and the next render resumes in about 0.5 s", "· 已经生成的视频和上传到 input 的素材\n": "· Videos already generated and assets uploaded to input\n", "输出到 tela 安装文件夹下的 output": "Output goes to the output folder in the tela install folder", "这个位置只收图片，参考视频请放到「参考图」槽": 'This slot only accepts images; put reference videos in the "Reference" slot', "· 长视频：整体想法、分段长文、片段提示词\n": "· Long video: overall idea, segmented long script, clip prompts\n", "帧数必须是 17n+5，去第 ② 步裁一下": "Frame count must be 17n+5 — trim it in step ②", "支持仅首帧、仅尾帧、首尾都给，或纯文本生成": "Supports start frame only, end frame only, both, or text-only generation", "点「生成模板」，然后按你的角色改一下描述": 'Click "Generate template", then adjust the description for your character', "tela 团队（sfumato-ai）": "tela team (sfumato-ai)", "已停止；已经完成的段落保留在视频库。": "Stopped; clips that already finished remain in the video library.", "尺寸（写成 宽x高，只能是字母 x）": "Size (write as widthxheight, using the letter x only)", "你听不到音频内容，不要描述声音本身。": "You can't hear the audio content; do not describe the sound itself.", "比如：雨夜街头；留空自动用时间命名": "e.g. rainy night street; leave empty to use the time as the name", "doctor 没有返回可解析的结果": "doctor returned no parseable result", "G）可能装不下，建议换更小的模型": "G) may not fit; a smaller model is recommended", "\n\n文件会从磁盘删除，不能撤销。": "\n\nFiles will be deleted from disk; this cannot be undone.", "，检查后点下面的「拆分到片段」": ', then review and click "Split into clips" below', "帧数必须是 17n+5（当前 ": "Frame count must be 17n+5 (current ", "正在安装 ffmpeg，请稍等": "Installing ffmpeg, please wait", "现在跑的不是这四个功能的模型": "The engine is currently running a model that isn't for any of these four features", "正在取消安装 ffmpeg…": "Cancelling ffmpeg installation…", "参考音频（可选） · 已放 ": "Reference audio (optional) · added ", "引擎还在加载权重，稍等它就绪": "The engine is still loading weights; wait for it to be ready", "ffmpeg（手动下载）：": "ffmpeg (manual download):", "（参数不一致，已重新编码）": "(parameters differed, re-encoded)", "已放弃这条，临时文件已删除": "Discarded this entry; temporary files deleted", "没有找到 tela.exe": "tela.exe not found", "tela 安装包/更新：": "tela installer/update:", "INT8 VAE 下载页": "INT8 VAE download page", "已选择 tela.exe": "tela.exe selected", "ComfyUI 模型目录": "ComfyUI models directory", "没有找到 ffmpeg：": "ffmpeg not found: ", "只能删除输出目录里的文件": "Only files in the output directory can be deleted", "路径设置（可指定文件）": "Path settings (files can be specified)", "引擎现在跑的是别的功能": "The engine is currently running another feature", "已开启：完成后自动保存": "Enabled: auto-save when done", "第 0 步：先启动引擎": "Step 0: Start the engine first", "放参考帧（你画的角色）": "Add reference frames (your drawn character)", "先在提示词框里写一句话": "Write a sentence in the prompt box first", "就绪 · 显存已释放": "Ready · VRAM released", "tela 已安装：v": "tela installed: v", "至少要有 2 个片段": "At least 2 clips are required", "片段数量（2–12）": "Number of clips (2–12)", "AI 根据首帧写长文": "AI long script from first frame", "钉帧必须是整数帧号：": "Pin frame must be an integer frame number: ", "提交后这里会显示结果": "Results will appear here after submitting", "至少需要 2 个视频": "At least 2 videos are required", "下载失败：HTTP ": "Download failed: HTTP ", "合并视频（按顺序）": "Merge videos (in order)", "缺少 ffmpeg": "ffmpeg missing", "还没有完成的长视频": "No finished long videos yet", "+ 添加下一个片段": "+ Add next clip", "清空页面里的草稿？": "Clear the drafts on this page?", "解压 ffmpeg": "Extracting ffmpeg", "不是支持的图片格式": "Unsupported image format", "正在处理，请稍等": "Processing, please wait", "已加入超分队列：": "Added to upscale queue: ", "已转成 mp4：": "Converted to mp4: ", "帧数跟随引导视频": "Frame count follows the guide video", "还缺少文本编码器": "Text encoder is still missing", "没有这条超分任务": "No such upscale job", "新用户怎么开始": "Getting started for new users", "已粘贴为参考帧": "Pasted as reference frame", "长视频开始生成": "Long video generation started", "拆分并编辑片段": "Split and edit clips", " · 已提交「": ' · Submitted "', "正在重新扫描…": "Rescanning…", "先做第 ③ 步": "Do step ③ first", "提交场景替换任务": "Submit scene replacement job", "（当前正在用）": "(currently in use)", " 段没有提示词": " has no prompt", "不在输出目录里": "Not in the output directory", "（还没配置）": "(not configured yet)", " 文件夹里。": " folder.", "引擎还没启动": "The engine hasn't started yet", "首帧：已上传": "Start frame: uploaded", " · 合计 ": " · Total ", "提示词是空的": "Prompt is empty", "删除本页选中": "Delete selected on this page", "没有生成图片": "No image was generated", "没有要改的项": "No changes to apply", "拖入或粘贴": "Drag in or paste", "显存 自动": "VRAM Auto", "显存已释放": "VRAM released", "切换并重启": "Switch and restart", " 帧 / ": " frames / ", "当前使用 ": "Currently using ", "已保存到 ": "Saved to ", "已截取片段": "Clip trimmed", "引擎未启动": "Engine not started", "选择文件…": "Choose file…", "一般不用填": "Usually leave blank", "未知页签：": "Unknown tab: ", "读不到帧数": "Couldn't read frame count", "开始合并": "Start merge", "首尾帧：": "First/Last frame:", "释放显存": "Release VRAM", "启动引擎": "Start engine", "续首尾帧": "Continue from last frame", "续参考图": "Continue reference", "画面比例": "Aspect ratio", "生成音频": "Generate audio", "转换中…": "Converting…", "扩写中…": "Expanding…", "开始超分": "Start upscale", "超分任务": "Upscale jobs", "生成结果": "Generated result", "渲染中 ": "Rendering ", "，失败 ": ", failed ", "说明文档": "Documentation", "退出码 ": "Exit code ", "提取第 ": "Extracting clip ", "帧数无效": "Invalid frame count", "超分：": "Upscale:", "下载中": "Downloading", "解压中": "Extracting", "长视频": "Long video", "没找到": "Missing ", "参考图": "Reference", "场景替换": "Scene replacement", "钉帧 ": "Pin frame ", "人物替换-": "person-replacement-", "文件名": "Filename", "分辨率": "Resolution", "上移": "Move up", "就绪": "Ready", "配置": "Config", "排队": "Queued", "视频": "Video", "模型": "Model", "撤销": "Undo", "超分": "Upscale", "体积": "Size", "帧号": "Frame", "留空": "Leave empty", " 条": " items", "操作": "Actions", "默认": "Default", "ComfyUI 用户：在「路径设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "ComfyUI users: after you set the ComfyUI models folder under “Path Settings,” the plugin will automatically use the text encoder from there, so no extra download is needed. If it cannot find it, you can also copy the text encoder file into model\\text_encoders under the tela install folder.", " 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。": " Manage the clips yourself. Pick the first frame for clip 1 (optional) → describe your overall idea → set the number of clips and duration per clip → click “Write long script with text-only AI” or “Write long script with AI from first frame” → review the script, then click “Split script into clips” → review each clip → click “Start long video generation”.", "更换方法：编辑 DSH profile 的 cordis.patch.yml 里 agent-default-model 的 provider / model，然后重启 DSH。": "To change it: edit the provider / model of agent-default-model in cordis.patch.yml in the DSH profile, then restart DSH.", "只有当 tela 找不到文本编码器时才填（默认它会自己找 tela 安装文件夹下的 model\\text_encoders 和 ComfyUI 目录）。": "Only fill this in if tela cannot find the text encoder (by default it looks in model\\text_encoders under the tela install folder and in the ComfyUI folder).", "下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。": "After downloading, put them in the diffusion_models, text_encoders, and vae folders under model in the tela install folder.", "没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。": "This plugin would not exist without the work of the tela team. Thanks also to the MiniMax H3 and Comfy-Org communities for their models and workflows.", " 上传引导视频，按页面步骤添加参考帧、底图、提示词，选好模型后提交。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video, add reference frames, a base image, and a prompt by following the steps on the page, then choose a model and submit. The ffmpeg tools alongside can change frame rate, trim, and transcode.", "1. 在「路径设置」的 tela.exe 一格直接选你现有的 tela.exe；插件会自动找到它旁边的模型和预设。": "1. In the tela.exe field under “Path Settings,” select your existing tela.exe; the plugin will automatically find the models and presets next to it.", "下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。": "After downloading, put them in model under the tela install folder; or set the ComfyUI models folder and the models there will be used automatically.", " 刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " Refresh only reloads the data and does not leave the current tab; Clear draft only clears what you entered on the page, without touching settings, models, or already generated files.", "· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。": "· Click the “Tela Workbench” button at the top of the conversation: it opens the same workbench in the right sidebar, so you can chat and generate videos side by side.", " s: 背景换成 <Picture 1> 的场景，人物与动作照 <Video 1> 保持不变。": " s: Replace the background with the scene in <Picture 1>, and keep the character and motion unchanged as in <Video 1>.", "放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。": "Put it in model\\text_encoders under the tela install folder (place it directly inside).", "3. 在「配置模型」里选择首尾帧/参考图/人物替换/场景替换的模型配置文件，然后启动引擎。": "3. Under “Configure Models,” select the model config file for first/last frame, reference image, face swap, or scene replacement, then start the engine.", "参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：": "Reference assets only support images / videos / audio (wav, mp3, flac, ogg, m4a):", "按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。": "Merge in the order below. If resolution and codec match, the merge is lossless; otherwise it will re-encode automatically and take longer.", "安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片": "Install and configure the engine, generate long videos / first/last frame / reference image / face swap / upscale, and manage finished videos", "这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe": "This process is left over from a previous session, and the panel cannot cancel it: please end tela.exe in Task Manager.", "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成": "Created a new reference-image shot (at the top): reference image 1 = last frame of the previous clip. Fill in the prompt, then generate.", "· 功能齐全：首尾帧、参考图、长视频、人物替换、场景替换、超分、视频库。": "· Full-featured: first/last frame, reference image, long video, face swap, scene replacement, upscale, and video library.", "3. 点「配置模型」选主模型；文本编码器可以自动查找，也可以手填。": "3. Click “Configure Models” to choose the main model; the text encoder can be found automatically or entered manually.", "会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n": "This will clear:\n· First/last frame / reference image: shots, images/videos, audio, prompts\n", "六段式，必须出现 <Picture 1> / <Video 1>": "Six-part format; <Picture 1> / <Video 1> must appear", "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1": "Extract the last frame of this video, create a new shot on the Reference Image tab, and fill it in as reference image 1", "首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效": "On first use, configure your local model settings first; changes take effect only after you restart the engine.", "· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。": "· Persistent engine: model weights are loaded only once, so you can generate repeatedly without reloading them.", "下载完成后会自动解压并放到 tela 的 bin 文件夹": "After downloading, it will be extracted automatically into tela's bin folder", " sections labelled 片段1 .. 片段": " sections labelled 片段1 .. 片段", "请先选择安装目录（建议选空间大的盘，比如 D 盘）": "Please choose an install directory first (we recommend a drive with plenty of free space, such as D:).", "显存已释放；下次出片会自动恢复（约 0.5 秒）": "VRAM released; it will be restored automatically on the next generation (about 0.5 s).", "没有找到「片段1：」「片段2：」这样的分段标记": 'No clip markers such as "片段1：" or "片段2：" were found', "视频只能放在「参考图」槽，切到参考图页签再粘贴": "Videos can only go in the “Reference Image” slot; switch to the Reference Image tab before pasting.", "缺少文本编码器（text_encoders）": "Text encoder (text_encoders) is missing", " 帧，Viggle 只接受 17n+5（如 ": " frames; Viggle only accepts 17n+5 (e.g. ", "需要 MiniMax H3 的文本编码器：": "A MiniMax H3 text encoder is required:", "查看 Tela 工作台的简单说明和下载地址": "View the quick guide and download links for Tela Workbench", "模型（INT8/ComfyUI 格式）：": "Models (INT8/ComfyUI format):", "· 本地运行：视频和提示词不离开本机。": "· Runs locally: videos and prompts never leave your machine.", "放完以后关闭这个窗口，点「重新扫描」。": "When done, close this window and click “Rescan”.", "帧数必须是 17n+5，先点「裁到 ": "Frame count must be 17n+5; click “Trim to ", "· 场景替换：源视频、目标帧、提示词\n": "· Scene replacement: source video, target frame, prompt\n", "参考图（Ref2VA） · 已放 ": "Reference image (Ref2VA) · added ", "沿用 <Video 1> 的原声。": "Keep the original audio from <Video 1>.", "点击上传，或把 mp4 拖到这里": "Click to upload, or drag an mp4 here", "现在跑的不是场景替换，去引擎卡切换": "You are not running scene replacement right now; switch to it in the Engine card.", "下面的列表会随生成进度自动更新": "The list below updates automatically as generation progresses", "请输入名称（默认用提示词开头）": "Enter a name (defaults to the start of the prompt)", "帧数必须是 17n+5，例如 ": "Frame count must be 17n+5, for example ", "模型（Comfy-Org）：": "Models (Comfy-Org):", " 段，填进下面的片段提示词框": " clips, placed in the clip prompt boxes below", "先把要转换的文字写进提示词框": "First enter the text you want to convert in the prompt box", "至少选择 2 个视频才能合并": "Select at least 2 videos to merge", "ComfyUI 用户怎么用": "How to use with ComfyUI", "读不到本地 tela 版本": "Could not read the local tela version", " 段的 H3 三段式提示词": " clips' H3 three-part prompt", "引擎还在加载权重，等它就绪": "The engine is still loading weights; wait until it is ready", "附加信息：本次提交还带有 ": "Additional info: this submission also includes ", "配置每个功能的模型和参数": "Configure the model and parameters for each feature", "台词保留原文语言，不翻译": "Keep dialogue in its original language; do not translate", "· 自动保存、显存设置\n": "· Auto-save, VRAM settings\n", "片段太多，最多 12 段": "Too many clips; the maximum is 12", "不是支持的视频或音频格式": "Unsupported video or audio format", "路径已保存，已重新扫描": "Path saved and rescanned", "首帧：自动接上一段尾帧": "First frame: automatically continues from the previous clip's last frame", "（引擎不支持中断渲染）": "(The engine does not support interrupting rendering)", "需要转成 24 fps": "Needs to be converted to 24 fps", "暂不配置（速度会很慢）": "Skip for now (will be very slow)", "上传失败 HTTP ": "Upload failed: HTTP ", "tela 项目主页：": "tela project page:", "ffmpeg 已安装": "ffmpeg installed", " 个连续片段的故事。": " connected clips telling one continuous story.", " 段 · 总时长约 ": " clips · total duration about ", "先上传第 1 段首帧": "Upload the first frame of clip 1 first", " 超出范围（总帧数 ": " is out of range (total frames ", "要用人物替换，点右边按钮": "To use face swap, click the button on the right", "没有选择要超分的文件": "No files selected for upscaling", "已经在安装了，请稍等": "Installation is already in progress, please wait", "人物替换 / 场景替换：": "Face swap / scene replacement:", "还没安装 tela": "tela is not installed yet", "这一段还没有提示词": "This clip has no prompt yet", "帧数（17n+5）": "Frame count (17n+5)", "[长视频] 完成 ": "[Long video] Completed ", "请先安装 tela": "Please install tela first", "Tela 工作台": "Tela Workbench", "INT8 下载页": "INT8 download page", "已存入输入文件夹": "Saved to the input folder", " 个，按顺序处理": " items, processed in order", "已提交人物替换任务：": "Face swap task submitted:", "至少放一张目标帧": "Add at least one target frame", "没有可用的下载源": "No download source available", "在文件夹中查看": "View in folder", "一键下载并安装": "Download and install in one click", "正在取消安装…": "Cancelling installation…", "每段时长（秒）": "Duration per clip (s)", "开始生成长视频": "Start generating long video", "像素量（MP）": "Megapixels (MP)", "在文件夹中显示": "Show in folder", "已放弃这次结果": "This result was discarded", "在文件夹中打开": "Open in folder", "找不到源文件：": "Source file not found:", " 个参考音频（": " reference audio files (", "提取尾帧失败：": "Failed to extract the last frame:", "没有读到文件": "No file was read", "已扩写 · ": "Expanded · ", "本片段的任务": "Task for this clip", "，已重新扫描": ", rescanned", "提示词与提交": "Prompt and submit", "提交人物替换任务": "Submit face swap task", " 段生成失败": " generation failed", "分块下载失败": "Chunked download failed", "播放 · ": "Play · ", "项目主页：": "Project page:", "手动下载页": "Manual download page", " 张图/帧": " images/frames", "当前任务 ": "Current task ", "播放长视频": "Play long video", "已超分 ×": "Upscaled ×", "引导视频 ": "Guide video ", "‹ 上一页": "‹ Previous", "清空草稿…": "Clear draft…", "引擎已停止": "Engine stopped", "合并长视频": "Merging long video", "音频不存在": "Audio not found", "▶ 播放": "▶ Play", "⏸ 暂停": "⏸ Pause", "静音": "Mute", "取消静音": "Unmute", "全屏": "Fullscreen", "播放进度": "Playback progress", "视频库：": "Video library:", "检查中…": "Checking…", "当前功能": "Current feature", "重新扫描": "Rescan", "已拆分 ": "Split into ", "：要用 ": ": to use ", "正在跑：": "Running:", "首尾帧-": "first-last-frame-", "提交任务": "Submit task", " 个文件": " files", "已压缩：": "Compressed:", "检查规格": "Check specs", "先选视频": "Select a video first", "选择视频": "Choose video", "合并所选": "Merge selected", "模型文件": "Model file", "保存第 ": "Saving ", "未知页签": "Unknown tab", "已停止": "Stopped", "未选择": "Not selected", "主模型": "Main model", "已保存": "Saved", "实际 ": "Actual ", "音频 ": "Audio ", "模型：": "Model:", "排队中": "Queued", "已压缩": "Compressed", "已放 ": "Added ", " 目录": " directory", "下载": "Download", "引擎": "Engine", "端口": "Port", "放弃": "Discard", " 帧": " frames", "删除": "Delete", " 段": " clips", "等待": "Waiting", "更换": "Replace", "比例": "Aspect ratio", "高度": "Height", "显存": "VRAM", "内存": "RAM", "分": "m", "秒": "s", " 最左边 English / 中文 切换界面语言；刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " The English / 中文 button at the far left switches the interface language; Refresh reloads data without leaving the current tab; Clear draft only clears what is filled in the page and never touches configuration, models, or generated files.", "· 左侧边栏点「Tela」图标：在主区域打开完整面板。": '· Click the "Tela" icon in the left sidebar to open the full panel in the main area.', "目前仅接入RelayVSR 2x，后续会接入其他超分模型": "Currently only RelayVSR 2x is integrated; other upscaling models will be added later", "模型目录看起来是 ComfyUI 的文件夹": "Model directory looks like a ComfyUI folder", "「模型目录」填的是 ComfyUI 的 models 文件夹。\n\n如果要用 ComfyUI 的模型，请把它填到「ComfyUI 模型目录」，并清空「模型目录」；否则 tela 只会识别这个目录 vae 根文件夹里的 VAE，不会识别 ComfyUI 子文件夹里的 VAE，可能会一直提示缺 vae。\n\n你可以让插件自动改填并保存，也可以按当前设置继续保存。": `The "Model directory" currently points to ComfyUI's models folder.
+  var EN_DICT = { "灵感": "Inspiration", "浏览 POSE & CHARACTER Atlas 角色卡、姿势/深度图、服装与人像，自由搭配或收藏并一键发送到各工作流。": "Browse POSE & CHARACTER Atlas character sheets, poses/depth maps, outfits, and portraits — compose or favorite them and send directly to any workflow.", "连接灵感图库超时，请稍后重试": "Connection to the inspiration gallery timed out. Please try again later.", "无法连接灵感图库：": "Cannot connect to the inspiration gallery: ", "不支持的图片来源域名": "Unsupported image source domain", "返回内容不是支持的位图图片": "Response is not a supported raster image format", "图片超过 20 MB 大小限制": "Image exceeds the 20 MB size limit", "灵感收藏夹文件格式已损坏，已阻止覆盖以保护原有数据": "Inspiration favorites file is corrupted; overwrite blocked to preserve existing data", "读取灵感收藏夹文件失败，请检查文件权限": "Failed to read inspiration favorites file; please check file permissions", "灵感服务尚未就绪": "Inspiration service is not ready yet", "请求 JSON 格式无效": "Invalid JSON request body", "ComfyUI 用户：打开 ComfyUI 的 vae 文件夹，把里面的 minimax_h3_video_vae_*.safetensors 和 minimax_h3_audio_vae_fp32.safetensors 复制到 tela 安装文件夹下的 model\\vae 里。": "ComfyUI users: open ComfyUI's vae folder and copy minimax_h3_video_vae_*.safetensors and minimax_h3_audio_vae_fp32.safetensors into model\\vae in the tela installation folder.", "ComfyUI 用户填好 ComfyUI 模型目录后会自动使用那边的，不用下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "Once ComfyUI users set the ComfyUI model directory, those models are used automatically and don't need to be downloaded; if you can't find them there, you can also copy the text encoder files into model\\text_encoders in the tela installation folder.", " 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。": " developed the local MiniMax-H3 video generation engine. Tela Workbench just wraps it as an easier-to-use panel in DSH; the actual inference, models, presets, and video generation all come from tela.", " 放参考图（最多 9 张）、参考视频、参考音频，写六段式提示词；参考图会按顺序对应 <Picture 1>、<Picture 2> 等标签。": " add reference images (up to 9), reference videos, and reference audio, then write a six-part prompt; reference images correspond in order to <Picture 1>, <Picture 2>, etc.", "· INT8 主模型：qwen3vl_32b_minimax_h3_int8_convrot.safetensors（约 27 GB）": "· INT8 main model: qwen3vl_32b_minimax_h3_int8_convrot.safetensors (about 27 GB)", "模型放在别的位置（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 里）？那就填「模型目录」那一格。": 'Models stored elsewhere (neither in model under the tela installation folder nor in ComfyUI)? Then fill in the "Model directory" field.', "1. 打开「路径设置」，在「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，保存后会自动扫描。": `1. Open "Path settings" and enter ComfyUI's models folder in "ComfyUI model directory"; it will scan automatically after saving.`, "1. 在引擎区点「一键下载并安装」，选一个安装文件夹（建议 D 盘）。插件会自动装 tela 和 ffmpeg。": '1. In the engine section, click "One-click download and install" and choose an installation folder (drive D recommended). The plugin will automatically install tela and ffmpeg.', " 里 agent-default-model 的 provider / model 两行，然后重启 DSH。": " and set the agent-default-model provider / model lines, then restart DSH.", " 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成": " connects the local tela (the local video generation engine for MiniMax-H3) to DSH. After installation, you can do the following in the panel with just mouse clicks: ", "· 音频 VAE：如 minimax_h3_audio_vae_fp32.safetensors": "· Audio VAE: e.g. minimax_h3_audio_vae_fp32.safetensors", "采样步数表（默认用 pika 版 H3 的 6 步采样，留空用默认；要改必须递减并以 0 结尾）": "Sampling steps table (defaults to 6-step sampling for the pika H3 build; leave empty to use the default; any custom values must decrease and end with 0)", "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。": "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below.", "「钉帧」把这张固定到某一帧；留空表示不固定。参考帧必须是画过的角色，不是原视频的截图。": '"Pin frame" holds this image at a specific frame; leave empty for no pin. Reference frames must be drawn characters, not screenshots from the original video.', "2. 主模型、LoRA、文本编码器可以直接复用 ComfyUI 里的；不需要复制。": "2. The main model, LoRA, and text encoder can be reused directly from ComfyUI; no need to copy them.", "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）": "(Width and height are rounded to the nearest multiple of 32, same as ComfyUI; frame count follows 17n+5 as required by the H3 model)", "提示词里用 <Audio 1> 指定说话人；有音频时提交会自动切到「生成音频」": 'Use <Audio 1> in the prompt to specify the speaker; when audio is present, submitting automatically switches to "Generate audio"', "tela 是底层的视频/音频生成引擎，需要先单独安装（约 500 MB）。": "tela is the underlying video/audio generation engine and must be installed separately first (about 500 MB).", "4. 点「启动引擎」，等它显示就绪，去首尾帧页或参考图页提交第一条视频。": '4. Click "Start engine", wait until it shows ready, then go to the First/Last Frames tab or Reference Images tab to submit your first video.', "新用户（没用过 ComfyUI，本机也没安装 MiniMax 相关模型）": "New users (never used ComfyUI and no MiniMax models installed locally)", "后面还有填了提示词的片段；先在片段列表里清空或删除，再减少片段数量": "Later segments still have prompts; clear or delete them in the segment list first, then reduce the number of segments", "重新查找 tela.exe 并读取 tela doctor 报告": "Find tela.exe again and read the tela doctor report", "六段式提示词：说明人物保留、背景按 <Picture 1> 替换": "Six-part prompt: explain that the person is kept and the background is replaced with <Picture 1>", "需要 MiniMax H3 的视频 VAE 和音频 VAE：": "Requires the MiniMax H3 video VAE and audio VAE:", "上次会话遗留的超分进程，仍在运行（结束后文件会出现在视频库）": "An upscale process left over from the previous session is still running (the file will appear in the video library when it finishes)", "显存上限：限制引擎占用，给别的程序留空间（重启引擎生效）": "VRAM limit: cap engine usage to leave room for other programs (takes effect after restarting the engine)", "取一段做新的引导视频（Viggle 建议 3–12 秒）": "Take a segment as the new guide video (Viggle recommends 3–12 s)", "2. 如果模型放在别处，把实际路径填进「模型目录」。": '2. If the models are stored elsewhere, enter the actual path in "Model directory".', "$d.Description = '选择安装文件夹'": "$d.Description = 'Select installation folder'", "清空页面里填写的草稿（不会动配置和已生成的文件）": "Clear the draft entered on this page (configuration and generated files are not affected)", "很慢或卡住可以取消，改用「打开发布页」手动下载": `If it's very slow or stuck, you can cancel and use "Open release page" to download manually`, "分段长文（每段以「片段1：」「片段2：」开头）": "Segmented script (each clip starts with 片段1： or 片段2：)", "_fp32.safetensors）：请放到 ": "_fp32.safetensors): please place it in ", "还没有安装 tela：先点「一键下载并安装」": `tela isn't installed yet: click "One-click download and install" first`, "把长文拆成片段，检查后一次性生成整条长视频": "Split the script into segments, review them, then generate the whole long video in one go", "关闭之后这些修改（包括文本编码器）会丢掉。": "Closing will discard these changes (including the text encoder).", "点一下，自动拆成片段并填到下面的提示词框": "Click to automatically split into segments and fill them into the prompt boxes below", "第 0 步：先切到「场景替换」并启动引擎": 'Step 0: first switch to "Scene replacement" and start the engine', "模型（INT4，16G 显存推荐）：": "Models (INT4, recommended for 16G VRAM):", "第 0 步：先切到「人物替换」并启动引擎": 'Step 0: first switch to "Person replacement" and start the engine', "# 由插件的预设配置生成，可直接修改": "# Generated from the plugin's preset configuration; you can edit it directly", " · 已请求停止（当前段跑完后停）": " · Stop requested (will stop after the current segment finishes)", "还没有配置模型，先去点「配置模型」": 'No models configured yet; click "Configure models" first', " 帧），请在第 ② 步点「裁到 ": ' frames); in Step ②, click "Trim to ', "还没选择（列表里能找到就不用选）": "Not selected yet (no need if you can find it in the list)", "整体想法（你写一句或一段故事）": "Overall idea (write a sentence or a short story)", "视频库是空的，先出片或拖入文件": "The video library is empty; generate a video or drag files in first", "当前模型不支持读图，只用了文字": "The current model doesn't support image input, so only text was used", "打开 tela 官方项目主页": "Open the official tela project page", "根据第 1 段首帧画面，写 ": "Using the first frame of segment 1, write ", " 秒；提示词时间范围要写到 ": " s; the prompt's time range must reach ", "所有文件 (*.*)|*.*": "All files (*.*)|*.*", "原来就用 tela 的用户": "Existing tela users", "长视频至少需要 2 个片段": "Long videos need at least 2 segments", "正在生成 / 已完成的视频": "Videos generating / completed", "下载 ffmpeg 失败：": "Failed to download ffmpeg: ", "至少需要 2 个存在的视频": "At least 2 existing videos are required", "INT4 VAE 下载页": "INT4 VAE download page", "首帧：不用（纯文字开头）": "First frame: none (text-only start)", "· 视频库：勾选状态\n\n": "· Video library: selection state\n\n", "没有附件服务，只用了文字": "No attachment service available; only text was used", "结束时间必须大于开始时间": "End time must be later than start time", "至少要拆出 2 个片段": "Must split into at least 2 segments", "第 1 段首帧（可选）": "Segment 1 first frame (optional)", "只能拖入 mp4 文件": "Only mp4 files can be dropped here", "先做第 ④ 步的提示词": "Complete the prompt in Step ④ first", "加速开关（spark）": "Acceleration switch (spark)", "只能合并视频库里的视频": "Only videos from the video library can be merged", "INT4 模型下载页": "INT4 model download page", "已上传第 1 段首帧": "Segment 1 first frame uploaded", "环境就绪：tela ": "Environment ready: tela ", "纯文字 AI 写长文": "Text-only AI long script", "拖入 mp4 也可以": "You can also drop an mp4 here", " 秒（跟随引导视频）": " s (follows guide video)", "cfg（一般不用改）": "cfg (usually no need to change)", "GitHub 返回 ": "GitHub returned ", "引擎没有返回这个视频": "The engine did not return this video", "tela 项目地址": "tela project URL", "（已读取首帧图片）": " (first frame image read)", "。更换方法：编辑 ": ". To change this, edit ", "已转成 24fps": "Converted to 24fps", "（dsh 工作台）": " (dsh Workbench)", "现在没有在跑长视频": "No long video is running right now", "怎么打开这个面板": "How to open this panel", "INT4 下载页": "INT4 download page", "没有找到放大模型": "No upscale models found", "源文件（视频库）": "Source file (video library)", "已保存到视频库：": "Saved to video library: ", "或把视频拖到这里": "or drag a video here", "不支持的显存上限": "Unsupported VRAM limit", "上传图片/视频": "Upload image/video", "已粘贴为目标帧": "Pasted as target frame", "已刷新当前数据": "Current data refreshed", "拆分长文到片段": "Split script into clips", "已完成的长视频": "Completed long videos", "⚠ 这块显卡（": "⚠ This GPU (", "先做第 ① 步": "Complete Step ① first", " 页 · 共 ": " page · total ", "（引擎未启动）": " (engine not started)", "引擎没有在运行": "The engine is not running", "收到 0 字节": "Received 0 bytes", "正在验证版本": "Verifying version", "选择文件夹…": "Choose folder…", "，点右边按钮": ", click the button on the right", "名称（可选）": "Name (optional)", "跟随引导视频": "Match guide video", "先选引导视频": "Select a guide video first", "没有种子记录": "No seed recorded", "不保存，关闭": "Close without saving", "太大（上限 ": " too large (limit ", "路径不存在：": "Path does not exist: ", " 版本 v": " version v", "草稿里有 ": "The draft has ", "时长（秒）": "Duration (s)", "停止长视频": "Stop long video", " 帧 · ": " frames · ", "可以提交了": "Ready to submit", "打开文件夹": "Open folder", "下一页 ›": "Next page ›", "文本编码器": "Text encoder", "合并失败：": "Merge failed: ", "文件不存在": "File not found", "上传超时": "Upload timed out", "放大查看": "View larger", "启动中…": "Starting…", "环境就绪": "Environment ready", "取消安装": "Cancel installation", "扫描中…": "Scanning…", "未知类型": "unknown type", "，但缺 ": ", but missing ", "已完成 ": "Completed ", "参考图-": "Reference image-", "引擎日志": "Engine logs", "已加入 ": "Added ", " 帧）：": "):", "参考帧 ": "Reference frame ", "已生成：": "Generated: ", "场景替换-": "scene-replacement-", "取消选中": "Deselect", "保存时间": "Saved at", "长视频-": "Long video-", "  片段": "  片段", "未检测": "Not detected", "显存 ": "VRAM ", "缺少：": "Missing: ", "渲染中": "Rendering", "失败：": "Failed: ", "文件夹": "Folder", "已选 ": "Selected ", "预计 ": "Est. ", "（第 ": " (frame ", " 帧）": ")", "清除": "Clear", "移除": "Remove", "下移": "Move down", "停止": "Stop", "失败": "Failed", "播放": "Play", "图片": "Image", "准备": "Preparing", "人物替换": "Person replacement", "钉帧": "Pin frame", "帧数": "Frames", "像素": "px", "可选": "Optional", "温度": "Temp", "强度": "Strength", "从": "From", 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).': 'Return ONLY the segmented text, no preamble and no markdown fences. Start each clip with a line exactly like "片段1：" (Chinese label + full-width colon).', "把 VAE（relayvsr_flash_vae_x2_fp32.safetensors）放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要子文件夹），然后重新扫描。": "Put the VAE (relayvsr_flash_vae_x2_fp32.safetensors) into model\\vae under the tela installation folder (place it directly there, not in a subfolder), then rescan.", "[reference generation] 把 <Video 1> 的背景和场景替换成 <Picture 1> 里的样子，人物、动作、镜头和原声保持不变。": "[reference generation] Replace the background and setting of <Video 1> with those in <Picture 1>, keeping the people, motion, camera, and original audio unchanged.", " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。": ` Play, open in folder, delete; select multiple to "Merge selected" and adjust the order; each row's "Continue from first/last frame" and "Continue with reference image" puts this video's last frame into a new shot.`, "[reference generation] 把 <Video 1> 里的人换成 <Subject 1>，动作、镜头和节奏原样保留。": "[reference generation] Replace the person in <Video 1> with <Subject 1>, keeping the motion, camera, and timing unchanged.", "· INT4 主模型：qwen3vl_32b_minimax_h3_int4.safetensors（约 14.7 GB）": "· INT4 main model: qwen3vl_32b_minimax_h3_int4.safetensors (approx. 14.7 GB)", "在下面「ComfyUI 模型目录」填 ComfyUI 的 models 文件夹，其他都不用填，点保存；模型不用复制。": `Under "ComfyUI model directory" below, enter ComfyUI's models folder; nothing else needs to be filled in. Click Save; you don't need to copy the models.`, " 秒；每段 0.2–60 秒（建议 5–15 秒）；AI 会按这里的段数和时长写，整体想法里不用再写段数或总时长": " s; each clip 0.2–60 s (5–15 s recommended); the AI writes according to the number of clips and durations set here, so don't repeat the clip count or total duration in the overall idea", "做法：从视频里抽一帧 → 把背景 PS 成目标场景（人保持原样）→ 上传；钉帧填这张图取自第几帧，留空也行。": "How to: extract a frame from the video → Photoshop the background into the target setting (keep the people as they are) → upload; for the pinned frame, enter which frame this image was taken from, or leave it blank.", "可选：不传图就是纯文字生成。拖入、点击上传、Ctrl+V 粘贴都可以；后面的片段自动接上一段最后一帧。": "Optional: no image means text-only generation. Drag and drop, click to upload, or paste with Ctrl+V; later clips automatically continue from the previous clip's last frame.", "<Video 1> (throughout [Shot 1]): 表演、运镜、剪辑与音轨逐帧保留。": "<Video 1> (throughout [Shot 1]): preserve the performance, camera movement, editing, and audio track frame by frame.", "模型 (*.safetensors)|*.safetensors|所有文件 (*.*)|*.*": "Models (*.safetensors)|*.safetensors|All Files (*.*)|*.*", "· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。": `· The guide page in the right sidebar also has a "Tela Workbench" card; close and reopen the tab if it's already open.`, "· 提示词辅助：转 H3 格式、AI 扩写（能否读参考图取决于当前 DSH 模型）。": "· Prompt helpers: convert to H3 format and AI expand (whether reference images can be read depends on the current DSH model).", "新用户：不用填。ComfyUI 用户：填 ComfyUI 的 models 文件夹。": "New users: leave blank. ComfyUI users: enter ComfyUI's models folder.", "留空 = 自动在模型目录和 ComfyUI 的 text_encoders 里查找": "Leave blank = search the model directory and ComfyUI's text_encoders automatically", "第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧": "Clip 1 can be text only or start from an image; later clips automatically continue from the previous clip's last frame", "标准 H3 三段式提示词；可用上面的 AI 写成长文再拆分，也可以直接粘贴": "Standard H3 three-part prompt; use the AI above to write a long version and split it, or paste it directly", "· 自动管理：tela、ffmpeg、工作目录和缓存都放在你选的安装盘。": "· Managed automatically: tela, ffmpeg, the working directory, and cache are all stored on the drive you choose for installation.", "tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。": "tela needs ffmpeg and ffprobe to read videos, extract frames, and transcode.", "GPU 上限：降低占用可以边跑边用电脑，代价是变慢（重启引擎生效）": "GPU limit: lowering usage lets you use the computer while jobs run, at the cost of speed (takes effect after restarting the engine)", "下载包里没有找到 ffmpeg.exe / ffprobe.exe": "ffmpeg.exe / ffprobe.exe not found in the download package", "比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。": "For example: a girl waits on a rainy street at night, sees a boy walk toward her, and the two turn and walk away together.", "没找到人物替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No face-swap model configuration found. Choose a feature and model under Start Engine, then start the engine", "种子（留空或 -1 = 每次随机；填数字 = 固定可复现）": "Seed (blank or -1 = random each time; enter a number = fixed and reproducible)", "六段式，用 <Picture 1> / <Video 1>": "Six-part format, using <Picture 1> / <Video 1>", "新用户留空；ComfyUI 用户填 models 文件夹": "New users leave blank; ComfyUI users enter the models folder", "重新读取引擎状态、视频库和超分列表（不会离开当前页签）": "Reload engine status, video library, and upscaling list (without leaving the current tab)", "开启后，任务完成会自动下载到视频库，不用手动点保存": "When on, finished jobs are automatically downloaded to the video library; no need to click Save manually", "超分需要先关闭生成模型（引擎正在运行，占着显存）": "Upscaling requires stopping the generation model first (the engine is running and using VRAM)", " 个文件已不在（目录变了或被删了），已自动去掉": " files are no longer there (the folder changed or they were deleted) and have been removed automatically", "没有找到 tela.exe，请先安装 tela": "tela.exe not found. Please install tela first.", "请选择安装目录（必须选；建议放在空间大的盘）": "Choose an install directory (required; a drive with plenty of free space is recommended)", "重新编码成更小的文件；高度留空则保持原分辨率": "Re-encode to a smaller file; leave height blank to keep the original resolution", "knots 格式不对：必须递减并以 0 结尾": "Invalid knots format: must be decreasing and end with 0", "· 人物替换：引导视频、参考帧、底图、提示词\n": "· Face swap: guide video, reference frames, base image, prompt\n", "。第一次用的话，先点上面的「配置模型」。": '. First time? Click "Configure Models" above first.', "硬性要求：24 fps、17n+5 帧": "Requirements: 24 fps, 17n+5 frames", "至少需要 2 个片段，每段都要有提示词": "At least 2 clips are required, each with a prompt", "目标帧（painted frame）": "Target frame (painted frame)", "tela 本身不带模型。至少需要：": "tela doesn't include models. You need at least:", "先在「整体想法」里写一句或一段故事": 'Write a sentence or paragraph in "Overall idea" first', "这个 DSH 里没有可用的对话模型": "No chat model is available in this DSH", "$d.Title = '选择文件'": "$d.Title = 'Select File'", "超分模型（RelayVSR）：": "Upscaling model (RelayVSR):", "在右侧栏打开 Tela 工作台": "Open Tela Workbench in the right sidebar", "MiniMax-H3 本地引擎": "MiniMax-H3 local engine", "· 超分：勾选和拖入的源文件\n": "· Upscaling: checked and dragged-in source files\n", "放完以后点下面「重新扫描」。": 'After placing them, click "Rescan" below.', "：把对应文件放到模型目录的 ": ": put the corresponding file in the model directory's ", "引擎已停止，现在可以开始超分": "Engine stopped. You can start upscaling now.", "把 mp4 拖到这里加入列表": "Drag mp4 files here to add them to the list", "请选择要启动的功能和模型：": "Choose the feature and model to start:", "· 视频 / 音频 VAE": "· Video / Audio VAE", "要人物替换的那段，3–12 秒": "The segment to face-swap, 3–12 s", "至少 1 张，最多 4 张": "At least 1, up to 4 images", "这个功能还没有配置过模型": "No models have been configured for this feature yet", "正在解压（可能要几十秒）": "Extracting (this may take several dozen seconds)", "已转成 H3 格式 · ": "Converted to H3 format · ", "：要用场景替换，点右边按钮": ": to use scene replacement, click the button on the right", "下载并安装 ffmpeg": "Download and install ffmpeg", " 要填文件夹，不是文件：": " must be a folder, not a file: ", "已粘贴为第 1 段首帧": "Pasted as the first frame of clip 1", "没有可以放置图片的位置": "No place to put the image", "提示词（H3 三段式）": "Prompt (H3 three-part)", "超分（把已有片子放大）": "Upscale (enlarge an existing video)", "已保存，重启引擎后生效": "Saved. Takes effect after restarting the engine.", "首帧图片没能发给模型：": "Could not send the first-frame image to the model: ", "INT8 模型下载页": "INT8 model download page", "VAE（视频/音频）": "VAE (video/audio)", " · 未读取任何图片": " · No images read", "至少需要 2 个片段": "At least 2 clips are required", "开始超分（先停引擎）": "Start upscaling (stop engine first)", "已转成 24fps：": "Converted to 24 fps: ", "启动或重启引擎后生效": "Takes effect after starting or restarting the engine", "只有模型放在别处才填": "Only fill in if the models are kept elsewhere", " 指向的路径不存在：": " path does not exist: ", "上传失败：网络错误": "Upload failed: network error", "没有需要保存的改动": "No changes to save", "只支持图片或视频：": "Only images or videos are supported: ", "超分模型和 VAE": "Upscaling model and VAE", "引擎正在用别的模型": "Engine is using a different model", " 段缺少尺寸或帧数": " clip is missing size or frame count", "这个预设文件不存在": "This preset file does not exist", " 段还没有提示词": " clip has no prompt yet", "找到 tela ": "Found tela ", "至少放一张参考帧": "Add at least one reference frame", "转成 24fps": "Convert to 24 fps", "找不到模型文件：": "Model file not found: ", "第 1 段首帧：": "Clip 1 first frame: ", "模型配置文件：": "Model config file: ", " · 主模型 ": " · Main model ", "发现新版本 v": "New version v", "AI 正在写…": "AI is writing…", "转 H3 格式": "Convert to H3 format", "打开输出文件夹": "Open output folder", "已保存到视频库": "Saved to video library", "目标帧（必填）": "Target frame (required)", "找不到视频文件": "Video file not found", "等待前面的任务": "Waiting for previous jobs", "不认识的操作：": "Unknown action: ", "一些下载地址": "Download links", "（无损拼接）": " (lossless join)", " · 读取 ": " · Read ", "尾帧（可选）": "Last frame (optional)", " · 约需 ": " · needs about ", "抽一帧当底图": "Extract a frame as base image", "保存到视频库": "Save to video library", "任务已被移除": "The job was removed", "下载大小不对": "Download size mismatch", "路径读不到": "Cannot read path", "版本发布：": "Releases: ", "安装失败：": "Installation failed: ", "检查失败：": "Check failed: ", "先启动引擎": "Start the engine first", "点击或拖入": "Click or drop files", "分辨率未知": "Resolution unknown", "正在上传 ": "Uploading ", "先上传视频": "Upload a video first", "」的模型。": '" model.', "\n…还有 ": "\n…and ", "请选择模型": "Please select a model", "抽帧失败：": "Frame extraction failed: ", "更换素材": "Change media", "长视频：": "Long video: ", "检查更新": "Check for updates", "模型目录": "Model directory", "超分模型": "Upscaling model", "已合并：": "Merged: ", "切换中…": "Switching…", "添加片段": "Add clip", "参考图 ": "Reference image ", "手动指定": "Specify manually", "读取中…": "Loading…", "已截取：": "Trimmed: ", "截取片段": "Trim clip", "渲染中…": "Rendering…", "跟随视频": "Follow video", "视频库（": "Video library (", "采样方式": "Sampling method", "生成第 ": "Generating ", "> 第 ": "> #", "感谢 ": "Thanks to ", "未设置": "Not set", "安装到": "Install to", "种子 ": "Seed ", "片段 ": "Clip ", "实际：": "Actual: ", "已选择": "Selected ", "超分中": "Upscaling", "裁到 ": "Trim to ", "秒 到": "s to ", "尾帧-": "last-frame-", "关闭": "Close", "缺 ": "Missing ", "环境": "Environment", "保存": "Save", " 秒": " s", "音频": "Audio", " 张": " images", "倍率": "Scale", "帧率": "Frame rate", "底图": "Base image", "保持": "Keep", "刷新": "Refresh", "种子": "Seed", "尾帧": "Last frame", "把 RelayVSR 2x 模型放到 tela 安装文件夹下的 model\\upscale_models 里（或 ComfyUI 的 upscale_models 里，如果你填了 ComfyUI 目录）；也可以点「选择模型文件」指定。": "Put the RelayVSR 2x model in model\\upscale_models under the tela install folder (or ComfyUI's upscale_models if you set a ComfyUI folder); you can also click “Select model file” to choose it.", "· 视频 VAE：如 minimax_h3_video_vae_int8_convrot.safetensors（或 minimax_h3_video_vae_fp16.safetensors）": "· Video VAE: e.g. minimax_h3_video_vae_int8_convrot.safetensors (or minimax_h3_video_vae_fp16.safetensors)", "把 seedvr2 / relayvsr 权重放进 tela 模型根的 upscale_models\\ 目录，或 ComfyUI 的 models\\upscale_models\\ 下": "Put seedvr2 / relayvsr weights in the upscale_models\\ folder under tela's model root, or under ComfyUI's models\\upscale_models\\", "只有模型放在别的位置时才需要填（既不在 tela 安装文件夹下的 model 里，也不在 ComfyUI 目录里）。新用户和 ComfyUI 用户都不用填。": "Only needed when models are somewhere else (neither in the model folder under the tela install folder nor in the ComfyUI folder). New users and ComfyUI users don't need to fill this in.", "自己下载模型，放到 tela 安装文件夹下的 model 文件夹（例如 D:\\Tela\\model），然后下面的输入框都不用填，点保存。": "Download the models yourself and put them in the model folder under the tela install folder (e.g. D:\\Tela\\model), then leave the fields below blank and click Save.", "自动安装会把 ffmpeg.exe 和 ffprobe.exe 放到 tela 安装文件夹下的 bin 里；手动下载的话也放这里。": "Auto-install puts ffmpeg.exe and ffprobe.exe in the bin folder under the tela install folder; put them there too if you download them manually.", "实测 · RTX 5060 Ti 16G + DDR5 32G · 15 秒 736×1312 · 耗时约 10 分钟": "Measured · RTX 5060 Ti 16G + DDR5 32G · 15 s at 736×1312 · about 10 minutes", "2. 按页面提示下载模型，放到「安装目录\\model」对应的子文件夹（也提供 HuggingFace 下载链接）。": "2. Download the models as prompted on the page and put them in the matching subfolders under “Install folder\\model” (HuggingFace download links are also provided).", "3. VAE 需要复制到「安装目录\\model\\vae」里，并且平铺不要放子文件夹；超分 VAE 也一样。": "3. VAE files must be copied into “Install folder\\model\\vae” flat, with no subfolders; same for the upscale VAE.", " 源文件来自视频库；在列表里选视频、选超分模型和倍率，开始超分。超分 VAE 要放在「模型目录\\vae」。": " Source files come from the video library; select a video in the list, choose the upscale model and scale, then start upscaling. Put the upscale VAE in “Model folder\\vae”.", "<Subject 1>: 你在 <Picture 1> 里画的人物（保持长相、发型、服装不变）。": "<Subject 1>: The person you drew in <Picture 1> (keep their face, hairstyle, and clothing unchanged).", "模型来自 tela 的模型目录和（设置了的话）ComfyUI 的模型目录；找不到就手动填路径。": "Models come from tela's model folder and, if set, ComfyUI's model folder; if not found, enter the path manually.", "放到 tela 安装文件夹下的 model\\vae 里（直接放进去，不要放子文件夹）。": "Put it in model\\vae under the tela install folder (directly inside, no subfolders).", "人物替换 / 场景替换只需要选模型，其他参数（采样、步数、音频等）都是官方固定值，不需要改。": "For person replacement / scene swap you only choose a model; the other settings (sampler, steps, audio, etc.) are the official fixed values and don't need changing.", "），用于指定说话人的音色。请在有对白的段落里用 <Audio N> 标注是谁在说话；": "), used to specify the speaker's voice. In dialogue segments, use <Audio N> to mark who is speaking;", "上次会话的超分进程仍在运行，等它结束再开始（或到任务管理器结束 tela.exe）": "An upscale process from the last session is still running; wait for it to finish before starting (or end tela.exe in Task Manager)", "它会自动生成每一段，把上一段最后一帧当作下一段首帧，最后自动合成一条长视频。": "It generates each clip automatically, uses the last frame of the previous clip as the first frame of the next, and finally combines them into one long video.", "如果你也喜欢 tela，欢迎去项目主页点个 Star、反馈问题或参与贡献。": "If you like tela, feel free to Star the project page, report issues, or contribute.", "如果已经有 ComfyUI，在「路径设置」填 ComfyUI 模型目录。": "If you already have ComfyUI, enter the ComfyUI model folder in “Path settings”.", "引擎首次启动要读约 19 GB 权重，通常 20–30 秒，请勿重复点击": "The engine loads about 19 GB of weights on its first start; it usually takes 20–30 s, so don't click repeatedly", "底图只是拿去画：画好后上传到第 ③ 步，并在那张图的「钉帧」里填 ": "The base image is only for painting: once painted, upload it to step ③ and fill in that image's “pin frame” with ", "安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。": "Install the engine, configure models, generate videos, upscale, and save and manage finished clips without using the command line.", "· 左侧边栏点「Tela 工作台」图标：在主区域打开完整面板。": "· Click the “Tela Workbench” icon in the left sidebar to open the full panel in the main area.", "放人物 / 场景 / 道具图或参考视频，走 Ref2VA 管线": "Add character / scene / prop images or reference videos to use the Ref2VA pipeline", "把第 1 段首帧发给 AI，让第 1 段提示词与这张图一致": "Send the first frame of clip 1 to the AI so clip 1's prompt matches this image", "没有找到放大模型（upscale_models 目录为空）": "No upscale models found (the upscale_models folder is empty)", "提取这条视频的最后一帧，在首尾帧页新建一个镜头并填成首帧": "Extract the last frame of this video, then create a new shot on the First/Last frame page and set it as the first frame", "ComfyUI 用户（模型已经在 ComfyUI 里）": "ComfyUI users (models already in ComfyUI)", "先在提示词框里写一句话，比如「两个人在夕阳下接吻」": "First write a sentence in the prompt box, e.g. “two people kissing at sunset”", "建议 3–12 秒，当前偏短或偏长（不影响提交）": "Recommended 3–12 s; current length is too short or too long (won't block submission)", "一键下载并安装 ffmpeg（约 35 MB）": "Download and install ffmpeg in one click (about 35 MB)", "先检查或手动修改长文，再设置全片共用的画面参数": "Review or edit the long text first, then set the visual settings shared by the whole film", "4. 「配置模型」里选好模型后启动引擎即可。": "4. Pick the models in “Configure models”, then start the engine.", "1–2 张：源视频某帧，背景已换成你要的样子": "1–2 images: a frame from the source video with the background changed to the look you want", "引擎正在运行，超分需要独占显存：请先停止引擎": "The engine is running; upscaling needs exclusive GPU memory, so stop the engine first", "发布页里没有找到 Windows 的压缩包": "No Windows archive found on the release page", "模型（sfumato-ai INT4）：": "Model (sfumato-ai INT4):", "放好以后关闭这个窗口，点「重新扫描」。": "Once it's in place, close this window and click “Rescan”.", "不会动：\n· 模型配置 / 路径设置\n": "Unaffected:\n· Model configuration / path settings\n", "留空 = 自动查找 tela.exe": "Leave blank = find tela.exe automatically", "已经装好了？选 tela.exe…": "Already installed? Select tela.exe…", "换过去，引擎会重启（约 30 秒）": " to switch; the engine will restart (about 30 s)", "压缩包里没有找到 tela.exe": "tela.exe not found in the archive", "tela 与模型目录（本机路径）": "tela and model folders (local paths)", "引擎没有在运行，先点「启动引擎」": "The engine isn't running; click “Start engine” first", "已请求停止：当前这段跑完后会停": "Stop requested: it will stop after the current clip finishes", "先做第 ③ 步（放一张目标帧）": "Do step ③ first (add a target frame)", "· 已安装的 tela 和模型": "· Installed tela and models", "· 主模型（首尾帧或参考图）": "· Main model (First/Last frame or Reference)", "tela 面板渲染失败：\n\n": "Failed to render the tela panel:\n\n", "只提交本片段任务，可重复提交": "Submits only this clip's job; you can submit again", "必须是 17n+5（最接近 ": "Must be 17n+5 (closest ", "tela 安装文件夹下的 ": "in the tela install folder: ", "草稿已清空，配置和文件没动": "Draft cleared; configuration and files are untouched", "（未选视频，按 9:16）": "(No video selected, using 9:16)", "（可能不是这个功能的模型）": "(may not be a model for this feature)", "没找到 tela.exe": "tela.exe not found", "放好以后点「重新扫描」。": "Once it's in place, click “Rescan”.", "先上传「第 1 段首帧」": "Upload the “first frame of clip 1” first", "换好人的成片，或原始视频": "A finished video with the person replacementped, or the original video", "找不到 LoRA 文件：": "LoRA file not found: ", " 要填文件，不是文件夹：": " must be a file, not a folder: ", "）。下一步：配置模型。": "). Next: configure models.", "没有可以放置音频的位置": "No place to put the audio", "完成后自动保存到视频库": "Save to the video library automatically when done", "先在下面选择或拖入视频": "Select or drag in a video below first", "先写第 ④ 步的提示词": "Write the prompt for step ④ first", "不支持的 GPU 上限": "Unsupported GPU limit", "（改完重启引擎生效）": "(restart the engine to apply changes)", "tela 已装好（v": "tela installed (v", "音频已存入输入文件夹": "Audio saved to the input folder", "启动（约 30 秒）": " to start (about 30 s)", "首尾帧（FL2VA）": "First/Last frame (FL2VA)", "读不到引导视频的帧数": "Couldn't read the guide video's frame count", "感谢 tela 团队": "Thanks to the tela team", "还有没保存的模型配置": "Unsaved model configuration", "已经有一条长视频在跑": "A long video is already running", "临时预览（未保存）": "Temporary preview (not saved)", "下载 ffmpeg": "Downloading ffmpeg", "分段长文与画面设置": "Segmented long text and visual settings", "先选择要超分的视频": "Select a video to upscale first", "已提交场景替换任务：": "Scene replacement job submitted: ", "安装 ffmpeg": "Installing ffmpeg", "图片没能发给模型：": "Couldn't send the image to the model: ", "文本编码器已更新": "Text encoder updated", "首帧图与整体想法": "First frame and overall idea", "底图已生成（第 ": "Base image generated (#", "太大可以重新压缩": "Too large? You can recompress", "手动选择模型文件": "Select model file manually", "模型没有返回内容": "The model returned no content", "各个功能怎么用": "How each feature works", "· 文本编码器": "· Text encoder", "已写好分段长文": "Segmented long text written", "清晰度（MP）": "Resolution (MP)", "已关闭自动保存": "Auto-save disabled", "选择模型文件…": "Select model file…", "压缩 / 转码": "Compress / transcode", "上传要改的视频": "Upload the video to modify", "文本编码器文件": "Text encoder file", "引擎连接中断：": "Engine connection lost: ", "读不到这个文件": "Couldn't read this file", "文本编码器：": "Text encoder:", "引擎启动成功": "Engine started", "已是最新 v": "Up to date, v", "首帧（可选）": "First frame (optional)", "×2（固定）": "×2 (fixed)", "上传引导视频": "Upload guide video", "已选好模型。": "Model selected. ", "没有生成文件": "No output file was generated", "模型调用失败": "Model call failed", "图片到这里": "Drop image here", "还没有模型": "No models yet", "打开发布页": "Open release page", "（当前 v": "(current v", "引擎加载中": "Engine loading", "AI 扩写": "Expand with AI", "输出文件夹": "Output folder", "未选择视频": "No video selected", "，最接近 ": ", closest ", "本页选中 ": "Selected on this page: ", " 条成片？": " clips?", "释放失败：": "Release failed: ", "处理失败：": "Processing failed: ", "上传图片": "Upload image", "参考图：": "Reference:", "路径设置": "Path settings", "自定义：": "Custom: ", "配置模型": "Configure models", "已保存：": "Saved: ", "各段不同": "Varies per clip", "片段列表": "Clip list", "（可选）": "(optional)", "未知模型": "Unknown model", "停止引擎": "Stop engine", "遗留进程": "Orphaned process", "生成模板": "Generate template", "渲染失败": "Render failed", "已删除 ": "Deleted ", "已选好「": "Selected “", "清空草稿": "Clear draft", " 段尾帧": " end frame", "删不掉：": "Couldn't delete: ", "顶栏：": "Top bar:", "安装中": "Installing", "验证中": "Verifying", " 分钟": " min", "无音频": "No audio", "首尾帧": "First/Last frame", "视频库": "Video library", "已取消": "Canceled", " 帧」": " frames”", "：要用": ": to use ", "删除 ": "Delete ", "取消": "Cancel", "出错": "Error", "完成": "Done", "预览": "Preview", "第 ": "#", "共 ": "Total ", " 个": " items", "约 ": "about ", "时长": "Duration", "抽帧": "Extract frame", "开始": "Start", "致谢": "Credits", "大小": "Size", "首帧": "First frame", "一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。": `One-click install downloads a ~500 MB archive into the tela-install folder next to the install directory, then extracts it to the folder you choose (~1.5 GB). It also downloads and installs ffmpeg/ffprobe automatically (~35 MB download, ~210 MB extracted). The archive is not deleted automatically; delete it yourself if you don't need it. You must choose the install location — pick a drive with plenty of free space. Possible issues: GitHub access is required, and a slow or blocked connection will make the install fail; you can use "Open release page" to download manually instead. The version is chosen automatically based on your GPU driver (CUDA 13.4 or 12.8), and drivers that are too old won't install. After installation, you still need to download models (new users) or configure models (ComfyUI users).`, "AI 写完后会出现在这里，也可以自己写 / 修改：\n片段1：\nintegrated_multimodal_description: ...\n\n片段2：\n...": "AI output will appear here when it's done; you can also write or edit it yourself:\nClip 1:\nintegrated_multimodal_description: ...\n\nClip 2:\n...", "具体文件名、放哪个文件夹，见 docs/INSTALL.md；国内下载慢可以设置 HF_ENDPOINT=https://hf-mirror.com。": "For exact filenames and where to put them, see docs/INSTALL.md; if downloads are slow in China, set HF_ENDPOINT=https://hf-mirror.com.", "缺少 SeedVR2 的 VAE（seedvr2_ema_vae_fp16.safetensors）：请放到模型根的 vae\\ 目录": "Missing SeedVR2 VAE (seedvr2_ema_vae_fp16.safetensors): put it in the vae\\ folder at the model root", " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「转 H3 格式」可整理提示词；提交后自动保存，可在视频库播放。": ' Enter a prompt: you can give only a start frame, only an end frame, both, or text only; click "Convert to H3 format" to organize the prompt; submissions are saved automatically and can be played from the video library.', "<Picture 1> (throughout [Shot 1]): 背景结构、家具、光线方向和色调来自这张目标帧。": "<Picture 1> (throughout [Shot 1]): The background structure, furniture, lighting direction, and color tone come from this target frame.", "只支持 图片 / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a": "Only supports images / mp4 / mov / webm / wav / mp3 / flac / ogg / m4a", "<Subject 1> (throughout [Shot 1]): 外观完全来自 <Picture 1>。": "<Subject 1> (throughout [Shot 1]): The appearance comes entirely from <Picture 1>.", "顺序就是拼接顺序；每段时长可单独改。尺寸、比例、音频全体共用，尺寸或编码不一致时会自动重新编码合并。": "The order is the merge order; each clip's duration can be changed individually. Resolution, aspect ratio, and audio are shared by all clips; clips are automatically re-encoded when resolution or codec settings differ.", "<Subject 1>: 你在 <Picture 1> 里画的角色 —— 描述发型、脸、服装、体型。": "<Subject 1>: The character you drew in <Picture 1> — describe the hairstyle, face, clothing, and body type.", "RelayVSR 2x：一步式关键帧 + Flash 解码器，速度比 SeedVR2 快很多": "RelayVSR 2x: one-step keyframe + Flash decoder, much faster than SeedVR2", "<Video 1> (throughout [Shot 1]): 动作、构图与运镜逐帧保留。": "<Video 1> (throughout [Shot 1]): Motion, composition, and camera movement are preserved frame by frame.", " s: 逐帧跟随 <Video 1> 的动作，把人物替换为 <Subject 1>。": " s: Follow the motion in <Video 1> frame by frame and replace the person with <Subject 1>.", "4. 你的 tela 缓存、成片、输入、日志都在安装目录下，不占 C 盘用户目录。": "4. Your tela cache, finished videos, inputs, and logs all stay in the install directory, so nothing goes in the C: drive user folder.", "当前使用的 tela.exe。换了安装位置后可以直接选新的，保存后会自动重新扫描。": "The tela.exe currently in use. If you change the install location, you can pick the new one directly; it rescans automatically after saving.", "放到 tela 安装文件夹下的 model\\text_encoders 里。": "Place it in model\\text_encoders under the tela install folder.", "缺少 RelayVSR 的 VAE（relayvsr_flash_vae_x": "Missing RelayVSR VAE (relayvsr_flash_vae_x", "多段自动串行生成，最后拼成一条；需要引擎使用首尾帧 / FL2VA 预设": "Clips are generated automatically one after another and merged into one video at the end; the engine must use the First/Last frame / FL2VA preset", "视频库是空的。任务跑完后在「素材队列」里点「保存」，文件会出现在这里。": 'The video library is empty. After a job finishes, click "Save" in the "Asset queue" and the file will appear here.', "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成": "New First/Last frame shot created (at the top): start frame = previous clip's end frame. Enter a prompt, then generate.", "只支持 wav / mp3 / flac / ogg / m4a": "Only supports wav / mp3 / flac / ogg / m4a", "没找到场景替换的模型配置，去启动引擎下方选择功能和模型，并启动引擎": "No model configuration found for scene replacement. Go to the Start engine section below, select the feature and model, and start the engine.", "硬性要求：24 fps、17n+5 帧；3–12 秒只是建议": "Hard requirements: 24 fps, 17n+5 frames; 3–12 s is only a suggestion", "整个工作台共用。保存后会自动重新扫描；启动或重启引擎后生效。": "Shared across the whole workbench. Saving triggers an automatic rescan; changes take effect after starting or restarting the engine.", "释放权重占用的显存，进程保留；下次出片约 0.5 秒恢复": "Frees the VRAM used by model weights while keeping the process running; the next render resumes in about 0.5 s", "（DSH 全局默认模型，更换需改 profile 配置）": "(DSH global default model; change it in the profile configuration)", "只读检查：读取本地版本并比对 GitHub 最新发布": "Read-only check: reads the local version and compares it with the latest GitHub release", "的模型配置，去启动引擎下方选择功能和模型，并启动引擎": " model configuration. Go to the Start engine section below, select the feature and model, and start the engine.", "显存已释放，进程保留；下次出片约 0.5 秒恢复": "VRAM released; the process stays running, and the next render resumes in about 0.5 s", "· 已经生成的视频和上传到 input 的素材\n": "· Videos already generated and assets uploaded to input\n", "输出到 tela 安装文件夹下的 output": "Output goes to the output folder in the tela install folder", "这个位置只收图片，参考视频请放到「参考图」槽": 'This slot only accepts images; put reference videos in the "Reference" slot', "· 长视频：整体想法、分段长文、片段提示词\n": "· Long video: overall idea, segmented long script, clip prompts\n", "帧数必须是 17n+5，去第 ② 步裁一下": "Frame count must be 17n+5 — trim it in step ②", "支持仅首帧、仅尾帧、首尾都给，或纯文本生成": "Supports start frame only, end frame only, both, or text-only generation", "点「生成模板」，然后按你的角色改一下描述": 'Click "Generate template", then adjust the description for your character', "tela 团队（sfumato-ai）": "tela team (sfumato-ai)", "已停止；已经完成的段落保留在视频库。": "Stopped; clips that already finished remain in the video library.", "尺寸（写成 宽x高，只能是字母 x）": "Size (write as widthxheight, using the letter x only)", "你听不到音频内容，不要描述声音本身。": "You can't hear the audio content; do not describe the sound itself.", "比如：雨夜街头；留空自动用时间命名": "e.g. rainy night street; leave empty to use the time as the name", "doctor 没有返回可解析的结果": "doctor returned no parseable result", "G）可能装不下，建议换更小的模型": "G) may not fit; a smaller model is recommended", "\n\n文件会从磁盘删除，不能撤销。": "\n\nFiles will be deleted from disk; this cannot be undone.", "，检查后点下面的「拆分到片段」": ', then review and click "Split into clips" below', "帧数必须是 17n+5（当前 ": "Frame count must be 17n+5 (current ", "正在安装 ffmpeg，请稍等": "Installing ffmpeg, please wait", "现在跑的不是这四个功能的模型": "The engine is currently running a model that isn't for any of these four features", "正在取消安装 ffmpeg…": "Cancelling ffmpeg installation…", "参考音频（可选） · 已放 ": "Reference audio (optional) · added ", "引擎还在加载权重，稍等它就绪": "The engine is still loading weights; wait for it to be ready", "ffmpeg（手动下载）：": "ffmpeg (manual download):", "（参数不一致，已重新编码）": "(parameters differed, re-encoded)", "已放弃这条，临时文件已删除": "Discarded this entry; temporary files deleted", "没有找到 tela.exe": "tela.exe not found", "tela 安装包/更新：": "tela installer/update:", "INT8 VAE 下载页": "INT8 VAE download page", "已选择 tela.exe": "tela.exe selected", "ComfyUI 模型目录": "ComfyUI models directory", "没有找到 ffmpeg：": "ffmpeg not found: ", "只能删除输出目录里的文件": "Only files in the output directory can be deleted", "路径设置（可指定文件）": "Path settings (files can be specified)", "引擎现在跑的是别的功能": "The engine is currently running another feature", "已开启：完成后自动保存": "Enabled: auto-save when done", "第 0 步：先启动引擎": "Step 0: Start the engine first", "放参考帧（你画的角色）": "Add reference frames (your drawn character)", "先在提示词框里写一句话": "Write a sentence in the prompt box first", "就绪 · 显存已释放": "Ready · VRAM released", "tela 已安装：v": "tela installed: v", "至少要有 2 个片段": "At least 2 clips are required", "片段数量（2–12）": "Number of clips (2–12)", "AI 根据首帧写长文": "AI long script from first frame", "钉帧必须是整数帧号：": "Pin frame must be an integer frame number: ", "提交后这里会显示结果": "Results will appear here after submitting", "至少需要 2 个视频": "At least 2 videos are required", "下载失败：HTTP ": "Download failed: HTTP ", "合并视频（按顺序）": "Merge videos (in order)", "缺少 ffmpeg": "ffmpeg missing", "还没有完成的长视频": "No finished long videos yet", "+ 添加下一个片段": "+ Add next clip", "清空页面里的草稿？": "Clear the drafts on this page?", "解压 ffmpeg": "Extracting ffmpeg", "不是支持的图片格式": "Unsupported image format", "正在处理，请稍等": "Processing, please wait", "已加入超分队列：": "Added to upscale queue: ", "已转成 mp4：": "Converted to mp4: ", "帧数跟随引导视频": "Frame count follows the guide video", "还缺少文本编码器": "Text encoder is still missing", "没有这条超分任务": "No such upscale job", "新用户怎么开始": "Getting started for new users", "已粘贴为参考帧": "Pasted as reference frame", "长视频开始生成": "Long video generation started", "拆分并编辑片段": "Split and edit clips", " · 已提交「": ' · Submitted "', "正在重新扫描…": "Rescanning…", "先做第 ③ 步": "Do step ③ first", "提交场景替换任务": "Submit scene replacement job", "（当前正在用）": "(currently in use)", " 段没有提示词": " has no prompt", "不在输出目录里": "Not in the output directory", "（还没配置）": "(not configured yet)", " 文件夹里。": " folder.", "引擎还没启动": "The engine hasn't started yet", "首帧：已上传": "Start frame: uploaded", " · 合计 ": " · Total ", "提示词是空的": "Prompt is empty", "删除本页选中": "Delete selected on this page", "没有生成图片": "No image was generated", "没有要改的项": "No changes to apply", "拖入或粘贴": "Drag in or paste", "显存 自动": "VRAM Auto", "显存已释放": "VRAM released", "切换并重启": "Switch and restart", " 帧 / ": " frames / ", "当前使用 ": "Currently using ", "已保存到 ": "Saved to ", "已截取片段": "Clip trimmed", "引擎未启动": "Engine not started", "选择文件…": "Choose file…", "一般不用填": "Usually leave blank", "未知页签：": "Unknown tab: ", "读不到帧数": "Couldn't read frame count", "开始合并": "Start merge", "首尾帧：": "First/Last frame:", "释放显存": "Release VRAM", "启动引擎": "Start engine", "续首尾帧": "Continue from last frame", "续参考图": "Continue reference", "画面比例": "Aspect ratio", "生成音频": "Generate audio", "转换中…": "Converting…", "扩写中…": "Expanding…", "开始超分": "Start upscale", "超分任务": "Upscale jobs", "生成结果": "Generated result", "渲染中 ": "Rendering ", "，失败 ": ", failed ", "说明文档": "Documentation", "退出码 ": "Exit code ", "提取第 ": "Extracting clip ", "帧数无效": "Invalid frame count", "超分：": "Upscale:", "下载中": "Downloading", "解压中": "Extracting", "长视频": "Long video", "没找到": "Missing ", "参考图": "Reference", "场景替换": "Scene replacement", "钉帧 ": "Pin frame ", "人物替换-": "person-replacement-", "文件名": "Filename", "分辨率": "Resolution", "上移": "Move up", "就绪": "Ready", "配置": "Config", "排队": "Queued", "视频": "Video", "模型": "Model", "撤销": "Undo", "超分": "Upscale", "体积": "Size", "帧号": "Frame", "留空": "Leave empty", " 条": " items", "操作": "Actions", "默认": "Default", "ComfyUI 用户：在「路径设置」填好 ComfyUI 模型目录后，插件会自动用那边的文本编码器，不用另外下载；找不到的话，也可以把文本编码器文件复制到 tela 安装文件夹下的 model\\text_encoders 里。": "ComfyUI users: after you set the ComfyUI models folder under “Path Settings,” the plugin will automatically use the text encoder from there, so no extra download is needed. If it cannot find it, you can also copy the text encoder file into model\\text_encoders under the tela install folder.", " 自己管理片段。选第 1 段首帧（可不选）→ 写整体想法 → 设置片段数量和每段时长 → 点「纯文字 AI 写长文」或「AI 根据首帧写长文」→ 检查长文后点「拆分长文到片段」→ 逐段检查 → 点「开始生成长视频」。": " Manage the clips yourself. Pick the first frame for clip 1 (optional) → describe your overall idea → set the number of clips and duration per clip → click “Write long script with text-only AI” or “Write long script with AI from first frame” → review the script, then click “Split script into clips” → review each clip → click “Start long video generation”.", "更换方法：编辑 DSH profile 的 cordis.patch.yml 里 agent-default-model 的 provider / model，然后重启 DSH。": "To change it: edit the provider / model of agent-default-model in cordis.patch.yml in the DSH profile, then restart DSH.", "只有当 tela 找不到文本编码器时才填（默认它会自己找 tela 安装文件夹下的 model\\text_encoders 和 ComfyUI 目录）。": "Only fill this in if tela cannot find the text encoder (by default it looks in model\\text_encoders under the tela install folder and in the ComfyUI folder).", "下载后放到 tela 安装文件夹下的 model 里的 diffusion_models、text_encoders、vae 文件夹。": "After downloading, put them in the diffusion_models, text_encoders, and vae folders under model in the tela install folder.", "没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。": "This plugin would not exist without the work of the tela team. Thanks also to the MiniMax H3 and Comfy-Org communities for their models and workflows.", " 上传引导视频，按页面步骤添加参考帧、底图、提示词，选好模型后提交。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。": " Upload a guide video, add reference frames, a base image, and a prompt by following the steps on the page, then choose a model and submit. The ffmpeg tools alongside can change frame rate, trim, and transcode.", "1. 在「路径设置」的 tela.exe 一格直接选你现有的 tela.exe；插件会自动找到它旁边的模型和预设。": "1. In the tela.exe field under “Path Settings,” select your existing tela.exe; the plugin will automatically find the models and presets next to it.", "下载后放到 tela 安装文件夹下的 model 里；或填好 ComfyUI 模型目录后自动使用那边的模型。": "After downloading, put them in model under the tela install folder; or set the ComfyUI models folder and the models there will be used automatically.", " 刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " Refresh only reloads the data and does not leave the current tab; Clear draft only clears what you entered on the page, without touching settings, models, or already generated files.", "· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。": "· Click the “Tela Workbench” button at the top of the conversation: it opens the same workbench in the right sidebar, so you can chat and generate videos side by side.", " s: 背景换成 <Picture 1> 的场景，人物与动作照 <Video 1> 保持不变。": " s: Replace the background with the scene in <Picture 1>, and keep the character and motion unchanged as in <Video 1>.", "放到 tela 安装文件夹下的 model\\text_encoders 里（直接放进去）。": "Put it in model\\text_encoders under the tela install folder (place it directly inside).", "3. 在「配置模型」里选择首尾帧/参考图/人物替换/场景替换的模型配置文件，然后启动引擎。": "3. Under “Configure Models,” select the model config file for first/last frame, reference image, face swap, or scene replacement, then start the engine.", "参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：": "Reference assets only support images / videos / audio (wav, mp3, flac, ogg, m4a):", "按下面的顺序拼接。分辨率/编码一致时无损拼接；不一致会自动重新编码，时间会更久。": "Merge in the order below. If resolution and codec match, the merge is lossless; otherwise it will re-encode automatically and take longer.", "安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片": "Install and configure the engine, generate long videos / first/last frame / reference image / face swap / upscale, and manage finished videos", "这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe": "This process is left over from a previous session, and the panel cannot cancel it: please end tela.exe in Task Manager.", "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成": "Created a new reference-image shot (at the top): reference image 1 = last frame of the previous clip. Fill in the prompt, then generate.", "· 功能齐全：首尾帧、参考图、长视频、人物替换、场景替换、超分、视频库。": "· Full-featured: first/last frame, reference image, long video, face swap, scene replacement, upscale, and video library.", "3. 点「配置模型」选主模型；文本编码器可以自动查找，也可以手填。": "3. Click “Configure Models” to choose the main model; the text encoder can be found automatically or entered manually.", "会清掉：\n· 首尾帧 / 参考图：镜头、图片/视频、音频、提示词\n": "This will clear:\n· First/last frame / reference image: shots, images/videos, audio, prompts\n", "六段式，必须出现 <Picture 1> / <Video 1>": "Six-part format; <Picture 1> / <Video 1> must appear", "提取这条视频的最后一帧，在参考图页新建一个镜头并填成参考图 1": "Extract the last frame of this video, create a new shot on the Reference Image tab, and fill it in as reference image 1", "首次使用请先配置你的本地模型参数；修改后重新启动引擎才生效": "On first use, configure your local model settings first; changes take effect only after you restart the engine.", "· 引擎常驻：模型权重只加载一次，连续生成不用反复加载。": "· Persistent engine: model weights are loaded only once, so you can generate repeatedly without reloading them.", "下载完成后会自动解压并放到 tela 的 bin 文件夹": "After downloading, it will be extracted automatically into tela's bin folder", " sections labelled 片段1 .. 片段": " sections labelled 片段1 .. 片段", "请先选择安装目录（建议选空间大的盘，比如 D 盘）": "Please choose an install directory first (we recommend a drive with plenty of free space, such as D:).", "显存已释放；下次出片会自动恢复（约 0.5 秒）": "VRAM released; it will be restored automatically on the next generation (about 0.5 s).", "没有找到「片段1：」「片段2：」这样的分段标记": 'No clip markers such as "片段1：" or "片段2：" were found', "视频只能放在「参考图」槽，切到参考图页签再粘贴": "Videos can only go in the “Reference Image” slot; switch to the Reference Image tab before pasting.", "缺少文本编码器（text_encoders）": "Text encoder (text_encoders) is missing", " 帧，Viggle 只接受 17n+5（如 ": " frames; Viggle only accepts 17n+5 (e.g. ", "需要 MiniMax H3 的文本编码器：": "A MiniMax H3 text encoder is required:", "查看 Tela 工作台的简单说明和下载地址": "View the quick guide and download links for Tela Workbench", "模型（INT8/ComfyUI 格式）：": "Models (INT8/ComfyUI format):", "· 本地运行：视频和提示词不离开本机。": "· Runs locally: videos and prompts never leave your machine.", "放完以后关闭这个窗口，点「重新扫描」。": "When done, close this window and click “Rescan”.", "帧数必须是 17n+5，先点「裁到 ": "Frame count must be 17n+5; click “Trim to ", "· 场景替换：源视频、目标帧、提示词\n": "· Scene replacement: source video, target frame, prompt\n", "参考图（Ref2VA） · 已放 ": "Reference image (Ref2VA) · added ", "沿用 <Video 1> 的原声。": "Keep the original audio from <Video 1>.", "点击上传，或把 mp4 拖到这里": "Click to upload, or drag an mp4 here", "现在跑的不是场景替换，去引擎卡切换": "You are not running scene replacement right now; switch to it in the Engine card.", "下面的列表会随生成进度自动更新": "The list below updates automatically as generation progresses", "请输入名称（默认用提示词开头）": "Enter a name (defaults to the start of the prompt)", "帧数必须是 17n+5，例如 ": "Frame count must be 17n+5, for example ", "模型（Comfy-Org）：": "Models (Comfy-Org):", " 段，填进下面的片段提示词框": " clips, placed in the clip prompt boxes below", "先把要转换的文字写进提示词框": "First enter the text you want to convert in the prompt box", "至少选择 2 个视频才能合并": "Select at least 2 videos to merge", "ComfyUI 用户怎么用": "How to use with ComfyUI", "读不到本地 tela 版本": "Could not read the local tela version", " 段的 H3 三段式提示词": " clips' H3 three-part prompt", "引擎还在加载权重，等它就绪": "The engine is still loading weights; wait until it is ready", "附加信息：本次提交还带有 ": "Additional info: this submission also includes ", "配置每个功能的模型和参数": "Configure the model and parameters for each feature", "台词保留原文语言，不翻译": "Keep dialogue in its original language; do not translate", "· 自动保存、显存设置\n": "· Auto-save, VRAM settings\n", "片段太多，最多 12 段": "Too many clips; the maximum is 12", "不是支持的视频或音频格式": "Unsupported video or audio format", "路径已保存，已重新扫描": "Path saved and rescanned", "首帧：自动接上一段尾帧": "First frame: automatically continues from the previous clip's last frame", "（引擎不支持中断渲染）": "(The engine does not support interrupting rendering)", "需要转成 24 fps": "Needs to be converted to 24 fps", "暂不配置（速度会很慢）": "Skip for now (will be very slow)", "上传失败 HTTP ": "Upload failed: HTTP ", "tela 项目主页：": "tela project page:", "ffmpeg 已安装": "ffmpeg installed", " 个连续片段的故事。": " connected clips telling one continuous story.", " 段 · 总时长约 ": " clips · total duration about ", "先上传第 1 段首帧": "Upload the first frame of clip 1 first", " 超出范围（总帧数 ": " is out of range (total frames ", "要用人物替换，点右边按钮": "To use face swap, click the button on the right", "没有选择要超分的文件": "No files selected for upscaling", "已经在安装了，请稍等": "Installation is already in progress, please wait", "人物替换 / 场景替换：": "Face swap / scene replacement:", "还没安装 tela": "tela is not installed yet", "这一段还没有提示词": "This clip has no prompt yet", "帧数（17n+5）": "Frame count (17n+5)", "[长视频] 完成 ": "[Long video] Completed ", "请先安装 tela": "Please install tela first", "Tela 工作台": "Tela Workbench", "INT8 下载页": "INT8 download page", "已存入输入文件夹": "Saved to the input folder", " 个，按顺序处理": " items, processed in order", "已提交人物替换任务：": "Face swap task submitted:", "至少放一张目标帧": "Add at least one target frame", "没有可用的下载源": "No download source available", "在文件夹中查看": "View in folder", "一键下载并安装": "Download and install in one click", "正在取消安装…": "Cancelling installation…", "每段时长（秒）": "Duration per clip (s)", "开始生成长视频": "Start generating long video", "像素量（MP）": "Megapixels (MP)", "在文件夹中显示": "Show in folder", "已放弃这次结果": "This result was discarded", "在文件夹中打开": "Open in folder", "找不到源文件：": "Source file not found:", " 个参考音频（": " reference audio files (", "提取尾帧失败：": "Failed to extract the last frame:", "没有读到文件": "No file was read", "已扩写 · ": "Expanded · ", "本片段的任务": "Task for this clip", "，已重新扫描": ", rescanned", "提示词与提交": "Prompt and submit", "提交人物替换任务": "Submit face swap task", " 段生成失败": " generation failed", "分块下载失败": "Chunked download failed", "播放 · ": "Play · ", "项目主页：": "Project page:", "手动下载页": "Manual download page", " 张图/帧": " images/frames", "当前任务 ": "Current task ", "播放长视频": "Play long video", "已超分 ×": "Upscaled ×", "引导视频 ": "Guide video ", "‹ 上一页": "‹ Previous", "清空草稿…": "Clear draft…", "引擎已停止": "Engine stopped", "合并长视频": "Merging long video", "音频不存在": "Audio not found", "▶ 播放": "▶ Play", "⏸ 暂停": "⏸ Pause", "静音": "Mute", "取消静音": "Unmute", "全屏": "Fullscreen", "播放进度": "Playback progress", "视频库：": "Video library:", "检查中…": "Checking…", "当前功能": "Current feature", "重新扫描": "Rescan", "已拆分 ": "Split into ", "：要用 ": ": to use ", "正在跑：": "Running:", "首尾帧-": "first-last-frame-", "提交任务": "Submit task", " 个文件": " files", "已压缩：": "Compressed:", "检查规格": "Check specs", "先选视频": "Select a video first", "选择视频": "Choose video", "合并所选": "Merge selected", "模型文件": "Model file", "保存第 ": "Saving ", "未知页签": "Unknown tab", "已停止": "Stopped", "未选择": "Not selected", "主模型": "Main model", "已保存": "Saved", "实际 ": "Actual ", "音频 ": "Audio ", "模型：": "Model:", "排队中": "Queued", "已压缩": "Compressed", "已放 ": "Added ", " 目录": " directory", "下载": "Download", "引擎": "Engine", "端口": "Port", "放弃": "Discard", " 帧": " frames", "删除": "Delete", " 段": " clips", "等待": "Waiting", "更换": "Replace", "比例": "Aspect ratio", "高度": "Height", "显存": "VRAM", "内存": "RAM", "分": "m", "秒": "s", " 最左边 English / 中文 切换界面语言；刷新只重新读取数据，不会离开当前页签；清空草稿只清掉页面里填的内容，不会动配置、模型和已生成的文件。": " The English / 中文 button at the far left switches the interface language; Refresh reloads data without leaving the current tab; Clear draft only clears what is filled in the page and never touches configuration, models, or generated files.", "· 左侧边栏点「Tela」图标：在主区域打开完整面板。": '· Click the "Tela" icon in the left sidebar to open the full panel in the main area.', "目前仅接入RelayVSR 2x，后续会接入其他超分模型": "Currently only RelayVSR 2x is integrated; other upscaling models will be added later", "模型目录看起来是 ComfyUI 的文件夹": "Model directory looks like a ComfyUI folder", "「模型目录」填的是 ComfyUI 的 models 文件夹。\n\n如果要用 ComfyUI 的模型，请把它填到「ComfyUI 模型目录」，并清空「模型目录」；否则 tela 只会识别这个目录 vae 根文件夹里的 VAE，不会识别 ComfyUI 子文件夹里的 VAE，可能会一直提示缺 vae。\n\n你可以让插件自动改填并保存，也可以按当前设置继续保存。": `The "Model directory" currently points to ComfyUI's models folder.
 
 If you want to use ComfyUI's models, enter that path under "ComfyUI model directory" and clear "Model directory". Otherwise tela only reads VAEs directly inside the model root's vae folder and will not see VAEs in ComfyUI subfolders, so it may keep reporting missing vae.
 
@@ -2162,7 +2162,41 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-skel-card .tw-skel{background:linear-gradient(90deg,var(--dsw-alias-bg-layer-1) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-1)) 50%,var(--dsw-alias-bg-layer-1) 75%);background-size:200% 100%}",
       ".tw-skel-rows{display:grid;gap:8px;min-height:292px;align-content:start}",
       ".tw-skel-row{height:42px;border-radius:8px}",
-      "@media (prefers-reduced-motion:reduce){.tw-tab-stage{animation:none}.tw-skel{animation:none}}"
+      "@media (prefers-reduced-motion:reduce){.tw-tab-stage{animation:none}.tw-skel{animation:none}}",
+      // Inspiration tab (POSE & CHARACTER Atlas)
+      ".tw-insp-root{display:grid;gap:12px;min-width:0}",
+      ".tw-insp-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}",
+      ".tw-insp-subtabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".tw-insp-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".tw-insp-popover{position:absolute;top:calc(100% + 6px);right:0;z-index:40;width:min(300px,calc(100vw - 32px));padding:12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 12px 32px rgba(0,0,0,.22);display:grid;gap:8px}",
+      ".tw-insp-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}",
+      ".tw-insp-basket{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2)}",
+      ".tw-insp-basket-slots{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}",
+      ".tw-insp-slot{display:grid;gap:6px;padding:8px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:1px dashed var(--dsw-alias-border-l2);min-width:0}",
+      ".tw-insp-slot.is-filled{border-style:solid;border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,var(--dsw-alias-border-l2))}",
+      ".tw-insp-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}",
+      ".tw-insp-card{display:grid;grid-template-rows:auto 1fr;border-radius:10px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-width:0}",
+      ".tw-insp-thumb-btn{position:relative;display:block;width:100%;aspect-ratio:3/4;padding:0;margin:0;border:none;background:var(--dsw-alias-bg-layer-1);cursor:pointer;overflow:hidden}",
+      ".tw-insp-thumb-btn.is-landscape{aspect-ratio:3/2}",
+      ".tw-insp-thumb{display:block;width:100%;height:100%;object-fit:cover}",
+      ".tw-insp-badge{position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:600;color:#fff;background:rgba(15,23,42,.72);backdrop-filter:blur(4px)}",
+      ".tw-insp-badge.is-nsfw{background:rgba(185,28,28,.88)}",
+      ".tw-insp-badge.is-depth{background:rgba(37,99,235,.85)}",
+      ".tw-insp-badge.is-recipe{background:rgba(124,58,237,.86)}",
+      ".tw-insp-meta{display:grid;gap:5px;padding:8px;align-content:start;min-width:0}",
+      ".tw-insp-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-insp-sub{font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".tw-insp-card-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}",
+      ".tw-insp-pager{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:4px}",
+      ".tw-insp-empty{padding:36px 16px;text-align:center;font-size:12.5px;color:var(--dsw-alias-label-secondary);border-radius:10px;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}",
+      ".tw-insp-footer{font-size:11px;color:var(--dsw-alias-label-secondary);text-align:center;padding:6px 4px;line-height:1.5}",
+      ".tw-insp-modal-backdrop{position:fixed;inset:0;z-index:10005;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}",
+      ".tw-insp-modal{width:min(820px,100%);max-height:90vh;overflow:auto;padding:16px;border-radius:14px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 20px 60px rgba(0,0,0,.35);display:grid;gap:12px;box-sizing:border-box}",
+      ".tw-insp-modal-body{display:grid;gap:14px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}",
+      ".tw-insp-modal-media{min-width:0}",
+      ".tw-insp-modal-info{display:grid;gap:8px;min-width:0}",
+      "@media (max-width:680px){.tw-insp-basket-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-modal-body{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}",
+      "@media (max-width:540px){.tw-insp-basket-slots{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-popover{left:0;right:auto;width:min(280px,calc(100vw - 40px))}}"
     ].join("");
     const previous = document.getElementById(STYLE_ID);
     if (previous) {
@@ -2555,6 +2589,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     outputs: "播放、查看、删除和合并已经保存的视频。",
     images: "查看、打开文件夹和删除已经保存的图片。",
     history: "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。",
+    inspiration: "浏览 POSE & CHARACTER Atlas 角色卡、姿势/深度图、服装与人像，自由搭配或收藏并一键发送到各工作流。",
     logs: "查看引擎运行日志；启动或切换异常时先看这里。"
   };
   function engineSessionText(pages, engine) {
@@ -18574,6 +18609,1440 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(renderHistoryTab, "renderHistoryTab");
 
+  // src/client/tabs/inspiration-tab.js
+  var import_react20 = __toESM(require_react(), 1);
+
+  // src/server/inspiration-prompt.js
+  function adaptInspirationPrompt(prompt, target, refCount = 0) {
+    const raw = String(prompt || "").trim();
+    if (!raw) return "";
+    if (target === "imgedit" || target === "image") return raw;
+    if (target === "ref") {
+      let adapted = raw.replace(/图\s*(\d+)/g, (_, num) => "<Picture " + num + ">").replace(/\bImage\s+(\d+)\b/gi, (_, num) => "<Picture " + num + ">");
+      if (refCount > 0 && !/<Picture\s+\d+>/i.test(adapted)) {
+        const tags = Array.from({ length: refCount }, (_, i) => "<Picture " + (i + 1) + ">").join(", ");
+        adapted = tags + "\n" + adapted;
+      }
+      return adapted;
+    }
+    if (target === "fl-first" || target === "fl-last" || target === "fl") {
+      return raw.replace(/图\s*\d+\s*是一张?/g, "画面中的").replace(/图\s*\d+/g, "参考画面").replace(/\bImage\s+\d+\b/gi, "the reference frame");
+    }
+    return raw;
+  }
+  __name(adaptInspirationPrompt, "adaptInspirationPrompt");
+
+  // src/client/tabs/inspiration-tab.js
+  var BASKET_KEY = "tela-workbench.inspiration-basket.v1";
+  var SFW_KEY = "tela-workbench.inspiration-sfw.v1";
+  var STYLE_PRESETS = [
+    ["realistic", "写实摄影", "Photorealistic"],
+    ["fashion", "时尚大片", "Fashion"],
+    ["film", "胶片电影", "Film"],
+    ["semi_real", "半厚涂", "Semi-real"],
+    ["anime", "二次元", "Anime"],
+    ["cel_anime", "赛璐璐", "Cel anime"],
+    ["render3d", "3D 渲染", "3D render"],
+    ["cyberpunk", "赛博朋克", "Cyberpunk"],
+    ["concept_sheet", "设定稿", "Concept sheet"],
+    ["none", "不限风格", "None"]
+  ];
+  var SHEET_TEMPLATES = [
+    ["outfit", "三视图 + 拆解 (3:2)", "3-view + breakdown (3:2)"],
+    ["lineup", "六格无字 (16:9)", "6-panel no text (16:9)"],
+    ["studio", "四格灰棚 (3:2)", "4-panel studio (3:2)"],
+    ["classic", "经典档案卡 (4:3)", "Classic card (4:3)"]
+  ];
+  var SEND_TARGETS = [
+    { id: "imgedit", zh: "图生图", en: "Image Edit", needImages: true, maxImages: 16 },
+    { id: "ref", zh: "参考图", en: "Reference", needImages: true, maxImages: 9 },
+    { id: "image", zh: "文生图（提示词）", en: "Text-to-Image (prompt)", needImages: false, maxImages: 0 },
+    { id: "remake", zh: "人物替换", en: "Person Replace", needImages: true, maxImages: 4 },
+    { id: "fl-first", zh: "首尾帧（首帧）", en: "FL (first frame)", needImages: true, maxImages: 1 },
+    { id: "fl-last", zh: "首尾帧（尾帧）", en: "FL (last frame)", needImages: true, maxImages: 1 }
+  ];
+  function proxySrc(rawUrl) {
+    if (!rawUrl) return "";
+    return API + "/inspiration/proxy?url=" + encodeURIComponent(rawUrl);
+  }
+  __name(proxySrc, "proxySrc");
+  function readLocalJson(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  __name(readLocalJson, "readLocalJson");
+  function readInitialSfw() {
+    try {
+      const saved = window.localStorage.getItem(SFW_KEY);
+      if (saved === "0") return false;
+      return true;
+    } catch {
+      return true;
+    }
+  }
+  __name(readInitialSfw, "readInitialSfw");
+  function readInitialBasket() {
+    const saved = readLocalJson(BASKET_KEY, null);
+    if (!saved || typeof saved !== "object") {
+      return { slots: {}, useDepth: false, stylePreset: "realistic", lang: uiLang === "en" ? "en" : "zh", prompt: "", sheetTemplate: "outfit" };
+    }
+    return {
+      slots: saved.slots && typeof saved.slots === "object" ? saved.slots : {},
+      useDepth: Boolean(saved.useDepth),
+      stylePreset: typeof saved.stylePreset === "string" ? saved.stylePreset : "realistic",
+      lang: saved.lang === "en" ? "en" : "zh",
+      prompt: typeof saved.prompt === "string" ? saved.prompt : "",
+      sheetTemplate: typeof saved.sheetTemplate === "string" ? saved.sheetTemplate : "outfit"
+    };
+  }
+  __name(readInitialBasket, "readInitialBasket");
+  function normalizeBasketItem(item, forceDepth) {
+    if (!item || typeof item !== "object") return null;
+    const type = item.type || (item.role === "character_sheet" ? "character" : item.role) || "character";
+    const id = String(item.itemId || item.id || "");
+    if (!id) return null;
+    const useDepth = type === "pose" && (forceDepth !== void 0 ? Boolean(forceDepth) : item.variant === "depth");
+    const imageUrl = type === "pose" ? (useDepth ? item.depth_url : item.mannequin_url) || item.image_url || "" : item.image_url || item.preview_url || "";
+    const thumbUrl = type === "pose" ? (useDepth ? item.depth_thumbnail_url : item.thumbnail_url) || item.thumbnail_url || imageUrl : item.thumbnail_url || imageUrl;
+    const label = item.title || item.name || item.label || id;
+    return {
+      type,
+      role: type === "character" ? "character_sheet" : type,
+      id,
+      label,
+      name_en: item.name_en || item.title_en || "",
+      category: item.category || "",
+      angle: item.angle || "",
+      tier: item.tier || "",
+      style: item.style || "",
+      variant: useDepth ? "depth" : "default",
+      image_url: imageUrl,
+      thumbnail_url: thumbUrl,
+      mannequin_url: item.mannequin_url || (type === "pose" && !useDepth ? item.image_url || "" : ""),
+      depth_url: item.depth_url || (type === "pose" && useDepth ? item.image_url || "" : ""),
+      depth_thumbnail_url: item.depth_thumbnail_url || "",
+      source: item.source || "",
+      license: item.license || "",
+      is_nsfw: Boolean(item.is_nsfw)
+    };
+  }
+  __name(normalizeBasketItem, "normalizeBasketItem");
+  function slotKeyForType(type) {
+    if (type === "character") return "character";
+    if (type === "portrait") return "portrait";
+    if (type === "costume") return "costume";
+    if (type === "pose") return "pose";
+    return "character";
+  }
+  __name(slotKeyForType, "slotKeyForType");
+  function orderedRefsFromSlots(slots, useDepth) {
+    const out = [];
+    if (slots.character) {
+      out.push(normalizeBasketItem(slots.character, false));
+    } else if (slots.portrait) {
+      out.push(normalizeBasketItem(slots.portrait, false));
+    }
+    if (slots.costume) out.push(normalizeBasketItem(slots.costume, false));
+    if (slots.pose) out.push(normalizeBasketItem(slots.pose, useDepth));
+    return out.filter(Boolean);
+  }
+  __name(orderedRefsFromSlots, "orderedRefsFromSlots");
+  function itemFavId(item) {
+    const id = item.itemId || item.id;
+    return "item:" + (item.type || "character") + ":" + id;
+  }
+  __name(itemFavId, "itemFavId");
+  function displayTitle(item, en) {
+    if (en) {
+      return item.title_en || item.name_en || item.title || item.name || item.id || "";
+    }
+    return item.name || item.title || item.name_en || item.id || "";
+  }
+  __name(displayTitle, "displayTitle");
+  function displaySub(item, en) {
+    if (item.type === "character") {
+      const parts = [en ? item.category_en || item.category : item.category, item.style].filter(Boolean);
+      return parts.join(" · ");
+    }
+    if (item.type === "pose") {
+      const parts = [en ? item.angle_en || item.angle : item.angle, en ? item.category_en || item.category : item.category].filter(Boolean);
+      return parts.join(" · ");
+    }
+    if (item.type === "costume") {
+      const parts = [item.tier, en ? item.category_en || item.category : item.category].filter(Boolean);
+      return parts.join(" · ");
+    }
+    if (item.type === "portrait") {
+      const parts = [item.hair_length, en ? item.hairstyle_en || item.hairstyle : item.hairstyle].filter(Boolean);
+      return parts.join(" · ");
+    }
+    return "";
+  }
+  __name(displaySub, "displaySub");
+  function InspirationTabView(ctx) {
+    const { flash, onSendToWorkflow } = ctx;
+    const en = uiLang === "en";
+    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const flashRef = import_react20.default.useRef(flash);
+    flashRef.current = flash;
+    const [subTab, setSubTab] = import_react20.default.useState("character");
+    const [stats, setStats] = import_react20.default.useState(null);
+    const [statsError, setStatsError] = import_react20.default.useState("");
+    const [sfwOnly, setSfwOnly] = import_react20.default.useState(() => readInitialSfw());
+    const [sfwMenuOpen, setSfwMenuOpen] = import_react20.default.useState(false);
+    const [queryInput, setQueryInput] = import_react20.default.useState("");
+    const [filters, setFilters] = import_react20.default.useState({
+      category: "",
+      style: "",
+      gender: "",
+      system: "",
+      angle: "",
+      poseDepth: false,
+      tier: "",
+      source: "",
+      hairstyle: "",
+      hairLength: "",
+      popularOnly: false
+    });
+    const [searchTerm, setSearchTerm] = import_react20.default.useState("");
+    const [offset, setOffset] = import_react20.default.useState(0);
+    const [randomTick, setRandomTick] = import_react20.default.useState(0);
+    const [items, setItems] = import_react20.default.useState(null);
+    const [totalMatched, setTotalMatched] = import_react20.default.useState(0);
+    const [loading, setLoading] = import_react20.default.useState(false);
+    const [errorMsg, setErrorMsg] = import_react20.default.useState("");
+    const [basket, setBasket] = import_react20.default.useState(() => readInitialBasket());
+    const [basketOpen, setBasketOpen] = import_react20.default.useState(false);
+    const [recipeBusy, setRecipeBusy] = import_react20.default.useState(false);
+    const [sheetBusy, setSheetBusy] = import_react20.default.useState(false);
+    const [sendBusy, setSendBusy] = import_react20.default.useState("");
+    const [favSaveName, setFavSaveName] = import_react20.default.useState("");
+    const [saveDialogOpen, setSaveDialogOpen] = import_react20.default.useState(false);
+    const [favorites, setFavorites] = import_react20.default.useState([]);
+    const [favFilter, setFavFilter] = import_react20.default.useState("all");
+    const [favLoading, setFavLoading] = import_react20.default.useState(false);
+    const [detailModal, setDetailModal] = import_react20.default.useState(null);
+    const mountedRef = import_react20.default.useRef(true);
+    const searchSeqRef = import_react20.default.useRef(0);
+    const detailSeqRef = import_react20.default.useRef(0);
+    const recipeSeqRef = import_react20.default.useRef(0);
+    const sfwWrapRef = import_react20.default.useRef(null);
+    import_react20.default.useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
+    }, []);
+    import_react20.default.useEffect(() => {
+      if (!detailModal && !sfwMenuOpen) return void 0;
+      const onKeyDown = /* @__PURE__ */ __name((e) => {
+        if (e.key === "Escape") {
+          if (detailModal) setDetailModal(null);
+          else if (sfwMenuOpen) setSfwMenuOpen(false);
+        }
+      }, "onKeyDown");
+      const onPointerDown = /* @__PURE__ */ __name((e) => {
+        if (sfwMenuOpen && sfwWrapRef.current && !sfwWrapRef.current.contains(e.target)) {
+          setSfwMenuOpen(false);
+        }
+      }, "onPointerDown");
+      document.addEventListener("keydown", onKeyDown);
+      document.addEventListener("pointerdown", onPointerDown);
+      return () => {
+        document.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("pointerdown", onPointerDown);
+      };
+    }, [detailModal, sfwMenuOpen]);
+    import_react20.default.useEffect(() => {
+      try {
+        window.localStorage.setItem(BASKET_KEY, JSON.stringify(basket));
+      } catch {
+      }
+    }, [basket]);
+    import_react20.default.useEffect(() => {
+      try {
+        window.localStorage.setItem(SFW_KEY, sfwOnly ? "1" : "0");
+      } catch {
+      }
+    }, [sfwOnly]);
+    import_react20.default.useEffect(() => {
+      let alive = true;
+      call("GET", "/inspiration/stats").then((data) => {
+        if (alive) {
+          setStats(data);
+          setStatsError("");
+        }
+      }).catch((err) => {
+        if (alive) setStatsError(String(err && err.message || err));
+      });
+      setFavLoading(true);
+      call("GET", "/inspiration/favorites").then((data) => {
+        if (alive) setFavorites(Array.isArray(data && data.items) ? data.items : []);
+      }).catch(() => {
+      }).finally(() => {
+        if (alive) setFavLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
+    }, []);
+    const refreshFavorites = import_react20.default.useCallback(async () => {
+      setFavLoading(true);
+      try {
+        const data = await call("GET", "/inspiration/favorites");
+        if (mountedRef.current) setFavorites(Array.isArray(data && data.items) ? data.items : []);
+      } catch {
+      } finally {
+        if (mountedRef.current) setFavLoading(false);
+      }
+    }, []);
+    const fetchSearch = import_react20.default.useCallback((kind, opts = {}) => {
+      if (kind === "favorites") return;
+      const seq = ++searchSeqRef.current;
+      setLoading(true);
+      setErrorMsg("");
+      const isRandom = Boolean(opts.random);
+      const body = {
+        kind,
+        query: opts.query !== void 0 ? opts.query : searchTerm,
+        limit: 12,
+        offset: isRandom ? 0 : opts.offset !== void 0 ? opts.offset : offset,
+        random: isRandom,
+        includeNsfw: !sfwOnly
+      };
+      if (kind === "character") {
+        if (filters.category) body.category = filters.category;
+        if (filters.style) body.style = filters.style;
+        if (filters.gender) body.gender = filters.gender;
+      } else if (kind === "pose") {
+        if (filters.system) body.system = filters.system;
+        if (filters.category) body.category = filters.category;
+        if (filters.angle) body.angle = filters.angle;
+        body.useDepth = Boolean(filters.poseDepth);
+      } else if (kind === "costume") {
+        if (filters.tier) body.tier = filters.tier;
+        if (filters.source) body.source = filters.source;
+        if (filters.category) body.category = filters.category;
+      } else if (kind === "portrait") {
+        if (filters.hairstyle) body.hairstyle = filters.hairstyle;
+        if (filters.hairLength) body.hairLength = filters.hairLength;
+        if (filters.popularOnly) body.popularOnly = true;
+      }
+      call("POST", "/inspiration/search", body).then((res) => {
+        if (!mountedRef.current || seq !== searchSeqRef.current) return;
+        setItems(Array.isArray(res && res.items) ? res.items : []);
+        setTotalMatched(Number(res && res.total_matched) || 0);
+      }).catch((err) => {
+        if (!mountedRef.current || seq !== searchSeqRef.current) return;
+        setItems([]);
+        setTotalMatched(0);
+        setErrorMsg(String(err && err.message || err));
+      }).finally(() => {
+        if (mountedRef.current && seq === searchSeqRef.current) setLoading(false);
+      });
+    }, [searchTerm, offset, sfwOnly, filters]);
+    import_react20.default.useEffect(() => {
+      if (subTab === "favorites") return;
+      fetchSearch(subTab, { random: randomTick > 0 });
+    }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, fetchSearch]);
+    const switchSubTab = /* @__PURE__ */ __name((next) => {
+      if (next === subTab) return;
+      searchSeqRef.current += 1;
+      setSubTab(next);
+      setQueryInput("");
+      setSearchTerm("");
+      setOffset(0);
+      setRandomTick(0);
+      setItems(next === "favorites" ? [] : null);
+      setErrorMsg("");
+      setFilters((prev) => ({
+        category: "",
+        style: "",
+        gender: "",
+        system: "",
+        angle: "",
+        poseDepth: prev.poseDepth,
+        tier: "",
+        source: "",
+        hairstyle: "",
+        hairLength: "",
+        popularOnly: false
+      }));
+      if (next === "favorites") refreshFavorites();
+    }, "switchSubTab");
+    const applyFilter = /* @__PURE__ */ __name((patch) => {
+      setOffset(0);
+      setRandomTick(0);
+      setFilters((prev) => Object.assign({}, prev, patch));
+    }, "applyFilter");
+    const triggerSearch = /* @__PURE__ */ __name(() => {
+      setOffset(0);
+      setRandomTick(0);
+      setSearchTerm(queryInput.trim());
+    }, "triggerSearch");
+    const triggerRandom = /* @__PURE__ */ __name(() => {
+      setOffset(0);
+      setRandomTick((v) => v + 1);
+    }, "triggerRandom");
+    const favIdSet = import_react20.default.useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+    const orderedRefs = import_react20.default.useMemo(
+      () => orderedRefsFromSlots(basket.slots, basket.useDepth),
+      [basket.slots, basket.useDepth]
+    );
+    const basketCount = Object.values(basket.slots).filter(Boolean).length;
+    const isItemInBasket = /* @__PURE__ */ __name((item) => {
+      const key = slotKeyForType(item.type);
+      const cur = basket.slots[key];
+      return Boolean(cur && cur.id === (item.itemId || item.id));
+    }, "isItemInBasket");
+    const toggleBasketItem = /* @__PURE__ */ __name((item, explicitDepth) => {
+      const key = slotKeyForType(item.type);
+      const forceDepth = key === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item.variant ? item.variant === "depth" : Boolean(filters.poseDepth) : false;
+      const normalized = normalizeBasketItem(item, key === "pose" ? forceDepth : void 0);
+      if (!normalized) return;
+      recipeSeqRef.current += 1;
+      setBasket((prev) => {
+        const nextSlots = Object.assign({}, prev.slots);
+        const cur = nextSlots[key];
+        if (cur && cur.id === normalized.id && (key !== "pose" || cur.variant === normalized.variant)) {
+          delete nextSlots[key];
+          return Object.assign({}, prev, { slots: nextSlots });
+        }
+        nextSlots[key] = normalized;
+        const nextUseDepth = key === "pose" ? normalized.variant === "depth" : prev.useDepth;
+        return Object.assign({}, prev, { slots: nextSlots, useDepth: nextUseDepth });
+      });
+    }, "toggleBasketItem");
+    const removeBasketSlot = /* @__PURE__ */ __name((key) => {
+      recipeSeqRef.current += 1;
+      setBasket((prev) => {
+        const nextSlots = Object.assign({}, prev.slots);
+        delete nextSlots[key];
+        return Object.assign({}, prev, { slots: nextSlots });
+      });
+    }, "removeBasketSlot");
+    const clearBasket = /* @__PURE__ */ __name(() => {
+      recipeSeqRef.current += 1;
+      setBasket((prev) => Object.assign({}, prev, { slots: {}, prompt: "" }));
+    }, "clearBasket");
+    const toggleFavoriteItem = /* @__PURE__ */ __name(async (item, explicitDepth) => {
+      const fid = itemFavId(item);
+      const exists = favIdSet.has(fid);
+      try {
+        if (exists) {
+          const res = await call("POST", "/inspiration/favorites/delete", { id: fid });
+          if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : []);
+          if (flashRef.current) flashRef.current(tr("已取消收藏", "Removed from favorites"));
+        } else {
+          const forceDepth = item.type === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item.variant ? item.variant === "depth" : Boolean(filters.poseDepth) : void 0;
+          const normalized = normalizeBasketItem(item, forceDepth);
+          if (!normalized) return;
+          const payload = Object.assign({
+            id: fid,
+            kind: "item",
+            itemId: normalized.id,
+            name: displayTitle(item, false),
+            name_en: item.name_en || item.title_en || "",
+            category: item.category || "",
+            angle: item.angle || "",
+            tier: item.tier || "",
+            style: item.style || "",
+            image_url: normalized.image_url,
+            thumbnail_url: normalized.thumbnail_url,
+            mannequin_url: normalized.mannequin_url,
+            depth_url: normalized.depth_url,
+            depth_thumbnail_url: normalized.depth_thumbnail_url,
+            variant: normalized.variant,
+            source: normalized.source,
+            license: normalized.license,
+            is_nsfw: normalized.is_nsfw
+          });
+          const res = await call("POST", "/inspiration/favorites", payload);
+          if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : []);
+          if (flashRef.current) flashRef.current(tr("已保存到灵感收藏夹", "Saved to inspiration favorites"), c.ok);
+        }
+      } catch (err) {
+        if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
+      }
+    }, "toggleFavoriteItem");
+    const saveBasketRecipeFavorite = /* @__PURE__ */ __name(async () => {
+      if (!orderedRefs.length) return;
+      const name = favSaveName.trim() || orderedRefs.map((r) => r.label.split(" · ")[0]).slice(0, 3).join(" + ") || tr("灵感配方", "Inspiration recipe");
+      const id = "recipe:" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      const payload = {
+        id,
+        kind: "recipe",
+        name,
+        mode: basket.slots.character ? "character" : "mix",
+        stylePreset: basket.stylePreset,
+        lang: basket.lang,
+        useDepth: basket.useDepth,
+        prompt: basket.prompt,
+        refs: orderedRefs,
+        slots: basket.slots
+      };
+      try {
+        const res = await call("POST", "/inspiration/favorites", payload);
+        if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : []);
+        setSaveDialogOpen(false);
+        setFavSaveName("");
+        if (flashRef.current) flashRef.current(tr("已保存当前配方到收藏夹", "Saved recipe to favorites"), c.ok);
+      } catch (err) {
+        if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
+      }
+    }, "saveBasketRecipeFavorite");
+    const deleteFavoriteById = /* @__PURE__ */ __name(async (id) => {
+      try {
+        const res = await call("POST", "/inspiration/favorites/delete", { id });
+        if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : []);
+        if (flashRef.current) flashRef.current(tr("已删除收藏", "Deleted favorite"));
+      } catch (err) {
+        if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
+      }
+    }, "deleteFavoriteById");
+    const generateRecipe = /* @__PURE__ */ __name(async (useRandom = false) => {
+      const seq = ++recipeSeqRef.current;
+      setRecipeBusy(true);
+      try {
+        const body = {
+          useDepth: basket.useDepth,
+          stylePreset: basket.stylePreset,
+          lang: basket.lang,
+          includeNsfw: !sfwOnly,
+          random: Boolean(useRandom)
+        };
+        if (basket.slots.character) body.characterId = basket.slots.character.id;
+        if (basket.slots.portrait) body.portraitId = basket.slots.portrait.id;
+        if (basket.slots.costume) body.costumeId = basket.slots.costume.id;
+        if (basket.slots.pose) body.poseId = basket.slots.pose.id;
+        if (!useRandom && !body.characterId && !body.portraitId && !body.costumeId && !body.poseId) {
+          body.random = true;
+        }
+        const res = await call("POST", "/inspiration/recipe", body);
+        if (!mountedRef.current || seq !== recipeSeqRef.current) return;
+        const refImages = Array.isArray(res && res.reference_images) ? res.reference_images : [];
+        setBasket((prev) => {
+          const nextSlots = Object.assign({}, prev.slots);
+          for (const ref of refImages) {
+            const key = ref.role === "character_sheet" ? "character" : ref.role;
+            if (["character", "portrait", "costume", "pose"].includes(key)) {
+              const existing = nextSlots[key];
+              const merged = Object.assign({}, existing && existing.id === ref.id ? existing : null, { type: key }, ref);
+              nextSlots[key] = normalizeBasketItem(merged, key === "pose" ? prev.useDepth : void 0);
+            }
+          }
+          return Object.assign({}, prev, {
+            slots: nextSlots,
+            prompt: String(res && res.prompt || "")
+          });
+        });
+        setBasketOpen(true);
+        if (flashRef.current) flashRef.current(tr("已生成搭配配方与提示词", "Recipe and prompt generated"), c.ok);
+      } catch (err) {
+        if (mountedRef.current && seq === recipeSeqRef.current && flashRef.current) {
+          flashRef.current(String(err && err.message || err), c.error);
+        }
+      } finally {
+        if (mountedRef.current && seq === recipeSeqRef.current) setRecipeBusy(false);
+      }
+    }, "generateRecipe");
+    const generateSheetPrompt = /* @__PURE__ */ __name(async () => {
+      const seq = ++recipeSeqRef.current;
+      setSheetBusy(true);
+      try {
+        const charItem = basket.slots.character;
+        const body = {
+          template: basket.sheetTemplate || "outfit",
+          lang: basket.lang,
+          style: charItem && charItem.style === "二次元" ? "二次元" : "写实",
+          baseCharacterId: charItem ? charItem.id : "",
+          referenceCount: orderedRefs.length > 0 ? Math.min(4, orderedRefs.length) : 0
+        };
+        const res = await call("POST", "/inspiration/sheet-prompt", body);
+        if (!mountedRef.current || seq !== recipeSeqRef.current) return;
+        const promptText = String(res && (res.prompt || res.text) || "");
+        if (promptText) {
+          setBasket((prev) => Object.assign({}, prev, { prompt: promptText }));
+          setBasketOpen(true);
+          if (flashRef.current) flashRef.current(tr("已生成角色设定卡提示词", "Character sheet prompt generated"), c.ok);
+        }
+      } catch (err) {
+        if (mountedRef.current && seq === recipeSeqRef.current && flashRef.current) {
+          flashRef.current(String(err && err.message || err), c.error);
+        }
+      } finally {
+        if (mountedRef.current && seq === recipeSeqRef.current) setSheetBusy(false);
+      }
+    }, "generateSheetPrompt");
+    const openDetail = /* @__PURE__ */ __name((item) => {
+      const seq = ++detailSeqRef.current;
+      const initialDepth = item.type === "pose" && (Boolean(filters.poseDepth) || item.variant === "depth");
+      const itemId = item.itemId || item.id;
+      setDetailModal({ loading: true, item, detail: null, useDepth: initialDepth, error: "" });
+      call("GET", "/inspiration/item?type=" + encodeURIComponent(item.type) + "&id=" + encodeURIComponent(itemId) + "&useDepth=" + (initialDepth ? "1" : "0")).then((detail) => {
+        if (!mountedRef.current || seq !== detailSeqRef.current) return;
+        setDetailModal((prev) => prev ? Object.assign({}, prev, { loading: false, detail }) : null);
+      }).catch((err) => {
+        if (!mountedRef.current || seq !== detailSeqRef.current) return;
+        setDetailModal((prev) => prev ? Object.assign({}, prev, { loading: false, error: String(err && err.message || err) }) : null);
+      });
+    }, "openDetail");
+    const handleSend = /* @__PURE__ */ __name(async (targetId, sourceItems, rawPrompt, label) => {
+      const spec = SEND_TARGETS.find((t) => t.id === targetId);
+      if (!spec || !onSendToWorkflow) return;
+      const refs = Array.isArray(sourceItems) ? sourceItems.filter(Boolean) : [];
+      const limited = spec.needImages ? refs.slice(0, spec.maxImages) : [];
+      const adaptedPrompt = adaptInspirationPrompt(rawPrompt, targetId, limited.length);
+      if (spec.needImages && !limited.length) {
+        if (flashRef.current) flashRef.current(tr("请先选择至少一张参考图", "Select at least one reference image first"), c.warn);
+        return;
+      }
+      if (!spec.needImages && !adaptedPrompt) {
+        if (flashRef.current) flashRef.current(tr("请先生成或填写提示词", "Generate or enter a prompt first"), c.warn);
+        return;
+      }
+      setSendBusy(targetId);
+      try {
+        await onSendToWorkflow({
+          target: targetId,
+          items: limited,
+          prompt: adaptedPrompt,
+          rawPrompt: String(rawPrompt || ""),
+          label: label || ""
+        });
+        setDetailModal(null);
+      } catch (err) {
+        if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
+      } finally {
+        if (mountedRef.current) setSendBusy("");
+      }
+    }, "handleSend");
+    const restoreFavoriteToBasket = /* @__PURE__ */ __name((fav) => {
+      if (fav.kind === "recipe") {
+        setBasket((prev) => Object.assign({}, prev, {
+          slots: fav.slots && typeof fav.slots === "object" ? Object.assign({}, fav.slots) : {},
+          useDepth: Boolean(fav.useDepth),
+          stylePreset: fav.stylePreset || prev.stylePreset,
+          lang: fav.lang || prev.lang,
+          prompt: fav.prompt || ""
+        }));
+        setBasketOpen(true);
+        if (flashRef.current) flashRef.current(tr("已载入配方到组合篮", "Loaded recipe into basket"), c.ok);
+        return;
+      }
+      toggleBasketItem(fav);
+      setBasketOpen(true);
+    }, "restoreFavoriteToBasket");
+    const charCategories = stats && Array.isArray(stats.character_categories) ? stats.character_categories : [];
+    const poseSystems = stats && Array.isArray(stats.pose_systems) ? stats.pose_systems : [];
+    const poseCategories = stats && Array.isArray(stats.pose_categories_sfw) ? stats.pose_categories_sfw : stats && Array.isArray(stats.pose_categories) ? stats.pose_categories : [];
+    const costumeCategories = stats && Array.isArray(stats.costume_categories_sfw) ? stats.costume_categories_sfw : stats && Array.isArray(stats.costume_categories) ? stats.costume_categories : [];
+    const portraitHairstyles = stats && Array.isArray(stats.portrait_hairstyles) ? stats.portrait_hairstyles : [];
+    const portraitLengths = stats && Array.isArray(stats.portrait_lengths) ? stats.portrait_lengths : stats && Array.isArray(stats.portrait_hair_lengths) ? stats.portrait_hair_lengths : [];
+    const filteredFavorites = import_react20.default.useMemo(() => {
+      return favorites.filter((fav) => {
+        if (sfwOnly && fav.is_nsfw) return false;
+        if (favFilter === "item" && fav.kind !== "item") return false;
+        if (favFilter === "recipe" && fav.kind !== "recipe") return false;
+        return true;
+      });
+    }, [favorites, sfwOnly, favFilter]);
+    const pillStyle = /* @__PURE__ */ __name((active) => ({
+      padding: "5px 11px",
+      borderRadius: 999,
+      fontSize: 12,
+      cursor: "pointer",
+      whiteSpace: "nowrap",
+      border: "1px solid " + (active ? c.brand : c.border),
+      background: active ? "color-mix(in srgb, " + c.brand + " 14%, transparent)" : "transparent",
+      color: active ? c.brand : c.text2,
+      fontWeight: active ? 600 : 500
+    }), "pillStyle");
+    const selectStyle = {
+      padding: "5px 8px",
+      borderRadius: 8,
+      fontSize: 12,
+      color: c.text,
+      background: c.layer1,
+      border: "1px solid " + c.border,
+      maxWidth: "100%",
+      boxSizing: "border-box"
+    };
+    const miniBtn = /* @__PURE__ */ __name((active, tone) => ({
+      padding: "4px 8px",
+      borderRadius: 7,
+      fontSize: 11.5,
+      cursor: "pointer",
+      whiteSpace: "nowrap",
+      border: "1px solid " + (active ? tone || c.brand : c.border),
+      background: active ? "color-mix(in srgb, " + (tone || c.brand) + " 14%, transparent)" : c.layer1,
+      color: active ? tone || c.brand : c.text2,
+      fontWeight: active ? 600 : 400
+    }), "miniBtn");
+    const totals = stats && stats.totals ? stats.totals : null;
+    const topBar = h(
+      "div",
+      { className: "tw-insp-topbar" },
+      h(
+        "div",
+        { className: "tw-insp-subtabs" },
+        [
+          ["character", tr("角色卡", "Characters"), totals ? totals.characters : null],
+          ["pose", tr("姿势", "Poses"), totals ? sfwOnly ? totals.poses_sfw : totals.poses_total : null],
+          ["costume", tr("服装", "Costumes"), totals ? sfwOnly ? totals.costumes_sfw : totals.costumes_total : null],
+          ["portrait", tr("人像", "Portraits"), totals ? totals.portraits : null],
+          ["favorites", tr("收藏夹", "Favorites"), favorites.length || null]
+        ].map(([id, label, count]) => h("button", {
+          key: id,
+          type: "button",
+          style: pillStyle(subTab === id),
+          onClick: /* @__PURE__ */ __name(() => switchSubTab(id), "onClick")
+        }, label + (count ? " (" + count + ")" : "")))
+      ),
+      h(
+        "div",
+        { className: "tw-insp-actions" },
+        h(
+          "div",
+          { ref: sfwWrapRef, style: { position: "relative" } },
+          h("button", {
+            type: "button",
+            style: miniBtn(!sfwOnly, c.warn),
+            title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
+            onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen((v) => !v), "onClick")
+          }, sfwOnly ? tr("SFW 安全模式：开", "SFW: ON") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")),
+          sfwMenuOpen ? h(
+            "div",
+            { className: "tw-insp-popover" },
+            h(
+              "div",
+              { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+              tr("内容安全筛选", "Content Safety Filter")
+            ),
+            h(
+              "div",
+              { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.55 } },
+              tr(
+                "严格遵循源站默认设置：默认隐藏 18+ 性感/双人姿势与内衣分类。仅供合法艺术与人体动态学习参考。",
+                "Mirrors the source default: hides 18+ poses and lingerie categories. For lawful art study and reference only."
+              )
+            ),
+            h(
+              "label",
+              { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", color: c.text } },
+              h("input", {
+                type: "checkbox",
+                checked: sfwOnly,
+                onChange: /* @__PURE__ */ __name((e) => {
+                  const nextSfw = Boolean(e.target.checked);
+                  setSfwOnly(nextSfw);
+                  setOffset(0);
+                  if (nextSfw) {
+                    setFilters((prev) => Object.assign({}, prev, { category: "", system: "" }));
+                  }
+                }, "onChange")
+              }),
+              tr("开启 SFW 安全模式（推荐）", "Enable SFW safe mode (recommended)")
+            ),
+            h(
+              "div",
+              { style: { display: "flex", justifyContent: "flex-end" } },
+              h(
+                "button",
+                { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen(false), "onClick") },
+                tr("完成", "Done")
+              )
+            )
+          ) : null
+        ),
+        h("button", {
+          type: "button",
+          style: miniBtn(basketOpen || basketCount > 0, c.brand),
+          onClick: /* @__PURE__ */ __name(() => setBasketOpen((v) => !v), "onClick")
+        }, tr("组合篮", "Basket") + (basketCount ? " (" + basketCount + ")" : ""))
+      )
+    );
+    const filterBar = subTab !== "favorites" ? h(
+      "div",
+      { className: "tw-insp-filters" },
+      h("input", {
+        type: "search",
+        value: queryInput,
+        placeholder: subTab === "character" ? tr("搜角色/风格/服装，如 旗袍、JK、cyberpunk…", "Search character, outfit, style...") : subTab === "pose" ? tr("搜动作/编号，如 坐姿、回头、P001…", "Search pose or ID, e.g. sitting, P001...") : subTab === "costume" ? tr("搜服装/关键词，如 汉服、水手服、denim…", "Search outfit, e.g. hanfu, sailor, denim...") : tr("搜发型/发长，如 波波头、短发、wolf cut…", "Search hairstyle, e.g. bob, wolf cut..."),
+        onChange: /* @__PURE__ */ __name((e) => setQueryInput(e.target.value), "onChange"),
+        onKeyDown: /* @__PURE__ */ __name((e) => {
+          if (e.key === "Enter") triggerSearch();
+        }, "onKeyDown"),
+        style: Object.assign({}, selectStyle, { flex: "1 1 200px", minWidth: 160 })
+      }),
+      subTab === "character" ? [
+        h(
+          "select",
+          { key: "cat", value: filters.category, onChange: /* @__PURE__ */ __name((e) => applyFilter({ category: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部分类", "All categories")),
+          charCategories.map((cat) => h("option", { key: cat.name, value: cat.name }, cat.name + " (" + cat.count + ")"))
+        ),
+        h(
+          "select",
+          { key: "sty", value: filters.style, onChange: /* @__PURE__ */ __name((e) => applyFilter({ style: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部画风", "All styles")),
+          h("option", { value: "写实" }, tr("写实", "Realistic")),
+          h("option", { value: "二次元" }, tr("二次元", "Anime"))
+        ),
+        h(
+          "select",
+          { key: "gen", value: filters.gender, onChange: /* @__PURE__ */ __name((e) => applyFilter({ gender: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("不限性别", "Any gender")),
+          h("option", { value: "女" }, tr("女", "Female")),
+          h("option", { value: "男" }, tr("男", "Male"))
+        )
+      ] : null,
+      subTab === "pose" ? [
+        h(
+          "select",
+          { key: "sys", value: filters.system, onChange: /* @__PURE__ */ __name((e) => applyFilter({ system: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部体系", "All systems")),
+          poseSystems.filter((s) => !sfwOnly || !s.is_nsfw).map((s) => h("option", { key: s.name, value: s.name }, s.name + (s.count ? " (" + s.count + ")" : "")))
+        ),
+        h(
+          "select",
+          { key: "pcat", value: filters.category, onChange: /* @__PURE__ */ __name((e) => applyFilter({ category: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部动作", "All actions")),
+          poseCategories.map((cat) => {
+            const val = typeof cat === "string" ? cat : cat.name || "";
+            const cnt = typeof cat === "object" && cat && cat.count ? " (" + cat.count + ")" : "";
+            return h("option", { key: val, value: val }, val + cnt);
+          })
+        ),
+        h(
+          "select",
+          { key: "ang", value: filters.angle, onChange: /* @__PURE__ */ __name((e) => applyFilter({ angle: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部视角", "All angles")),
+          [["正面", "Front"], ["斜侧", "3/4"], ["侧面", "Side"], ["俯视", "High"], ["仰视", "Low"]].map(([zh, eng]) => h("option", { key: zh, value: zh }, tr(zh, eng)))
+        ),
+        h("button", {
+          key: "dep",
+          type: "button",
+          style: miniBtn(filters.poseDepth, c.brand),
+          onClick: /* @__PURE__ */ __name(() => applyFilter({ poseDepth: !filters.poseDepth }), "onClick")
+        }, filters.poseDepth ? tr("当前：深度图", "Mode: Depth") : tr("当前：素体图", "Mode: Mannequin"))
+      ] : null,
+      subTab === "costume" ? [
+        h(
+          "select",
+          { key: "tier", value: filters.tier, onChange: /* @__PURE__ */ __name((e) => applyFilter({ tier: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部类型", "All tiers")),
+          h("option", { value: "现实" }, tr("现实", "Realistic")),
+          h("option", { value: "二次元" }, tr("二次元", "Anime"))
+        ),
+        h(
+          "select",
+          { key: "src", value: filters.source, onChange: /* @__PURE__ */ __name((e) => applyFilter({ source: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部来源", "All sources")),
+          h("option", { value: "gia-real" }, tr("ギア · 现实", "Gia · Realistic")),
+          h("option", { value: "shisei" }, tr("中国历代 (Shisei)", "Chinese dynasties (Shisei)")),
+          h("option", { value: "gia-anime" }, tr("ギア · 二次元", "Gia · Anime")),
+          h("option", { value: "charadb" }, tr("CharaDB · 二次元", "CharaDB · Anime"))
+        ),
+        costumeCategories.length ? h(
+          "select",
+          { key: "ccat", value: filters.category, onChange: /* @__PURE__ */ __name((e) => applyFilter({ category: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部分类", "All categories")),
+          costumeCategories.filter((cat) => !sfwOnly || !(typeof cat === "object" && cat && cat.is_nsfw)).slice(0, 60).map((cat) => {
+            const val = typeof cat === "string" ? cat : cat.name || "";
+            const cnt = typeof cat === "object" && cat && cat.count ? " (" + cat.count + ")" : "";
+            return h("option", { key: val, value: val }, val + cnt);
+          })
+        ) : null
+      ] : null,
+      subTab === "portrait" ? [
+        h(
+          "select",
+          { key: "hl", value: filters.hairLength, onChange: /* @__PURE__ */ __name((e) => applyFilter({ hairLength: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部发长", "All lengths")),
+          (portraitLengths.length ? portraitLengths : [
+            { name: "短发", name_en: "Short" },
+            { name: "中长发", name_en: "Medium" },
+            { name: "长发", name_en: "Long" }
+          ]).map((x) => {
+            const val = typeof x === "string" ? x : x.name || "";
+            const label = typeof x === "string" ? x : en && x.name_en ? x.name_en : val;
+            const cnt = typeof x === "object" && x && x.count ? " (" + x.count + ")" : "";
+            return h("option", { key: val, value: val }, label + cnt);
+          })
+        ),
+        portraitHairstyles.length ? h(
+          "select",
+          { key: "hs", value: filters.hairstyle, onChange: /* @__PURE__ */ __name((e) => applyFilter({ hairstyle: e.target.value }), "onChange"), style: selectStyle },
+          h("option", { value: "" }, tr("全部发型", "All hairstyles")),
+          portraitHairstyles.map((x) => {
+            const val = typeof x === "string" ? x : x.name || "";
+            const cnt = typeof x === "object" && x && x.count ? " (" + x.count + ")" : "";
+            return h("option", { key: val, value: val }, val + cnt);
+          })
+        ) : null,
+        h("button", {
+          key: "pop",
+          type: "button",
+          style: miniBtn(filters.popularOnly, c.brand),
+          onClick: /* @__PURE__ */ __name(() => applyFilter({ popularOnly: !filters.popularOnly }), "onClick")
+        }, tr("热门", "Popular"))
+      ] : null,
+      h("button", { type: "button", style: miniBtn(true, c.brand), onClick: triggerSearch }, tr("搜索", "Search")),
+      h("button", { type: "button", style: miniBtn(false), onClick: triggerRandom }, tr("随机一组", "Random"))
+    ) : h(
+      "div",
+      { className: "tw-insp-filters" },
+      h("button", { type: "button", style: pillStyle(favFilter === "all"), onClick: /* @__PURE__ */ __name(() => setFavFilter("all"), "onClick") }, tr("全部", "All")),
+      h("button", { type: "button", style: pillStyle(favFilter === "item"), onClick: /* @__PURE__ */ __name(() => setFavFilter("item"), "onClick") }, tr("单图素材", "Single items")),
+      h("button", { type: "button", style: pillStyle(favFilter === "recipe"), onClick: /* @__PURE__ */ __name(() => setFavFilter("recipe"), "onClick") }, tr("搭配配方", "Saved recipes")),
+      h(
+        "span",
+        { style: { fontSize: 11.5, color: c.text2, marginLeft: "auto" } },
+        tr("共 " + filteredFavorites.length + " 条收藏（仅保存在本机）", filteredFavorites.length + " saved locally")
+      )
+    );
+    const slotLabels = [
+      ["character", tr("角色卡", "Character")],
+      ["portrait", tr("人像", "Portrait")],
+      ["costume", tr("服装", "Costume")],
+      ["pose", tr("姿势", "Pose")]
+    ];
+    const basketPanel = basketOpen ? h(
+      "div",
+      { className: "tw-insp-basket" },
+      h(
+        "div",
+        { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+          h(
+            "span",
+            { style: { fontWeight: 600, fontSize: 13, color: c.text } },
+            tr("组合篮与配方工作台", "Composition Basket & Recipe")
+          ),
+          h(
+            "span",
+            { style: { fontSize: 11.5, color: c.text2 } },
+            basket.slots.character ? tr("当前：角色卡模式（角色卡优先于人像）", "Mode: Character Sheet (overrides Portrait)") : tr("当前：混搭模式（人像 + 服装 + 姿势）", "Mode: Mix (Portrait + Costume + Pose)")
+          )
+        ),
+        h(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+          h(
+            "button",
+            { type: "button", style: miniBtn(false), disabled: recipeBusy, onClick: /* @__PURE__ */ __name(() => generateRecipe(true), "onClick") },
+            tr("随机补齐/搭配", "Random fill")
+          ),
+          basketCount > 0 ? h(
+            "button",
+            { type: "button", style: miniBtn(false, c.error), onClick: clearBasket },
+            tr("清空", "Clear")
+          ) : null,
+          h(
+            "button",
+            { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setBasketOpen(false), "onClick") },
+            tr("收起", "Hide")
+          )
+        )
+      ),
+      h(
+        "div",
+        { className: "tw-insp-basket-slots" },
+        slotLabels.map(([key, label]) => {
+          const slotItem = basket.slots[key];
+          const thumb = slotItem ? key === "pose" ? (basket.useDepth ? slotItem.depth_thumbnail_url : slotItem.thumbnail_url) || slotItem.thumbnail_url || slotItem.image_url : slotItem.thumbnail_url || slotItem.image_url : "";
+          return h(
+            "div",
+            { key, className: "tw-insp-slot" + (slotItem ? " is-filled" : "") },
+            h(
+              "div",
+              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: c.text2 } },
+              h("span", null, label),
+              slotItem ? h("button", {
+                type: "button",
+                onClick: /* @__PURE__ */ __name(() => removeBasketSlot(key), "onClick"),
+                style: { border: "none", background: "transparent", color: c.text2, cursor: "pointer", padding: 0, fontSize: 12 }
+              }, "×") : null
+            ),
+            slotItem ? h(
+              "div",
+              { style: { display: "flex", gap: 8, alignItems: "center", minWidth: 0 } },
+              h("img", { src: proxySrc(thumb), alt: slotItem.label, style: { width: 42, height: 42, objectFit: "cover", borderRadius: 6, flex: "none", background: c.layer2 } }),
+              h(
+                "div",
+                { style: { minWidth: 0, flex: 1 } },
+                h("div", { style: { fontSize: 11.5, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, slotItem.label),
+                key === "pose" ? h(
+                  "label",
+                  { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: c.text2, marginTop: 2, cursor: "pointer" } },
+                  h("input", {
+                    type: "checkbox",
+                    checked: Boolean(basket.useDepth),
+                    onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { useDepth: Boolean(e.target.checked) })), "onChange")
+                  }),
+                  tr("使用深度图", "Depth map")
+                ) : null
+              )
+            ) : h(
+              "div",
+              { style: { fontSize: 11, color: c.text3 || c.text2, padding: "10px 0" } },
+              tr("在下方点「＋组合」加入", 'Click "+ Add" below')
+            )
+          );
+        })
+      ),
+      h(
+        "div",
+        { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
+        h("select", {
+          value: basket.stylePreset,
+          onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { stylePreset: e.target.value })), "onChange"),
+          style: selectStyle
+        }, STYLE_PRESETS.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng)))),
+        h(
+          "select",
+          {
+            value: basket.lang,
+            onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { lang: e.target.value })), "onChange"),
+            style: selectStyle
+          },
+          h("option", { value: "zh" }, tr("中文提示词", "Chinese prompt")),
+          h("option", { value: "en" }, tr("英文提示词", "English prompt"))
+        ),
+        h("button", {
+          type: "button",
+          disabled: recipeBusy,
+          style: miniBtn(true, c.brand),
+          onClick: /* @__PURE__ */ __name(() => generateRecipe(false), "onClick")
+        }, recipeBusy ? tr("生成中…", "Generating…") : tr("生成配方提示词", "Generate recipe prompt")),
+        h("select", {
+          value: basket.sheetTemplate,
+          onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { sheetTemplate: e.target.value })), "onChange"),
+          style: selectStyle
+        }, SHEET_TEMPLATES.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng)))),
+        h("button", {
+          type: "button",
+          disabled: sheetBusy,
+          style: miniBtn(false),
+          onClick: generateSheetPrompt
+        }, sheetBusy ? tr("生成中…", "Generating…") : tr("角色设定卡提示词", "Sheet prompt")),
+        basketCount > 0 ? h("button", {
+          type: "button",
+          style: miniBtn(false),
+          onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen((v) => !v), "onClick")
+        }, tr("保存配方到收藏夹", "Save recipe")) : null
+      ),
+      saveDialogOpen ? h(
+        "div",
+        { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
+        h("input", {
+          type: "text",
+          value: favSaveName,
+          placeholder: tr("给这套搭配起个名字（可选）", "Name this recipe (optional)"),
+          onChange: /* @__PURE__ */ __name((e) => setFavSaveName(e.target.value), "onChange"),
+          onKeyDown: /* @__PURE__ */ __name((e) => {
+            if (e.key === "Enter") saveBasketRecipeFavorite();
+          }, "onKeyDown"),
+          style: Object.assign({}, selectStyle, { flex: "1 1 220px" })
+        }),
+        h("button", { type: "button", style: miniBtn(true, c.ok), onClick: saveBasketRecipeFavorite }, tr("确认保存", "Save")),
+        h("button", { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen(false), "onClick") }, tr("取消", "Cancel"))
+      ) : null,
+      orderedRefs.length > 0 ? h(
+        "div",
+        { style: { fontSize: 11.5, color: c.text2, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+        h("span", null, tr("参考顺序：", "Order:")),
+        orderedRefs.map((r, i) => h("span", {
+          key: r.type + "-" + r.id,
+          style: { padding: "2px 7px", borderRadius: 6, background: c.layer2, border: "1px solid " + c.border, color: c.text, fontFamily: mono, fontSize: 11 }
+        }, tr("图" + (i + 1) + " ", "Img " + (i + 1) + " ") + ((en && r.name_en ? r.name_en : r.label) || "").slice(0, 18)))
+      ) : null,
+      h("textarea", {
+        value: basket.prompt,
+        rows: 4,
+        placeholder: tr("点击「生成配方提示词」或「角色设定卡提示词」，也可以直接在这里修改…", 'Click "Generate recipe prompt" or edit directly here...'),
+        onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { prompt: e.target.value })), "onChange"),
+        style: {
+          width: "100%",
+          boxSizing: "border-box",
+          padding: "8px 10px",
+          borderRadius: 8,
+          fontSize: 12,
+          lineHeight: 1.55,
+          color: c.text,
+          background: c.layer1,
+          border: "1px solid " + c.border,
+          resize: "vertical"
+        }
+      }),
+      h(
+        "div",
+        { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
+        h("span", { style: { fontSize: 11.5, color: c.text2, marginRight: 2 } }, tr("发送到：", "Send to:")),
+        SEND_TARGETS.map((target) => h("button", {
+          key: target.id,
+          type: "button",
+          disabled: Boolean(sendBusy) || target.needImages && !orderedRefs.length || !target.needImages && !basket.prompt.trim(),
+          style: miniBtn(target.id === "imgedit" && orderedRefs.length > 0, c.brand),
+          onClick: /* @__PURE__ */ __name(() => handleSend(target.id, orderedRefs, basket.prompt, orderedRefs[0] ? orderedRefs[0].label : ""), "onClick")
+        }, sendBusy === target.id ? tr("下载中…", "Sending…") : tr(target.zh, target.en)))
+      )
+    ) : null;
+    const renderAssetCard = /* @__PURE__ */ __name((item) => {
+      const key = (item.type || subTab) + ":" + (item.itemId || item.id);
+      const inBasket = isItemInBasket(item);
+      const isFav = favIdSet.has(itemFavId(item));
+      const showDepth = item.type === "pose" && Boolean(filters.poseDepth);
+      const thumb = item.type === "pose" ? (showDepth ? item.depth_thumbnail_url : item.thumbnail_url) || item.thumbnail_url || item.image_url : item.thumbnail_url || item.image_url;
+      return h(
+        "div",
+        { key, className: "tw-insp-card" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "tw-insp-thumb-btn" + (item.type === "character" ? " is-landscape" : ""),
+            onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
+          },
+          h("img", {
+            src: proxySrc(thumb),
+            loading: "lazy",
+            alt: displayTitle(item, en),
+            className: "tw-insp-thumb"
+          }),
+          item.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw" }, "18+") : null,
+          showDepth ? h("span", { className: "tw-insp-badge is-depth" }, "DEPTH") : null
+        ),
+        h(
+          "div",
+          { className: "tw-insp-meta" },
+          h("div", { className: "tw-insp-title", title: displayTitle(item, en) }, displayTitle(item, en)),
+          h("div", { className: "tw-insp-sub" }, displaySub(item, en)),
+          h(
+            "div",
+            { className: "tw-insp-card-actions" },
+            h("button", {
+              type: "button",
+              style: miniBtn(inBasket, c.brand),
+              onClick: /* @__PURE__ */ __name(() => toggleBasketItem(item), "onClick")
+            }, inBasket ? tr("✓ 已在篮", "✓ Added") : tr("＋ 组合", "+ Add")),
+            h("button", {
+              type: "button",
+              style: miniBtn(isFav, c.warn),
+              title: isFav ? tr("取消收藏", "Unfavorite") : tr("收藏", "Favorite"),
+              onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(item), "onClick")
+            }, isFav ? "★" : "☆"),
+            h("button", {
+              type: "button",
+              style: miniBtn(false),
+              onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
+            }, tr("详情", "Details"))
+          )
+        )
+      );
+    }, "renderAssetCard");
+    const renderFavoriteCard = /* @__PURE__ */ __name((fav) => {
+      const isRecipe = fav.kind === "recipe";
+      const thumb = fav.thumbnail_url || fav.image_url || "";
+      const sendList = isRecipe ? fav.refs || [] : [normalizeBasketItem(fav, fav.variant === "depth")].filter(Boolean);
+      return h(
+        "div",
+        { key: fav.id, className: "tw-insp-card" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "tw-insp-thumb-btn" + (!isRecipe && fav.type === "character" ? " is-landscape" : ""),
+            onClick: /* @__PURE__ */ __name(() => {
+              if (isRecipe) restoreFavoriteToBasket(fav);
+              else openDetail(fav);
+            }, "onClick")
+          },
+          thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: fav.name, className: "tw-insp-thumb" }) : null,
+          h(
+            "span",
+            { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") },
+            isRecipe ? tr("配方 · " + sendList.length + " 图", "Recipe · " + sendList.length) : {
+              character: tr("角色卡", "Character"),
+              pose: tr("姿势", "Pose"),
+              costume: tr("服装", "Costume"),
+              portrait: tr("人像", "Portrait")
+            }[fav.type] || fav.type
+          )
+        ),
+        h(
+          "div",
+          { className: "tw-insp-meta" },
+          h("div", { className: "tw-insp-title", title: fav.name }, fav.name),
+          h(
+            "div",
+            { className: "tw-insp-sub" },
+            isRecipe ? fav.mode === "character" ? tr("角色卡搭配", "Character recipe") : tr("混搭配方", "Mix recipe") : displaySub(fav, en)
+          ),
+          h(
+            "div",
+            { className: "tw-insp-card-actions" },
+            h("button", {
+              type: "button",
+              style: miniBtn(true, c.brand),
+              onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(fav), "onClick")
+            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "+ Basket")),
+            h("button", {
+              type: "button",
+              disabled: Boolean(sendBusy),
+              style: miniBtn(false),
+              onClick: /* @__PURE__ */ __name(() => handleSend("imgedit", sendList, fav.prompt || "", fav.name), "onClick")
+            }, tr("发图生图", "To Edit")),
+            h("button", {
+              type: "button",
+              style: miniBtn(false, c.error),
+              onClick: /* @__PURE__ */ __name(() => deleteFavoriteById(fav.id), "onClick")
+            }, tr("删除", "Delete"))
+          )
+        )
+      );
+    }, "renderFavoriteCard");
+    const detailOverlay = detailModal ? h("div", {
+      className: "tw-insp-modal-backdrop",
+      onClick: /* @__PURE__ */ __name((e) => {
+        if (e.target === e.currentTarget) setDetailModal(null);
+      }, "onClick")
+    }, (() => {
+      const base = detailModal.detail || detailModal.item;
+      const isPose = base.type === "pose";
+      const useDepth = isPose && Boolean(detailModal.useDepth);
+      const previewUrl = isPose ? (useDepth ? base.depth_url : base.mannequin_url) || base.image_url : base.image_url || base.thumbnail_url;
+      const angles = detailModal.detail && Array.isArray(detailModal.detail.all_angles) ? detailModal.detail.all_angles : [];
+      const sendItem = normalizeBasketItem(base, useDepth);
+      const isFav = favIdSet.has(itemFavId(base));
+      return h(
+        "div",
+        { className: "tw-insp-modal" },
+        h(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
+          h(
+            "div",
+            { style: { minWidth: 0 } },
+            h("div", { style: { fontSize: 14, fontWeight: 600, color: c.text } }, displayTitle(base, en)),
+            h("div", { style: { fontSize: 11.5, color: c.text2 } }, [base.id || base.itemId, displaySub(base, en)].filter(Boolean).join(" · "))
+          ),
+          h("button", { type: "button", style: miniBtn(false), onClick: /* @__PURE__ */ __name(() => setDetailModal(null), "onClick") }, tr("关闭", "Close"))
+        ),
+        h(
+          "div",
+          { className: "tw-insp-modal-body" },
+          h(
+            "div",
+            { className: "tw-insp-modal-media" },
+            h("img", { src: proxySrc(previewUrl), alt: displayTitle(base, en), style: { width: "100%", maxHeight: "58vh", objectFit: "contain", borderRadius: 10, background: c.layer2 } }),
+            isPose ? h(
+              "div",
+              { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
+              h("button", {
+                type: "button",
+                style: miniBtn(!useDepth, c.brand),
+                onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, { useDepth: false })), "onClick")
+              }, tr("3D 素体图", "Mannequin")),
+              h("button", {
+                type: "button",
+                style: miniBtn(useDepth, c.brand),
+                onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, { useDepth: true })), "onClick")
+              }, tr("深度图 (Depth)", "Depth map"))
+            ) : null
+          ),
+          h(
+            "div",
+            { className: "tw-insp-modal-info" },
+            detailModal.loading ? h("div", { style: { fontSize: 12, color: c.text2 } }, tr("正在加载详情…", "Loading details…")) : null,
+            detailModal.error ? h("div", { style: { fontSize: 12, color: c.error } }, detailModal.error) : null,
+            base.outfit_summary ? h(
+              "div",
+              { style: { fontSize: 12, lineHeight: 1.55, color: c.text } },
+              en ? base.outfit_summary_en || base.outfit_summary : base.outfit_summary
+            ) : null,
+            base.english_keywords ? h(
+              "div",
+              { style: { fontSize: 11.5, fontFamily: mono, color: c.text2, background: c.layer2, padding: "6px 8px", borderRadius: 8 } },
+              base.english_keywords
+            ) : null,
+            Array.isArray(base.palette) && base.palette.length ? h(
+              "div",
+              { style: { fontSize: 11.5, color: c.text2 } },
+              tr("配色：", "Palette: ") + base.palette.join(en ? ", " : "、")
+            ) : null,
+            angles.length > 1 ? h(
+              "div",
+              { style: { display: "grid", gap: 6 } },
+              h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text2 } }, tr("切换角度：", "Angles:")),
+              h(
+                "div",
+                { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+                angles.map((ang) => h("button", {
+                  key: ang.id,
+                  type: "button",
+                  style: miniBtn(base.id === ang.id, c.brand),
+                  onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, {
+                    detail: Object.assign({}, prev.detail, {
+                      id: ang.id,
+                      angle: ang.angle,
+                      angle_en: ang.angle_en || ang.angle,
+                      mannequin_url: ang.mannequin_url,
+                      depth_url: ang.depth_url,
+                      thumbnail_url: ang.thumbnail_url || ang.mannequin_url,
+                      depth_thumbnail_url: ang.depth_thumbnail_url || ang.depth_url,
+                      image_url: useDepth ? ang.depth_url : ang.mannequin_url
+                    })
+                  })), "onClick")
+                }, en && ang.angle_en ? ang.angle_en : ang.angle))
+              )
+            ) : null,
+            base.source || base.license ? h(
+              "div",
+              { style: { fontSize: 11, color: c.text2, lineHeight: 1.5, borderTop: "1px solid " + c.border, paddingTop: 8 } },
+              [base.source, base.license].filter(Boolean).join(" · ")
+            ) : null,
+            h(
+              "div",
+              { style: { display: "flex", gap: 6, flexWrap: "wrap", paddingTop: 4 } },
+              (() => {
+                const slotKey = slotKeyForType(base.type);
+                const existingSlot = basket.slots[slotKey];
+                const sameId = Boolean(existingSlot && existingSlot.id === (base.itemId || base.id));
+                const nextVariant = useDepth ? "depth" : "default";
+                const sameVariant = sameId && (base.type !== "pose" || existingSlot.variant === nextVariant);
+                const label = sameVariant ? tr("从组合篮移除", "Remove from basket") : sameId && base.type === "pose" ? useDepth ? tr("更新为深度图", "Switch to depth") : tr("更新为素体图", "Switch to mannequin") : tr("加入组合篮", "Add to basket");
+                return h("button", {
+                  type: "button",
+                  style: miniBtn(true, c.brand),
+                  onClick: /* @__PURE__ */ __name(() => {
+                    toggleBasketItem(base, useDepth);
+                    setBasketOpen(true);
+                  }, "onClick")
+                }, label);
+              })(),
+              h("button", {
+                type: "button",
+                style: miniBtn(isFav, c.warn),
+                onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(base, useDepth), "onClick")
+              }, isFav ? tr("★ 已收藏", "★ Favorited") : tr("☆ 收藏", "☆ Favorite"))
+            ),
+            h(
+              "div",
+              { style: { display: "grid", gap: 6, borderTop: "1px solid " + c.border, paddingTop: 8 } },
+              h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text2 } }, tr("直接发送到工作台：", "Send directly to:")),
+              h(
+                "div",
+                { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+                SEND_TARGETS.filter((t) => t.id !== "image").map((target) => h("button", {
+                  key: target.id,
+                  type: "button",
+                  disabled: Boolean(sendBusy) || !sendItem,
+                  style: miniBtn(false),
+                  onClick: /* @__PURE__ */ __name(() => handleSend(target.id, [sendItem], base.english_keywords || displayTitle(base, en), displayTitle(base, en)), "onClick")
+                }, sendBusy === target.id ? tr("下载中…", "Sending…") : tr(target.zh, target.en)))
+              )
+            )
+          )
+        )
+      );
+    })()) : null;
+    const pageNum = Math.floor(offset / 12) + 1;
+    const totalPages = Math.max(1, Math.ceil(totalMatched / 12));
+    return h(
+      "div",
+      { className: "tw-insp-root" },
+      topBar,
+      statsError ? h(
+        "div",
+        { style: { fontSize: 12, color: c.warn, padding: "6px 10px", borderRadius: 8, background: c.layer2 } },
+        tr("参考库统计加载失败：", "Failed to load gallery stats: ") + statsError
+      ) : null,
+      filterBar,
+      basketPanel,
+      subTab === "favorites" ? favLoading ? h("div", { style: { fontSize: 12, color: c.text2, padding: 16 } }, tr("正在读取收藏夹…", "Loading favorites…")) : filteredFavorites.length ? h("div", { className: "tw-insp-grid" }, filteredFavorites.map(renderFavoriteCard)) : h(
+        "div",
+        { className: "tw-insp-empty" },
+        tr(
+          "还没有收藏。浏览角色卡、姿势、服装或人像时点 ☆ 收藏，或在组合篮里保存搭配配方。",
+          "No favorites yet. Click ☆ on any asset or save a recipe from the basket."
+        )
+      ) : loading && !items ? h(
+        "div",
+        { className: "tw-skel-grid" },
+        Array.from({ length: 8 }, (_, i) => h(
+          "div",
+          { key: i, className: "tw-skel-card" },
+          h("div", { className: "tw-skel", style: { height: 180 } }),
+          h("div", { className: "tw-skel", style: { height: 16, width: "75%" } }),
+          h("div", { className: "tw-skel", style: { height: 14, width: "50%" } })
+        ))
+      ) : errorMsg ? h(
+        "div",
+        { className: "tw-insp-empty", style: { color: c.error } },
+        tr("加载失败：", "Load failed: ") + errorMsg,
+        h(
+          "div",
+          { style: { marginTop: 8 } },
+          h("button", { type: "button", style: miniBtn(true, c.brand), onClick: /* @__PURE__ */ __name(() => fetchSearch(subTab, { random: randomTick > 0 }), "onClick") }, tr("重试", "Retry"))
+        )
+      ) : items && items.length ? h(
+        import_react20.default.Fragment,
+        null,
+        h(
+          "div",
+          { className: "tw-insp-grid", style: { opacity: loading ? 0.65 : 1, transition: "opacity 140ms ease" } },
+          items.map(renderAssetCard)
+        ),
+        randomTick === 0 ? h(
+          "div",
+          { className: "tw-insp-pager" },
+          h("button", {
+            type: "button",
+            disabled: offset <= 0,
+            style: miniBtn(false),
+            onClick: /* @__PURE__ */ __name(() => setOffset(Math.max(0, offset - 12)), "onClick")
+          }, tr("‹ 上一页", "‹ Prev")),
+          h(
+            "span",
+            { style: { fontSize: 12, color: c.text2 } },
+            tr(
+              "第 " + pageNum + " / " + totalPages + " 页 · 共 " + totalMatched + " 条",
+              "Page " + pageNum + " / " + totalPages + " · " + totalMatched + " total"
+            )
+          ),
+          h("button", {
+            type: "button",
+            disabled: offset + 12 >= totalMatched,
+            style: miniBtn(false),
+            onClick: /* @__PURE__ */ __name(() => setOffset(offset + 12), "onClick")
+          }, tr("下一页 ›", "Next ›"))
+        ) : null
+      ) : h("div", { className: "tw-insp-empty" }, tr("没有匹配的参考素材，试试换个关键词或筛选条件。", "No matching assets found. Try different keywords or filters.")),
+      h(
+        "div",
+        { className: "tw-insp-footer" },
+        tr(
+          "数据源：POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · 在线按需拉取，不打包原站图库；二次元服装来自 CharaDB，仅供个人学习与创作参考。",
+          "Source: POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · Loaded on demand, not bundled; CharaDB anime outfits are for personal AI reference only."
+        )
+      ),
+      detailOverlay
+    );
+  }
+  __name(InspirationTabView, "InspirationTabView");
+  function renderInspirationTab(ctx) {
+    return h(InspirationTabView, ctx);
+  }
+  __name(renderInspirationTab, "renderInspirationTab");
+
   // src/client/modals/preset-modal.js
   function renderPresetModal(ctx) {
     const { closePresetForm, flash, openPresetForm, presetDrafts, presetForm, presetTextEncoder, run, savePresetForm, setPresetForm, setPresetTextEncoder, state } = ctx;
@@ -20371,7 +21840,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(PanelSafe, "PanelSafe");
   function Panel() {
     useUiLang();
-    const [tab, setTab] = import_react20.default.useState(() => {
+    const [tab, setTab] = import_react21.default.useState(() => {
       try {
         const saved = window.localStorage.getItem(TAB_KEY) || "fl";
         return saved === "jobs" ? "fl" : saved;
@@ -20379,9 +21848,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         return "fl";
       }
     });
-    const panelRootRef = import_react20.default.useRef(null);
-    const panelEngagedRef = import_react20.default.useRef(false);
-    import_react20.default.useEffect(() => {
+    const panelRootRef = import_react21.default.useRef(null);
+    const panelEngagedRef = import_react21.default.useRef(false);
+    import_react21.default.useEffect(() => {
       const mark = /* @__PURE__ */ __name((event) => {
         const root = panelRootRef.current;
         const target = event.target;
@@ -20437,10 +21906,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         target && target.nodeType && root.contains(target) || active && root.contains(active)
       );
     }, "workbenchOwnsPaste");
-    const shellRef = import_react20.default.useRef(null);
-    const [shellMenu, setShellMenu] = import_react20.default.useState(null);
-    const shellMenuRef = import_react20.default.useRef(null);
-    const shellMenuApi = import_react20.default.useMemo(() => ({
+    const shellRef = import_react21.default.useRef(null);
+    const [shellMenu, setShellMenu] = import_react21.default.useState(null);
+    const shellMenuRef = import_react21.default.useRef(null);
+    const shellMenuApi = import_react21.default.useMemo(() => ({
       show(id, node, onClose) {
         const prev = shellMenuRef.current;
         if (prev && prev.id !== id && typeof prev.onClose === "function") {
@@ -20461,40 +21930,40 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
     }), []);
-    const remakeToolRunnerRef = import_react20.default.useRef(null);
-    const navCardRef = import_react20.default.useRef(null);
-    const navScrollRef = import_react20.default.useRef(null);
-    const tabScrollRef = import_react20.default.useRef({});
-    const pendingScrollRef = import_react20.default.useRef(null);
-    const [returnOrigin, setReturnOrigin] = import_react20.default.useState(null);
-    const tabRef = import_react20.default.useRef(tab);
+    const remakeToolRunnerRef = import_react21.default.useRef(null);
+    const navCardRef = import_react21.default.useRef(null);
+    const navScrollRef = import_react21.default.useRef(null);
+    const tabScrollRef = import_react21.default.useRef({});
+    const pendingScrollRef = import_react21.default.useRef(null);
+    const [returnOrigin, setReturnOrigin] = import_react21.default.useState(null);
+    const tabRef = import_react21.default.useRef(tab);
     tabRef.current = tab;
-    const returnOriginRef = import_react20.default.useRef(returnOrigin);
+    const returnOriginRef = import_react21.default.useRef(returnOrigin);
     returnOriginRef.current = returnOrigin;
-    const [navOverflow, setNavOverflow] = import_react20.default.useState({ left: false, right: false });
-    const syncNavOverflow = import_react20.default.useCallback(() => {
+    const [navOverflow, setNavOverflow] = import_react21.default.useState({ left: false, right: false });
+    const syncNavOverflow = import_react21.default.useCallback(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const left = container.scrollLeft > 1;
       const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
       setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
     }, []);
-    const mobileMenuElRef = import_react20.default.useRef(null);
-    const mobileMenuBtnRef = import_react20.default.useRef(null);
-    const mobileMenuIdRef = import_react20.default.useRef("head-menu");
-    const mobileMenuActionsRef = import_react20.default.useRef(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = import_react20.default.useState(false);
-    const [mobileMenuPos, setMobileMenuPos] = import_react20.default.useState(null);
-    const [mobileEngineOpen, setMobileEngineOpen] = import_react20.default.useState(false);
-    const refreshMenuElRef = import_react20.default.useRef(null);
-    const refreshMenuBtnRef = import_react20.default.useRef(null);
-    const refreshMenuIdRef = import_react20.default.useRef("refresh-menu");
-    const [refreshMenuOpen, setRefreshMenuOpen] = import_react20.default.useState(false);
-    const [refreshMenuPos, setRefreshMenuPos] = import_react20.default.useState(null);
-    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react20.default.useState(false);
-    const [reloadingPlugin, setReloadingPlugin] = import_react20.default.useState(false);
-    const reloadingPluginRef = import_react20.default.useRef(false);
-    const toggleRefreshMenu = import_react20.default.useCallback(() => {
+    const mobileMenuElRef = import_react21.default.useRef(null);
+    const mobileMenuBtnRef = import_react21.default.useRef(null);
+    const mobileMenuIdRef = import_react21.default.useRef("head-menu");
+    const mobileMenuActionsRef = import_react21.default.useRef(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = import_react21.default.useState(false);
+    const [mobileMenuPos, setMobileMenuPos] = import_react21.default.useState(null);
+    const [mobileEngineOpen, setMobileEngineOpen] = import_react21.default.useState(false);
+    const refreshMenuElRef = import_react21.default.useRef(null);
+    const refreshMenuBtnRef = import_react21.default.useRef(null);
+    const refreshMenuIdRef = import_react21.default.useRef("refresh-menu");
+    const [refreshMenuOpen, setRefreshMenuOpen] = import_react21.default.useState(false);
+    const [refreshMenuPos, setRefreshMenuPos] = import_react21.default.useState(null);
+    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react21.default.useState(false);
+    const [reloadingPlugin, setReloadingPlugin] = import_react21.default.useState(false);
+    const reloadingPluginRef = import_react21.default.useRef(false);
+    const toggleRefreshMenu = import_react21.default.useCallback(() => {
       if (refreshMenuOpen) {
         setRefreshMenuOpen(false);
         return;
@@ -20525,7 +21994,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setRefreshMenuOpen(true);
     }, [refreshMenuOpen]);
-    const toggleMobileMenu = import_react20.default.useCallback(() => {
+    const toggleMobileMenu = import_react21.default.useCallback(() => {
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
         return;
@@ -20556,7 +22025,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setMobileMenuOpen(true);
     }, [mobileMenuOpen]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!mobileMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -20596,7 +22065,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [mobileMenuOpen]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!mobileMenuOpen) {
         shellMenuApi.hide(mobileMenuIdRef.current);
         return void 0;
@@ -20645,11 +22114,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       shellMenuApi.show(mobileMenuIdRef.current, node, close);
       return void 0;
     }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
-    import_react20.default.useEffect(() => () => {
+    import_react21.default.useEffect(() => () => {
       shellMenuApi.hide(mobileMenuIdRef.current);
       shellMenuApi.hide(refreshMenuIdRef.current);
     }, [shellMenuApi]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!refreshMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -20700,7 +22169,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (width > 680) setMobileMenuOpen(false);
       if (width <= 680) setRefreshMenuOpen(false);
     }, "syncPanelVars");
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       syncPanelVars();
       const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
       window.addEventListener("resize", onResize);
@@ -20715,13 +22184,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, []);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(TAB_KEY, tab);
       } catch {
       }
     }, [tab]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       const intent = pendingScrollRef.current;
       if (!intent) return void 0;
       pendingScrollRef.current = null;
@@ -20761,7 +22230,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
       };
     }, [tab]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -20793,53 +22262,53 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [syncNavOverflow]);
-    const [playing, setPlaying] = import_react20.default.useState(null);
-    const [zoom, setZoom] = import_react20.default.useState(null);
-    const [dims, setDims] = import_react20.default.useState({});
-    const [toast, setToast] = import_react20.default.useState(null);
-    const [upscaleSel, setUpscaleSel] = import_react20.default.useState({});
-    const [upscaleExtra, setUpscaleExtra] = import_react20.default.useState([]);
-    const [upscaleSourceKind, setUpscaleSourceKind] = import_react20.default.useState("video");
-    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react20.default.useState(null);
-    const [remakeGuide, setRemakeGuide] = import_react20.default.useState(() => readRemakeDraft().guide || "");
-    const [remakeGuideFrames, setRemakeGuideFrames] = import_react20.default.useState(() => readRemakeDraft().frames || 0);
-    const [remakeGuideFps, setRemakeGuideFps] = import_react20.default.useState(() => readRemakeDraft().fps || 0);
-    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react20.default.useState(() => readRemakeDraft().seconds || 0);
-    const [remakeGuideW, setRemakeGuideW] = import_react20.default.useState(() => readRemakeDraft().width || 0);
-    const [remakeGuideH, setRemakeGuideH] = import_react20.default.useState(() => readRemakeDraft().height || 0);
-    const [remakeRefs, setRemakeRefs] = import_react20.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
-    const [remakePrompt, setRemakePrompt] = import_react20.default.useState(() => readRemakeDraft().prompt || "");
-    const [remakeIdea, setRemakeIdea] = import_react20.default.useState(() => readRemakeDraft().idea || "");
-    const [remakeSkillNotes, setRemakeSkillNotes] = import_react20.default.useState(() => readRemakeDraft().skillNotes || "");
-    const [remakePinsOpen, setRemakePinsOpen] = import_react20.default.useState(false);
-    const [remakeActiveRef, setRemakeActiveRef] = import_react20.default.useState(null);
-    const [remakePromptBusy, setRemakePromptBusy] = import_react20.default.useState(false);
-    const [remakeAspect, setRemakeAspect] = import_react20.default.useState(() => readRemakeDraft().aspect || "auto");
-    const [remakeMP, setRemakeMP] = import_react20.default.useState(() => readRemakeDraft().mp || "0.38");
-    const [remakeBase, setRemakeBase] = import_react20.default.useState(() => readRemakeDraft().base || "");
-    const [remakeBaseAt, setRemakeBaseAt] = import_react20.default.useState("0");
-    const [remakeBaseFrame, setRemakeBaseFrame] = import_react20.default.useState(() => readRemakeDraft().baseFrame || 0);
-    const [remakeTool, setRemakeTool] = import_react20.default.useState(null);
-    const [presetForm, setPresetForm] = import_react20.default.useState(null);
-    const [presetCloseOpen, setPresetCloseOpen] = import_react20.default.useState(false);
-    const [presetTextEncoder, setPresetTextEncoder] = import_react20.default.useState("");
-    const presetTextEncoderBase = import_react20.default.useRef("");
-    const presetDrafts = import_react20.default.useRef({});
-    const [modelEditor, setModelEditor] = import_react20.default.useState(null);
-    const [modelConfigHome, setModelConfigHome] = import_react20.default.useState(false);
-    const [versionManager, setVersionManager] = import_react20.default.useState(null);
-    const [preflight, setPreflight] = import_react20.default.useState(null);
-    const [settingsForm, setSettingsForm] = import_react20.default.useState(null);
-    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react20.default.useState(false);
-    const [llmModal, setLlmModal] = import_react20.default.useState(null);
-    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react20.default.useState(null);
-    const llmReqSeqRef = import_react20.default.useRef(0);
-    const llmModelInfoSeqRef = import_react20.default.useRef(0);
-    const llmModalSessionRef = import_react20.default.useRef(0);
-    const llmRowSeqRef = import_react20.default.useRef(1);
-    const [comfyDirHint, setComfyDirHint] = import_react20.default.useState(null);
-    const [installingTela, setInstallingTela] = import_react20.default.useState(false);
-    import_react20.default.useEffect(() => {
+    const [playing, setPlaying] = import_react21.default.useState(null);
+    const [zoom, setZoom] = import_react21.default.useState(null);
+    const [dims, setDims] = import_react21.default.useState({});
+    const [toast, setToast] = import_react21.default.useState(null);
+    const [upscaleSel, setUpscaleSel] = import_react21.default.useState({});
+    const [upscaleExtra, setUpscaleExtra] = import_react21.default.useState([]);
+    const [upscaleSourceKind, setUpscaleSourceKind] = import_react21.default.useState("video");
+    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react21.default.useState(null);
+    const [remakeGuide, setRemakeGuide] = import_react21.default.useState(() => readRemakeDraft().guide || "");
+    const [remakeGuideFrames, setRemakeGuideFrames] = import_react21.default.useState(() => readRemakeDraft().frames || 0);
+    const [remakeGuideFps, setRemakeGuideFps] = import_react21.default.useState(() => readRemakeDraft().fps || 0);
+    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react21.default.useState(() => readRemakeDraft().seconds || 0);
+    const [remakeGuideW, setRemakeGuideW] = import_react21.default.useState(() => readRemakeDraft().width || 0);
+    const [remakeGuideH, setRemakeGuideH] = import_react21.default.useState(() => readRemakeDraft().height || 0);
+    const [remakeRefs, setRemakeRefs] = import_react21.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
+    const [remakePrompt, setRemakePrompt] = import_react21.default.useState(() => readRemakeDraft().prompt || "");
+    const [remakeIdea, setRemakeIdea] = import_react21.default.useState(() => readRemakeDraft().idea || "");
+    const [remakeSkillNotes, setRemakeSkillNotes] = import_react21.default.useState(() => readRemakeDraft().skillNotes || "");
+    const [remakePinsOpen, setRemakePinsOpen] = import_react21.default.useState(false);
+    const [remakeActiveRef, setRemakeActiveRef] = import_react21.default.useState(null);
+    const [remakePromptBusy, setRemakePromptBusy] = import_react21.default.useState(false);
+    const [remakeAspect, setRemakeAspect] = import_react21.default.useState(() => readRemakeDraft().aspect || "auto");
+    const [remakeMP, setRemakeMP] = import_react21.default.useState(() => readRemakeDraft().mp || "0.38");
+    const [remakeBase, setRemakeBase] = import_react21.default.useState(() => readRemakeDraft().base || "");
+    const [remakeBaseAt, setRemakeBaseAt] = import_react21.default.useState("0");
+    const [remakeBaseFrame, setRemakeBaseFrame] = import_react21.default.useState(() => readRemakeDraft().baseFrame || 0);
+    const [remakeTool, setRemakeTool] = import_react21.default.useState(null);
+    const [presetForm, setPresetForm] = import_react21.default.useState(null);
+    const [presetCloseOpen, setPresetCloseOpen] = import_react21.default.useState(false);
+    const [presetTextEncoder, setPresetTextEncoder] = import_react21.default.useState("");
+    const presetTextEncoderBase = import_react21.default.useRef("");
+    const presetDrafts = import_react21.default.useRef({});
+    const [modelEditor, setModelEditor] = import_react21.default.useState(null);
+    const [modelConfigHome, setModelConfigHome] = import_react21.default.useState(false);
+    const [versionManager, setVersionManager] = import_react21.default.useState(null);
+    const [preflight, setPreflight] = import_react21.default.useState(null);
+    const [settingsForm, setSettingsForm] = import_react21.default.useState(null);
+    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react21.default.useState(false);
+    const [llmModal, setLlmModal] = import_react21.default.useState(null);
+    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react21.default.useState(null);
+    const llmReqSeqRef = import_react21.default.useRef(0);
+    const llmModelInfoSeqRef = import_react21.default.useRef(0);
+    const llmModalSessionRef = import_react21.default.useRef(0);
+    const llmRowSeqRef = import_react21.default.useRef(1);
+    const [comfyDirHint, setComfyDirHint] = import_react21.default.useState(null);
+    const [installingTela, setInstallingTela] = import_react21.default.useState(false);
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
           guide: remakeGuide,
@@ -20861,85 +22330,85 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
-    const [sceneGuide, setSceneGuide] = import_react20.default.useState(() => readSceneDraft().guide || "");
-    const [sceneFrames, setSceneFrames] = import_react20.default.useState(() => readSceneDraft().frames || 0);
-    const [sceneFps, setSceneFps] = import_react20.default.useState(() => readSceneDraft().fps || 0);
-    const [sceneSeconds, setSceneSeconds] = import_react20.default.useState(() => readSceneDraft().seconds || 0);
-    const [scenePxW, setScenePxW] = import_react20.default.useState(() => readSceneDraft().width || 0);
-    const [scenePxH, setScenePxH] = import_react20.default.useState(() => readSceneDraft().height || 0);
-    const [sceneRefs, setSceneRefs] = import_react20.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
-    const [scenePrompt, setScenePrompt] = import_react20.default.useState(() => readSceneDraft().prompt || "");
-    const [sceneActiveRef, setSceneActiveRef] = import_react20.default.useState(null);
-    const [sceneAspect, setSceneAspect] = import_react20.default.useState(() => readSceneDraft().aspect || "auto");
-    const [sceneMP, setSceneMP] = import_react20.default.useState(() => readSceneDraft().mp || "0.38");
-    const [sceneUpload, setSceneUpload] = import_react20.default.useState(null);
-    const [imageName, setImageName] = import_react20.default.useState(() => readImageModeDraft().text.name);
-    const [imageEditName, setImageEditName] = import_react20.default.useState(() => readImageModeDraft().edit.name);
-    const [imageRedrawName, setImageRedrawName] = import_react20.default.useState(() => readImageModeDraft().redraw.name);
-    const [imagePrompt, setImagePrompt] = import_react20.default.useState(() => readImagePromptDraft(tab).text);
-    const [imageEditPrompt, setImageEditPrompt] = import_react20.default.useState(() => readImagePromptDraft(tab).edit);
-    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react20.default.useState(() => readImagePromptDraft(tab).redraw);
-    const [imageAspect, setImageAspect] = import_react20.default.useState(() => readImageModeDraft().text.aspect);
-    const [imageMP, setImageMP] = import_react20.default.useState(() => readImageModeDraft().text.mp);
-    const [imageSeed, setImageSeed] = import_react20.default.useState(() => readImageModeDraft().text.seed);
-    const [imageCount, setImageCount] = import_react20.default.useState(() => readImageModeDraft().text.count);
-    const [imageEditMP, setImageEditMP] = import_react20.default.useState(() => readImageModeDraft().edit.mp);
-    const [imageEditSeed, setImageEditSeed] = import_react20.default.useState(() => readImageModeDraft().edit.seed);
-    const [imageEditCount, setImageEditCount] = import_react20.default.useState(() => readImageModeDraft().edit.count);
-    const [imageEditSources, setImageEditSources] = import_react20.default.useState(() => {
+    const [sceneGuide, setSceneGuide] = import_react21.default.useState(() => readSceneDraft().guide || "");
+    const [sceneFrames, setSceneFrames] = import_react21.default.useState(() => readSceneDraft().frames || 0);
+    const [sceneFps, setSceneFps] = import_react21.default.useState(() => readSceneDraft().fps || 0);
+    const [sceneSeconds, setSceneSeconds] = import_react21.default.useState(() => readSceneDraft().seconds || 0);
+    const [scenePxW, setScenePxW] = import_react21.default.useState(() => readSceneDraft().width || 0);
+    const [scenePxH, setScenePxH] = import_react21.default.useState(() => readSceneDraft().height || 0);
+    const [sceneRefs, setSceneRefs] = import_react21.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
+    const [scenePrompt, setScenePrompt] = import_react21.default.useState(() => readSceneDraft().prompt || "");
+    const [sceneActiveRef, setSceneActiveRef] = import_react21.default.useState(null);
+    const [sceneAspect, setSceneAspect] = import_react21.default.useState(() => readSceneDraft().aspect || "auto");
+    const [sceneMP, setSceneMP] = import_react21.default.useState(() => readSceneDraft().mp || "0.38");
+    const [sceneUpload, setSceneUpload] = import_react21.default.useState(null);
+    const [imageName, setImageName] = import_react21.default.useState(() => readImageModeDraft().text.name);
+    const [imageEditName, setImageEditName] = import_react21.default.useState(() => readImageModeDraft().edit.name);
+    const [imageRedrawName, setImageRedrawName] = import_react21.default.useState(() => readImageModeDraft().redraw.name);
+    const [imagePrompt, setImagePrompt] = import_react21.default.useState(() => readImagePromptDraft(tab).text);
+    const [imageEditPrompt, setImageEditPrompt] = import_react21.default.useState(() => readImagePromptDraft(tab).edit);
+    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react21.default.useState(() => readImagePromptDraft(tab).redraw);
+    const [imageAspect, setImageAspect] = import_react21.default.useState(() => readImageModeDraft().text.aspect);
+    const [imageMP, setImageMP] = import_react21.default.useState(() => readImageModeDraft().text.mp);
+    const [imageSeed, setImageSeed] = import_react21.default.useState(() => readImageModeDraft().text.seed);
+    const [imageCount, setImageCount] = import_react21.default.useState(() => readImageModeDraft().text.count);
+    const [imageEditMP, setImageEditMP] = import_react21.default.useState(() => readImageModeDraft().edit.mp);
+    const [imageEditSeed, setImageEditSeed] = import_react21.default.useState(() => readImageModeDraft().edit.seed);
+    const [imageEditCount, setImageEditCount] = import_react21.default.useState(() => readImageModeDraft().edit.count);
+    const [imageEditSources, setImageEditSources] = import_react21.default.useState(() => {
       const draft = readImageDraft();
       const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
       const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [imageEditAspect, setImageEditAspect] = import_react20.default.useState(() => readImageModeDraft().edit.aspect);
-    const [imageEditSnapback, setImageEditSnapback] = import_react20.default.useState(() => readImageDraft().editSnapback !== false);
-    const [imageEditDims, setImageEditDims] = import_react20.default.useState({});
-    const [imageEditActive, setImageEditActive] = import_react20.default.useState(null);
-    const [imageRedrawFocus, setImageRedrawFocus] = import_react20.default.useState("");
-    const [imageRedrawSource, setImageRedrawSource] = import_react20.default.useState(() => readImageDraft().redrawSource || "");
-    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react20.default.useState(() => {
+    const [imageEditAspect, setImageEditAspect] = import_react21.default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditSnapback, setImageEditSnapback] = import_react21.default.useState(() => readImageDraft().editSnapback !== false);
+    const [imageEditDims, setImageEditDims] = import_react21.default.useState({});
+    const [imageEditActive, setImageEditActive] = import_react21.default.useState(null);
+    const [imageRedrawFocus, setImageRedrawFocus] = import_react21.default.useState("");
+    const [imageRedrawSource, setImageRedrawSource] = import_react21.default.useState(() => readImageDraft().redrawSource || "");
+    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react21.default.useState(() => {
       const saved = readImageDraft().denoise;
       const value = Number(saved);
       return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
     });
-    const [imageRedrawDims, setImageRedrawDims] = import_react20.default.useState(null);
-    const [imageRedrawSeed, setImageRedrawSeed] = import_react20.default.useState(() => readImageModeDraft().redraw.seed);
-    const [imageRedrawCount, setImageRedrawCount] = import_react20.default.useState(() => readImageModeDraft().redraw.count);
-    const [imageRedrawMask, setImageRedrawMask] = import_react20.default.useState(() => readImageDraft().redrawMask || "");
-    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react20.default.useState(null);
-    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react20.default.useState(() => Boolean(readImageDraft().redrawFacefix));
-    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react20.default.useState(
+    const [imageRedrawDims, setImageRedrawDims] = import_react21.default.useState(null);
+    const [imageRedrawSeed, setImageRedrawSeed] = import_react21.default.useState(() => readImageModeDraft().redraw.seed);
+    const [imageRedrawCount, setImageRedrawCount] = import_react21.default.useState(() => readImageModeDraft().redraw.count);
+    const [imageRedrawMask, setImageRedrawMask] = import_react21.default.useState(() => readImageDraft().redrawMask || "");
+    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react21.default.useState(null);
+    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react21.default.useState(() => Boolean(readImageDraft().redrawFacefix));
+    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react21.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskGrow)
     );
-    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react20.default.useState(
+    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react21.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskFeather)
     );
-    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react20.default.useState(
+    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react21.default.useState(
       () => Boolean(readImageDraft().redrawMaskInvert)
     );
-    const [imageRedrawRefs, setImageRedrawRefs] = import_react20.default.useState(() => {
+    const [imageRedrawRefs, setImageRedrawRefs] = import_react21.default.useState(() => {
       const saved = readImageDraft().redrawRefs;
       const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [redrawMaskOpen, setRedrawMaskOpen] = import_react20.default.useState(false);
-    const [imageProgress, setImageProgress] = import_react20.default.useState(null);
-    const [imageOutcomes, setImageOutcomes] = import_react20.default.useState({});
-    const [imagePromptBusy, setImagePromptBusy] = import_react20.default.useState(false);
-    const [imagePromptUndo, setImagePromptUndo] = import_react20.default.useState("");
-    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react20.default.useState(false);
-    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react20.default.useState("");
-    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react20.default.useState(false);
-    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react20.default.useState("");
-    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react20.default.useState(() => readImagePromptSettings().text);
-    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react20.default.useState(() => readImagePromptSettings().edit);
-    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react20.default.useState(() => readImagePromptSettings().redraw);
-    const [imageTemplateManager, setImageTemplateManager] = import_react20.default.useState(null);
-    const [imageResults, setImageResults] = import_react20.default.useState(() => readImageResults());
-    const [longForm, setLongForm] = import_react20.default.useState(() => {
+    const [redrawMaskOpen, setRedrawMaskOpen] = import_react21.default.useState(false);
+    const [imageProgress, setImageProgress] = import_react21.default.useState(null);
+    const [imageOutcomes, setImageOutcomes] = import_react21.default.useState({});
+    const [imagePromptBusy, setImagePromptBusy] = import_react21.default.useState(false);
+    const [imagePromptUndo, setImagePromptUndo] = import_react21.default.useState("");
+    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react21.default.useState(false);
+    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react21.default.useState("");
+    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react21.default.useState(false);
+    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react21.default.useState("");
+    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react21.default.useState(() => readImagePromptSettings().text);
+    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react21.default.useState(() => readImagePromptSettings().edit);
+    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react21.default.useState(() => readImagePromptSettings().redraw);
+    const [imageTemplateManager, setImageTemplateManager] = import_react21.default.useState(null);
+    const [imageResults, setImageResults] = import_react21.default.useState(() => readImageResults());
+    const [longForm, setLongForm] = import_react21.default.useState(() => {
       const fallback = freshLongForm();
       try {
         const raw = window.localStorage.getItem(LONG_KEY);
@@ -20967,8 +22436,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         return fallback;
       }
     });
-    const [longPromptBusy, setLongPromptBusy] = import_react20.default.useState(false);
-    import_react20.default.useEffect(() => {
+    const [longPromptBusy, setLongPromptBusy] = import_react21.default.useState(false);
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(LONG_KEY, JSON.stringify({
           name: longForm.name,
@@ -20986,7 +22455,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [longForm]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(SCENE_KEY, JSON.stringify({
           guide: sceneGuide,
@@ -21003,7 +22472,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
           name: imageName,
@@ -21063,13 +22532,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageRedrawMaskFeather,
       imageRedrawMaskInvert
     ]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
       } catch {
       }
     }, [imageResults]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
           text: imageTextPromptSettings,
@@ -21079,24 +22548,24 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings]);
-    const [remakeToolResult, setRemakeToolResult] = import_react20.default.useState(null);
-    const [remakeUpload, setRemakeUpload] = import_react20.default.useState(null);
-    const columnRef = import_react20.default.useRef(null);
-    const [promptBusy, setPromptBusy] = import_react20.default.useState(null);
-    const [undoMap, setUndoMap] = import_react20.default.useState({});
-    const [checkingUpdate, setCheckingUpdate] = import_react20.default.useState(false);
-    const [updateInfo, setUpdateInfo] = import_react20.default.useState(null);
-    const [scanning, setScanning] = import_react20.default.useState(false);
-    const [clips, setClips] = import_react20.default.useState(null);
-    const [selected, setSelected] = import_react20.default.useState({});
-    const [pendingDelete, setPendingDelete] = import_react20.default.useState(null);
-    const [imageClips, setImageClips] = import_react20.default.useState(null);
-    const [imagePage, setImagePage] = import_react20.default.useState(1);
-    const [imagePageInfo, setImagePageInfo] = import_react20.default.useState({ page: 1, pages: 1, total: 0 });
-    const [pendingImageDelete, setPendingImageDelete] = import_react20.default.useState(null);
-    const [imageSelected, setImageSelected] = import_react20.default.useState({});
-    const [metaDetail, setMetaDetail] = import_react20.default.useState(null);
-    const [historyRefreshTick, setHistoryRefreshTick] = import_react20.default.useState(0);
+    const [remakeToolResult, setRemakeToolResult] = import_react21.default.useState(null);
+    const [remakeUpload, setRemakeUpload] = import_react21.default.useState(null);
+    const columnRef = import_react21.default.useRef(null);
+    const [promptBusy, setPromptBusy] = import_react21.default.useState(null);
+    const [undoMap, setUndoMap] = import_react21.default.useState({});
+    const [checkingUpdate, setCheckingUpdate] = import_react21.default.useState(false);
+    const [updateInfo, setUpdateInfo] = import_react21.default.useState(null);
+    const [scanning, setScanning] = import_react21.default.useState(false);
+    const [clips, setClips] = import_react21.default.useState(null);
+    const [selected, setSelected] = import_react21.default.useState({});
+    const [pendingDelete, setPendingDelete] = import_react21.default.useState(null);
+    const [imageClips, setImageClips] = import_react21.default.useState(null);
+    const [imagePage, setImagePage] = import_react21.default.useState(1);
+    const [imagePageInfo, setImagePageInfo] = import_react21.default.useState({ page: 1, pages: 1, total: 0 });
+    const [pendingImageDelete, setPendingImageDelete] = import_react21.default.useState(null);
+    const [imageSelected, setImageSelected] = import_react21.default.useState({});
+    const [metaDetail, setMetaDetail] = import_react21.default.useState(null);
+    const [historyRefreshTick, setHistoryRefreshTick] = import_react21.default.useState(0);
     async function loadImageLibrary(targetPage) {
       const info = await call("GET", "/images?page=" + targetPage + "&size=48");
       setImageClips(info.images || []);
@@ -21123,11 +22592,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       return rows;
     }
     __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
-    const [clearOpen, setClearOpen] = import_react20.default.useState(false);
-    const [helpModal, setHelpModal] = import_react20.default.useState("");
-    const [mergeList, setMergeList] = import_react20.default.useState(null);
-    const [page, setPage] = import_react20.default.useState(1);
-    const [pageInfo, setPageInfo] = import_react20.default.useState({ page: 1, pages: 1, total: 0 });
+    const [clearOpen, setClearOpen] = import_react21.default.useState(false);
+    const [helpModal, setHelpModal] = import_react21.default.useState("");
+    const [mergeList, setMergeList] = import_react21.default.useState(null);
+    const [page, setPage] = import_react21.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react21.default.useState({ page: 1, pages: 1, total: 0 });
     const flash = /* @__PURE__ */ __name((text, tone) => {
       setToast({ text, tone: tone || c.ok });
       if (tone === c.error) {
@@ -21138,15 +22607,15 @@ You can let the plugin move the path and save, or continue saving with the curre
         }).catch(() => void 0);
       }
     }, "flash");
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!toast) return void 0;
       const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
       return () => clearTimeout(timer);
     }, [toast]);
-    const [state, setState] = import_react20.default.useState(null);
-    const [promptPrefs, setPromptPrefs] = import_react20.default.useState(loadPromptPrefs);
-    const [promptManager, setPromptManager] = import_react20.default.useState(null);
-    const promptProfilesView = import_react20.default.useMemo(() => {
+    const [state, setState] = import_react21.default.useState(null);
+    const [promptPrefs, setPromptPrefs] = import_react21.default.useState(loadPromptPrefs);
+    const [promptManager, setPromptManager] = import_react21.default.useState(null);
+    const promptProfilesView = import_react21.default.useMemo(() => {
       const source = state && state.promptProfiles;
       const base = fallbackPromptProfiles();
       if (!source || typeof source !== "object") return base;
@@ -21157,13 +22626,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return out;
     }, [state && state.promptProfiles]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
       } catch {
       }
     }, [promptPrefs]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       const source = state && state.promptProfiles;
       if (!source) return;
       setPromptPrefs((prev) => {
@@ -21257,8 +22726,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         stamp: Date.now() + Math.random()
       }, options || {}));
     }, "openImageTemplateManager");
-    const [busy, setBusy] = import_react20.default.useState(false);
-    const [drafts, setDrafts] = import_react20.default.useState(() => {
+    const [busy, setBusy] = import_react21.default.useState(false);
+    const [drafts, setDrafts] = import_react21.default.useState(() => {
       const fresh = /* @__PURE__ */ __name((mode) => ({
         version: 2,
         shots: [newShot(mode === "fl" ? "generate" : "auto")]
@@ -21315,22 +22784,22 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
     const bucket = tab === "ref" ? "ref" : "fl";
     const form = drafts[bucket];
-    const setForm = import_react20.default.useCallback((updater) => {
+    const setForm = import_react21.default.useCallback((updater) => {
       setDrafts((prev) => {
         const current = prev[bucket];
         const next = typeof updater === "function" ? updater(current) : updater;
         return Object.assign({}, prev, { [bucket]: next });
       });
     }, [bucket]);
-    const [slot, setSlot] = import_react20.default.useState(null);
-    import_react20.default.useEffect(() => {
+    const [slot, setSlot] = import_react21.default.useState(null);
+    import_react21.default.useEffect(() => {
       setSlot(null);
     }, [tab]);
-    const [longSlot, setLongSlot] = import_react20.default.useState(false);
-    const [videoAudioMeta, setVideoAudioMeta] = import_react20.default.useState({});
-    const [audioPanelsOpen, setAudioPanelsOpen] = import_react20.default.useState({});
+    const [longSlot, setLongSlot] = import_react21.default.useState(false);
+    const [videoAudioMeta, setVideoAudioMeta] = import_react21.default.useState({});
+    const [audioPanelsOpen, setAudioPanelsOpen] = import_react21.default.useState({});
     const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
       const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
       if (!missing.length) return void 0;
@@ -21355,7 +22824,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [referenceVideoKey, videoAudioMeta]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!form || !Array.isArray(form.shots)) return;
       const needsFix = form.shots.some((shot) => {
         if (shot.audio !== "forced") return false;
@@ -21375,7 +22844,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return changed ? Object.assign({}, prev, { shots }) : prev;
       });
     }, [form.shots, videoAudioMeta, setForm]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       const candidates = /* @__PURE__ */ new Set();
       const add = /* @__PURE__ */ __name((value) => {
         if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
@@ -21511,13 +22980,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
       return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
     }, "estimate");
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       try {
         window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
       } catch {
       }
     }, [drafts, tab]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (tab !== "feature") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -21540,7 +23009,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       window.addEventListener("paste", onPaste2);
       return () => window.removeEventListener("paste", onPaste2);
     }, [tab]);
-    const refresh = import_react20.default.useCallback(async () => {
+    const refresh = import_react21.default.useCallback(async () => {
       try {
         const next = await call("GET", "/state");
         reportFullState(next);
@@ -21550,7 +23019,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }, []);
     const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (tab !== "upscale") return void 0;
       refresh();
       let alive = true;
@@ -21563,11 +23032,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [tab, upscaleDoneCount, refresh]);
-    const stateRef = import_react20.default.useRef(null);
-    import_react20.default.useEffect(() => {
+    const stateRef = import_react21.default.useRef(null);
+    import_react21.default.useEffect(() => {
       stateRef.current = state;
     }, [state]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       refresh();
       let fallback = null;
       if (typeof window.EventSource !== "function") {
@@ -21706,7 +23175,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       await ensureEngineForPage(pageId);
       flash("引擎已切换到当前模型版本", c.ok);
     }), "switchCurrentEngine");
-    const [switching, setSwitching] = import_react20.default.useState(false);
+    const [switching, setSwitching] = import_react21.default.useState(false);
     const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
       setSwitching(true);
       try {
@@ -22056,7 +23525,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
     const llmModalDshModel = llmModal ? llmModal.model || "" : "";
     const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
       if (!llmModalDshProvider || !llmModalDshModel) return;
       const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
@@ -22459,7 +23928,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "requestPluginReload");
     mobileMenuActionsRef.current.softRefresh = softRefresh;
     mobileMenuActionsRef.current.requestPluginReload = requestPluginReload;
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!refreshMenuOpen) {
         shellMenuApi.hide(refreshMenuIdRef.current);
         return void 0;
@@ -22535,6 +24004,121 @@ You can let the plugin move the path and save, or continue saving with the curre
       setTab(target);
       flash(target === "ref" ? "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成" : "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成", c.ok);
     }), "continueFromFrame");
+    const sendInspirationToWorkflow = /* @__PURE__ */ __name(async ({ target, items, prompt, label }) => {
+      const en = uiLang === "en";
+      const originTab = tabRef.current;
+      const list = Array.isArray(items) ? items : [];
+      const downloaded = [];
+      if (target !== "image" && list.length > 0) {
+        const out = await call("POST", "/inspiration/download", {
+          items: list.map((it) => ({
+            type: it.type,
+            id: it.id,
+            url: it.image_url,
+            variant: it.variant === "depth" ? "depth" : "default",
+            label: it.label || ""
+          }))
+        });
+        const files = Array.isArray(out && out.files) ? out.files : [];
+        for (const f of files) {
+          if (f && f.path) downloaded.push(f.path);
+        }
+        if (!downloaded.length) {
+          throw new Error(en ? "No reference images downloaded." : "未能下载到参考图");
+        }
+      }
+      const shouldNavigate = tabRef.current === originTab;
+      if (shouldNavigate) {
+        if (panelRootRef.current) tabScrollRef.current[tabRef.current] = panelRootRef.current.scrollTop;
+        setReturnOrigin(null);
+        pendingScrollRef.current = { kind: "top" };
+      }
+      if (target === "imgedit") {
+        const nextSlots = downloaded.slice(0, IMAGE_EDIT_MAX_REFS);
+        while (nextSlots.length < 2) nextSlots.push("");
+        setImageEditSources(nextSlots);
+        setImageEditDims({});
+        setImageEditActive(0);
+        if (prompt) {
+          setImageEditPromptUndo(imageEditPrompt.trim() ? imageEditPrompt : "");
+          setImageEditPrompt(prompt);
+        }
+        if (shouldNavigate) setTab("imgedit");
+        flash(en ? "Sent " + downloaded.length + " reference image(s) to Image Edit." : "已将 " + downloaded.length + " 张参考图" + (prompt ? "与配方提示词" : "") + "发送到图生图", c.ok);
+        return;
+      }
+      if (target === "image") {
+        if (prompt) {
+          setImagePromptUndo(imagePrompt.trim() ? imagePrompt : "");
+          setImagePrompt(prompt);
+        }
+        if (shouldNavigate) setTab("image");
+        flash(en ? "Sent prompt to Text-to-Image." : "已将提示词发送到文生图", c.ok);
+        return;
+      }
+      if (target === "ref") {
+        const refs = downloaded.slice(0, 9);
+        setDrafts((prev) => {
+          const bucket2 = prev.ref || { version: 2, shots: [] };
+          const shots = Array.isArray(bucket2.shots) ? bucket2.shots : [];
+          const previous = shots[shots.length - 1];
+          const fresh = newShot("auto");
+          if (previous) {
+            for (const key of ["ratio", "mp", "seconds", "audio", "manual", "sizeText", "framesText"]) {
+              if (previous[key] !== void 0) fresh[key] = previous[key];
+            }
+          }
+          fresh.seed = "-1";
+          fresh.name = label ? String(label).slice(0, 32) : "";
+          if (prompt) fresh.prompt = prompt;
+          refs.forEach((p, idx) => {
+            fresh["ref" + (idx + 1)] = p;
+          });
+          return Object.assign({}, prev, {
+            ref: Object.assign({}, bucket2, { shots: [fresh].concat(shots) })
+          });
+        });
+        if (shouldNavigate) setTab("ref");
+        flash(en ? "Created Reference shot with " + refs.length + " image(s)." : "已新建参考图镜头（在最上面）：已填入 " + refs.length + " 张参考图" + (prompt ? "与 <Picture N> 提示词" : ""), c.ok);
+        return;
+      }
+      if (target === "fl-first" || target === "fl-last") {
+        const filePath = downloaded[0];
+        setDrafts((prev) => {
+          const bucket2 = prev.fl || { version: 2, shots: [] };
+          const shots = Array.isArray(bucket2.shots) ? bucket2.shots : [];
+          const previous = shots[shots.length - 1];
+          const fresh = newShot("generate");
+          if (previous) {
+            for (const key of ["ratio", "mp", "seconds", "audio", "manual", "sizeText", "framesText"]) {
+              if (previous[key] !== void 0) fresh[key] = previous[key];
+            }
+          }
+          if (fresh.audio === "auto") fresh.audio = "generate";
+          fresh.seed = "-1";
+          fresh.name = label ? String(label).slice(0, 32) : "";
+          if (prompt) fresh.prompt = prompt;
+          if (target === "fl-last") fresh.last = filePath;
+          else fresh.first = filePath;
+          return Object.assign({}, prev, {
+            fl: Object.assign({}, bucket2, { shots: [fresh].concat(shots) })
+          });
+        });
+        if (shouldNavigate) setTab("fl");
+        flash(en ? "Created First/Last shot with " + (target === "fl-last" ? "last" : "first") + " frame." : "已新建首尾帧镜头（在最上面）：已填入" + (target === "fl-last" ? "尾帧" : "首帧"), c.ok);
+        return;
+      }
+      if (target === "remake") {
+        const nextRefs = normalizeRefSlots(
+          downloaded.slice(0, 4).map((p) => ({ path: p, pin: "" })),
+          4
+        );
+        setRemakeRefs(nextRefs);
+        setRemakeActiveRef(0);
+        if (shouldNavigate) setTab("remake");
+        flash(en ? "Sent " + Math.min(4, downloaded.length) + " reference image(s) to Person Replacement." : "已将 " + Math.min(4, downloaded.length) + " 张参考图填入人物替换", c.ok);
+      }
+    }, "sendInspirationToWorkflow");
     const renderTaskPanel = /* @__PURE__ */ __name((rows, title, saveName, showEngineNote = true) => {
       if (!rows || !rows.length) return null;
       const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
@@ -22958,7 +24542,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return current;
       });
     }, "removeImageRedrawRefSlot");
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -23176,7 +24760,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const log = state ? state.log : [];
     const modelPagesState = state && state.modelPages;
     const modelPages = modelPagesState || {};
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const active = container.querySelector(".tw-nav-tab.is-active");
@@ -23214,7 +24798,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
     const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
     const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (!longFilmFinishedAt) return void 0;
       refresh();
       return void 0;
@@ -23263,7 +24847,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · 已提交「" + (shot.name || "片段 " + (form.shots.indexOf(shot) + 1)) + "」");
     }), "submitShot");
     const tabs = [["fl", "首尾帧"], ["ref", "参考图"], ["image", "文生图"], ["imgedit", "图生图"], ["redraw", "重绘"], ["feature", "长视频"], ["remake", "人物替换"], ["scene", "场景替换"], ["upscale", "超分"]];
-    const utilityTabs = [["outputs", "视频库"], ["images", "图片库"], ["history", "生成历史"], ["logs", "引擎日志"]];
+    const utilityTabs = [["inspiration", "灵感"], ["outputs", "视频库"], ["images", "图片库"], ["history", "生成历史"], ["logs", "引擎日志"]];
     const tabLabelOf = /* @__PURE__ */ __name((targetId) => {
       const match = tabs.concat(utilityTabs).find(([id]) => id === targetId);
       return match ? match[1] : targetId;
@@ -23386,11 +24970,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       else next[target] = true;
       return next;
     }), "toggleSelected");
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       setSelected({});
     }, [page]);
     const savedJobsKey = state && Array.isArray(state.jobs) ? state.jobs.map((job) => String(job.id) + ":" + String(job.savedTo || "")).join("|") : "";
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (tab !== "outputs") return void 0;
       let alive = true;
       const load = /* @__PURE__ */ __name(async () => {
@@ -23410,12 +24994,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         clearInterval(timer);
       };
     }, [tab, page, savedJobsKey]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       if (tab !== "images") return void 0;
       loadImageLibrary(imagePage).catch(() => void 0);
       return void 0;
     }, [tab, imagePage]);
-    import_react20.default.useEffect(() => {
+    import_react21.default.useEffect(() => {
       setImageSelected({});
     }, [tab, imagePage]);
     const currentModelPageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab] || null;
@@ -24422,6 +26006,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               tab === "outputs" ? renderLibraryTab(panelViewCtx) : null,
               tab === "images" ? imageLibraryView() : null,
               tab === "history" ? renderHistoryTab(panelViewCtx) : null,
+              tab === "inspiration" ? renderInspirationTab({ flash, onSendToWorkflow: sendInspirationToWorkflow }) : null,
               tab === "feature" ? longVideoView() : null,
               tab === "image" ? imageView("text") : null,
               tab === "imgedit" ? imageView("edit") : null,

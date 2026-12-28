@@ -22,6 +22,7 @@ export function createConfigStore(ctx) {
     if (!process.env.TELA_WORKBENCH_LOG) state.DIAG_FILE = path.join(base, 'tela-workbench.log')
     if (!process.env.TELA_WORKBENCH_INDEX) state.INDEX_FILE = path.join(base, 'library.json')
     if (!process.env.TELA_WORKBENCH_HISTORY) state.HISTORY_FILE = path.join(base, 'history.json')
+    if (!process.env.TELA_WORKBENCH_INSPIRATION) state.INSPIRATION_FILE = path.join(base, 'inspiration.json')
   }
   function firstExisting(candidates) {
     for (const candidate of candidates) {

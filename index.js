@@ -21,12 +21,14 @@ import { createPromptProfileStore } from './src/server/prompt-profiles.js'
 import { createLlmBridge } from './src/server/llm-bridge.js'
 import { createMediaFfmpeg } from './src/server/media-ffmpeg.js'
 import { createInstaller } from './src/server/installer.js'
+import { createInspirationService } from './src/server/inspiration.js'
 import { createRoutes as createEngineRoutes } from './src/server/routes/engine-routes.js'
 import { createRoutes as createModelRoutes } from './src/server/routes/model-routes.js'
 import { createRoutes as createWorkflowRoutes } from './src/server/routes/workflow-routes.js'
 import { createRoutes as createLlmRoutes } from './src/server/routes/llm-routes.js'
 import { createRoutes as createInstallerRoutes } from './src/server/routes/installer-routes.js'
 import { createRoutes as createMediaRoutes } from './src/server/routes/media-routes.js'
+import { createRoutes as createInspirationRoutes } from './src/server/routes/inspiration-routes.js'
 
 export const name = PLUGIN_NAME
 
@@ -105,6 +107,8 @@ services.installer = createInstaller({
   hasActiveWork: services.modelConfig.hasActiveWork,
 })
 
+services.inspiration = createInspirationService(serverCtx)
+
 const routeHandlers = [
   createEngineRoutes(serverCtx),
   createModelRoutes(serverCtx),
@@ -112,6 +116,7 @@ const routeHandlers = [
   createLlmRoutes(serverCtx),
   createInstallerRoutes(serverCtx),
   createMediaRoutes(serverCtx),
+  createInspirationRoutes(serverCtx),
 ]
 
 async function handle(req, res, host) {

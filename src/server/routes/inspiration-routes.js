@@ -1,0 +1,82 @@
+// HTTP routes for the Inspiration tab (POSE & CHARACTER Atlas MCP bridge,
+// allowlisted image proxy/downloader, recipe composer, and local favorites).
+export function createRoutes(ctx) {
+  const { sendJson, readJsonBody, services } = ctx
+
+  return async function route(req, res, host, url, sub, method) {
+    if (!sub.startsWith('/inspiration')) return false
+    const insp = services.inspiration
+    if (!insp) return sendJson(res, 503, { error: '灵感服务尚未就绪' })
+
+    try {
+      if (sub === '/inspiration/stats' && method === 'GET') {
+        const force = url.searchParams.get('refresh') === '1'
+        return sendJson(res, 200, await insp.getStats(force))
+      }
+
+      if (sub === '/inspiration/search' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.search(body))
+      }
+
+      if (sub === '/inspiration/item' && method === 'GET') {
+        const type = url.searchParams.get('type') || ''
+        const id = url.searchParams.get('id') || ''
+        const useDepth = url.searchParams.get('useDepth') === '1'
+        return sendJson(res, 200, await insp.getItemDetail(type, id, useDepth))
+      }
+
+      if (sub === '/inspiration/recipe' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.composeRecipe(body))
+      }
+
+      if (sub === '/inspiration/sheet-prompt' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.buildSheetPrompt(body))
+      }
+
+      if (sub === '/inspiration/favorites' && method === 'GET') {
+        return sendJson(res, 200, { items: await insp.listFavorites() })
+      }
+
+      if (sub === '/inspiration/favorites' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.saveFavorite(body))
+      }
+
+      if (sub === '/inspiration/favorites/delete' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.deleteFavorite(body && body.id))
+      }
+
+      if (sub === '/inspiration/download' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.downloadAssets(body && body.items))
+      }
+
+      if (sub === '/inspiration/proxy' && method === 'GET') {
+        const rawUrl = url.searchParams.get('url') || ''
+        const { buffer, contentType } = await insp.proxyImage(rawUrl)
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': String(buffer.length),
+          'Cache-Control': 'private, max-age=86400',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; img-src 'self'",
+        })
+        res.end(buffer)
+        return true
+      }
+
+      return sendJson(res, 404, { error: 'unknown inspiration route' })
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return sendJson(res, 400, { error: '请求 JSON 格式无效' })
+      }
+      const msg = String((error && error.message) || error)
+      const status = Number.isInteger(error && error.status) ? error.status : 502
+      return sendJson(res, status, { error: msg })
+    }
+  }
+}

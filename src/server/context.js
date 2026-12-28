@@ -82,6 +82,7 @@ export function createServerContext() {
     FFMPEG: process.env.TELA_FFMPEG || 'ffmpeg.exe',
     INDEX_FILE: process.env.TELA_WORKBENCH_INDEX || '',
     HISTORY_FILE: process.env.TELA_WORKBENCH_HISTORY || '',
+    INSPIRATION_FILE: process.env.TELA_WORKBENCH_INSPIRATION || '',
     IDLE_FREE_MIN: DEFAULT_IDLE_FREE_MIN,
     IDLE_STOP_MIN: DEFAULT_IDLE_STOP_MIN,
     lastAction: Date.now(),
