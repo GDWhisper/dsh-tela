@@ -1259,6 +1259,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     "引擎没有在运行，请先在「重绘」页启动重绘模型": "The engine is not running; start a redraw model on the “Redraw” page first",
     "当前引擎不是图片模型；请先在图片页启动对应模型版本": "The running engine is not an image model; start the corresponding version on the image page first",
     "当前引擎不是重绘模型；请先在「重绘」页启动对应模型版本": "The running engine is not a redraw model; start the corresponding version on the “Redraw” page first",
+    "当前引擎运行的模型配置与图片页不一致；请先在图片页启动对应模型版本": "The running engine configuration does not match the image page; start the corresponding version on the image page first",
+    "当前引擎运行的模型配置与「重绘」页不一致；请先在「重绘」页启动对应模型版本": "The running engine configuration does not match the Redraw page; start the corresponding version on the “Redraw” page first",
     "文生图 / 图生图 / 重绘（Ideogram 4.6 dev，需先在 HF 同意协议）": "Text to image / Image edit / Redraw (Ideogram 4.6 dev, license-gated on HF)",
     "主模型 · INT8（推荐）": "Main model · INT8 (recommended)",
     "主模型 · BF16（可选）": "Main model · BF16 (optional)",
@@ -2216,6 +2218,24 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/api.js
   var import_react2 = __toESM(require_react(), 1);
+
+  // src/client/engine-match.js
+  function engineMatchState({ session, summary, status, pageId, activeVersionId }) {
+    const ready = status === "ready";
+    const sessionFingerprint = session ? String(session.fingerprint || "") : "";
+    const summaryFingerprint = summary ? String(summary.fingerprint || "") : "";
+    const matches = ready && Boolean(sessionFingerprint) && sessionFingerprint === summaryFingerprint;
+    const sameVersion = Boolean(session && session.pageId === pageId && session.versionId === activeVersionId);
+    return {
+      ready,
+      sameVersion,
+      matches,
+      stale: ready && sameVersion && !matches
+    };
+  }
+  __name(engineMatchState, "engineMatchState");
+
+  // src/client/api.js
   var PROMPT_PREF_KEY = "tela-workbench.prompt-prefs.v1";
   var PROMPT_GROUP_IDS = ["fl", "ref", "long"];
   var PROMPT_GROUP_LABELS = { fl: "首尾帧", ref: "参考图", long: "长视频" };
@@ -2555,11 +2575,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     const summary = page.summary || {};
     const status = engine && engine.status || "stopped";
     const sessionInfo = engineSessionText(pages, engine);
-    const sameTarget = Boolean(
-      sessionInfo.session.pageId === pageId && sessionInfo.session.versionId === page.activeVersionId
-    );
-    const ready = status === "ready";
-    const matches = ready && sameTarget && String(sessionInfo.session.fingerprint || "") === String(summary.fingerprint || "");
+    const match = engineMatchState({
+      session: sessionInfo.session,
+      summary,
+      status,
+      pageId,
+      activeVersionId: page.activeVersionId
+    });
     const pageLabel = page.label || MODEL_PAGE_LABELS[pageId] || pageId;
     const versionName = summary.versionName || "未配置";
     return {
@@ -2569,11 +2591,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       session: sessionInfo.session,
       sessionInfo,
       status,
-      ready,
+      ready: match.ready,
       starting: status === "starting",
-      sameTarget,
-      matches,
-      stale: ready && sameTarget && !matches,
+      sameTarget: match.sameVersion,
+      matches: match.matches,
+      stale: match.stale,
       pageLabel,
       versionName,
       currentLabel: pageLabel + " · " + versionName,

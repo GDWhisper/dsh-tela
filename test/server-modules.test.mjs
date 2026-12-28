@@ -200,7 +200,7 @@ test('Ideogram 4.6 runtime preset & serve args use --vae and fixed CFG-free Eule
   ctx.services.configStore = { profileDir: () => '' }
   ctx.services.modelConfig = {
     MODEL_PATH_KEYS: ['checkpoint', 'text-encoder', 'vae', 'image-vae', 'video-vae'],
-    PAGE_DEFS: { image: { pipeline: 'image' }, imgedit: { pipeline: 'image' }, repaint: { pipeline: 'image' } },
+    PAGE_DEFS: { image: { pipeline: 'image' }, imgedit: { pipeline: 'image' }, repaint: { pipeline: 'image' }, fl: { pipeline: 'fl2va' } },
     normalizeKnotText: (v) => String(v || ''),
   }
   const engineSvc = createEngineService(ctx)
@@ -235,6 +235,69 @@ test('Ideogram 4.6 runtime preset & serve args use --vae and fixed CFG-free Eule
   } finally {
     await fsp.rm(presetFile, { force: true }).catch(() => undefined)
   }
+})
+
+test('versionFingerprint compares the effective recipe, not the page that opened the engine', () => {
+  const ctx = createServerContext()
+  ctx.services.modelConfig = {
+    MODEL_PATH_KEYS: ['checkpoint', 'text-encoder', 'vae', 'image-vae', 'video-vae'],
+    PAGE_DEFS: { image: { pipeline: 'image' }, imgedit: { pipeline: 'image' }, repaint: { pipeline: 'image' }, fl: { pipeline: 'fl2va' } },
+    normalizeKnotText: (v) => String(v || ''),
+  }
+  const engineSvc = createEngineService(ctx)
+  const files = {
+    checkpoint: 'D:/m/ideogram_4.6_int8.safetensors',
+    textEncoder: 'D:/m/qwen3vl_8b_int8.safetensors',
+    imageVae: 'D:/m/flux2-vae.safetensors',
+  }
+  const textVersion = {
+    id: 'v-text', name: 'Ideogram 4.6 (INT8)', kind: 'ideogram4',
+    files, params: { steps: '16' }, loras: [],
+  }
+  const editVersion = {
+    id: 'v-edit', name: 'Ideogram 4.6 (INT8)', kind: 'ideogram4',
+    files: { ...files, videoVae: 'D:/m/minimax_h3_video_vae_int8.safetensors' },
+    params: { steps: '16' }, loras: [],
+  }
+  const fingerprint = engineSvc.versionFingerprint('image', textVersion)
+  assert.equal(engineSvc.versionFingerprint('imgedit', editVersion), fingerprint)
+  assert.equal(engineSvc.versionFingerprint('repaint', editVersion), fingerprint)
+  assert.equal(engineSvc.versionFingerprint('image', { ...textVersion, files: { ...files, checkpoint: files.checkpoint.toUpperCase() } }), fingerprint)
+  assert.notEqual(engineSvc.versionFingerprint('imgedit', { ...editVersion, params: { steps: '12' } }), fingerprint)
+  const h3 = {
+    id: 'v-h3', name: 'H3-Image', kind: 'image',
+    files: { checkpoint: 'D:/m/h3.safetensors', textEncoder: 'D:/m/qwen.safetensors', imageVae: 'D:/m/image-vae.safetensors' },
+    params: {}, loras: [],
+  }
+  assert.notEqual(
+    engineSvc.versionFingerprint('image', h3),
+    engineSvc.versionFingerprint('imgedit', { ...h3, files: { ...h3.files, videoVae: 'D:/m/video-vae.safetensors' } }),
+  )
+  // Preset line order and Ideogram's default steps are not engine differences.
+  assert.equal(
+    engineSvc.versionFingerprint('image', { ...textVersion, params: { steps: '12' } }),
+    engineSvc.versionFingerprint('imgedit', { ...editVersion, params: {} }),
+  )
+  // Pika H3 and Pika 二采 strip the same sampling keys, but are different
+  // engines; the latent upscaler path also changes the engine's model root.
+  const pikaVersion = {
+    id: 'v-pika', name: 'Pika H3', kind: 'pika',
+    files: {
+      ...files,
+      videoVae: 'D:/m/minimax_h3_video_vae_int8.safetensors',
+      audioVae: 'D:/m/minimax_h3_audio_vae_fp32.safetensors',
+    },
+    params: {}, loras: [],
+  }
+  const latentVersion = {
+    ...pikaVersion, id: 'v-latent', kind: 'latent', latentRecipe: 'pika', latentPlan: '6',
+    files: { ...pikaVersion.files, latentUpscaler: 'D:/ComfyA/models/latent_upscale_models/up1.safetensors' },
+  }
+  assert.notEqual(engineSvc.versionFingerprint('fl', pikaVersion), engineSvc.versionFingerprint('fl', latentVersion))
+  assert.notEqual(
+    engineSvc.versionFingerprint('fl', latentVersion),
+    engineSvc.versionFingerprint('fl', { ...latentVersion, files: { ...latentVersion.files, latentUpscaler: 'E:/ComfyB/models/latent_upscale_models/up2.safetensors' } }),
+  )
 })
 
 test('generateImage forwards snapback option on ideogram4 edits and omits it on H3-Image', async () => {

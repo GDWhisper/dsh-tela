@@ -1,6 +1,7 @@
 // Shared client constants, localStorage draft helpers, theme tokens, geometry/latent math, and HTTP API helpers.
 import React from 'react'
 import { uiLang } from './i18n/runtime.js'
+import { engineMatchState } from './engine-match.js'
 
 const PROMPT_PREF_KEY = 'tela-workbench.prompt-prefs.v1'
 const PROMPT_GROUP_IDS = ['fl', 'ref', 'long']
@@ -313,12 +314,13 @@ function pageEngineMatch(pageId, pages, engine) {
   const summary = page.summary || {}
   const status = (engine && engine.status) || 'stopped'
   const sessionInfo = engineSessionText(pages, engine)
-  const sameTarget = Boolean(
-    sessionInfo.session.pageId === pageId
-    && sessionInfo.session.versionId === page.activeVersionId)
-  const ready = status === 'ready'
-  const matches = ready && sameTarget
-    && String(sessionInfo.session.fingerprint || '') === String(summary.fingerprint || '')
+  const match = engineMatchState({
+    session: sessionInfo.session,
+    summary,
+    status,
+    pageId,
+    activeVersionId: page.activeVersionId,
+  })
   const pageLabel = page.label || MODEL_PAGE_LABELS[pageId] || pageId
   const versionName = summary.versionName || '未配置'
   return {
@@ -328,11 +330,11 @@ function pageEngineMatch(pageId, pages, engine) {
     session: sessionInfo.session,
     sessionInfo,
     status,
-    ready,
+    ready: match.ready,
     starting: status === 'starting',
-    sameTarget,
-    matches,
-    stale: ready && sameTarget && !matches,
+    sameTarget: match.sameVersion,
+    matches: match.matches,
+    stale: match.stale,
     pageLabel,
     versionName,
     currentLabel: pageLabel + ' · ' + versionName,
