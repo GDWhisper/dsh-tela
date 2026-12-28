@@ -2289,7 +2289,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     if (!Number.isFinite(count)) return 1;
     return Math.min(8, Math.max(1, count));
   }, "normalizeImageCount");
-  var readImageResults2 = /* @__PURE__ */ __name(() => {
+  var readImageResults = /* @__PURE__ */ __name(() => {
     try {
       return normalizeImageResults(JSON.parse(window.sessionStorage.getItem(IMAGE_RESULTS_KEY) || "[]"));
     } catch {
@@ -19684,7 +19684,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [imageEditPromptSettings, setImageEditPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().edit);
     const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react18.default.useState(() => readImagePromptSettings().redraw);
     const [imageTemplateManager, setImageTemplateManager] = import_react18.default.useState(null);
-    const [imageResults, setImageResults] = import_react18.default.useState(() => readImageResults2());
+    const [imageResults, setImageResults] = import_react18.default.useState(() => readImageResults());
     const [longForm, setLongForm] = import_react18.default.useState(() => {
       const fallback = freshLongForm();
       try {

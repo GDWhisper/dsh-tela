@@ -1,7 +1,7 @@
 // H3-Image workflows (text-to-image, image-edit, redraw) and image library tab.
 import React from 'react'
 import { h } from '../i18n/runtime.js'
-import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
+import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot, ImageAddTile } from '../components/media-slots.js'
 import { MaskSlot } from '../components/mask-editor.js'
