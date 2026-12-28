@@ -210,7 +210,15 @@ return Boolean(
     },
   }), [])
   const remakeToolRunnerRef = React.useRef(null)
+  const navCardRef = React.useRef(null)
   const navScrollRef = React.useRef(null)
+  const tabScrollRef = React.useRef({})
+  const pendingScrollRef = React.useRef(null)
+  const [returnOrigin, setReturnOrigin] = React.useState(null)
+  const tabRef = React.useRef(tab)
+  tabRef.current = tab
+  const returnOriginRef = React.useRef(returnOrigin)
+  returnOriginRef.current = returnOrigin
   const [navOverflow, setNavOverflow] = React.useState({ left: false, right: false })
   const syncNavOverflow = React.useCallback(() => {
     const container = navScrollRef.current
@@ -415,6 +423,43 @@ return Boolean(
   }, [])
   React.useEffect(() => {
     try { window.localStorage.setItem(TAB_KEY, tab) } catch { /* storage blocked */ }
+  }, [tab])
+  React.useEffect(() => {
+    const intent = pendingScrollRef.current
+    if (!intent) return undefined
+    pendingScrollRef.current = null
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const raf = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame(() => {
+        const root = panelRootRef.current
+        if (!root) return
+        if (intent.kind === 'top') {
+          root.scrollTo({ top: 0, behavior: 'auto' })
+          return
+        }
+        if (intent.kind === 'restore') {
+          root.scrollTo({ top: Math.max(0, intent.top), behavior: 'auto' })
+          return
+        }
+        if (intent.kind === 'nav-top') {
+          const navCard = navCardRef.current
+          if (!navCard) return
+          const targetTop = Math.max(
+            0,
+            root.scrollTop + (navCard.getBoundingClientRect().top - root.getBoundingClientRect().top) - 12,
+          )
+          root.scrollTo({ top: targetTop, behavior: intent.smooth && !reduced ? 'smooth' : 'auto' })
+          if (intent.focusBack) {
+            const backBtn = root.querySelector('.tw-lib-back')
+            if (backBtn && typeof backBtn.focus === 'function') {
+              try { backBtn.focus({ preventScroll: true }) } catch { backBtn.focus() }
+            }
+          }
+        }
+      })
+      : null
+    return () => { if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
   }, [tab])
   React.useEffect(() => {
     const container = navScrollRef.current
@@ -2012,6 +2057,9 @@ return Boolean(
       shots: [newShot(mode === 'fl' ? 'generate' : 'auto')],
     })
     setDrafts({ fl: blank('fl'), ref: blank('ref') })
+    setReturnOrigin(null)
+    pendingScrollRef.current = null
+    tabScrollRef.current = {}
     setSlot(null)
     setRemakeGuide('')
     setRemakeGuideFrames(0)
@@ -2215,14 +2263,10 @@ return Boolean(
         [target]: Object.assign({}, bucket, { shots: [fresh].concat(shots) }),
       })
     })
+    if (panelRootRef.current) tabScrollRef.current[tabRef.current] = panelRootRef.current.scrollTop
+    setReturnOrigin(null)
+    pendingScrollRef.current = { kind: 'top' }
     setTab(target)
-    window.setTimeout(() => {
-      let node = columnRef.current
-      while (node) {
-        if (node.scrollHeight > node.clientHeight + 4) { node.scrollTop = 0; break }
-        node = node.parentElement
-      }
-    }, 60)
     flash(target === 'ref'
       ? '已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成'
       : '已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成', c.ok)
@@ -3013,6 +3057,46 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
   // material, and a preset that only applies after a restart.
   const tabs = [['fl', '首尾帧'], ['ref', '参考图'], ['image', '文生图'], ['imgedit', '图生图'], ['redraw', '重绘'], ['feature', '长视频'], ['remake', '人物替换'], ['scene', '场景替换'], ['upscale', '超分']]
   const utilityTabs = [['outputs', '视频库'], ['images', '图片库'], ['logs', '引擎日志']]
+  const tabLabelOf = (targetId) => {
+    const match = tabs.concat(utilityTabs).find(([id]) => id === targetId)
+    return match ? match[1] : targetId
+  }
+  const navigateTab = (nextTab, opts = {}) => {
+    const activeTab = tabRef.current
+    const activeOrigin = returnOriginRef.current
+    if (!nextTab || nextTab === activeTab) return
+    const root = panelRootRef.current
+    const currentTop = root ? root.scrollTop : 0
+    tabScrollRef.current[activeTab] = currentTop
+    if (opts.fromShortcut) {
+      setReturnOrigin({ fromTab: activeTab, label: tabLabelOf(activeTab), scrollTop: currentTop })
+      pendingScrollRef.current = { kind: 'nav-top', smooth: true, focusBack: true }
+    } else if (opts.returnToOrigin && activeOrigin) {
+      const targetTop = activeOrigin.scrollTop
+      setReturnOrigin(null)
+      pendingScrollRef.current = { kind: 'restore', top: targetTop }
+    } else {
+      setReturnOrigin(null)
+      if (Object.prototype.hasOwnProperty.call(tabScrollRef.current, nextTab)) {
+        pendingScrollRef.current = { kind: 'restore', top: tabScrollRef.current[nextTab] }
+      } else if (root && navCardRef.current) {
+        const navOffset = root.scrollTop + (navCardRef.current.getBoundingClientRect().top - root.getBoundingClientRect().top) - 12
+        if (currentTop > Math.max(0, navOffset) + 20) {
+          pendingScrollRef.current = { kind: 'nav-top', smooth: true }
+        } else {
+          pendingScrollRef.current = null
+        }
+      } else {
+        pendingScrollRef.current = null
+      }
+    }
+    setTab(nextTab)
+  }
+  const returnFromLibrary = () => {
+    const activeOrigin = returnOriginRef.current
+    if (!activeOrigin) return
+    navigateTab(activeOrigin.fromTab, { returnToOrigin: true })
+  }
 
 
   // Selection is page-local, like a mail list: turning the page forgets it,
@@ -3146,12 +3230,13 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     flash('引擎启动成功：' + targetLabel + (targetVersion ? ' · ' + targetVersion : ''), c.ok)
   })
   const startEngineFromControl = (targetPage, switchTab) => {
-    if (switchTab) setTab(targetPage)
+    if (switchTab) navigateTab(targetPage)
     const targetFunction = currentFunction && currentFunction.pageId === targetPage
       ? currentFunction : null
     startEngineAtPage(targetPage, targetFunction && targetFunction.label)
   }
   const chooseStartFunctionVersion = (functionId, versionId) => run(async () => {
+    const startTab = tabRef.current
     const targetFunction = FUNCTION_BY_ID[functionId]
     if (!targetFunction) throw new Error('找不到这个功能')
     const targetPage = targetFunction.pageId
@@ -3166,7 +3251,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       await call('POST', '/model-config/active', { page: targetPage, versionId })
     }
     if (activeChanged) await refresh()
-    setTab(targetFunction.tab)
+    if (tabRef.current === startTab) navigateTab(targetFunction.tab)
     if (targetFunction.id === 'upscale') {
       flash('已选择超分模型版本：' + targetVersion.name + '；超分不需要启动生成引擎', c.ok)
       return
@@ -3175,7 +3260,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       + '；请点击「启动当前功能引擎」', c.ok)
   })
   const configureEnginePage = (targetPage, switchTab) => {
-    if (switchTab) setTab(targetPage)
+    if (switchTab) navigateTab(targetPage)
     const info = modelPages[targetPage]
     openModelEditor(targetPage, (info && info.activeVersionId) || '')
   }
@@ -3299,6 +3384,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setRemakeToolResult, setRemakeUpload, setSceneActiveRef, setSceneAspect, setSceneFps,
     setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW,
     setSceneRefs, setSceneSeconds, setSceneUpload, setSelected, setSettingsForm, setTab,
+    navigateTab, returnOrigin, returnFromLibrary,
     setUndoMap, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind,
     setWorkbenchSettingsOpen, setZoom, settingsForm, shellRef, sizeFor, splitLongMaster,
     startLongFilm, state, submitShot, suggestLlmRoute, toggleImageSelected, toggleImageTools,
@@ -3588,7 +3674,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
         activeTab: tab,
         onSetTab: (id) => {
           if (id === tab) return
-          setTab(id)
+          navigateTab(id)
         },
         onStart: () => {
           if (currentEnginePageId) startEngineAtPage(currentEnginePageId)
@@ -3609,6 +3695,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       // Tabs and their hint live on ONE card, so the caption belongs to the
       // navigation instead of floating on the page background below it.
       h('div', {
+        ref: navCardRef,
         className: 'tw-card tw-nav-card',
         // Pulled up so the navigation hugs the queue below it (6px instead of
         // the 16px column rhythm), which reads as "tab bar + its panel".
@@ -3637,7 +3724,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
             tabs.map(([id, label]) => h('button', {
               key: id,
               type: 'button',
-              onClick: () => { if (id !== tab) setTab(id) },
+              onClick: () => { if (id !== tab) navigateTab(id) },
               className: 'tw-nav-tab' + (tab === id ? ' is-active' : ''),
               'aria-current': tab === id ? 'page' : undefined,
               title: label,
@@ -3699,7 +3786,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
             type: 'button',
             className: 'tw-nav-util-btn' + (tab === id ? ' is-active' : ''),
             'aria-current': tab === id ? 'page' : undefined,
-            onClick: () => { if (id !== tab) setTab(id) },
+            onClick: () => { if (id !== tab) navigateTab(id) },
           }, label))),
         h('button', {
           type: 'button',
@@ -3712,6 +3799,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
           h('circle', { cx: 15, cy: 7, r: 2.3 }),
           h('circle', { cx: 9, cy: 17, r: 2.3 })),
         h('span', null, uiLang === 'en' ? 'Models' : '模型配置')))),
+      h('div', { key: tab, className: 'tw-tab-stage' },
       tab === 'fl' || tab === 'ref' ? h('div', { style: { display: 'grid', gap: 16 } },
         currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind === 'latent'
           ? h('div', {
@@ -3765,6 +3853,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
           fontFamily: mono, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 520, overflow: 'auto',
         },
       }, log.length ? log.join('\n') : '（引擎未启动）') : null,
+      ),
     ),
     ),
     // Floating dropdown menu layer: direct child of .tw-shell, outside the

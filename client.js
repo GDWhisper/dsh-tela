@@ -1306,6 +1306,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^删除 (\d+) 条$/, (match) => "Delete " + match[1]],
       [/^生成结果（(\d+)）$/, (match) => "Generated results (" + match[1] + ")"],
       [/^图片库（(\d+)）$/, (match) => "Image library (" + match[1] + ")"],
+      [/^← 返回(.+)$/, (match) => "← Back to " + translateString2(match[1], false)],
       [/^删除 (\d+) 张图片？$/, (match) => "Delete " + match[1] + " images?"],
       [/^删除 (\d+) 张$/, (match) => "Delete " + match[1]],
       [/^正在生成 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
@@ -2116,7 +2117,20 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-global-toast-close{flex:none;appearance:none;border:none;background:transparent;color:var(--dsw-alias-label-secondary);width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1;cursor:pointer;padding:0}",
       ".tw-global-toast-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
       ".tw-global-toast-action:focus-visible,.tw-global-toast-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
-      "@media (max-width:540px){.tw-global-toast-layer{left:12px;right:12px;bottom:12px;align-items:stretch}.tw-global-toast{min-width:0;max-width:none;width:100%}}"
+      "@media (max-width:540px){.tw-global-toast-layer{left:12px;right:12px;bottom:12px;align-items:stretch}.tw-global-toast{min-width:0;max-width:none;width:100%}}",
+      // Tab content transition, library return link, and anti-collapse loading skeletons.
+      ".tw-tab-stage{min-width:0;animation:tw-tab-enter .16s ease-out}",
+      "@keyframes tw-tab-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}",
+      ".tw-lib-back{height:28px;padding:0 10px;font-size:12px;border-radius:8px}",
+      ".tw-lib-back:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}",
+      ".tw-skel{border-radius:8px;background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-2)) 50%,var(--dsw-alias-bg-layer-2) 75%);background-size:200% 100%;animation:tw-skel-shimmer 1.3s ease-in-out infinite}",
+      "@keyframes tw-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}",
+      ".tw-skel-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}",
+      ".tw-skel-card{display:grid;gap:8px;padding:8px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-height:268px;align-content:start;box-sizing:border-box}",
+      ".tw-skel-card .tw-skel{background:linear-gradient(90deg,var(--dsw-alias-bg-layer-1) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-1)) 50%,var(--dsw-alias-bg-layer-1) 75%);background-size:200% 100%}",
+      ".tw-skel-rows{display:grid;gap:8px;min-height:292px;align-content:start}",
+      ".tw-skel-row{height:42px;border-radius:8px}",
+      "@media (prefers-reduced-motion:reduce){.tw-tab-stage{animation:none}.tw-skel{animation:none}}"
     ].join("");
     const previous = document.getElementById(STYLE_ID);
     if (previous) {
@@ -14490,7 +14504,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       setZoom,
       state,
       toggleImageSelected,
-      workInProgress
+      workInProgress,
+      navigateTab,
+      returnOrigin,
+      returnFromLibrary
     } = ctx;
     const imageView = /* @__PURE__ */ __name((mode = "text") => {
       const imageInput = {
@@ -14832,7 +14849,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("div", { style: { flex: 1 } }),
             h("button", {
               type: "button",
-              onClick: /* @__PURE__ */ __name(() => setTab("images"), "onClick"),
+              onClick: /* @__PURE__ */ __name(() => navigateTab ? navigateTab("images", { fromShortcut: true }) : setTab("images"), "onClick"),
               style: {
                 padding: "5px 12px",
                 borderRadius: 8,
@@ -15395,7 +15412,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("button", {
               type: "button",
               className: "tw-file-btn",
-              onClick: /* @__PURE__ */ __name(() => setTab("images"), "onClick"),
+              onClick: /* @__PURE__ */ __name(() => navigateTab ? navigateTab("images", { fromShortcut: true }) : setTab("images"), "onClick"),
               style: { padding: "4px 10px", fontSize: 11.5 }
             }, "图片库")
           ),
@@ -15738,6 +15755,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 } },
+          returnOrigin && returnOrigin.fromTab !== "images" ? h("button", {
+            type: "button",
+            className: "tw-file-btn tw-lib-back",
+            onClick: /* @__PURE__ */ __name(() => returnFromLibrary && returnFromLibrary(), "onClick")
+          }, "← 返回" + returnOrigin.label) : null,
           h(
             "div",
             { style: { fontSize: 13, fontWeight: 600, color: c.text } },
@@ -15837,7 +15859,22 @@ You can let the plugin move the path and save, or continue saving with the curre
             "本页选中 " + imagePageSelected + " 条"
           )
         ),
-        imageClips === null ? h("div", { style: { fontSize: 12, color: c.text2 } }, "读取中…") : images.length ? h(
+        imageClips === null ? h("div", {
+          className: "tw-skel-grid",
+          role: "status",
+          "aria-busy": "true",
+          "aria-label": "读取中…"
+        }, h("span", { className: "tw-sr-only" }, "读取中…"), [0, 1, 2, 3, 4, 5, 6, 7].map((i) => h(
+          "div",
+          {
+            key: "img-skel-" + i,
+            className: "tw-skel-card",
+            "aria-hidden": "true"
+          },
+          h("div", { className: "tw-skel", style: { height: 200, width: "100%" } }),
+          h("div", { className: "tw-skel", style: { height: 14, width: "68%" } }),
+          h("div", { className: "tw-skel", style: { height: 12, width: "48%" } })
+        ))) : images.length ? h(
           "div",
           null,
           h("div", {
@@ -17225,7 +17262,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       setPlaying,
       setSelected,
       state,
-      toggleSelected
+      toggleSelected,
+      returnOrigin,
+      returnFromLibrary
     } = ctx;
     return h(
       "section",
@@ -17241,6 +17280,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "div",
         { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 } },
+        returnOrigin && returnOrigin.fromTab !== "outputs" ? h("button", {
+          type: "button",
+          className: "tw-file-btn tw-lib-back",
+          onClick: /* @__PURE__ */ __name(() => returnFromLibrary && returnFromLibrary(), "onClick")
+        }, "← 返回" + returnOrigin.label) : null,
         h(
           "div",
           { style: { fontSize: 13, fontWeight: 600, color: c.text } },
@@ -17326,7 +17370,16 @@ You can let the plugin move the path and save, or continue saving with the curre
           style: { marginLeft: 4, fontSize: 11.5, color: c.text2, whiteSpace: "nowrap", flex: "0 0 auto" }
         }, "本页选中 " + pageSelected + " 条")
       ),
-      clips === null ? h("div", { style: { fontSize: 12, color: c.text2 } }, "读取中…") : clips.length ? h(
+      clips === null ? h("div", {
+        className: "tw-skel-rows",
+        role: "status",
+        "aria-busy": "true",
+        "aria-label": "读取中…"
+      }, h("span", { className: "tw-sr-only" }, "读取中…"), [0, 1, 2, 3, 4, 5].map((i) => h("div", {
+        key: "vid-skel-" + i,
+        className: "tw-skel tw-skel-row",
+        "aria-hidden": "true"
+      }))) : clips.length ? h(
         "div",
         null,
         h(
@@ -19394,7 +19447,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }), []);
     const remakeToolRunnerRef = import_react18.default.useRef(null);
+    const navCardRef = import_react18.default.useRef(null);
     const navScrollRef = import_react18.default.useRef(null);
+    const tabScrollRef = import_react18.default.useRef({});
+    const pendingScrollRef = import_react18.default.useRef(null);
+    const [returnOrigin, setReturnOrigin] = import_react18.default.useState(null);
+    const tabRef = import_react18.default.useRef(tab);
+    tabRef.current = tab;
+    const returnOriginRef = import_react18.default.useRef(returnOrigin);
+    returnOriginRef.current = returnOrigin;
     const [navOverflow, setNavOverflow] = import_react18.default.useState({ left: false, right: false });
     const syncNavOverflow = import_react18.default.useCallback(() => {
       const container = navScrollRef.current;
@@ -19644,6 +19705,46 @@ You can let the plugin move the path and save, or continue saving with the curre
         window.localStorage.setItem(TAB_KEY, tab);
       } catch {
       }
+    }, [tab]);
+    import_react18.default.useEffect(() => {
+      const intent = pendingScrollRef.current;
+      if (!intent) return void 0;
+      pendingScrollRef.current = null;
+      const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => {
+        const root = panelRootRef.current;
+        if (!root) return;
+        if (intent.kind === "top") {
+          root.scrollTo({ top: 0, behavior: "auto" });
+          return;
+        }
+        if (intent.kind === "restore") {
+          root.scrollTo({ top: Math.max(0, intent.top), behavior: "auto" });
+          return;
+        }
+        if (intent.kind === "nav-top") {
+          const navCard = navCardRef.current;
+          if (!navCard) return;
+          const targetTop = Math.max(
+            0,
+            root.scrollTop + (navCard.getBoundingClientRect().top - root.getBoundingClientRect().top) - 12
+          );
+          root.scrollTo({ top: targetTop, behavior: intent.smooth && !reduced ? "smooth" : "auto" });
+          if (intent.focusBack) {
+            const backBtn = root.querySelector(".tw-lib-back");
+            if (backBtn && typeof backBtn.focus === "function") {
+              try {
+                backBtn.focus({ preventScroll: true });
+              } catch {
+                backBtn.focus();
+              }
+            }
+          }
+        }
+      }) : null;
+      return () => {
+        if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      };
     }, [tab]);
     import_react18.default.useEffect(() => {
       const container = navScrollRef.current;
@@ -21195,6 +21296,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         shots: [newShot(mode === "fl" ? "generate" : "auto")]
       }), "blank");
       setDrafts({ fl: blank("fl"), ref: blank("ref") });
+      setReturnOrigin(null);
+      pendingScrollRef.current = null;
+      tabScrollRef.current = {};
       setSlot(null);
       setRemakeGuide("");
       setRemakeGuideFrames(0);
@@ -21407,17 +21511,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           [target]: Object.assign({}, bucket2, { shots: [fresh].concat(shots) })
         });
       });
+      if (panelRootRef.current) tabScrollRef.current[tabRef.current] = panelRootRef.current.scrollTop;
+      setReturnOrigin(null);
+      pendingScrollRef.current = { kind: "top" };
       setTab(target);
-      window.setTimeout(() => {
-        let node = columnRef.current;
-        while (node) {
-          if (node.scrollHeight > node.clientHeight + 4) {
-            node.scrollTop = 0;
-            break;
-          }
-          node = node.parentElement;
-        }
-      }, 60);
       flash(target === "ref" ? "已新建参考图镜头（在最上面）：参考图 1 = 上段尾帧，填好提示词再生成" : "已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成", c.ok);
     }), "continueFromFrame");
     const renderTaskPanel = /* @__PURE__ */ __name((rows, title, saveName, showEngineNote = true) => {
@@ -22149,6 +22246,46 @@ You can let the plugin move the path and save, or continue saving with the curre
     }), "submitShot");
     const tabs = [["fl", "首尾帧"], ["ref", "参考图"], ["image", "文生图"], ["imgedit", "图生图"], ["redraw", "重绘"], ["feature", "长视频"], ["remake", "人物替换"], ["scene", "场景替换"], ["upscale", "超分"]];
     const utilityTabs = [["outputs", "视频库"], ["images", "图片库"], ["logs", "引擎日志"]];
+    const tabLabelOf = /* @__PURE__ */ __name((targetId) => {
+      const match = tabs.concat(utilityTabs).find(([id]) => id === targetId);
+      return match ? match[1] : targetId;
+    }, "tabLabelOf");
+    const navigateTab = /* @__PURE__ */ __name((nextTab, opts = {}) => {
+      const activeTab = tabRef.current;
+      const activeOrigin = returnOriginRef.current;
+      if (!nextTab || nextTab === activeTab) return;
+      const root = panelRootRef.current;
+      const currentTop = root ? root.scrollTop : 0;
+      tabScrollRef.current[activeTab] = currentTop;
+      if (opts.fromShortcut) {
+        setReturnOrigin({ fromTab: activeTab, label: tabLabelOf(activeTab), scrollTop: currentTop });
+        pendingScrollRef.current = { kind: "nav-top", smooth: true, focusBack: true };
+      } else if (opts.returnToOrigin && activeOrigin) {
+        const targetTop = activeOrigin.scrollTop;
+        setReturnOrigin(null);
+        pendingScrollRef.current = { kind: "restore", top: targetTop };
+      } else {
+        setReturnOrigin(null);
+        if (Object.prototype.hasOwnProperty.call(tabScrollRef.current, nextTab)) {
+          pendingScrollRef.current = { kind: "restore", top: tabScrollRef.current[nextTab] };
+        } else if (root && navCardRef.current) {
+          const navOffset = root.scrollTop + (navCardRef.current.getBoundingClientRect().top - root.getBoundingClientRect().top) - 12;
+          if (currentTop > Math.max(0, navOffset) + 20) {
+            pendingScrollRef.current = { kind: "nav-top", smooth: true };
+          } else {
+            pendingScrollRef.current = null;
+          }
+        } else {
+          pendingScrollRef.current = null;
+        }
+      }
+      setTab(nextTab);
+    }, "navigateTab");
+    const returnFromLibrary = /* @__PURE__ */ __name(() => {
+      const activeOrigin = returnOriginRef.current;
+      if (!activeOrigin) return;
+      navigateTab(activeOrigin.fromTab, { returnToOrigin: true });
+    }, "returnFromLibrary");
     const pageSelected = (clips || []).filter((row) => selected[row.path]).length;
     const pager = h(
       "div",
@@ -22280,11 +22417,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("引擎启动成功：" + targetLabel + (targetVersion ? " · " + targetVersion : ""), c.ok);
     }), "startEngineAtPage");
     const startEngineFromControl = /* @__PURE__ */ __name((targetPage, switchTab) => {
-      if (switchTab) setTab(targetPage);
+      if (switchTab) navigateTab(targetPage);
       const targetFunction = currentFunction && currentFunction.pageId === targetPage ? currentFunction : null;
       startEngineAtPage(targetPage, targetFunction && targetFunction.label);
     }, "startEngineFromControl");
     const chooseStartFunctionVersion = /* @__PURE__ */ __name((functionId, versionId) => run(async () => {
+      const startTab = tabRef.current;
       const targetFunction = FUNCTION_BY_ID[functionId];
       if (!targetFunction) throw new Error("找不到这个功能");
       const targetPage = targetFunction.pageId;
@@ -22297,7 +22435,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         await call("POST", "/model-config/active", { page: targetPage, versionId });
       }
       if (activeChanged) await refresh();
-      setTab(targetFunction.tab);
+      if (tabRef.current === startTab) navigateTab(targetFunction.tab);
       if (targetFunction.id === "upscale") {
         flash("已选择超分模型版本：" + targetVersion.name + "；超分不需要启动生成引擎", c.ok);
         return;
@@ -22305,7 +22443,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("已选择 " + targetFunction.label + " · " + targetVersion.name + "；请点击「启动当前功能引擎」", c.ok);
     }), "chooseStartFunctionVersion");
     const configureEnginePage = /* @__PURE__ */ __name((targetPage, switchTab) => {
-      if (switchTab) setTab(targetPage);
+      if (switchTab) navigateTab(targetPage);
       const info = modelPages[targetPage];
       openModelEditor(targetPage, info && info.activeVersionId || "");
     }, "configureEnginePage");
@@ -22649,6 +22787,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       setSelected,
       setSettingsForm,
       setTab,
+      navigateTab,
+      returnOrigin,
+      returnFromLibrary,
       setUndoMap,
       setUpscaleExtra,
       setUpscaleLibraryImages,
@@ -23013,7 +23154,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               activeTab: tab,
               onSetTab: /* @__PURE__ */ __name((id) => {
                 if (id === tab) return;
-                setTab(id);
+                navigateTab(id);
               }, "onSetTab"),
               onStart: /* @__PURE__ */ __name(() => {
                 if (currentEnginePageId) startEngineAtPage(currentEnginePageId);
@@ -23037,6 +23178,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "div",
               {
+                ref: navCardRef,
                 className: "tw-card tw-nav-card",
                 // Pulled up so the navigation hugs the queue below it (6px instead of
                 // the 16px column rhythm), which reads as "tab bar + its panel".
@@ -23076,7 +23218,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                       key: id,
                       type: "button",
                       onClick: /* @__PURE__ */ __name(() => {
-                        if (id !== tab) setTab(id);
+                        if (id !== tab) navigateTab(id);
                       }, "onClick"),
                       className: "tw-nav-tab" + (tab === id ? " is-active" : ""),
                       "aria-current": tab === id ? "page" : void 0,
@@ -23169,7 +23311,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                     className: "tw-nav-util-btn" + (tab === id ? " is-active" : ""),
                     "aria-current": tab === id ? "page" : void 0,
                     onClick: /* @__PURE__ */ __name(() => {
-                      if (id !== tab) setTab(id);
+                      if (id !== tab) navigateTab(id);
                     }, "onClick")
                   }, label))
                 ),
@@ -23192,94 +23334,98 @@ You can let the plugin move the path and save, or continue saving with the curre
                 )
               )
             ),
-            tab === "fl" || tab === "ref" ? h(
+            h(
               "div",
-              { style: { display: "grid", gap: 16 } },
-              currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind === "latent" ? h(
+              { key: tab, className: "tw-tab-stage" },
+              tab === "fl" || tab === "ref" ? h(
                 "div",
-                {
-                  style: {
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    border: "1px solid " + c.borderStrong,
-                    background: c.layer2,
-                    display: "grid",
-                    gap: 4,
-                    fontSize: 11.5,
-                    lineHeight: 1.7
-                  }
-                },
-                h(
+                { style: { display: "grid", gap: 16 } },
+                currentPageInfo && currentPageInfo.summary && currentPageInfo.summary.kind === "latent" ? h(
                   "div",
-                  { style: { color: currentPageInfo.summary.ok ? c.text : c.warn, fontWeight: 600 } },
-                  currentPageInfo.summary.ok ? "二采已启用" : "二采尚未配置完整"
-                ),
-                !currentPageInfo.summary.ok ? h(
-                  "div",
-                  { style: { color: c.warn } },
-                  "请先在「修改模型配置」里补全或修正模型文件和采样参数；当前还不能生成。"
+                  {
+                    style: {
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      border: "1px solid " + c.borderStrong,
+                      background: c.layer2,
+                      display: "grid",
+                      gap: 4,
+                      fontSize: 11.5,
+                      lineHeight: 1.7
+                    }
+                  },
+                  h(
+                    "div",
+                    { style: { color: currentPageInfo.summary.ok ? c.text : c.warn, fontWeight: 600 } },
+                    currentPageInfo.summary.ok ? "二采已启用" : "二采尚未配置完整"
+                  ),
+                  !currentPageInfo.summary.ok ? h(
+                    "div",
+                    { style: { color: c.warn } },
+                    "请先在「修改模型配置」里补全或修正模型文件和采样参数；当前还不能生成。"
+                  ) : null,
+                  h(
+                    "div",
+                    null,
+                    h("span", { style: { color: c.ok, fontWeight: 600, marginRight: 6 } }, "可用"),
+                    "标准 H3 的首尾帧（含文生、首帧、尾帧）和参考图（Ref2VA，含参考图/视频/音频），可搭配 Pika 或其它兼容 LoRA；按模型总步数自由拆分（一采 + 二采 = 总步数）；普通音频生成。"
+                  ),
+                  h(
+                    "div",
+                    null,
+                    h("span", { style: { color: c.error, fontWeight: 600, marginRight: 6 } }, "不可用"),
+                    "Pi-H3 1.5（DWD）、人物替换、场景替换、重绘/局部重绘、分窗长视频、文生图/改图、成品超分。"
+                  )
                 ) : null,
                 h(
                   "div",
-                  null,
-                  h("span", { style: { color: c.ok, fontWeight: 600, marginRight: 6 } }, "可用"),
-                  "标准 H3 的首尾帧（含文生、首帧、尾帧）和参考图（Ref2VA，含参考图/视频/音频），可搭配 Pika 或其它兼容 LoRA；按模型总步数自由拆分（一采 + 二采 = 总步数）；普通音频生成。"
-                ),
-                h(
-                  "div",
-                  null,
-                  h("span", { style: { color: c.error, fontWeight: 600, marginRight: 6 } }, "不可用"),
-                  "Pi-H3 1.5（DWD）、人物替换、场景替换、重绘/局部重绘、分窗长视频、文生图/改图、成品超分。"
+                  {
+                    onPaste,
+                    onDrop,
+                    onDragOver: /* @__PURE__ */ __name((event) => event.preventDefault(), "onDragOver"),
+                    style: { display: "grid", gap: 12 }
+                  },
+                  form.shots.map((shot, index) => h(
+                    "div",
+                    {
+                      key: shot.id + "-block",
+                      style: { display: "grid", gap: 10 }
+                    },
+                    shotCard(shot, index, tab),
+                    shotTasks(shot)
+                  )),
+                  // One add button, at the bottom of the queue: repeating it under
+                  // every clip made the list look like it grew another one each time.
+                  addBlock()
                 )
               ) : null,
-              h(
-                "div",
-                {
-                  onPaste,
-                  onDrop,
-                  onDragOver: /* @__PURE__ */ __name((event) => event.preventDefault(), "onDragOver"),
-                  style: { display: "grid", gap: 12 }
-                },
-                form.shots.map((shot, index) => h(
-                  "div",
-                  {
-                    key: shot.id + "-block",
-                    style: { display: "grid", gap: 10 }
-                  },
-                  shotCard(shot, index, tab),
-                  shotTasks(shot)
-                )),
-                // One add button, at the bottom of the queue: repeating it under
-                // every clip made the list look like it grew another one each time.
-                addBlock()
-              )
-            ) : null,
-            tab === "outputs" ? renderLibraryTab(panelViewCtx) : null,
-            tab === "images" ? imageLibraryView() : null,
-            tab === "feature" ? longVideoView() : null,
-            tab === "image" ? imageView("text") : null,
-            tab === "imgedit" ? imageView("edit") : null,
-            tab === "redraw" ? imageView("redraw") : null,
-            tab === "upscale" ? upscaleView() : null,
-            tab === "scene" ? sceneView() : null,
-            tab === "remake" ? remakeView() : null,
-            tab === "logs" ? h("pre", {
-              style: {
-                margin: 0,
-                padding: 16,
-                borderRadius: 12,
-                fontSize: 11.5,
-                lineHeight: 1.5,
-                background: c.layer1,
-                border: "1px solid " + c.border,
-                color: c.text2,
-                fontFamily: mono,
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-all",
-                maxHeight: 520,
-                overflow: "auto"
-              }
-            }, log.length ? log.join("\n") : "（引擎未启动）") : null
+              tab === "outputs" ? renderLibraryTab(panelViewCtx) : null,
+              tab === "images" ? imageLibraryView() : null,
+              tab === "feature" ? longVideoView() : null,
+              tab === "image" ? imageView("text") : null,
+              tab === "imgedit" ? imageView("edit") : null,
+              tab === "redraw" ? imageView("redraw") : null,
+              tab === "upscale" ? upscaleView() : null,
+              tab === "scene" ? sceneView() : null,
+              tab === "remake" ? remakeView() : null,
+              tab === "logs" ? h("pre", {
+                style: {
+                  margin: 0,
+                  padding: 16,
+                  borderRadius: 12,
+                  fontSize: 11.5,
+                  lineHeight: 1.5,
+                  background: c.layer1,
+                  border: "1px solid " + c.border,
+                  color: c.text2,
+                  fontFamily: mono,
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-all",
+                  maxHeight: 520,
+                  overflow: "auto"
+                }
+              }, log.length ? log.join("\n") : "（引擎未启动）") : null
+            )
           )
         ),
         // Floating dropdown menu layer: direct child of .tw-shell, outside the

@@ -620,6 +620,19 @@ function ensureStyles() {
     '.tw-global-toast-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
     '.tw-global-toast-action:focus-visible,.tw-global-toast-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
     '@media (max-width:540px){.tw-global-toast-layer{left:12px;right:12px;bottom:12px;align-items:stretch}.tw-global-toast{min-width:0;max-width:none;width:100%}}',
+    // Tab content transition, library return link, and anti-collapse loading skeletons.
+    '.tw-tab-stage{min-width:0;animation:tw-tab-enter .16s ease-out}',
+    '@keyframes tw-tab-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}',
+    '.tw-lib-back{height:28px;padding:0 10px;font-size:12px;border-radius:8px}',
+    '.tw-lib-back:focus-visible{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);outline-offset:2px}',
+    '.tw-skel{border-radius:8px;background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-2)) 50%,var(--dsw-alias-bg-layer-2) 75%);background-size:200% 100%;animation:tw-skel-shimmer 1.3s ease-in-out infinite}',
+    '@keyframes tw-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}',
+    '.tw-skel-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}',
+    '.tw-skel-card{display:grid;gap:8px;padding:8px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);min-height:268px;align-content:start;box-sizing:border-box}',
+    '.tw-skel-card .tw-skel{background:linear-gradient(90deg,var(--dsw-alias-bg-layer-1) 25%,color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-layer-1)) 50%,var(--dsw-alias-bg-layer-1) 75%);background-size:200% 100%}',
+    '.tw-skel-rows{display:grid;gap:8px;min-height:292px;align-content:start}',
+    '.tw-skel-row{height:42px;border-radius:8px}',
+    '@media (prefers-reduced-motion:reduce){.tw-tab-stage{animation:none}.tw-skel{animation:none}}',
   ].join('')
   // Hot reload keeps the old <style> around; refresh it in place instead of
   // bailing out, otherwise CSS edits never reach a live page.

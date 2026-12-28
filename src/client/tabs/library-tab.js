@@ -5,7 +5,7 @@ import { API, c, mono, call } from '../api.js'
 export function renderLibraryTab(ctx) {
   const {
     askDelete, clips, continueFromFrame, engine, pageInfo, pageSelected, pager, run, selected,
-    setMergeList, setPlaying, setSelected, state, toggleSelected,
+    setMergeList, setPlaying, setSelected, state, toggleSelected, returnOrigin, returnFromLibrary,
   } = ctx
 
   return h('section', {
@@ -15,6 +15,11 @@ export function renderLibraryTab(ctx) {
         },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 4 } },
+        returnOrigin && returnOrigin.fromTab !== 'outputs' ? h('button', {
+          type: 'button',
+          className: 'tw-file-btn tw-lib-back',
+          onClick: () => returnFromLibrary && returnFromLibrary(),
+        }, '← 返回' + returnOrigin.label) : null,
         h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
           '视频库（' + pageInfo.total + '）'),
         h('div', { style: { flex: 1 } }),
@@ -65,7 +70,16 @@ export function renderLibraryTab(ctx) {
           style: { marginLeft: 4, fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap', flex: '0 0 auto' },
         }, '本页选中 ' + pageSelected + ' 条')),
       clips === null
-        ? h('div', { style: { fontSize: 12, color: c.text2 } }, '读取中…')
+        ? h('div', {
+            className: 'tw-skel-rows',
+            role: 'status',
+            'aria-busy': 'true',
+            'aria-label': '读取中…',
+          }, h('span', { className: 'tw-sr-only' }, '读取中…'), [0, 1, 2, 3, 4, 5].map((i) => h('div', {
+            key: 'vid-skel-' + i,
+            className: 'tw-skel tw-skel-row',
+            'aria-hidden': 'true',
+          })))
         : clips.length
           ? h('div', null,
             h('div', { className: 'tw-lib-table' },

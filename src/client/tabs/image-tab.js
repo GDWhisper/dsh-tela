@@ -31,7 +31,7 @@ export function createImageTabRenderers(ctx) {
     setImageRedrawPromptBusy, setImageRedrawPromptSettings, setImageRedrawPromptUndo,
     setImageRedrawSeed, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected,
     setImageTextPromptSettings, setPendingImageDelete, setTab, setZoom, state, toggleImageSelected,
-    workInProgress,
+    workInProgress, navigateTab, returnOrigin, returnFromLibrary,
   } = ctx
 
   // --- H3-Image tab ---------------------------------------------------------
@@ -385,7 +385,7 @@ export function createImageTabRenderers(ctx) {
         h('div', { style: { flex: 1 } }),
         h('button', {
           type: 'button',
-          onClick: () => setTab('images'),
+          onClick: () => (navigateTab ? navigateTab('images', { fromShortcut: true }) : setTab('images')),
           style: {
             padding: '5px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
             border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text,
@@ -808,7 +808,7 @@ export function createImageTabRenderers(ctx) {
         }, '打开文件夹') : null,
         h('button', {
           type: 'button', className: 'tw-file-btn',
-          onClick: () => setTab('images'),
+          onClick: () => (navigateTab ? navigateTab('images', { fromShortcut: true }) : setTab('images')),
           style: { padding: '4px 10px', fontSize: 11.5 },
         }, '图片库')),
       latest.length ? h('div', {
@@ -1031,6 +1031,11 @@ export function createImageTabRenderers(ctx) {
       },
     },
     h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 4 } },
+      returnOrigin && returnOrigin.fromTab !== 'images' ? h('button', {
+        type: 'button',
+        className: 'tw-file-btn tw-lib-back',
+        onClick: () => returnFromLibrary && returnFromLibrary(),
+      }, '← 返回' + returnOrigin.label) : null,
       h('div', { style: { fontSize: 13, fontWeight: 600, color: c.text } },
         '图片库（' + imagePageInfo.total + '）'),
       h('div', { style: { flex: 1 } }),
@@ -1092,7 +1097,19 @@ export function createImageTabRenderers(ctx) {
       h('div', { style: { marginLeft: 6, fontSize: 11.5, color: c.text2, whiteSpace: 'nowrap' } },
         '本页选中 ' + imagePageSelected + ' 条')),
     imageClips === null
-      ? h('div', { style: { fontSize: 12, color: c.text2 } }, '读取中…')
+      ? h('div', {
+          className: 'tw-skel-grid',
+          role: 'status',
+          'aria-busy': 'true',
+          'aria-label': '读取中…',
+        }, h('span', { className: 'tw-sr-only' }, '读取中…'), [0, 1, 2, 3, 4, 5, 6, 7].map((i) => h('div', {
+          key: 'img-skel-' + i,
+          className: 'tw-skel-card',
+          'aria-hidden': 'true',
+        },
+        h('div', { className: 'tw-skel', style: { height: 200, width: '100%' } }),
+        h('div', { className: 'tw-skel', style: { height: 14, width: '68%' } }),
+        h('div', { className: 'tw-skel', style: { height: 12, width: '48%' } }))))
       : images.length
         ? h('div', null,
           h('div', {
