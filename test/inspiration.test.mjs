@@ -11,6 +11,7 @@ import {
   buildAssetFilename,
   adaptRecipePromptForTarget,
   sanitizeFavoriteEntry,
+  sanitizeUsedEntry,
   createInspirationService,
 } from '../src/server/inspiration.js'
 import { adaptInspirationPrompt } from '../src/server/inspiration-prompt.js'
@@ -324,6 +325,133 @@ test('proxyImage rejects SVG and oversized streams, downloadAssets deduplicates 
       name: 'X1', image_url: concurrentUrl,
     }), /损坏/)
     assert.equal(await fsp.readFile(favFile, 'utf8'), '{corrupt json')
+  } finally {
+    await fsp.rm(tmp, { recursive: true, force: true })
+  }
+})
+
+test('used index deduplicates, preserves favorites, and cleanupDownloads only removes old unused insp-* files', async () => {
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-insp-used-'))
+  const storeFile = path.join(tmp, 'inspiration.json')
+  const inputDir = path.join(tmp, 'input')
+  await fsp.mkdir(inputDir, { recursive: true })
+  const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const fetchFn = async () => new Response(fakePng, { status: 200, headers: { 'content-type': 'image/png' } })
+
+  try {
+    // Pure sanitize checks
+    assert.equal(sanitizeUsedEntry({ target: 'imgedit', refs: [{ type: 'character', id: 'bad', image_url: 'https://evil.example/a.png' }] }), null)
+    const promptOnly = sanitizeUsedEntry({ target: 'image', prompt: 'A studio character sheet' })
+    assert.ok(promptOnly)
+    assert.match(promptOnly.id, /^used:prompt:/)
+    assert.equal(sanitizeUsedEntry({ target: 'imgedit', prompt: 'No image' }), null)
+
+    const svc = createInspirationService({
+      state: {},
+      services: {},
+      fetchFn,
+      getFavoritesFile: () => storeFile,
+      getInputDir: () => inputDir,
+    })
+
+    // Save a favorite and ensure used writes never wipe it
+    await svc.saveFavorite({
+      id: 'item:character:char_001', kind: 'item', type: 'character', itemId: 'char_001',
+      name: '林清禾', image_url: 'https://ai-pose-gallery.anhao.app/img/character/char_001.png',
+    })
+    const u1 = await svc.recordUsed({
+      kind: 'item', target: 'imgedit', name: '林清禾',
+      refs: [{ type: 'character', id: 'char_001', label: '林清禾', image_url: 'https://ai-pose-gallery.anhao.app/img/character/char_001.png' }],
+    })
+    const u2 = await svc.recordUsed({
+      kind: 'item', target: 'ref', name: '林清禾',
+      refs: [{ type: 'character', id: 'char_001', label: '林清禾', image_url: 'https://ai-pose-gallery.anhao.app/img/character/char_001.png' }],
+    })
+    assert.equal(u1.item.id, u2.item.id)
+    assert.equal(u2.item.useCount, 2)
+    assert.equal(u2.item.target, 'ref')
+    assert.equal((await svc.listFavorites()).length, 1)
+
+    // Create 4 files in inputDir: old unused insp, old active insp, recent unused insp, non-insp user upload
+    const oldUnused = path.join(inputDir, 'insp-character-old_unused-11111111.png')
+    const oldActive = path.join(inputDir, 'insp-character-old_active-22222222.png')
+    const recentUnused = path.join(inputDir, 'insp-pose-recent-33333333.png')
+    const userUpload = path.join(inputDir, 'paste-12345.png')
+    for (const f of [oldUnused, oldActive, recentUnused, userUpload]) {
+      await fsp.writeFile(f, fakePng)
+    }
+    const oldTime = new Date(Date.now() - 5 * 60 * 1000)
+    await fsp.utimes(oldUnused, oldTime, oldTime)
+    await fsp.utimes(oldActive, oldTime, oldTime)
+    await fsp.utimes(userUpload, oldTime, oldTime)
+
+    // Dry run reports exactly 1 removable file (case-insensitive active match)
+    const dry = await svc.cleanupDownloads({ dryRun: true, activePaths: [oldActive.toUpperCase()] })
+    assert.equal(dry.totalFiles, 3)
+    assert.equal(dry.inUseFiles, 2)
+    assert.equal(dry.removableFiles, 1)
+    assert.equal(dry.removedFiles, 0)
+
+    // Real cleanup deletes ONLY oldUnused
+    const real = await svc.cleanupDownloads({ dryRun: false, activePaths: [oldActive.toUpperCase()] })
+    assert.equal(real.removedFiles, 1)
+    assert.equal(real.freedBytes, fakePng.length)
+    assert.equal(await fsp.access(oldUnused).then(() => true, () => false), false)
+    assert.equal(await fsp.access(oldActive).then(() => true, () => false), true)
+    assert.equal(await fsp.access(recentUnused).then(() => true, () => false), true)
+    assert.equal(await fsp.access(userUpload).then(() => true, () => false), true)
+
+    // Used index and favorites remain intact after disk cleanup
+    assert.equal((await svc.listUsed()).length, 1)
+    assert.equal((await svc.listFavorites()).length, 1)
+
+    // Delete & clear used index without touching favorites
+    const cleared = await svc.clearUsed()
+    assert.equal(cleared.removed, 1)
+    assert.equal((await svc.listUsed()).length, 0)
+    assert.equal((await svc.listFavorites()).length, 1)
+
+    // Pose depth vs default variants deduplicate separately & -depth- files are cleaned cleanly
+    const du1 = await svc.recordUsed({
+      kind: 'item', target: 'imgedit', name: 'P001',
+      refs: [{ type: 'pose', id: 'P001', label: 'P001', variant: 'default', image_url: 'https://ai-pose-gallery.anhao.app/img/P001.png' }],
+    })
+    const du2 = await svc.recordUsed({
+      kind: 'item', target: 'imgedit', name: 'P001 Depth',
+      refs: [{ type: 'pose', id: 'P001', label: 'P001', variant: 'depth', image_url: 'https://ai-pose-gallery.anhao.app/img/depth/P001.webp' }],
+    })
+    assert.notEqual(du1.item.id, du2.item.id)
+    assert.match(du2.item.id, /:depth$/)
+    const delOne = await svc.deleteUsed(du1.item.id)
+    assert.equal(delOne.removed, 1)
+    assert.equal((await svc.listUsed()).length, 1)
+
+    // Long (>500 char) prompt-only entries differing only after char 500 get distinct IDs
+    const basePrompt = 'A'.repeat(520)
+    const pA = sanitizeUsedEntry({ target: 'image', prompt: basePrompt + '-one' })
+    const pB = sanitizeUsedEntry({ target: 'image', prompt: basePrompt + '-two' })
+    assert.notEqual(pA.id, pB.id)
+
+    // Depth downloaded file matches cleanup regex (oldActive is also unreferenced here)
+    const oldDepth = path.join(inputDir, 'insp-pose-P001-depth-44444444.webp')
+    await fsp.writeFile(oldDepth, fakePng)
+    await fsp.utimes(oldDepth, oldTime, oldTime)
+    const dryDepth = await svc.cleanupDownloads({ dryRun: true, activePaths: [oldActive.toUpperCase()] })
+    assert.equal(dryDepth.removableFiles, 1)
+
+    // Corrupt non-object JSON ("null" / "123") blocks overwrite
+    await fsp.writeFile(storeFile, 'null', 'utf8')
+    await assert.rejects(() => svc.listUsed(), /损坏/)
+    await assert.rejects(() => svc.recordUsed(pA), /损坏/)
+    assert.equal(await fsp.readFile(storeFile, 'utf8'), 'null')
+
+    // Legacy array format loads cleanly as favorites with empty used index
+    await fsp.writeFile(storeFile, JSON.stringify([{
+      id: 'item:character:legacy_1', kind: 'item', type: 'character', itemId: 'legacy_1',
+      name: 'Legacy', image_url: 'https://ai-pose-gallery.anhao.app/img/character/legacy_1.png',
+    }]), 'utf8')
+    assert.equal((await svc.listFavorites()).length, 1)
+    assert.equal((await svc.listUsed()).length, 0)
   } finally {
     await fsp.rm(tmp, { recursive: true, force: true })
   }

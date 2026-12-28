@@ -663,6 +663,7 @@ function ensureStyles() {
     '.tw-insp-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
     '.tw-insp-popover{position:absolute;top:calc(100% + 6px);right:0;z-index:40;width:min(300px,calc(100vw - 32px));padding:12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 12px 32px rgba(0,0,0,.22);display:grid;gap:8px}',
     '.tw-insp-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}',
+    '.tw-insp-used-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}',
     '.tw-insp-basket{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2)}',
     '.tw-insp-basket-slots{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}',
     '.tw-insp-slot{display:grid;gap:6px;padding:8px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);border:1px dashed var(--dsw-alias-border-l2);min-width:0}',
@@ -688,7 +689,7 @@ function ensureStyles() {
     '.tw-insp-modal-body{display:grid;gap:14px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}',
     '.tw-insp-modal-media{min-width:0}',
     '.tw-insp-modal-info{display:grid;gap:8px;min-width:0}',
-    '@media (max-width:680px){.tw-insp-basket-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-modal-body{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}',
+    '@media (max-width:680px){.tw-insp-basket-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-modal-body{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.tw-insp-used-tools{margin-left:0}}',
     '@media (max-width:540px){.tw-insp-basket-slots{grid-template-columns:1fr}.tw-insp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-popover{left:0;right:auto;width:min(280px,calc(100vw - 40px))}}',
   ].join('')
   // Hot reload keeps the old <style> around; refresh it in place instead of

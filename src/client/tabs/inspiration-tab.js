@@ -169,14 +169,42 @@ function displaySub(item, en) {
   return ''
 }
 
+const SEND_TARGET_LABELS = Object.fromEntries(SEND_TARGETS.map((t) => [t.id, t]))
+
+function assetTypeLabel(type, tr) {
+  return ({
+    character: tr('角色卡', 'Character'),
+    pose: tr('姿势', 'Pose'),
+    costume: tr('服装', 'Costume'),
+    portrait: tr('人像', 'Portrait'),
+  }[type] || type)
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+  return (n / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+function formatUsedTime(ts) {
+  const n = Number(ts)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const d = new Date(n)
+  const pad = (v) => String(v).padStart(2, '0')
+  return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+}
+
 export function InspirationTabView(ctx) {
-  const { flash, onSendToWorkflow } = ctx
+  const { flash, onSendToWorkflow, getActiveDraftPaths, usedTick } = ctx
   const en = uiLang === 'en'
   const tr = (zh, eng) => (en ? eng : zh)
   const flashRef = React.useRef(flash)
   flashRef.current = flash
+  const getActivePathsRef = React.useRef(getActiveDraftPaths)
+  getActivePathsRef.current = getActiveDraftPaths
 
-  const [subTab, setSubTab] = React.useState('character') // character | pose | costume | portrait | favorites
+  const [subTab, setSubTab] = React.useState('character') // character | pose | costume | portrait | used | favorites
   const [stats, setStats] = React.useState(null)
   const [statsError, setStatsError] = React.useState('')
   const [sfwOnly, setSfwOnly] = React.useState(() => readInitialSfw())
@@ -207,10 +235,16 @@ export function InspirationTabView(ctx) {
   const [favSaveName, setFavSaveName] = React.useState('')
   const [saveDialogOpen, setSaveDialogOpen] = React.useState(false)
 
-  // Favorites state
+  // Favorites & Used state
   const [favorites, setFavorites] = React.useState([])
   const [favFilter, setFavFilter] = React.useState('all') // all | item | recipe
   const [favLoading, setFavLoading] = React.useState(false)
+  const [usedItems, setUsedItems] = React.useState([])
+  const [usedFilter, setUsedFilter] = React.useState('all') // all | item | recipe
+  const [usedLoading, setUsedLoading] = React.useState(false)
+  const [clearUsedConfirm, setClearUsedConfirm] = React.useState(false)
+  const [cacheInfo, setCacheInfo] = React.useState(null)
+  const [cacheBusy, setCacheBusy] = React.useState(false)
 
   // Detail modal state
   const [detailModal, setDetailModal] = React.useState(null) // { loading, item, detail, useDepth, error }
@@ -219,6 +253,9 @@ export function InspirationTabView(ctx) {
   const searchSeqRef = React.useRef(0)
   const detailSeqRef = React.useRef(0)
   const recipeSeqRef = React.useRef(0)
+  const favSeqRef = React.useRef(0)
+  const usedSeqRef = React.useRef(0)
+  const cacheSeqRef = React.useRef(0)
   const sfwWrapRef = React.useRef(null)
 
   React.useEffect(() => {
@@ -255,33 +292,79 @@ export function InspirationTabView(ctx) {
     try { window.localStorage.setItem(SFW_KEY, sfwOnly ? '1' : '0') } catch { /* ignore */ }
   }, [sfwOnly])
 
-  // Load stats & favorites once
+  const refreshFavorites = React.useCallback(async () => {
+    const seq = ++favSeqRef.current
+    setFavLoading(true)
+    try {
+      const data = await call('GET', '/inspiration/favorites')
+      if (mountedRef.current && seq === favSeqRef.current) {
+        setFavorites(Array.isArray(data && data.items) ? data.items : [])
+      }
+    } catch { /* ignore */ } finally {
+      if (mountedRef.current && seq === favSeqRef.current) setFavLoading(false)
+    }
+  }, [])
+
+  const refreshUsed = React.useCallback(async () => {
+    const seq = ++usedSeqRef.current
+    setUsedLoading(true)
+    try {
+      const data = await call('GET', '/inspiration/used')
+      if (mountedRef.current && seq === usedSeqRef.current) {
+        setUsedItems(Array.isArray(data && data.items) ? data.items : [])
+      }
+    } catch { /* ignore */ } finally {
+      if (mountedRef.current && seq === usedSeqRef.current) setUsedLoading(false)
+    }
+  }, [])
+
+  const refreshCacheInfo = React.useCallback(async () => {
+    const seq = ++cacheSeqRef.current
+    try {
+      const activePaths = typeof getActivePathsRef.current === 'function' ? getActivePathsRef.current() : []
+      const data = await call('POST', '/inspiration/cache/cleanup', { dryRun: true, activePaths })
+      if (mountedRef.current && seq === cacheSeqRef.current) setCacheInfo(data)
+    } catch { /* ignore */ }
+  }, [])
+
+  // Load stats, favorites, and used index once
   React.useEffect(() => {
     let alive = true
+    const initFavSeq = ++favSeqRef.current
+    const initUsedSeq = ++usedSeqRef.current
     call('GET', '/inspiration/stats')
       .then((data) => { if (alive) { setStats(data); setStatsError('') } })
       .catch((err) => { if (alive) setStatsError(String((err && err.message) || err)) })
     setFavLoading(true)
     call('GET', '/inspiration/favorites')
-      .then((data) => { if (alive) setFavorites(Array.isArray(data && data.items) ? data.items : []) })
+      .then((data) => {
+        if (alive && initFavSeq === favSeqRef.current) {
+          setFavorites(Array.isArray(data && data.items) ? data.items : [])
+        }
+      })
       .catch(() => {})
-      .finally(() => { if (alive) setFavLoading(false) })
+      .finally(() => { if (alive && initFavSeq === favSeqRef.current) setFavLoading(false) })
+    setUsedLoading(true)
+    call('GET', '/inspiration/used')
+      .then((data) => {
+        if (alive && initUsedSeq === usedSeqRef.current) {
+          setUsedItems(Array.isArray(data && data.items) ? data.items : [])
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if (alive && initUsedSeq === usedSeqRef.current) setUsedLoading(false) })
     return () => { alive = false }
   }, [])
 
-  const refreshFavorites = React.useCallback(async () => {
-    setFavLoading(true)
-    try {
-      const data = await call('GET', '/inspiration/favorites')
-      if (mountedRef.current) setFavorites(Array.isArray(data && data.items) ? data.items : [])
-    } catch { /* ignore */ } finally {
-      if (mountedRef.current) setFavLoading(false)
-    }
-  }, [])
+  React.useEffect(() => {
+    if (!usedTick) return
+    refreshUsed()
+    if (subTab === 'used') refreshCacheInfo()
+  }, [usedTick, subTab, refreshUsed, refreshCacheInfo])
 
   // Search effect with monotonic sequence guard
   const fetchSearch = React.useCallback((kind, opts = {}) => {
-    if (kind === 'favorites') return
+    if (kind === 'favorites' || kind === 'used') return
     const seq = ++searchSeqRef.current
     setLoading(true)
     setErrorMsg('')
@@ -330,7 +413,7 @@ export function InspirationTabView(ctx) {
   }, [searchTerm, offset, sfwOnly, filters])
 
   React.useEffect(() => {
-    if (subTab === 'favorites') return
+    if (subTab === 'favorites' || subTab === 'used') return
     fetchSearch(subTab, { random: randomTick > 0 })
   }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, fetchSearch])
 
@@ -342,7 +425,8 @@ export function InspirationTabView(ctx) {
     setSearchTerm('')
     setOffset(0)
     setRandomTick(0)
-    setItems(next === 'favorites' ? [] : null)
+    setClearUsedConfirm(false)
+    setItems(next === 'favorites' || next === 'used' ? [] : null)
     setErrorMsg('')
     setFilters((prev) => ({
       category: '', style: '', gender: '',
@@ -351,6 +435,10 @@ export function InspirationTabView(ctx) {
       hairstyle: '', hairLength: '', popularOnly: false,
     }))
     if (next === 'favorites') refreshFavorites()
+    if (next === 'used') {
+      refreshUsed()
+      refreshCacheInfo()
+    }
   }
 
   const applyFilter = (patch) => {
@@ -423,10 +511,14 @@ export function InspirationTabView(ctx) {
     const exists = favIdSet.has(fid)
     try {
       if (exists) {
+        const seq = ++favSeqRef.current
         const res = await call('POST', '/inspiration/favorites/delete', { id: fid })
-        if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : [])
+        if (mountedRef.current && seq === favSeqRef.current) {
+          setFavorites(Array.isArray(res && res.items) ? res.items : [])
+        }
         if (flashRef.current) flashRef.current(tr('已取消收藏', 'Removed from favorites'))
       } else {
+        const seq = ++favSeqRef.current
         const forceDepth = item.type === 'pose'
           ? (explicitDepth !== undefined ? Boolean(explicitDepth) : (item.variant ? item.variant === 'depth' : Boolean(filters.poseDepth)))
           : undefined
@@ -453,7 +545,9 @@ export function InspirationTabView(ctx) {
           is_nsfw: normalized.is_nsfw,
         })
         const res = await call('POST', '/inspiration/favorites', payload)
-        if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : [])
+        if (mountedRef.current && seq === favSeqRef.current) {
+          setFavorites(Array.isArray(res && res.items) ? res.items : [])
+        }
         if (flashRef.current) flashRef.current(tr('已保存到灵感收藏夹', 'Saved to inspiration favorites'), c.ok)
       }
     } catch (err) {
@@ -480,8 +574,11 @@ export function InspirationTabView(ctx) {
       slots: basket.slots,
     }
     try {
+      const seq = ++favSeqRef.current
       const res = await call('POST', '/inspiration/favorites', payload)
-      if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : [])
+      if (mountedRef.current && seq === favSeqRef.current) {
+        setFavorites(Array.isArray(res && res.items) ? res.items : [])
+      }
       setSaveDialogOpen(false)
       setFavSaveName('')
       if (flashRef.current) flashRef.current(tr('已保存当前配方到收藏夹', 'Saved recipe to favorites'), c.ok)
@@ -492,11 +589,64 @@ export function InspirationTabView(ctx) {
 
   const deleteFavoriteById = async (id) => {
     try {
+      const seq = ++favSeqRef.current
       const res = await call('POST', '/inspiration/favorites/delete', { id })
-      if (mountedRef.current) setFavorites(Array.isArray(res && res.items) ? res.items : [])
+      if (mountedRef.current && seq === favSeqRef.current) {
+        setFavorites(Array.isArray(res && res.items) ? res.items : [])
+      }
       if (flashRef.current) flashRef.current(tr('已删除收藏', 'Deleted favorite'))
     } catch (err) {
       if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
+    }
+  }
+
+  const deleteUsedById = async (id) => {
+    const seq = ++usedSeqRef.current
+    try {
+      const res = await call('POST', '/inspiration/used/delete', { id })
+      if (mountedRef.current && seq === usedSeqRef.current) {
+        setUsedItems(Array.isArray(res && res.items) ? res.items : [])
+      }
+      if (flashRef.current) flashRef.current(tr('已删除该条使用记录', 'Removed used entry'))
+    } catch (err) {
+      if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
+    }
+  }
+
+  const clearAllUsed = async () => {
+    setClearUsedConfirm(false)
+    const seq = ++usedSeqRef.current
+    try {
+      await call('POST', '/inspiration/used/clear', {})
+      if (mountedRef.current && seq === usedSeqRef.current) setUsedItems([])
+      if (flashRef.current) flashRef.current(tr('已清空使用记录（不影响收藏夹和草稿）', 'Cleared used index (favorites and drafts untouched)'), c.ok)
+    } catch (err) {
+      if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
+    }
+  }
+
+  const runCacheCleanup = async () => {
+    const seq = ++cacheSeqRef.current
+    setCacheBusy(true)
+    try {
+      const activePaths = typeof getActivePathsRef.current === 'function' ? getActivePathsRef.current() : []
+      const res = await call('POST', '/inspiration/cache/cleanup', { dryRun: false, activePaths })
+      if (mountedRef.current && seq === cacheSeqRef.current) setCacheInfo(res)
+      if (flashRef.current) {
+        if (res && res.removedFiles > 0) {
+          flashRef.current(
+            tr('已清理 ' + res.removedFiles + ' 张未使用的下载图，释放 ' + formatBytes(res.freedBytes) + '；使用记录已保留',
+              'Cleaned ' + res.removedFiles + ' unused image(s), freed ' + formatBytes(res.freedBytes) + '; history kept'),
+            c.ok,
+          )
+        } else {
+          flashRef.current(tr('没有可清理的下载图（正在草稿里使用或刚下载）', 'No removable images (in active drafts or recently downloaded)'))
+        }
+      }
+    } catch (err) {
+      if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
+    } finally {
+      if (mountedRef.current) setCacheBusy(false)
     }
   }
 
@@ -592,7 +742,7 @@ export function InspirationTabView(ctx) {
       })
   }
 
-  const handleSend = async (targetId, sourceItems, rawPrompt, label) => {
+  const handleSend = async (targetId, sourceItems, rawPrompt, label, meta, busyKey) => {
     const spec = SEND_TARGETS.find((t) => t.id === targetId)
     if (!spec || !onSendToWorkflow) return
     const refs = Array.isArray(sourceItems) ? sourceItems.filter(Boolean) : []
@@ -606,14 +756,19 @@ export function InspirationTabView(ctx) {
       if (flashRef.current) flashRef.current(tr('请先生成或填写提示词', 'Generate or enter a prompt first'), c.warn)
       return
     }
-    setSendBusy(targetId)
+    const cleanMeta = targetId === 'image'
+      ? Object.assign({}, meta || null, { slots: {} })
+      : (meta || null)
+    const cleanLabel = targetId === 'image' ? '' : (label || '')
+    setSendBusy(busyKey || targetId)
     try {
       await onSendToWorkflow({
         target: targetId,
         items: limited,
         prompt: adaptedPrompt,
         rawPrompt: String(rawPrompt || ''),
-        label: label || '',
+        label: cleanLabel,
+        meta: cleanMeta,
       })
       setDetailModal(null)
     } catch (err) {
@@ -636,7 +791,8 @@ export function InspirationTabView(ctx) {
       if (flashRef.current) flashRef.current(tr('已载入配方到组合篮', 'Loaded recipe into basket'), c.ok)
       return
     }
-    toggleBasketItem(fav)
+    const first = Array.isArray(fav.refs) && fav.refs[0] ? fav.refs[0] : fav
+    toggleBasketItem(first)
     setBasketOpen(true)
   }
 
@@ -662,6 +818,15 @@ export function InspirationTabView(ctx) {
       return true
     })
   }, [favorites, sfwOnly, favFilter])
+
+  const filteredUsed = React.useMemo(() => {
+    return usedItems.filter((entry) => {
+      if (sfwOnly && entry.is_nsfw) return false
+      if (usedFilter === 'item' && entry.kind !== 'item') return false
+      if (usedFilter === 'recipe' && entry.kind !== 'recipe') return false
+      return true
+    })
+  }, [usedItems, sfwOnly, usedFilter])
 
   const pillStyle = (active) => ({
     padding: '5px 11px', borderRadius: 999, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap',
@@ -694,7 +859,8 @@ export function InspirationTabView(ctx) {
         ['pose', tr('姿势', 'Poses'), totals ? (sfwOnly ? totals.poses_sfw : totals.poses_total) : null],
         ['costume', tr('服装', 'Costumes'), totals ? (sfwOnly ? totals.costumes_sfw : totals.costumes_total) : null],
         ['portrait', tr('人像', 'Portraits'), totals ? totals.portraits : null],
-        ['favorites', tr('收藏夹', 'Favorites'), favorites.length || null],
+        ['used', tr('使用过', 'Used'), filteredUsed.length || null],
+        ['favorites', tr('收藏夹', 'Favorites'), filteredFavorites.length || null],
       ].map(([id, label, count]) => h('button', {
         key: id,
         type: 'button',
@@ -744,7 +910,7 @@ export function InspirationTabView(ctx) {
   )
 
   // --- Filter bar ---
-  const filterBar = subTab !== 'favorites' ? h('div', { className: 'tw-insp-filters' },
+  const filterBar = (subTab !== 'favorites' && subTab !== 'used') ? h('div', { className: 'tw-insp-filters' },
     h('input', {
       type: 'search',
       value: queryInput,
@@ -842,13 +1008,35 @@ export function InspirationTabView(ctx) {
     ] : null,
     h('button', { type: 'button', style: miniBtn(true, c.brand), onClick: triggerSearch }, tr('搜索', 'Search')),
     h('button', { type: 'button', style: miniBtn(false), onClick: triggerRandom }, tr('随机一组', 'Random')),
+  ) : (subTab === 'used' ? h('div', { className: 'tw-insp-filters' },
+    h('button', { type: 'button', style: pillStyle(usedFilter === 'all'), onClick: () => setUsedFilter('all') }, tr('全部', 'All')),
+    h('button', { type: 'button', style: pillStyle(usedFilter === 'item'), onClick: () => setUsedFilter('item') }, tr('单图素材', 'Single items')),
+    h('button', { type: 'button', style: pillStyle(usedFilter === 'recipe'), onClick: () => setUsedFilter('recipe') }, tr('搭配配方', 'Recipes')),
+    h('div', { className: 'tw-insp-used-tools' },
+      cacheInfo ? h('span', { style: { fontSize: 11.5, color: c.text2 } },
+        tr('已下载 ' + cacheInfo.totalFiles + ' 张 (' + formatBytes(cacheInfo.totalBytes) + ') · 可清理 ' + cacheInfo.removableFiles + ' 张',
+          cacheInfo.totalFiles + ' cached (' + formatBytes(cacheInfo.totalBytes) + ') · ' + cacheInfo.removableFiles + ' removable')) : null,
+      h('button', {
+        type: 'button',
+        disabled: cacheBusy || !(cacheInfo && cacheInfo.removableFiles > 0),
+        title: tr('仅清理未出现在当前草稿里的灵感下载图；使用记录和收藏夹不会丢，下次发送会自动重下',
+          'Removes only downloaded inspiration images not used in current drafts; index entries are preserved and auto-redownloaded if needed.'),
+        style: miniBtn(Boolean(cacheInfo && cacheInfo.removableFiles > 0), c.brand),
+        onClick: runCacheCleanup,
+      }, cacheBusy ? tr('清理中…', 'Cleaning…') : tr('清理未使用的下载图', 'Clean unused images')),
+      usedItems.length > 0 ? (clearUsedConfirm
+        ? h(React.Fragment, null,
+          h('button', { type: 'button', style: miniBtn(true, c.error), onClick: clearAllUsed }, tr('确认清空', 'Confirm')),
+          h('button', { type: 'button', style: miniBtn(false), onClick: () => setClearUsedConfirm(false) }, tr('取消', 'Cancel')))
+        : h('button', { type: 'button', style: miniBtn(false, c.error), onClick: () => setClearUsedConfirm(true) }, tr('清空记录', 'Clear index'))) : null,
+    ),
   ) : h('div', { className: 'tw-insp-filters' },
     h('button', { type: 'button', style: pillStyle(favFilter === 'all'), onClick: () => setFavFilter('all') }, tr('全部', 'All')),
     h('button', { type: 'button', style: pillStyle(favFilter === 'item'), onClick: () => setFavFilter('item') }, tr('单图素材', 'Single items')),
     h('button', { type: 'button', style: pillStyle(favFilter === 'recipe'), onClick: () => setFavFilter('recipe') }, tr('搭配配方', 'Saved recipes')),
     h('span', { style: { fontSize: 11.5, color: c.text2, marginLeft: 'auto' } },
       tr('共 ' + filteredFavorites.length + ' 条收藏（仅保存在本机）', filteredFavorites.length + ' saved locally')),
-  )
+  ))
 
   // --- Basket drawer ---
   const slotLabels = [
@@ -980,7 +1168,13 @@ export function InspirationTabView(ctx) {
         type: 'button',
         disabled: Boolean(sendBusy) || (target.needImages && !orderedRefs.length) || (!target.needImages && !basket.prompt.trim()),
         style: miniBtn(target.id === 'imgedit' && orderedRefs.length > 0, c.brand),
-        onClick: () => handleSend(target.id, orderedRefs, basket.prompt, orderedRefs[0] ? orderedRefs[0].label : ''),
+        onClick: () => handleSend(
+          target.id,
+          orderedRefs,
+          basket.prompt,
+          orderedRefs[0] ? orderedRefs[0].label : '',
+          { slots: basket.slots, stylePreset: basket.stylePreset, lang: basket.lang, useDepth: basket.useDepth, mode: basket.slots.character ? 'character' : 'mix' },
+        ),
       }, sendBusy === target.id ? tr('下载中…', 'Sending…') : tr(target.zh, target.en))),
     ),
   ) : null
@@ -1051,12 +1245,7 @@ export function InspirationTabView(ctx) {
       h('span', { className: 'tw-insp-badge' + (isRecipe ? ' is-recipe' : '') },
         isRecipe
           ? tr('配方 · ' + sendList.length + ' 图', 'Recipe · ' + sendList.length)
-          : ({
-              character: tr('角色卡', 'Character'),
-              pose: tr('姿势', 'Pose'),
-              costume: tr('服装', 'Costume'),
-              portrait: tr('人像', 'Portrait'),
-            }[fav.type] || fav.type)),
+          : assetTypeLabel(fav.type, tr)),
       ),
       h('div', { className: 'tw-insp-meta' },
         h('div', { className: 'tw-insp-title', title: fav.name }, fav.name),
@@ -1080,6 +1269,70 @@ export function InspirationTabView(ctx) {
             type: 'button',
             style: miniBtn(false, c.error),
             onClick: () => deleteFavoriteById(fav.id),
+          }, tr('删除', 'Delete')),
+        ),
+      ),
+    )
+  }
+
+  const renderUsedCard = (entry) => {
+    const isRecipe = entry.kind === 'recipe'
+    const refs = Array.isArray(entry.refs) ? entry.refs : []
+    const single = !isRecipe && refs[0] ? refs[0] : null
+    const thumb = entry.thumbnail_url || (single && (single.thumbnail_url || single.image_url)) || ''
+    const targetSpec = SEND_TARGET_LABELS[entry.target] || SEND_TARGET_LABELS.imgedit
+    const targetLabel = tr(targetSpec.zh, targetSpec.en)
+    const displayName = (en && entry.name_en) ? entry.name_en : entry.name
+    const typeLabel = single
+      ? assetTypeLabel(single.type, tr)
+      : (refs.length ? tr('配方 · ' + refs.length + ' 图', 'Recipe · ' + refs.length) : tr('提示词', 'Prompt'))
+    const busyKey = 'used:' + entry.id
+    const subParts = [
+      tr('发往 ' + targetLabel, 'To ' + targetLabel),
+      entry.useCount > 1 ? tr('用过 ' + entry.useCount + ' 次', entry.useCount + '×') : '',
+      formatUsedTime(entry.usedAt),
+    ].filter(Boolean).join(' · ')
+    return h('div', { key: entry.id, className: 'tw-insp-card' },
+      h('button', {
+        type: 'button',
+        className: 'tw-insp-thumb-btn' + (single && single.type === 'character' ? ' is-landscape' : ''),
+        onClick: () => restoreFavoriteToBasket(entry),
+      },
+      thumb
+        ? h('img', { src: proxySrc(thumb), loading: 'lazy', alt: displayName, className: 'tw-insp-thumb' })
+        : h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', padding: 12, fontSize: 11.5, color: c.text2, textAlign: 'center' } },
+          (entry.prompt || displayName).slice(0, 48)),
+      h('span', { className: 'tw-insp-badge' + (isRecipe ? ' is-recipe' : '') }, typeLabel),
+      entry.is_nsfw ? h('span', { className: 'tw-insp-badge is-nsfw', style: { left: 'auto', right: 6 } }, '18+') : null,
+      ),
+      h('div', { className: 'tw-insp-meta' },
+        h('div', { className: 'tw-insp-title', title: displayName }, displayName),
+        h('div', { className: 'tw-insp-sub', title: subParts }, subParts),
+        h('div', { className: 'tw-insp-card-actions' },
+          h('button', {
+            type: 'button',
+            style: miniBtn(true, c.brand),
+            onClick: () => restoreFavoriteToBasket(entry),
+          }, isRecipe ? tr('载入组合篮', 'Load') : tr('加入组合篮', '+ Basket')),
+          h('button', {
+            type: 'button',
+            disabled: Boolean(sendBusy),
+            style: miniBtn(false),
+            onClick: () => handleSend(
+              entry.target || 'imgedit',
+              refs,
+              entry.prompt || '',
+              displayName,
+              { slots: entry.slots, stylePreset: entry.stylePreset, lang: entry.lang, useDepth: entry.useDepth, mode: entry.mode },
+              busyKey,
+            ),
+          }, sendBusy === busyKey
+            ? (entry.target === 'image' ? tr('发送中…', 'Sending…') : tr('下载中…', 'Sending…'))
+            : tr('再次发送', 'Send again')),
+          h('button', {
+            type: 'button',
+            style: miniBtn(false, c.error),
+            onClick: () => deleteUsedById(entry.id),
           }, tr('删除', 'Delete')),
         ),
       ),
@@ -1208,7 +1461,19 @@ export function InspirationTabView(ctx) {
       tr('参考库统计加载失败：', 'Failed to load gallery stats: ') + statsError) : null,
     filterBar,
     basketPanel,
-    subTab === 'favorites'
+    subTab === 'used'
+      ? h(React.Fragment, null,
+        h('div', { style: { fontSize: 11.5, color: c.text2, padding: '0 2px' } },
+          tr('这里仅保存发送记录索引，不强留图片文件；清理本地下载图后，再次发送会自动按原址重新下载。',
+            'Stores index entries only (not image files). After cleaning local downloads, re-sending automatically fetches the image again.')),
+        usedLoading
+          ? h('div', { style: { fontSize: 12, color: c.text2, padding: 16 } }, tr('正在读取使用记录…', 'Loading used history…'))
+          : (filteredUsed.length
+            ? h('div', { className: 'tw-insp-grid' }, filteredUsed.map(renderUsedCard))
+            : h('div', { className: 'tw-insp-empty' },
+              tr('还没有使用记录。把角色卡、姿势、服装、人像或搭配配方发送到任意工作流后，会自动记在这里。',
+                'No used entries yet. Anything you send to a workflow is indexed here automatically.'))))
+      : (subTab === 'favorites'
       ? (favLoading
         ? h('div', { style: { fontSize: 12, color: c.text2, padding: 16 } }, tr('正在读取收藏夹…', 'Loading favorites…'))
         : (filteredFavorites.length
@@ -1246,7 +1511,7 @@ export function InspirationTabView(ctx) {
                   onClick: () => setOffset(offset + 12),
                 }, tr('下一页 ›', 'Next ›')),
               ) : null)
-            : h('div', { className: 'tw-insp-empty' }, tr('没有匹配的参考素材，试试换个关键词或筛选条件。', 'No matching assets found. Try different keywords or filters.'))))),
+            : h('div', { className: 'tw-insp-empty' }, tr('没有匹配的参考素材，试试换个关键词或筛选条件。', 'No matching assets found. Try different keywords or filters.')))))),
     h('div', { className: 'tw-insp-footer' },
       tr('数据源：POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · 在线按需拉取，不打包原站图库；二次元服装来自 CharaDB，仅供个人学习与创作参考。',
         'Source: POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · Loaded on demand, not bundled; CharaDB anime outfits are for personal AI reference only.')),

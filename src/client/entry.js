@@ -763,6 +763,7 @@ return Boolean(
   const [imageSelected, setImageSelected] = React.useState({})
   const [metaDetail, setMetaDetail] = React.useState(null)
   const [historyRefreshTick, setHistoryRefreshTick] = React.useState(0)
+  const [inspUsedTick, setInspUsedTick] = React.useState(0)
   async function loadImageLibrary(targetPage) {
     const info = await call('GET', '/images?page=' + targetPage + '&size=48')
     setImageClips(info.images || [])
@@ -2278,10 +2279,79 @@ return Boolean(
       : '已新建首尾帧镜头（在最上面）：首帧 = 上段尾帧，填好提示词再生成', c.ok)
   })
 
-  const sendInspirationToWorkflow = async ({ target, items, prompt, label }) => {
+  const collectActiveDraftPaths = () => {
+    const out = new Set()
+    const add = (value) => {
+      if (typeof value === 'string' && value.trim()) out.add(value.trim())
+    }
+    add(remakeGuide)
+    add(remakeBase)
+    for (const row of remakeRefs || []) add(row && row.path)
+    add(sceneGuide)
+    for (const row of sceneRefs || []) add(row && row.path)
+    for (const p of imageEditSources || []) add(p)
+    add(imageRedrawSource)
+    add(imageRedrawMask)
+    for (const p of imageRedrawRefs || []) add(p)
+    if (longForm) add(longForm.first)
+    for (const p of upscaleExtra || []) add(p)
+    for (const [k, v] of Object.entries(upscaleSel || {})) {
+      if (v) add(k)
+    }
+    for (const bucketName of ['fl', 'ref']) {
+      for (const shot of (drafts[bucketName] && drafts[bucketName].shots) || []) {
+        add(shot.first)
+        add(shot.last)
+        for (let n = 1; n <= 9; n += 1) add(shot['ref' + n])
+        for (let n = 1; n <= 4; n += 1) add(shot['audio' + n])
+      }
+    }
+    return [...out]
+  }
+
+  const sendInspirationToWorkflow = async ({ target, items, prompt, rawPrompt, label, meta }) => {
     const en = uiLang === 'en'
     const originTab = tabRef.current
     const list = Array.isArray(items) ? items : []
+    const recordUsedIndex = () => {
+      const refs = list.map((it) => ({
+        type: it.type,
+        role: it.role || it.type,
+        id: it.id,
+        label: it.label || '',
+        name_en: it.name_en || '',
+        image_url: it.image_url,
+        thumbnail_url: it.thumbnail_url || it.image_url,
+        mannequin_url: it.mannequin_url || '',
+        depth_url: it.depth_url || '',
+        depth_thumbnail_url: it.depth_thumbnail_url || '',
+        variant: it.variant === 'depth' ? 'depth' : 'default',
+        is_nsfw: Boolean(it.is_nsfw),
+        source: it.source || '',
+        license: it.license || '',
+        category: it.category || '',
+        angle: it.angle || '',
+        tier: it.tier || '',
+        style: it.style || '',
+      }))
+      call('POST', '/inspiration/used', {
+        kind: refs.length === 1 && !(meta && meta.slots && Object.keys(meta.slots).length > 1) ? 'item' : 'recipe',
+        target,
+        name: label || '',
+        mode: meta && meta.mode,
+        useDepth: Boolean(meta && meta.useDepth),
+        stylePreset: meta && meta.stylePreset,
+        lang: meta && meta.lang,
+        prompt: String(rawPrompt !== undefined ? rawPrompt : (prompt || '')),
+        refs,
+        slots: meta && meta.slots ? meta.slots : {},
+      }).then(() => setInspUsedTick((v) => v + 1))
+        .catch((err) => {
+          flash(en
+            ? ('Failed to save used index: ' + String((err && err.message) || err))
+            : ('未能保存使用记录：' + String((err && err.message) || err)), c.warn)
+        })
+    }
     const downloaded = []
     if (target !== 'image' && list.length > 0) {
       const out = await call('POST', '/inspiration/download', {
@@ -2319,6 +2389,7 @@ return Boolean(
         setImageEditPrompt(prompt)
       }
       if (shouldNavigate) setTab('imgedit')
+      recordUsedIndex()
       flash(en
         ? ('Sent ' + downloaded.length + ' reference image(s) to Image Edit.')
         : ('已将 ' + downloaded.length + ' 张参考图' + (prompt ? '与配方提示词' : '') + '发送到图生图'), c.ok)
@@ -2330,6 +2401,7 @@ return Boolean(
         setImagePrompt(prompt)
       }
       if (shouldNavigate) setTab('image')
+      recordUsedIndex()
       flash(en ? 'Sent prompt to Text-to-Image.' : '已将提示词发送到文生图', c.ok)
       return
     }
@@ -2354,6 +2426,7 @@ return Boolean(
         })
       })
       if (shouldNavigate) setTab('ref')
+      recordUsedIndex()
       flash(en
         ? ('Created Reference shot with ' + refs.length + ' image(s).')
         : ('已新建参考图镜头（在最上面）：已填入 ' + refs.length + ' 张参考图' + (prompt ? '与 <Picture N> 提示词' : '')), c.ok)
@@ -2382,6 +2455,7 @@ return Boolean(
         })
       })
       if (shouldNavigate) setTab('fl')
+      recordUsedIndex()
       flash(en
         ? ('Created First/Last shot with ' + (target === 'fl-last' ? 'last' : 'first') + ' frame.')
         : ('已新建首尾帧镜头（在最上面）：已填入' + (target === 'fl-last' ? '尾帧' : '首帧')), c.ok)
@@ -2395,6 +2469,7 @@ return Boolean(
       setRemakeRefs(nextRefs)
       setRemakeActiveRef(0)
       if (shouldNavigate) setTab('remake')
+      recordUsedIndex()
       flash(en
         ? ('Sent ' + Math.min(4, downloaded.length) + ' reference image(s) to Person Replacement.')
         : ('已将 ' + Math.min(4, downloaded.length) + ' 张参考图填入人物替换'), c.ok)
@@ -3970,7 +4045,12 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       tab === 'outputs' ? renderLibraryTab(panelViewCtx) : null,
       tab === 'images' ? imageLibraryView() : null,
       tab === 'history' ? renderHistoryTab(panelViewCtx) : null,
-      tab === 'inspiration' ? renderInspirationTab({ flash, onSendToWorkflow: sendInspirationToWorkflow }) : null,
+      tab === 'inspiration' ? renderInspirationTab({
+        flash,
+        onSendToWorkflow: sendInspirationToWorkflow,
+        getActiveDraftPaths: collectActiveDraftPaths,
+        usedTick: inspUsedTick,
+      }) : null,
   tab === 'feature' ? longVideoView() : null,
   tab === 'image' ? imageView('text') : null,
   tab === 'imgedit' ? imageView('edit') : null,

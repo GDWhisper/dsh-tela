@@ -50,6 +50,35 @@ export function createRoutes(ctx) {
         return sendJson(res, 200, await insp.deleteFavorite(body && body.id))
       }
 
+      if (sub === '/inspiration/used' && method === 'GET') {
+        return sendJson(res, 200, { items: await insp.listUsed() })
+      }
+
+      if (sub === '/inspiration/used' && method === 'POST') {
+        const body = await readJsonBody(req)
+        const out = await insp.recordUsed(body)
+        return sendJson(res, 200, { item: out.item, items: out.used })
+      }
+
+      if (sub === '/inspiration/used/delete' && method === 'POST') {
+        const body = await readJsonBody(req)
+        const out = await insp.deleteUsed(body && body.id)
+        return sendJson(res, 200, { removed: out.removed, items: out.used })
+      }
+
+      if (sub === '/inspiration/used/clear' && method === 'POST') {
+        const out = await insp.clearUsed()
+        return sendJson(res, 200, { removed: out.removed, items: out.used })
+      }
+
+      if (sub === '/inspiration/cache/cleanup' && method === 'POST') {
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, await insp.cleanupDownloads({
+          dryRun: !(body && body.dryRun === false),
+          activePaths: body && body.activePaths,
+        }))
+      }
+
       if (sub === '/inspiration/download' && method === 'POST') {
         const body = await readJsonBody(req)
         return sendJson(res, 200, await insp.downloadAssets(body && body.items))

@@ -28,7 +28,11 @@ const MAX_PROXY_CACHE_ENTRIES = 120
 const MAX_PROXY_CACHE_BYTES = 48 * 1024 * 1024
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 const MAX_FAVORITES = 500
+const MAX_USED = 200
 const MAX_REDIRECTS = 3
+const RECENT_DOWNLOAD_GUARD_MS = 60 * 1000
+const INSP_FILE_RE = /^insp-(?:character|pose|costume|portrait|asset)-[A-Za-z0-9_-]+-[0-9a-f]{8}\.(?:png|jpg|webp|gif|avif)$/i
+const VALID_SEND_TARGETS = new Set(['imgedit', 'image', 'ref', 'remake', 'fl-first', 'fl-last'])
 
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/png',
@@ -225,6 +229,10 @@ function sanitizeImageRef(raw) {
     is_nsfw: Boolean(raw.is_nsfw || raw.isNsfw),
     source: cleanStr(raw.source, 120),
     license: cleanStr(raw.license, 240),
+    category: cleanStr(raw.category, 80),
+    angle: cleanStr(raw.angle, 40),
+    tier: cleanStr(raw.tier, 40),
+    style: cleanStr(raw.style, 40),
   }
 }
 
@@ -306,6 +314,81 @@ export function sanitizeFavoriteEntry(raw) {
     is_nsfw: Boolean(raw.is_nsfw || raw.isNsfw),
     savedAt,
   }
+}
+
+export function sanitizeUsedEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const target = VALID_SEND_TARGETS.has(raw.target) ? raw.target : 'imgedit'
+  const prompt = cleanStr(raw.prompt, 8000)
+  const refs = (Array.isArray(raw.refs) ? raw.refs : [])
+    .map(sanitizeImageRef)
+    .filter(Boolean)
+    .slice(0, 16)
+  const slots = raw.slots && typeof raw.slots === 'object' ? raw.slots : {}
+  const cleanSlots = {}
+  for (const slotKey of ['character', 'portrait', 'costume', 'pose']) {
+    const slotItem = slots[slotKey] ? sanitizeImageRef(slots[slotKey]) : null
+    if (slotItem) cleanSlots[slotKey] = slotItem
+  }
+  if (!refs.length && !Object.keys(cleanSlots).length && !(target === 'image' && prompt)) {
+    return null
+  }
+  const kind = raw.kind === 'item' && refs.length === 1
+    ? 'item'
+    : 'recipe'
+  const now = Date.now()
+  const usedAt = Number.isFinite(Number(raw.usedAt)) && Number(raw.usedAt) > 0
+    ? Number(raw.usedAt) : now
+  const useCount = Number.isFinite(Number(raw.useCount)) && Number(raw.useCount) >= 1
+    ? Math.round(Number(raw.useCount)) : 1
+
+  let id = cleanStr(raw.id, 140)
+  if (!id || !/^[A-Za-z0-9:_-]{1,140}$/.test(id)) {
+    if (kind === 'item') {
+      const r0 = refs[0]
+      const safeRefId = r0.id
+        ? r0.id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64)
+        : crypto.createHash('sha1').update(r0.image_url).digest('hex').slice(0, 12)
+      id = `used:item:${r0.type}:${safeRefId}${r0.variant === 'depth' ? ':depth' : ''}`
+    } else if (refs.length) {
+      const sig = refs.map((r) => `${r.type}:${r.id}:${r.variant}`).join('|')
+      id = `used:recipe:${crypto.createHash('sha1').update(sig).digest('hex').slice(0, 16)}`
+    } else {
+      id = `used:prompt:${crypto.createHash('sha1').update(prompt).digest('hex').slice(0, 16)}`
+    }
+  }
+  const isNsfw = Boolean(raw.is_nsfw)
+    || refs.some((r) => r.is_nsfw)
+    || Object.values(cleanSlots).some((r) => r.is_nsfw)
+  const firstRef = refs[0] || cleanSlots.character || cleanSlots.portrait || cleanSlots.costume || cleanSlots.pose || null
+  const defaultName = firstRef
+    ? (refs.length > 1
+      ? refs.map((r) => (r.label || r.id).split(' · ')[0]).slice(0, 3).join(' + ')
+      : (firstRef.label || firstRef.id))
+    : (prompt.replace(/\s+/g, ' ').slice(0, 36) || '文生图提示词')
+  return {
+    id,
+    kind,
+    target,
+    name: cleanStr(raw.name || defaultName, 160),
+    name_en: cleanStr(raw.name_en || (refs.length === 1 && firstRef ? firstRef.name_en : ''), 160),
+    mode: raw.mode === 'mix' ? 'mix' : (cleanSlots.character ? 'character' : (cleanSlots.portrait ? 'mix' : 'character')),
+    useDepth: Boolean(raw.useDepth || (refs.length === 1 && firstRef && firstRef.variant === 'depth')),
+    stylePreset: INSPIRATION_STYLE_PRESETS.includes(raw.stylePreset) ? raw.stylePreset : 'realistic',
+    lang: raw.lang === 'en' ? 'en' : 'zh',
+    prompt,
+    refs,
+    slots: cleanSlots,
+    thumbnail_url: firstRef ? (firstRef.thumbnail_url || firstRef.image_url) : '',
+    is_nsfw: isNsfw,
+    usedAt,
+    useCount,
+  }
+}
+
+export function normalizeComparePath(rawPath) {
+  if (typeof rawPath !== 'string' || !rawPath.trim()) return ''
+  return path.resolve(rawPath.trim()).toLowerCase()
 }
 
 function setBoundedCache(map, key, value, maxEntries) {
@@ -606,6 +689,9 @@ export function createInspirationService(ctx) {
           try {
             const st = await fsp.stat(probePath)
             if (st.isFile() && st.size > 0) {
+              // Refresh mtime so a concurrent cache cleanup respects this just-reused asset.
+              const nowDate = new Date()
+              await fsp.utimes(probePath, nowDate, nowDate).catch(() => {})
               return { type, id, variant, url: rawUrl, path: probePath, cached: true }
             }
           } catch { /* ignore */ }
@@ -644,35 +730,47 @@ export function createInspirationService(ctx) {
     return { files }
   }
 
-  async function readFavoritesRaw() {
+  async function readStoreRaw() {
     const file = getFavoritesFile()
-    if (!file) return []
+    if (!file) return { items: [], used: [] }
     let text
     try {
       text = await fsp.readFile(file, 'utf8')
     } catch (error) {
-      if (error && error.code === 'ENOENT') return []
-      diag(`inspiration favorites read failed: ${String((error && error.message) || error)}`)
-      throw httpError(500, '读取灵感收藏夹文件失败，请检查文件权限')
+      if (error && error.code === 'ENOENT') return { items: [], used: [] }
+      diag(`inspiration store read failed: ${String((error && error.message) || error)}`)
+      throw httpError(500, '读取灵感数据文件失败，请检查文件权限')
     }
     let parsed
     try {
       parsed = JSON.parse(text)
     } catch (error) {
-      diag(`inspiration favorites parse failed: ${String((error && error.message) || error)}`)
+      diag(`inspiration store parse failed: ${String((error && error.message) || error)}`)
       throw httpError(500, '灵感收藏夹文件格式已损坏，已阻止覆盖以保护原有数据')
     }
-    const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : [])
-    return list.map(sanitizeFavoriteEntry).filter(Boolean).slice(0, MAX_FAVORITES)
+    if (!Array.isArray(parsed) && (!parsed || typeof parsed !== 'object')) {
+      diag('inspiration store root is neither object nor array')
+      throw httpError(500, '灵感收藏夹文件格式已损坏，已阻止覆盖以保护原有数据')
+    }
+    const favList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : [])
+    const usedList = Array.isArray(parsed?.used) ? parsed.used : []
+    return {
+      items: favList.map(sanitizeFavoriteEntry).filter(Boolean).slice(0, MAX_FAVORITES),
+      used: usedList.map(sanitizeUsedEntry).filter(Boolean).slice(0, MAX_USED),
+    }
   }
 
-  async function writeFavoritesRaw(items) {
+  async function writeStoreRaw(store) {
     const file = getFavoritesFile()
     if (!file) throw httpError(400, '收藏夹文件路径尚未就绪')
     await fsp.mkdir(path.dirname(file), { recursive: true })
     const tmp = tmpPath(file)
     try {
-      await fsp.writeFile(tmp, JSON.stringify({ version: 1, items }, null, 2), 'utf8')
+      await fsp.writeFile(tmp, JSON.stringify({
+        version: 1,
+        items: store.items,
+        used: store.used,
+      }, null, 2), 'utf8')
       await fsp.rename(tmp, file)
     } catch (error) {
       await fsp.unlink(tmp).catch(() => {})
@@ -687,14 +785,16 @@ export function createInspirationService(ctx) {
   }
 
   async function listFavorites() {
-    return readFavoritesRaw()
+    const store = await readStoreRaw()
+    return store.items
   }
 
   async function saveFavorite(raw) {
     const entry = sanitizeFavoriteEntry(raw)
     if (!entry) throw httpError(400, '收藏条目无效或图片来源不受支持')
     return withFavLock(async () => {
-      const items = await readFavoritesRaw()
+      const store = await readStoreRaw()
+      const items = store.items
       const idx = items.findIndex((it) => it.id === entry.id)
       if (idx >= 0) {
         items[idx] = entry
@@ -702,7 +802,7 @@ export function createInspirationService(ctx) {
         items.unshift(entry)
       }
       const trimmed = items.slice(0, MAX_FAVORITES)
-      await writeFavoritesRaw(trimmed)
+      await writeStoreRaw({ items: trimmed, used: store.used })
       return { item: entry, items: trimmed }
     })
   }
@@ -711,11 +811,136 @@ export function createInspirationService(ctx) {
     const cleanId = cleanStr(id, 120)
     if (!cleanId) throw httpError(400, '缺少收藏 ID')
     return withFavLock(async () => {
-      const items = await readFavoritesRaw()
-      const next = items.filter((it) => it.id !== cleanId)
-      await writeFavoritesRaw(next)
-      return { removed: items.length - next.length, items: next }
+      const store = await readStoreRaw()
+      const next = store.items.filter((it) => it.id !== cleanId)
+      await writeStoreRaw({ items: next, used: store.used })
+      return { removed: store.items.length - next.length, items: next }
     })
+  }
+
+  async function listUsed() {
+    const store = await readStoreRaw()
+    return store.used
+  }
+
+  async function recordUsed(raw) {
+    const entry = sanitizeUsedEntry(raw)
+    if (!entry) throw httpError(400, '使用记录无效或图片来源不受支持')
+    return withFavLock(async () => {
+      const store = await readStoreRaw()
+      const used = store.used
+      const idx = used.findIndex((it) => it.id === entry.id)
+      let merged = entry
+      if (idx >= 0) {
+        const prev = used[idx]
+        merged = Object.assign({}, entry, {
+          useCount: (prev.useCount || 1) + 1,
+          usedAt: Date.now(),
+        })
+        used.splice(idx, 1)
+      } else {
+        merged = Object.assign({}, entry, { usedAt: Date.now(), useCount: 1 })
+      }
+      used.unshift(merged)
+      const trimmed = used.slice(0, MAX_USED)
+      await writeStoreRaw({ items: store.items, used: trimmed })
+      return { item: merged, used: trimmed }
+    })
+  }
+
+  async function deleteUsed(id) {
+    const cleanId = cleanStr(id, 140)
+    if (!cleanId) throw httpError(400, '缺少使用记录 ID')
+    return withFavLock(async () => {
+      const store = await readStoreRaw()
+      const next = store.used.filter((it) => it.id !== cleanId)
+      await writeStoreRaw({ items: store.items, used: next })
+      return { removed: store.used.length - next.length, used: next }
+    })
+  }
+
+  async function clearUsed() {
+    return withFavLock(async () => {
+      const store = await readStoreRaw()
+      const removed = store.used.length
+      await writeStoreRaw({ items: store.items, used: [] })
+      return { removed, used: [] }
+    })
+  }
+
+  async function cleanupDownloads(opts = {}) {
+    const inputDir = getInputDir()
+    if (!inputDir) {
+      return { totalFiles: 0, totalBytes: 0, inUseFiles: 0, removableFiles: 0, removableBytes: 0, removedFiles: 0, freedBytes: 0 }
+    }
+    const resolvedDir = path.resolve(inputDir)
+    const dryRun = opts.dryRun !== false
+    const now = Date.now()
+    const activeSet = new Set(
+      (Array.isArray(opts.activePaths) ? opts.activePaths : [])
+        .map(normalizeComparePath)
+        .filter(Boolean),
+    )
+    let entries
+    try {
+      entries = await fsp.readdir(resolvedDir, { withFileTypes: true })
+    } catch (error) {
+      if (error && error.code === 'ENOENT') {
+        return { totalFiles: 0, totalBytes: 0, inUseFiles: 0, removableFiles: 0, removableBytes: 0, removedFiles: 0, freedBytes: 0 }
+      }
+      throw httpError(500, '无法扫描输入目录')
+    }
+    let totalFiles = 0
+    let totalBytes = 0
+    let inUseFiles = 0
+    let removableFiles = 0
+    let removableBytes = 0
+    let removedFiles = 0
+    let freedBytes = 0
+
+    for (const ent of entries) {
+      if (!ent.isFile() || !INSP_FILE_RE.test(ent.name)) continue
+      const fullPath = path.join(resolvedDir, ent.name)
+      const resolvedFile = path.resolve(fullPath)
+      if (path.dirname(resolvedFile) !== resolvedDir) continue
+      let st
+      try {
+        st = await fsp.lstat(resolvedFile)
+        if (!st.isFile() || st.isSymbolicLink()) continue
+      } catch { continue }
+
+      totalFiles += 1
+      totalBytes += st.size
+      const inDraft = activeSet.has(resolvedFile.toLowerCase())
+      const isRecent = (now - st.mtimeMs) < RECENT_DOWNLOAD_GUARD_MS
+      if (inDraft || isRecent) {
+        inUseFiles += 1
+        continue
+      }
+      removableFiles += 1
+      removableBytes += st.size
+      if (!dryRun) {
+        try {
+          await fsp.unlink(resolvedFile)
+          removedFiles += 1
+          freedBytes += st.size
+        } catch (error) {
+          diag(`inspiration cleanup unlink failed ${resolvedFile}: ${String((error && error.message) || error)}`)
+        }
+      }
+    }
+    if (!dryRun && removedFiles > 0) {
+      diag(`inspiration cleanup removed=${removedFiles} freed=${freedBytes}B`)
+    }
+    return {
+      totalFiles,
+      totalBytes,
+      inUseFiles,
+      removableFiles: dryRun ? removableFiles : Math.max(0, removableFiles - removedFiles),
+      removableBytes: dryRun ? removableBytes : Math.max(0, removableBytes - freedBytes),
+      removedFiles,
+      freedBytes,
+    }
   }
 
   return {
@@ -729,5 +954,10 @@ export function createInspirationService(ctx) {
     listFavorites,
     saveFavorite,
     deleteFavorite,
+    listUsed,
+    recordUsed,
+    deleteUsed,
+    clearUsed,
+    cleanupDownloads,
   }
 }
