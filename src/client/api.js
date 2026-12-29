@@ -135,7 +135,7 @@ rows.push(row)
 const normalizeImageCount = (value) => {
   const count = Math.floor(Number(value))
   if (!Number.isFinite(count)) return 1
-  return Math.min(8, Math.max(1, count))
+  return Math.min(10, Math.max(1, count))
 }
 const readImageResults = () => {
   try { return normalizeImageResults(JSON.parse(window.sessionStorage.getItem(IMAGE_RESULTS_KEY) || '[]')) } catch { return [] }

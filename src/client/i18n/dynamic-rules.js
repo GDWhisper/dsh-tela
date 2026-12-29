@@ -25,6 +25,7 @@ export function createDynamicRules(translateString) {
     [/^删除 (\d+) 张图片？$/, (match) => 'Delete ' + match[1] + ' images?'],
     [/^删除 (\d+) 张$/, (match) => 'Delete ' + match[1]],
     [/^正在生成 (\d+) \/ (\d+)…$/, (match) => 'Generating ' + match[1] + ' / ' + match[2] + '…'],
+    [/^正在一次生成 (\d+) 张图片，请稍候…$/, (match) => 'Generating ' + match[1] + (match[1] === '1' ? ' image' : ' images') + ' in one batch, please wait…'],
     [/^生成中 (\d+) \/ (\d+)…$/, (match) => 'Generating ' + match[1] + ' / ' + match[2] + '…'],
     [/^已生成 (\d+) 张图片（用时 (\d+) 秒）$/, (match) => 'Generated ' + match[1] + (match[1] === '1' ? ' image' : ' images') + ' (' + match[2] + 's)'],
     [/^已生成：(.+?)（用时 (\d+) 秒）$/, (match) => 'Generated: ' + match[1] + ' (' + match[2] + 's)'],

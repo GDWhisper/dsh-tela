@@ -21,6 +21,7 @@ import {
 import { createServerContext } from '../src/server/context.js'
 import { createUpscaleService } from '../src/server/upscale.js'
 import { createEngineService } from '../src/server/engine.js'
+import { makeTestJpeg, makeTestWebpLossless } from './helpers/image-fixtures.mjs'
 import { __handleForTest } from '../index.js'
 
 async function invokeRoute(method, urlPath, body) {
@@ -332,6 +333,91 @@ test('generateImage forwards snapback option on ideogram4 edits and omits it on 
     assert.equal(captured[0].body.get('options'), JSON.stringify(['snapback=off']))
     assert.equal(captured[1].body.get('options'), JSON.stringify(['snapback=on']))
     assert.equal(captured[2].body.get('options'), null)
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('generateImage sends one n=count request, derives distinct per-image seeds, and handles jpeg/webp/compression', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-batch-img-test-'))
+  const srcImg = path.join(tmpDir, 'ref.png')
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  await fsp.writeFile(srcImg, tinyPng)
+  const ctx = createServerContext()
+  ctx.state.OUTPUT_DIR = tmpDir
+  ctx.state.INDEX_FILE = path.join(tmpDir, 'library.json')
+  ctx.services.configStore = { readConfig: async () => ({ engineOptions: { imageOutputFormat: 'jpeg' } }) }
+  ctx.services.telemetry = { diag: () => undefined }
+  const historyRows = []
+  ctx.services.history = {
+    newHistoryId: () => 'img_batch_test',
+    recordHistory: async (row) => { historyRows.push(row) },
+  }
+  const engineSvc = createEngineService(ctx)
+  const origFetch = globalThis.fetch
+  const calls = []
+  const responses = [
+    { data: [makeTestJpeg(320, 180), makeTestJpeg(321, 181), makeTestJpeg(322, 182)].map((b) => ({ b64_json: b.toString('base64') })) },
+    { data: [makeTestWebpLossless(640, 360), makeTestWebpLossless(640, 360), makeTestWebpLossless(640, 360), makeTestWebpLossless(640, 360)].map((b) => ({ b64_json: b.toString('base64') })) },
+    { data: [tinyPng, tinyPng].map((b) => ({ b64_json: b.toString('base64') })) },
+  ]
+  globalThis.fetch = async (url, init) => {
+    const index = calls.length
+    calls.push({ url: String(url), body: init && init.body })
+    const payload = responses[index]
+    return { ok: true, status: 200, json: async () => payload }
+  }
+  try {
+    ctx.engine.session = { pageId: 'image', kind: 'image', versionName: 'H3-Image' }
+    const first = await engineSvc.generateImage({
+      mode: 'text', prompt: 'a cat', n: 3, seed: '100', outputFormat: 'jpeg', outputCompression: 80, size: '320x180',
+    })
+    assert.equal(calls.length, 1, 'one HTTP call for the whole batch')
+    const jsonBody = JSON.parse(calls[0].body)
+    assert.equal(jsonBody.n, 3)
+    assert.equal(jsonBody.seed, 100)
+    assert.equal(jsonBody.output_format, 'jpeg')
+    assert.equal(jsonBody.output_compression, 80)
+    assert.equal(first.images.length, 3)
+    assert.deepEqual(first.seeds, [100, 101, 102])
+    assert.deepEqual(first.images.map((r) => r.seed), [100, 101, 102])
+    assert.deepEqual(first.images.map((r) => [r.width, r.height]), [[320, 180], [321, 181], [322, 182]])
+    assert.equal(new Set(first.images.map((r) => r.name)).size, 3)
+    assert.ok(first.images.every((r) => r.name.endsWith('.jpg') && r.format === 'jpeg'))
+    for (const row of first.images) assert.ok((await fsp.stat(row.path)).size > 0)
+
+    // Explicit seed 0 means random: backend draws a concrete non-zero base so
+    // derived seeds are distinct AND reproducible from history metadata.
+    const second = await engineSvc.generateImage({ mode: 'text', prompt: 'a dog', n: 4, seed: '0', outputFormat: 'webp' })
+    const secondJson = JSON.parse(calls[1].body)
+    assert.equal(secondJson.n, 4)
+    assert.ok(Number.isInteger(secondJson.seed) && secondJson.seed > 0)
+    assert.equal(second.seedRandom, true)
+    assert.equal(new Set(second.seeds).size, 4)
+    assert.deepEqual(second.seeds, [second.seed, second.seed + 1, second.seed + 2, second.seed + 3])
+    assert.ok(second.images.every((r) => r.name.endsWith('.webp') && r.width === 640 && r.height === 360))
+
+    // Multipart edit path also sends n through FormData fields.
+    ctx.engine.session = { pageId: 'imgedit', kind: 'image', versionName: 'H3-Image' }
+    const third = await engineSvc.generateImage({ mode: 'edit', prompt: 'edit', images: [srcImg], n: 2, seed: '55', outputFormat: 'png' })
+    assert.ok(calls[2].body instanceof FormData)
+    assert.equal(calls[2].body.get('n'), '2')
+    assert.equal(calls[2].body.get('seed'), '55')
+    assert.equal(calls[2].body.get('output_format'), 'png')
+    assert.equal(calls[2].body.get('output_compression'), null)
+    assert.equal(third.images.length, 2)
+
+    for (const badInput of [
+      { mode: 'text', prompt: 'x', n: 0 },
+      { mode: 'text', prompt: 'x', n: 11 },
+      { mode: 'text', prompt: 'x', outputCompression: 101 },
+      { mode: 'text', prompt: 'x', seed: '-2' },
+    ]) {
+      await assert.rejects(() => engineSvc.generateImage(badInput), (error) => error.status === 400)
+    }
+    assert.equal(calls.length, 3, 'invalid batch requests never reach the engine')
+    assert.equal(historyRows.filter((r) => r.status === 'completed').length, 9)
   } finally {
     globalThis.fetch = origFetch
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)

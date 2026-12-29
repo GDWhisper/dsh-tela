@@ -598,6 +598,14 @@ return Boolean(
   const [imageMP, setImageMP] = React.useState(() => readImageModeDraft().text.mp)
   const [imageSeed, setImageSeed] = React.useState(() => readImageModeDraft().text.seed)
   const [imageCount, setImageCount] = React.useState(() => readImageModeDraft().text.count)
+  const [imageOutputQuality, setImageOutputQualityState] = React.useState(() => {
+    try { return window.localStorage.getItem('tela-workbench.image-quality.v1') || '' } catch { return '' }
+  })
+  const setImageOutputQuality = (value) => {
+    const next = String(value === undefined || value === null ? '' : value)
+    setImageOutputQualityState(next)
+    try { window.localStorage.setItem('tela-workbench.image-quality.v1', next) } catch { /* storage blocked */ }
+  }
   const [imageEditMP, setImageEditMP] = React.useState(() => readImageModeDraft().edit.mp)
   const [imageEditSeed, setImageEditSeed] = React.useState(() => readImageModeDraft().edit.seed)
   const [imageEditCount, setImageEditCount] = React.useState(() => readImageModeDraft().edit.count)
@@ -3559,7 +3567,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     imageClips, imageCount, imageEditActive, imageEditAspect, imageEditCount, imageEditDims,
     imageEditMP, imageEditName, imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings,
     imageEditPromptUndo, imageEditSeed, imageEditSources, imageField, imageMP, imageName,
-    imageEditSnapback,
+    imageEditSnapback, imageOutputQuality,
     imagePageInfo, imageOutcomes, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawCount,
     imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask,
     imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert,
@@ -3582,7 +3590,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
-    setImageEditSnapback,
+    setImageEditSnapback, setImageOutputQuality,
     setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,

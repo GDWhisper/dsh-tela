@@ -5,7 +5,7 @@
   "scripts": {
     "build:client": "node scripts/build-client.mjs",
     "check:client": "node scripts/build-client.mjs --check",
-    "test": "node --test test/longfilm-harness.test.mjs test/llm-config.test.mjs test/engine-settings.test.mjs test/model-recipes.test.mjs test/history.test.mjs test/developer-mode.test.mjs test/inspiration.test.mjs test/engine-match.test.mjs test/server-modules.test.mjs test/status-store.test.mjs test/slot-dims.test.mjs test/client-bundle.test.mjs test/engine-errors.test.mjs"
+    "test": "node --test test/longfilm-harness.test.mjs test/llm-config.test.mjs test/engine-settings.test.mjs test/model-recipes.test.mjs test/history.test.mjs test/developer-mode.test.mjs test/inspiration.test.mjs test/engine-match.test.mjs test/server-modules.test.mjs test/status-store.test.mjs test/slot-dims.test.mjs test/client-bundle.test.mjs test/engine-errors.test.mjs test/image-format.test.mjs"
   },
   "description": "Unofficial Windows plugin for DeepSeek Harness (DSH) that installs, configures, and drives the local tela (MiniMax-H3 / H3-Image) engine, with first/last-frame, reference, AI-planned long-video, text-to-image, image-edit, redraw, AI-read person-replacement prompts (official H3 six-section), scene-replacement, RelayVSR / SeedVR2 upscaling, and library workflows.",
   "author": "GDWhisper",

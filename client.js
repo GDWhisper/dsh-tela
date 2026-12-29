@@ -100,7 +100,17 @@ You can let the plugin move the path and save, or continue saving with the curre
     "生成张数": "Image count",
     "张": "image(s)",
     "（连续出图，可用于抽卡，建议种子随机）": "(continuous generations; useful for gacha sampling; random seed recommended)",
-    "种子必须是整数，留空或 -1 表示随机": "Seed must be an integer; leave it blank or use -1 for random",
+    "生成张数 n 必须是 1 到 10 的整数": "Image count n must be an integer from 1 to 10",
+    "种子必须是非负整数；留空、0 或 -1 表示随机": "Seed must be a non-negative integer; leave blank, 0, or -1 for random",
+    "种子数值过大，无法派生多张图片的种子": "Seed value is too large to derive seeds for multiple images",
+    "画质参数（output_compression）必须是 0 到 100 的整数": "Image quality (output_compression) must be an integer from 0 to 100",
+    "画质必须是 0 到 100 的整数，或留空使用默认": "Image quality must be an integer from 0 to 100, or leave blank for default",
+    "种子（留空 / 0 / -1 = 随机；多张按 seed+i 派生）": "Seed (blank / 0 / -1 = random; batches use seed+i)",
+    "一次请求生成 1–10 张；固定种子按 seed、seed+1… 依次派生": "Generates 1–10 images in one request; a fixed seed derives seed, seed+1, ...",
+    "画质": "Quality",
+    "图片画质（0 到 100，留空默认）": "Image quality (0 to 100, blank for default)",
+    "对应上游 output_compression（0–100），数值越高画质越好、文件越大；留空用引擎默认": "Maps to upstream output_compression (0–100); higher means better quality and larger files. Leave blank for engine default.",
+    "当前输出格式（在引擎设置的「图片默认输出格式」中修改）": "Current output format (change in Settings -> Default image output format)",
     "提示词模板库": "Prompt template library",
     "模板只属于当前模式": "Templates belong to this mode only",
     "套用模板…": "Apply template…",
@@ -434,7 +444,6 @@ You can let the plugin move the path and save, or continue saving with the curre
     "当前页签没有可启动的模型；请切到首尾帧 / 参考图 / 长视频 / 人物替换 / 场景替换等功能": "The current tab has no model that can be started; switch to a feature such as First/Last frame / Reference / Long video / Person replacement / Scene replacement",
     "当前引擎不是 H3-Image 模型；请先在图片页启动对应模型版本": "The current engine is not an H3-Image model; start the corresponding model version on the image page first",
     "当前引擎不是重绘模型；请先在「重绘」页启动对应 Ref2VA 模型版本": 'The current engine is not a Redraw model; start the corresponding Ref2VA model version on the "Redraw" page first',
-    "当前引擎一次只支持生成 1 张图片": "The current engine supports generating only 1 image at a time",
     "当前有任务运行，完成后再切换引擎": "A job is running; wait for it to finish before switching the engine",
     "当前有任务运行：可以编辑或保存未激活的版本；当前使用中的版本要等任务结束后才能修改；新版本也不会自动设为当前。": "A job is running: you can edit or save inactive versions; the version currently in use can only be edited after the job ends; new versions are not set as current automatically either.",
     "当前有任务运行：可以编辑或保存未激活的版本；新的版本不会自动设为当前，当前激活的版本要等任务结束后才能修改。": "A job is running: you can edit or save inactive versions; new versions are not set as current automatically, and the currently active version can only be edited after the job ends.",
@@ -1317,6 +1326,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^删除 (\d+) 张图片？$/, (match) => "Delete " + match[1] + " images?"],
       [/^删除 (\d+) 张$/, (match) => "Delete " + match[1]],
       [/^正在生成 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
+      [/^正在一次生成 (\d+) 张图片，请稍候…$/, (match) => "Generating " + match[1] + (match[1] === "1" ? " image" : " images") + " in one batch, please wait…"],
       [/^生成中 (\d+) \/ (\d+)…$/, (match) => "Generating " + match[1] + " / " + match[2] + "…"],
       [/^已生成 (\d+) 张图片（用时 (\d+) 秒）$/, (match) => "Generated " + match[1] + (match[1] === "1" ? " image" : " images") + " (" + match[2] + "s)"],
       [/^已生成：(.+?)（用时 (\d+) 秒）$/, (match) => "Generated: " + match[1] + " (" + match[2] + "s)"],
@@ -2896,7 +2906,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   var normalizeImageCount = /* @__PURE__ */ __name((value) => {
     const count = Math.floor(Number(value));
     if (!Number.isFinite(count)) return 1;
-    return Math.min(8, Math.max(1, count));
+    return Math.min(10, Math.max(1, count));
   }, "normalizeImageCount");
   var readImageResults = /* @__PURE__ */ __name(() => {
     try {
@@ -15121,6 +15131,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageMP,
       imageName,
       imageOutcomes,
+      imageOutputQuality,
       imagePageInfo,
       imageProgress,
       imagePrompt,
@@ -15172,6 +15183,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageEditSnapback,
       setImageMP,
       setImageName,
+      setImageOutputQuality,
       setImagePage,
       setImageOutcomes,
       setImageProgress,
@@ -15356,6 +15368,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const imageConfigured = Boolean(imageInfo && !pageModelNeedsConfig(imageInfo.page));
       const activeImageKind = imageInfo && imageInfo.summary && imageInfo.summary.kind || "";
       const isIdeogramActive = activeImageKind === "ideogram4";
+      const outputFormat = String(engine && engine.imageOutputFormat || "png").toLowerCase();
+      const formatBadge = outputFormat.toUpperCase();
       const editRatio = isEdit ? modeAspect === "auto" ? firstEditDims ? [firstEditDims.w, firstEditDims.h] : null : RATIO_MAP[modeAspect] || RATIO_MAP["1:1"] : null;
       const solved = isRedraw ? null : solveSize(isEdit ? editRatio || RATIO_MAP["1:1"] : RATIO_MAP[modeAspect] || RATIOS[2][1], modeMP);
       const sizeValue = solved ? solved.w + "x" + solved.h : "";
@@ -15392,7 +15406,6 @@ You can let the plugin move the path and save, or continue saving with the curre
           ...readImageResults()
         ]);
         let startedAt = Date.now();
-        let generating = false;
         let completed = 0;
         let lastName = "";
         let lastPath = "";
@@ -15405,65 +15418,67 @@ You can let the plugin move the path and save, or continue saving with the curre
         setImageProgress({ mode, phase: "starting", done: 0, total: count });
         try {
           await ensureEngineForPage(modelPageId);
-          generating = true;
           startedAt = Date.now();
           setImageProgress({ mode, phase: "generating", done: 0, total: count });
-          for (let index = 0; index < count; index += 1) {
-            const payload = {
-              prompt,
-              seed: modeSeed,
-              n: 1,
-              name: outputName
-            };
-            if (isText) payload.size = sizeValue;
-            if (isEdit) {
-              payload.size = sizeValue;
-              payload.images = editFilled;
-              if (isIdeogramActive) payload.snapback = Boolean(imageEditSnapback);
+          const payload = {
+            prompt,
+            seed: modeSeed,
+            n: count,
+            outputFormat,
+            name: outputName
+          };
+          const qualityText = String(imageOutputQuality || "").trim();
+          if (outputFormat !== "png" && qualityText !== "") {
+            if (!/^\d+$/.test(qualityText) || Number(qualityText) > 100) {
+              throw new Error("画质必须是 0 到 100 的整数，或留空使用默认");
             }
-            if (isRedraw) {
-              payload.image = imageRedrawSource;
-              payload.denoise = String(Number(imageRedrawDenoise));
-              if (imageRedrawMask) {
-                payload.mask = imageRedrawMask;
-                payload.maskGrow = Number(imageRedrawMaskGrow) || 0;
-                payload.maskFeather = Number(imageRedrawMaskFeather) || 0;
-                payload.maskInvert = Boolean(imageRedrawMaskInvert);
-              }
-              if (imageRedrawFacefix) payload.facefix = true;
-              const redrawRefs = imageRedrawRefs.filter((path) => path);
-              if (redrawRefs.length) payload.refs = redrawRefs;
-            }
-            const out = await call("POST", outputEndpoint, payload);
-            const generated = Array.isArray(out && out.images) ? out.images : [];
-            if (generated.length) {
-              const last = generated[generated.length - 1];
-              lastName = last && last.name || lastName;
-              lastPath = last && last.path || lastPath;
-            }
-            completed += generated.length;
-            sessionResults = normalizeImageResults([
-              ...generated,
-              ...sessionResults
-            ]);
-            try {
-              window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(sessionResults));
-            } catch {
-            }
-            setImageResults(sessionResults);
-            setImageProgress({ mode, phase: "generating", done: completed, total: count });
+            payload.outputCompression = Number(qualityText);
           }
+          if (isText) payload.size = sizeValue;
+          if (isEdit) {
+            payload.size = sizeValue;
+            payload.images = editFilled;
+            if (isIdeogramActive) payload.snapback = Boolean(imageEditSnapback);
+          }
+          if (isRedraw) {
+            payload.image = imageRedrawSource;
+            payload.denoise = String(Number(imageRedrawDenoise));
+            if (imageRedrawMask) {
+              payload.mask = imageRedrawMask;
+              payload.maskGrow = Number(imageRedrawMaskGrow) || 0;
+              payload.maskFeather = Number(imageRedrawMaskFeather) || 0;
+              payload.maskInvert = Boolean(imageRedrawMaskInvert);
+            }
+            if (imageRedrawFacefix) payload.facefix = true;
+            const redrawRefs = imageRedrawRefs.filter((path) => path);
+            if (redrawRefs.length) payload.refs = redrawRefs;
+          }
+          const out = await call("POST", outputEndpoint, payload);
+          const generated = Array.isArray(out && out.images) ? out.images : [];
+          if (generated.length) {
+            const last = generated[generated.length - 1];
+            lastName = last && last.name || lastName;
+            lastPath = last && last.path || lastPath;
+          }
+          completed = generated.length;
+          sessionResults = normalizeImageResults([
+            ...generated,
+            ...sessionResults
+          ]);
+          try {
+            window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(sessionResults));
+          } catch {
+          }
+          setImageResults(sessionResults);
         } catch (error) {
           const rawReason = String(error && error.message || error);
-          const finalMessage = generating && count > 1 ? completed > 0 ? "已生成 " + completed + " 张；第 " + (completed + 1) + " 张失败：" + rawReason : "第 1 张失败：" + rawReason : rawReason;
           setImageOutcomes((prev) => Object.assign({}, prev, {
             [mode]: {
               ok: false,
               at: Date.now(),
-              text: finalMessage
+              text: rawReason
             }
           }));
-          if (generating && count > 1) throw new Error(finalMessage);
           throw error;
         } finally {
           setImageProgress(null);
@@ -15968,7 +15983,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { color: c.text2 } },
-              "种子（留空或 -1 = 每次随机；填数字 = 固定可复现）"
+              "种子（留空 / 0 / -1 = 随机；多张按 seed+i 派生）"
             ),
             h("input", {
               value: modeSeed,
@@ -16011,14 +16026,14 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "div",
               {
-                title: "连续出图可用于抽卡，建议种子随机",
+                title: "一次请求生成 1–10 张；固定种子按 seed、seed+1… 依次派生",
                 style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: c.text2 }
               },
               h("span", null, "张数"),
               h("input", {
                 type: "number",
                 min: 1,
-                max: 8,
+                max: 10,
                 step: 1,
                 value: modeCount,
                 disabled: busy,
@@ -16032,10 +16047,39 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { fontSize: 11.5, color: c.text2 } },
-              !imageConfigured ? isRedraw ? "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : "请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : busy ? modeProgress && modeProgress.phase === "starting" ? "正在启动或切换引擎，请稍候…" : modeProgress && modeProgress.total > 1 ? "正在生成 " + Math.min(modeProgress.total, modeProgress.done + 1) + " / " + modeProgress.total + "…" : "正在生成图片，请稍候…" : !sourceReady ? isEdit ? imageSizePending ? "正在读取参考图尺寸…" : "请先上传参考图" : "请先上传底图" : !promptReady ? "请先写提示词，或选择固定底稿" : ""
+              !imageConfigured ? isRedraw ? "请先在右侧「修改模型配置」里配置重绘模型（Ref2VA 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : "请先在右侧「修改模型配置」里配置图片模型（H3-Image 或 Ideogram 4.6 主模型、文本编码器和 VAE）" : busy ? modeProgress && modeProgress.phase === "starting" ? "正在启动或切换引擎，请稍候…" : modeProgress && modeProgress.total > 1 ? "正在一次生成 " + modeProgress.total + " 张图片，请稍候…" : "正在生成图片，请稍候…" : !sourceReady ? isEdit ? imageSizePending ? "正在读取参考图尺寸…" : "请先上传参考图" : "请先上传底图" : !promptReady ? "请先写提示词，或选择固定底稿" : ""
             ),
             h("div", { style: { flex: 1 } }),
-            h("span", { style: { fontSize: 11, color: c.text2 } }, "PNG")
+            outputFormat !== "png" ? h(
+              "label",
+              {
+                title: "对应上游 output_compression（0–100），数值越高画质越好、文件越大；留空用引擎默认",
+                style: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: c.text2 }
+              },
+              h("span", null, "画质"),
+              h("input", {
+                type: "number",
+                min: 0,
+                max: 100,
+                step: 1,
+                value: imageOutputQuality,
+                disabled: busy,
+                placeholder: outputFormat === "webp" ? "95" : "100",
+                "aria-label": "图片画质（0 到 100，留空默认）",
+                onChange: /* @__PURE__ */ __name((event) => setImageOutputQuality(event.target.value), "onChange"),
+                onBlur: /* @__PURE__ */ __name(() => {
+                  const text = String(imageOutputQuality || "").trim();
+                  if (text === "") return;
+                  const value = Number(text);
+                  if (Number.isInteger(value) && value >= 0 && value <= 100) setImageOutputQuality(String(value));
+                }, "onBlur"),
+                style: Object.assign({}, imageInput, { width: 54, padding: "3px 6px", fontSize: 11.5, textAlign: "center" })
+              })
+            ) : null,
+            h("span", {
+              title: "当前输出格式（在引擎设置的「图片默认输出格式」中修改）",
+              style: { fontSize: 11, fontWeight: 600, fontFamily: mono, color: c.text2, letterSpacing: "0.04em" }
+            }, formatBadge)
           ),
           h(SubmitEngineHint, {
             pageId: modelPageId,
@@ -24356,6 +24400,21 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [imageMP, setImageMP] = import_react22.default.useState(() => readImageModeDraft().text.mp);
     const [imageSeed, setImageSeed] = import_react22.default.useState(() => readImageModeDraft().text.seed);
     const [imageCount, setImageCount] = import_react22.default.useState(() => readImageModeDraft().text.count);
+    const [imageOutputQuality, setImageOutputQualityState] = import_react22.default.useState(() => {
+      try {
+        return window.localStorage.getItem("tela-workbench.image-quality.v1") || "";
+      } catch {
+        return "";
+      }
+    });
+    const setImageOutputQuality = /* @__PURE__ */ __name((value) => {
+      const next = String(value === void 0 || value === null ? "" : value);
+      setImageOutputQualityState(next);
+      try {
+        window.localStorage.setItem("tela-workbench.image-quality.v1", next);
+      } catch {
+      }
+    }, "setImageOutputQuality");
     const [imageEditMP, setImageEditMP] = import_react22.default.useState(() => readImageModeDraft().edit.mp);
     const [imageEditSeed, setImageEditSeed] = import_react22.default.useState(() => readImageModeDraft().edit.seed);
     const [imageEditCount, setImageEditCount] = import_react22.default.useState(() => readImageModeDraft().edit.count);
@@ -27274,6 +27333,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageMP,
       imageName,
       imageEditSnapback,
+      imageOutputQuality,
       imagePageInfo,
       imageOutcomes,
       imageProgress,
@@ -27397,6 +27457,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageMP,
       setImageName,
       setImageEditSnapback,
+      setImageOutputQuality,
       setImagePage,
       setImageOutcomes,
       setImageProgress,

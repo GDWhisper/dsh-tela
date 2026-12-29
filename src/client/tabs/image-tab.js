@@ -13,7 +13,8 @@ export function createImageTabRenderers(ctx) {
     clearImageRedrawRef, engine, ensureEngineForPage, flash, imageAspect, imageClips, imageCount,
     imageEditActive, imageEditAspect, imageEditCount, imageEditDims, imageEditMP, imageEditName,
     imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings, imageEditPromptUndo,
-    imageEditSeed, imageEditSnapback, imageEditSources, imageMP, imageName, imageOutcomes, imagePageInfo, imageProgress, imagePrompt,
+    imageEditSeed, imageEditSnapback, imageEditSources, imageMP, imageName, imageOutcomes, imageOutputQuality,
+    imagePageInfo, imageProgress, imagePrompt,
     imagePromptBusy, imagePromptUndo, imageRedrawCount, imageRedrawDenoise, imageRedrawDims,
     imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims,
     imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawName,
@@ -24,7 +25,7 @@ export function createImageTabRenderers(ctx) {
     setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageEditSnapback, setImageMP, setImageName,
-    setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImageOutputQuality, setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
     setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
@@ -168,6 +169,8 @@ export function createImageTabRenderers(ctx) {
     const imageConfigured = Boolean(imageInfo && !pageModelNeedsConfig(imageInfo.page))
     const activeImageKind = (imageInfo && imageInfo.summary && imageInfo.summary.kind) || ''
     const isIdeogramActive = activeImageKind === 'ideogram4'
+    const outputFormat = String((engine && engine.imageOutputFormat) || 'png').toLowerCase()
+    const formatBadge = outputFormat.toUpperCase()
     const editRatio = isEdit
       ? (modeAspect === 'auto'
           ? (firstEditDims ? [firstEditDims.w, firstEditDims.h] : null)
@@ -217,7 +220,6 @@ export function createImageTabRenderers(ctx) {
         ...readImageResults(),
       ])
       let startedAt = Date.now()
-      let generating = false
       let completed = 0
       let lastName = ''
       let lastPath = ''
@@ -230,68 +232,66 @@ export function createImageTabRenderers(ctx) {
       setImageProgress({ mode, phase: 'starting', done: 0, total: count })
       try {
         await ensureEngineForPage(modelPageId)
-        generating = true
         startedAt = Date.now()
         setImageProgress({ mode, phase: 'generating', done: 0, total: count })
-        for (let index = 0; index < count; index += 1) {
-          const payload = {
-            prompt,
-            seed: modeSeed,
-            n: 1,
-            name: outputName,
-          }
-          if (isText) payload.size = sizeValue
-          if (isEdit) {
-            payload.size = sizeValue
-            payload.images = editFilled
-            if (isIdeogramActive) payload.snapback = Boolean(imageEditSnapback)
-          }
-          if (isRedraw) {
-            payload.image = imageRedrawSource
-            payload.denoise = String(Number(imageRedrawDenoise))
-            if (imageRedrawMask) {
-              payload.mask = imageRedrawMask
-              payload.maskGrow = Number(imageRedrawMaskGrow) || 0
-              payload.maskFeather = Number(imageRedrawMaskFeather) || 0
-              payload.maskInvert = Boolean(imageRedrawMaskInvert)
-            }
-            if (imageRedrawFacefix) payload.facefix = true
-            const redrawRefs = imageRedrawRefs.filter((path) => path)
-            if (redrawRefs.length) payload.refs = redrawRefs
-          }
-          const out = await call('POST', outputEndpoint, payload)
-          const generated = Array.isArray(out && out.images) ? out.images : []
-          if (generated.length) {
-            const last = generated[generated.length - 1]
-            lastName = (last && last.name) || lastName
-            lastPath = (last && last.path) || lastPath
-          }
-          completed += generated.length
-          sessionResults = normalizeImageResults([
-            ...generated,
-            ...sessionResults,
-          ])
-          try {
-            window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(sessionResults))
-          } catch { /* storage blocked */ }
-          setImageResults(sessionResults)
-          setImageProgress({ mode, phase: 'generating', done: completed, total: count })
+        const payload = {
+          prompt,
+          seed: modeSeed,
+          n: count,
+          outputFormat,
+          name: outputName,
         }
+        const qualityText = String(imageOutputQuality || '').trim()
+        if (outputFormat !== 'png' && qualityText !== '') {
+          if (!/^\d+$/.test(qualityText) || Number(qualityText) > 100) {
+            throw new Error('画质必须是 0 到 100 的整数，或留空使用默认')
+          }
+          payload.outputCompression = Number(qualityText)
+        }
+        if (isText) payload.size = sizeValue
+        if (isEdit) {
+          payload.size = sizeValue
+          payload.images = editFilled
+          if (isIdeogramActive) payload.snapback = Boolean(imageEditSnapback)
+        }
+        if (isRedraw) {
+          payload.image = imageRedrawSource
+          payload.denoise = String(Number(imageRedrawDenoise))
+          if (imageRedrawMask) {
+            payload.mask = imageRedrawMask
+            payload.maskGrow = Number(imageRedrawMaskGrow) || 0
+            payload.maskFeather = Number(imageRedrawMaskFeather) || 0
+            payload.maskInvert = Boolean(imageRedrawMaskInvert)
+          }
+          if (imageRedrawFacefix) payload.facefix = true
+          const redrawRefs = imageRedrawRefs.filter((path) => path)
+          if (redrawRefs.length) payload.refs = redrawRefs
+        }
+        const out = await call('POST', outputEndpoint, payload)
+        const generated = Array.isArray(out && out.images) ? out.images : []
+        if (generated.length) {
+          const last = generated[generated.length - 1]
+          lastName = (last && last.name) || lastName
+          lastPath = (last && last.path) || lastPath
+        }
+        completed = generated.length
+        sessionResults = normalizeImageResults([
+          ...generated,
+          ...sessionResults,
+        ])
+        try {
+          window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(sessionResults))
+        } catch { /* storage blocked */ }
+        setImageResults(sessionResults)
       } catch (error) {
         const rawReason = String((error && error.message) || error)
-        const finalMessage = generating && count > 1
-          ? (completed > 0
-            ? '已生成 ' + completed + ' 张；第 ' + (completed + 1) + ' 张失败：' + rawReason
-            : '第 1 张失败：' + rawReason)
-          : rawReason
         setImageOutcomes((prev) => Object.assign({}, prev, {
           [mode]: {
             ok: false,
             at: Date.now(),
-            text: finalMessage,
+            text: rawReason,
           },
         }))
-        if (generating && count > 1) throw new Error(finalMessage)
         throw error
       } finally {
         setImageProgress(null)
@@ -700,7 +700,7 @@ export function createImageTabRenderers(ctx) {
           h('span', { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', minWidth: '10ch' } },
             imageSizePending ? '读取参考图尺寸…' : sizeValue),
           h('span', { style: { color: c.text2 } },
-            '种子（留空或 -1 = 每次随机；填数字 = 固定可复现）'),
+            '种子（留空 / 0 / -1 = 随机；多张按 seed+i 派生）'),
           h('input', {
             value: modeSeed, inputMode: 'numeric', placeholder: '-1',
             onChange: (event) => setModeSeed(event.target.value),
@@ -728,12 +728,12 @@ export function createImageTabRenderers(ctx) {
           disabled: busy || !imageConfigured || !promptReady || !sourceReady,
         }),
         h('div', {
-          title: '连续出图可用于抽卡，建议种子随机',
+          title: '一次请求生成 1–10 张；固定种子按 seed、seed+1… 依次派生',
           style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: c.text2 },
         },
         h('span', null, '张数'),
         h('input', {
-          type: 'number', min: 1, max: 8, step: 1,
+          type: 'number', min: 1, max: 10, step: 1,
           value: modeCount, disabled: busy,
           'aria-label': '生成张数',
           onChange: (event) => setModeCount(event.target.value),
@@ -750,8 +750,7 @@ export function createImageTabRenderers(ctx) {
               ? (modeProgress && modeProgress.phase === 'starting'
                 ? '正在启动或切换引擎，请稍候…'
                 : (modeProgress && modeProgress.total > 1
-                  ? '正在生成 ' + Math.min(modeProgress.total, modeProgress.done + 1)
-                    + ' / ' + modeProgress.total + '…'
+                  ? '正在一次生成 ' + modeProgress.total + ' 张图片，请稍候…'
                   : '正在生成图片，请稍候…'))
               : (!sourceReady
                 ? (isEdit
@@ -759,7 +758,29 @@ export function createImageTabRenderers(ctx) {
                   : '请先上传底图')
                 : (!promptReady ? '请先写提示词，或选择固定底稿' : '')))),
         h('div', { style: { flex: 1 } }),
-        h('span', { style: { fontSize: 11, color: c.text2 } }, 'PNG')),
+        outputFormat !== 'png' ? h('label', {
+          title: '对应上游 output_compression（0–100），数值越高画质越好、文件越大；留空用引擎默认',
+          style: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: c.text2 },
+        },
+          h('span', null, '画质'),
+          h('input', {
+            type: 'number', min: 0, max: 100, step: 1,
+            value: imageOutputQuality, disabled: busy,
+            placeholder: outputFormat === 'webp' ? '95' : '100',
+            'aria-label': '图片画质（0 到 100，留空默认）',
+            onChange: (event) => setImageOutputQuality(event.target.value),
+            onBlur: () => {
+              const text = String(imageOutputQuality || '').trim()
+              if (text === '') return
+              const value = Number(text)
+              if (Number.isInteger(value) && value >= 0 && value <= 100) setImageOutputQuality(String(value))
+            },
+            style: Object.assign({}, imageInput, { width: 54, padding: '3px 6px', fontSize: 11.5, textAlign: 'center' }),
+          })) : null,
+        h('span', {
+          title: '当前输出格式（在引擎设置的「图片默认输出格式」中修改）',
+          style: { fontSize: 11, fontWeight: 600, fontFamily: mono, color: c.text2, letterSpacing: '0.04em' },
+        }, formatBadge)),
       h(SubmitEngineHint, {
         pageId: modelPageId, taskLabel: modeLabel, pages: modelPages,
         engine, workRunning: workInProgress,

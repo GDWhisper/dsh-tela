@@ -17,6 +17,12 @@ import {
 } from '../../engine-settings.js'
 import { resolveReferenceAudioMode } from './media-ffmpeg.js'
 import { buildSessionParamsSummary, compactObject, normalizePromptHead, roundSeconds } from './history.js'
+import {
+  parseImageBatchCount,
+  resolveImageSeed,
+  parseImageOutputCompression,
+  encodedImageDimensions,
+} from './image-format.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -1268,10 +1274,10 @@ export function createEngineService(ctx) {
     const mode = input.mode === 'edit' || input.mode === 'redraw' ? input.mode : 'text'
     const prompt = String(input.prompt || '').trim()
     if (!prompt) throw Object.assign(new Error('请先写图片提示词'), { status: 400 })
-    // Tela 0.5.21 supports exactly one image per synchronous request.
-    if (Number(input.n === undefined || input.n === null ? 1 : input.n) !== 1) {
-      throw Object.assign(new Error('当前引擎一次只支持生成 1 张图片'), { status: 400 })
-    }
+    // Tela 0.6.1 serves n=1..10 in one request and derives base_seed+i per item
+    // (or re-randomizes internally when seed=0). Always send one concrete base
+    // seed so per-image derived seeds stay known and reproducible.
+    const batchCount = parseImageBatchCount(input.n)
     const rawSize = String(input.size || '').trim().replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
     const size = mode === 'redraw' ? '' : (rawSize || (mode === 'text' ? '1024x1024' : ''))
     if (size && !/^\d{2,5}x\d{2,5}$/i.test(size)) {
@@ -1280,19 +1286,22 @@ export function createEngineService(ctx) {
     const engineOpts = await resolveEngineOptions()
     const rawFormat = String(input.outputFormat || engineOpts.imageOutputFormat || '').toLowerCase()
     const outputFormat = IMAGE_OUTPUT_FORMATS.includes(rawFormat) ? rawFormat : 'png'
-    const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
-    const randomSeed = rawSeed === '' || rawSeed === '-1'
-    if (!randomSeed && !/^\d+$/.test(rawSeed)) {
-      throw Object.assign(new Error('种子必须是整数，留空或 -1 表示随机'), { status: 400 })
+    const outputCompression = parseImageOutputCompression(input.outputCompression)
+    const seedInfo = resolveImageSeed(input.seed)
+    const seedNumber = seedInfo.seedNumber
+    const randomSeed = seedInfo.randomSeed
+    const seed = seedInfo.seed
+    if (!Number.isSafeInteger(seedNumber + batchCount - 1)) {
+      throw Object.assign(new Error('种子数值过大，无法派生多张图片的种子'), { status: 400, statusCode: 400 })
     }
-    const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
     const fields = {
       prompt,
-      n: 1,
-      seed: Number(seed),
+      n: batchCount,
+      seed: seedNumber,
       output_format: outputFormat,
       response_format: 'b64_json',
     }
+    if (outputCompression !== null) fields.output_compression = outputCompression
     if (size) fields.size = size
     const isIdeogramSession = Boolean(engine.session && engine.session.kind === 'ideogram4')
     let snapbackOption = ''
@@ -1485,11 +1494,13 @@ export function createEngineService(ctx) {
       const requestedDimensions = size ? size.split('x').map(Number) : [0, 0]
       for (let index = 0; index < buffers.length; index += 1) {
         const suffix = buffers.length > 1 ? '-' + String(index + 1).padStart(2, '0') : ''
-        const target = await uniqueFile(dir, stemBase + suffix, '.' + outputFormat)
+        const fileExt = outputFormat === 'jpeg' ? '.jpg' : '.' + outputFormat
+        const target = await uniqueFile(dir, stemBase + suffix, fileExt)
         await fsp.writeFile(target, buffers[index])
         const info = await fsp.stat(target)
         const fileName = path.basename(target)
-        const actual = pngImageDimensions(buffers[index])
+        const actual = encodedImageDimensions(buffers[index])
+        const imageSeed = seedNumber + index
         const imageWidth = actual ? actual.width : requestedDimensions[0]
         const imageHeight = actual ? actual.height : requestedDimensions[1]
         const imageSize = imageWidth && imageHeight ? `${imageWidth}x${imageHeight}` : size
@@ -1507,7 +1518,7 @@ export function createEngineService(ctx) {
           job: '',
           source: sources.map((item) => item.name).join(', '),
           promptHead,
-          seed: Number(seed),
+          seed: imageSeed,
           seedRandom: randomSeed,
           size: imageSize || '',
           width: imageWidth,
@@ -1543,7 +1554,7 @@ export function createEngineService(ctx) {
             model: modelName,
             modelKind,
             checkpoint,
-            seed: Number(seed),
+            seed: imageSeed,
             seedRandom: randomSeed,
             size: imageSize || '',
             width: imageWidth,
@@ -1565,7 +1576,7 @@ export function createEngineService(ctx) {
           bytes: info.size,
           at: info.mtimeMs,
           historyId,
-          seed: Number(seed),
+          seed: imageSeed,
           seedRandom: randomSeed,
           promptHead,
           size: imageSize || '',
@@ -1618,8 +1629,8 @@ export function createEngineService(ctx) {
     const resultSize = saved.length ? saved[0].size : (size || '')
     services.telemetry.diag(`image generated mode=${mode} n=${saved.length} size=${resultSize} seed=${seed} format=${outputFormat} ${elapsedS}s`)
     return {
-      images: saved, seed: Number(seed), seedRandom: randomSeed, size: resultSize,
-      n: saved.length, format: outputFormat, mode, elapsedMs, elapsedS,
+      images: saved, seed: seedNumber, seedRandom: randomSeed, seeds: saved.map((row) => row.seed),
+      size: resultSize, n: saved.length, format: outputFormat, mode, elapsedMs, elapsedS,
     }
   }
 
