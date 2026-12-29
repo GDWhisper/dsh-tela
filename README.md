@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 - **Video generation** — first/last-frame, reference image/video/audio, AI-planned long video (an AI harness plans 2–12 chained clips and writes each prompt from the real first frame just before generation), person replacement (AI read-image harness for the official H3 six-section prompt), and scene replacement
 - **Image generation** — text-to-image, reference-image editing (up to 16 reference images), and canvas redraw (MiniMax-H3-Image / Ref2VA, plus Ideogram 4.6), with an image library; optionally expose `tela_generate_image` / `tela_edit_image` to DSH chat from the top hardware-status switch
 - **Upscaling and libraries** — RelayVSR / SeedVR2 upscaling, video library (playback, thumbnails, delete, merge, continue-from-last-frame), image library, and persistent generation history
-- **Inspiration tab** — browse POSE & CHARACTER Atlas character cards, poses/depth maps, clothing, and portraits; favorite items or send them into any workflow (requires the Atlas MCP server configured in DSH)
+- **Inspiration tab** — browse POSE & CHARACTER Atlas character cards, poses/depth maps, clothing, and portraits; favorite items or send them into any workflow (requires the Atlas MCP server configured in DSH). Content safety stays locked to SFW safe mode by default; the developer-mode setting that reveals it requires a signed-in local GitHub CLI (`gh`) and a star on this repository, and re-locks when DSH restarts.
 - **AI prompt tools** — prompt expansion, long-video planning, and per-segment writing through the chat model configured in DSH, with editable per-function prompt styles
 - **Model configuration** — one-click tela/ffmpeg install or point at an existing `tela.exe`; per-function model versions with explicit absolute paths, candidate scanning (including an optional ComfyUI models folder), saved LoRAs, and sampling parameters
 - **Monitoring** — engine logs, VRAM/RAM usage, running jobs, and progress in the panel; English / Chinese UI
@@ -39,6 +39,7 @@ English | [中文](README.zh.md)
 - DSH `^0.3.0-rc.2 || ^0.4.0-alpha.1` (tested with DSH 0.3.0-rc.5)
 - A supported NVIDIA GPU and driver (see tela's hardware requirements)
 - tela (tested with 0.5.26), ffmpeg/ffprobe, and MiniMax-H3 / H3-Image model files — none are bundled
+- Optional: GitHub CLI (`gh`, signed in) and a star on this repository — required to unlock developer mode and adjust the Inspiration SFW setting
 
 ## Quick start
 

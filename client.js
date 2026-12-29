@@ -2435,11 +2435,16 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-insp-sfw-dot{width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-success-primary) 18%,transparent);flex:0 0 auto}",
       ".tw-insp-sfw.is-off{color:var(--dsw-alias-label-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--insp-surface))}",
       ".tw-insp-sfw.is-off .tw-insp-sfw-dot{background:var(--dsw-alias-state-warn-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-warn-primary) 18%,transparent)}",
+      ".tw-insp-dev-entry{gap:6px;color:var(--dsw-alias-label-primary);background:var(--insp-surface)}",
+      ".tw-insp-dev-entry svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}",
       ".tw-insp-popover{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:min(320px,calc(100vw - 32px));padding:14px;border-radius:14px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--insp-line-2);box-shadow:0 18px 44px -12px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.12);display:grid;gap:10px;color:var(--dsw-alias-label-primary)}",
       ".tw-insp-pop-title{font-size:12.5px;font-weight:500}",
       ".tw-insp-pop-desc{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary)}",
       ".tw-insp-pop-check{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;color:var(--dsw-alias-label-primary)}",
       ".tw-insp-pop-foot{display:flex;justify-content:flex-end}",
+      ".tw-insp-pop-dev{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--insp-line);min-width:0}",
+      ".tw-insp-pop-dev-id{display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}",
+      ".tw-insp-pop-dev-id svg{flex:0 0 auto}",
       ".tw-insp-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .08s ease,opacity .15s ease}",
       "@media (hover:hover){.tw-insp-btn:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,var(--insp-surface));border-color:var(--insp-line-3)}}",
       ".tw-insp-btn:active:not(:disabled){transform:translateY(1px)}",
@@ -2649,6 +2654,20 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-insp-meta-line{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));overflow-wrap:anywhere}",
       ".tw-insp-inline-note{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}",
       ".tw-insp-inline-note.is-error{color:var(--dsw-alias-state-error-primary)}",
+      ".tw-insp-dev-modal{width:min(500px,100%);gap:12px}",
+      ".tw-insp-dev-modal .tw-insp-modal-type{gap:4px}",
+      ".tw-insp-dev-lead{font-size:12.5px;line-height:1.65;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}",
+      ".tw-insp-dev-box{display:grid;gap:7px;padding:10px 12px;border-radius:11px;background:var(--insp-well);border:1px solid var(--insp-line);font-size:11.5px;line-height:1.65;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}",
+      ".tw-insp-dev-box strong{font-weight:500;color:var(--dsw-alias-label-primary)}",
+      ".tw-insp-dev-repo{justify-self:start;color:var(--dsw-alias-brand-primary);font-size:11.5px;font-weight:500;line-height:1.5;text-decoration:none;overflow-wrap:anywhere}",
+      "@media (hover:hover){.tw-insp-dev-repo:hover{text-decoration:underline}}",
+      ".tw-insp-dev-repo:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:4px}",
+      ".tw-insp-dev-note{font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));overflow-wrap:anywhere}",
+      ".tw-insp-dev-error{display:flex;align-items:flex-start;gap:8px;padding:9px 11px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,var(--insp-surface));border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 32%,transparent);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}",
+      ".tw-insp-dev-error svg{flex:0 0 auto;margin-top:2px;color:var(--dsw-alias-state-error-primary)}",
+      ".tw-insp-dev-error.is-warn{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--insp-surface));border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 34%,transparent)}",
+      ".tw-insp-dev-error.is-warn svg{color:var(--dsw-alias-state-warn-primary)}",
+      ".tw-insp-dev-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}",
       "@container insp (max-width: 860px){.tw-insp-save-btn{margin-left:0}.tw-insp-export-hint{display:none}}",
       "@container insp (max-width: 720px){.tw-insp-actions{width:100%}.tw-insp-popover{left:0;right:auto}.tw-insp-used-tools{margin-left:0}.tw-insp-refs{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-insp-search{flex-basis:100%}.tw-insp-filter-fields{flex:1 1 100%}.tw-insp-filter-actions{flex:1 1 100%;justify-content:flex-end}.tw-insp-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}}",
       "@container insp (max-width: 470px){.tw-insp-tabs{width:100%;flex-wrap:wrap;overflow-x:visible;row-gap:2px}.tw-insp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tw-insp-meta{padding:8px}.tw-insp-studio-head{padding:10px 12px}.tw-insp-studio-body{padding:10px;gap:12px}.tw-insp-refs{gap:8px}.tw-insp-ref-empty-sub{display:none}.tw-insp-field-label{display:none}.tw-insp-tools .tw-insp-field{flex:1 1 110px}.tw-insp-tools .tw-insp-field .tw-insp-select{width:100%}.tw-insp-order{flex-basis:100%}.tw-insp-export{padding:10px}.tw-insp-filter-actions .tw-insp-btn{flex:1 1 auto}.tw-insp-card-actions{gap:4px}.tw-insp-minibtn{padding:0 7px}}",
@@ -19149,6 +19168,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   // src/client/tabs/inspiration-tab.js
   var BASKET_KEY = "tela-workbench.inspiration-basket.v1";
   var SFW_KEY = "tela-workbench.inspiration-sfw.v1";
+  var DEVELOPER_REPO_URL = "https://github.com/GDWhisper/dsh-tela";
   var STYLE_PRESETS = [
     ["realistic", "写实摄影", "Photorealistic"],
     ["fashion", "时尚大片", "Fashion"],
@@ -19206,16 +19226,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     }
   }
   __name(readLocalJson, "readLocalJson");
-  function readInitialSfw() {
+  function readSavedSfw() {
     try {
-      const saved = window.localStorage.getItem(SFW_KEY);
-      if (saved === "0") return false;
-      return true;
+      return window.localStorage.getItem(SFW_KEY) !== "0";
     } catch {
       return true;
     }
   }
-  __name(readInitialSfw, "readInitialSfw");
+  __name(readSavedSfw, "readSavedSfw");
   function readInitialBasket() {
     const saved = readLocalJson(BASKET_KEY, null);
     if (!saved || typeof saved !== "object") {
@@ -19382,6 +19400,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     ]);
   }
   __name(InfoIcon, "InfoIcon");
+  function LockIcon({ size = 16, style } = {}) {
+    return iconSvg(size, style, [
+      h("rect", { x: 5, y: 10.5, width: 14, height: 9.5, rx: 2.2 }),
+      h("path", { d: "M8.5 10.5V7.7a3.5 3.5 0 0 1 7 0v2.8" }),
+      h("path", { d: "M12 14.4v2.1" })
+    ]);
+  }
+  __name(LockIcon, "LockIcon");
   function TrashIcon({ size = 16, style } = {}) {
     return iconSvg(size, style, [
       h("path", { d: "M4 7h16" }),
@@ -19490,8 +19516,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [subTab, setSubTab] = import_react20.default.useState("character");
     const [stats, setStats] = import_react20.default.useState(null);
     const [statsError, setStatsError] = import_react20.default.useState("");
-    const [sfwOnly, setSfwOnly] = import_react20.default.useState(() => readInitialSfw());
+    const [sfwOnly, setSfwOnly] = import_react20.default.useState(true);
     const [sfwMenuOpen, setSfwMenuOpen] = import_react20.default.useState(false);
+    const [developer, setDeveloper] = import_react20.default.useState({ loaded: false, verified: false, login: "", repoUrl: DEVELOPER_REPO_URL });
+    const [devDialogOpen, setDevDialogOpen] = import_react20.default.useState(false);
+    const [devBusy, setDevBusy] = import_react20.default.useState(false);
+    const [devError, setDevError] = import_react20.default.useState(null);
+    const [devNotStarred, setDevNotStarred] = import_react20.default.useState("");
     const [queryInput, setQueryInput] = import_react20.default.useState("");
     const [filters, setFilters] = import_react20.default.useState({
       category: "",
@@ -19509,6 +19540,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [searchTerm, setSearchTerm] = import_react20.default.useState("");
     const [offset, setOffset] = import_react20.default.useState(0);
     const [randomTick, setRandomTick] = import_react20.default.useState(0);
+    const [searchEpoch, setSearchEpoch] = import_react20.default.useState(0);
     const [items, setItems] = import_react20.default.useState(null);
     const [totalMatched, setTotalMatched] = import_react20.default.useState(0);
     const [loading, setLoading] = import_react20.default.useState(false);
@@ -19539,6 +19571,9 @@ You can let the plugin move the path and save, or continue saving with the curre
     const favSeqRef = import_react20.default.useRef(0);
     const usedSeqRef = import_react20.default.useRef(0);
     const cacheSeqRef = import_react20.default.useRef(0);
+    const devStatusSeqRef = import_react20.default.useRef(0);
+    const devVerifiedRef = import_react20.default.useRef(false);
+    const devRevokeRef = import_react20.default.useRef(null);
     const sfwWrapRef = import_react20.default.useRef(null);
     import_react20.default.useEffect(() => {
       mountedRef.current = true;
@@ -19578,10 +19613,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       return () => window.cancelAnimationFrame(id);
     }, [basketOpen, revealStudioIfNeeded]);
     import_react20.default.useEffect(() => {
-      if (!detailModal && !sfwMenuOpen) return void 0;
+      if (!detailModal && !sfwMenuOpen && !devDialogOpen) return void 0;
       const onKeyDown = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape") {
           if (detailModal) setDetailModal(null);
+          else if (devDialogOpen && !devBusy) setDevDialogOpen(false);
           else if (sfwMenuOpen) setSfwMenuOpen(false);
         }
       }, "onKeyDown");
@@ -19596,7 +19632,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         document.removeEventListener("keydown", onKeyDown);
         document.removeEventListener("pointerdown", onPointerDown);
       };
-    }, [detailModal, sfwMenuOpen]);
+    }, [detailModal, sfwMenuOpen, devDialogOpen, devBusy]);
     import_react20.default.useEffect(() => {
       try {
         window.localStorage.setItem(BASKET_KEY, JSON.stringify(basket));
@@ -19604,11 +19640,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }, [basket]);
     import_react20.default.useEffect(() => {
+      if (!developer.loaded || !developer.verified) return;
       try {
         window.localStorage.setItem(SFW_KEY, sfwOnly ? "1" : "0");
       } catch {
       }
-    }, [sfwOnly]);
+    }, [sfwOnly, developer.loaded, developer.verified]);
     const refreshFavorites = import_react20.default.useCallback(async () => {
       const seq = ++favSeqRef.current;
       setFavLoading(true);
@@ -19635,6 +19672,223 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === usedSeqRef.current) setUsedLoading(false);
       }
     }, []);
+    const purgeNsfwBasket = import_react20.default.useCallback(() => {
+      setBasket((prev) => {
+        const nextSlots = {};
+        let changed = false;
+        for (const key of ["character", "portrait", "costume", "pose"]) {
+          const item = prev.slots[key];
+          if (!item) continue;
+          if (item.is_nsfw) changed = true;
+          else nextSlots[key] = item;
+        }
+        if (!changed) return prev;
+        return Object.assign({}, prev, { slots: nextSlots });
+      });
+    }, []);
+    const clearNsfwClientState = import_react20.default.useCallback(() => {
+      setItems((prev) => Array.isArray(prev) ? prev.filter((item) => !item.is_nsfw && !item.isNsfw) : prev);
+      setFavorites((prev) => prev.filter((item) => !item.is_nsfw && !item.isNsfw));
+      setUsedItems((prev) => prev.filter((item) => !item.is_nsfw && !item.isNsfw));
+      purgeNsfwBasket();
+    }, [purgeNsfwBasket]);
+    const lockDeveloperLocal = import_react20.default.useCallback((message, opts = {}) => {
+      devVerifiedRef.current = false;
+      devStatusSeqRef.current += 1;
+      searchSeqRef.current += 1;
+      detailSeqRef.current += 1;
+      recipeSeqRef.current += 1;
+      favSeqRef.current += 1;
+      usedSeqRef.current += 1;
+      setLoading(false);
+      setFavLoading(false);
+      setUsedLoading(false);
+      setRecipeBusy(false);
+      setSheetBusy(false);
+      setSendBusy("");
+      setDeveloper((prev) => ({
+        loaded: true,
+        verified: false,
+        login: "",
+        repoUrl: prev && prev.repoUrl || DEVELOPER_REPO_URL
+      }));
+      setSfwOnly(true);
+      setSfwMenuOpen(false);
+      setDetailModal(null);
+      setDevDialogOpen(false);
+      setDevBusy(false);
+      setDevError(null);
+      setDevNotStarred("");
+      clearNsfwClientState();
+      setSearchEpoch((value) => value + 1);
+      try {
+        window.localStorage.removeItem(SFW_KEY);
+      } catch {
+      }
+      if (opts.refresh !== false) {
+        refreshFavorites();
+        refreshUsed();
+      }
+      if (message && flashRef.current) flashRef.current(message, c.warn);
+    }, [clearNsfwClientState, refreshFavorites, refreshUsed]);
+    const refreshDeveloperStatus = import_react20.default.useCallback(async () => {
+      const seq = ++devStatusSeqRef.current;
+      try {
+        const data = await call("GET", "/inspiration/developer");
+        if (!mountedRef.current || seq !== devStatusSeqRef.current) return;
+        const verified = Boolean(data && data.verified === true);
+        if (verified) {
+          devVerifiedRef.current = true;
+          setDeveloper({
+            loaded: true,
+            verified: true,
+            login: String(data.login || ""),
+            repoUrl: String(data.repoUrl || DEVELOPER_REPO_URL)
+          });
+          setDevDialogOpen(false);
+          setDevBusy(false);
+          setDevError(null);
+          setDevNotStarred("");
+          setSfwOnly(readSavedSfw());
+          refreshFavorites();
+          refreshUsed();
+        } else {
+          if (devVerifiedRef.current) {
+            lockDeveloperLocal();
+            return;
+          }
+          setDeveloper((prev) => ({
+            loaded: true,
+            verified: false,
+            login: "",
+            repoUrl: String(data && data.repoUrl || prev && prev.repoUrl || DEVELOPER_REPO_URL)
+          }));
+          setSfwOnly(true);
+          setSfwMenuOpen(false);
+          setDetailModal(null);
+          clearNsfwClientState();
+          try {
+            window.localStorage.removeItem(SFW_KEY);
+          } catch {
+          }
+        }
+      } catch {
+        if (!mountedRef.current || seq !== devStatusSeqRef.current) return;
+        if (devVerifiedRef.current) {
+          lockDeveloperLocal();
+          return;
+        }
+        setDeveloper((prev) => ({ loaded: true, verified: false, login: "", repoUrl: prev && prev.repoUrl || DEVELOPER_REPO_URL }));
+        setSfwOnly(true);
+        setSfwMenuOpen(false);
+        setDetailModal(null);
+        clearNsfwClientState();
+        try {
+          window.localStorage.removeItem(SFW_KEY);
+        } catch {
+        }
+      }
+    }, [refreshFavorites, refreshUsed, clearNsfwClientState, lockDeveloperLocal]);
+    const describeDevError = /* @__PURE__ */ __name((err) => {
+      const code = String(err && err.payload && err.payload.code || "");
+      if (code === "gh_missing") {
+        return tr(
+          "未找到本机 GitHub CLI（gh）。请先安装 GitHub CLI 并执行 gh auth login，再重试。",
+          "GitHub CLI (gh) was not found. Install GitHub CLI and run gh auth login, then retry."
+        );
+      }
+      if (code === "gh_unauthenticated") {
+        return tr(
+          "本机 gh 尚未登录 GitHub。请在终端运行 gh auth login 后重试。",
+          "The local gh CLI is not signed in. Run gh auth login in a terminal, then retry."
+        );
+      }
+      if (code === "gh_timeout") {
+        return tr("验证超时，请检查网络后重试。", "Verification timed out. Check your network and retry.");
+      }
+      if (code === "invalid_response") {
+        return tr(
+          "GitHub CLI 返回了无法识别的验证结果，请更新 gh 后重试。",
+          "GitHub CLI returned an unexpected verification result. Update gh and retry."
+        );
+      }
+      if (code === "gh_failed") {
+        return tr(
+          "GitHub CLI 验证失败，请检查网络或 gh 登录状态后重试。",
+          "Verification failed. Check your network or gh sign-in, then retry."
+        );
+      }
+      return tr("验证失败：", "Verification failed: ") + String(err && err.message || err);
+    }, "describeDevError");
+    const openDeveloperDialog = /* @__PURE__ */ __name(() => {
+      setDevError(null);
+      setDevNotStarred("");
+      setDevDialogOpen(true);
+    }, "openDeveloperDialog");
+    const verifyDeveloper = /* @__PURE__ */ __name(async () => {
+      if (devBusy) return;
+      const seq = ++devStatusSeqRef.current;
+      setDevBusy(true);
+      setDevError(null);
+      setDevNotStarred("");
+      try {
+        if (devRevokeRef.current) {
+          try {
+            await devRevokeRef.current;
+          } catch {
+          }
+          if (!mountedRef.current || seq !== devStatusSeqRef.current) return;
+        }
+        const res = await call("POST", "/inspiration/developer/authorize", { consent: true });
+        if (!mountedRef.current || seq !== devStatusSeqRef.current) return;
+        setDevBusy(false);
+        if (res && res.verified) {
+          devVerifiedRef.current = true;
+          setDeveloper({
+            loaded: true,
+            verified: true,
+            login: String(res.login || ""),
+            repoUrl: String(res.repoUrl || DEVELOPER_REPO_URL)
+          });
+          setSfwOnly(true);
+          setDevDialogOpen(false);
+          setSfwMenuOpen(true);
+          refreshFavorites();
+          refreshUsed();
+          if (flashRef.current) {
+            flashRef.current(tr("开发者模式已开启，内容安全设置已显示", "Developer mode enabled — content safety settings revealed"), c.ok);
+          }
+        } else {
+          setDevNotStarred(String(res && res.login || ""));
+        }
+      } catch (err) {
+        if (!mountedRef.current || seq !== devStatusSeqRef.current) return;
+        setDevBusy(false);
+        setDevError(describeDevError(err));
+      }
+    }, "verifyDeveloper");
+    const exitDeveloperMode = /* @__PURE__ */ __name(async () => {
+      lockDeveloperLocal(tr("已退出开发者模式，SFW 安全模式已重新锁定", "Developer mode exited — SFW safe mode is locked on again"), { refresh: false });
+      const revokePromise = call("POST", "/inspiration/developer/revoke", {}).catch(() => {
+      });
+      devRevokeRef.current = revokePromise;
+      try {
+        await revokePromise;
+      } finally {
+        if (devRevokeRef.current === revokePromise) devRevokeRef.current = null;
+      }
+      if (!mountedRef.current) return;
+      refreshFavorites();
+      refreshUsed();
+    }, "exitDeveloperMode");
+    const handleDeveloperLocked = import_react20.default.useCallback((err) => {
+      if (!(err && err.payload && err.payload.code === "developer_mode_required")) return false;
+      lockDeveloperLocal(tr("开发者模式已失效，已切回 SFW 安全模式", "Developer mode expired — switched back to SFW safe mode"));
+      return true;
+    }, [lockDeveloperLocal]);
+    import_react20.default.useEffect(() => {
+      refreshDeveloperStatus();
+    }, [refreshDeveloperStatus]);
     const refreshCacheInfo = import_react20.default.useCallback(async () => {
       const seq = ++cacheSeqRef.current;
       try {
@@ -19724,17 +19978,18 @@ You can let the plugin move the path and save, or continue saving with the curre
         setTotalMatched(Number(res && res.total_matched) || 0);
       }).catch((err) => {
         if (!mountedRef.current || seq !== searchSeqRef.current) return;
+        if (handleDeveloperLocked(err)) return;
         setItems([]);
         setTotalMatched(0);
         setErrorMsg(String(err && err.message || err));
       }).finally(() => {
         if (mountedRef.current && seq === searchSeqRef.current) setLoading(false);
       });
-    }, [searchTerm, offset, sfwOnly, filters]);
+    }, [searchTerm, offset, sfwOnly, filters, handleDeveloperLocked]);
     import_react20.default.useEffect(() => {
       if (subTab === "favorites" || subTab === "used") return;
       fetchSearch(subTab, { random: randomTick > 0 });
-    }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, fetchSearch]);
+    }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, searchEpoch, fetchSearch]);
     const switchSubTab = /* @__PURE__ */ __name((next) => {
       if (next === subTab) return;
       searchSeqRef.current += 1;
@@ -19925,7 +20180,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (flashRef.current) flashRef.current(tr("已保存到灵感收藏夹", "Saved to inspiration favorites"), c.ok);
         }
       } catch (err) {
-        if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
+        if (!handleDeveloperLocked(err) && flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       }
     }, "toggleFavoriteItem");
     const saveBasketRecipeFavorite = /* @__PURE__ */ __name(async () => {
@@ -19954,7 +20209,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         setFavSaveName("");
         if (flashRef.current) flashRef.current(tr("已保存当前配方到收藏夹", "Saved recipe to favorites"), c.ok);
       } catch (err) {
-        if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
+        if (!handleDeveloperLocked(err) && flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       }
     }, "saveBasketRecipeFavorite");
     const deleteFavoriteById = /* @__PURE__ */ __name(async (id) => {
@@ -20059,7 +20314,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (flashRef.current) flashRef.current(tr("已生成搭配配方与提示词", "Recipe and prompt generated"), c.ok);
       } catch (err) {
         if (mountedRef.current && seq === recipeSeqRef.current && flashRef.current) {
-          flashRef.current(String(err && err.message || err), c.error);
+          if (!handleDeveloperLocked(err)) flashRef.current(String(err && err.message || err), c.error);
         }
       } finally {
         if (mountedRef.current && seq === recipeSeqRef.current) setRecipeBusy(false);
@@ -20104,6 +20359,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         setDetailModal((prev) => prev ? Object.assign({}, prev, { loading: false, detail }) : null);
       }).catch((err) => {
         if (!mountedRef.current || seq !== detailSeqRef.current) return;
+        if (handleDeveloperLocked(err)) return;
         setDetailModal((prev) => prev ? Object.assign({}, prev, { loading: false, error: String(err && err.message || err) }) : null);
       });
     }, "openDetail");
@@ -20135,6 +20391,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         });
         setDetailModal(null);
       } catch (err) {
+        if (handleDeveloperLocked(err)) return;
         if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       } finally {
         if (mountedRef.current) setSendBusy("");
@@ -20195,7 +20452,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ["used", tr("使用过", "Used"), usedTabCount || null],
       ["favorites", tr("收藏夹", "Favorites"), favTabCount || null]
     ];
-    const sfwMenu = sfwMenuOpen ? h(
+    const sfwMenu = sfwMenuOpen && developer.verified ? h(
       "div",
       { className: "tw-insp-popover", role: "dialog", "aria-label": tr("内容安全筛选", "Content safety filter") },
       h("div", { className: "tw-insp-pop-title" }, tr("内容安全筛选", "Content Safety Filter")),
@@ -20219,6 +20476,10 @@ You can let the plugin move the path and save, or continue saving with the curre
             setOffset(0);
             if (nextSfw) {
               setFilters((prev) => Object.assign({}, prev, { category: "", system: "" }));
+              recipeSeqRef.current += 1;
+              setRecipeBusy(false);
+              setSheetBusy(false);
+              purgeNsfwBasket();
             }
           }, "onChange")
         }),
@@ -20228,6 +20489,21 @@ You can let the plugin move the path and save, or continue saving with the curre
         "div",
         { className: "tw-insp-pop-foot" },
         h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen(false), "onClick") }, tr("完成", "Done"))
+      ),
+      h(
+        "div",
+        { className: "tw-insp-pop-dev" },
+        h(
+          "span",
+          { className: "tw-insp-pop-dev-id" },
+          h(LockIcon, { size: 12 }),
+          tr("开发者模式", "Developer mode") + (developer.login ? " · @" + developer.login : "")
+        ),
+        h("button", {
+          type: "button",
+          className: "tw-insp-btn is-quiet is-danger is-small",
+          onClick: exitDeveloperMode
+        }, tr("退出并重新锁定", "Exit & lock"))
       )
     ) : null;
     const topBar = h(
@@ -20256,20 +20532,37 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { ref: sfwWrapRef, style: { position: "relative" } },
-          h(
+          developer.verified ? h(
+            import_react20.default.Fragment,
+            null,
+            h(
+              "button",
+              {
+                type: "button",
+                className: "tw-insp-sfw" + (sfwOnly ? " is-on" : " is-off"),
+                title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
+                "aria-haspopup": "dialog",
+                "aria-expanded": sfwMenuOpen ? "true" : "false",
+                onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen((v) => !v), "onClick")
+              },
+              h("span", { className: "tw-insp-sfw-dot", "aria-hidden": true }),
+              sfwOnly ? tr("SFW 安全模式：开", "SFW safe mode: on") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")
+            ),
+            sfwMenu
+          ) : h(
             "button",
             {
               type: "button",
-              className: "tw-insp-sfw" + (sfwOnly ? " is-on" : " is-off"),
-              title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
+              className: "tw-insp-sfw tw-insp-dev-entry",
+              title: tr("需要验证 GitHub Star 后开启", "Verify a GitHub star to unlock"),
               "aria-haspopup": "dialog",
-              "aria-expanded": sfwMenuOpen ? "true" : "false",
-              onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen((v) => !v), "onClick")
+              "aria-expanded": devDialogOpen ? "true" : "false",
+              "aria-label": tr("开发者模式：验证 GitHub Star 后显示内容安全设置", "Developer mode: verify your GitHub star to show content safety settings"),
+              onClick: openDeveloperDialog
             },
-            h("span", { className: "tw-insp-sfw-dot", "aria-hidden": true }),
-            sfwOnly ? tr("SFW 安全模式：开", "SFW safe mode: on") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")
-          ),
-          sfwMenu
+            h(LockIcon, { size: 13 }),
+            tr("开发者模式", "Developer mode")
+          )
         )
       )
     );
@@ -21152,6 +21445,118 @@ You can let the plugin move the path and save, or continue saving with the curre
         )
       );
     })()) : null;
+    const developerOverlay = devDialogOpen ? h("div", {
+      className: "tw-insp-modal-backdrop",
+      onClick: /* @__PURE__ */ __name((e) => {
+        if (e.target === e.currentTarget && !devBusy) setDevDialogOpen(false);
+      }, "onClick")
+    }, h(
+      "div",
+      {
+        className: "tw-insp-modal tw-insp-dev-modal",
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-label": tr("开发者模式", "Developer mode"),
+        "aria-describedby": "tw-insp-dev-desc"
+      },
+      h(
+        "div",
+        { className: "tw-insp-modal-head" },
+        h(
+          "div",
+          { className: "tw-insp-modal-heading" },
+          h(
+            "div",
+            { className: "tw-insp-modal-titleline" },
+            h("span", { className: "tw-insp-modal-type" }, h(LockIcon, { size: 11 }), tr("Star 验证", "Star check")),
+            h("div", { className: "tw-insp-modal-title" }, tr("开发者模式", "Developer mode"))
+          ),
+          h(
+            "div",
+            { className: "tw-insp-modal-sub" },
+            tr("保护内容安全设置，普通浏览不受影响", "Protects the content safety setting; normal browsing is unaffected")
+          )
+        ),
+        h("button", {
+          type: "button",
+          className: "tw-insp-iconbtn is-lg",
+          title: tr("关闭", "Close"),
+          "aria-label": tr("关闭", "Close"),
+          disabled: devBusy,
+          onClick: /* @__PURE__ */ __name(() => setDevDialogOpen(false), "onClick")
+        }, h(CloseIcon, { size: 16 }))
+      ),
+      h(
+        "div",
+        { className: "tw-insp-dev-lead", id: "tw-insp-dev-desc" },
+        tr(
+          "内容安全设置默认锁定为 SFW 安全模式；只有通过 GitHub Star 验证后才会显示。",
+          "Content safety settings are locked to SFW safe mode by default and appear only after GitHub star verification."
+        )
+      ),
+      h(
+        "div",
+        { className: "tw-insp-dev-box" },
+        h(
+          "div",
+          null,
+          tr(
+            "点击「允许并验证」后，Tela 会在本机调用 GitHub CLI（gh），读取当前登录的 GitHub 账号，并查询该账号是否已给 ",
+            'When you choose "Allow & verify", Tela runs your local GitHub CLI (gh) to read the signed-in GitHub account and check whether it has starred '
+          ),
+          h("strong", null, "GDWhisper/dsh-tela"),
+          tr(
+            " 点了 Star。Tela 不会读取或上传你的 GitHub Token；验证结果仅在本次 DSH 运行期间保留，重启后自动重新锁定。",
+            ". Tela never reads or uploads your GitHub token. The result is kept only for this DSH run; restarting re-locks it."
+          )
+        ),
+        h("a", {
+          className: "tw-insp-dev-repo",
+          href: developer.repoUrl || DEVELOPER_REPO_URL,
+          target: "_blank",
+          rel: "noreferrer noopener"
+        }, tr("在 GitHub 打开项目 ↗", "Open the repository on GitHub ↗"))
+      ),
+      h(
+        "div",
+        { className: "tw-insp-dev-note" },
+        tr(
+          "开发者模式只校验 Star，不是年龄或身份验证；请确认你已成年并遵守当地法律法规。",
+          "Developer mode only checks a star; it is not age or identity verification. Make sure you are an adult and follow local laws."
+        )
+      ),
+      devNotStarred ? h(
+        "div",
+        { className: "tw-insp-dev-error is-warn", role: "status" },
+        h(InfoIcon, { size: 15 }),
+        h("span", null, tr(
+          "当前 GitHub 账号 @" + devNotStarred + " 尚未给本项目点 Star。点 Star 后再重新验证。",
+          "The GitHub account @" + devNotStarred + " has not starred this project yet. Star it, then verify again."
+        ))
+      ) : null,
+      devError ? h(
+        "div",
+        { className: "tw-insp-dev-error", role: "alert" },
+        h(InfoIcon, { size: 15 }),
+        h("span", null, devError)
+      ) : null,
+      h(
+        "div",
+        { className: "tw-insp-dev-foot" },
+        h("button", {
+          type: "button",
+          className: "tw-insp-btn",
+          disabled: devBusy,
+          onClick: /* @__PURE__ */ __name(() => setDevDialogOpen(false), "onClick")
+        }, devNotStarred || devError ? tr("关闭", "Close") : tr("取消", "Cancel")),
+        h("button", {
+          type: "button",
+          className: "tw-insp-btn is-primary",
+          disabled: devBusy,
+          onClick: verifyDeveloper
+        }, devBusy ? tr("正在验证…", "Verifying…") : devNotStarred || devError ? tr("重新验证", "Verify again") : tr("允许并验证", "Allow & verify"))
+      )
+    )) : null;
     const renderEmpty = /* @__PURE__ */ __name((icon, title, text, action, isError) => h(
       "div",
       { className: "tw-insp-empty" + (isError ? " is-error" : "") },
@@ -21274,7 +21679,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           )
         )
       ),
-      detailOverlay
+      detailOverlay,
+      developerOverlay
     );
   }
   __name(InspirationTabView, "InspirationTabView");
@@ -25311,7 +25717,11 @@ You can let the plugin move the path and save, or continue saving with the curre
           refs,
           slots: meta && meta.slots ? meta.slots : {}
         }).then(() => setInspUsedTick((v) => v + 1)).catch((err) => {
-          flash(en ? "Failed to save used index: " + String(err && err.message || err) : "未能保存使用记录：" + String(err && err.message || err), c.warn);
+          if (err && err.payload && err.payload.code === "developer_mode_required") {
+            flash(en ? "Developer mode is not verified; the 18+ history entry was not saved." : "开发者模式未验证，未写入 18+ 使用记录。", c.warn);
+          } else {
+            flash(en ? "Failed to save used index: " + String(err && err.message || err) : "未能保存使用记录：" + String(err && err.message || err), c.warn);
+          }
         });
       }, "recordUsedIndex");
       const downloaded = [];
@@ -25322,7 +25732,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             id: it.id,
             url: it.image_url,
             variant: it.variant === "depth" ? "depth" : "default",
-            label: it.label || ""
+            label: it.label || "",
+            is_nsfw: Boolean(it.is_nsfw)
           }))
         });
         const files = Array.isArray(out && out.files) ? out.files : [];

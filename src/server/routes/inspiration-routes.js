@@ -9,6 +9,28 @@ export function createRoutes(ctx) {
     if (!insp) return sendJson(res, 503, { error: '灵感服务尚未就绪' })
 
     try {
+      if (sub === '/inspiration/developer' && method === 'GET') {
+        if (!services.developerMode) return sendJson(res, 503, { error: '开发者模式服务尚未就绪' })
+        return sendJson(res, 200, services.developerMode.status())
+      }
+
+      if (sub === '/inspiration/developer/authorize' && method === 'POST') {
+        if (!services.developerMode) return sendJson(res, 503, { error: '开发者模式服务尚未就绪' })
+        // The request must carry the same explicit consent the modal collects;
+        // malformed JSON still reaches the outer 400 handler.
+        const body = await readJsonBody(req)
+        if (!body || body.consent !== true) {
+          return sendJson(res, 400, { error: '需要用户明确授权后才能验证 GitHub Star', code: 'consent_required' })
+        }
+        return sendJson(res, 200, await services.developerMode.verify())
+      }
+
+      if (sub === '/inspiration/developer/revoke' && method === 'POST') {
+        if (!services.developerMode) return sendJson(res, 503, { error: '开发者模式服务尚未就绪' })
+        await readJsonBody(req).catch(() => ({}))
+        return sendJson(res, 200, services.developerMode.revoke())
+      }
+
       if (sub === '/inspiration/stats' && method === 'GET') {
         const force = url.searchParams.get('refresh') === '1'
         return sendJson(res, 200, await insp.getStats(force))
@@ -105,7 +127,9 @@ export function createRoutes(ctx) {
       }
       const msg = String((error && error.message) || error)
       const status = Number.isInteger(error && error.status) ? error.status : 502
-      return sendJson(res, status, { error: msg })
+      const code = error && typeof error.code === 'string' && /^[a-z][a-z0-9_]{1,48}$/i.test(error.code)
+        ? error.code : ''
+      return sendJson(res, status, code ? { error: msg, code } : { error: msg })
     }
   }
 }

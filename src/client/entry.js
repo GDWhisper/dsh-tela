@@ -2347,9 +2347,15 @@ return Boolean(
         slots: meta && meta.slots ? meta.slots : {},
       }).then(() => setInspUsedTick((v) => v + 1))
         .catch((err) => {
-          flash(en
-            ? ('Failed to save used index: ' + String((err && err.message) || err))
-            : ('未能保存使用记录：' + String((err && err.message) || err)), c.warn)
+          if (err && err.payload && err.payload.code === 'developer_mode_required') {
+            flash(en
+              ? 'Developer mode is not verified; the 18+ history entry was not saved.'
+              : '开发者模式未验证，未写入 18+ 使用记录。', c.warn)
+          } else {
+            flash(en
+              ? ('Failed to save used index: ' + String((err && err.message) || err))
+              : ('未能保存使用记录：' + String((err && err.message) || err)), c.warn)
+          }
         })
     }
     const downloaded = []
@@ -2361,6 +2367,7 @@ return Boolean(
           url: it.image_url,
           variant: it.variant === 'depth' ? 'depth' : 'default',
           label: it.label || '',
+          is_nsfw: Boolean(it.is_nsfw),
         })),
       })
       const files = Array.isArray(out && out.files) ? out.files : []

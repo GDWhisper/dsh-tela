@@ -60,9 +60,10 @@ const TYPE_FROM_EXT = {
   '.avif': 'image/avif',
 }
 
-function httpError(status, message) {
+function httpError(status, message, code) {
   const err = new Error(message)
   err.status = status
+  if (code) err.code = code
   return err
 }
 
@@ -453,11 +454,14 @@ async function readStreamWithLimit(resp, maxBytes) {
   return Buffer.concat(chunks, total)
 }
 
-export function createInspirationService(ctx) {
+export function createInspirationService(ctx, options = {}) {
   const { state, services } = ctx
   const fetchFn = ctx.fetchFn || globalThis.fetch
   const getFavoritesFile = ctx.getFavoritesFile || (() => state.INSPIRATION_FILE || '')
   const getInputDir = ctx.getInputDir || (() => state.INPUT_DIR || '')
+  const isDeveloperUnlocked = typeof options.isDeveloperUnlocked === 'function'
+    ? options.isDeveloperUnlocked
+    : () => false
   const diag = (msg) => {
     try { services?.telemetry?.diag?.(msg) } catch { /* ignore */ }
   }
@@ -472,6 +476,136 @@ export function createInspirationService(ctx) {
   let proxyCacheBytes = 0
   let favChain = Promise.resolve()
   let rpcId = 1
+
+  // Safe mode is enforced server-side, not only by hiding the UI control.
+  // The developer gate covers 18+ search/recipe requests, details, downloads,
+  // proxies, and 18+ favorites/history entries; cleanup operations stay open.
+  // Session-local indexes let us deny content already identified as 18+ even
+  // when a later request omits its is_nsfw flag. Resources never observed by
+  // this service cannot be classified from an allowlisted URL alone.
+  const nsfwUrls = new Set()
+  const nsfwKeys = new Set()
+  const NSFW_URL_FIELDS = ['image_url', 'thumbnail_url', 'mannequin_url', 'depth_url', 'depth_thumbnail_url']
+
+  function assetKey(type, id) {
+    const t = cleanStr(type, 20)
+    const i = cleanStr(id, 100)
+    return t && i ? t + ':' + i : ''
+  }
+
+  function rememberNsfwItem(item, force = false) {
+    if (!item || typeof item !== 'object') return
+    if (!(force || item.is_nsfw || item.isNsfw)) return
+    for (const field of NSFW_URL_FIELDS) {
+      const url = cleanStr(item[field], 500)
+      if (url) nsfwUrls.add(url)
+    }
+    const key = assetKey(item.type, item.itemId || item.id)
+    if (key) nsfwKeys.add(key)
+    if (Array.isArray(item.all_angles)) {
+      for (const angle of item.all_angles) {
+        if (!angle || typeof angle !== 'object') continue
+        rememberNsfwItem(Object.assign({}, angle, {
+          type: item.type,
+          id: angle.id || angle.itemId,
+          is_nsfw: true,
+        }), true)
+      }
+    }
+  }
+
+  function rememberNsfwEntry(entry) {
+    if (!entry || typeof entry !== 'object') return
+    const flagged = Boolean(entry.is_nsfw || entry.isNsfw)
+    if (flagged) rememberNsfwItem(entry, true)
+    const refs = []
+    if (Array.isArray(entry.refs)) refs.push(...entry.refs)
+    if (entry.slots && typeof entry.slots === 'object') refs.push(...Object.values(entry.slots))
+    for (const ref of refs) {
+      if (ref && (flagged || ref.is_nsfw || ref.isNsfw)) rememberNsfwItem(ref, true)
+    }
+  }
+
+  function rememberNsfwList(list) {
+    if (!Array.isArray(list)) return
+    for (const item of list) rememberNsfwItem(item)
+  }
+
+  function rememberNsfwFromDetail(data) {
+    if (!data || typeof data !== 'object') return
+    rememberNsfwItem(data)
+    if (data.item && typeof data.item === 'object') rememberNsfwItem(data.item)
+  }
+
+  function rememberNsfwFromRecipe(data) {
+    if (!data || typeof data !== 'object') return
+    rememberNsfwList(data.reference_images)
+    rememberNsfwList(data.refs)
+  }
+
+  function rememberNsfwStore(store) {
+    for (const item of store.items || []) rememberNsfwEntry(item)
+    for (const entry of store.used || []) rememberNsfwEntry(entry)
+  }
+
+  function itemLooksNsfw(item) {
+    if (!item || typeof item !== 'object') return false
+    if (item.is_nsfw || item.isNsfw) return true
+    const key = assetKey(item.type, item.itemId || item.id)
+    if (key && nsfwKeys.has(key)) return true
+    if (NSFW_URL_FIELDS.some((field) => nsfwUrls.has(cleanStr(item[field], 500)))) return true
+    return nsfwUrls.has(cleanStr(item.url, 500))
+  }
+
+  function entryLooksNsfw(entry) {
+    if (!entry || typeof entry !== 'object') return false
+    if (entry.is_nsfw || entry.isNsfw) return true
+    if (itemLooksNsfw(entry)) return true
+    const refs = []
+    if (Array.isArray(entry.refs)) refs.push(...entry.refs)
+    if (entry.slots && typeof entry.slots === 'object') refs.push(...Object.values(entry.slots))
+    return refs.some((ref) => itemLooksNsfw(ref))
+  }
+
+  function sanitizeSearchResult(data) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.items)) return data
+    if (isDeveloperUnlocked()) return data
+    const items = data.items.filter((item) => !itemLooksNsfw(item))
+    if (items.length === data.items.length) return data
+    const out = Object.assign({}, data, { items })
+    if (Number.isFinite(Number(data.total_matched))) {
+      out.total_matched = Math.max(0, Number(data.total_matched) - (data.items.length - items.length))
+    }
+    return out
+  }
+
+  function sanitizeRecipeResult(data) {
+    if (!data || typeof data !== 'object' || isDeveloperUnlocked()) return data
+    let changed = false
+    const out = Object.assign({}, data)
+    for (const field of ['reference_images', 'refs']) {
+      if (!Array.isArray(data[field])) continue
+      const kept = data[field].filter((item) => !itemLooksNsfw(item))
+      if (kept.length !== data[field].length) {
+        out[field] = kept
+        changed = true
+      }
+    }
+    return changed ? out : data
+  }
+
+  function requireDeveloperForNsfw(enabled) {
+    if (!enabled || isDeveloperUnlocked()) return
+    throw httpError(403, '开发者模式未验证，无法关闭 SFW 安全模式', 'developer_mode_required')
+  }
+
+  function visibleFavorites(items) {
+    return isDeveloperUnlocked() ? items : items.filter((item) => !entryLooksNsfw(item))
+  }
+
+  function visibleUsed(items) {
+    return isDeveloperUnlocked() ? items : items.filter((item) => !entryLooksNsfw(item))
+  }
 
   async function callMcpTool(toolName, args, timeoutMs = 20000) {
     const id = rpcId++
@@ -521,20 +655,26 @@ export function createInspirationService(ctx) {
   }
 
   async function search(body) {
+    const wantsNsfw = Boolean(body && body.includeNsfw)
+    requireDeveloperForNsfw(wantsNsfw)
     const { kind, toolName, args } = validateSearchParams(body)
     const cacheKey = `${toolName}:${JSON.stringify(args)}`
     const now = Date.now()
     if (!args.random) {
       const cached = searchCache.get(cacheKey)
       if (cached && (now - cached.at) < SEARCH_TTL_MS) {
-        return Object.assign({ kind }, cached.data)
+        rememberNsfwList(cached.data && cached.data.items)
+        return Object.assign({ kind }, sanitizeSearchResult(cached.data))
       }
     }
     const data = await callMcpTool(toolName, args)
+    rememberNsfwList(data && data.items)
+    requireDeveloperForNsfw(wantsNsfw)
+    const safeData = sanitizeSearchResult(data)
     if (!args.random) {
-      setBoundedCache(searchCache, cacheKey, { at: now, data }, MAX_SEARCH_CACHE)
+      setBoundedCache(searchCache, cacheKey, { at: now, data: safeData }, MAX_SEARCH_CACHE)
     }
-    return Object.assign({ kind }, data)
+    return Object.assign({ kind }, safeData)
   }
 
   async function getItemDetail(type, id, useDepth = false) {
@@ -545,6 +685,8 @@ export function createInspirationService(ctx) {
     const now = Date.now()
     const cached = detailCache.get(cacheKey)
     if (cached && (now - cached.at) < DETAIL_TTL_MS) {
+      rememberNsfwFromDetail(cached.data)
+      requireDeveloperForNsfw(itemLooksNsfw(cached.data) || itemLooksNsfw(cached.data && cached.data.item))
       return cached.data
     }
     const data = await callMcpTool('get_item_detail', {
@@ -553,12 +695,15 @@ export function createInspirationService(ctx) {
       use_depth: Boolean(useDepth),
       include_image: false,
     })
+    rememberNsfwFromDetail(data)
+    requireDeveloperForNsfw(itemLooksNsfw(data) || itemLooksNsfw(data && data.item))
     setBoundedCache(detailCache, cacheKey, { at: now, data }, MAX_DETAIL_CACHE)
     return data
   }
 
   async function composeRecipe(body) {
     const raw = body && typeof body === 'object' ? body : {}
+    requireDeveloperForNsfw(Boolean(raw.includeNsfw))
     const args = {
       use_depth: Boolean(raw.useDepth),
       style_preset: INSPIRATION_STYLE_PRESETS.includes(raw.stylePreset) ? raw.stylePreset : 'realistic',
@@ -572,7 +717,10 @@ export function createInspirationService(ctx) {
     if (raw.poseId) args.pose_id = cleanStr(raw.poseId, 100)
     if (raw.mode === 'character' || raw.mode === 'mix') args.mode = raw.mode
     if (raw.random) args.random = true
-    return callMcpTool('compose_character_recipe', args)
+    const data = await callMcpTool('compose_character_recipe', args)
+    rememberNsfwFromRecipe(data)
+    requireDeveloperForNsfw(Boolean(raw.includeNsfw))
+    return sanitizeRecipeResult(data)
   }
 
   async function buildSheetPrompt(body) {
@@ -639,6 +787,7 @@ export function createInspirationService(ctx) {
       throw httpError(400, '不支持的图片来源域名')
     }
     const key = String(rawUrl).trim()
+    requireDeveloperForNsfw(nsfwUrls.has(key))
     const cached = proxyCache.get(key)
     if (cached) {
       proxyCache.delete(key)
@@ -649,6 +798,7 @@ export function createInspirationService(ctx) {
     if (pending) return pending
     const work = fetchAllowedImage(key, 15000)
       .then((result) => {
+        requireDeveloperForNsfw(nsfwUrls.has(key))
         if (result.buffer.length <= 2 * 1024 * 1024) {
           while ((proxyCacheBytes + result.buffer.length > MAX_PROXY_CACHE_BYTES || proxyCache.size >= MAX_PROXY_CACHE_ENTRIES) && proxyCache.size > 0) {
             const oldestKey = proxyCache.keys().next().value
@@ -720,13 +870,16 @@ export function createInspirationService(ctx) {
   async function downloadAssets(items) {
     const list = Array.isArray(items) ? items.slice(0, 16) : []
     if (!list.length) throw httpError(400, '没有需要下载的参考图')
+    requireDeveloperForNsfw(list.some((item) => itemLooksNsfw(item)))
     const inputDir = getInputDir()
     if (!inputDir) throw httpError(400, '工作台输入目录尚未就绪')
     await fsp.mkdir(inputDir, { recursive: true })
     const files = []
     for (const item of list) {
+      requireDeveloperForNsfw(itemLooksNsfw(item))
       files.push(await downloadOneAsset(inputDir, item))
     }
+    requireDeveloperForNsfw(list.some((item) => itemLooksNsfw(item)))
     return { files }
   }
 
@@ -754,10 +907,12 @@ export function createInspirationService(ctx) {
     }
     const favList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : [])
     const usedList = Array.isArray(parsed?.used) ? parsed.used : []
-    return {
+    const store = {
       items: favList.map(sanitizeFavoriteEntry).filter(Boolean).slice(0, MAX_FAVORITES),
       used: usedList.map(sanitizeUsedEntry).filter(Boolean).slice(0, MAX_USED),
     }
+    rememberNsfwStore(store)
+    return store
   }
 
   async function writeStoreRaw(store) {
@@ -786,7 +941,7 @@ export function createInspirationService(ctx) {
 
   async function listFavorites() {
     const store = await readStoreRaw()
-    return store.items
+    return visibleFavorites(store.items)
   }
 
   async function saveFavorite(raw) {
@@ -794,6 +949,7 @@ export function createInspirationService(ctx) {
     if (!entry) throw httpError(400, '收藏条目无效或图片来源不受支持')
     return withFavLock(async () => {
       const store = await readStoreRaw()
+      requireDeveloperForNsfw(entryLooksNsfw(entry))
       const items = store.items
       const idx = items.findIndex((it) => it.id === entry.id)
       if (idx >= 0) {
@@ -802,8 +958,12 @@ export function createInspirationService(ctx) {
         items.unshift(entry)
       }
       const trimmed = items.slice(0, MAX_FAVORITES)
+      rememberNsfwEntry(entry)
       await writeStoreRaw({ items: trimmed, used: store.used })
-      return { item: entry, items: trimmed }
+      // A revoke can land while the write is awaiting disk. Never hand back an
+      // 18+ item as saved once the session is locked again.
+      const item = (isDeveloperUnlocked() || !entryLooksNsfw(entry)) ? entry : null
+      return { item, items: visibleFavorites(trimmed) }
     })
   }
 
@@ -814,13 +974,13 @@ export function createInspirationService(ctx) {
       const store = await readStoreRaw()
       const next = store.items.filter((it) => it.id !== cleanId)
       await writeStoreRaw({ items: next, used: store.used })
-      return { removed: store.items.length - next.length, items: next }
+      return { removed: store.items.length - next.length, items: visibleFavorites(next) }
     })
   }
 
   async function listUsed() {
     const store = await readStoreRaw()
-    return store.used
+    return visibleUsed(store.used)
   }
 
   async function recordUsed(raw) {
@@ -828,6 +988,7 @@ export function createInspirationService(ctx) {
     if (!entry) throw httpError(400, '使用记录无效或图片来源不受支持')
     return withFavLock(async () => {
       const store = await readStoreRaw()
+      requireDeveloperForNsfw(entryLooksNsfw(entry))
       const used = store.used
       const idx = used.findIndex((it) => it.id === entry.id)
       let merged = entry
@@ -843,8 +1004,10 @@ export function createInspirationService(ctx) {
       }
       used.unshift(merged)
       const trimmed = used.slice(0, MAX_USED)
+      rememberNsfwEntry(merged)
       await writeStoreRaw({ items: store.items, used: trimmed })
-      return { item: merged, used: trimmed }
+      const item = (isDeveloperUnlocked() || !entryLooksNsfw(merged)) ? merged : null
+      return { item, used: visibleUsed(trimmed) }
     })
   }
 
@@ -855,7 +1018,7 @@ export function createInspirationService(ctx) {
       const store = await readStoreRaw()
       const next = store.used.filter((it) => it.id !== cleanId)
       await writeStoreRaw({ items: store.items, used: next })
-      return { removed: store.used.length - next.length, used: next }
+      return { removed: store.used.length - next.length, used: visibleUsed(next) }
     })
   }
 

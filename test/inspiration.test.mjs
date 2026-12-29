@@ -16,6 +16,7 @@ import {
 } from '../src/server/inspiration.js'
 import { adaptInspirationPrompt } from '../src/server/inspiration-prompt.js'
 import { buildInspirationFavoriteItemPayload } from '../src/client/inspiration-favorite.js'
+import { createRoutes as createInspirationRoutes } from '../src/server/routes/inspiration-routes.js'
 import { __handleForTest } from '../index.js'
 
 async function invokeRoute(method, urlPath, body) {
@@ -42,6 +43,41 @@ async function invokeRoute(method, urlPath, body) {
   let json = null
   try { json = JSON.parse(raw) } catch { /* non-json */ }
   return { statusCode: res.statusCode, raw, json }
+}
+
+function createInspirationRouteHarness(services) {
+  const readJsonBody = async (req) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(Buffer.from(chunk))
+    const raw = Buffer.concat(chunks).toString('utf8').trim()
+    return raw ? JSON.parse(raw) : {}
+  }
+  const sendJson = (res, status, payload) => {
+    res.statusCode = status
+    res.end(JSON.stringify(payload))
+    return true
+  }
+  const route = createInspirationRoutes({ sendJson, readJsonBody, services })
+  return async (method, urlPath, body) => {
+    const raw = body === undefined ? '' : JSON.stringify(body)
+    const req = Readable.from(raw ? [Buffer.from(raw, 'utf8')] : [])
+    req.method = method
+    req.url = '/api/tela-workbench' + urlPath
+    req.headers = { 'content-type': 'application/json' }
+    const chunks = []
+    const res = {
+      statusCode: 0,
+      writeHead(code) { this.statusCode = code },
+      write(chunk) { chunks.push(Buffer.from(chunk)) },
+      end(chunk) { if (chunk !== undefined) chunks.push(Buffer.from(chunk)) },
+    }
+    const fullUrl = new URL(req.url, 'http://127.0.0.1')
+    await route(req, res, {}, fullUrl, urlPath.split('?')[0], method)
+    const text = Buffer.concat(chunks).toString('utf8')
+    let json = null
+    try { json = JSON.parse(text) } catch { /* non-json */ }
+    return { statusCode: res.statusCode, json }
+  }
 }
 
 test('isAllowedInspirationUrl enforces HTTPS and strict hostname allowlist', () => {
@@ -479,4 +515,331 @@ test('single-item favorite payload carries type and passes server sanitization',
   const legacy = Object.assign({}, payload)
   delete legacy.type
   assert.equal(sanitizeFavoriteEntry(legacy), null)
+})
+
+test('inspiration service enforces SFW server-side unless developer mode is verified', async () => {
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-insp-gate-'))
+  const storeFile = path.join(tmp, 'inspiration.json')
+  const inputDir = path.join(tmp, 'input')
+  const image = 'https://ai-pose-gallery.anhao.app/img/character/base.png'
+  const nsfwImage = 'https://ai-pose-gallery.anhao.app/img/pose/nsfw.png'
+  const safePoseImage = 'https://ai-pose-gallery.anhao.app/img/pose/safe.png'
+  const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const mcpCalls = []
+  const jsonRpc = (body, value) => new Response(JSON.stringify({
+    jsonrpc: '2.0', id: body.id,
+    result: { content: [{ type: 'text', text: JSON.stringify(value) }] },
+  }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const fetchFn = async (url, init = {}) => {
+    if (String(url).endsWith('/mcp')) {
+      const body = JSON.parse(init.body)
+      mcpCalls.push(body)
+      if (body.params.name === 'get_item_detail') {
+        return jsonRpc(body, { id: 'p-nsfw', type: 'pose', is_nsfw: true, image_url: nsfwImage })
+      }
+      if (body.params.name === 'search_poses') {
+        if (body.params.arguments && body.params.arguments.include_nsfw === false) {
+          return jsonRpc(body, { items: [{ id: 'p-safe', type: 'pose', is_nsfw: false, image_url: safePoseImage }], total_matched: 1 })
+        }
+        return jsonRpc(body, { items: [{ id: 'p-nsfw', type: 'pose', is_nsfw: true, image_url: nsfwImage }], total_matched: 1 })
+      }
+      if (body.params.name === 'compose_character_recipe') {
+        const include = Boolean(body.params.arguments && body.params.arguments.include_nsfw)
+        return jsonRpc(body, {
+          prompt: 'recipe prompt',
+          reference_images: include
+            ? [{ type: 'pose', id: 'p-nsfw', is_nsfw: true, image_url: nsfwImage }]
+            : [{ type: 'pose', id: 'p-safe', is_nsfw: false, image_url: safePoseImage }],
+        })
+      }
+    }
+    return new Response(fakePng, { status: 200, headers: { 'content-type': 'image/png' } })
+  }
+  let unlocked = false
+  const svc = createInspirationService({
+    state: {},
+    services: {},
+    fetchFn,
+    getFavoritesFile: () => storeFile,
+    getInputDir: () => inputDir,
+  }, { isDeveloperUnlocked: () => unlocked })
+  const isLocked = (err) => err.status === 403 && err.code === 'developer_mode_required'
+  const nsfwFav = {
+    id: 'item:portrait:nsfw', kind: 'item', type: 'portrait', itemId: 'nsfw',
+    name: 'NSFW portrait', image_url: nsfwImage, is_nsfw: true,
+  }
+  const nsfwUsed = {
+    kind: 'item', target: 'imgedit', name: 'NSFW pose', is_nsfw: true,
+    refs: [{ type: 'pose', id: 'nsfw', image_url: nsfwImage, is_nsfw: true }],
+  }
+  try {
+    // Locked by default: NSFW requests are rejected before any MCP/network call.
+    await assert.rejects(() => svc.search({ kind: 'pose', includeNsfw: true }), isLocked)
+    await assert.rejects(() => svc.composeRecipe({ includeNsfw: true, random: true }), isLocked)
+    await assert.rejects(() => svc.saveFavorite(nsfwFav), isLocked)
+    await assert.rejects(() => svc.recordUsed(nsfwUsed), isLocked)
+    await assert.rejects(() => svc.downloadAssets([{ type: 'pose', id: 'nsfw', url: nsfwImage, is_nsfw: true }]), isLocked)
+    assert.equal(mcpCalls.length, 0)
+    // Detail metadata is fetched, then rejected and left uncached because it is 18+.
+    await assert.rejects(() => svc.getItemDetail('pose', 'p-nsfw'), isLocked)
+    assert.equal(mcpCalls.length, 1)
+    // Once observed, an 18+ URL is denied through the image proxy and downloader
+    // even if a later caller omits the is_nsfw flag.
+    await assert.rejects(() => svc.proxyImage(nsfwImage), isLocked)
+    await assert.rejects(() => svc.downloadAssets([{ type: 'pose', id: 'p-nsfw', url: nsfwImage }]), isLocked)
+
+    // Safe items can still be stored while locked.
+    await svc.saveFavorite({
+      id: 'item:character:safe', kind: 'item', type: 'character', itemId: 'safe',
+      name: 'Safe', image_url: image,
+    })
+    await svc.recordUsed({
+      kind: 'item', target: 'imgedit', name: 'Safe',
+      refs: [{ type: 'character', id: 'safe', image_url: image }],
+    })
+
+    unlocked = true
+    await svc.saveFavorite(nsfwFav)
+    const savedUsed = await svc.recordUsed(nsfwUsed)
+    assert.equal(savedUsed.item.is_nsfw, true)
+
+    unlocked = false
+    assert.deepEqual((await svc.listFavorites()).map((item) => item.id), ['item:character:safe'])
+    assert.deepEqual((await svc.listUsed()).map((item) => item.id), ['used:item:character:safe'])
+
+    unlocked = true
+    assert.equal((await svc.listFavorites()).length, 2)
+    assert.equal((await svc.listUsed()).length, 2)
+    const searchOut = await svc.search({ kind: 'pose', includeNsfw: true })
+    assert.equal(searchOut.items[0].is_nsfw, true)
+    assert.equal(mcpCalls.find((call) => call.params.name === 'search_poses').params.arguments.include_nsfw, true)
+    await svc.composeRecipe({ includeNsfw: true, random: true })
+    assert.equal(mcpCalls.find((call) => call.params.name === 'compose_character_recipe').params.arguments.include_nsfw, true)
+    const detail = await svc.getItemDetail('pose', 'p-nsfw')
+    assert.equal(detail.is_nsfw, true)
+    const downloaded = await svc.downloadAssets([{ type: 'pose', id: 'nsfw', url: nsfwImage, is_nsfw: true }])
+    assert.ok(downloaded.files[0].path)
+
+    // Re-locking hides stored/cached 18+ material again.
+    unlocked = false
+    await assert.rejects(() => svc.getItemDetail('pose', 'p-nsfw'), isLocked)
+    await assert.rejects(() => svc.proxyImage(nsfwImage), isLocked)
+    await assert.rejects(() => svc.downloadAssets([{ type: 'pose', id: 'p-nsfw', url: nsfwImage }]), isLocked)
+    await assert.rejects(() => svc.saveFavorite({
+      id: 'item:portrait:nsfw-unflagged', kind: 'item', type: 'portrait', itemId: 'nsfw-unflagged',
+      name: 'Unflagged', image_url: nsfwImage,
+    }), isLocked)
+    await assert.rejects(() => svc.recordUsed({
+      kind: 'item', target: 'imgedit', name: 'Unflagged',
+      refs: [{ type: 'pose', id: 'p-nsfw', image_url: nsfwImage }],
+    }), isLocked)
+    assert.equal((await svc.listFavorites()).length, 1)
+    assert.equal((await svc.listUsed()).length, 1)
+    const safeSearch = await svc.search({ kind: 'pose' })
+    assert.equal(safeSearch.items.length, 1)
+    assert.equal(safeSearch.items[0].is_nsfw, false)
+    assert.equal(mcpCalls.filter((call) => call.params.name === 'search_poses').pop().params.arguments.include_nsfw, false)
+    const safeRecipe = await svc.composeRecipe({ random: true, includeNsfw: false })
+    assert.equal(safeRecipe.reference_images[0].is_nsfw, false)
+    const safeProxy = await svc.proxyImage(safePoseImage)
+    assert.ok(safeProxy.buffer.length > 0)
+  } finally {
+    await fsp.rm(tmp, { recursive: true, force: true })
+  }
+})
+
+test('revoking developer mode mid-flight blocks NSFW search/recipe replies and avoids cache poisoning', async () => {
+  const nsfwImage = 'https://ai-pose-gallery.anhao.app/img/pose/race-nsfw.png'
+  const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const gates = []
+  const calls = []
+  const jsonRpc = (body, value) => new Response(JSON.stringify({
+    jsonrpc: '2.0', id: body.id,
+    result: { content: [{ type: 'text', text: JSON.stringify(value) }] },
+  }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const fetchFn = async (url, init = {}) => {
+    if (!String(url).endsWith('/mcp')) {
+      return new Response(fakePng, { status: 200, headers: { 'content-type': 'image/png' } })
+    }
+    const body = JSON.parse(init.body)
+    calls.push(body.params.name)
+    await new Promise((resolve) => { gates.push(resolve) })
+    if (body.params.name === 'search_poses') {
+      return jsonRpc(body, { items: [{ id: 'race-nsfw', type: 'pose', is_nsfw: true, image_url: nsfwImage }], total_matched: 1 })
+    }
+    if (body.params.name === 'compose_character_recipe') {
+      return jsonRpc(body, {
+        prompt: 'race prompt',
+        reference_images: [{ type: 'pose', id: 'race-nsfw', is_nsfw: true, image_url: nsfwImage }],
+      })
+    }
+    return jsonRpc(body, {})
+  }
+  let unlocked = true
+  const svc = createInspirationService({
+    state: {},
+    services: {},
+    fetchFn,
+    getFavoritesFile: () => '',
+    getInputDir: () => '',
+  }, { isDeveloperUnlocked: () => unlocked })
+  const isLocked = (err) => err.status === 403 && err.code === 'developer_mode_required'
+
+  const first = svc.search({ kind: 'pose', includeNsfw: true })
+  assert.deepEqual(calls, ['search_poses'])
+  unlocked = false
+  gates.shift()()
+  await assert.rejects(() => first, isLocked)
+
+  // A new unlock must reach MCP again: the discarded response was not cached.
+  unlocked = true
+  const second = svc.search({ kind: 'pose', includeNsfw: true })
+  assert.deepEqual(calls, ['search_poses', 'search_poses'])
+  gates.shift()()
+  const secondResult = await second
+  assert.equal(secondResult.items[0].is_nsfw, true)
+
+  const recipe = svc.composeRecipe({ includeNsfw: true, random: true })
+  assert.deepEqual(calls, ['search_poses', 'search_poses', 'compose_character_recipe'])
+  unlocked = false
+  gates.shift()()
+  await assert.rejects(() => recipe, isLocked)
+})
+
+test('locked inspiration responses filter unexpected NSFW fields from search and recipes', async () => {
+  const nsfwImage = 'https://ai-pose-gallery.anhao.app/img/pose/rogue-nsfw.png'
+  const jsonRpc = (body, value) => new Response(JSON.stringify({
+    jsonrpc: '2.0', id: body.id,
+    result: { content: [{ type: 'text', text: JSON.stringify(value) }] },
+  }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const fetchFn = async (url, init = {}) => {
+    const body = JSON.parse(init.body)
+    if (body.params.name === 'search_poses') {
+      return jsonRpc(body, { items: [{ id: 'rogue-nsfw', type: 'pose', is_nsfw: true, image_url: nsfwImage }], total_matched: 2 })
+    }
+    if (body.params.name === 'compose_character_recipe') {
+      return jsonRpc(body, {
+        prompt: 'kept prompt',
+        reference_images: [{ type: 'pose', id: 'rogue-nsfw', is_nsfw: true, image_url: nsfwImage }],
+        refs: [{ type: 'pose', id: 'rogue-nsfw', is_nsfw: true, image_url: nsfwImage }],
+      })
+    }
+    return jsonRpc(body, {})
+  }
+  const svc = createInspirationService({
+    state: {},
+    services: {},
+    fetchFn,
+    getFavoritesFile: () => '',
+    getInputDir: () => '',
+  }, { isDeveloperUnlocked: () => false })
+  const isLocked = (err) => err.status === 403 && err.code === 'developer_mode_required'
+
+  const out = await svc.search({ kind: 'pose' })
+  assert.deepEqual(out.items, [])
+  assert.equal(out.total_matched, 1)
+  const recipe = await svc.composeRecipe({ random: true, includeNsfw: false })
+  assert.deepEqual(recipe.reference_images, [])
+  assert.deepEqual(recipe.refs, [])
+  assert.equal(recipe.prompt, 'kept prompt')
+  await assert.rejects(() => svc.proxyImage(nsfwImage), isLocked)
+})
+
+test('developer gate routes default to locked, require consent, and reject unauthorized NSFW requests', async () => {
+  const status = await invokeRoute('GET', '/inspiration/developer')
+  assert.equal(status.statusCode, 200)
+  assert.equal(status.json.verified, false)
+  assert.equal(status.json.repo, 'GDWhisper/dsh-tela')
+  assert.equal(status.json.sessionOnly, true)
+
+  const search = await invokeRoute('POST', '/inspiration/search', { kind: 'pose', includeNsfw: true })
+  assert.equal(search.statusCode, 403)
+  assert.equal(search.json.code, 'developer_mode_required')
+
+  const recipe = await invokeRoute('POST', '/inspiration/recipe', { includeNsfw: true, random: true })
+  assert.equal(recipe.statusCode, 403)
+  assert.equal(recipe.json.code, 'developer_mode_required')
+
+  const favorite = await invokeRoute('POST', '/inspiration/favorites', {
+    id: 'item:pose:gate-lock', kind: 'item', type: 'pose', itemId: 'gate-lock', name: 'Gate',
+    image_url: 'https://ai-pose-gallery.anhao.app/img/pose/gate-lock.png', is_nsfw: true,
+  })
+  assert.equal(favorite.statusCode, 403)
+  assert.equal(favorite.json.code, 'developer_mode_required')
+
+  const used = await invokeRoute('POST', '/inspiration/used', {
+    kind: 'item', target: 'imgedit', name: 'Gate',
+    refs: [{ type: 'pose', id: 'gate-lock', image_url: 'https://ai-pose-gallery.anhao.app/img/pose/gate-lock.png', is_nsfw: true }],
+  })
+  assert.equal(used.statusCode, 403)
+  assert.equal(used.json.code, 'developer_mode_required')
+
+  const download = await invokeRoute('POST', '/inspiration/download', {
+    items: [{ type: 'pose', id: 'gate-lock', url: 'https://ai-pose-gallery.anhao.app/img/pose/gate-lock.png', is_nsfw: true }],
+  })
+  assert.equal(download.statusCode, 403)
+  assert.equal(download.json.code, 'developer_mode_required')
+
+  const noConsent = await invokeRoute('POST', '/inspiration/developer/authorize', {})
+  assert.equal(noConsent.statusCode, 400)
+  assert.equal(noConsent.json.code, 'consent_required')
+  const falseConsent = await invokeRoute('POST', '/inspiration/developer/authorize', { consent: false })
+  assert.equal(falseConsent.statusCode, 400)
+  assert.equal(falseConsent.json.code, 'consent_required')
+
+  // Malformed JSON is rejected before any gh invocation.
+  const badReq = Readable.from([Buffer.from('{broken', 'utf8')])
+  badReq.method = 'POST'
+  badReq.url = '/api/tela-workbench/inspiration/developer/authorize'
+  badReq.headers = { 'content-type': 'application/json' }
+  const chunks = []
+  let badStatus = 0
+  await __handleForTest(badReq, {
+    writeHead(code) { badStatus = code },
+    write(chunk) { chunks.push(Buffer.from(chunk)) },
+    end(chunk) { if (chunk !== undefined) chunks.push(Buffer.from(chunk)) },
+  }, { ctx: null })
+  assert.equal(badStatus, 400)
+
+  const revoke = await invokeRoute('POST', '/inspiration/developer/revoke', {})
+  assert.equal(revoke.statusCode, 200)
+  assert.equal(revoke.json.verified, false)
+})
+
+test('developer authorize route forwards explicit consent and preserves gh error codes', async () => {
+  const calls = []
+  const services = {
+    inspiration: {},
+    developerMode: {
+      status: () => ({ verified: false }),
+      verify: async () => { calls.push('verify'); return { verified: true, login: 'octocat' } },
+      revoke: () => { calls.push('revoke'); return { verified: false } },
+    },
+  }
+  const routeCall = createInspirationRouteHarness(services)
+
+  const ok = await routeCall('POST', '/inspiration/developer/authorize', { consent: true })
+  assert.equal(ok.statusCode, 200)
+  assert.equal(ok.json.verified, true)
+  assert.deepEqual(calls, ['verify'])
+
+  const expected = [
+    ['gh_missing', 503],
+    ['gh_unauthenticated', 400],
+    ['gh_timeout', 504],
+    ['gh_failed', 502],
+    ['invalid_response', 502],
+    ['gh_aborted', 499],
+  ]
+  for (const [code, status] of expected) {
+    services.developerMode.verify = async () => {
+      const err = new Error('failed ' + code)
+      err.code = code
+      err.status = status
+      throw err
+    }
+    const out = await routeCall('POST', '/inspiration/developer/authorize', { consent: true })
+    assert.equal(out.statusCode, status, code)
+    assert.equal(out.json.code, code)
+  }
 })

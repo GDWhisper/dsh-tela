@@ -22,6 +22,7 @@ import { createLlmBridge } from './src/server/llm-bridge.js'
 import { createMediaFfmpeg } from './src/server/media-ffmpeg.js'
 import { createInstaller } from './src/server/installer.js'
 import { createInspirationService } from './src/server/inspiration.js'
+import { createDeveloperModeService } from './src/server/developer-mode.js'
 import { createRoutes as createEngineRoutes } from './src/server/routes/engine-routes.js'
 import { createRoutes as createModelRoutes } from './src/server/routes/model-routes.js'
 import { createRoutes as createWorkflowRoutes } from './src/server/routes/workflow-routes.js'
@@ -107,7 +108,13 @@ services.installer = createInstaller({
   hasActiveWork: services.modelConfig.hasActiveWork,
 })
 
-services.inspiration = createInspirationService(serverCtx)
+services.developerMode = createDeveloperModeService({
+  runOnce,
+  diag: services.telemetry.diag,
+})
+services.inspiration = createInspirationService(serverCtx, {
+  isDeveloperUnlocked: services.developerMode.isVerified,
+})
 
 const routeHandlers = [
   createEngineRoutes(serverCtx),

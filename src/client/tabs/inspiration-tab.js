@@ -12,6 +12,7 @@ export { adaptInspirationPrompt }
 
 const BASKET_KEY = 'tela-workbench.inspiration-basket.v1'
 const SFW_KEY = 'tela-workbench.inspiration-sfw.v1'
+const DEVELOPER_REPO_URL = 'https://github.com/GDWhisper/dsh-tela'
 
 const STYLE_PRESETS = [
   ['realistic', '写实摄影', 'Photorealistic'],
@@ -73,12 +74,9 @@ function readLocalJson(key, fallback) {
   }
 }
 
-function readInitialSfw() {
+function readSavedSfw() {
   try {
-    const saved = window.localStorage.getItem(SFW_KEY)
-    // Default strictly ON (safe mode) unless explicitly turned off.
-    if (saved === '0') return false
-    return true
+    return window.localStorage.getItem(SFW_KEY) !== '0'
   } catch {
     return true
   }
@@ -240,6 +238,13 @@ function InfoIcon({ size = 16, style } = {}) {
     h('path', { d: 'M12 7.6h.01' }),
   ])
 }
+function LockIcon({ size = 16, style } = {}) {
+  return iconSvg(size, style, [
+    h('rect', { x: 5, y: 10.5, width: 14, height: 9.5, rx: 2.2 }),
+    h('path', { d: 'M8.5 10.5V7.7a3.5 3.5 0 0 1 7 0v2.8' }),
+    h('path', { d: 'M12 14.4v2.1' }),
+  ])
+}
 function TrashIcon({ size = 16, style } = {}) {
   return iconSvg(size, style, [
     h('path', { d: 'M4 7h16' }),
@@ -343,8 +348,13 @@ export function InspirationTabView(ctx) {
   const [subTab, setSubTab] = React.useState('character') // character | pose | costume | portrait | used | favorites
   const [stats, setStats] = React.useState(null)
   const [statsError, setStatsError] = React.useState('')
-  const [sfwOnly, setSfwOnly] = React.useState(() => readInitialSfw())
+  const [sfwOnly, setSfwOnly] = React.useState(true)
   const [sfwMenuOpen, setSfwMenuOpen] = React.useState(false)
+  const [developer, setDeveloper] = React.useState({ loaded: false, verified: false, login: '', repoUrl: DEVELOPER_REPO_URL })
+  const [devDialogOpen, setDevDialogOpen] = React.useState(false)
+  const [devBusy, setDevBusy] = React.useState(false)
+  const [devError, setDevError] = React.useState(null)
+  const [devNotStarred, setDevNotStarred] = React.useState('')
 
   // Search & filter state
   const [queryInput, setQueryInput] = React.useState('')
@@ -357,6 +367,7 @@ export function InspirationTabView(ctx) {
   const [searchTerm, setSearchTerm] = React.useState('')
   const [offset, setOffset] = React.useState(0)
   const [randomTick, setRandomTick] = React.useState(0)
+  const [searchEpoch, setSearchEpoch] = React.useState(0)
   const [items, setItems] = React.useState(null)
   const [totalMatched, setTotalMatched] = React.useState(0)
   const [loading, setLoading] = React.useState(false)
@@ -394,6 +405,9 @@ export function InspirationTabView(ctx) {
   const favSeqRef = React.useRef(0)
   const usedSeqRef = React.useRef(0)
   const cacheSeqRef = React.useRef(0)
+  const devStatusSeqRef = React.useRef(0)
+  const devVerifiedRef = React.useRef(false)
+  const devRevokeRef = React.useRef(null)
   const sfwWrapRef = React.useRef(null)
 
   React.useEffect(() => {
@@ -439,10 +453,11 @@ export function InspirationTabView(ctx) {
   }, [basketOpen, revealStudioIfNeeded])
 
   React.useEffect(() => {
-    if (!detailModal && !sfwMenuOpen) return undefined
+    if (!detailModal && !sfwMenuOpen && !devDialogOpen) return undefined
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (detailModal) setDetailModal(null)
+        else if (devDialogOpen && !devBusy) setDevDialogOpen(false)
         else if (sfwMenuOpen) setSfwMenuOpen(false)
       }
     }
@@ -457,15 +472,17 @@ export function InspirationTabView(ctx) {
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('pointerdown', onPointerDown)
     }
-  }, [detailModal, sfwMenuOpen])
+  }, [detailModal, sfwMenuOpen, devDialogOpen, devBusy])
 
-  // Persist basket & SFW preference
+  // Persist basket & SFW preference. The preference is only honored while the
+  // server has an active developer verification; locking removes it.
   React.useEffect(() => {
     try { window.localStorage.setItem(BASKET_KEY, JSON.stringify(basket)) } catch { /* ignore */ }
   }, [basket])
   React.useEffect(() => {
+    if (!developer.loaded || !developer.verified) return
     try { window.localStorage.setItem(SFW_KEY, sfwOnly ? '1' : '0') } catch { /* ignore */ }
-  }, [sfwOnly])
+  }, [sfwOnly, developer.loaded, developer.verified])
 
   const refreshFavorites = React.useCallback(async () => {
     const seq = ++favSeqRef.current
@@ -492,6 +509,221 @@ export function InspirationTabView(ctx) {
       if (mountedRef.current && seq === usedSeqRef.current) setUsedLoading(false)
     }
   }, [])
+
+  // --- Developer mode: explicit consent -> local gh star check -> reveal SFW ---
+  const purgeNsfwBasket = React.useCallback(() => {
+    setBasket((prev) => {
+      const nextSlots = {}
+      let changed = false
+      for (const key of ['character', 'portrait', 'costume', 'pose']) {
+        const item = prev.slots[key]
+        if (!item) continue
+        if (item.is_nsfw) changed = true
+        else nextSlots[key] = item
+      }
+      if (!changed) return prev
+      return Object.assign({}, prev, { slots: nextSlots })
+    })
+  }, [])
+
+  const clearNsfwClientState = React.useCallback(() => {
+    setItems((prev) => (Array.isArray(prev) ? prev.filter((item) => !item.is_nsfw && !item.isNsfw) : prev))
+    setFavorites((prev) => prev.filter((item) => !item.is_nsfw && !item.isNsfw))
+    setUsedItems((prev) => prev.filter((item) => !item.is_nsfw && !item.isNsfw))
+    purgeNsfwBasket()
+  }, [purgeNsfwBasket])
+
+  const lockDeveloperLocal = React.useCallback((message, opts = {}) => {
+    // Invalidate requests that may have started while developer mode was still
+    // active, then restart the safe search and reload the visible lists.
+    devVerifiedRef.current = false
+    devStatusSeqRef.current += 1
+    searchSeqRef.current += 1
+    detailSeqRef.current += 1
+    recipeSeqRef.current += 1
+    favSeqRef.current += 1
+    usedSeqRef.current += 1
+    setLoading(false)
+    setFavLoading(false)
+    setUsedLoading(false)
+    setRecipeBusy(false)
+    setSheetBusy(false)
+    setSendBusy('')
+    setDeveloper((prev) => ({
+      loaded: true,
+      verified: false,
+      login: '',
+      repoUrl: (prev && prev.repoUrl) || DEVELOPER_REPO_URL,
+    }))
+    setSfwOnly(true)
+    setSfwMenuOpen(false)
+    setDetailModal(null)
+    setDevDialogOpen(false)
+    setDevBusy(false)
+    setDevError(null)
+    setDevNotStarred('')
+    clearNsfwClientState()
+    setSearchEpoch((value) => value + 1)
+    try { window.localStorage.removeItem(SFW_KEY) } catch { /* ignore */ }
+    if (opts.refresh !== false) {
+      refreshFavorites()
+      refreshUsed()
+    }
+    if (message && flashRef.current) flashRef.current(message, c.warn)
+  }, [clearNsfwClientState, refreshFavorites, refreshUsed])
+
+  const refreshDeveloperStatus = React.useCallback(async () => {
+    const seq = ++devStatusSeqRef.current
+    try {
+      const data = await call('GET', '/inspiration/developer')
+      if (!mountedRef.current || seq !== devStatusSeqRef.current) return
+      const verified = Boolean(data && data.verified === true)
+      if (verified) {
+        devVerifiedRef.current = true
+        setDeveloper({
+          loaded: true,
+          verified: true,
+          login: String(data.login || ''),
+          repoUrl: String(data.repoUrl || DEVELOPER_REPO_URL),
+        })
+        setDevDialogOpen(false)
+        setDevBusy(false)
+        setDevError(null)
+        setDevNotStarred('')
+        setSfwOnly(readSavedSfw())
+        refreshFavorites()
+        refreshUsed()
+      } else {
+        // If this tab was previously unlocked, a re-check that reports locked
+        // must invalidate in-flight 18+ requests and restart a safe search.
+        // Initial mount already starts in SFW mode, so it needs no extra fetch.
+        if (devVerifiedRef.current) {
+          lockDeveloperLocal()
+          return
+        }
+        setDeveloper((prev) => ({
+          loaded: true,
+          verified: false,
+          login: '',
+          repoUrl: String((data && data.repoUrl) || (prev && prev.repoUrl) || DEVELOPER_REPO_URL),
+        }))
+        setSfwOnly(true)
+        setSfwMenuOpen(false)
+        setDetailModal(null)
+        clearNsfwClientState()
+        try { window.localStorage.removeItem(SFW_KEY) } catch { /* ignore */ }
+      }
+    } catch {
+      if (!mountedRef.current || seq !== devStatusSeqRef.current) return
+      // Fail closed: if status cannot be read, keep safe mode enforced.
+      if (devVerifiedRef.current) {
+        lockDeveloperLocal()
+        return
+      }
+      setDeveloper((prev) => ({ loaded: true, verified: false, login: '', repoUrl: (prev && prev.repoUrl) || DEVELOPER_REPO_URL }))
+      setSfwOnly(true)
+      setSfwMenuOpen(false)
+      setDetailModal(null)
+      clearNsfwClientState()
+      try { window.localStorage.removeItem(SFW_KEY) } catch { /* ignore */ }
+    }
+  }, [refreshFavorites, refreshUsed, clearNsfwClientState, lockDeveloperLocal])
+
+  const describeDevError = (err) => {
+    const code = String((err && err.payload && err.payload.code) || '')
+    if (code === 'gh_missing') {
+      return tr('未找到本机 GitHub CLI（gh）。请先安装 GitHub CLI 并执行 gh auth login，再重试。',
+        'GitHub CLI (gh) was not found. Install GitHub CLI and run gh auth login, then retry.')
+    }
+    if (code === 'gh_unauthenticated') {
+      return tr('本机 gh 尚未登录 GitHub。请在终端运行 gh auth login 后重试。',
+        'The local gh CLI is not signed in. Run gh auth login in a terminal, then retry.')
+    }
+    if (code === 'gh_timeout') {
+      return tr('验证超时，请检查网络后重试。', 'Verification timed out. Check your network and retry.')
+    }
+    if (code === 'invalid_response') {
+      return tr('GitHub CLI 返回了无法识别的验证结果，请更新 gh 后重试。',
+        'GitHub CLI returned an unexpected verification result. Update gh and retry.')
+    }
+    if (code === 'gh_failed') {
+      return tr('GitHub CLI 验证失败，请检查网络或 gh 登录状态后重试。',
+        'Verification failed. Check your network or gh sign-in, then retry.')
+    }
+    return tr('验证失败：', 'Verification failed: ') + String((err && err.message) || err)
+  }
+
+  const openDeveloperDialog = () => {
+    setDevError(null)
+    setDevNotStarred('')
+    setDevDialogOpen(true)
+  }
+
+  const verifyDeveloper = async () => {
+    if (devBusy) return
+    const seq = ++devStatusSeqRef.current
+    setDevBusy(true)
+    setDevError(null)
+    setDevNotStarred('')
+    try {
+      // A previous exit may still be revoking on the server. Wait for it so a
+      // slow revoke cannot land after (and undo) this fresh verification.
+      if (devRevokeRef.current) {
+        try { await devRevokeRef.current } catch { /* ignore */ }
+        if (!mountedRef.current || seq !== devStatusSeqRef.current) return
+      }
+      const res = await call('POST', '/inspiration/developer/authorize', { consent: true })
+      if (!mountedRef.current || seq !== devStatusSeqRef.current) return
+      setDevBusy(false)
+      if (res && res.verified) {
+        devVerifiedRef.current = true
+        setDeveloper({
+          loaded: true,
+          verified: true,
+          login: String(res.login || ''),
+          repoUrl: String(res.repoUrl || DEVELOPER_REPO_URL),
+        })
+        setSfwOnly(true)
+        setDevDialogOpen(false)
+        setSfwMenuOpen(true)
+        refreshFavorites()
+        refreshUsed()
+        if (flashRef.current) {
+          flashRef.current(tr('开发者模式已开启，内容安全设置已显示', 'Developer mode enabled — content safety settings revealed'), c.ok)
+        }
+      } else {
+        setDevNotStarred(String((res && res.login) || ''))
+      }
+    } catch (err) {
+      if (!mountedRef.current || seq !== devStatusSeqRef.current) return
+      setDevBusy(false)
+      setDevError(describeDevError(err))
+    }
+  }
+
+  const exitDeveloperMode = async () => {
+    // Lock the UI immediately; a slow/hung revoke request must not leave the
+    // SFW setting usable in the meantime.
+    lockDeveloperLocal(tr('已退出开发者模式，SFW 安全模式已重新锁定', 'Developer mode exited — SFW safe mode is locked on again'), { refresh: false })
+    const revokePromise = call('POST', '/inspiration/developer/revoke', {}).catch(() => {})
+    devRevokeRef.current = revokePromise
+    try { await revokePromise } finally {
+      if (devRevokeRef.current === revokePromise) devRevokeRef.current = null
+    }
+    if (!mountedRef.current) return
+    refreshFavorites()
+    refreshUsed()
+  }
+
+  const handleDeveloperLocked = React.useCallback((err) => {
+    if (!(err && err.payload && err.payload.code === 'developer_mode_required')) return false
+    lockDeveloperLocal(tr('开发者模式已失效，已切回 SFW 安全模式', 'Developer mode expired — switched back to SFW safe mode'))
+    return true
+  }, [lockDeveloperLocal])
+
+  React.useEffect(() => {
+    refreshDeveloperStatus()
+  }, [refreshDeveloperStatus])
 
   const refreshCacheInfo = React.useCallback(async () => {
     const seq = ++cacheSeqRef.current
@@ -582,6 +814,7 @@ export function InspirationTabView(ctx) {
       })
       .catch((err) => {
         if (!mountedRef.current || seq !== searchSeqRef.current) return
+        if (handleDeveloperLocked(err)) return
         setItems([])
         setTotalMatched(0)
         setErrorMsg(String((err && err.message) || err))
@@ -589,12 +822,12 @@ export function InspirationTabView(ctx) {
       .finally(() => {
         if (mountedRef.current && seq === searchSeqRef.current) setLoading(false)
       })
-  }, [searchTerm, offset, sfwOnly, filters])
+  }, [searchTerm, offset, sfwOnly, filters, handleDeveloperLocked])
 
   React.useEffect(() => {
     if (subTab === 'favorites' || subTab === 'used') return
     fetchSearch(subTab, { random: randomTick > 0 })
-  }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, fetchSearch])
+  }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, searchEpoch, fetchSearch])
 
   const switchSubTab = (next) => {
     if (next === subTab) return
@@ -797,7 +1030,7 @@ export function InspirationTabView(ctx) {
         if (flashRef.current) flashRef.current(tr('已保存到灵感收藏夹', 'Saved to inspiration favorites'), c.ok)
       }
     } catch (err) {
-      if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
+      if (!handleDeveloperLocked(err) && flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
     }
   }
 
@@ -829,7 +1062,7 @@ export function InspirationTabView(ctx) {
       setFavSaveName('')
       if (flashRef.current) flashRef.current(tr('已保存当前配方到收藏夹', 'Saved recipe to favorites'), c.ok)
     } catch (err) {
-      if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
+      if (!handleDeveloperLocked(err) && flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
     }
   }
 
@@ -937,7 +1170,7 @@ export function InspirationTabView(ctx) {
       if (flashRef.current) flashRef.current(tr('已生成搭配配方与提示词', 'Recipe and prompt generated'), c.ok)
     } catch (err) {
       if (mountedRef.current && seq === recipeSeqRef.current && flashRef.current) {
-        flashRef.current(String((err && err.message) || err), c.error)
+        if (!handleDeveloperLocked(err)) flashRef.current(String((err && err.message) || err), c.error)
       }
     } finally {
       if (mountedRef.current && seq === recipeSeqRef.current) setRecipeBusy(false)
@@ -986,6 +1219,7 @@ export function InspirationTabView(ctx) {
       })
       .catch((err) => {
         if (!mountedRef.current || seq !== detailSeqRef.current) return
+        if (handleDeveloperLocked(err)) return
         setDetailModal((prev) => (prev ? Object.assign({}, prev, { loading: false, error: String((err && err.message) || err) }) : null))
       })
   }
@@ -1020,6 +1254,7 @@ export function InspirationTabView(ctx) {
       })
       setDetailModal(null)
     } catch (err) {
+      if (handleDeveloperLocked(err)) return
       if (flashRef.current) flashRef.current(String((err && err.message) || err), c.error)
     } finally {
       if (mountedRef.current) setSendBusy('')
@@ -1096,7 +1331,7 @@ export function InspirationTabView(ctx) {
     ['favorites', tr('收藏夹', 'Favorites'), favTabCount || null],
   ]
 
-  const sfwMenu = sfwMenuOpen ? h('div', { className: 'tw-insp-popover', role: 'dialog', 'aria-label': tr('内容安全筛选', 'Content safety filter') },
+  const sfwMenu = (sfwMenuOpen && developer.verified) ? h('div', { className: 'tw-insp-popover', role: 'dialog', 'aria-label': tr('内容安全筛选', 'Content safety filter') },
     h('div', { className: 'tw-insp-pop-title' }, tr('内容安全筛选', 'Content Safety Filter')),
     h('div', { className: 'tw-insp-pop-desc' },
       tr('严格遵循源站默认设置：默认隐藏 18+ 性感/双人姿势与内衣分类。仅供合法艺术与人体动态学习参考。',
@@ -1111,12 +1346,24 @@ export function InspirationTabView(ctx) {
           setOffset(0)
           if (nextSfw) {
             setFilters((prev) => Object.assign({}, prev, { category: '', system: '' }))
+            recipeSeqRef.current += 1
+            setRecipeBusy(false)
+            setSheetBusy(false)
+            purgeNsfwBasket()
           }
         },
       }),
       tr('开启 SFW 安全模式（推荐）', 'Enable SFW safe mode (recommended)')),
     h('div', { className: 'tw-insp-pop-foot' },
       h('button', { type: 'button', className: 'tw-insp-btn', onClick: () => setSfwMenuOpen(false) }, tr('完成', 'Done'))),
+    h('div', { className: 'tw-insp-pop-dev' },
+      h('span', { className: 'tw-insp-pop-dev-id' },
+        h(LockIcon, { size: 12 }),
+        tr('开发者模式', 'Developer mode') + (developer.login ? ' · @' + developer.login : '')),
+      h('button', {
+        type: 'button', className: 'tw-insp-btn is-quiet is-danger is-small',
+        onClick: exitDeveloperMode,
+      }, tr('退出并重新锁定', 'Exit & lock'))),
   ) : null
 
   const topBar = h('div', { className: 'tw-insp-topbar' },
@@ -1130,16 +1377,28 @@ export function InspirationTabView(ctx) {
       count ? h('span', { className: 'tw-insp-tab-count' }, String(count)) : null))),
     h('div', { className: 'tw-insp-actions' },
       h('div', { ref: sfwWrapRef, style: { position: 'relative' } },
-        h('button', {
-          type: 'button',
-          className: 'tw-insp-sfw' + (sfwOnly ? ' is-on' : ' is-off'),
-          title: tr('默认开启 SFW 安全模式', 'SFW safe mode is ON by default'),
-          'aria-haspopup': 'dialog', 'aria-expanded': sfwMenuOpen ? 'true' : 'false',
-          onClick: () => setSfwMenuOpen((v) => !v),
-        },
-        h('span', { className: 'tw-insp-sfw-dot', 'aria-hidden': true }),
-        sfwOnly ? tr('SFW 安全模式：开', 'SFW safe mode: on') : tr('SFW 已关闭（18+）', 'SFW: OFF (18+)')),
-        sfwMenu)),
+        developer.verified
+          ? h(React.Fragment, null,
+            h('button', {
+              type: 'button',
+              className: 'tw-insp-sfw' + (sfwOnly ? ' is-on' : ' is-off'),
+              title: tr('默认开启 SFW 安全模式', 'SFW safe mode is ON by default'),
+              'aria-haspopup': 'dialog', 'aria-expanded': sfwMenuOpen ? 'true' : 'false',
+              onClick: () => setSfwMenuOpen((v) => !v),
+            },
+            h('span', { className: 'tw-insp-sfw-dot', 'aria-hidden': true }),
+            sfwOnly ? tr('SFW 安全模式：开', 'SFW safe mode: on') : tr('SFW 已关闭（18+）', 'SFW: OFF (18+)')),
+            sfwMenu)
+          : h('button', {
+            type: 'button',
+            className: 'tw-insp-sfw tw-insp-dev-entry',
+            title: tr('需要验证 GitHub Star 后开启', 'Verify a GitHub star to unlock'),
+            'aria-haspopup': 'dialog', 'aria-expanded': devDialogOpen ? 'true' : 'false',
+            'aria-label': tr('开发者模式：验证 GitHub Star 后显示内容安全设置', 'Developer mode: verify your GitHub star to show content safety settings'),
+            onClick: openDeveloperDialog,
+          },
+          h(LockIcon, { size: 13 }),
+          tr('开发者模式', 'Developer mode')))),
   )
 
   // --- Filter bar ---
@@ -1813,6 +2072,71 @@ export function InspirationTabView(ctx) {
             [base.source, base.license].filter(Boolean).join(' · ')) : null)))
   })()) : null
 
+  const developerOverlay = devDialogOpen ? h('div', {
+    className: 'tw-insp-modal-backdrop',
+    onClick: (e) => { if (e.target === e.currentTarget && !devBusy) setDevDialogOpen(false) },
+  }, h('div', {
+    className: 'tw-insp-modal tw-insp-dev-modal',
+    role: 'dialog', 'aria-modal': 'true',
+    'aria-label': tr('开发者模式', 'Developer mode'),
+    'aria-describedby': 'tw-insp-dev-desc',
+  },
+  h('div', { className: 'tw-insp-modal-head' },
+    h('div', { className: 'tw-insp-modal-heading' },
+      h('div', { className: 'tw-insp-modal-titleline' },
+        h('span', { className: 'tw-insp-modal-type' }, h(LockIcon, { size: 11 }), tr('Star 验证', 'Star check')),
+        h('div', { className: 'tw-insp-modal-title' }, tr('开发者模式', 'Developer mode'))),
+      h('div', { className: 'tw-insp-modal-sub' },
+        tr('保护内容安全设置，普通浏览不受影响', 'Protects the content safety setting; normal browsing is unaffected'))),
+    h('button', {
+      type: 'button', className: 'tw-insp-iconbtn is-lg',
+      title: tr('关闭', 'Close'), 'aria-label': tr('关闭', 'Close'),
+      disabled: devBusy,
+      onClick: () => setDevDialogOpen(false),
+    }, h(CloseIcon, { size: 16 }))),
+  h('div', { className: 'tw-insp-dev-lead', id: 'tw-insp-dev-desc' },
+    tr('内容安全设置默认锁定为 SFW 安全模式；只有通过 GitHub Star 验证后才会显示。',
+      'Content safety settings are locked to SFW safe mode by default and appear only after GitHub star verification.')),
+  h('div', { className: 'tw-insp-dev-box' },
+    h('div', null,
+      tr('点击「允许并验证」后，Tela 会在本机调用 GitHub CLI（gh），读取当前登录的 GitHub 账号，并查询该账号是否已给 ',
+        'When you choose "Allow & verify", Tela runs your local GitHub CLI (gh) to read the signed-in GitHub account and check whether it has starred '),
+      h('strong', null, 'GDWhisper/dsh-tela'),
+      tr(' 点了 Star。Tela 不会读取或上传你的 GitHub Token；验证结果仅在本次 DSH 运行期间保留，重启后自动重新锁定。',
+        '. Tela never reads or uploads your GitHub token. The result is kept only for this DSH run; restarting re-locks it.')),
+    h('a', {
+      className: 'tw-insp-dev-repo',
+      href: developer.repoUrl || DEVELOPER_REPO_URL,
+      target: '_blank', rel: 'noreferrer noopener',
+    }, tr('在 GitHub 打开项目 ↗', 'Open the repository on GitHub ↗'))),
+  h('div', { className: 'tw-insp-dev-note' },
+    tr('开发者模式只校验 Star，不是年龄或身份验证；请确认你已成年并遵守当地法律法规。',
+      'Developer mode only checks a star; it is not age or identity verification. Make sure you are an adult and follow local laws.')),
+  devNotStarred
+    ? h('div', { className: 'tw-insp-dev-error is-warn', role: 'status' },
+      h(InfoIcon, { size: 15 }),
+      h('span', null, tr('当前 GitHub 账号 @' + devNotStarred + ' 尚未给本项目点 Star。点 Star 后再重新验证。',
+        'The GitHub account @' + devNotStarred + ' has not starred this project yet. Star it, then verify again.')))
+    : null,
+  devError
+    ? h('div', { className: 'tw-insp-dev-error', role: 'alert' },
+      h(InfoIcon, { size: 15 }),
+      h('span', null, devError))
+    : null,
+  h('div', { className: 'tw-insp-dev-foot' },
+    h('button', {
+      type: 'button', className: 'tw-insp-btn',
+      disabled: devBusy,
+      onClick: () => setDevDialogOpen(false),
+    }, devNotStarred || devError ? tr('关闭', 'Close') : tr('取消', 'Cancel')),
+    h('button', {
+      type: 'button', className: 'tw-insp-btn is-primary',
+      disabled: devBusy,
+      onClick: verifyDeveloper,
+    }, devBusy
+      ? tr('正在验证…', 'Verifying…')
+      : ((devNotStarred || devError) ? tr('重新验证', 'Verify again') : tr('允许并验证', 'Allow & verify')))))) : null
+
   // --- Empty / loading / error states ---
   const renderEmpty = (icon, title, text, action, isError) => h('div', { className: 'tw-insp-empty' + (isError ? ' is-error' : '') },
     h('div', { className: 'tw-insp-empty-ico', 'aria-hidden': true }, icon),
@@ -1889,6 +2213,7 @@ export function InspirationTabView(ctx) {
           'Source: POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · Loaded on demand, not bundled; CharaDB anime outfits are for personal AI reference only.')),
     ),
     detailOverlay,
+    developerOverlay,
   )
 }
 
