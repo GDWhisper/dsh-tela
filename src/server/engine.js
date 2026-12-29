@@ -10,6 +10,10 @@ import {
   IMAGE_OUTPUT_FORMATS,
   DEFAULT_ENGINE_OPTIONS,
   normalizeEngineOptions,
+  parseExtraArgs,
+  validateQuantSpec,
+  assertQuantMapForGpu,
+  QUANT_GPU_MESSAGES,
   validatePort,
   validateIdleMinutes,
   buildEngineServeArgs,
@@ -413,6 +417,63 @@ export function createEngineService(ctx) {
     return /int4|w4a4/.test(name) ? 'int4' : 'int8'
   }
 
+  // Effective --quant part=type map passed to tela serve: explicit engine options,
+  // plus vae-video-dec filename inference (non-dwd video pages only), overlaid with
+  // any extraArgs --quant flags (which appear last in argv and override earlier ones).
+  function effectiveServeQuantMap(pageId, version, engineOptions) {
+    const opts = normalizeEngineOptions(engineOptions || DEFAULT_ENGINE_OPTIONS)
+    const imagePage = Boolean(services.modelConfig && services.modelConfig.PAGE_DEFS
+      && services.modelConfig.PAGE_DEFS[pageId]
+      && services.modelConfig.PAGE_DEFS[pageId].pipeline === 'image')
+    const map = {
+      dit: opts.quantDit || '',
+      attn: opts.quantAttn || '',
+      'attn-dense': opts.quantAttnDense || '',
+      'attn-sparse': opts.quantAttnSparse || '',
+      'vae-video-enc': opts.quantVaeVideoEnc || '',
+      text: opts.quantText || 'auto',
+    }
+    if (!imagePage && version && version.kind !== 'dwd') {
+      map['vae-video-dec'] = opts.quantVaeVideoDec || videoDecodeQuant(version)
+    }
+    if (opts.extraArgs) {
+      try {
+        const { tokens } = parseExtraArgs(opts.extraArgs, opts, {})
+        for (let i = 0; i < tokens.length - 1; i += 1) {
+          if (tokens[i] !== '--quant') continue
+          try {
+            const spec = validateQuantSpec(tokens[i + 1])
+            map[spec.part] = spec.type
+          } catch { /* surfaced by parseExtraArgs validation below */ }
+          i += 1
+        }
+      } catch { /* surfaced by parseExtraArgs validation below */ }
+    }
+    return map
+  }
+
+  // Last-line guard before spawning tela serve: catches GPU swaps, legacy settings,
+  // filename-inferred int4 VAE decode, and extraArgs --quant bypasses.
+  function assertServeQuantSupported(pageId, version, engineOptions, resources, gpu) {
+    const opts = normalizeEngineOptions(engineOptions || DEFAULT_ENGINE_OPTIONS)
+    if (opts.extraArgs) {
+      try {
+        parseExtraArgs(opts.extraArgs, opts, resources || {}, gpu)
+      } catch (error) {
+        if (error && !error.status) error.status = 400
+        throw error
+      }
+    }
+    const map = effectiveServeQuantMap(pageId, version, opts)
+    try {
+      assertQuantMapForGpu(map, gpu)
+    } catch (error) {
+      const optsVaeAuto = !opts.quantVaeVideoDec && map['vae-video-dec'] === 'int4'
+      if (optsVaeAuto) error.message += ' ' + QUANT_GPU_MESSAGES.vaeAutoHint
+      throw error
+    }
+  }
+
   function latentUpscalerInfo(version) {
     if (!version || version.kind !== 'latent') return null
     const file = String((version.files && version.files.latentUpscaler) || '').trim()
@@ -795,6 +856,11 @@ export function createEngineService(ctx) {
     }
     const resources = await resolveResources()
     const engineOptions = await resolveEngineOptions()
+    const gpuSys = services.telemetry && typeof services.telemetry.sampleSystem === 'function'
+      ? await services.telemetry.sampleSystem().catch(() => null)
+      : null
+    const gpu = gpuSys ? { computeCap: gpuSys.computeCap || '', gpuName: gpuSys.gpuName || '' } : null
+    assertServeQuantSupported(target.pageId, target.version, engineOptions, resources, gpu)
     // A start may have been queued or validated while an upscale was admitted.
     // Re-check immediately before spawning so the two GPU clients cannot overlap.
     if (services.modelConfig.hasActiveWork()) {
@@ -1791,6 +1857,8 @@ export function createEngineService(ctx) {
     versionPresetLines,
     loraSpecValue,
     videoDecodeQuant,
+    effectiveServeQuantMap,
+    assertServeQuantSupported,
     latentUpscalerInfo,
     latentKnotsText,
     normaliseLatentPlan,

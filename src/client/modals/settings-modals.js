@@ -3,6 +3,13 @@ import { rawH, h, uiLang, setUiLang } from '../i18n/runtime.js'
 import { c, mono, call } from '../api.js'
 import { button } from '../components/primitives.js'
 import { HeaderEntrySetting } from '../components/dsh-slots.js'
+import {
+  QUANT_PART_TYPES,
+  parseComputeCapSm,
+  formatComputeCapSm,
+  quantHardwareIssuesForMap,
+  engineQuantWarnings,
+} from '../../../engine-settings.js'
 
 export function renderEngineSettingsModal(ctx) {
   const { DEFAULT_ENGINE_OPTS, run, saveSettings, setSettingsForm, settingsForm, state } = ctx
@@ -92,7 +99,35 @@ export function renderEngineSettingsModal(ctx) {
         value: opts[key] || '',
         disabled: settingsForm.saving,
         onChange: (event) => setOpt(key, event.target.value),
-      }, options.map(([val, lbl]) => rawH('option', { key: val || '__default', value: val }, lbl || fallbackLabel)))
+      }, options.map(([val, lbl, optDisabled]) => rawH('option', {
+        key: val || '__default', value: val, disabled: Boolean(optDisabled),
+      }, lbl || fallbackLabel)))
+      const gpuInfo = settingsForm.gpu || (state && state.sys
+        ? { computeCap: state.sys.computeCap || '', gpuName: state.sys.gpuName || '' } : null)
+      const gpuSm = parseComputeCapSm(gpuInfo)
+      const gpuCcLabel = formatComputeCapSm(gpuSm)
+      const quantPartOptions = (part, headRows = []) => headRows.concat(QUANT_PART_TYPES[part].map((v) => {
+        const blocked = quantHardwareIssuesForMap({ [part]: v }, gpuInfo).length > 0
+        return [v, blocked ? v + st('（当前显卡不支持）', ' (unsupported on this GPU)') : v, blocked]
+      }))
+      const liveQuantWarnings = engineQuantWarnings(opts, gpuInfo)
+      const quantTextOpts = quantPartOptions('text')
+      const quantDitOpts = quantPartOptions('dit', [['', st('自动（推荐）', 'Auto (recommended)')]])
+      const quantAttnOpts = quantPartOptions('attn', [['', st('默认', 'Default')]])
+      const quantAttnDenseOpts = quantPartOptions('attn-dense', [['', st('默认', 'Default')]])
+      const quantAttnSparseOpts = quantPartOptions('attn-sparse', [['', st('默认', 'Default')]])
+      const quantVaeEncOpts = quantPartOptions('vae-video-enc', [['', st('默认', 'Default')]])
+      const quantVaeDecOpts = quantPartOptions('vae-video-dec', [['', st('自动按文件名推断', 'Auto-infer from filename')]])
+      const vaeDecHint = gpuSm !== null && gpuSm >= 90
+        ? st('文件名含 int4 的 VAE 自动推断会被启动拦截（sm_90+ 不支持 int4 VAE 解码），请改用 int8 VAE 或显式指定 int8。',
+          'VAE filenames with int4 auto-map to int4 decode, which is blocked on sm_90+ at startup; use an int8 VAE or set vae-video-dec=int8.')
+        : null
+      const quantGpuHintKnown = st(
+        '本机显卡 compute capability：' + gpuCcLabel + '（sm_' + gpuSm + '）。硬件红线项已禁用：dit=w4a4 与 vae-video-dec=int4 在 sm_90 及以上不可用（sm_75/86/89 可用），fp4/nvfp4 仅限 sm_120/sm_121。',
+        'GPU compute capability: ' + gpuCcLabel + ' (sm_' + gpuSm + '). Hardware-redline options are disabled: dit=w4a4 and vae-video-dec=int4 are unavailable on sm_90+ (allowed on sm_75/86/89); fp4/nvfp4 require sm_120/sm_121.')
+      const quantGpuHintUnknown = st(
+        '暂未读取到显卡 compute capability：此处开放枚举合法的量化项；保存或启动引擎前会在能读到显卡信息时再次校验硬件红线。',
+        'GPU compute capability not detected yet: enum-valid options are enabled here and hardware limits are re-checked once GPU telemetry is available.')
 
       return rawH('div', {
         key: 'settings-modal',
@@ -264,17 +299,23 @@ export function renderEngineSettingsModal(ctx) {
             optSelect('imageOutputFormat', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP']])))),
 
       // Section 4: Quant overrides (collapsible)
-      rawH('details', { className: 'tw-cfg-disclosure' },
+      rawH('details', { className: 'tw-cfg-disclosure', open: liveQuantWarnings.length > 0 },
         rawH('summary', null, st('量化覆盖（--quant，重启生效）', 'Quantization overrides (--quant, restart required)')),
         rawH('div', { className: 'tw-cfg-disclosure-body' },
           rawH('div', { className: 'tw-settings-row' },
-            sField('text', optSelect('quantText', ['auto', 'int8', 'int4', 'w4a8', 'w4a16', 'nvfp4', 'nvfp4a8', 'bf16'].map((v) => [v, v]))),
-            sField('dit', optSelect('quantDit', [['', st('自动（推荐）', 'Auto (recommended)')]].concat(['bf16', 'int8', 'w4a4', 'w4a8', 'nvfp4', 'nvfp4a8'].map((v) => [v, v])))),
-            sField('attn', optSelect('quantAttn', [['', st('默认', 'Default')]].concat(['fp4', 'fp8', 'int8'].map((v) => [v, v])))),
-            sField('attn-dense', optSelect('quantAttnDense', [['', st('默认', 'Default')]].concat(['f16', 'fp4', 'fp8', 'int8'].map((v) => [v, v])))),
-            sField('attn-sparse', optSelect('quantAttnSparse', [['', st('默认', 'Default')]].concat(['fp4', 'fp8', 'int8'].map((v) => [v, v])))),
-            sField('vae-video-enc', optSelect('quantVaeVideoEnc', [['', st('默认', 'Default')]].concat(['int8', 'fp16'].map((v) => [v, v])))),
-            sField('vae-video-dec', optSelect('quantVaeVideoDec', [['', st('自动按文件名推断', 'Auto-infer from filename')]].concat(['int8', 'int8:bf16', 'int4', 'fp16'].map((v) => [v, v]))))))),
+            sField('text', optSelect('quantText', quantTextOpts)),
+            sField('dit', optSelect('quantDit', quantDitOpts)),
+            sField('attn', optSelect('quantAttn', quantAttnOpts)),
+            sField('attn-dense', optSelect('quantAttnDense', quantAttnDenseOpts)),
+            sField('attn-sparse', optSelect('quantAttnSparse', quantAttnSparseOpts)),
+            sField('vae-video-enc', optSelect('quantVaeVideoEnc', quantVaeEncOpts)),
+            sField('vae-video-dec', optSelect('quantVaeVideoDec', quantVaeDecOpts), vaeDecHint)),
+          rawH('div', { className: 'tw-cfg-note', style: { fontSize: 11.5, lineHeight: 1.55, marginTop: 8 } },
+            gpuCcLabel ? quantGpuHintKnown : quantGpuHintUnknown),
+          liveQuantWarnings.length
+            ? rawH('div', { className: 'tw-settings-warn', style: { marginTop: 8 } },
+              liveQuantWarnings.map((w, i) => h('div', { key: i }, w)))
+            : null)),
 
       // Section 5: Extra native CLI flags passthrough (collapsible)
       rawH('details', { className: 'tw-cfg-disclosure', open: Boolean(opts.extraArgs || (settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length)) },

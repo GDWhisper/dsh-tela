@@ -11,7 +11,17 @@ import {
   buildEngineServeArgs,
   buildEngineRenderArgs,
   engineLaunchSignature,
+  QUANT_PART_TYPES,
+  QUANT_GPU_MESSAGES,
+  parseComputeCapSm,
+  formatComputeCapSm,
+  validateQuantSpec,
+  quantHardwareIssuesForMap,
+  assertQuantMapForGpu,
+  engineQuantWarnings,
 } from '../engine-settings.js'
+import { EN_DICT } from '../src/client/i18n/en-dict.js'
+import { createDynamicRules } from '../src/client/i18n/dynamic-rules.js'
 
 test('validatePort accepts valid ports and rejects out-of-range or non-integers', () => {
   assert.equal(validatePort('', 8765), 8765)
@@ -63,7 +73,7 @@ test('parseExtraArgs enforces allowlist, blocks managed flags, and reports confl
   assert.throws(() => parseExtraArgs('--preview ok\x00bad'), /控制字符/)
 
   const conflict = parseExtraArgs(
-    '--vram-budget 12gb --gpu-limit=60% --crf 20 --quant text=int8 --quant=dit=int4',
+    '--vram-budget 12gb --gpu-limit=60% --crf 20 --quant text=int8 --quant=dit=w4a8',
     { ...DEFAULT_ENGINE_OPTIONS, crf: '16', quantDit: 'int8' },
     { vramBudget: '16gb', gpuLimit: 80 },
   )
@@ -188,4 +198,100 @@ test('engineLaunchSignature ignores imageOutputFormat and tracks launch-affectin
   assert.equal(s1, s2)
   assert.notEqual(s1, s3)
   assert.notEqual(s1, s4)
+})
+
+test('--quant part/type enum validation matches upstream apply_quant and apply_h3_quant', () => {
+  for (const [part, types] of Object.entries(QUANT_PART_TYPES)) {
+    for (const type of types) {
+      assert.deepEqual(validateQuantSpec(part + '=' + type.toUpperCase()), { part, type })
+    }
+  }
+  for (const bad of [
+    'dit=int4', 'dit=int8:bf16', 'dit=fp8', 'attn=w4a8', 'attn-dense=auto', 'attn-sparse=f16',
+    'text=fp8', 'text=w4a4', 'vae-video-enc=int4', 'vae-video-dec=bf16', 'foo=bar',
+    'dit=int8=extra', '=int8', 'dit=', 'd i t=int8',
+  ]) {
+    assert.throws(() => validateQuantSpec(bad), /quant/i, 'expected enum rejection for ' + bad)
+  }
+  assert.throws(() => parseExtraArgs('--quant dit=int4'), /quant 类型不支持/)
+  assert.throws(() => parseExtraArgs('--quant bogus=1'), /quant 分区不支持/)
+  assert.throws(() => parseExtraArgs('--quant dit=int8=foo'), /--quant 参数格式/)
+})
+
+test('GPU quant hardware gate matches exact compute capability rules (cc<90 int4, cc120/121 fp4/nvfp4)', () => {
+  assert.equal(parseComputeCapSm('12.0'), 120)
+  assert.equal(parseComputeCapSm({ computeCap: '8.9' }), 89)
+  assert.equal(parseComputeCapSm({ computeCap: '9.0' }), 90)
+  assert.equal(parseComputeCapSm({ cc: 121 }), 121)
+  assert.equal(parseComputeCapSm('unknown'), null)
+  assert.equal(parseComputeCapSm(null), null)
+  assert.equal(formatComputeCapSm(120), '12.0')
+
+  // dit=w4a4 and vae-video-dec=int4: allowed below sm_90 (Ada sm_89 included), blocked at >=90.
+  for (const cap of ['7.5', '8.6', '8.9']) {
+    assert.doesNotThrow(() => validateEngineOptions({ quantDit: 'w4a4', quantVaeVideoDec: 'int4' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: cap }))
+  }
+  for (const cap of ['9.0', '12.0', '12.1']) {
+    assert.throws(() => validateEngineOptions({ quantDit: 'w4a4' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: cap }), /dit=w4a4/)
+    assert.throws(() => validateEngineOptions({ quantVaeVideoDec: 'int4' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: cap }), /vae-video-dec=int4/)
+  }
+
+  // nvfp4 / nvfp4a8 / fp4 require sm_120 or sm_121 strictly (not sm_100/110, not Ada sm_89, not Hopper sm_90).
+  for (const cap of ['8.9', '9.0', '10.0', '11.0', '12.2']) {
+    for (const patch of [{ quantDit: 'nvfp4' }, { quantDit: 'nvfp4a8' }, { quantText: 'nvfp4' }, { quantText: 'nvfp4a8' }, { quantAttn: 'fp4' }, { quantAttnDense: 'fp4' }, { quantAttnSparse: 'fp4' }]) {
+      assert.throws(() => validateEngineOptions(patch, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: cap }), /Blackwell/, JSON.stringify({ cap, patch }))
+    }
+  }
+  for (const cap of ['12.0', '12.1']) {
+    assert.doesNotThrow(() => validateEngineOptions({ quantDit: 'nvfp4', quantText: 'nvfp4a8', quantAttn: 'fp4', quantAttnDense: 'fp4', quantAttnSparse: 'fp4' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: cap }))
+  }
+
+  // fp8 requires sm_89+ (allowed on Ada 8.9, blocked on Ampere 8.6).
+  assert.doesNotThrow(() => validateEngineOptions({ quantAttn: 'fp8' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: '8.9' }))
+  assert.throws(() => validateEngineOptions({ quantAttn: 'fp8' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: '8.6' }), /attn=fp8/)
+
+  // Unknown GPU compute capability never blocks enum-valid hardware choices, but still enforces enum syntax.
+  assert.doesNotThrow(() => validateEngineOptions({ quantDit: 'w4a4', quantVaeVideoDec: 'int4', quantAttn: 'fp4' }, DEFAULT_ENGINE_OPTIONS, {}))
+  assert.doesNotThrow(() => validateEngineOptions({ quantDit: 'nvfp4' }, DEFAULT_ENGINE_OPTIONS, {}, { computeCap: '' }))
+  assert.throws(() => validateEngineOptions({ extraArgs: '--quant dit=bogus' }, DEFAULT_ENGINE_OPTIONS, {}, null), /quant 类型/)
+
+  // extraArgs --quant hardware bypass is blocked when GPU is known.
+  assert.throws(() => parseExtraArgs('--quant dit=w4a4', {}, {}, { computeCap: '12.0' }), /dit=w4a4/)
+  assert.throws(() => parseExtraArgs('--quant vae-video-dec=int4', {}, {}, { computeCap: '9.0' }), /vae-video-dec=int4/)
+  assert.throws(() => parseExtraArgs('--quant text=nvfp4', {}, {}, { computeCap: '8.9' }), /text=nvfp4/)
+  assert.doesNotThrow(() => parseExtraArgs('--quant vae-video-dec=int4', {}, {}, { computeCap: '8.9' }))
+
+  assert.deepEqual(engineQuantWarnings({ quantDit: 'nvfp4' }, { computeCap: '12.0' }), [])
+  assert.ok(engineQuantWarnings({ quantDit: 'nvfp4' }, { computeCap: '8.9' }).length === 1)
+  assert.ok(engineQuantWarnings({ extraArgs: '--quant dit=w4a4' }, { computeCap: '12.0' }).length === 1)
+  assert.deepEqual(quantHardwareIssuesForMap({ dit: 'w4a4' }, { computeCap: '8.9' }), [])
+  assert.throws(() => assertQuantMapForGpu({ 'vae-video-dec': 'int4' }, { computeCap: '12.0' }), /vae-video-dec=int4/)
+})
+
+test('GPU quant enum and hardware messages translate cleanly to English', () => {
+  for (const [key, zh] of Object.entries(QUANT_GPU_MESSAGES)) {
+    const en = EN_DICT[zh]
+    assert.ok(en, 'missing EN_DICT for QUANT_GPU_MESSAGES.' + key)
+    assert.ok(!/[\u4e00-\u9fff]/.test(en), 'Chinese leaked in translation of ' + key + ': ' + en)
+  }
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const phraseRe = new RegExp(
+    Object.keys(EN_DICT).filter((k) => k.length >= 2).sort((a, b) => b.length - a.length).map(escapeRe).join('|'),
+    'g',
+  )
+  const translateFull = (input) => {
+    if (EN_DICT[input]) return EN_DICT[input]
+    for (const [pat, rep] of rules) { const m = pat.exec(input); if (m) return rep(m) }
+    return input.replace(phraseRe, (m) => EN_DICT[m])
+  }
+  const rules = createDynamicRules((text) => translateFull(text))
+  const sampleErrors = []
+  for (const raw of ['badformat', 'nope=1', 'dit=int4']) {
+    try { validateQuantSpec(raw) } catch (e) { sampleErrors.push(e.message) }
+  }
+  sampleErrors.push(QUANT_GPU_MESSAGES.ditW4a4 + ' ' + QUANT_GPU_MESSAGES.vaeAutoHint)
+  for (const msg of sampleErrors) {
+    const en = translateFull(msg)
+    assert.ok(!/[\u4e00-\u9fff]/.test(en), 'untranslated quant message: ' + en)
+  }
 })

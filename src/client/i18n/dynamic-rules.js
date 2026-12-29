@@ -3,6 +3,9 @@ import { FIXED_I18N_MESSAGES } from './en-dict.js'
 
 export function createDynamicRules(translateString) {
   const DYNAMIC_RULES = [
+    [/^--quant 参数格式应为 <part>=<type>：([\s\S]+)$/, (match) => '--quant format must be <part>=<type>: ' + match[1]],
+    [/^quant 分区不支持：([^（]+)（可选：([^）]+)）$/, (match) => 'Unsupported --quant part: ' + match[1].trim() + ' (allowed: ' + match[2] + ')'],
+    [/^quant 类型不支持：([^=（]+)=([^（]+)（可选：([^）]+)）$/, (match) => 'Unsupported --quant type: ' + match[1].trim() + '=' + match[2].trim() + ' (allowed: ' + match[3] + ')'],
     [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '
       + match[1].split('；').map((part) => {
         const idx = part.indexOf('：')

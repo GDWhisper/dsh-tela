@@ -7,17 +7,29 @@ export const VRAM_CHOICES = [
 export const GPU_CHOICES = [100, 80, 60, 40]
 export const IMAGE_OUTPUT_FORMATS = ['png', 'jpeg', 'webp']
 
+// Exact upstream Tela v0.6.1 --quant <part>=<type> enums
+// (native/src/engine/options.cpp apply_quant + models/h3/options.cpp apply_h3_quant).
+export const QUANT_PART_TYPES = Object.freeze({
+  dit: Object.freeze(['bf16', 'int8', 'w4a4', 'w4a8', 'nvfp4', 'nvfp4a8']),
+  attn: Object.freeze(['fp4', 'fp8', 'int8']),
+  'attn-dense': Object.freeze(['f16', 'fp4', 'fp8', 'int8']),
+  'attn-sparse': Object.freeze(['fp4', 'fp8', 'int8']),
+  text: Object.freeze(['auto', 'int8', 'int4', 'w4a8', 'w4a16', 'nvfp4', 'nvfp4a8', 'bf16']),
+  'vae-video-enc': Object.freeze(['int8', 'fp16']),
+  'vae-video-dec': Object.freeze(['int8', 'int8:bf16', 'int4', 'fp16']),
+})
+
 const PRELOAD_CHOICES = ['', 'on', 'off']
 const TOGGLE_CHOICES = ['', 'on', 'off']
 const REFINER_CHOICES = ['', 'auto', 'host']
 const CUDA_GRAPH_CHOICES = ['', 'auto', 'on', 'off']
-const QUANT_TEXT_CHOICES = ['auto', 'int8', 'int4', 'w4a8', 'w4a16', 'nvfp4', 'nvfp4a8', 'bf16']
-const QUANT_DIT_CHOICES = ['', 'bf16', 'int8', 'w4a4', 'w4a8', 'nvfp4', 'nvfp4a8']
-const QUANT_ATTN_CHOICES = ['', 'fp4', 'fp8', 'int8']
-const QUANT_ATTN_DENSE_CHOICES = ['', 'f16', 'fp4', 'fp8', 'int8']
-const QUANT_ATTN_SPARSE_CHOICES = ['', 'fp4', 'fp8', 'int8']
-const QUANT_VAE_ENC_CHOICES = ['', 'int8', 'fp16']
-const QUANT_VAE_DEC_CHOICES = ['', 'int8', 'int8:bf16', 'int4', 'fp16']
+const QUANT_TEXT_CHOICES = QUANT_PART_TYPES.text.slice()
+const QUANT_DIT_CHOICES = ['', ...QUANT_PART_TYPES.dit]
+const QUANT_ATTN_CHOICES = ['', ...QUANT_PART_TYPES.attn]
+const QUANT_ATTN_DENSE_CHOICES = ['', ...QUANT_PART_TYPES['attn-dense']]
+const QUANT_ATTN_SPARSE_CHOICES = ['', ...QUANT_PART_TYPES['attn-sparse']]
+const QUANT_VAE_ENC_CHOICES = ['', ...QUANT_PART_TYPES['vae-video-enc']]
+const QUANT_VAE_DEC_CHOICES = ['', ...QUANT_PART_TYPES['vae-video-dec']]
 const VIDEO_CODEC_CHOICES = ['', 'libx264', 'h264_nvenc', 'auto']
 const PIX_FMT_CHOICES = ['', 'yuv420p', 'yuv444p']
 const METADATA_CHOICES = ['', 'embed', 'sidecar', 'none']
@@ -164,12 +176,145 @@ export function tokenizeExtraArgs(raw) {
   return tokens
 }
 
-function quantPartOf(value) {
-  const eq = String(value || '').indexOf('=')
-  return eq > 0 ? String(value).slice(0, eq).trim().toLowerCase() : ''
+// ---------------------------------------------------------------------------
+// --quant enum & GPU compute-capability gate (pure, shared by server and UI)
+// Upstream v0.6.1 references:
+// - native/src/gpu/profile.cpp: has_fp4 = (cc == 120 || cc == 121);
+//   has_fp8 = (cc >= 89); int4 + base (dit=w4a4) unsupported iff cc >= 90;
+//   nvfp4 weights require has_fp4; supported(format, linear) rules.
+// - native/src/models/h3/options.cpp pick_profile: vae-video-dec=int4 uses
+//   Format::int4 + Path::base -> unsupported iff cc >= 90.
+// Unknown GPU compute capability (null) never hard-blocks enum-valid hardware
+// choices; engine startup re-checks live GPU telemetry before spawning.
+// ---------------------------------------------------------------------------
+
+export const QUANT_GPU_MESSAGES = Object.freeze({
+  ditW4a4: 'dit=w4a4 在 sm_90 及以上显卡（含 Hopper 与 RTX 50 Blackwell）不支持（s4x4 MMA 已移除；Ada sm_89 支持）；请改用 dit=w4a8 或 dit=int8',
+  vaeDecInt4: 'vae-video-dec=int4 在 sm_90 及以上显卡（含 Hopper 与 RTX 50 Blackwell）不支持（s4x4 MMA 已移除）；请改用 vae-video-dec=int8 或 fp16',
+  vaeAutoHint: '（当前值由文件名含 int4 的 VAE 自动推断；请在引擎设置中显式指定 vae-video-dec=int8 / fp16 或更换 VAE）',
+  ditNvfp4: 'dit=nvfp4 或 dit=nvfp4a8 仅支持 Blackwell sm_120 / sm_121 显卡（RTX 50 系 / PRO 6000 Blackwell / GB10）；请改用 dit=w4a8 或 dit=int8',
+  textNvfp4: 'text=nvfp4 或 text=nvfp4a8 文本编码量化仅支持 Blackwell sm_120 / sm_121 显卡；请改用 text=int8 或 text=w4a8',
+  attnFp4: 'attn=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn=fp8（需 sm_89+）或 attn=int8',
+  attnDenseFp4: 'attn-dense=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn-dense=fp8（需 sm_89+）或 attn-dense=int8',
+  attnSparseFp4: 'attn-sparse=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn-sparse=fp8（需 sm_89+）或 attn-sparse=int8',
+  attnFp8: 'attn=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn=int8',
+  attnDenseFp8: 'attn-dense=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-dense=int8',
+  attnSparseFp8: 'attn-sparse=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-sparse=int8',
+})
+
+/** Parse compute capability ('12.0', { computeCap: '8.9' }, or integer cc 120) into sm integer (120, 89). */
+export function parseComputeCapSm(gpu) {
+  if (gpu === null || gpu === undefined) return null
+  const raw = typeof gpu === 'object' && !Array.isArray(gpu)
+    ? (gpu.computeCap !== undefined && gpu.computeCap !== null && String(gpu.computeCap).trim() !== '' ? gpu.computeCap : gpu.cc)
+    : gpu
+  if (typeof raw === 'string') {
+    const m = /^\s*(\d+)\.(\d+)\s*$/.exec(raw)
+    if (!m) return null
+    return Number(m[1]) * 10 + Number(m[2])
+  }
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 10 && raw < 1000) return raw
+  return null
 }
 
-export function parseExtraArgs(raw, currentOptions = {}, resources = {}) {
+export function formatComputeCapSm(sm) {
+  if (!Number.isInteger(sm) || sm <= 0) return ''
+  return Math.floor(sm / 10) + '.' + (sm % 10)
+}
+
+export function validateQuantSpec(rawValue) {
+  const value = typeof rawValue === 'string' ? rawValue : ''
+  const eq = value.indexOf('=')
+  if (eq <= 0 || eq + 1 >= value.length || value.indexOf('=', eq + 1) !== -1) {
+    throw Object.assign(new Error(`--quant 参数格式应为 <part>=<type>：${value}`), { status: 400 })
+  }
+  const part = value.slice(0, eq).toLowerCase()
+  const type = value.slice(eq + 1).toLowerCase()
+  if (!Object.prototype.hasOwnProperty.call(QUANT_PART_TYPES, part)) {
+    throw Object.assign(new Error(`quant 分区不支持：${part}（可选：dit, attn, attn-dense, attn-sparse, text, vae-video-enc, vae-video-dec）`), { status: 400 })
+  }
+  if (!QUANT_PART_TYPES[part].includes(type)) {
+    throw Object.assign(new Error(`quant 类型不支持：${part}=${type}（可选：${QUANT_PART_TYPES[part].join(', ')}）`), { status: 400 })
+  }
+  return { part, type }
+}
+
+export function quantHardwareIssuesForMap(quantMap, gpu = null) {
+  const sm = parseComputeCapSm(gpu)
+  if (sm === null || !quantMap || typeof quantMap !== 'object') return []
+  const issues = []
+  const M = QUANT_GPU_MESSAGES
+  const push = (part, type, message) => issues.push({ part, type, message })
+  const typeOf = (part) => {
+    const v = quantMap[part]
+    return v === undefined || v === null ? '' : String(v).trim().toLowerCase()
+  }
+  const hasFp4 = sm === 120 || sm === 121
+  const hasFp8 = sm >= 89
+
+  const dit = typeOf('dit')
+  if (dit === 'w4a4' && sm >= 90) push('dit', dit, M.ditW4a4)
+  if ((dit === 'nvfp4' || dit === 'nvfp4a8') && !hasFp4) push('dit', dit, M.ditNvfp4)
+
+  const text = typeOf('text')
+  if ((text === 'nvfp4' || text === 'nvfp4a8') && !hasFp4) push('text', text, M.textNvfp4)
+
+  for (const [part, msgFp4, msgFp8] of [
+    ['attn', M.attnFp4, M.attnFp8],
+    ['attn-dense', M.attnDenseFp4, M.attnDenseFp8],
+    ['attn-sparse', M.attnSparseFp4, M.attnSparseFp8],
+  ]) {
+    const t = typeOf(part)
+    if (t === 'fp4' && !hasFp4) push(part, t, msgFp4)
+    else if (t === 'fp8' && !hasFp8) push(part, t, msgFp8)
+  }
+
+  const vaeDec = typeOf('vae-video-dec')
+  if (vaeDec === 'int4' && sm >= 90) push('vae-video-dec', vaeDec, M.vaeDecInt4)
+
+  return issues
+}
+
+export function assertQuantMapForGpu(quantMap, gpu = null) {
+  const issues = quantHardwareIssuesForMap(quantMap, gpu)
+  if (issues.length) {
+    throw Object.assign(new Error(issues.map((i) => i.message).join(' ; ')), {
+      status: 400,
+      code: 'QUANT_GPU_UNSUPPORTED',
+    })
+  }
+  return true
+}
+
+/** Non-throwing summary of current engine options vs local GPU quant capabilities. */
+export function engineQuantWarnings(engineOptions, gpu = null) {
+  const opts = normalizeEngineOptions(engineOptions || {})
+  const warnings = []
+  const map = {
+    dit: opts.quantDit,
+    text: opts.quantText,
+    attn: opts.quantAttn,
+    'attn-dense': opts.quantAttnDense,
+    'attn-sparse': opts.quantAttnSparse,
+    'vae-video-enc': opts.quantVaeVideoEnc,
+    'vae-video-dec': opts.quantVaeVideoDec,
+  }
+  for (const issue of quantHardwareIssuesForMap(map, gpu)) {
+    if (!warnings.includes(issue.message)) warnings.push(issue.message)
+  }
+  if (opts.extraArgs) {
+    try {
+      parseExtraArgs(opts.extraArgs, opts, {}, gpu)
+    } catch (error) {
+      const msg = String((error && error.message) || error)
+      const isQuant = Boolean(error && error.code === 'QUANT_GPU_UNSUPPORTED') || /quant/i.test(msg)
+      if (isQuant && !warnings.includes(msg)) warnings.push(msg)
+    }
+  }
+  return warnings
+}
+
+export function parseExtraArgs(raw, currentOptions = {}, resources = {}, gpu = null) {
   const tokens = tokenizeExtraArgs(raw)
   const parsed = []
   const warnings = []
@@ -245,9 +390,10 @@ export function parseExtraArgs(raw, currentOptions = {}, resources = {}) {
       throw Object.assign(new Error(`参数 ${flag} 的取值包含非法控制字符`), { status: 400 })
     }
     if (flag === '--quant') {
-      const part = quantPartOf(value)
-      if (!part) {
-        throw Object.assign(new Error(`--quant 参数格式应为 <part>=<type>：${value}`), { status: 400 })
+      const { part, type } = validateQuantSpec(value)
+      const hwIssues = quantHardwareIssuesForMap({ [part]: type }, gpu)
+      if (hwIssues.length) {
+        throw Object.assign(new Error(hwIssues[0].message), { status: 400, code: 'QUANT_GPU_UNSUPPORTED' })
       }
       if (quantManaged[part] && !seenManagedFlags.has(`--quant:${part}`)) {
         seenManagedFlags.add(`--quant:${part}`)
@@ -338,7 +484,7 @@ function validateVideoPreset(raw) {
   return value
 }
 
-export function validateEngineOptions(raw, current = DEFAULT_ENGINE_OPTIONS, resources = {}) {
+export function validateEngineOptions(raw, current = DEFAULT_ENGINE_OPTIONS, resources = {}, gpu = null) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw Object.assign(new Error('engineOptions 必须是对象'), { status: 400 })
   }
@@ -377,7 +523,17 @@ export function validateEngineOptions(raw, current = DEFAULT_ENGINE_OPTIONS, res
     imageOutputFormat: pick('imageOutputFormat', (v) => checkChoice(String(v || 'png').toLowerCase(), IMAGE_OUTPUT_FORMATS, '图片默认输出格式')),
     extraArgs,
   }
-  const { warnings } = parseExtraArgs(options.extraArgs, options, resources)
+  const structuredQuantMap = {
+    dit: options.quantDit,
+    text: options.quantText,
+    attn: options.quantAttn,
+    'attn-dense': options.quantAttnDense,
+    'attn-sparse': options.quantAttnSparse,
+    'vae-video-enc': options.quantVaeVideoEnc,
+    'vae-video-dec': options.quantVaeVideoDec,
+  }
+  assertQuantMapForGpu(structuredQuantMap, gpu)
+  const { warnings } = parseExtraArgs(options.extraArgs, options, resources, gpu)
   return { options, warnings }
 }
 

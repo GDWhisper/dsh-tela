@@ -1330,6 +1330,17 @@ export const FIXED_I18N_MESSAGES = [
   ['spectral 要求 denoise = 1 从纯噪声完整去噪，不支持 denoise < 1（请提高降噪强度至 1 或关闭 spectral）', 'spectral requires denoise = 1 (full denoise from pure noise) and does not support denoise < 1; raise denoise to 1 or turn off spectral'],
   ['spectral 需要单阶段采样器（lcm、euler、piflow、res_multistep 或 dpmpp_2m）；当前 sampler 不支持，请更换采样器或关闭 spectral', 'spectral requires a single-stage sampler (lcm, euler, piflow, res_multistep, or dpmpp_2m); change sampler or turn off spectral'],
   ['spectral 要求从纯噪声起步（Sigma 首值必须 >= 0.999）；当前 Sigma 首值偏小，请调整 Sigma 列表或关闭 spectral', 'spectral requires a pure-noise start (first Sigma must be >= 0.999); adjust the Sigma list or turn off spectral'],
+  ['dit=w4a4 在 sm_90 及以上显卡（含 Hopper 与 RTX 50 Blackwell）不支持（s4x4 MMA 已移除；Ada sm_89 支持）；请改用 dit=w4a8 或 dit=int8', 'dit=w4a4 is not supported on sm_90+ GPUs (Hopper and RTX 50 Blackwell; s4x4 MMA removed; Ada sm_89 is supported); use dit=w4a8 or dit=int8'],
+  ['vae-video-dec=int4 在 sm_90 及以上显卡（含 Hopper 与 RTX 50 Blackwell）不支持（s4x4 MMA 已移除）；请改用 vae-video-dec=int8 或 fp16', 'vae-video-dec=int4 is not supported on sm_90+ GPUs (Hopper and RTX 50 Blackwell; s4x4 MMA removed); use vae-video-dec=int8 or fp16'],
+  ['（当前值由文件名含 int4 的 VAE 自动推断；请在引擎设置中显式指定 vae-video-dec=int8 / fp16 或更换 VAE）', '(auto-inferred from a VAE filename containing int4; set vae-video-dec=int8 / fp16 explicitly in Engine Settings or choose another VAE)'],
+  ['dit=nvfp4 或 dit=nvfp4a8 仅支持 Blackwell sm_120 / sm_121 显卡（RTX 50 系 / PRO 6000 Blackwell / GB10）；请改用 dit=w4a8 或 dit=int8', 'dit=nvfp4 or dit=nvfp4a8 is only supported on Blackwell sm_120 / sm_121 GPUs (RTX 50 / PRO 6000 Blackwell / GB10); use dit=w4a8 or dit=int8'],
+  ['text=nvfp4 或 text=nvfp4a8 文本编码量化仅支持 Blackwell sm_120 / sm_121 显卡；请改用 text=int8 或 text=w4a8', 'text=nvfp4 or text=nvfp4a8 text-encoder quantization is only supported on Blackwell sm_120 / sm_121 GPUs; use text=int8 or text=w4a8'],
+  ['attn=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn=fp8（需 sm_89+）或 attn=int8', 'attn=fp4 attention precision is only supported on Blackwell sm_120 / sm_121 GPUs; use attn=fp8 (requires sm_89+) or attn=int8'],
+  ['attn-dense=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn-dense=fp8（需 sm_89+）或 attn-dense=int8', 'attn-dense=fp4 attention precision is only supported on Blackwell sm_120 / sm_121 GPUs; use attn-dense=fp8 (requires sm_89+) or attn-dense=int8'],
+  ['attn-sparse=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn-sparse=fp8（需 sm_89+）或 attn-sparse=int8', 'attn-sparse=fp4 attention precision is only supported on Blackwell sm_120 / sm_121 GPUs; use attn-sparse=fp8 (requires sm_89+) or attn-sparse=int8'],
+  ['attn=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn=int8', 'attn=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn=int8'],
+  ['attn-dense=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-dense=int8', 'attn-dense=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-dense=int8'],
+  ['attn-sparse=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-sparse=int8', 'attn-sparse=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-sparse=int8'],
 ]
 
 for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en

@@ -10,6 +10,7 @@ import {
   validatePort,
   validateIdleMinutes,
   parseExtraArgs,
+  engineQuantWarnings,
 } from '../../../engine-settings.js'
 
 export function createRoutes(ctx) {
@@ -265,6 +266,8 @@ export function createRoutes(ctx) {
           extraArgsWarnings = [String((error && error.message) || error)]
         }
       }
+      const sys = await sampleSystem().catch(() => null)
+      const gpu = sys ? { computeCap: sys.computeCap || '', gpuName: sys.gpuName || '' } : null
       return sendJson(res, 200, {
         settings: {
           exe: config.exe || '',
@@ -296,11 +299,15 @@ export function createRoutes(ctx) {
           modelsDir: state.detection.doctor && state.detection.doctor.models ? state.detection.doctor.models.dir : '',
         },
         extraArgsWarnings,
+        gpu,
+        quantWarnings: engineQuantWarnings(engineOptions, gpu),
       })
     }
 
     if (sub === '/settings' && method === 'POST') {
       const body = await readJsonBody(req)
+      const gpuSys = await sampleSystem().catch(() => null)
+      const gpu = gpuSys ? { computeCap: gpuSys.computeCap || '', gpuName: gpuSys.gpuName || '' } : null
       let result
       try {
         result = await withConfigMutationLock(async () => {
@@ -379,7 +386,7 @@ export function createRoutes(ctx) {
           let nextEngineOptions = currentEngineOptions
           let extraArgsWarnings = []
           if ('engineOptions' in body) {
-            const validated = validateEngineOptions(body.engineOptions, currentEngineOptions, nextResources)
+            const validated = validateEngineOptions(body.engineOptions, currentEngineOptions, nextResources, gpu)
             nextEngineOptions = validated.options
             extraArgsWarnings = validated.warnings
             if (JSON.stringify(nextEngineOptions) !== JSON.stringify(currentEngineOptions)) {

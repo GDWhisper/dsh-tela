@@ -1550,6 +1550,8 @@ return Boolean(
       gpuLimit: String(s.gpuLimit ?? 100),
       engineOptions: Object.assign({}, DEFAULT_ENGINE_OPTS, s.engineOptions || {}),
       extraArgsWarnings: Array.isArray(info && info.extraArgsWarnings) ? info.extraArgsWarnings : [],
+      gpu: info && info.gpu ? info.gpu : null,
+      quantWarnings: Array.isArray(info && info.quantWarnings) ? info.quantWarnings : [],
       saving: false, error: '',
     })
   })

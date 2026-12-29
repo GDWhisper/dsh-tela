@@ -1031,3 +1031,114 @@ test('submitJob and generateImage preflight reject invalid spectral combinations
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('engine serve startup guard blocks incompatible quant and auto-inferred int4 VAE decode before spawn', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-quant-start-'))
+  try {
+    const ctx = createServerContext()
+    ctx.state.OUTPUT_DIR = path.join(tmpDir, 'out')
+    ctx.state.SPILL_DIR = path.join(tmpDir, 'spill')
+    ctx.state.detection.exe = 'D:/fake/tela.exe'
+    ctx.services.modelConfig = {
+      PAGE_DEFS: { fl: { pipeline: 'fl2va' }, image: { pipeline: 'image' }, dwdPage: { pipeline: 'fl2va' } },
+      normalizeKnotText: (v) => String(v || ''),
+    }
+    const service = createEngineService(ctx)
+    const int4VaeVersion = {
+      kind: 'standard',
+      files: {
+        checkpoint: path.join(tmpDir, 'm.safetensors'),
+        videoVae: path.join(tmpDir, 'minimax_h3_video_vae_int4.safetensors'),
+        audioVae: path.join(tmpDir, 'a.safetensors'),
+        textEncoder: path.join(tmpDir, 't.safetensors'),
+      },
+    }
+
+    // Effective quant map includes inferred int4 on video pages, omits vae-video-dec on image/dwd pages.
+    assert.equal(service.effectiveServeQuantMap('fl', int4VaeVersion, {})['vae-video-dec'], 'int4')
+    assert.equal(service.effectiveServeQuantMap('image', int4VaeVersion, {})['vae-video-dec'], undefined)
+    assert.equal(service.effectiveServeQuantMap('fl', { ...int4VaeVersion, kind: 'dwd' }, {})['vae-video-dec'], undefined)
+
+    // Ada sm_89 allows inferred int4; Blackwell sm_120 blocks it unless user sets int8 explicitly.
+    assert.doesNotThrow(() => service.assertServeQuantSupported('fl', int4VaeVersion, {}, {}, { computeCap: '8.9' }))
+    assert.throws(
+      () => service.assertServeQuantSupported('fl', int4VaeVersion, {}, {}, { computeCap: '12.0' }),
+      (err) => err.status === 400 && /vae-video-dec=int4/.test(err.message) && /自动推断/.test(err.message),
+    )
+    assert.doesNotThrow(() => service.assertServeQuantSupported('fl', int4VaeVersion, { quantVaeVideoDec: 'int8' }, {}, { computeCap: '12.0' }))
+    // extraArgs cannot bypass quant hardware gate at startup.
+    assert.throws(
+      () => service.assertServeQuantSupported('fl', int4VaeVersion, { quantVaeVideoDec: 'int8', extraArgs: '--quant vae-video-dec=int4' }, {}, { computeCap: '12.0' }),
+      /vae-video-dec=int4/,
+    )
+
+    // Real spawnEngineForTarget must reject before spawning a child process when GPU forbids inferred int4 VAE decode.
+    ctx.services.configStore = { readConfig: async () => ({ engineOptions: {} }) }
+    ctx.services.telemetry = {
+      sampleSystem: async () => ({ computeCap: '12.0', gpuName: 'NVIDIA GeForce RTX 5070 Ti' }),
+      pushLog: () => undefined, pushState: () => undefined, diag: () => undefined,
+    }
+    await assert.rejects(
+      service.spawnEngineForTarget({ pageId: 'fl', versionId: 'v1', version: int4VaeVersion, runtimePreset: '', latentRoot: '' }),
+      (err) => err.status === 400 && /vae-video-dec=int4/.test(err.message),
+    )
+    assert.equal(ctx.engine.child, null, 'no engine child should be spawned when quant preflight fails')
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('/settings exposes gpu computeCap and enforces quant enum and GPU red lines on save', async () => {
+  const { parseComputeCapSm } = await import('../engine-settings.js')
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-settings-route-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const emptyPages = {}
+  for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
+    emptyPages[p] = { activeVersionId: '', versions: [] }
+  }
+  await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+    schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages,
+  }), 'utf8')
+  const get0 = await invokeRoute('GET', '/settings')
+  assert.equal(get0.statusCode, 200, get0.raw)
+  assert.ok(get0.json.gpu && typeof get0.json.gpu === 'object')
+  assert.ok(Array.isArray(get0.json.quantWarnings))
+  const sm = parseComputeCapSm(get0.json.gpu.computeCap)
+
+  try {
+    // Enum errors are always rejected regardless of GPU.
+    const badEnum = await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '--quant dit=int4' } })
+    assert.equal(badEnum.statusCode, 400)
+    assert.ok(/quant/.test(badEnum.json.error))
+    const badPart = await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '--quant unknownpart=int8' } })
+    assert.equal(badPart.statusCode, 400)
+
+    // Hardware red lines: only asserted strictly when compute capability is known.
+    if (sm !== null && sm >= 90) {
+      const w4a4 = await invokeRoute('POST', '/settings', { engineOptions: { quantDit: 'w4a4' } })
+      assert.equal(w4a4.statusCode, 400)
+      assert.ok(/dit=w4a4/.test(w4a4.json.error))
+      const vaeInt4 = await invokeRoute('POST', '/settings', { engineOptions: { quantVaeVideoDec: 'int4' } })
+      assert.equal(vaeInt4.statusCode, 400)
+      const extraBypass = await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '--quant dit=w4a4' } })
+      assert.equal(extraBypass.statusCode, 400)
+    } else if (sm !== null && sm < 90 && sm !== 80) {
+      // sm_75/86/89 allow w4a4 and vae-video-dec=int4.
+      const okLow = await invokeRoute('POST', '/settings', { engineOptions: { quantDit: 'w4a4', quantVaeVideoDec: 'int4' } })
+      assert.equal(okLow.statusCode, 200, okLow.raw)
+    }
+
+    // w4a8 is allowed on all GPUs; persisted quantWarnings recompute on GET.
+    const okW4a8 = await invokeRoute('POST', '/settings', { engineOptions: { quantDit: 'w4a8', quantVaeVideoDec: '', extraArgs: '' } })
+    assert.equal(okW4a8.statusCode, 200, okW4a8.raw)
+    const onDisk = JSON.parse(await fsp.readFile(path.join(tmpDir, 'tela-workbench.json'), 'utf8'))
+    assert.equal(onDisk.engineOptions.quantDit, 'w4a8', 'settings must be written inside isolated temp profile')
+    const getAfter = await invokeRoute('GET', '/settings')
+    assert.equal(getAfter.json.settings.engineOptions.quantDit, 'w4a8')
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
