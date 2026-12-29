@@ -2,16 +2,20 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { validateLongVideoPlan, longVideoFramesToSeconds } from '../../../longfilm-harness.js'
+import { engineLaunchSignature } from '../../../engine-settings.js'
 import { isTerminalJobStatus } from '../job-cancel.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
   const { readConfig } = services.configStore
   const { sysCache, pushState, diag } = services.telemetry
-  const { health, submitJob, cancelVideoJob, executeImageWork } = services.engine
+  const {
+    health, submitJob, cancelVideoJob, executeImageWork,
+    startEngine, versionFingerprint, resolveResources, resolveEngineOptions,
+  } = services.engine
   const { upscales, upscaleQueue, findRelayVae, findUpscalers, startUpscale, upscaleSnapshot, clearFinishedUpscales, enqueueUpscales, pumpUpscale } = services.upscale
   const { longFilm, longFilmSnapshot, startLongFilm, cancelLongFilm } = services.longfilm
-  const { pageConfigFor, pageVersionFor, validateVersion } = services.modelConfig
+  const { pageConfigFor, pageVersionFor, validateVersion, PAGE_DEFS } = services.modelConfig
   const { resolvePromptProfile } = services.promptProfiles
   const { isSelectionBackendAvailable, resolveActiveLlm, trFor, noModelMessage, noVisionMessage, LONG_VIDEO_IMAGE_EXTS, prepareLongVideoStyleProfile, generateLongVideoPlan } = services.llmBridge
   const { telaInstall } = services.installer
@@ -21,6 +25,35 @@ export function createRoutes(ctx) {
       if (telaInstall.running) {
         return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再提交任务' })
       }
+      const body = await readJsonBody(req)
+      const rawPage = String(body.page || '').trim()
+      if (rawPage && PAGE_DEFS && !PAGE_DEFS[rawPage]) {
+        return sendJson(res, 400, { error: '未知功能页签：' + rawPage })
+      }
+      const sessionPage = String((engine.session && engine.session.pageId) || '').trim()
+      // Callers like remake/scene omit body.page after ensuring their engine; use the
+      // session page then, never default an unrelated request onto 'fl' blindly.
+      const targetPage = rawPage || sessionPage
+      if (!targetPage) {
+        return sendJson(res, 400, { error: '请指定任务所属功能 page（fl / ref / remake / scene）' })
+      }
+      if (!['fl', 'ref', 'remake', 'scene'].includes(targetPage)) {
+        return sendJson(res, 400, {
+          error: '视频任务仅支持首尾帧（fl）、参考图（ref）、人物替换（remake）或场景替换（scene），不能提交到：' + targetPage,
+        })
+      }
+      const requestedVersionId = String(body.versionId || '').trim()
+      const config = await readConfig()
+      const targetVersion = pageVersionFor(config, targetPage, requestedVersionId)
+      if (!targetVersion) {
+        return sendJson(res, 400, {
+          error: requestedVersionId
+            ? '找不到指定的模型版本：' + requestedVersionId
+            : '当前功能还没有模型版本，请先在「修改模型配置」中配置',
+          code: 'TARGET_VERSION_NOT_FOUND',
+        })
+      }
+
       // An adopted engine has no child handle but is perfectly usable.
       const live = Boolean(engine.child || engine.adopted)
       const snapshot = live ? await health() : null
@@ -30,19 +63,50 @@ export function createRoutes(ctx) {
           error: live ? '引擎还在加载权重，稍等它就绪' : '引擎没有在运行，先点「启动当前功能引擎」',
         })
       }
-      const body = await readJsonBody(req)
-      diag(`jobs submit first=${body.first || '-'} last=${body.last || '-'} size=${body.size} frames=${body.frames} prompt=${String(body.prompt || '').length}ch`)
-    try {
-      const record = await submitJob(body)
-      diag(`jobs accepted id=${record.id}`)
-      return sendJson(res, 200, record)
-    } catch (error) {
-      diag(`jobs failed: ${String(error && error.message || error)}`)
-      if (error && error.statusCode === 400) {
-        return sendJson(res, 400, { error: String(error.message || error) })
+
+      // Never run a request silently on a different model/session recipe. When the
+      // session fingerprint or launch signature differs, switch via the serialized
+      // engine supervisor (startEngine already rejects 409 while work is active).
+      const session = engine.session || {}
+      const targetFingerprint = versionFingerprint(targetPage, targetVersion)
+      const nextResources = await resolveResources()
+      const nextEngineOptions = await resolveEngineOptions()
+      const nextLaunchSignature = engineLaunchSignature(nextResources, nextEngineOptions)
+      const sessionMatches = session.fingerprint === targetFingerprint
+        && (!session.launchSignature || session.launchSignature === nextLaunchSignature)
+      if (!sessionMatches) {
+        diag(`jobs session mismatch target=${targetPage}/${targetVersion.id} switching via startEngine`)
+        try {
+          await startEngine(targetPage, targetVersion.id)
+        } catch (error) {
+          diag(`jobs auto-switch rejected: ${String((error && error.message) || error)}`)
+          return sendJson(res, (error && (error.status || error.statusCode)) || 500, {
+            error: String((error && error.message) || error),
+            code: (error && error.code) || null,
+            pageId: (error && error.pageId) || targetPage,
+            versionId: (error && error.versionId) || targetVersion.id,
+            details: (error && error.details) || null,
+          })
+        }
+        const afterSwitch = await health()
+        if (!afterSwitch || !afterSwitch.ready) {
+          return sendJson(res, 409, { error: '切换模型后引擎尚未就绪，请稍后再试' })
+        }
       }
-      throw error
-    }
+
+      diag(`jobs submit page=${targetPage} first=${body.first || '-'} last=${body.last || '-'} size=${body.size} frames=${body.frames} prompt=${String(body.prompt || '').length}ch`)
+      try {
+        const record = await submitJob(body)
+        diag(`jobs accepted id=${record.id}`)
+        return sendJson(res, 200, record)
+      } catch (error) {
+        diag(`jobs failed: ${String(error && error.message || error)}`)
+        const status = (error && (error.status || error.statusCode)) || 500
+        return sendJson(res, status === 400 ? 400 : status, {
+          error: String(error.message || error),
+          code: (error && error.code) || null,
+        })
+      }
     }
 
     if (sub === '/jobs/cancel' && method === 'POST') {

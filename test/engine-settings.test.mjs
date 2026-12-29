@@ -160,10 +160,10 @@ test('buildEngineServeArgs and buildEngineRenderArgs emit expected argv arrays',
     '--crf', '18',
     '--pix-fmt', 'yuv420p',
     '--video-preset', 'p4',
-    '--metadata', 'sidecar',
     '--spectral', 'speed',
     '--offline',
   ])
+  assert.ok(!serveArgs.includes('--metadata'), 'metadata must not be sent to tela serve')
 
   const renderArgs = buildEngineRenderArgs(opts, { vramBudget: '12gb', gpuLimit: 80 })
   assert.deepEqual(renderArgs, [
@@ -190,12 +190,14 @@ test('buildEngineServeArgs and buildEngineRenderArgs emit expected argv arrays',
   )
 })
 
-test('engineLaunchSignature ignores imageOutputFormat and tracks launch-affecting fields', () => {
+test('engineLaunchSignature ignores imageOutputFormat and metadata (standalone-only) and tracks launch-affecting fields', () => {
   const s1 = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, { ...DEFAULT_ENGINE_OPTIONS, imageOutputFormat: 'png' })
   const s2 = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, { ...DEFAULT_ENGINE_OPTIONS, imageOutputFormat: 'webp' })
   const s3 = engineLaunchSignature({ vramBudget: '16gb', gpuLimit: 100 }, { ...DEFAULT_ENGINE_OPTIONS, imageOutputFormat: 'png' })
   const s4 = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, { ...DEFAULT_ENGINE_OPTIONS, crf: '20' })
+  const sMeta = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, { ...DEFAULT_ENGINE_OPTIONS, metadata: 'embed' })
   assert.equal(s1, s2)
+  assert.equal(s1, sMeta, 'metadata only affects standalone render, not serve launch signature')
   assert.notEqual(s1, s3)
   assert.notEqual(s1, s4)
 })

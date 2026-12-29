@@ -62,7 +62,6 @@ export function renderEngineSettingsModal(ctx) {
           ['--crf', opts.crf !== '' && opts.crf !== undefined, 'CRF'],
           ['--pix-fmt', Boolean(opts.pixFmt), st('像素格式', 'Pixel format')],
           ['--video-preset', Boolean(opts.videoPreset), st('编码预设', 'Video preset')],
-          ['--metadata', Boolean(opts.metadata), st('元数据', 'Metadata')],
         ]
         for (const [flag, active, label] of conflictPairs) {
           if (active && new RegExp('(?:^|\\s)' + flag.replace(/-/g, '\\-') + '(?:=|\\s|$)').test(unquoted)) {
@@ -293,8 +292,10 @@ export function renderEngineSettingsModal(ctx) {
             placeholder: st('例如 fast / medium / slow / p4', 'e.g. fast / medium / slow / p4'),
             onChange: (event) => setOpt('videoPreset', event.target.value),
           })),
-          sField(st('元数据写入（--metadata）', 'Metadata (--metadata)'),
-            optSelect('metadata', [['', st('默认（不传）', 'Default (omit)')], ['embed', 'embed'], ['sidecar', 'sidecar'], ['none', 'none']])),
+          sField(st('元数据写入（仅独立超分生效）', 'Metadata (standalone upscale only)'),
+            optSelect('metadata', [['', st('默认（不传）', 'Default (omit)')], ['embed', 'embed'], ['sidecar', 'sidecar'], ['none', 'none']]),
+            st('只对独立超分渲染（tela render）生效；引擎 serve 不写元数据，修改此项不会重启引擎（生成参数已记录在「生成历史」中）。',
+              'Only applies to standalone upscale (tela render); engine serve does not write metadata. Changing this does not restart the engine (job parameters are recorded in Generation History).')),
           sField(st('图片默认输出格式（output_format）', 'Default image format (output_format)'),
             optSelect('imageOutputFormat', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP']])))),
 

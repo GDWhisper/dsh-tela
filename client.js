@@ -11344,8 +11344,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       "--video-codec": currentOptions.videoCodec ? "视频编码器" : "",
       "--crf": currentOptions.crf !== "" && currentOptions.crf !== void 0 ? "CRF 画质" : "",
       "--pix-fmt": currentOptions.pixFmt ? "像素格式" : "",
-      "--video-preset": currentOptions.videoPreset ? "编码预设" : "",
-      "--metadata": currentOptions.metadata ? "元数据" : ""
+      "--video-preset": currentOptions.videoPreset ? "编码预设" : ""
     };
     const quantManaged = {
       text: "text 量化",
@@ -23485,8 +23484,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           ["--video-codec", Boolean(opts.videoCodec), st("视频编码器", "Video codec")],
           ["--crf", opts.crf !== "" && opts.crf !== void 0, "CRF"],
           ["--pix-fmt", Boolean(opts.pixFmt), st("像素格式", "Pixel format")],
-          ["--video-preset", Boolean(opts.videoPreset), st("编码预设", "Video preset")],
-          ["--metadata", Boolean(opts.metadata), st("元数据", "Metadata")]
+          ["--video-preset", Boolean(opts.videoPreset), st("编码预设", "Video preset")]
         ];
         for (const [flag, active, label] of conflictPairs) {
           if (active && new RegExp("(?:^|\\s)" + flag.replace(/-/g, "\\-") + "(?:=|\\s|$)").test(unquoted)) {
@@ -23822,8 +23820,12 @@ You can let the plugin move the path and save, or continue saving with the curre
                   onChange: /* @__PURE__ */ __name((event) => setOpt("videoPreset", event.target.value), "onChange")
                 })),
                 sField(
-                  st("元数据写入（--metadata）", "Metadata (--metadata)"),
-                  optSelect("metadata", [["", st("默认（不传）", "Default (omit)")], ["embed", "embed"], ["sidecar", "sidecar"], ["none", "none"]])
+                  st("元数据写入（仅独立超分生效）", "Metadata (standalone upscale only)"),
+                  optSelect("metadata", [["", st("默认（不传）", "Default (omit)")], ["embed", "embed"], ["sidecar", "sidecar"], ["none", "none"]]),
+                  st(
+                    "只对独立超分渲染（tela render）生效；引擎 serve 不写元数据，修改此项不会重启引擎（生成参数已记录在「生成历史」中）。",
+                    "Only applies to standalone upscale (tela render); engine serve does not write metadata. Changing this does not restart the engine (job parameters are recorded in Generation History)."
+                  )
                 ),
                 sField(
                   st("图片默认输出格式（output_format）", "Default image format (output_format)"),

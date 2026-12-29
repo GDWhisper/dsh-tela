@@ -1142,3 +1142,164 @@ test('/settings exposes gpu computeCap and enforces quant enum and GPU red lines
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('POST /jobs verifies session fingerprint and switches safely or returns 409 without misrouting', async () => {
+  const { createRoutes: createWorkflowRoutes } = await import('../src/server/routes/workflow-routes.js')
+  const { engineLaunchSignature, DEFAULT_ENGINE_OPTIONS } = await import('../engine-settings.js')
+
+  const flV1 = {
+    id: 'fl-v1', name: 'FL V1', kind: 'standard', scheduleMode: 'steps',
+    files: { checkpoint: 'D:/m/fl_int8.safetensors', textEncoder: 'D:/m/te.safetensors', videoVae: 'D:/m/vv.safetensors', audioVae: 'D:/m/av.safetensors' },
+    params: { steps: '25' }, loras: [],
+  }
+  const flV2 = Object.assign({}, flV1, { id: 'fl-v2', name: 'FL V2', params: { steps: '8' } })
+  const refV1 = Object.assign({}, flV1, { id: 'ref-v1', name: 'Ref V1', files: Object.assign({}, flV1.files, { checkpoint: 'D:/m/ref_int8.safetensors' }) })
+  const remakeV1 = Object.assign({}, flV1, { id: 'remake-v1', name: 'Remake', kind: 'standard', params: { remake: 'on' } })
+  const imageV1 = {
+    id: 'img-v1', name: 'Ideo', kind: 'ideogram4',
+    files: { checkpoint: 'D:/m/ideogram_4.6_int8_convrot.safetensors', textEncoder: 'D:/m/enc8.safetensors', imageVae: 'D:/m/flux2-vae.safetensors' },
+    params: { steps: '12' }, loras: [],
+  }
+  const pageConfigs = {
+    fl: { activeVersionId: 'fl-v1', versions: [flV1, flV2] },
+    ref: { activeVersionId: 'ref-v1', versions: [refV1] },
+    remake: { activeVersionId: 'remake-v1', versions: [remakeV1] },
+    scene: { activeVersionId: '', versions: [] },
+    image: { activeVersionId: 'img-v1', versions: [imageV1] },
+  }
+  const PAGE_DEFS = {
+    fl: { pipeline: 'fl2va' }, ref: { pipeline: 'ref2va' }, remake: { pipeline: 'remake' }, scene: { pipeline: 'scene' },
+    image: { pipeline: 'image' }, upscale: { pipeline: 'upscale' },
+  }
+  const pageVersionFor = (cfg, pageId, versionId) => {
+    const pg = cfg && cfg.pageConfigs ? cfg.pageConfigs[pageId] : null
+    if (!pg || !Array.isArray(pg.versions) || !pg.versions.length) return null
+    if (versionId) return pg.versions.find((v) => v.id === versionId) || null
+    return pg.versions.find((v) => v.id === pg.activeVersionId) || pg.versions[0]
+  }
+
+  const fpCtx = createServerContext()
+  fpCtx.services.modelConfig = { PAGE_DEFS }
+  const computeFp = (pageId, v) => createEngineService(fpCtx).versionFingerprint(pageId, v)
+
+  function harness(initialSession, options = {}) {
+    const ctx = createServerContext()
+    ctx.engine.session = Object.assign({}, initialSession)
+    ctx.engine.adopted = Boolean(options.live !== false)
+    ctx.engine.child = null
+    const events = []
+    const versionFingerprint = (pageId, v) => computeFp(pageId, v)
+    ctx.services.configStore = { readConfig: async () => ({ pageConfigs, engineOptions: DEFAULT_ENGINE_OPTIONS }) }
+    ctx.services.telemetry = { pushState: () => undefined, diag: () => undefined }
+    ctx.services.installer = { telaInstall: { running: Boolean(options.installing) } }
+    ctx.services.upscale = {}
+    ctx.services.longfilm = { longFilm: { running: false } }
+    ctx.services.promptProfiles = {}
+    ctx.services.llmBridge = {}
+    ctx.services.modelConfig = {
+      PAGE_DEFS,
+      pageConfigFor: (cfg, pageId) => cfg.pageConfigs[pageId] || null,
+      pageVersionFor,
+      validateVersion: async () => ({ ok: true }),
+    }
+    ctx.services.engine = {
+      health: async () => ({ ready: options.healthReady !== false, version: '0.6.1', abi_version: 5 }),
+      startEngine: options.startEngine || (async (pageId, versionId) => {
+        events.push('start:' + pageId + ':' + versionId)
+        const targetV = pageVersionFor({ pageConfigs }, pageId, versionId)
+        ctx.engine.session = {
+          pageId, versionId: targetV.id, kind: targetV.kind,
+          fingerprint: versionFingerprint(pageId, targetV),
+          launchSignature: engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, DEFAULT_ENGINE_OPTIONS),
+        }
+        return { status: 'ready', session: ctx.engine.session }
+      }),
+      submitJob: async (b) => {
+        events.push('submit:' + (b.page || ctx.engine.session.pageId))
+        return { id: 'job-ok', pageId: b.page || ctx.engine.session.pageId }
+      },
+      cancelVideoJob: async () => ({}),
+      executeImageWork: async () => ({}),
+      versionFingerprint,
+      resolveResources: async () => ({ vramBudget: 'auto', gpuLimit: 100 }),
+      resolveEngineOptions: async () => DEFAULT_ENGINE_OPTIONS,
+    }
+    ctx.readJsonBody = async (req) => req.body
+    ctx.sendJson = (res, code, obj) => { res.statusCode = code; res.json = obj }
+    const route = createWorkflowRoutes(ctx)
+    return {
+      ctx,
+      events,
+      call: async (body) => {
+        const res = {}
+        await route({ body }, res, null, new URL('http://localhost/api/tela-workbench/jobs'), '/jobs', 'POST')
+        return res
+      },
+    }
+  }
+
+  const matchSig = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, DEFAULT_ENGINE_OPTIONS)
+  const flSession = { pageId: 'fl', versionId: 'fl-v1', kind: 'standard', fingerprint: computeFp('fl', flV1), launchSignature: matchSig }
+
+  // 1. Matching session fingerprint & launch signature -> direct submit, no restart.
+  const h1 = harness(flSession)
+  const r1 = await h1.call({ page: 'fl', prompt: 'hello', size: '736x1312', frames: 22 })
+  assert.equal(r1.statusCode, 200, JSON.stringify(r1.json))
+  assert.deepEqual(h1.events, ['submit:fl'])
+
+  // 2. Requesting an explicit non-active version (flV2) whose fingerprint differs -> switches via startEngine once before submit.
+  const h2 = harness(flSession)
+  const r2 = await h2.call({ page: 'fl', versionId: 'fl-v2', prompt: 'hello', size: '736x1312', frames: 22 })
+  assert.equal(r2.statusCode, 200, JSON.stringify(r2.json))
+  assert.deepEqual(h2.events, ['start:fl:fl-v2', 'submit:fl'])
+
+  // 3. Ref engine running while caller posts fl job: switch happens before submit (never misrouted).
+  const refFingerprint = computeFp('ref', refV1)
+  const h3 = harness({ pageId: 'ref', versionId: 'ref-v1', kind: 'standard', fingerprint: refFingerprint, launchSignature: matchSig })
+  const r3 = await h3.call({ page: 'fl', prompt: 'fl prompt', size: '736x1312', frames: 22 })
+  assert.equal(r3.statusCode, 200)
+  assert.deepEqual(h3.events, ['start:fl:fl-v1', 'submit:fl'])
+
+  // 4. Mismatched session when switch blocked by busy work (startEngine 409) -> 409 and NO submit.
+  const h4 = harness({ pageId: 'ref', versionId: 'ref-v1', fingerprint: refFingerprint, launchSignature: matchSig }, {
+    startEngine: async () => { throw Object.assign(new Error('当前有生成任务正在运行，完成后再切换引擎模型'), { status: 409 }) },
+  })
+  const r4 = await h4.call({ page: 'fl', prompt: 'should not run' })
+  assert.equal(r4.statusCode, 409)
+  assert.ok(!h4.events.some((e) => e.startsWith('submit')))
+
+  // 5. Nonexistent explicit versionId -> 400 without touching engine.
+  const h5 = harness(flSession)
+  const r5 = await h5.call({ page: 'fl', versionId: 'does-not-exist', prompt: 'x' })
+  assert.equal(r5.statusCode, 400)
+  assert.equal(r5.json.code, 'TARGET_VERSION_NOT_FOUND')
+  assert.deepEqual(h5.events, [])
+
+  // 6. Remake omits page -> uses current session page when matching (no restart).
+  const remakeFp = computeFp('remake', remakeV1)
+  const h6 = harness({ pageId: 'remake', versionId: 'remake-v1', fingerprint: remakeFp, launchSignature: matchSig })
+  const r6 = await h6.call({ prompt: 'remake body without page', frames: 39 })
+  assert.equal(r6.statusCode, 200)
+  assert.deepEqual(h6.events, ['submit:remake'])
+
+  // 7. Video /jobs cannot target an image/upscale session page or unknown page.
+  const imgFp = computeFp('image', imageV1)
+  const h7 = harness({ pageId: 'image', versionId: 'img-v1', fingerprint: imgFp, launchSignature: matchSig })
+  const r7 = await h7.call({ prompt: 'no page specified on image engine' })
+  assert.equal(r7.statusCode, 400)
+  const r7b = await h7.call({ page: 'image', prompt: 'explicit image page' })
+  assert.equal(r7b.statusCode, 400)
+  const r7c = await h7.call({ page: 'bogus-page', prompt: 'bad page' })
+  assert.equal(r7c.statusCode, 400)
+
+  // 8. Stopped engine keeps existing 409 contract (no surprise auto-start from stopped).
+  const h8 = harness(flSession, { live: false })
+  const r8 = await h8.call({ page: 'fl', prompt: 'x' })
+  assert.equal(r8.statusCode, 409)
+
+  // 9. Matching version recipe but different launch signature -> safe switch via startEngine.
+  const h9 = harness(Object.assign({}, flSession, { launchSignature: 'stale-launch-sig' }))
+  const r9 = await h9.call({ page: 'fl', prompt: 'x' })
+  assert.equal(r9.statusCode, 200)
+  assert.deepEqual(h9.events, ['start:fl:fl-v1', 'submit:fl'])
+})

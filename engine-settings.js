@@ -335,7 +335,6 @@ export function parseExtraArgs(raw, currentOptions = {}, resources = {}, gpu = n
     '--crf': currentOptions.crf !== '' && currentOptions.crf !== undefined ? 'CRF 画质' : '',
     '--pix-fmt': currentOptions.pixFmt ? '像素格式' : '',
     '--video-preset': currentOptions.videoPreset ? '编码预设' : '',
-    '--metadata': currentOptions.metadata ? '元数据' : '',
   }
   const quantManaged = {
     text: 'text 量化',
@@ -537,10 +536,12 @@ export function validateEngineOptions(raw, current = DEFAULT_ENGINE_OPTIONS, res
   return { options, warnings }
 }
 
-// Launch-affecting signature (excludes imageOutputFormat which is per-request).
+// Launch-affecting signature for `tela serve`. Excludes imageOutputFormat (per-request)
+// and metadata (only applies to standalone `tela render` upscale jobs; serve never
+// writes RenderSpec metadata).
 export function engineLaunchSignature(resources = {}, options = DEFAULT_ENGINE_OPTIONS) {
   const opts = normalizeEngineOptions(options)
-  const { imageOutputFormat: _ignored, ...launchOpts } = opts
+  const { imageOutputFormat: _ignored, metadata: _metadataOnly, ...launchOpts } = opts
   return JSON.stringify({
     vramBudget: resources.vramBudget || 'auto',
     gpuLimit: Number(resources.gpuLimit) || 100,
@@ -570,7 +571,8 @@ export function buildEngineServeArgs(options, resources = {}) {
   if (opts.crf !== '') args.push('--crf', String(opts.crf))
   if (opts.pixFmt) args.push('--pix-fmt', opts.pixFmt)
   if (opts.videoPreset) args.push('--video-preset', opts.videoPreset)
-  if (opts.metadata) args.push('--metadata', opts.metadata)
+  // Note: --metadata is intentionally NOT passed to `serve` (HTTP serve does not
+  // write RenderSpec metadata; it is only forwarded in buildEngineRenderArgs).
 
   if (opts.extraArgs) {
     try {
