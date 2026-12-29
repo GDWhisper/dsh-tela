@@ -91,6 +91,7 @@ export function createServerContext() {
     engineStartPending: 0,
     upscaleLaunchPending: 0,
     imageWork: 0,
+    jobSubmitPending: 0,
     orphanCheckBusy: false,
     lastOrphanCheckAt: 0,
     detection: {

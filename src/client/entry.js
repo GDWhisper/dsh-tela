@@ -1,6 +1,6 @@
 // Tela Workbench client entry point (built into ./client.js via scripts/build-client.mjs).
 import React from 'react'
-import { h, uiLang, useUiLang, brandTitle, brandDescription } from './i18n/runtime.js'
+import { h, uiLang, useUiLang, brandTitle, brandDescription, translateString } from './i18n/runtime.js'
 import { ensureStyles } from './styles/workbench-styles.js'
 import { getSlotDims, setSlotDims, clearSlotDims, clearShotDims } from './slot-dims.js'
 import {
@@ -1316,7 +1316,7 @@ return Boolean(
         })
       } else {
         const at = new Date().toLocaleTimeString()
-        flash(at + ' · ' + String(error.message || error), c.error)
+        flash(at + ' · ' + translateString(String(error.message || error), false), c.error)
       }
     } finally {
       setBusy(false)

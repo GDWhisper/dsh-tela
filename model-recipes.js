@@ -799,15 +799,8 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
         message: 'DWD（pi-H3 1.5）仅支持 INT8 或 BF16 主模型，不能搭配 INT4 / W4A8 / NVFP4 预量化权重。',
       })
     }
-    const wf = (version && version.params) ? String(version.params['window-frames'] || '').trim() : ''
-    if (wf && Number.isFinite(Number(wf)) && Number(wf) > 0) {
-      errors.push({
-        role: 'window-frames',
-        roleLabel: '窗口化 (window-frames)',
-        path: '',
-        message: 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）',
-      })
-    }
+    // window-frames is validated once in validateVersion with effective extraArgs
+    // overlay (so extraArgs --window-frames 0 cannot be falsely blocked).
   }
 
   // 2. Hard guard: NVFP4 requires Blackwell (sm_120/sm_121).

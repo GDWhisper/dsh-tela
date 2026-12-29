@@ -840,7 +840,7 @@ export function createEngineService(ctx) {
     let changed = false
     for (const job of jobs.values()) {
       const jobStatus = job.snapshot && job.snapshot.status
-      if (isTerminalJobStatus(jobStatus) || job.cancelRequested) continue
+      if (isTerminalJobStatus(jobStatus)) continue
       job.snapshot = Object.assign({}, job.snapshot || {}, {
         status: 'failed',
         error: message,
@@ -1085,7 +1085,7 @@ export function createEngineService(ctx) {
     })
     if (check.errors.length) {
       const message = '推理参数组合不被引擎支持：'
-        + check.errors.map((e) => e.roleLabel + '：' + e.message).join('；')
+        + check.errors.map((e) => e.roleLabel + '：' + e.message).join(' ‖ ')
       throw Object.assign(new Error(message), {
         status: 400,
         statusCode: 400,
@@ -1095,7 +1095,24 @@ export function createEngineService(ctx) {
     }
   }
 
+  // Wraps video submission so in-flight file reads/uploads count as active work
+  // (preventing a concurrent startEngine/model switch from killing our engine
+  // underneath us) and re-checks session identity before POSTing upstream.
   async function submitJob(input) {
+    if (state.engineStartPending > 0 || engine.status === 'starting') {
+      throw Object.assign(new Error('引擎正在启动或切换模型，请稍后再提交任务'), { status: 409, statusCode: 409 })
+    }
+    const submitChild = engine.child
+    const submitSession = engine.session
+    state.jobSubmitPending = (state.jobSubmitPending || 0) + 1
+    try {
+      return await submitJobInner(input, submitChild, submitSession)
+    } finally {
+      state.jobSubmitPending = Math.max(0, (state.jobSubmitPending || 0) - 1)
+    }
+  }
+
+  async function submitJobInner(input, submitChild, submitSession) {
     engine.parked = false
     const form = new FormData()
     form.set('prompt', String(input.prompt || ''))
@@ -1169,6 +1186,9 @@ export function createEngineService(ctx) {
           : (ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')))
       form.append('ref', new Blob([bytes], { type }), path.basename(file))
       uploadedRefs.push(path.basename(file))
+    }
+    if (state.engineStartPending > 0 || engine.child !== submitChild || engine.session !== submitSession) {
+      throw Object.assign(new Error('提交准备期间引擎会话发生了变化，任务未提交，请重新提交'), { status: 409, statusCode: 409 })
     }
     const res = await fetch(`${engineBase()}/v1/videos`, { method: 'POST', body: form })
     const payload = await res.json().catch(() => ({}))
@@ -1244,6 +1264,9 @@ export function createEngineService(ctx) {
     if (prevStatus === 'completed') {
       return { ok: true, id, cancelled: false, alreadyCompleted: true, status: 'completed' }
     }
+    if (prevStatus === 'failed') {
+      return { ok: true, id, cancelled: false, alreadyFinished: true, status: 'failed' }
+    }
     if (record.cancelPromise) return record.cancelPromise
     record.cancelRequested = true
     services.telemetry.pushState(true)
@@ -1279,6 +1302,7 @@ export function createEngineService(ctx) {
         if (step1.action === 'already-failed') {
           record.snapshot = getBody
           record.cancelRequested = false
+          record.cancelled = false
           recordVideoJobHistory(record, 'failed', getBody.error || '')
           services.telemetry.pushState(true)
           throw Object.assign(new Error(JOB_CANCEL_MESSAGES.alreadyFailed), { status: 409, code: 'JOB_ALREADY_FAILED' })
@@ -1305,7 +1329,9 @@ export function createEngineService(ctx) {
           services.telemetry.pushState(true)
           return { ok: true, id, cancelled: true, via: step2.via, status: JOB_CANCELLED_STATUS }
         }
-        // Upstream refused or failed: keep local record running and refresh truth.
+        // Upstream refused or failed: clear cancelRequested BEFORE refreshing via
+        // pollJob so a real failure in this window is never mislabelled cancelled.
+        record.cancelRequested = false
         await pollJob(id).catch(() => undefined)
         throw Object.assign(new Error(step2.message || JOB_CANCEL_MESSAGES.cancelDeleteFailed), {
           status: step2.httpStatus || 502,
@@ -1347,14 +1373,11 @@ export function createEngineService(ctx) {
       payload.error = String(payload.error.message || payload.error.code || JSON.stringify(payload.error))
     }
     if (record) {
-      if (record.cancelRequested && payload.status === 'completed') {
-        // Job finished just before cancel reached it: preserve completed outcome.
+      if (record.cancelRequested && (payload.status === 'completed' || payload.status === 'failed')) {
+        // Job already reached a real terminal status before cancel completed:
+        // trust the upstream terminal outcome instead of inventing cancelled.
         record.cancelRequested = false
         record.cancelled = false
-      } else if (record.cancelRequested && payload.status === 'failed') {
-        const fin = finalizeLocalCancelledJob(record)
-        services.telemetry.pushState(true)
-        return fin.snapshot
       }
       record.snapshot = payload
       if (payload.status === 'completed' || payload.status === 'failed') {

@@ -12,7 +12,6 @@ import {
   isFlux2SmallVae,
   DWD_ALLOWED_STEPS,
 } from '../../model-recipes.js'
-import { tokenizeExtraArgs } from '../../engine-settings.js'
 import {
   LORA_APPLY_MODES,
   normalizeLoraStrength,
@@ -1417,14 +1416,15 @@ export function createModelConfigService(ctx) {
         }
       }
 
-      // Global extraArgs --window-frames also reaches serve startup and would
-      // hit upstream "render_windowed does not support --dwd-adapter" (pack.cpp).
-      let extraTokens = []
-      try { extraTokens = tokenizeExtraArgs(globalExtraArgs) } catch { extraTokens = [] }
-      for (let i = 0; i < extraTokens.length - 1; i += 1) {
-        if (extraTokens[i] === '--window-frames' && Number(extraTokens[i + 1]) > 0) {
-          addDwdError('window-frames', '窗口化 (window-frames)', 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）')
-        }
+      // Windowed rendering and DWD are incompatible upstream. Global extraArgs
+      // come after --preset in argv, so extraArgs --window-frames overrides the
+      // version param (e.g. --window-frames 0 explicitly disables windowing).
+      const extraWin = extraArgsInferenceParams(globalExtraArgs)['window-frames']
+      const effWinText = extraWin !== undefined
+        ? String(extraWin).trim()
+        : String((version.params || {})['window-frames'] || '').trim()
+      if (effWinText && Number.isFinite(Number(effWinText)) && Number(effWinText) > 0) {
+        addDwdError('window-frames', '窗口化 (window-frames)', 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）')
       }
     }
     if (pageId === 'remake' || pageId === 'scene' || pageId === 'repaint') {
@@ -1591,7 +1591,7 @@ export function createModelConfigService(ctx) {
         results[item.role].state = 'invalid'
         results[item.role].message = item.message
       }
-      errors.push(item)
+      if (!errors.some((e) => e.role === item.role && e.message === item.message)) errors.push(item)
     }
     for (const item of compat.warnings) {
       const existing = results[item.role]
@@ -2115,7 +2115,7 @@ export function createModelConfigService(ctx) {
     const upscaleRunning = services.upscale.upscaleQueue.length > 0
       || [...services.upscale.upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')
     return jobRunning || services.longfilm.longFilm.running || upscaleRunning
-      || state.upscaleLaunchPending > 0 || state.imageWork > 0
+      || state.upscaleLaunchPending > 0 || state.imageWork > 0 || (state.jobSubmitPending || 0) > 0
   }
 
   function makeConfigPreflightError(pageId, version, validation) {

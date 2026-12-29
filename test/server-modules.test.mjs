@@ -1303,3 +1303,52 @@ test('POST /jobs verifies session fingerprint and switches safely or returns 409
   assert.equal(r9.statusCode, 200)
   assert.deepEqual(h9.events, ['start:fl:fl-v1', 'submit:fl'])
 })
+
+test('DWD window-frames error is emitted once and global extraArgs --window-frames 0 overrides preset', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-dwd-win-dedupe-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const writeTensors = async (name, keys) => {
+    const headerObj = {}
+    for (const k of keys) headerObj[k] = { dtype: 'F16', shape: [1], data_offsets: [0, 2] }
+    const header = Buffer.from(JSON.stringify(headerObj), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(header.length), 0)
+    const file = path.join(tmpDir, name)
+    await fsp.writeFile(file, Buffer.concat([len, header, Buffer.alloc(2)]))
+    return file
+  }
+  try {
+    const emptyPages = {}
+    for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) emptyPages[p] = { activeVersionId: '', versions: [] }
+    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({ schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages }), 'utf8')
+    const ckpt = await writeTensors('minimax_h3_fl2va_pruned_int8_convrot.safetensors', ['adaln_t_table', 'audio_patch_proj.weight'])
+    const enc = await writeTensors('qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', ['model.embed_tokens.weight'])
+    const avae = await writeTensors('minimax_h3_audio_vae_fp32.safetensors', ['audio_enc.weight'])
+    const adapter = await writeTensors('pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors', ['dwd_norm_out.linear.weight'])
+    const baseVersion = {
+      name: 'DWD win', kind: 'dwd', dwdSteps: 4,
+      files: { checkpoint: ckpt, textEncoder: enc, audioVae: avae, dwdAdapter: adapter },
+      loras: [], params: { 'window-frames': '120' },
+    }
+
+    const r1 = await invokeRoute('POST', '/model-config/check', { page: 'fl', version: baseVersion })
+    const w1 = r1.json.version.validation.errors.filter((e) => e.role === 'window-frames' && /DWD/.test(e.message))
+    assert.equal(w1.length, 1, 'duplicate window-frames DWD errors not allowed: ' + JSON.stringify(r1.json.version.validation.errors))
+
+    // extraArgs --window-frames 0 overrides preset 120 in argv -> windowing off -> not blocked.
+    await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '--window-frames 0' } })
+    try {
+      const r2 = await invokeRoute('POST', '/model-config/check', { page: 'fl', version: baseVersion })
+      const errs2 = r2.json.version.validation.errors
+      assert.ok(!errs2.some((e) => e.role === 'window-frames'), 'extraArgs override to 0 should not be falsely blocked: ' + JSON.stringify(errs2))
+      assert.equal(r2.json.version.validation.ok, true)
+    } finally {
+      await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '' } })
+    }
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

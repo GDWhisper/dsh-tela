@@ -1420,9 +1420,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^--quant 参数格式应为 <part>=<type>：([\s\S]+)$/, (match) => "--quant format must be <part>=<type>: " + match[1]],
       [/^quant 分区不支持：([^（]+)（可选：([^）]+)）$/, (match) => "Unsupported --quant part: " + match[1].trim() + " (allowed: " + match[2] + ")"],
       [/^quant 类型不支持：([^=（]+)=([^（]+)（可选：([^）]+)）$/, (match) => "Unsupported --quant type: " + match[1].trim() + "=" + match[2].trim() + " (allowed: " + match[3] + ")"],
-      [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => "Unsupported inference parameter combination: " + match[1].split("；").map((part) => {
+      // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
+      // messages that contain '；' internally are translated whole via EN_DICT.
+      [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => "Unsupported inference parameter combination: " + match[1].split(" ‖ ").map((part) => {
         const idx = part.indexOf("：");
-        return idx > 0 ? translateString2(part.slice(0, idx), false) + ": " + translateString2(part.slice(idx + 1), false) : translateString2(part, false);
+        return idx > 0 ? translateString2(part.slice(0, idx), true) + ": " + translateString2(part.slice(idx + 1), true) : translateString2(part, true);
       }).join("; ")],
       [/^生成第 (\d+) 段$/, (match) => "Generating clip " + match[1]],
       [/^保存第 (\d+) 段$/, (match) => "Saving clip " + match[1]],
@@ -1475,18 +1477,19 @@ You can let the plugin move the path and save, or continue saving with the curre
     ];
     const escapeRegExp = /* @__PURE__ */ __name((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegExp");
     for (const [zh, en] of FIXED_I18N_MESSAGES) {
+      if (!/[\u4e00-\u9fff]/.test(zh) || zh.endsWith("：")) continue;
       DYNAMIC_RULES2.push([
         new RegExp("^" + escapeRegExp(zh) + "(?:：([^：]+))?$"),
         (match) => en + (match[1] ? ": " + match[1] : "")
       ]);
     }
     DYNAMIC_RULES2.push([
-      /^(.+?) 权重不支持 branch（kernel 分支限制）；(.+?)(?:：([^：]+))?$/,
-      (match) => match[1] + " weights cannot use branch (kernel branch limitation); " + translateString2(match[2], false) + (match[3] ? ": " + match[3] : "")
-    ]);
-    DYNAMIC_RULES2.push([
       /^([✕!]) ([^：]+)：([\s\S]+)$/,
       (match) => match[1] + " " + translateString2(match[2], false) + ": " + translateString2(match[3], false)
+    ]);
+    DYNAMIC_RULES2.push([
+      /^((?:LoHa|DoRA|full-rank \.diff)) 权重不支持 branch（kernel 分支限制）；(请改用 fold（需 INT8\/BF16 主模型）或先用 tela quantize --lora 烘焙|预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch)(?:：([\s\S]+))?$/,
+      (match) => match[1] + " weights cannot use branch (kernel branch limitation); " + translateString2(match[2], false) + (match[3] ? ": " + match[3] : "")
     ]);
     return DYNAMIC_RULES2;
   }
@@ -26266,7 +26269,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           });
         } else {
           const at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
-          flash(at + " · " + String(error.message || error), c.error);
+          flash(at + " · " + translateString(String(error.message || error), false), c.error);
         }
       } finally {
         setBusy(false);

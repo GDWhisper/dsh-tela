@@ -504,7 +504,9 @@ test('DWD stacks only offer INT8/BF16 tiers, never attach Pika LoRA, and hard-bl
     files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors', textEncoder: textEnc.path },
     params: { 'window-frames': '240' },
   }, rtx5070)
-  assert.ok(windowCompat.errors.some((e) => e.role === 'window-frames'))
+  // window-frames on DWD is validated once in validateVersion (with extraArgs overlay),
+  // not duplicated here in analyzeVersionCompatibility.
+  assert.ok(!windowCompat.errors.some((e) => e.role === 'window-frames'))
 
   const cleanCompat = analyzeVersionCompatibility('fl', {
     kind: 'dwd',

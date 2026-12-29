@@ -102,30 +102,23 @@ export function createRoutes(ctx) {
         })
       }
       let engineResult = null
+      let engineCleaned = false
       try {
         const upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(body.id)}`, {
           method: 'DELETE',
           signal: AbortSignal.timeout(15000),
         })
         engineResult = await upstream.json().catch(() => null)
-        if (!upstream.ok && upstream.status !== 404) {
-          diag(`discard engine refused ${body.id}: HTTP ${upstream.status}`)
-          return sendJson(res, 502, {
-            error: JOB_CANCEL_MESSAGES.discardUpstreamFailed,
-            code: 'DISCARD_UPSTREAM_FAILED',
-          })
-        }
+        engineCleaned = upstream.ok || upstream.status === 404
+        if (!engineCleaned) diag(`discard engine refused ${body.id}: HTTP ${upstream.status}`)
       } catch (error) {
+        // Engine stopped or offline: terminal local rows must still be cleanable.
         diag(`discard engine call failed ${body.id}: ${String((error && error.message) || error)}`)
-        return sendJson(res, 502, {
-          error: JOB_CANCEL_MESSAGES.discardUpstreamFailed,
-          code: 'DISCARD_UPSTREAM_UNREACHABLE',
-        })
       }
       jobs.delete(body.id)
       pushState(true)
-      diag(`discarded ${body.id}`)
-      return sendJson(res, 200, { discarded: true, engine: engineResult })
+      diag(`discarded ${body.id} engineCleaned=${engineCleaned}`)
+      return sendJson(res, 200, { discarded: true, engineCleaned, engine: engineResult })
     }
 
     // Open the containing folder in Explorer, selecting the file when it is one.

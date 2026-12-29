@@ -15,6 +15,7 @@ import {
 import { buildRecommendedStacks, stackRolesFor } from '../model-recipes.js'
 import { EN_DICT } from '../src/client/i18n/en-dict.js'
 import { createDynamicRules } from '../src/client/i18n/dynamic-rules.js'
+import { loadRuntimeInLang } from './helpers/i18n-harness.mjs'
 
 test('spectral syntax matches upstream apply_spectral and validate_config', () => {
   for (const v of [undefined, null, '', '   ', 'off', 'OFF']) {
@@ -270,7 +271,7 @@ test('videoVae stack requirement aligns stackRolesFor, buildRecommendedStacks, a
   assert.ok(!stackRolesFor('image', 'image').includes('videoVae'))
 })
 
-test('every inference rule message and roleLabel has exact English translation (EN_DICT + dynamic rules)', () => {
+test('every inference rule message and roleLabel has exact English translation (EN_DICT + dynamic rules)', async () => {
   for (const [key, zh] of Object.entries(INFERENCE_MESSAGES)) {
     const en = EN_DICT[zh]
     assert.ok(en && typeof en === 'string', 'missing EN_DICT entry for INFERENCE_MESSAGES.' + key + ': ' + zh)
@@ -281,20 +282,37 @@ test('every inference rule message and roleLabel has exact English translation (
     assert.ok(en && typeof en === 'string', 'missing roleLabel translation for ' + key + ': ' + zh)
   }
 
-  // Job preflight wrapper composes label + body pairs; its dynamic rule must translate to pure English.
-  const rules = createDynamicRules((text) => EN_DICT[text] || text)
+  // No message or label may contain the ' ‖ ' composite separator.
+  for (const v of [...Object.values(INFERENCE_MESSAGES), ...Object.values(INFERENCE_ROLE_LABELS)]) {
+    assert.ok(!v.includes('‖'), 'message/label contains composite separator: ' + v)
+  }
+
+  // End-to-end translation through the REAL production runtime translateString (EN mode).
+  const runtime = await loadRuntimeInLang('en')
   const check = checkInferenceRules({
     pageId: 'fl', kind: 'standard',
-    params: { spectral: 'on', guidance: 'zero-star', slg: '7', cfg: '4' },
+    params: { spectral: 'on', sampler: 'res_2s', guidance: 'zero-star', slg: '7', cfg: '4' },
   })
   assert.ok(check.errors.length >= 2)
-  const composed = '推理参数组合不被引擎支持：' + check.errors.map((e) => e.roleLabel + '：' + e.message).join('；')
-  let translated = null
-  for (const [pattern, replace] of rules) {
-    const m = pattern.exec(composed)
-    if (m) { translated = replace(m); break }
-  }
-  assert.ok(translated, 'composed job error should match a dynamic rule')
+  // Include spectralSampler specifically (its own text contains '；' internally).
+  const samplerMsg = INFERENCE_MESSAGES.spectralSampler
+  const composed = '推理参数组合不被引擎支持：' + check.errors.map((e) => e.roleLabel + '：' + e.message).concat(['采样方式：' + samplerMsg]).join(' ‖ ')
+  const translated = runtime.translateString(composed, false)
   assert.ok(!/[\u4e00-\u9fff]/.test(translated), 'composed job error leaked Chinese: ' + translated)
   assert.ok(!/[；]/.test(translated), 'composed job error kept Chinese semicolon: ' + translated)
+  assert.ok(!translated.includes(' ‖ '))
+
+  // Toast with timestamp prefix: entry.js run() translates error.message before prefixing timestamp.
+  const quantMsg = 'quant 类型不支持：dit=foo（可选：bf16, int8）'
+  const toastBody = '14:22:33 · ' + runtime.translateString(quantMsg, false)
+  assert.ok(!/[\u4e00-\u9fff]/.test(toastBody), 'quant toast leaked Chinese or partial replacement: ' + toastBody)
+  assert.ok(toastBody.includes('Unsupported --quant type'), 'quant message not translated via rule: ' + toastBody)
+
+  // Modal issueRows line for branch-incompatible LoRA: '✕ LoRA：<body>' must translate whole line cleanly.
+  const issueRow = '✕ LoRA：LoHa 权重不支持 branch（kernel 分支限制）；请改用 fold（需 INT8/BF16 主模型）或先用 tela quantize --lora 烘焙'
+  const issueEn = runtime.translateString(issueRow, false)
+  assert.ok(!/[\u4e00-\u9fff]/.test(issueEn), 'issueRow leaked Chinese: ' + issueEn)
+  assert.ok(!issueEn.includes('：'), 'issueRow kept Chinese colon: ' + issueEn)
+  assert.ok(issueEn.startsWith('✕ '), issueEn)
+  assert.ok(issueEn.includes('cannot use branch'), issueEn)
 })

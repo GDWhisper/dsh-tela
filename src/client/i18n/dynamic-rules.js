@@ -6,12 +6,14 @@ export function createDynamicRules(translateString) {
     [/^--quant 参数格式应为 <part>=<type>：([\s\S]+)$/, (match) => '--quant format must be <part>=<type>: ' + match[1]],
     [/^quant 分区不支持：([^（]+)（可选：([^）]+)）$/, (match) => 'Unsupported --quant part: ' + match[1].trim() + ' (allowed: ' + match[2] + ')'],
     [/^quant 类型不支持：([^=（]+)=([^（]+)（可选：([^）]+)）$/, (match) => 'Unsupported --quant type: ' + match[1].trim() + '=' + match[2].trim() + ' (allowed: ' + match[3] + ')'],
+    // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
+    // messages that contain '；' internally are translated whole via EN_DICT.
     [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '
-      + match[1].split('；').map((part) => {
+      + match[1].split(' ‖ ').map((part) => {
         const idx = part.indexOf('：')
         return idx > 0
-          ? translateString(part.slice(0, idx), false) + ': ' + translateString(part.slice(idx + 1), false)
-          : translateString(part, false)
+          ? translateString(part.slice(0, idx), true) + ': ' + translateString(part.slice(idx + 1), true)
+          : translateString(part, true)
       }).join('; ')],
     [/^生成第 (\d+) 段$/, (match) => 'Generating clip ' + match[1]],
     [/^保存第 (\d+) 段$/, (match) => 'Saving clip ' + match[1]],
@@ -67,22 +69,25 @@ export function createDynamicRules(translateString) {
   // Fixed messages also live in EN_DICT (for phrase fallback inside longer
   // strings); these rules handle a direct trailing "：filename" suffix.
   for (const [zh, en] of FIXED_I18N_MESSAGES) {
+    // Skip pure-ASCII aliases (already handled by EN_DICT) and bare prefixes ending
+    // in '：' (e.g. composite prefixes with their own dedicated rule above).
+    if (!/[\u4e00-\u9fff]/.test(zh) || zh.endsWith('：')) continue
     DYNAMIC_RULES.push([
       new RegExp('^' + escapeRegExp(zh) + '(?:：([^：]+))?$'),
       (match) => en + (match[1] ? ': ' + match[1] : ''),
     ])
   }
-  DYNAMIC_RULES.push([
-    /^(.+?) 权重不支持 branch（kernel 分支限制）；(.+?)(?:：([^：]+))?$/,
-    (match) => match[1] + ' weights cannot use branch (kernel branch limitation); '
-      + translateString(match[2], false) + (match[3] ? ': ' + match[3] : ''),
-  ])
   // Modal issueRows lines look like "✕ <label>：<body>" or "! <label>：<body>".
-  // Translate label and body separately so neither Chinese colons nor mixed
-  // fragments remain in EN mode.
+  // Put this before body-specific rules so its prefix '✕ <label>：' is stripped and
+  // body is translated recursively by its own rule without prefix contamination.
   DYNAMIC_RULES.push([
     /^([✕!]) ([^：]+)：([\s\S]+)$/,
     (match) => match[1] + ' ' + translateString(match[2], false) + ': ' + translateString(match[3], false),
+  ])
+  DYNAMIC_RULES.push([
+    /^((?:LoHa|DoRA|full-rank \.diff)) 权重不支持 branch（kernel 分支限制）；(请改用 fold（需 INT8\/BF16 主模型）或先用 tela quantize --lora 烘焙|预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch)(?:：([\s\S]+))?$/,
+    (match) => match[1] + ' weights cannot use branch (kernel branch limitation); '
+      + translateString(match[2], false) + (match[3] ? ': ' + match[3] : ''),
   ])
   return DYNAMIC_RULES
 }

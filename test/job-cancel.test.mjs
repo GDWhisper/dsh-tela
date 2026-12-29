@@ -252,19 +252,34 @@ test('cancelVideoJob rolls back local cancel flag on 409 conflict or network fai
   }
 })
 
-test('pollJob treats cancel-requested in-flight failure or 404 as cancelled instead of failed', async () => {
-  // Worker returns failed status during cancel request -> projects cancelled.
-  const upFail = createFakeUpstream({ j7: { id: 'j7', status: 'failed', error: 'cancelled by user' } })
+test('pollJob trusts real upstream 200 failed, and treats 404 on cancel-requested job as cancelled', async () => {
+  // Upstream 200 'failed' is a real terminal failure even if cancel was requested.
+  const upFail = createFakeUpstream({ j7: { id: 'j7', status: 'failed', error: 'CUDA OOM' } })
   const env = createLocalEngineEnv(upFail, { j7: {} })
   try {
     const rec = env.ctx.jobs.get('j7')
     rec.cancelRequested = true
     const out = await env.engineService.pollJob('j7')
-    assert.equal(out.status, 'cancelled')
-    assert.ok(!env.historyRows.some((r) => r.status === 'failed'))
-    assert.ok(env.historyRows.some((r) => r.status === 'cancelled'))
+    assert.equal(out.status, 'failed')
+    assert.equal(rec.cancelRequested, false)
+    assert.equal(Boolean(rec.cancelled), false)
+    assert.ok(env.historyRows.some((r) => r.status === 'failed'))
+    assert.ok(!env.historyRows.some((r) => r.status === 'cancelled'))
   } finally {
     env.restore()
+  }
+
+  // Upstream 404 on a cancel-requested job (erased by upstream DELETE) -> cancelled snapshot, no throw.
+  const up404Cancel = createFakeUpstream({})
+  const env404c = createLocalEngineEnv(up404Cancel, { j7b: {} })
+  try {
+    const rec = env404c.ctx.jobs.get('j7b')
+    rec.cancelRequested = true
+    const out = await env404c.engineService.pollJob('j7b')
+    assert.equal(out.status, 'cancelled')
+    assert.ok(env404c.historyRows.some((r) => r.status === 'cancelled'))
+  } finally {
+    env404c.restore()
   }
 
   // Normal job with 404 while NOT cancelled still surfaces error (existing behavior preserved).
@@ -323,11 +338,22 @@ test('/discard rejects active jobs with 409 without touching upstream, and clean
     assert.equal(r3.json.discarded, true)
     assert.equal(ctx.jobs.has('done1'), false)
 
-    // Failed job with upstream 500 is preserved locally and returns error.
+    // Failed/terminal job with upstream 500 still cleans local row and reports engineCleaned=false.
     up.setDeleteStatus(500)
     const r4 = await callDiscard('err1')
-    assert.equal(r4.statusCode, 502)
-    assert.equal(ctx.jobs.has('err1'), true, 'local record kept when upstream cleanup fails')
+    assert.equal(r4.statusCode, 200)
+    assert.equal(r4.json.engineCleaned, false)
+    assert.equal(ctx.jobs.has('err1'), false, 'terminal local row always cleanable even if upstream refuses')
+
+    // Engine completely unreachable (stopped): terminal local row still cleaned.
+    ctx.jobs.set('done-offline', { id: 'done-offline', snapshot: { status: 'completed' } })
+    up.setDeleteStatus(null)
+    up.setNetworkFail(/done-offline/)
+    const rOff = await callDiscard('done-offline')
+    assert.equal(rOff.statusCode, 200)
+    assert.equal(rOff.json.engineCleaned, false)
+    assert.equal(ctx.jobs.has('done-offline'), false)
+    up.setNetworkFail(null)
 
     // Cancelled job with upstream 404 is cleanable (404 = already gone upstream).
     up.setDeleteStatus(null)
@@ -405,13 +431,13 @@ test('long-film cancel immediately cancels current segment upstream and finishes
   await waitFor(() => h.calls.submit.length >= 1 || h.longFilm.currentJobId, 500)
 
   const t0 = Date.now()
-  const snap = await h.lf.cancelLongFilm()
-  assert.equal(snap.cancelRequested, true)
+  await h.lf.cancelLongFilm()
   await waitFor(() => !h.longFilm.running, 1500)
   const elapsedMs = Date.now() - t0
   assert.ok(elapsedMs < 700, `cancel should be immediate, took ${elapsedMs}ms`)
 
   assert.equal(h.longFilm.cancelled, true)
+  assert.equal(h.longFilm.cancelRequested, false)
   assert.equal(h.longFilm.currentJobId, '')
   assert.equal(h.longFilm.error, '')
   assert.equal(h.longFilm.stage, '已取消')
@@ -532,4 +558,211 @@ test('long-film cancel wakes the runner out of an active 1s poll sleep immediate
   assert.equal(h.calls.submit.length, 1)
   assert.equal(h.historyRows.length, 1)
   assert.equal(h.historyRows[0].status, 'cancelled')
+})
+
+test('cancel in-flight during stopEngine cannot leave permanent non-terminal orphan jobs', async () => {
+  const up = createFakeUpstream({ stop1: { id: 'stop1', status: 'in_progress', progress: 30 } })
+  up.delays.getMs = 150
+  const env = createLocalEngineEnv(up, { stop1: {} })
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  try {
+    env.ctx.engine.child = { kill() {} }
+    env.ctx.services.upscale = { upscaleQueue: [], upscales: new Map() }
+    env.ctx.services.longfilm = { longFilm: { running: false } }
+    const mc = createModelConfigService(env.ctx)
+    const rec = env.ctx.jobs.get('stop1')
+    const cancelPromise = env.engineService.cancelVideoJob('stop1').catch(() => ({ cancelled: false }))
+    // Give cancelVideoJob time to set cancelRequested = true before engine stops.
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(rec.cancelRequested, true)
+    await env.engineService.stopEngine()
+    await cancelPromise
+
+    assert.equal(isTerminalJobStatus(rec.snapshot.status), true, 'job must be terminal after engine stopped, got ' + rec.snapshot.status)
+    assert.equal(mc.hasActiveWork(), false, 'hasActiveWork must be false so model switch is not permanently blocked')
+    assert.equal(rec.cancelRequested, false)
+
+    // /discard after stop works and clears local row even though engine is offline.
+    const ctx = env.ctx
+    ctx.services.engine = env.engineService
+    ctx.services.mediaFfmpeg = ctx.services.mediaFfmpeg || {}
+    ctx.services.longfilm = Object.assign({ saveJob: async () => ({}), listOutputsPage: async () => [] }, ctx.services.longfilm)
+    ctx.readJsonBody = async (req) => req.body
+    ctx.sendJson = (res, code, obj) => { res.statusCode = code; res.json = obj }
+    const route = createMediaRoutes(ctx)
+    const res = {}
+    await route({ body: { id: 'stop1' } }, res, null, new URL('http://localhost/discard'), '/discard', 'POST')
+    assert.equal(res.statusCode, 200)
+    assert.equal(ctx.jobs.has('stop1'), false)
+  } finally {
+    env.restore()
+  }
+})
+
+test('DELETE 409 conflict then job fails during refresh poll leaves consistent failed state and failed history', async () => {
+  const up = createFakeUpstream({ cf1: { id: 'cf1', status: 'in_progress', progress: 50 } })
+  up.setDeleteStatus(409)
+  const env = createLocalEngineEnv(up, { cf1: {} })
+  try {
+    // First GET (inside cancelVideoJob) sees in_progress; second GET (refresh pollJob) sees failed.
+    const realFetch = globalThis.fetch
+    let getCount = 0
+    globalThis.fetch = async (url, init) => {
+      const method = String((init && init.method) || 'GET').toUpperCase()
+      if (method === 'GET') {
+        getCount += 1
+        if (getCount === 1) {
+          up.jobs.set('cf1', { id: 'cf1', status: 'in_progress' })
+          return { ok: true, status: 200, json: async () => ({ id: 'cf1', status: 'in_progress' }) }
+        }
+        up.jobs.set('cf1', { id: 'cf1', status: 'failed', error: 'GPU OOM' })
+        return { ok: true, status: 200, json: async () => ({ id: 'cf1', status: 'failed', error: 'GPU OOM' }) }
+      }
+      return realFetch(url, init)
+    }
+    await assert.rejects(env.engineService.cancelVideoJob('cf1'), (e) => e.status === 409)
+    const rec = env.ctx.jobs.get('cf1')
+    assert.equal(rec.cancelRequested, false)
+    assert.equal(Boolean(rec.cancelled), false)
+    assert.equal(rec.snapshot.status, 'failed')
+    assert.equal(rec.snapshot.error, 'GPU OOM')
+    assert.ok(env.historyRows.some((r) => r.status === 'failed'))
+    assert.ok(!env.historyRows.some((r) => r.status === 'cancelled'), 'must not record cancelled history when cancel failed and job failed')
+  } finally {
+    env.restore()
+  }
+})
+
+test('submitJob in-flight prep counts as active work and aborts with 409 if engine session changes before POST', async () => {
+  const os = await import('node:os')
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  const tmpDir = await (await import('node:fs')).promises.mkdtemp((await import('node:path')).join(os.tmpdir(), 'tela-submit-race-'))
+  const pngPath = (await import('node:path')).join(tmpDir, 'ref.png')
+  await (await import('node:fs')).promises.writeFile(pngPath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]))
+  const prevFetch = globalThis.fetch
+  let postCount = 0
+  globalThis.fetch = async (url, init) => {
+    if (String(init && init.method || 'GET').toUpperCase() === 'POST') {
+      postCount += 1
+      return { ok: true, json: async () => ({ id: 'should-not-post', size: '512x320', frames: 22 }) }
+    }
+    return { ok: false, status: 404, json: async () => ({}) }
+  }
+  try {
+    const ctx = createServerContext()
+    ctx.state.engineStartPending = 0
+    ctx.state.jobSubmitPending = 0
+    ctx.engine.status = 'ready'
+    ctx.engine.child = { pid: 1111 }
+    const version = { id: 'v1', kind: 'standard', scheduleMode: 'steps', files: { checkpoint: 'D:/m/c.safetensors' }, params: { steps: '4' }, loras: [] }
+    const config = { engineOptions: {}, pageConfigs: { ref: { activeVersionId: 'v1', versions: [version] } } }
+    ctx.services.configStore = { readConfig: async () => config }
+    ctx.services.telemetry = { pushState: () => undefined, diag: () => undefined, sampleSystem: async () => ({ computeCap: '12.0' }) }
+    ctx.services.upscale = { upscaleQueue: [], upscales: new Map() }
+    ctx.services.longfilm = { longFilm: { running: false } }
+    const realEngine = createEngineService(ctx)
+    ctx.services.engine = realEngine
+    ctx.services.modelConfig = createModelConfigService(ctx)
+    ctx.engine.session = { pageId: 'ref', versionId: 'v1', kind: 'standard' }
+    ctx.services.mediaFfmpeg = {
+      buildReferenceMap: async () => {
+        await new Promise((r) => setTimeout(r, 100))
+        return {}
+      },
+    }
+    const p = realEngine.submitJob({ page: 'ref', prompt: 'test', refs: [pngPath], size: '512x320', frames: 22 })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(ctx.state.jobSubmitPending, 1, 'submitJob must hold jobSubmitPending during prep')
+    assert.equal(ctx.services.modelConfig.hasActiveWork(), true, 'in-flight submission must make hasActiveWork true')
+
+    // Simulate an external engine restart / session swap during prep.
+    ctx.engine.session = { pageId: 'ref', versionId: 'other', kind: 'standard' }
+    ctx.engine.child = { pid: 2222 }
+    await assert.rejects(p, (e) => e.status === 409 || e.statusCode === 409)
+    assert.equal(ctx.state.jobSubmitPending, 0, 'jobSubmitPending released in finally')
+    assert.equal(ctx.services.modelConfig.hasActiveWork(), false)
+    assert.equal(postCount, 0, 'must NOT POST job to a different engine session')
+  } finally {
+    globalThis.fetch = prevFetch
+    await (await import('node:fs')).promises.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('concurrent POST /jobs requests are serialized end-to-end (no cross-submitting onto another switch)', async () => {
+  const { createRoutes: createWorkflowRoutes } = await import('../src/server/routes/workflow-routes.js')
+  const { engineLaunchSignature, DEFAULT_ENGINE_OPTIONS } = await import('../engine-settings.js')
+  const { isTerminalJobStatus } = await import('../src/server/job-cancel.js')
+
+  const flV1 = { id: 'fl-v1', name: 'FL1', kind: 'standard', scheduleMode: 'steps', files: { checkpoint: 'D:/m/a.safetensors', videoVae: 'D:/m/v.safetensors', audioVae: 'D:/m/av.safetensors', textEncoder: 'D:/m/t.safetensors' }, params: { steps: '10' }, loras: [] }
+  const flV2 = Object.assign({}, flV1, { id: 'fl-v2', files: Object.assign({}, flV1.files, { checkpoint: 'D:/m/b.safetensors' }) })
+  const pageConfigs = { fl: { activeVersionId: 'fl-v1', versions: [flV1, flV2] } }
+  const PAGE_DEFS = { fl: { pipeline: 'fl2va' } }
+
+  const ctx = createServerContext()
+  ctx.engine.adopted = true
+  const fpCtx = createServerContext()
+  fpCtx.services.modelConfig = { PAGE_DEFS }
+  const computeFp = (p, v) => createEngineService(fpCtx).versionFingerprint(p, v)
+  const matchSig = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, DEFAULT_ENGINE_OPTIONS)
+  ctx.engine.session = { pageId: 'fl', versionId: 'fl-v1', fingerprint: computeFp('fl', flV1), launchSignature: matchSig }
+
+  ctx.services.configStore = { readConfig: async () => ({ pageConfigs }) }
+  ctx.services.telemetry = { pushState: () => undefined, diag: () => undefined }
+  ctx.services.installer = { telaInstall: { running: false } }
+  ctx.services.upscale = {}
+  ctx.services.longfilm = {}
+  ctx.services.promptProfiles = {}
+  ctx.services.llmBridge = {}
+  const pageVersionFor = (cfg, p, vid) => cfg.pageConfigs[p].versions.find((v) => v.id === vid) || cfg.pageConfigs[p].versions[0]
+  ctx.services.modelConfig = {
+    PAGE_DEFS,
+    pageConfigFor: (cfg, p) => cfg.pageConfigs[p],
+    pageVersionFor,
+    validateVersion: async () => ({ ok: true }),
+  }
+  const events = []
+  ctx.services.engine = {
+    health: async () => ({ ready: true }),
+    startEngine: async (pageId, versionId) => {
+      await new Promise((r) => setTimeout(r, 30))
+      const busy = [...ctx.jobs.values()].some((j) => !isTerminalJobStatus(j.snapshot.status))
+      if (busy) throw Object.assign(new Error('当前有生成任务正在运行，完成后再切换引擎模型'), { status: 409 })
+      events.push('start:' + versionId)
+      const targetV = pageVersionFor({ pageConfigs }, pageId, versionId)
+      ctx.engine.session = { pageId, versionId, fingerprint: computeFp(pageId, targetV), launchSignature: matchSig }
+      return { status: 'ready' }
+    },
+    submitJob: async (body) => {
+      events.push('submit-start:' + ctx.engine.session.versionId + ':wants=' + body.versionId)
+      await new Promise((r) => setTimeout(r, 40))
+      const rec = { id: 'job-' + ctx.jobs.size, pageId: 'fl', snapshot: { status: 'queued', progress: 0 } }
+      ctx.jobs.set(rec.id, rec)
+      events.push('submit-end:' + ctx.engine.session.versionId + ':wants=' + body.versionId)
+      return rec
+    },
+    cancelVideoJob: async () => ({}),
+    executeImageWork: async () => ({}),
+    versionFingerprint: computeFp,
+    resolveResources: async () => ({ vramBudget: 'auto', gpuLimit: 100 }),
+    resolveEngineOptions: async () => DEFAULT_ENGINE_OPTIONS,
+  }
+  ctx.readJsonBody = async (req) => req.body
+  ctx.sendJson = (res, code, obj) => { res.statusCode = code; res.json = obj }
+  const route = createWorkflowRoutes(ctx)
+  const post = (versionId) => new Promise((resolve) => {
+    const res = {}
+    route({ body: { page: 'fl', versionId, prompt: 'x' } }, res, null, new URL('http://localhost/jobs'), '/jobs', 'POST').then(() => resolve(res))
+  })
+
+  const [rA, rB] = await Promise.all([post('fl-v2'), post('fl-v1')])
+  assert.equal(rA.statusCode, 200, JSON.stringify({ rA: rA.json, events }))
+  assert.equal(rB.statusCode, 409, JSON.stringify({ rB: rB.json, events }))
+  const ends = events.filter((e) => e.startsWith('submit-end:')).map((e) => e.replace('submit-end:', '').split(':'))
+  assert.ok(ends.length >= 1, JSON.stringify(events))
+  for (const [sessionV, wantsRaw] of ends) {
+    const wantsV = wantsRaw.replace(/^wants=/, '')
+    assert.equal(sessionV, wantsV, `job requested ${wantsV} but submitted on ${sessionV}! events=${JSON.stringify(events)}`)
+  }
+  // First job queued -> second different-version switch must be rejected busy (409), never kill first job.
+  assert.equal(ctx.jobs.size, 1)
 })

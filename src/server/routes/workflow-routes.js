@@ -19,13 +19,22 @@ export function createRoutes(ctx) {
   const { resolvePromptProfile } = services.promptProfiles
   const { isSelectionBackendAvailable, resolveActiveLlm, trFor, noModelMessage, noVisionMessage, LONG_VIDEO_IMAGE_EXTS, prepareLongVideoStyleProfile, generateLongVideoPlan } = services.llmBridge
   const { telaInstall } = services.installer
+  // Serialize POST /jobs session-check + engine switch + submission so two concurrent
+  // requests cannot interleave startEngine(A) -> startEngine(B) -> submitA onto B's engine.
+  let jobPostChain = Promise.resolve()
+  const enqueueJobPost = (task) => {
+    const next = jobPostChain.then(task, task)
+    jobPostChain = next.catch(() => undefined)
+    return next
+  }
 
   return async function route(req, res, host, url, sub, method) {
     if (sub === '/jobs' && method === 'POST') {
+      const body = await readJsonBody(req)
+      return await enqueueJobPost(async () => {
       if (telaInstall.running) {
         return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再提交任务' })
       }
-      const body = await readJsonBody(req)
       const rawPage = String(body.page || '').trim()
       if (rawPage && PAGE_DEFS && !PAGE_DEFS[rawPage]) {
         return sendJson(res, 400, { error: '未知功能页签：' + rawPage })
@@ -54,6 +63,7 @@ export function createRoutes(ctx) {
         })
       }
 
+      // (body already read above before acquiring the serialized submit chain)
       // An adopted engine has no child handle but is perfectly usable.
       const live = Boolean(engine.child || engine.adopted)
       const snapshot = live ? await health() : null
@@ -107,6 +117,7 @@ export function createRoutes(ctx) {
           code: (error && error.code) || null,
         })
       }
+      })
     }
 
     if (sub === '/jobs/cancel' && method === 'POST') {
