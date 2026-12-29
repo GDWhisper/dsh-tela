@@ -202,7 +202,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。": ' Enter a prompt: you can provide only a start frame, only an end frame, both, or text only; click "Format prompt" to tidy up the prompt; submissions are saved automatically and can be played in the video library.',
     " 条超分任务记录）": " upscale job records)",
     " 条可选要求": " optional requirements",
-    " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；图生图版本可再选一个视频 VAE（用来编码参考图），LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。": ' Text to image and Image edit now each have their own model version. Both use the H3-Image main model + text encoder + image VAE; the Image edit version can also select a video VAE (used to encode reference images), and LoRA can be configured separately for the two pages. Redraw uses the Ref2VA main model + text encoder + image VAE + video VAE. H3-Image generation must use a model supported by Tela; ordinary ComfyUI / Comfy-Org NVFP4 image generation main models cannot be used. See "Model downloads" in the top bar.',
+    " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。": ' Text to image and Image edit now each have their own model version. Both use the H3-Image main model + text encoder + image VAE; a non-Ideogram Image edit version requires a Video VAE (used to encode reference media), Ideogram 4.6 uses the Flux.2 VAE and needs no Video VAE, and LoRA can be configured separately for the two pages. Redraw uses the Ref2VA main model + text encoder + image VAE + video VAE. H3-Image generation must use a model supported by Tela; ordinary ComfyUI / Comfy-Org NVFP4 image generation main models cannot be used. See "Model downloads" in the top bar.',
     " 需要至少一个 Pika LoRA（文件名需要包含 Pika）": " needs at least one Pika LoRA (the filename must contain Pika)",
     " 需要至少一个文件名包含 Pika 的 LoRA。": " needs at least one LoRA whose filename contains Pika.",
     " 已占用；下面第一个额外音频是 <Audio ": " is already in use; the first extra audio below is <Audio ",
@@ -799,7 +799,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     "图片无法显示": "Image unavailable",
     "图片已生成，但当前环境没有图片附件服务，无法在聊天里嵌入显示。": "The image was generated, but this environment has no image attachment service, so it cannot be embedded and shown in chat.",
     "图片已生成，但无法在聊天里嵌入显示：": "The image was generated, but it cannot be embedded in chat: ",
-    "图生图/改图需要视频 VAE 来编码参考图；只做纯文字生图可以留空。": "Image edit requires a Video VAE to encode the reference image; leave it blank for text-only image generation.",
+    "非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。": "Required for non-Ideogram image edit / redraw: the Video VAE encodes reference media and is checked before saving.",
     "完整的改图提示词。根据上下文补全具体细节。": "A complete image editing prompt. Fill in specific details based on the context.",
     "完整的图片提示词。根据上下文补全具体细节，而不是直接复制用户原话。": "A complete image prompt. Fill in specific details based on the context rather than copying the user's words verbatim.",
     "未保存": "Unsaved",
@@ -1410,7 +1410,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["任务不存在或已清理", "Task does not exist or has already been cleared"],
     ["缺少任务 ID", "Missing job ID"],
     ["无法读取引擎任务状态，请稍后重试", "Could not read task status from engine; please retry"],
-    ["引擎取消请求失败，任务可能仍在运行，请重试", "Engine cancel request failed; task may still be running — please retry"]
+    ["引擎取消请求失败，任务可能仍在运行，请重试", "Engine cancel request failed; task may still be running — please retry"],
+    ["返回模型配置", "Back to model configuration"],
+    ["CodecOPSD 参考行 LoRA（:ref）", "CodecOPSD ref-row LoRA (:ref)"],
+    ["选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。", "Use the original V1.0 weights (not v1.5); set apply mode to :ref and ref-tokens=codec."]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -1500,8 +1503,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     {
       code: "shared-ledger-gate",
       pattern: /cannot upgrade shared ledger gate/i,
-      zh: "引擎显存账本拒绝将共享保留升级为独占额度（多半是空闲显存不足或准入状态不满足），请重启引擎或释放显存后重试",
-      en: "The engine's shared VRAM ledger refused to upgrade a shared reservation into an exclusive grant (usually free VRAM is below its floor or the admission state is not satisfied); restart the engine or free VRAM, then retry"
+      zh: "引擎显存账本在同一任务内发生共享锁与独占锁冲突：Tela 0.6.1 serve 对带图片参考 refs 的视频请求存在上游锁升级缺陷，释放显存或重启重试无效；可改用首帧 first_frame 提交，或等待上游修复",
+      en: "The engine's VRAM ledger hit a shared-to-exclusive lock upgrade conflict: in Tela 0.6.1 serve, video requests with image refs trigger an upstream lock-upgrade defect where freeing VRAM or restarting and retrying does not help; submit via first_frame instead or wait for an upstream fix"
     },
     {
       code: "memory-admission-denied",
@@ -6621,7 +6624,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("b", { style: { color: c.text } }, "参考图："),
         " 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。",
         h("b", { style: { color: c.text } }, "文生图 / 图生图 / 重绘："),
-        " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；图生图版本可再选一个视频 VAE（用来编码参考图），LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。",
+        " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。",
         h("b", { style: { color: c.text } }, "长视频："),
         uiLang === "en" ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining." : " 默认是 AI 动态模式：选第 1 段首帧（可不选）→ 写整体想法 → 点「纯文字 AI 规划」或「AI 根据首帧规划」→ 检查 AI 决定的段数和每段帧数 → 点「开始生成长视频」。每段提示词会在生成时按上一段真实最后一帧（首帧模式的首段用首帧）逐段写出。切到「手动分镜」可以自己写片段提示词；手动模式仍然使用选中的 FL2VA 引擎和同样的尾帧续接。",
         h("b", { style: { color: c.text } }, "人物替换 / 场景替换："),
@@ -6762,7 +6765,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           { name: "首尾帧 6 步 LoRA", repo: "Comfy-Org/MiniMax-H3", path: "loras/pika_h3_flex_fl2va_v1_bf16.safetensors" },
           { name: "参考图 6 步 LoRA", repo: "Comfy-Org/MiniMax-H3", path: "loras/pika_h3_flex_ref2va_v1_bf16.safetensors" },
           { name: "Pi-H3 1.5 DWD 适配器（4 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors" },
-          { name: "Pi-H3 1.5 DWD 适配器（2 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors" }
+          { name: "Pi-H3 1.5 DWD 适配器（2 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors" },
+          { name: "CodecOPSD 参考行 LoRA（:ref）", repo: "HikariDawn/CodecOPSD-H3-Ref2VA", path: "codecopsd_minimax_h3_ref2va.safetensors", note: "选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。" }
         ]
       }
     ];
@@ -12950,7 +12954,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         (pageId === "imgedit" || pageId === "repaint") && role === "videoVae" ? h(
           "div",
           { style: { fontSize: 11, color: c.text2, lineHeight: 1.6 } },
-          "图生图/改图需要视频 VAE 来编码参考图；只做纯文字生图可以留空。"
+          draft.kind === "ideogram4" ? "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。" : "非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。"
         ) : null,
         h(
           "div",

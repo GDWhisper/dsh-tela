@@ -160,7 +160,7 @@ function GuideDoc({ onModels }) {
     h('b', { style: { color: c.text } }, '参考图：'),
     ' 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。',
     h('b', { style: { color: c.text } }, '文生图 / 图生图 / 重绘：'),
-    ' 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；图生图版本可再选一个视频 VAE（用来编码参考图），LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。',
+    ' 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。',
     h('b', { style: { color: c.text } }, '长视频：'),
     uiLang === 'en'
       ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining."
@@ -298,6 +298,7 @@ function ModelDownloadDoc() {
         { name: '参考图 6 步 LoRA', repo: 'Comfy-Org/MiniMax-H3', path: 'loras/pika_h3_flex_ref2va_v1_bf16.safetensors' },
         { name: 'Pi-H3 1.5 DWD 适配器（4 步）', repo: 'Lakonik/pi-H3', path: 'pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors' },
         { name: 'Pi-H3 1.5 DWD 适配器（2 步）', repo: 'Lakonik/pi-H3', path: 'pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors' },
+        { name: 'CodecOPSD 参考行 LoRA（:ref）', repo: 'HikariDawn/CodecOPSD-H3-Ref2VA', path: 'codecopsd_minimax_h3_ref2va.safetensors', note: '选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。' },
       ],
     },
   ]

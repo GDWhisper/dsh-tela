@@ -6,9 +6,13 @@ test('localizes the shared ledger gate error in both languages, keeping the raw 
   const zh = localizeEngineErrorText('cannot upgrade shared ledger gate', 'zh')
   assert.ok(zh.includes('显存账本'))
   assert.ok(zh.includes('cannot upgrade shared ledger gate'))
+  assert.ok(zh.includes('first_frame'), 'zh guidance points to first_frame workaround rather than futile VRAM retry')
+  assert.ok(!zh.includes('释放显存后重试'))
   const en = localizeEngineErrorText('cannot upgrade shared ledger gate', 'en')
   assert.ok(en.includes('VRAM ledger'))
   assert.ok(en.includes('cannot upgrade shared ledger gate'))
+  assert.ok(en.includes('first_frame'), 'en guidance points to first_frame workaround')
+  assert.ok(!en.includes('free VRAM, then retry'))
   assert.notEqual(zh, en)
 })
 

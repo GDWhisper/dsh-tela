@@ -14,8 +14,8 @@ const ENGINE_ERROR_RULES = [
   {
     code: 'shared-ledger-gate',
     pattern: /cannot upgrade shared ledger gate/i,
-    zh: '引擎显存账本拒绝将共享保留升级为独占额度（多半是空闲显存不足或准入状态不满足），请重启引擎或释放显存后重试',
-    en: "The engine's shared VRAM ledger refused to upgrade a shared reservation into an exclusive grant (usually free VRAM is below its floor or the admission state is not satisfied); restart the engine or free VRAM, then retry",
+    zh: '引擎显存账本在同一任务内发生共享锁与独占锁冲突：Tela 0.6.1 serve 对带图片参考 refs 的视频请求存在上游锁升级缺陷，释放显存或重启重试无效；可改用首帧 first_frame 提交，或等待上游修复',
+    en: "The engine's VRAM ledger hit a shared-to-exclusive lock upgrade conflict: in Tela 0.6.1 serve, video requests with image refs trigger an upstream lock-upgrade defect where freeing VRAM or restarting and retrying does not help; submit via first_frame instead or wait for an upstream fix",
   },
   {
     code: 'memory-admission-denied',
