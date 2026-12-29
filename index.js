@@ -29,6 +29,7 @@ import { createRoutes as createWorkflowRoutes } from './src/server/routes/workfl
 import { createRoutes as createLlmRoutes } from './src/server/routes/llm-routes.js'
 import { createRoutes as createInstallerRoutes } from './src/server/routes/installer-routes.js'
 import { createRoutes as createMediaRoutes } from './src/server/routes/media-routes.js'
+import { isTerminalJobStatus } from './src/server/job-cancel.js'
 import { createRoutes as createInspirationRoutes } from './src/server/routes/inspiration-routes.js'
 
 export const name = PLUGIN_NAME
@@ -194,7 +195,7 @@ export function apply(ctx) {
       }
       const unfinished = [...jobs.values()].filter((job) => {
         const jobState = job.snapshot && job.snapshot.status
-        return jobState !== 'completed' && jobState !== 'failed'
+        return !isTerminalJobStatus(jobState)
       })
       // With nothing to watch and nothing running there is no reason to poll:
       // the page closed, the queue is empty, so stay idle until something happens.

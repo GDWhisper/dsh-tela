@@ -5,6 +5,7 @@ import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefi
 import { button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
+import { isTerminalJobStatus } from '../../server/job-cancel.js'
 
 export function renderRemakeTab(ctx) {
   const {
@@ -71,8 +72,8 @@ export function renderRemakeTab(ctx) {
     const durationOk = guideSeconds > 0 && guideSeconds >= 3 && guideSeconds <= 12
     const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : [])
       .filter((job) => /^(?:人物替换|换人|person-replacement-|person-swap-)/i.test(job.name || ''))
-    const remakeRunningJobs = remakeJobs.filter((job) => job.status !== 'completed' && job.status !== 'failed')
-    const remakeResultJobs = remakeJobs.filter((job) => job.status === 'completed' || job.status === 'failed')
+    const remakeRunningJobs = remakeJobs.filter((job) => !isTerminalJobStatus(job.status))
+    const remakeResultJobs = remakeJobs.filter((job) => isTerminalJobStatus(job.status))
     const remakeRows = normalizeRefSlots(remakeRefs, 4)
     const remakeFilled = remakeRows
       .map((row, index) => ({ row, index }))
@@ -663,7 +664,7 @@ export function renderRemakeTab(ctx) {
         className: 'tw-steps-grid',
       }, stepOne, stepTwo, stepThree, stepFour),
       renderTaskPanel(remakeRunningJobs, uiLang === 'en' ? 'Running' : '正在执行'),
-      renderTaskPanel(remakeResultJobs, '生成结果', undefined, false))
+      renderTaskPanel(remakeResultJobs, '生成结果'))
     return main
   }
 

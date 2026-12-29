@@ -2,14 +2,15 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { validateLongVideoPlan, longVideoFramesToSeconds } from '../../../longfilm-harness.js'
+import { isTerminalJobStatus } from '../job-cancel.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
   const { readConfig } = services.configStore
   const { sysCache, pushState, diag } = services.telemetry
-  const { health, submitJob, executeImageWork } = services.engine
+  const { health, submitJob, cancelVideoJob, executeImageWork } = services.engine
   const { upscales, upscaleQueue, findRelayVae, findUpscalers, startUpscale, upscaleSnapshot, clearFinishedUpscales, enqueueUpscales, pumpUpscale } = services.upscale
-  const { longFilm, longFilmSnapshot, startLongFilm } = services.longfilm
+  const { longFilm, longFilmSnapshot, startLongFilm, cancelLongFilm } = services.longfilm
   const { pageConfigFor, pageVersionFor, validateVersion } = services.modelConfig
   const { resolvePromptProfile } = services.promptProfiles
   const { isSelectionBackendAvailable, resolveActiveLlm, trFor, noModelMessage, noVisionMessage, LONG_VIDEO_IMAGE_EXTS, prepareLongVideoStyleProfile, generateLongVideoPlan } = services.llmBridge
@@ -42,6 +43,25 @@ export function createRoutes(ctx) {
       }
       throw error
     }
+    }
+
+    if (sub === '/jobs/cancel' && method === 'POST') {
+      const body = await readJsonBody(req)
+      if (!body || !String(body.id || '').trim()) {
+        return sendJson(res, 400, { error: '缺少任务 ID', code: 'MISSING_JOB_ID' })
+      }
+      try {
+        const result = await cancelVideoJob(String(body.id).trim())
+        pushState(true)
+        return sendJson(res, 200, result)
+      } catch (error) {
+        const status = (error && (error.status || error.statusCode)) || 500
+        diag(`jobs cancel failed ${String(body.id)}: ${String((error && error.message) || error)}`)
+        return sendJson(res, status, {
+          error: String((error && error.message) || error),
+          code: (error && error.code) || 'CANCEL_FAILED',
+        })
+      }
     }
 
     // Synchronous image work. Unlike a video job there is no queue id to poll:
@@ -237,10 +257,13 @@ export function createRoutes(ctx) {
     }
 
     if (sub === '/long-film/cancel' && method === 'POST') {
-      if (!longFilm.running) return sendJson(res, 400, { error: '现在没有在跑长视频' })
-      longFilm.cancelRequested = true
-      pushState(true)
-      return sendJson(res, 200, longFilmSnapshot())
+      if (!longFilm.running) return sendJson(res, 200, Object.assign({}, longFilmSnapshot(), { alreadyStopped: true }))
+      try {
+        const result = await cancelLongFilm()
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 500, { error: String((error && error.message) || error) })
+      }
     }
 
 
@@ -287,10 +310,9 @@ export function createRoutes(ctx) {
       return sendJson(res, 200, { removed })
     }
 
-    // "Clear draft" clears finished Person replacement results. Active/queued jobs are
-    // left alone: the engine cannot interrupt them, and they have their own list
-    // in the panel. Hidden completed/failed jobs stay in memory for auto-save but
-    // are omitted from the state lists.
+    // "Clear draft" clears finished/cancelled Person replacement results. Active
+    // jobs are left alone (cancel them via /jobs/cancel first). Hidden terminal
+    // jobs are omitted from state lists.
     if (sub === '/jobs/clear' && method === 'POST') {
       const body = await readJsonBody(req)
       if (String(body.kind || '') !== 'remake') {
@@ -301,7 +323,7 @@ export function createRoutes(ctx) {
         if (job.hidden) continue
         if (!/^(?:人物替换|换人|person-replacement-|person-swap-)/i.test(job.name || '')) continue
         const status = (job.snapshot && job.snapshot.status) || 'queued'
-        if (status !== 'completed' && status !== 'failed') continue
+        if (!isTerminalJobStatus(status)) continue
         job.hidden = true
         cleared += 1
       }

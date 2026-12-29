@@ -29,6 +29,13 @@ import {
 } from './image-format.js'
 import { serializeLoraSpec } from './lora-rules.js'
 import {
+  JOB_CANCELLED_STATUS,
+  JOB_CANCEL_MESSAGES,
+  isTerminalJobStatus,
+  buildCancelledRecordPatch,
+  resolveCancelOutcome,
+} from './job-cancel.js'
+import {
   checkInferenceRules,
   extraArgsInferenceParams,
   presetLinesToParams,
@@ -833,7 +840,7 @@ export function createEngineService(ctx) {
     let changed = false
     for (const job of jobs.values()) {
       const jobStatus = job.snapshot && job.snapshot.status
-      if (jobStatus === 'completed' || jobStatus === 'failed') continue
+      if (isTerminalJobStatus(jobStatus) || job.cancelRequested) continue
       job.snapshot = Object.assign({}, job.snapshot || {}, {
         status: 'failed',
         error: message,
@@ -1210,16 +1217,145 @@ export function createEngineService(ctx) {
     return record
   }
 
+  function finalizeLocalCancelledJob(record) {
+    if (!record) return null
+    const alreadyCancelled = Boolean(record.cancelled && record.snapshot && record.snapshot.status === JOB_CANCELLED_STATUS)
+    const patch = buildCancelledRecordPatch(record, Date.now())
+    patch.snapshot.elapsed_s = patch.elapsedS
+    Object.assign(record, patch)
+    record.autoSaved = true
+    recordVideoJobHistory(record, JOB_CANCELLED_STATUS, '')
+    return { snapshot: record.snapshot, alreadyCancelled }
+  }
+
+  // Immediate video job cancellation: DELETE /v1/videos/{id} on Tela erases the job
+  // upstream (subsequent GETs are 404). We guard against cancelling an already-finished
+  // artifact, dedupe concurrent clicks, and never leave local state cancelled while
+  // upstream is still running when DELETE is rejected.
+  async function cancelVideoJob(rawId) {
+    const id = String(rawId || '').trim()
+    if (!id) throw Object.assign(new Error(JOB_CANCEL_MESSAGES.missingId), { status: 400 })
+    const record = jobs.get(id)
+    if (!record) throw Object.assign(new Error(JOB_CANCEL_MESSAGES.jobNotFound), { status: 404 })
+    if (record.cancelled && record.snapshot && record.snapshot.status === JOB_CANCELLED_STATUS) {
+      return { ok: true, id, cancelled: true, alreadyCancelled: true, status: JOB_CANCELLED_STATUS }
+    }
+    const prevStatus = (record.snapshot && record.snapshot.status) || 'queued'
+    if (prevStatus === 'completed') {
+      return { ok: true, id, cancelled: false, alreadyCompleted: true, status: 'completed' }
+    }
+    if (record.cancelPromise) return record.cancelPromise
+    record.cancelRequested = true
+    services.telemetry.pushState(true)
+    const run = (async () => {
+      const unreachableMsg = JOB_CANCEL_MESSAGES.cancelUnreachable
+      try {
+        let getRes
+        try {
+          getRes = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}`, {
+            signal: AbortSignal.timeout(8000),
+          })
+        } catch {
+          throw Object.assign(new Error(unreachableMsg), { status: 502, code: 'CANCEL_UNREACHABLE' })
+        }
+        const getBody = await getRes.json().catch(() => ({}))
+        const step1 = resolveCancelOutcome({ upstream: { getStatus: getRes.status, body: getBody } })
+        if (step1.action === 'cancelled') {
+          const fin = finalizeLocalCancelledJob(record)
+          services.telemetry.pushState(true)
+          return { ok: true, id, cancelled: true, via: step1.via, status: JOB_CANCELLED_STATUS, alreadyCancelled: fin.alreadyCancelled }
+        }
+        if (getBody && getBody.error && typeof getBody.error === 'object') {
+          getBody.error = String(getBody.error.message || getBody.error.code || JSON.stringify(getBody.error))
+        }
+        if (step1.action === 'already-completed') {
+          record.snapshot = getBody
+          record.cancelRequested = false
+          record.cancelled = false
+          recordVideoJobHistory(record, 'completed', '')
+          services.telemetry.pushState(true)
+          return { ok: true, id, cancelled: false, alreadyCompleted: true, status: 'completed' }
+        }
+        if (step1.action === 'already-failed') {
+          record.snapshot = getBody
+          record.cancelRequested = false
+          recordVideoJobHistory(record, 'failed', getBody.error || '')
+          services.telemetry.pushState(true)
+          throw Object.assign(new Error(JOB_CANCEL_MESSAGES.alreadyFailed), { status: 409, code: 'JOB_ALREADY_FAILED' })
+        }
+        if (step1.action === 'error') {
+          throw Object.assign(new Error(step1.message), { status: step1.httpStatus, code: step1.code })
+        }
+
+        let delRes
+        try {
+          delRes = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            signal: AbortSignal.timeout(10000),
+          })
+        } catch {
+          throw Object.assign(new Error(unreachableMsg), { status: 502, code: 'CANCEL_UNREACHABLE' })
+        }
+        await delRes.json().catch(() => ({}))
+        const step2 = resolveCancelOutcome({
+          upstream: { deleteStatus: delRes.status, deleteOk: delRes.ok },
+        })
+        if (step2.action === 'cancelled') {
+          finalizeLocalCancelledJob(record)
+          services.telemetry.pushState(true)
+          return { ok: true, id, cancelled: true, via: step2.via, status: JOB_CANCELLED_STATUS }
+        }
+        // Upstream refused or failed: keep local record running and refresh truth.
+        await pollJob(id).catch(() => undefined)
+        throw Object.assign(new Error(step2.message || JOB_CANCEL_MESSAGES.cancelDeleteFailed), {
+          status: step2.httpStatus || 502,
+          code: step2.code || 'CANCEL_DELETE_FAILED',
+        })
+      } catch (error) {
+        if (!record.cancelled) record.cancelRequested = false
+        services.telemetry.pushState(true)
+        throw error
+      }
+    })()
+    record.cancelPromise = run
+    try {
+      return await run
+    } finally {
+      if (record.cancelPromise === run) record.cancelPromise = null
+    }
+  }
+
   async function pollJob(id) {
+    const record = jobs.get(id)
+    if (record && record.cancelled && record.snapshot && record.snapshot.status === JOB_CANCELLED_STATUS) {
+      return record.snapshot
+    }
     const res = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(10000) })
     const payload = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
+    if (!res.ok) {
+      // Upstream DELETE removes the job immediately; a 404 on a job we are cancelling
+      // means it stopped, not that it failed.
+      if (res.status === 404 && record && (record.cancelRequested || record.cancelled)) {
+        finalizeLocalCancelledJob(record)
+        services.telemetry.pushState(true)
+        return record.snapshot
+      }
+      throw new Error(payload?.error?.message || `HTTP ${res.status}`)
+    }
     // The engine reports errors as an object; flatten it so the panel can show text.
     if (payload && payload.error && typeof payload.error === 'object') {
       payload.error = String(payload.error.message || payload.error.code || JSON.stringify(payload.error))
     }
-    const record = jobs.get(id)
     if (record) {
+      if (record.cancelRequested && payload.status === 'completed') {
+        // Job finished just before cancel reached it: preserve completed outcome.
+        record.cancelRequested = false
+        record.cancelled = false
+      } else if (record.cancelRequested && payload.status === 'failed') {
+        const fin = finalizeLocalCancelledJob(record)
+        services.telemetry.pushState(true)
+        return fin.snapshot
+      }
       record.snapshot = payload
       if (payload.status === 'completed' || payload.status === 'failed') {
         recordVideoJobHistory(record, payload.status, payload.error || '')
@@ -1886,6 +2022,7 @@ export function createEngineService(ctx) {
     startEngine,
     stopEngine,
     submitJob,
+    cancelVideoJob,
     pollJob,
     safeStem,
     cleanStem,

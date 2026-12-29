@@ -79,6 +79,7 @@ import {
   JobRow,
 } from './components/primitives.js'
 import { VideoSlot, VideoModal, ImageSlot } from './components/media-slots.js'
+import { isTerminalJobStatus } from '../server/job-cancel.js'
 import { maskPxValue, MaskEditorModal } from './components/mask-editor.js'
 import { DocModal, GuideDoc, ModelDownloadDoc, ThanksDoc } from './components/docs.js'
 import { EngineCard, PreflightModal, ModelVersionSwitcher, EngineModelBar, EngineStartControl } from './components/engine-controls.js'
@@ -2498,7 +2499,7 @@ return Boolean(
   // The same task rows are used by every page: keyframe shots, Viggle
   // remake and scene replacements all get the same preview/save/discard/continue
   // actions instead of page-specific result cards.
-  const renderTaskPanel = (rows, title, saveName, showEngineNote = true) => {
+  const renderTaskPanel = (rows, title, saveName) => {
     if (!rows || !rows.length) return null
     const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
     return h('div', {
@@ -2508,13 +2509,16 @@ return Boolean(
       },
     },
     h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: '8px 0 2px' } },
-      title,
-      showEngineNote
-        ? h('span', { style: { fontWeight: 400, marginLeft: 6 } }, '（引擎不支持中断渲染）')
-        : null),
+      title),
     ordered.map((job) => h(JobRow, {
       key: job.id, job,
       onContinue: (source, target) => continueFromFrame(source, target),
+      onCancel: (id) => run(async () => {
+        const out = await call('POST', '/jobs/cancel', { id })
+        if (out && out.alreadyCompleted) flash('任务刚刚已完成，成片已为你保留', c.ok)
+        else if (out && out.alreadyCancelled) flash('该任务此前已取消', c.warn)
+        else if (out && out.cancelled) flash('已取消任务，引擎已停止当前生成', c.warn)
+      }),
       onReveal: (target) => run(async () => {
         await call('POST', '/reveal', { path: target.savedTo })
       }),
@@ -2637,8 +2641,14 @@ return Boolean(
   })
 
   const cancelLongFilm = () => run(async () => {
-    await call('POST', '/long-film/cancel', {})
-    flash('已请求停止：当前这段跑完后会停', c.warn)
+    const out = await call('POST', '/long-film/cancel', {})
+    if (out && out.alreadyStopped) {
+      flash(uiLang === 'en' ? 'The long video is not running' : '当前没有在运行的长视频', c.warn)
+    } else if (out && out.immediateCancel) {
+      flash(uiLang === 'en' ? 'Current clip cancelled; stopping long video…' : '已取消当前片段，长视频正在停止…', c.warn)
+    } else {
+      flash(uiLang === 'en' ? 'Stop requested; stopping long video…' : '已请求停止，长视频正在停止…', c.warn)
+    }
   })
 
   const uploadLongFirst = (file) => run(async () => {
@@ -3245,7 +3255,7 @@ return Boolean(
   const upscalesActiveNow = Boolean(state && Array.isArray(state.upscales)
     && state.upscales.some((row) => row.status === 'running' || row.status === 'queued' || row.status === 'orphan'))
   const workInProgress = Boolean(longFilmInfo.running
-    || jobs.some((job) => job.status !== 'completed' && job.status !== 'failed')
+    || jobs.some((job) => !isTerminalJobStatus(job.status))
     || imageBusyNow
     || upscalesActiveNow)
 

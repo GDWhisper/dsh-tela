@@ -1,6 +1,7 @@
 // HTTP routes for live state/SSE, engine lifecycle, image-tools switch, and runtime settings.
 import { existsSync, promises as fsp } from 'node:fs'
 import path from 'node:path'
+import { isTerminalJobStatus } from '../job-cancel.js'
 import {
   VRAM_CHOICES,
   GPU_CHOICES,
@@ -84,7 +85,7 @@ export function createRoutes(ctx) {
       // would freeze every row at "排队 0%" while the render actually finishes.
       const unfinished = [...jobs.values()].filter((job) => {
         const jobStatus = job.snapshot && job.snapshot.status
-        return jobStatus !== 'completed' && jobStatus !== 'failed'
+        return !isTerminalJobStatus(jobStatus)
       })
       if (live) {
         await Promise.all(unfinished.slice(0, 12).map((job) => pollJob(job.id).catch(() => undefined)))

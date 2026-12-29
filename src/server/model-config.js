@@ -21,6 +21,7 @@ import {
   checkLoraItemRules,
   checkLoraGroupRules,
 } from './lora-rules.js'
+import { isTerminalJobStatus } from './job-cancel.js'
 import {
   checkInferenceRules,
   extraArgsInferenceParams,
@@ -2109,7 +2110,7 @@ export function createModelConfigService(ctx) {
   function hasActiveWork() {
     const jobRunning = [...jobs.values()].some((job) => {
       const jobStatus = job.snapshot && job.snapshot.status
-      return jobStatus !== 'completed' && jobStatus !== 'failed'
+      return !isTerminalJobStatus(jobStatus)
     })
     const upscaleRunning = services.upscale.upscaleQueue.length > 0
       || [...services.upscale.upscales.values()].some((item) => item.status === 'running' || item.status === 'orphan')

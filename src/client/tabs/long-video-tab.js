@@ -410,7 +410,7 @@ export function renderLongVideoTab(ctx) {
       h('div', { style: { fontSize: 11.5, color: c.text2, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
         h('span', null, '已完成 ' + (longFilmInfo.clips || []).length + ' 段'),
         longElapsedS !== null ? h('span', null, '· ' + (uiLang === 'en' ? 'Elapsed ' : '已耗时 ') + formatElapsed(longElapsedS, uiLang)) : null,
-        longFilmInfo.cancelRequested ? h('span', null, '· ' + (uiLang === 'en' ? 'Stop requested (will stop after the current clip)' : '已请求停止（当前段跑完后停）')) : null),
+        longFilmInfo.cancelRequested ? h('span', null, (uiLang === 'en' ? '· Cancelling…' : '· 正在取消…')) : null),
       h('div', { style: { display: 'flex', gap: 8 } },
         h('button', {
           type: 'button', disabled: Boolean(longFilmInfo.cancelRequested), onClick: cancelLongFilm,
@@ -418,7 +418,7 @@ export function renderLongVideoTab(ctx) {
             opacity: longFilmInfo.cancelRequested ? 0.55 : 1,
             cursor: longFilmInfo.cancelRequested ? 'default' : 'pointer',
           }),
-        }, '停止长视频'))) : null,
+        }, uiLang === 'en' ? 'Cancel long video' : '取消长视频'))) : null,
       !longFilmInfo.running && (longFilmInfo.stage || longFilmInfo.error || longFilmInfo.output)
         ? h('div', {
           style: {
@@ -426,11 +426,13 @@ export function renderLongVideoTab(ctx) {
             background: c.layer2, display: 'grid', gap: 8,
           },
         },
-        longFilmInfo.error ? h('div', { style: { fontSize: 12, color: c.error } },
+        longFilmInfo.error && !longFilmInfo.cancelled ? h('div', { style: { fontSize: 12, color: c.error } },
           (uiLang === 'en' ? 'Failed: ' : '失败：') + longFilmInfo.error
           + (longElapsedS !== null ? (uiLang === 'en' ? ' (' : '（耗时 ') + formatElapsed(longElapsedS, uiLang) + (uiLang === 'en' ? ')' : '）') : '')) : null,
         longFilmInfo.cancelled ? h('div', { style: { fontSize: 12, color: c.warn, display: 'flex', gap: 6, flexWrap: 'wrap' } },
-          h('span', null, '已停止；已经完成的段落保留在视频库。'),
+          h('span', null, uiLang === 'en'
+            ? 'Cancelled; completed clips are kept in the video library.'
+            : '已取消；已完成的段落保留在视频库。'),
           longElapsedS !== null ? h('span', null, (uiLang === 'en' ? 'Elapsed ' : '已耗时 ') + formatElapsed(longElapsedS, uiLang)) : null) : null,
         longFilmInfo.output ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
           h('span', { style: { fontSize: 12, color: c.text } },

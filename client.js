@@ -1396,7 +1396,21 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["attn-sparse=fp4 注意力精度仅支持 Blackwell sm_120 / sm_121 显卡；请改用 attn-sparse=fp8（需 sm_89+）或 attn-sparse=int8", "attn-sparse=fp4 attention precision is only supported on Blackwell sm_120 / sm_121 GPUs; use attn-sparse=fp8 (requires sm_89+) or attn-sparse=int8"],
     ["attn=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn=int8", "attn=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn=int8"],
     ["attn-dense=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-dense=int8", "attn-dense=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-dense=int8"],
-    ["attn-sparse=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-sparse=int8", "attn-sparse=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-sparse=int8"]
+    ["attn-sparse=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-sparse=int8", "attn-sparse=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-sparse=int8"],
+    ["取消中…", "Cancelling…"],
+    ["任务刚刚已完成，成片已为你保留", "The task just finished; its video was kept"],
+    ["该任务此前已取消", "This task was already cancelled"],
+    ["已取消任务，引擎已停止当前生成", "Task cancelled; the engine stopped this generation"],
+    ["任务仍在运行或排队中，请先点击「取消」停止任务", "Task is still running or queued; click Cancel to stop it first"],
+    ["清理引擎临时文件失败，任务记录已保留，请稍后重试", "Failed to remove engine temporary file; task record kept — please retry"],
+    ["取消请求未送达引擎，任务可能仍在运行，请重试或检查引擎状态", "Cancel request did not reach the engine; task may still be running — retry or check engine status"],
+    ["引擎拒绝了这次取消（当前后端不支持取消正在运行的任务），任务未被本地移除，请重试或稍后停止引擎", "Engine rejected this cancellation (backend cannot cancel running jobs); task was not removed locally — retry or stop the engine later"],
+    ["任务已取消，没有可保存的视频", "Task was cancelled; there is no video to save"],
+    ["任务已经结束（失败状态），无需取消", "Task has already finished (failed); no need to cancel"],
+    ["任务不存在或已清理", "Task does not exist or has already been cleared"],
+    ["缺少任务 ID", "Missing job ID"],
+    ["无法读取引擎任务状态，请稍后重试", "Could not read task status from engine; please retry"],
+    ["引擎取消请求失败，任务可能仍在运行，请重试", "Engine cancel request failed; task may still be running — please retry"]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -4382,10 +4396,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(Lightbox, "Lightbox");
-  function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
+  function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onContinue }) {
+    const [cancelling, setCancelling] = import_react3.default.useState(false);
     const done = job.status === "completed";
     const failed = job.status === "failed";
-    const tone = done ? c.ok : failed ? c.error : c.brand;
+    const cancelled = job.status === "cancelled";
+    const active = !done && !failed && !cancelled;
+    const tone = done ? c.ok : failed ? c.error : cancelled ? c.warn : c.brand;
     const clock = /* @__PURE__ */ __name((ms) => {
       if (!ms) return "—";
       const d = new Date(ms);
@@ -4393,15 +4410,17 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "clock");
     const elapsed = Math.round(job.elapsed || 0);
     const took = elapsed >= 60 ? Math.floor(elapsed / 60) + "分" + String(elapsed % 60).padStart(2, "0") + "秒" : elapsed + "秒";
-    const actionButton = /* @__PURE__ */ __name((label, onClick, tone2) => h("button", {
+    const actionButton = /* @__PURE__ */ __name((label, onClick, tone2, disabled = false) => h("button", {
       type: "button",
       onClick,
       className: "tw-btn tw-soft",
+      disabled: Boolean(disabled),
       style: {
         padding: "6px 12px",
         borderRadius: 8,
         fontSize: 12,
-        cursor: "pointer",
+        cursor: disabled ? "default" : "pointer",
+        opacity: disabled ? 0.55 : 1,
         whiteSpace: "nowrap",
         border: "1px solid " + (tone2 === "primary" ? "transparent" : "transparent"),
         background: tone2 === "primary" ? c.brand : void 0,
@@ -4409,6 +4428,16 @@ You can let the plugin move the path and save, or continue saving with the curre
         fontWeight: tone2 === "primary" ? 600 : 500
       }
     }, label), "actionButton");
+    const handleCancel = /* @__PURE__ */ __name(async () => {
+      if (cancelling) return;
+      setCancelling(true);
+      try {
+        if (onCancel) await onCancel(job.id);
+        else if (onDiscard) await onDiscard(job.id);
+      } finally {
+        setCancelling(false);
+      }
+    }, "handleCancel");
     return h(
       "div",
       {
@@ -4432,9 +4461,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           "span",
           { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: tone, flex: "0 0 auto" } },
           h("span", { style: { width: 6, height: 6, borderRadius: 999, background: tone, flex: "0 0 auto" } }),
-          job.status === "in_progress" ? "渲染中" : done ? "完成" : failed ? "失败" : "排队"
+          job.status === "in_progress" ? "渲染中" : done ? "完成" : cancelled ? "已取消" : failed ? "失败" : "排队"
         ),
-        job.status === "queued" ? actionButton("取消", () => onDiscard(job.id), "danger") : null,
+        active ? actionButton(cancelling ? "取消中…" : "取消", handleCancel, "danger", cancelling) : null,
         done && !job.savedTo ? actionButton("预览", () => onPreview(job), "neutral") : null,
         done && !job.savedTo ? actionButton("保存", () => onSave(job.id), "primary") : null,
         done && !job.savedTo ? actionButton("放弃", () => onDiscard(job.id), "danger") : null,
@@ -4454,7 +4483,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         job.savedTo ? actionButton("在文件夹中查看", () => onReveal(job), "neutral") : null,
         job.savedTo ? actionButton("续首尾帧", () => onContinue(job.savedTo, "fl"), "neutral") : null,
         job.savedTo ? actionButton("续参考图", () => onContinue(job.savedTo, "ref"), "neutral") : null,
-        failed ? actionButton("放弃", () => onDiscard(job.id), "danger") : null
+        failed || cancelled ? actionButton("放弃", () => onDiscard(job.id), "danger") : null
       ),
       // Second line: facts on the left, the bar fills the rest, timings on the right.
       h(
@@ -4485,7 +4514,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { style: { flex: "0 0 auto", fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } },
-          clock(job.createdAt) + (done && job.completedAt ? " → " + clock(job.completedAt) : "")
+          clock(job.createdAt) + ((done || cancelled) && job.completedAt ? " → " + clock(job.completedAt) : "")
         ),
         failed && job.error ? h("span", {
           title: job.error,
@@ -5146,6 +5175,25 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(AudioSlot, "AudioSlot");
+
+  // src/server/job-cancel.js
+  var JOB_CANCELLED_STATUS = "cancelled";
+  function isTerminalJobStatus(status) {
+    const s = String(status || "");
+    return s === "completed" || s === "failed" || s === JOB_CANCELLED_STATUS;
+  }
+  __name(isTerminalJobStatus, "isTerminalJobStatus");
+  var JOB_CANCEL_MESSAGES = Object.freeze({
+    missingId: "缺少任务 ID",
+    jobNotFound: "任务不存在或已清理",
+    stillRunning: "任务仍在运行或排队中，请先点击「取消」停止任务",
+    discardUpstreamFailed: "清理引擎临时文件失败，任务记录已保留，请稍后重试",
+    alreadyFailed: "任务已经结束（失败状态），无需取消",
+    cancelUnreachable: "取消请求未送达引擎，任务可能仍在运行，请重试或检查引擎状态",
+    cancelStatusFailed: "无法读取引擎任务状态，请稍后重试",
+    cancelConflict: "引擎拒绝了这次取消（当前后端不支持取消正在运行的任务），任务未被本地移除，请重试或稍后停止引擎",
+    cancelDeleteFailed: "引擎取消请求失败，任务可能仍在运行，请重试"
+  });
 
   // src/client/components/mask-editor.js
   var import_react5 = __toESM(require_react(), 1);
@@ -14687,7 +14735,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             { style: { fontSize: 11.5, color: c.text2, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
             h("span", null, "已完成 " + (longFilmInfo.clips || []).length + " 段"),
             longElapsedS !== null ? h("span", null, "· " + (uiLang === "en" ? "Elapsed " : "已耗时 ") + formatElapsed(longElapsedS, uiLang)) : null,
-            longFilmInfo.cancelRequested ? h("span", null, "· " + (uiLang === "en" ? "Stop requested (will stop after the current clip)" : "已请求停止（当前段跑完后停）")) : null
+            longFilmInfo.cancelRequested ? h("span", null, uiLang === "en" ? "· Cancelling…" : "· 正在取消…") : null
           ),
           h(
             "div",
@@ -14700,7 +14748,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 opacity: longFilmInfo.cancelRequested ? 0.55 : 1,
                 cursor: longFilmInfo.cancelRequested ? "default" : "pointer"
               })
-            }, "停止长视频")
+            }, uiLang === "en" ? "Cancel long video" : "取消长视频")
           )
         ) : null,
         !longFilmInfo.running && (longFilmInfo.stage || longFilmInfo.error || longFilmInfo.output) ? h(
@@ -14715,7 +14763,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               gap: 8
             }
           },
-          longFilmInfo.error ? h(
+          longFilmInfo.error && !longFilmInfo.cancelled ? h(
             "div",
             { style: { fontSize: 12, color: c.error } },
             (uiLang === "en" ? "Failed: " : "失败：") + longFilmInfo.error + (longElapsedS !== null ? (uiLang === "en" ? " (" : "（耗时 ") + formatElapsed(longElapsedS, uiLang) + (uiLang === "en" ? ")" : "）") : "")
@@ -14723,7 +14771,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           longFilmInfo.cancelled ? h(
             "div",
             { style: { fontSize: 12, color: c.warn, display: "flex", gap: 6, flexWrap: "wrap" } },
-            h("span", null, "已停止；已经完成的段落保留在视频库。"),
+            h("span", null, uiLang === "en" ? "Cancelled; completed clips are kept in the video library." : "已取消；已完成的段落保留在视频库。"),
             longElapsedS !== null ? h("span", null, (uiLang === "en" ? "Elapsed " : "已耗时 ") + formatElapsed(longElapsedS, uiLang)) : null
           ) : null,
           longFilmInfo.output ? h(
@@ -17804,8 +17852,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const fpsOk = guideFps > 0 && Math.abs(guideFps - 24) < 0.02;
       const durationOk = guideSeconds > 0 && guideSeconds >= 3 && guideSeconds <= 12;
       const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : []).filter((job) => /^(?:人物替换|换人|person-replacement-|person-swap-)/i.test(job.name || ""));
-      const remakeRunningJobs = remakeJobs.filter((job) => job.status !== "completed" && job.status !== "failed");
-      const remakeResultJobs = remakeJobs.filter((job) => job.status === "completed" || job.status === "failed");
+      const remakeRunningJobs = remakeJobs.filter((job) => !isTerminalJobStatus(job.status));
+      const remakeResultJobs = remakeJobs.filter((job) => isTerminalJobStatus(job.status));
       const remakeRows = normalizeRefSlots(remakeRefs, 4);
       const remakeFilled = remakeRows.map((row, index) => ({ row, index })).filter((item2) => item2.row.path);
       const refsDone = remakeFilled.length > 0;
@@ -18542,7 +18590,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           className: "tw-steps-grid"
         }, stepOne, stepTwo, stepThree, stepFour),
         renderTaskPanel(remakeRunningJobs, uiLang === "en" ? "Running" : "正在执行"),
-        renderTaskPanel(remakeResultJobs, "生成结果", void 0, false)
+        renderTaskPanel(remakeResultJobs, "生成结果")
       );
       return main;
     }, "remakeView");
@@ -27316,7 +27364,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         flash(en ? "Sent " + Math.min(4, downloaded.length) + " reference image(s) to Person Replacement." : "已将 " + Math.min(4, downloaded.length) + " 张参考图填入人物替换", c.ok);
       }
     }, "sendInspirationToWorkflow");
-    const renderTaskPanel = /* @__PURE__ */ __name((rows, title, saveName, showEngineNote = true) => {
+    const renderTaskPanel = /* @__PURE__ */ __name((rows, title, saveName) => {
       if (!rows || !rows.length) return null;
       const ordered = rows.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
       return h(
@@ -27333,13 +27381,18 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { style: { fontSize: 12, fontWeight: 600, color: c.text2, padding: "8px 0 2px" } },
-          title,
-          showEngineNote ? h("span", { style: { fontWeight: 400, marginLeft: 6 } }, "（引擎不支持中断渲染）") : null
+          title
         ),
         ordered.map((job) => h(JobRow, {
           key: job.id,
           job,
           onContinue: /* @__PURE__ */ __name((source, target) => continueFromFrame(source, target), "onContinue"),
+          onCancel: /* @__PURE__ */ __name((id) => run(async () => {
+            const out = await call("POST", "/jobs/cancel", { id });
+            if (out && out.alreadyCompleted) flash("任务刚刚已完成，成片已为你保留", c.ok);
+            else if (out && out.alreadyCancelled) flash("该任务此前已取消", c.warn);
+            else if (out && out.cancelled) flash("已取消任务，引擎已停止当前生成", c.warn);
+          }), "onCancel"),
           onReveal: /* @__PURE__ */ __name((target) => run(async () => {
             await call("POST", "/reveal", { path: target.savedTo });
           }), "onReveal"),
@@ -27461,8 +27514,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("长视频开始生成", c.ok);
     }), "startLongFilm");
     const cancelLongFilm = /* @__PURE__ */ __name(() => run(async () => {
-      await call("POST", "/long-film/cancel", {});
-      flash("已请求停止：当前这段跑完后会停", c.warn);
+      const out = await call("POST", "/long-film/cancel", {});
+      if (out && out.alreadyStopped) {
+        flash(uiLang === "en" ? "The long video is not running" : "当前没有在运行的长视频", c.warn);
+      } else if (out && out.immediateCancel) {
+        flash(uiLang === "en" ? "Current clip cancelled; stopping long video…" : "已取消当前片段，长视频正在停止…", c.warn);
+      } else {
+        flash(uiLang === "en" ? "Stop requested; stopping long video…" : "已请求停止，长视频正在停止…", c.warn);
+      }
     }), "cancelLongFilm");
     const uploadLongFirst = /* @__PURE__ */ __name((file) => run(async () => {
       if (!file) throw new Error("没有读到文件");
@@ -28010,7 +28069,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }), "longShotOf");
     const imageBusyNow = Boolean(state && state.imageBusy);
     const upscalesActiveNow = Boolean(state && Array.isArray(state.upscales) && state.upscales.some((row) => row.status === "running" || row.status === "queued" || row.status === "orphan"));
-    const workInProgress = Boolean(longFilmInfo.running || jobs.some((job) => job.status !== "completed" && job.status !== "failed") || imageBusyNow || upscalesActiveNow);
+    const workInProgress = Boolean(longFilmInfo.running || jobs.some((job) => !isTerminalJobStatus(job.status)) || imageBusyNow || upscalesActiveNow);
     const submitShot = /* @__PURE__ */ __name((shot) => run(async () => {
       if (!shot.prompt.trim()) throw new Error("这一段还没有提示词");
       const pageId = tab === "ref" ? "ref" : "fl";

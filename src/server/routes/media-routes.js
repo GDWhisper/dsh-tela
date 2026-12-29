@@ -4,6 +4,7 @@ import { createReadStream, existsSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { streamFileWithRange } from '../media-ffmpeg.js'
+import { isTerminalJobStatus, JOB_CANCEL_MESSAGES } from '../job-cancel.js'
 
 export function createRoutes(ctx) {
   const { runOnce, state, jobs, engineBase, sendJson, readJsonBody, services } = ctx
@@ -87,10 +88,19 @@ export function createRoutes(ctx) {
       return true
     }
 
-    // Drop the engine-side temp file and forget the job.
+    // Drop the engine-side temp file and forget a terminal job. Active jobs must be
+    // cancelled first so /discard can never silently abandon an in-flight render.
     if (sub === '/discard' && method === 'POST') {
       const body = await readJsonBody(req)
       if (!body.id) return sendJson(res, 400, { error: 'missing id' })
+      const record = jobs.get(body.id)
+      const localStatus = record ? ((record.snapshot && record.snapshot.status) || 'queued') : null
+      if (record && !isTerminalJobStatus(localStatus)) {
+        return sendJson(res, 409, {
+          error: JOB_CANCEL_MESSAGES.stillRunning,
+          code: 'JOB_STILL_ACTIVE',
+        })
+      }
       let engineResult = null
       try {
         const upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(body.id)}`, {
@@ -98,10 +108,22 @@ export function createRoutes(ctx) {
           signal: AbortSignal.timeout(15000),
         })
         engineResult = await upstream.json().catch(() => null)
+        if (!upstream.ok && upstream.status !== 404) {
+          diag(`discard engine refused ${body.id}: HTTP ${upstream.status}`)
+          return sendJson(res, 502, {
+            error: JOB_CANCEL_MESSAGES.discardUpstreamFailed,
+            code: 'DISCARD_UPSTREAM_FAILED',
+          })
+        }
       } catch (error) {
         diag(`discard engine call failed ${body.id}: ${String((error && error.message) || error)}`)
+        return sendJson(res, 502, {
+          error: JOB_CANCEL_MESSAGES.discardUpstreamFailed,
+          code: 'DISCARD_UPSTREAM_UNREACHABLE',
+        })
       }
       jobs.delete(body.id)
+      pushState(true)
       diag(`discarded ${body.id}`)
       return sendJson(res, 200, { discarded: true, engine: engineResult })
     }

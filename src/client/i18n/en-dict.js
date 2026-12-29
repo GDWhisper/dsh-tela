@@ -1341,6 +1341,20 @@ export const FIXED_I18N_MESSAGES = [
   ['attn=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn=int8', 'attn=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn=int8'],
   ['attn-dense=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-dense=int8', 'attn-dense=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-dense=int8'],
   ['attn-sparse=fp8 注意力精度需要 sm_89 及以上显卡（Ada / Hopper / Blackwell）；请改用 attn-sparse=int8', 'attn-sparse=fp8 attention precision requires sm_89+ GPUs (Ada / Hopper / Blackwell); use attn-sparse=int8'],
+  ['取消中…', 'Cancelling…'],
+  ['任务刚刚已完成，成片已为你保留', 'The task just finished; its video was kept'],
+  ['该任务此前已取消', 'This task was already cancelled'],
+  ['已取消任务，引擎已停止当前生成', 'Task cancelled; the engine stopped this generation'],
+  ['任务仍在运行或排队中，请先点击「取消」停止任务', 'Task is still running or queued; click Cancel to stop it first'],
+  ['清理引擎临时文件失败，任务记录已保留，请稍后重试', 'Failed to remove engine temporary file; task record kept — please retry'],
+  ['取消请求未送达引擎，任务可能仍在运行，请重试或检查引擎状态', 'Cancel request did not reach the engine; task may still be running — retry or check engine status'],
+  ['引擎拒绝了这次取消（当前后端不支持取消正在运行的任务），任务未被本地移除，请重试或稍后停止引擎', 'Engine rejected this cancellation (backend cannot cancel running jobs); task was not removed locally — retry or stop the engine later'],
+  ['任务已取消，没有可保存的视频', 'Task was cancelled; there is no video to save'],
+  ['任务已经结束（失败状态），无需取消', 'Task has already finished (failed); no need to cancel'],
+  ['任务不存在或已清理', 'Task does not exist or has already been cleared'],
+  ['缺少任务 ID', 'Missing job ID'],
+  ['无法读取引擎任务状态，请稍后重试', 'Could not read task status from engine; please retry'],
+  ['引擎取消请求失败，任务可能仍在运行，请重试', 'Engine cancel request failed; task may still be running — please retry'],
 ]
 
 for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en

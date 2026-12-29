@@ -1,6 +1,7 @@
 // Host GPU/RAM telemetry (nvidia-smi), SSE live state stream, idle policy, and diagnostics logging.
 import { appendFile } from 'node:fs'
 import os from 'node:os'
+import { isTerminalJobStatus } from './job-cancel.js'
 
 export function createTelemetry(ctx) {
   const { runOnce, LOG_LIMIT, engineBase, engine, jobs, sseClients, state, services } = ctx
@@ -126,7 +127,7 @@ export function createTelemetry(ctx) {
     if (!engine.child) return
     const unfinished = [...jobs.values()].some((job) => {
       const jobStatus = job.snapshot && job.snapshot.status
-      return jobStatus !== 'completed' && jobStatus !== 'failed'
+      return !isTerminalJobStatus(jobStatus)
     })
     if (unfinished) return
     const idleMinutes = (Date.now() - state.lastAction) / 60000

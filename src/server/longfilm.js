@@ -2,6 +2,7 @@
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
 import { compactObject, normalizePromptHead, roundSeconds } from './history.js'
+import { JOB_CANCELLED_STATUS } from './job-cancel.js'
 
 export function createLongFilmService(ctx) {
   const { engineBase, jobs, services } = ctx
@@ -14,6 +15,9 @@ export function createLongFilmService(ctx) {
     startedAt: 0, finishedAt: 0, elapsedS: null, cancelRequested: false, cancelled: false,
     dynamic: null, prompts: [], currentPrompt: '',
   }
+  // Resolver for the current runner tick sleep so /long-film/cancel wakes the loop
+  // immediately (0ms instead of waiting out the 1s poll interval). Never serialized.
+  let wakeRunCancel = null
   function longFilmSnapshot() {
     const elapsedS = longFilm.finishedAt && longFilm.startedAt
       ? roundSeconds(longFilm.finishedAt - longFilm.startedAt)
@@ -33,6 +37,9 @@ export function createLongFilmService(ctx) {
 
   async function saveJob(id, preferredName) {
     const record = jobs.get(id)
+    if (record && (record.cancelled || (record.snapshot && record.snapshot.status === JOB_CANCELLED_STATUS))) {
+      throw Object.assign(new Error('任务已取消，没有可保存的视频'), { status: 400 })
+    }
     const stem = services.engine.safeStem(preferredName || (record && record.name) || '')
     const base = stem || String(id).replace(/[^A-Za-z0-9._-]/g, '_')
     const target = await services.upscale.uniqueOutput(base)
@@ -145,8 +152,10 @@ export function createLongFilmService(ctx) {
     const totalSeconds = shots.reduce((sum, shot) => sum + (Number(shot && shot.seconds) || 0), 0) || (totalFrames > 0 ? totalFrames / 24 : 0)
     const firstSize = String((shots[0] && shots[0].size) || '')
     const ideaText = dynamic && dynamic.idea ? String(dynamic.idea) : ''
+    let longHistoryFinalized = false
     const recordLongHistory = (status, extra = {}) => {
-      if (!services.history) return
+      if (!services.history || longHistoryFinalized) return
+      longHistoryFinalized = true
       const finishedAt = extra.completedAt || Date.now()
       const elapsedMs = Math.max(0, finishedAt - runStartedAt)
       const elapsedS = roundSeconds(elapsedMs)
@@ -190,18 +199,42 @@ export function createLongFilmService(ctx) {
         error: extra.error || null,
       }).catch((err) => services.telemetry.diag(`long-film history write failed: ${String((err && err.message) || err)}`))
     }
+    const finishCancelled = () => {
+      longFilm.running = false
+      longFilm.finishedAt = Date.now()
+      longFilm.cancelled = true
+      longFilm.error = ''
+      longFilm.currentJobId = ''
+      longFilm.stage = en ? 'Canceled' : '已取消'
+      longFilm.elapsedS = roundSeconds(longFilm.finishedAt - runStartedAt)
+      recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
+      services.telemetry.pushState(true)
+    }
+    const cancelSegmentJob = async (jobId) => {
+      if (!jobId || !services.engine.cancelVideoJob) return
+      try {
+        await services.engine.cancelVideoJob(jobId)
+      } catch (error) {
+        services.telemetry.diag(`long-film cancel current job ${jobId}: ${String((error && error.message) || error)}`)
+      }
+    }
+    const cancellableSleep = (ms) => new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        wakeRunCancel = null
+        resolve()
+      }, ms)
+      wakeRunCancel = () => {
+        clearTimeout(timer)
+        wakeRunCancel = null
+        resolve()
+      }
+    })
     try {
       for (let i = 0; i < shots.length; i += 1) {
         const shot = shots[i]
         longFilm.index = i
         if (longFilm.cancelRequested) {
-          longFilm.running = false
-          longFilm.finishedAt = Date.now()
-          longFilm.cancelled = true
-          longFilm.stage = en ? 'Canceled' : '已取消'
-          recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
-          services.telemetry.pushState(true)
-          return
+          return finishCancelled()
         }
         let first = String(shot.first || '')
         if (i === 0 && dynamic && dynamic.mode === 'text') first = ''
@@ -226,13 +259,7 @@ export function createLongFilmService(ctx) {
           services.telemetry.diag(`long-film prompt ${i + 1}/${shots.length} chars=${prompt.length} images=${first ? 1 : 0} repairs=${written.retries}`)
           services.telemetry.pushState(true)
           if (longFilm.cancelRequested) {
-            longFilm.running = false
-            longFilm.finishedAt = Date.now()
-            longFilm.cancelled = true
-            longFilm.stage = en ? 'Canceled' : '已取消'
-            recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
-            services.telemetry.pushState(true)
-            return
+            return finishCancelled()
           }
         } else {
           longFilm.prompts[i] = prompt
@@ -261,21 +288,48 @@ export function createLongFilmService(ctx) {
         longFilm.currentJobId = record.id
         services.telemetry.pushState(true)
         services.telemetry.diag(`long-film submit ${i + 1}/${shots.length} ${record.id}`)
+        if (longFilm.cancelRequested) {
+          // Cancel arrived while submitJob's HTTP POST was still in flight.
+          await cancelSegmentJob(record.id)
+          return finishCancelled()
+        }
         let failures = 0
         for (;;) {
-          await new Promise((resolve) => setTimeout(resolve, 1000))
+          if (longFilm.cancelRequested) {
+            await cancelSegmentJob(record.id)
+            return finishCancelled()
+          }
+          await cancellableSleep(1000)
+          if (longFilm.cancelRequested) {
+            await cancelSegmentJob(record.id)
+            return finishCancelled()
+          }
           try {
             await services.engine.pollJob(record.id)
             failures = 0
           } catch (error) {
+            if (longFilm.cancelRequested) {
+              await cancelSegmentJob(record.id)
+              return finishCancelled()
+            }
             failures += 1
             if (failures >= 20) throw new Error((en ? 'Engine connection lost: ' : '引擎连接中断：') + String((error && error.message) || error))
           }
           const current = jobs.get(record.id)
+          const currentStatus = current && current.snapshot && current.snapshot.status
+          if (currentStatus === JOB_CANCELLED_STATUS) {
+            return finishCancelled()
+          }
+          if (longFilm.cancelRequested && currentStatus !== 'completed') {
+            await cancelSegmentJob(record.id)
+            return finishCancelled()
+          }
           if (!current) throw new Error(en ? 'The job was removed' : '任务已被移除')
-          const jobStatus = current.snapshot && current.snapshot.status
-          if (jobStatus === 'failed') throw new Error(current.snapshot.error || (en ? 'Clip ' + (i + 1) + ' generation failed' : '第 ' + (i + 1) + ' 段生成失败'))
-          if (jobStatus === 'completed') break
+          if (currentStatus === 'failed') {
+            if (longFilm.cancelRequested) return finishCancelled()
+            throw new Error(current.snapshot.error || (en ? 'Clip ' + (i + 1) + ' generation failed' : '第 ' + (i + 1) + ' 段生成失败'))
+          }
+          if (currentStatus === 'completed') break
         }
         longFilm.stage = en ? 'Saving clip ' + (i + 1) : '保存第 ' + (i + 1) + ' 段'
         services.telemetry.pushState(true)
@@ -292,15 +346,10 @@ export function createLongFilmService(ctx) {
         services.telemetry.pushState(true)
         services.telemetry.diag(`long-film saved ${i + 1}/${shots.length} ${path.basename(savedPath)}`)
         if (longFilm.cancelRequested) {
-          longFilm.running = false
-          longFilm.finishedAt = Date.now()
-          longFilm.cancelled = true
-          longFilm.stage = en ? 'Canceled' : '已取消'
-          recordLongHistory('cancelled', { completedAt: longFilm.finishedAt, error: en ? 'Canceled' : '已取消' })
-          services.telemetry.pushState(true)
-          return
+          return finishCancelled()
         }
       }
+      if (longFilm.cancelRequested) return finishCancelled()
       longFilm.stage = en ? 'Merging long video' : '合并长视频'
       services.telemetry.pushState(true)
       const merged = await services.mediaFfmpeg.concatVideos(clips.map((clip) => clip.path), base, 'long-video', {
@@ -335,6 +384,10 @@ export function createLongFilmService(ctx) {
       services.telemetry.pushLog((en ? '[Long video] Completed ' : '[长视频] 完成 ') + merged.name + ` (${longFilm.elapsedS}s)`)
       services.telemetry.diag(`long-film done ${merged.name} (${merged.mode}) ${longFilm.elapsedS}s`)
     } catch (error) {
+      if (longFilm.cancelRequested) {
+        finishCancelled()
+        return
+      }
       longFilm.running = false
       longFilm.finishedAt = Date.now()
       longFilm.elapsedS = roundSeconds(longFilm.finishedAt - runStartedAt)
@@ -344,7 +397,29 @@ export function createLongFilmService(ctx) {
       recordLongHistory('failed', { completedAt: longFilm.finishedAt, error: longFilm.error })
       services.telemetry.diag(`long-film failed: ${longFilm.error}`)
       services.telemetry.pushState(true)
+    } finally {
+      wakeRunCancel = null
     }
+  }
+
+  async function cancelLongFilm() {
+    if (!longFilm.running) return Object.assign({}, longFilmSnapshot(), { alreadyStopped: true })
+    longFilm.cancelRequested = true
+    if (wakeRunCancel) {
+      try { wakeRunCancel() } catch { /* already resolved */ }
+    }
+    const currentId = longFilm.currentJobId
+    let immediateCancel = false
+    if (currentId && services.engine.cancelVideoJob) {
+      try {
+        const out = await services.engine.cancelVideoJob(currentId)
+        immediateCancel = Boolean(out && out.cancelled)
+      } catch (error) {
+        services.telemetry.diag(`long-film immediate cancel ${currentId} failed: ${String((error && error.message) || error)}`)
+      }
+    }
+    services.telemetry.pushState(true)
+    return Object.assign({}, longFilmSnapshot(), { immediateCancel })
   }
 
   async function startLongFilm(shots, title, lang, dynamic = null) {
@@ -430,6 +505,7 @@ export function createLongFilmService(ctx) {
     saveJob,
     runLongFilm,
     startLongFilm,
+    cancelLongFilm,
     listOutputs,
     listOutputsWithProbe,
     listOutputsPage,

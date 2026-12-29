@@ -397,10 +397,13 @@ function Lightbox({ file, src, caption, alt, fixed, zIndex, onClose }) {
   }, label) : null)
 }
 
-function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
+function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onContinue }) {
+  const [cancelling, setCancelling] = React.useState(false)
   const done = job.status === 'completed'
   const failed = job.status === 'failed'
-  const tone = done ? c.ok : (failed ? c.error : c.brand)
+  const cancelled = job.status === 'cancelled'
+  const active = !done && !failed && !cancelled
+  const tone = done ? c.ok : (failed ? c.error : (cancelled ? c.warn : c.brand))
   const clock = (ms) => {
     if (!ms) return '—'
     const d = new Date(ms)
@@ -409,10 +412,12 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
   }
   const elapsed = Math.round(job.elapsed || 0)
   const took = elapsed >= 60 ? Math.floor(elapsed / 60) + '分' + String(elapsed % 60).padStart(2, '0') + '秒' : elapsed + '秒'
-  const actionButton = (label, onClick, tone) => h('button', {
+  const actionButton = (label, onClick, tone, disabled = false) => h('button', {
     type: 'button', onClick, className: 'tw-btn tw-soft',
+    disabled: Boolean(disabled),
     style: {
-      padding: '6px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
+      padding: '6px 12px', borderRadius: 8, fontSize: 12, cursor: disabled ? 'default' : 'pointer',
+      opacity: disabled ? 0.55 : 1,
       whiteSpace: 'nowrap',
       border: '1px solid ' + (tone === 'primary' ? 'transparent' : 'transparent'),
       background: tone === 'primary' ? c.brand : undefined,
@@ -420,6 +425,16 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
       fontWeight: tone === 'primary' ? 600 : 500,
     },
   }, label)
+  const handleCancel = async () => {
+    if (cancelling) return
+    setCancelling(true)
+    try {
+      if (onCancel) await onCancel(job.id)
+      else if (onDiscard) await onDiscard(job.id)
+    } finally {
+      setCancelling(false)
+    }
+  }
   // Two full-width lines: nothing is left floating in an empty middle column.
   return h('div', {
     className: 'tw-row',
@@ -435,8 +450,8 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
     }, job.name || job.promptHead || job.id),
     h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: tone, flex: '0 0 auto' } },
       h('span', { style: { width: 6, height: 6, borderRadius: 999, background: tone, flex: '0 0 auto' } }),
-      job.status === 'in_progress' ? '渲染中' : (done ? '完成' : (failed ? '失败' : '排队'))),
-    job.status === 'queued' ? actionButton('取消', () => onDiscard(job.id), 'danger') : null,
+      job.status === 'in_progress' ? '渲染中' : (done ? '完成' : (cancelled ? '已取消' : (failed ? '失败' : '排队')))),
+    active ? actionButton(cancelling ? '取消中…' : '取消', handleCancel, 'danger', cancelling) : null,
     done && !job.savedTo ? actionButton('预览', () => onPreview(job), 'neutral') : null,
     done && !job.savedTo ? actionButton('保存', () => onSave(job.id), 'primary') : null,
     done && !job.savedTo ? actionButton('放弃', () => onDiscard(job.id), 'danger') : null,
@@ -452,7 +467,7 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
     job.savedTo ? actionButton('在文件夹中查看', () => onReveal(job), 'neutral') : null,
     job.savedTo ? actionButton('续首尾帧', () => onContinue(job.savedTo, 'fl'), 'neutral') : null,
     job.savedTo ? actionButton('续参考图', () => onContinue(job.savedTo, 'ref'), 'neutral') : null,
-    failed ? actionButton('放弃', () => onDiscard(job.id), 'danger') : null),
+    (failed || cancelled) ? actionButton('放弃', () => onDiscard(job.id), 'danger') : null),
   // Second line: facts on the left, the bar fills the rest, timings on the right.
   h('div', { className: 'tw-job-meta' },
     // The facts line gets the flexible width so a long seed is never cut for
@@ -472,7 +487,7 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
     h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
       Math.round(job.progress || 0) + '% · ' + took),
     h('div', { style: { flex: '0 0 auto', fontSize: 10.5, color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
-      clock(job.createdAt) + (done && job.completedAt ? ' → ' + clock(job.completedAt) : '')),
+      clock(job.createdAt) + ((done || cancelled) && job.completedAt ? ' → ' + clock(job.completedAt) : '')),
     failed && job.error ? h('span', {
       title: job.error,
       className: 'tw-job-error',
