@@ -452,6 +452,15 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     touch(Object.assign({}, draft, { loras: next }))
   }
 
+  function loraPathPatch(row, nextPath, refAllowed) {
+    const prevIsCodecOpsd = /codecopsd/i.test(String((row && row.path) || ''))
+    const nextIsCodecOpsd = /codecopsd/i.test(String(nextPath || ''))
+    const apply = (!prevIsCodecOpsd && nextIsCodecOpsd && refAllowed)
+      ? 'ref'
+      : ((row && row.apply) || 'fold')
+    return { path: nextPath, apply }
+  }
+
   async function pickRoleFile(role, index) {
     if (saving) return
     const key = role + ':' + (index === undefined ? '' : index)
@@ -465,7 +474,10 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       if (out && out.path) {
         if (role === 'lora') {
           const rows = (draft.loras || []).slice()
-          rows[index] = Object.assign({}, rows[index], { path: out.path })
+          const refAllowedNow = validation && validation.pageId === pageId
+            ? Boolean(validation.supportsRefLora)
+            : (draft.kind !== 'ideogram4' && pageId !== 'image' && pageId !== 'imgedit' && pageId !== 'upscale')
+          rows[index] = Object.assign({}, rows[index], loraPathPatch(rows[index], out.path, refAllowedNow))
           updateLoras(rows)
         } else {
           setFile(role, out.path)
@@ -676,6 +688,16 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       && !(draft.loras || []).some((item) => /pika/i.test(pathName(item && item.path)))) {
       setError((draft.kind === 'pika' ? 'Pika H3' : 'Pika 二采')
         + ' 需要至少一个文件名包含 Pika 的 LoRA。')
+      setNotice('')
+      return
+    }
+    const badLoraStrength = (draft.loras || []).some((item) => {
+      if (!item || !String(item.path || '').trim()) return false
+      const raw = item.strength === undefined || item.strength === null ? '' : String(item.strength).trim()
+      return !raw || !Number.isFinite(Number(raw))
+    })
+    if (badLoraStrength) {
+      setError('LoRA 强度必须是有限数字（支持 0 或负数）。')
       setNotice('')
       return
     }
@@ -1046,24 +1068,33 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   }
 
   const loraList = draft.loras || []
+  const localRefAllowed = draft.kind !== 'ideogram4'
+    && pageId !== 'image' && pageId !== 'imgedit' && pageId !== 'upscale'
+  const refAllowed = validation && validation.pageId === pageId && validation.kind === draft.kind
+    ? Boolean(validation.supportsRefLora)
+    : localRefAllowed
   const loraVariantHint = pageId === 'fl' || pageId === 'ref'
     ? '请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。'
     : ''
+  const loraRefHint = refAllowed ? ' （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）' : ''
   const loraSection = pageId === 'upscale' ? null : h('div', { className: 'tw-cfg-section' },
     h('div', { className: 'tw-cfg-section-head' },
       h('div', { className: 'tw-cfg-section-title' }, pikaLoRARequired ? 'LoRA（至少一个 Pika）' : 'LoRA（可选）'),
-      h('div', { className: 'tw-cfg-section-hint' }, pikaLoRARequired
+      h('div', { className: 'tw-cfg-section-hint' }, (pikaLoRARequired
         ? 'Pika 配方需要至少一个文件名包含 Pika 的 LoRA；其它 LoRA 可以继续添加。' + loraVariantHint
-        : '每个 LoRA 单独填写路径；不需要就留空。' + loraVariantHint),
+        : '每个 LoRA 单独填写路径；不需要就留空。' + loraVariantHint), loraRefHint || null),
       h('button', {
         type: 'button', className: 'tw-file-btn', disabled: saving,
         onClick: () => updateLoras(loraList.concat([{ path: '', strength: 1, apply: 'fold' }])),
       }, '＋ 添加 LoRA')),
     loraList.length
-      ? loraList.map((row, index) => h('div', { key: 'lora-' + index, className: 'tw-lora-card' },
+      ? loraList.map((row, index) => {
+        const applyModes = refAllowed || row.apply === 'ref' ? ['fold', 'branch', 'ref'] : ['fold', 'branch']
+        const refUsedElsewhere = loraList.some((other, i) => i !== index && other && other.apply === 'ref')
+        return h('div', { key: 'lora-' + index, className: 'tw-lora-card' },
           candidateSelect('lora', row.path || '', (value) => {
             const next = loraList.slice()
-            next[index] = Object.assign({}, next[index], { path: value })
+            next[index] = Object.assign({}, next[index], loraPathPatch(row, value, refAllowed))
             updateLoras(next)
           }),
           h('div', { className: 'tw-lora-row' },
@@ -1073,7 +1104,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
               disabled: saving,
               onChange: (event) => {
                 const next = loraList.slice()
-                next[index] = Object.assign({}, next[index], { path: event.target.value })
+                next[index] = Object.assign({}, row, loraPathPatch(row, event.target.value, refAllowed))
                 updateLoras(next)
               },
             }),
@@ -1086,7 +1117,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
             h('span', { className: 'tw-cfg-note' }, '强度'),
             h('input', {
               className: 'tw-lora-control', value: String(row.strength === undefined ? 1 : row.strength),
-              inputMode: 'decimal', title: 'LoRA 强度', disabled: saving,
+              inputMode: 'decimal', title: 'LoRA 强度（支持正数、0 临时停用、负数）', placeholder: '1', disabled: saving,
               onChange: (event) => {
                 const next = loraList.slice()
                 next[index] = Object.assign({}, next[index], { strength: event.target.value })
@@ -1095,20 +1126,26 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
             }),
             h('span', { className: 'tw-cfg-note' }, '应用'),
             h('select', {
-              className: 'tw-lora-control', value: row.apply || 'fold', title: '应用方式',
+              className: 'tw-lora-control', value: row.apply || 'fold',
+              title: row.apply === 'ref' ? ':ref 参考行通道（单槽，仅标准 LoRA）' : '应用方式',
               disabled: saving, style: { width: 92 },
               onChange: (event) => {
                 const next = loraList.slice()
                 next[index] = Object.assign({}, next[index], { apply: event.target.value })
                 updateLoras(next)
               },
-            }, ['fold', 'branch', 'ref'].map((value) => h('option', { key: value, value }, value))),
+            }, applyModes.map((value) => h('option', {
+              key: value,
+              value,
+              disabled: value === 'ref' && (!refAllowed || (refUsedElsewhere && row.apply !== 'ref')),
+            }, value))),
             h('span', { style: { flex: 1 } }),
             h('button', {
               type: 'button', className: 'tw-file-btn',
               style: { color: c.error }, disabled: saving,
               onClick: () => updateLoras(loraList.filter((_, i) => i !== index)),
-            }, '移除'))))
+            }, '移除')))
+      })
         : h('div', { className: 'tw-cfg-note' }, '没有添加 LoRA。'),
     loraErrors.map((item, index) => h('div', { key: 'lora-error-' + index, className: 'tw-cfg-error' },
       (item.message || 'LoRA 无效') + '：' + pathName(item.path || ''))))

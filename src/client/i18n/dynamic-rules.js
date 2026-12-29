@@ -51,5 +51,39 @@ export function createDynamicRules(translateString) {
     [/^用时 (.+)$/, (match) => 'Elapsed ' + match[1]],
     [/^生成耗时：(.+)$/, (match) => 'Generation time: ' + match[1]],
   ]
+  const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // Fixed bilingual validation messages that may also appear with a trailing
+  // "：filename" suffix in modal LoRA error lines. Match both shapes so EN mode
+  // never leaves Chinese punctuation or untranslated fragments behind.
+  const FIXED_RULE_MESSAGES = [
+    ['当前页面不支持 :ref LoRA（仅 H3 音视频模型支持；Ideogram 与 H3-Image 不支持）', 'The current page does not support :ref LoRA (H3 audio-video models only; not Ideogram or H3-Image)'],
+    [':ref 仅支持标准 LoRA 权重（不支持 LoKr / LoHa / DoRA / .diff）', ':ref only supports standard LoRA weights (no LoKr / LoHa / DoRA / .diff)'],
+    ['同一版本最多只能配置 1 个 :ref LoRA（上游单槽会覆盖前一项）', 'At most one :ref LoRA is allowed per version (upstream single slot overwrites earlier entries)'],
+    ['ref-tokens 是 H3 专属参数，Ideogram 4.6 不支持', 'ref-tokens is an H3-only parameter and is not supported by Ideogram 4.6'],
+    ['ref-tokens=codec 必须搭配 1 个 :ref 模式的 LoRA（如 codecopsd_minimax_h3_ref2va.safetensors）', 'ref-tokens=codec requires one :ref LoRA (such as codecopsd_minimax_h3_ref2va.safetensors)'],
+    ['ref-tokens=codec 要求 :ref LoRA 的强度大于 0（当前为 0 或负数）', 'ref-tokens=codec requires the :ref LoRA strength to be greater than 0 (currently 0 or negative)'],
+    ['ref-tokens 仅支持 full、off、codec[:drop|threshold] 或 pcrg[:drop[:sigma]]', 'ref-tokens only supports full, off, codec[:drop|threshold], or pcrg[:drop[:sigma]]'],
+    ['ref-tokens 的 full / off 模式不能带参数', 'ref-tokens full / off modes take no parameters'],
+    ['ref-tokens 的 codec 模式格式应为 codec 或 codec:<0 到 1 之间的小数> 或 codec:threshold', 'ref-tokens codec format must be codec, codec:<decimal in (0, 1)>, or codec:threshold'],
+    ['ref-tokens 的 codec drop 必须在 (0, 1) 之间（或写 threshold）', 'ref-tokens codec drop must be in (0, 1) (or write threshold)'],
+    ['ref-tokens 的 pcrg 模式格式应为 pcrg[:drop[:sigma]]', 'ref-tokens pcrg format must be pcrg[:drop[:sigma]]'],
+    ['ref-tokens 的 pcrg drop 必须在 (0, 1) 之间', 'ref-tokens pcrg drop must be in (0, 1)'],
+    ['ref-tokens 的 pcrg sigma 必须在 [0, 1] 之间', 'ref-tokens pcrg sigma must be in [0, 1]'],
+    ['LoRA 强度必须是有限数字（支持 0 或负数）。', 'LoRA strength must be a finite number (0 and negative values allowed).'],
+    ['LoRA 强度（支持正数、0 临时停用、负数）', 'LoRA strength (positive, 0 to disable temporarily, or negative)'],
+    [':ref 参考行通道（单槽，仅标准 LoRA）', ':ref reference-row channel (single slot, standard LoRA only)'],
+    [' （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）', ' (Strength supports 0 or negative values; :ref takes standard LoRA only, max 1)'],
+  ]
+  for (const [zh, en] of FIXED_RULE_MESSAGES) {
+    DYNAMIC_RULES.push([
+      new RegExp('^' + escapeRegExp(zh) + '(?:：([^：]+))?$'),
+      (match) => en + (match[1] ? ': ' + match[1] : ''),
+    ])
+  }
+  DYNAMIC_RULES.push([
+    /^(.+?) 权重不支持 branch（kernel 分支限制）；(.+?)(?:：([^：]+))?$/,
+    (match) => match[1] + ' weights cannot use branch (kernel branch limitation); '
+      + translateString(match[2], false) + (match[3] ? ': ' + match[3] : ''),
+  ])
   return DYNAMIC_RULES
 }

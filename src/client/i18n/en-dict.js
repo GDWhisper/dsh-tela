@@ -1239,6 +1239,9 @@ Object.assign(EN_DICT, {
   '详情': 'Details',
   '没有耗时记录': 'No timing record',
   '查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。': 'Browse generation records, elapsed times, model settings, prompts, and failures across all workflows.',
+  '请改用 fold（需 INT8/BF16 主模型）或先用 tela quantize --lora 烘焙': 'Use fold instead (requires an INT8/BF16 checkpoint) or bake first with tela quantize --lora',
+  '预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch': 'fold is also unavailable on pre-quantized checkpoints; bake with tela quantize --lora first, then use branch',
+  '请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。': ' Match the file variant to this page: FL2VA for first/last frame, Ref2VA for reference (variant mismatch is not blocked automatically).',
 })
 
 export { EN_DICT }

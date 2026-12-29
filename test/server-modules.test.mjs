@@ -517,3 +517,120 @@ test('model-config API exposes ideogram4 kind on image, imgedit, and repaint pag
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('model-config check enforces :ref page/slot/format rules and preserves 0 / negative strengths from real headers', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-lora-val-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const writeTensors = async (name, keys) => {
+    const headerObj = {}
+    for (const k of keys) headerObj[k] = { dtype: 'F16', shape: [1], data_offsets: [0, 2] }
+    const header = Buffer.from(JSON.stringify(headerObj), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(header.length), 0)
+    const file = path.join(tmpDir, name)
+    await fsp.writeFile(file, Buffer.concat([len, header, Buffer.alloc(2)]))
+    return file
+  }
+  try {
+    const emptyPages = {}
+    for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
+      emptyPages[p] = { activeVersionId: '', versions: [] }
+    }
+    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+      schemaVersion: 2,
+      imageEditSplitDone: true,
+      pageConfigs: emptyPages,
+    }), 'utf8')
+    const [ckpt, enc, vvae, avae] = await Promise.all([
+      writeTensors('minimax_h3_ref2va_pruned_int8_convrot.safetensors', ['adaln_t_table', 'audio_patch_proj.weight']),
+      writeTensors('qwen3vl_32b_minimax_h3_int8_convrot.safetensors', ['model.embed_tokens.weight']),
+      writeTensors('minimax_h3_video_vae_int8_convrot.safetensors', ['encoder.conv.weight']),
+      writeTensors('minimax_h3_audio_vae_fp32.safetensors', ['audio_enc.weight']),
+    ])
+    const stdKeys = ['transformer_blocks.0.attn.to_q.lora_down.weight', 'transformer_blocks.0.attn.to_q.lora_up.weight']
+    const stdLora = await writeTensors('codecopsd_minimax_h3_ref2va.safetensors', stdKeys)
+    const plainLora = await writeTensors('style_lora.safetensors', stdKeys)
+    const lohaLora = await writeTensors('loha_adapter.safetensors', ['blocks.0.hada_w1_a', 'blocks.0.hada_w2_b'])
+    const lokrLora = await writeTensors('lokr_adapter.safetensors', ['blocks.0.lokr_w1', 'blocks.0.lokr_w2'])
+
+    const baseFiles = { checkpoint: ckpt, textEncoder: enc, videoVae: vvae, audioVae: avae }
+    const check = async (page, version) => {
+      const input = version.kind === 'standard'
+        ? { scheduleMode: 'steps', ...version, params: { steps: '25', ...(version.params || {}) } }
+        : version
+      const res = await invokeRoute('POST', '/model-config/check', { page, version: input })
+      assert.equal(res.statusCode, 200, res.raw)
+      return res.json.version
+    }
+
+    const auto = await check('ref', {
+      name: 'ref codecopsd', kind: 'standard', files: baseFiles,
+      loras: [{ path: stdLora, strength: 0, apply: 'ref' }, { path: plainLora, strength: -0.5, apply: 'fold' }],
+      params: {},
+    })
+    assert.equal(auto.loras[0].apply, 'ref')
+    assert.equal(auto.loras[0].strength, 0)
+    assert.equal(auto.loras[1].strength, -0.5)
+    assert.equal(auto.validation.loraOk, true)
+    assert.equal(auto.validation.supportsRefLora, true)
+
+    const autoRef = await check('ref', {
+      name: 'auto ref', kind: 'standard', files: baseFiles, loras: [stdLora], params: {},
+    })
+    assert.equal(autoRef.loras[0].apply, 'ref')
+
+    const lohaBranch = await check('fl', {
+      name: 'loha', kind: 'standard', files: baseFiles, loras: [{ path: lohaLora, strength: 1, apply: 'branch' }], params: {},
+    })
+    assert.equal(lohaBranch.validation.ok, false)
+    assert.equal(lohaBranch.validation.loras[0].state, 'invalid')
+    assert.ok(lohaBranch.validation.loras[0].message.includes('LoHa'))
+    const lohaFold = await check('fl', {
+      name: 'loha fold', kind: 'standard', files: baseFiles, loras: [{ path: lohaLora, strength: 1, apply: 'fold' }], params: {},
+    })
+    assert.equal(lohaFold.validation.loraOk, true)
+    const lokrBranch = await check('fl', {
+      name: 'lokr', kind: 'standard', files: baseFiles, loras: [{ path: lokrLora, strength: 1, apply: 'branch' }], params: {},
+    })
+    assert.equal(lokrBranch.validation.loraOk, true)
+
+    const twoRef = await check('ref', {
+      name: 'two ref', kind: 'standard', files: baseFiles,
+      loras: [{ path: stdLora, strength: 1, apply: 'ref' }, { path: plainLora, strength: 1, apply: 'ref' }], params: {},
+    })
+    assert.equal(twoRef.validation.loraOk, false)
+    const codecZero = await check('ref', {
+      name: 'codec zero', kind: 'standard', files: baseFiles,
+      loras: [{ path: stdLora, strength: 0, apply: 'ref' }], params: { 'ref-tokens': 'codec' },
+    })
+    assert.equal(codecZero.validation.ok, false)
+    assert.ok(codecZero.validation.errors.some((e) => e.role === 'ref-tokens'))
+    const codecGood = await check('ref', {
+      name: 'codec good', kind: 'standard', files: baseFiles,
+      loras: [{ path: stdLora, strength: 1, apply: 'ref' }], params: { 'ref-tokens': 'codec' },
+    })
+    assert.equal(codecGood.validation.errors.some((e) => e.role === 'ref-tokens'), false)
+
+    const ideoCkpt = await writeTensors('ideogram_4.6_int8_convrot.safetensors', ['w'])
+    const ideoEnc = await writeTensors('qwen3vl_8b_int8_convrot.safetensors', ['w'])
+    const fluxVae = await writeTensors('flux2-vae.safetensors', ['w'])
+    const ideoRef = await check('imgedit', {
+      name: 'ideo ref', kind: 'ideogram4',
+      files: { checkpoint: ideoCkpt, textEncoder: ideoEnc, imageVae: fluxVae },
+      loras: [{ path: plainLora, strength: 1, apply: 'ref' }], params: { steps: '12', sampler: 'euler' },
+    })
+    assert.equal(ideoRef.validation.supportsRefLora, false)
+    assert.equal(ideoRef.validation.loraOk, false)
+    assert.equal(ideoRef.validation.ok, false)
+
+    const ctx = createServerContext()
+    const engineSvc = createEngineService(ctx)
+    assert.equal(engineSvc.loraSpecValue({ path: 'C:/m/a.safetensors', strength: 0, apply: 'ref' }), 'C:/m/a.safetensors:0:ref')
+    assert.equal(engineSvc.loraSpecValue({ path: 'C:/m/a.safetensors', strength: -0.5, apply: 'branch' }), 'C:/m/a.safetensors:-0.5:branch')
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

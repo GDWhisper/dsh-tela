@@ -23,6 +23,7 @@ import {
   parseImageOutputCompression,
   encodedImageDimensions,
 } from './image-format.js'
+import { serializeLoraSpec } from './lora-rules.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -398,11 +399,7 @@ export function createEngineService(ctx) {
   }
 
   function loraSpecValue(item) {
-    const strength = Number(item.strength)
-    const apply = ['fold', 'branch', 'ref'].includes(String(item.apply || '').toLowerCase())
-      ? String(item.apply).toLowerCase()
-      : 'fold'
-    return `${item.path}:${Number.isFinite(strength) && strength > 0 ? strength : 1}:${apply}`
+    return serializeLoraSpec(item.path, item.strength, item.apply)
   }
 
   function videoDecodeQuant(version) {

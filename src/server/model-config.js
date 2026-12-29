@@ -11,6 +11,14 @@ import {
   isIdeogramKind,
   isFlux2SmallVae,
 } from '../../model-recipes.js'
+import {
+  LORA_APPLY_MODES,
+  normalizeLoraStrength,
+  supportsRefLora,
+  isCodecOpsdFile,
+  checkLoraItemRules,
+  checkLoraGroupRules,
+} from './lora-rules.js'
 
 export function createModelConfigService(ctx) {
   const { env, paths, engine, jobs, state, services } = ctx
@@ -152,7 +160,7 @@ export function createModelConfigService(ctx) {
     let loraStrength = '1.0'
     const loraRaw = String(keys.lora || 'none')
     if (loraRaw !== 'none') {
-      const match = /^(.+):([0-9.]+)(?::[A-Za-z]+)?$/.exec(loraRaw)
+      const match = /^(.+):([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))(?::[A-Za-z]+)?$/.exec(loraRaw)
       if (match) { loraFile = match[1]; loraStrength = match[2] } else { loraFile = loraRaw }
     }
     const preferred = PREFERRED_PIPELINE[target]
@@ -225,8 +233,7 @@ export function createModelConfigService(ctx) {
           if (!found) throw Object.assign(new Error('找不到 LoRA 文件：' + lora), { status: 400 })
           loraFile = found.path
         }
-        const strength = Number(body.loraStrength)
-        const strengthText = Number.isFinite(strength) && strength > 0 ? String(strength) : '1.0'
+        const strengthText = String(normalizeLoraStrength(body.loraStrength, 1))
         keys.lora = portableValue(loraFile) + ':' + strengthText + ':fold'
       } else if (body.lora === 'none') {
         keys.lora = 'none'
@@ -412,16 +419,19 @@ export function createModelConfigService(ctx) {
     return '默认'
   }
 
-  function normaliseLora(raw) {
+  function normaliseLora(raw, context = {}) {
     if (!raw) return null
     const item = typeof raw === 'string' ? { path: raw } : raw
     const file = String(item.path || '').trim()
     if (!file) return null
-    const strength = Number(item.strength)
-    const apply = ['fold', 'branch', 'ref'].includes(String(item.apply || '').toLowerCase())
-      ? String(item.apply).toLowerCase()
-      : 'fold'
-    return { path: file, strength: Number.isFinite(strength) && strength > 0 ? strength : 1, apply }
+    // Tela accepts finite positive, zero (disable temporarily), and negative
+    // strengths; only non-finite or blank values fall back to 1.
+    const strength = normalizeLoraStrength(item.strength, 1)
+    const rawApply = String(item.apply || '').toLowerCase()
+    const apply = LORA_APPLY_MODES.includes(rawApply)
+      ? rawApply
+      : (isCodecOpsdFile(file) && supportsRefLora(context.pageId, context.kind) ? 'ref' : 'fold')
+    return { path: file, strength, apply }
   }
 
   function normaliseVersion(pageId, raw) {
@@ -437,7 +447,7 @@ export function createModelConfigService(ctx) {
       files[role] = typeof sourceFiles[role] === 'string' ? sourceFiles[role].trim() : ''
     }
     const loras = (Array.isArray(source.loras) ? source.loras : [])
-      .map(normaliseLora)
+      .map((item) => normaliseLora(item, { pageId, kind }))
       .filter(Boolean)
     let params
     if (source.params && typeof source.params === 'object' && !Array.isArray(source.params)) {
@@ -661,10 +671,10 @@ export function createModelConfigService(ctx) {
       apply = applyMatch[2].toLowerCase()
     }
     let strength = 1
-    const strengthMatch = /^(.*):([0-9]*\.?[0-9]+)$/.exec(rest)
+    const strengthMatch = /^(.*):([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+))$/.exec(rest)
     if (strengthMatch) {
       rest = strengthMatch[1]
-      strength = Number(strengthMatch[2]) || 1
+      strength = normalizeLoraStrength(strengthMatch[2], 1)
     }
     return { path: resolve(rest), strength, apply }
   }
@@ -939,6 +949,8 @@ export function createModelConfigService(ctx) {
       return {
         ok: true, size: stats.size, mtimeMs: stats.mtimeMs, tensorCount,
         headerKeys: Object.keys(header).slice(0, 12),
+        // Internal only (never spread into public role/LoRA result objects).
+        tensorKeys: Object.keys(header).filter((key) => key !== '__metadata__'),
       }
     } catch (error) {
       return { ok: false, code: 'unreadable', message: '读取失败：' + String((error && error.message) || error) }
@@ -1439,8 +1451,11 @@ export function createModelConfigService(ctx) {
       }
     }
     const loras = []
+    let loraGroupInvalid = false
     if (pageUsesLoras(pageId)) {
       const prequantized = services.engine.prequantizedCheckpointLabel(version.files && version.files.checkpoint)
+      const refLoraCount = (version.loras || [])
+        .filter((item) => item && item.path && String(item.apply || '').toLowerCase() === 'ref').length
       for (const item of version.loras || []) {
         if (!item || !item.path) continue
         const file = item.path
@@ -1448,6 +1463,7 @@ export function createModelConfigService(ctx) {
           role: 'lora', path: file, name: path.basename(file),
           strength: item.strength, apply: item.apply,
         }
+        let itemErrors = []
         if (!assertAbsoluteModelFile(file)) {
           result.state = 'invalid'; result.message = 'LoRA 必须使用绝对路径：' + file
         } else {
@@ -1460,19 +1476,38 @@ export function createModelConfigService(ctx) {
               result.warning = '这个文件看起来像 DWD Adapter，不要把它当普通 LoRA 使用'
               addMessage(warnings, 'lora', result.warning + '：' + path.basename(file))
             }
+            itemErrors = checkLoraItemRules({
+              pageId,
+              kind: version.kind,
+              apply: item.apply,
+              strength: item.strength,
+              prequantized,
+              tensorKeys: info.tensorKeys,
+              refLoraCount,
+            }).errors
           }
         }
-        if (result.state === 'ok' && prequantized
-          && String(result.apply || 'fold').toLowerCase() === 'fold') {
+        if (itemErrors.length) {
           result.state = 'invalid'
-          result.message = '主模型是 ' + prequantized
-            + ' 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch'
+          result.message = itemErrors.join('；')
         }
         loras.push(result)
         if (result.state !== 'ok') addMessage(errors, 'lora', (result.message || 'LoRA 无效') + '：' + path.basename(file))
       }
+      const groupRules = checkLoraGroupRules({
+        pageId,
+        kind: version.kind,
+        loras: version.loras || [],
+        params: version.params || {},
+      })
+      for (const item of groupRules.errors) {
+        if (!errors.some((existing) => existing.role === item.role && existing.message === item.message)) {
+          errors.push(item)
+        }
+      }
+      if (groupRules.errors.length) loraGroupInvalid = true
     }
-    let loraOk = loras.every((item) => item.state === 'ok')
+    let loraOk = !loraGroupInvalid && loras.every((item) => item.state === 'ok')
     const needsPikaLora = version.kind === 'pika'
       || (version.kind === 'latent' && services.engine.normaliseLatentRecipe(version.latentRecipe) === 'pika')
     if ((pageId === 'fl' || pageId === 'ref') && needsPikaLora
@@ -1524,6 +1559,7 @@ export function createModelConfigService(ctx) {
       results,
       loras,
       loraOk,
+      supportsRefLora: supportsRefLora(pageId, version.kind),
       errors,
       warnings,
       confirmRequired,
@@ -2066,6 +2102,7 @@ export function createModelConfigService(ctx) {
     presetConfigFor,
     savePresetFromForm,
     normaliseLora,
+    supportsRefLora,
     normaliseVersion,
     ensurePageConfigsInConfig,
     writeConfigFile,

@@ -1297,7 +1297,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     "耗时": "Elapsed",
     "详情": "Details",
     "没有耗时记录": "No timing record",
-    "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。": "Browse generation records, elapsed times, model settings, prompts, and failures across all workflows."
+    "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。": "Browse generation records, elapsed times, model settings, prompts, and failures across all workflows.",
+    "请改用 fold（需 INT8/BF16 主模型）或先用 tela quantize --lora 烘焙": "Use fold instead (requires an INT8/BF16 checkpoint) or bake first with tela quantize --lora",
+    "预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch": "fold is also unavailable on pre-quantized checkpoints; bake with tela quantize --lora first, then use branch",
+    "请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。": " Match the file variant to this page: FL2VA for first/last frame, Ref2VA for reference (variant mismatch is not blocked automatically)."
   });
 
   // src/client/i18n/dynamic-rules.js
@@ -1352,6 +1355,36 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^用时 (.+)$/, (match) => "Elapsed " + match[1]],
       [/^生成耗时：(.+)$/, (match) => "Generation time: " + match[1]]
     ];
+    const escapeRegExp = /* @__PURE__ */ __name((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegExp");
+    const FIXED_RULE_MESSAGES = [
+      ["当前页面不支持 :ref LoRA（仅 H3 音视频模型支持；Ideogram 与 H3-Image 不支持）", "The current page does not support :ref LoRA (H3 audio-video models only; not Ideogram or H3-Image)"],
+      [":ref 仅支持标准 LoRA 权重（不支持 LoKr / LoHa / DoRA / .diff）", ":ref only supports standard LoRA weights (no LoKr / LoHa / DoRA / .diff)"],
+      ["同一版本最多只能配置 1 个 :ref LoRA（上游单槽会覆盖前一项）", "At most one :ref LoRA is allowed per version (upstream single slot overwrites earlier entries)"],
+      ["ref-tokens 是 H3 专属参数，Ideogram 4.6 不支持", "ref-tokens is an H3-only parameter and is not supported by Ideogram 4.6"],
+      ["ref-tokens=codec 必须搭配 1 个 :ref 模式的 LoRA（如 codecopsd_minimax_h3_ref2va.safetensors）", "ref-tokens=codec requires one :ref LoRA (such as codecopsd_minimax_h3_ref2va.safetensors)"],
+      ["ref-tokens=codec 要求 :ref LoRA 的强度大于 0（当前为 0 或负数）", "ref-tokens=codec requires the :ref LoRA strength to be greater than 0 (currently 0 or negative)"],
+      ["ref-tokens 仅支持 full、off、codec[:drop|threshold] 或 pcrg[:drop[:sigma]]", "ref-tokens only supports full, off, codec[:drop|threshold], or pcrg[:drop[:sigma]]"],
+      ["ref-tokens 的 full / off 模式不能带参数", "ref-tokens full / off modes take no parameters"],
+      ["ref-tokens 的 codec 模式格式应为 codec 或 codec:<0 到 1 之间的小数> 或 codec:threshold", "ref-tokens codec format must be codec, codec:<decimal in (0, 1)>, or codec:threshold"],
+      ["ref-tokens 的 codec drop 必须在 (0, 1) 之间（或写 threshold）", "ref-tokens codec drop must be in (0, 1) (or write threshold)"],
+      ["ref-tokens 的 pcrg 模式格式应为 pcrg[:drop[:sigma]]", "ref-tokens pcrg format must be pcrg[:drop[:sigma]]"],
+      ["ref-tokens 的 pcrg drop 必须在 (0, 1) 之间", "ref-tokens pcrg drop must be in (0, 1)"],
+      ["ref-tokens 的 pcrg sigma 必须在 [0, 1] 之间", "ref-tokens pcrg sigma must be in [0, 1]"],
+      ["LoRA 强度必须是有限数字（支持 0 或负数）。", "LoRA strength must be a finite number (0 and negative values allowed)."],
+      ["LoRA 强度（支持正数、0 临时停用、负数）", "LoRA strength (positive, 0 to disable temporarily, or negative)"],
+      [":ref 参考行通道（单槽，仅标准 LoRA）", ":ref reference-row channel (single slot, standard LoRA only)"],
+      [" （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）", " (Strength supports 0 or negative values; :ref takes standard LoRA only, max 1)"]
+    ];
+    for (const [zh, en] of FIXED_RULE_MESSAGES) {
+      DYNAMIC_RULES2.push([
+        new RegExp("^" + escapeRegExp(zh) + "(?:：([^：]+))?$"),
+        (match) => en + (match[1] ? ": " + match[1] : "")
+      ]);
+    }
+    DYNAMIC_RULES2.push([
+      /^(.+?) 权重不支持 branch（kernel 分支限制）；(.+?)(?:：([^：]+))?$/,
+      (match) => match[1] + " weights cannot use branch (kernel branch limitation); " + translateString2(match[2], false) + (match[3] ? ": " + match[3] : "")
+    ]);
     return DYNAMIC_RULES2;
   }
   __name(createDynamicRules, "createDynamicRules");
@@ -11357,6 +11390,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       touch(Object.assign({}, draft, { loras: next }));
     }
     __name(updateLoras, "updateLoras");
+    function loraPathPatch(row, nextPath, refAllowed2) {
+      const prevIsCodecOpsd = /codecopsd/i.test(String(row && row.path || ""));
+      const nextIsCodecOpsd = /codecopsd/i.test(String(nextPath || ""));
+      const apply = !prevIsCodecOpsd && nextIsCodecOpsd && refAllowed2 ? "ref" : row && row.apply || "fold";
+      return { path: nextPath, apply };
+    }
+    __name(loraPathPatch, "loraPathPatch");
     async function pickRoleFile(role, index) {
       if (saving) return;
       const key = role + ":" + (index === void 0 ? "" : index);
@@ -11368,7 +11408,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (out && out.path) {
           if (role === "lora") {
             const rows = (draft.loras || []).slice();
-            rows[index] = Object.assign({}, rows[index], { path: out.path });
+            const refAllowedNow = validation && validation.pageId === pageId ? Boolean(validation.supportsRefLora) : draft.kind !== "ideogram4" && pageId !== "image" && pageId !== "imgedit" && pageId !== "upscale";
+            rows[index] = Object.assign({}, rows[index], loraPathPatch(rows[index], out.path, refAllowedNow));
             updateLoras(rows);
           } else {
             setFile(role, out.path);
@@ -11574,6 +11615,16 @@ You can let the plugin move the path and save, or continue saving with the curre
       const needsPikaLora = draft.kind === "pika" || latentRecipe === "pika";
       if ((pageId === "fl" || pageId === "ref") && needsPikaLora && !(draft.loras || []).some((item) => /pika/i.test(pathName(item && item.path)))) {
         setError((draft.kind === "pika" ? "Pika H3" : "Pika 二采") + " 需要至少一个文件名包含 Pika 的 LoRA。");
+        setNotice("");
+        return;
+      }
+      const badLoraStrength = (draft.loras || []).some((item) => {
+        if (!item || !String(item.path || "").trim()) return false;
+        const raw = item.strength === void 0 || item.strength === null ? "" : String(item.strength).trim();
+        return !raw || !Number.isFinite(Number(raw));
+      });
+      if (badLoraStrength) {
+        setError("LoRA 强度必须是有限数字（支持 0 或负数）。");
         setNotice("");
         return;
       }
@@ -11977,7 +12028,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
     }, "roleField");
     const loraList = draft.loras || [];
+    const localRefAllowed = draft.kind !== "ideogram4" && pageId !== "image" && pageId !== "imgedit" && pageId !== "upscale";
+    const refAllowed = validation && validation.pageId === pageId && validation.kind === draft.kind ? Boolean(validation.supportsRefLora) : localRefAllowed;
     const loraVariantHint = pageId === "fl" || pageId === "ref" ? "请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。" : "";
+    const loraRefHint = refAllowed ? " （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）" : "";
     const loraSection = pageId === "upscale" ? null : h(
       "div",
       { className: "tw-cfg-section" },
@@ -11985,7 +12039,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         "div",
         { className: "tw-cfg-section-head" },
         h("div", { className: "tw-cfg-section-title" }, pikaLoRARequired ? "LoRA（至少一个 Pika）" : "LoRA（可选）"),
-        h("div", { className: "tw-cfg-section-hint" }, pikaLoRARequired ? "Pika 配方需要至少一个文件名包含 Pika 的 LoRA；其它 LoRA 可以继续添加。" + loraVariantHint : "每个 LoRA 单独填写路径；不需要就留空。" + loraVariantHint),
+        h("div", { className: "tw-cfg-section-hint" }, pikaLoRARequired ? "Pika 配方需要至少一个文件名包含 Pika 的 LoRA；其它 LoRA 可以继续添加。" + loraVariantHint : "每个 LoRA 单独填写路径；不需要就留空。" + loraVariantHint, loraRefHint || null),
         h("button", {
           type: "button",
           className: "tw-file-btn",
@@ -11993,75 +12047,84 @@ You can let the plugin move the path and save, or continue saving with the curre
           onClick: /* @__PURE__ */ __name(() => updateLoras(loraList.concat([{ path: "", strength: 1, apply: "fold" }])), "onClick")
         }, "＋ 添加 LoRA")
       ),
-      loraList.length ? loraList.map((row, index) => h(
-        "div",
-        { key: "lora-" + index, className: "tw-lora-card" },
-        candidateSelect("lora", row.path || "", (value) => {
-          const next = loraList.slice();
-          next[index] = Object.assign({}, next[index], { path: value });
-          updateLoras(next);
-        }),
-        h(
+      loraList.length ? loraList.map((row, index) => {
+        const applyModes = refAllowed || row.apply === "ref" ? ["fold", "branch", "ref"] : ["fold", "branch"];
+        const refUsedElsewhere = loraList.some((other, i) => i !== index && other && other.apply === "ref");
+        return h(
           "div",
-          { className: "tw-lora-row" },
-          h("input", {
-            className: "tw-file-input",
-            value: row.path || "",
-            placeholder: "LoRA 完整路径",
-            title: row.path || "",
-            disabled: saving,
-            onChange: /* @__PURE__ */ __name((event) => {
-              const next = loraList.slice();
-              next[index] = Object.assign({}, next[index], { path: event.target.value });
-              updateLoras(next);
-            }, "onChange")
+          { key: "lora-" + index, className: "tw-lora-card" },
+          candidateSelect("lora", row.path || "", (value) => {
+            const next = loraList.slice();
+            next[index] = Object.assign({}, next[index], loraPathPatch(row, value, refAllowed));
+            updateLoras(next);
           }),
-          h("button", {
-            type: "button",
-            className: "tw-file-btn",
-            disabled: saving || picking === "lora:" + index,
-            onClick: /* @__PURE__ */ __name(() => pickRoleFile("lora", index), "onClick")
-          }, picking === "lora:" + index ? "选择中…" : "选择文件")
-        ),
-        h(
-          "div",
-          { className: "tw-lora-row" },
-          h("span", { className: "tw-cfg-note" }, "强度"),
-          h("input", {
-            className: "tw-lora-control",
-            value: String(row.strength === void 0 ? 1 : row.strength),
-            inputMode: "decimal",
-            title: "LoRA 强度",
-            disabled: saving,
-            onChange: /* @__PURE__ */ __name((event) => {
-              const next = loraList.slice();
-              next[index] = Object.assign({}, next[index], { strength: event.target.value });
-              updateLoras(next);
-            }, "onChange")
-          }),
-          h("span", { className: "tw-cfg-note" }, "应用"),
-          h("select", {
-            className: "tw-lora-control",
-            value: row.apply || "fold",
-            title: "应用方式",
-            disabled: saving,
-            style: { width: 92 },
-            onChange: /* @__PURE__ */ __name((event) => {
-              const next = loraList.slice();
-              next[index] = Object.assign({}, next[index], { apply: event.target.value });
-              updateLoras(next);
-            }, "onChange")
-          }, ["fold", "branch", "ref"].map((value) => h("option", { key: value, value }, value))),
-          h("span", { style: { flex: 1 } }),
-          h("button", {
-            type: "button",
-            className: "tw-file-btn",
-            style: { color: c.error },
-            disabled: saving,
-            onClick: /* @__PURE__ */ __name(() => updateLoras(loraList.filter((_, i) => i !== index)), "onClick")
-          }, "移除")
-        )
-      )) : h("div", { className: "tw-cfg-note" }, "没有添加 LoRA。"),
+          h(
+            "div",
+            { className: "tw-lora-row" },
+            h("input", {
+              className: "tw-file-input",
+              value: row.path || "",
+              placeholder: "LoRA 完整路径",
+              title: row.path || "",
+              disabled: saving,
+              onChange: /* @__PURE__ */ __name((event) => {
+                const next = loraList.slice();
+                next[index] = Object.assign({}, row, loraPathPatch(row, event.target.value, refAllowed));
+                updateLoras(next);
+              }, "onChange")
+            }),
+            h("button", {
+              type: "button",
+              className: "tw-file-btn",
+              disabled: saving || picking === "lora:" + index,
+              onClick: /* @__PURE__ */ __name(() => pickRoleFile("lora", index), "onClick")
+            }, picking === "lora:" + index ? "选择中…" : "选择文件")
+          ),
+          h(
+            "div",
+            { className: "tw-lora-row" },
+            h("span", { className: "tw-cfg-note" }, "强度"),
+            h("input", {
+              className: "tw-lora-control",
+              value: String(row.strength === void 0 ? 1 : row.strength),
+              inputMode: "decimal",
+              title: "LoRA 强度（支持正数、0 临时停用、负数）",
+              placeholder: "1",
+              disabled: saving,
+              onChange: /* @__PURE__ */ __name((event) => {
+                const next = loraList.slice();
+                next[index] = Object.assign({}, next[index], { strength: event.target.value });
+                updateLoras(next);
+              }, "onChange")
+            }),
+            h("span", { className: "tw-cfg-note" }, "应用"),
+            h("select", {
+              className: "tw-lora-control",
+              value: row.apply || "fold",
+              title: row.apply === "ref" ? ":ref 参考行通道（单槽，仅标准 LoRA）" : "应用方式",
+              disabled: saving,
+              style: { width: 92 },
+              onChange: /* @__PURE__ */ __name((event) => {
+                const next = loraList.slice();
+                next[index] = Object.assign({}, next[index], { apply: event.target.value });
+                updateLoras(next);
+              }, "onChange")
+            }, applyModes.map((value) => h("option", {
+              key: value,
+              value,
+              disabled: value === "ref" && (!refAllowed || refUsedElsewhere && row.apply !== "ref")
+            }, value))),
+            h("span", { style: { flex: 1 } }),
+            h("button", {
+              type: "button",
+              className: "tw-file-btn",
+              style: { color: c.error },
+              disabled: saving,
+              onClick: /* @__PURE__ */ __name(() => updateLoras(loraList.filter((_, i) => i !== index)), "onClick")
+            }, "移除")
+          )
+        );
+      }) : h("div", { className: "tw-cfg-note" }, "没有添加 LoRA。"),
       loraErrors.map((item, index) => h(
         "div",
         { key: "lora-error-" + index, className: "tw-cfg-error" },
