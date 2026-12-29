@@ -243,6 +243,186 @@ test('developer mode deduplicates concurrent verifications and aborts/ignores st
   assert.equal(service2.isVerified(), true)
 })
 
+test('on-demand recheck waits for the TTL, locks only on confirmed unstar, and keeps the session on inconclusive failures', async () => {
+  let clock = 1000000
+  let starred = true
+  let mode = 'ok'
+  const runOnce = makeRunOnce(async () => {
+    if (mode === 'timeout') throw failure({ killed: true, signal: 'SIGTERM', stderr: '' })
+    if (mode === 'network') throw failure({ code: 1, stderr: 'error connecting to api.github.com' })
+    return {
+      stdout: JSON.stringify({
+        data: {
+          viewer: { login: 'octocat' },
+          repository: { nameWithOwner: 'GDWhisper/dsh-tela', viewerHasStarred: starred },
+        },
+      }),
+      stderr: '',
+    }
+  })
+  const service = createDeveloperModeService({
+    runOnce,
+    recheckTtlMs: 1000,
+    recheckBackoffMs: 500,
+    now: () => clock,
+    diag: () => {},
+  })
+
+  // A locked session never queries gh.
+  const locked = await service.recheck()
+  assert.equal(locked.recheck, 'locked')
+  assert.equal(locked.verified, false)
+  assert.equal(runOnce.calls.length, 0)
+
+  const verified = await service.verify()
+  assert.equal(verified.verified, true)
+  assert.equal(verified.checkedAt, clock)
+  assert.equal(runOnce.calls.length, 1)
+
+  clock += 999
+  const fresh = await service.recheck()
+  assert.equal(fresh.recheck, 'fresh')
+  assert.equal(fresh.verified, true)
+  assert.equal(runOnce.calls.length, 1)
+
+  clock += 1
+  const again = await service.recheck()
+  assert.equal(again.recheck, 'verified')
+  assert.equal(again.verified, true)
+  assert.equal(again.checkedAt, clock)
+  assert.equal(runOnce.calls.length, 2)
+
+  // Network failure: inconclusive, so the verified session is kept. A retry
+  // inside the short backoff window does not spawn gh again.
+  clock += 1000
+  mode = 'network'
+  const dropped = await service.recheck()
+  assert.equal(dropped.verified, true)
+  assert.equal(dropped.recheck, 'error')
+  assert.equal(dropped.recheckError, 'gh_failed')
+  assert.equal(service.isVerified(), true)
+  assert.equal(runOnce.calls.length, 3)
+  clock += 100
+  const backedOff = await service.ensureFresh()
+  assert.equal(backedOff.verified, true)
+  assert.equal(backedOff.recheck, 'unavailable')
+  assert.equal(backedOff.recheckError, 'gh_failed')
+  assert.equal(runOnce.calls.length, 3)
+
+  // After the backoff, a timeout is also inconclusive and must not lock.
+  clock += 400
+  mode = 'timeout'
+  const timedOut = await service.recheck()
+  assert.equal(timedOut.verified, true)
+  assert.equal(timedOut.recheck, 'error')
+  assert.equal(timedOut.recheckError, 'gh_timeout')
+  assert.equal(service.isVerified(), true)
+  assert.equal(runOnce.calls.length, 4)
+
+  // Only a successful query that confirms the star is gone revokes.
+  clock += 500
+  mode = 'ok'
+  starred = false
+  const unstarred = await service.recheck()
+  assert.equal(unstarred.verified, false)
+  assert.equal(unstarred.recheck, 'unstarred')
+  assert.equal(unstarred.starred, false)
+  assert.equal(unstarred.login, 'octocat')
+  assert.equal(service.isVerified(), false)
+  assert.equal(runOnce.calls.length, 5)
+
+  const after = await service.recheck()
+  assert.equal(after.recheck, 'locked')
+  assert.equal(after.verified, false)
+  assert.equal(runOnce.calls.length, 5)
+})
+
+test('on-demand recheck deduplicates concurrent checks and ignores stale results after revoke', async () => {
+  let clock = 1000000
+  let gate = null
+  let release = () => {}
+  let waiting = false
+  const runOnce = makeRunOnce(async () => {
+    if (waiting) await gate
+    return { stdout: STARRED_PAYLOAD, stderr: '' }
+  })
+  const service = createDeveloperModeService({
+    runOnce,
+    recheckTtlMs: 1000,
+    recheckBackoffMs: 500,
+    now: () => clock,
+    diag: () => {},
+  })
+  await service.verify()
+  assert.equal(runOnce.calls.length, 1)
+
+  clock += 1000
+  waiting = true
+  gate = new Promise((resolve) => { release = resolve })
+  const p1 = service.recheck()
+  const p2 = service.recheck()
+  assert.equal(runOnce.calls.length, 2)
+  release()
+  const [r1, r2] = await Promise.all([p1, p2])
+  assert.equal(r1.recheck, 'verified')
+  assert.equal(r2.recheck, 'verified')
+  assert.equal(service.isVerified(), true)
+
+  // Revoke while a recheck is in flight: the stale result must not restore verification.
+  clock += 1000
+  let release2 = () => {}
+  gate = new Promise((resolve) => { release2 = resolve })
+  const p3 = service.recheck()
+  const call = runOnce.calls[2]
+  assert.ok(call && call.opts.signal instanceof AbortSignal)
+  assert.equal(call.opts.signal.aborted, false)
+  service.revoke()
+  assert.equal(call.opts.signal.aborted, true)
+  release2()
+  const stale = await p3
+  assert.equal(stale.verified, false)
+  assert.equal(stale.recheck, 'locked')
+  assert.equal(service.isVerified(), false)
+})
+
+test('an authorize failure joined to an in-flight recheck keeps an already verified session', async () => {
+  let clock = 1000000
+  let calls = 0
+  let gate = null
+  let release = () => {}
+  const runOnce = makeRunOnce(async () => {
+    calls += 1
+    if (calls === 1) return { stdout: STARRED_PAYLOAD, stderr: '' }
+    await gate
+    throw failure({ code: 1, stderr: 'error connecting to api.github.com' })
+  })
+  const service = createDeveloperModeService({
+    runOnce,
+    recheckTtlMs: 1000,
+    recheckBackoffMs: 500,
+    now: () => clock,
+    diag: () => {},
+  })
+  await service.verify()
+  assert.equal(service.isVerified(), true)
+
+  clock += 1000
+  gate = new Promise((resolve) => { release = resolve })
+  const rechecking = service.recheck()
+  const verifying = service.verify()
+  assert.equal(runOnce.calls.length, 2)
+  release()
+  const [recheckResult, verifyError] = await Promise.all([
+    rechecking,
+    verifying.then(() => null, (err) => err),
+  ])
+  assert.ok(verifyError instanceof Error)
+  assert.equal(recheckResult.verified, true)
+  assert.equal(recheckResult.recheck, 'error')
+  assert.equal(recheckResult.recheckError, 'gh_failed')
+  assert.equal(service.isVerified(), true)
+})
+
 test('developer mode repo constant matches the published package repository', () => {
   assert.equal(DEVELOPER_MODE_REPO.fullName, 'GDWhisper/dsh-tela')
   assert.equal(DEVELOPER_MODE_REPO.url, 'https://github.com/GDWhisper/dsh-tela')

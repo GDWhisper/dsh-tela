@@ -114,6 +114,7 @@ services.developerMode = createDeveloperModeService({
 })
 services.inspiration = createInspirationService(serverCtx, {
   isDeveloperUnlocked: services.developerMode.isVerified,
+  ensureDeveloperFresh: services.developerMode.ensureFresh,
 })
 
 const routeHandlers = [

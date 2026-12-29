@@ -31,6 +31,12 @@ export function createRoutes(ctx) {
         return sendJson(res, 200, services.developerMode.revoke())
       }
 
+      if (sub === '/inspiration/developer/recheck' && method === 'POST') {
+        if (!services.developerMode) return sendJson(res, 503, { error: '开发者模式服务尚未就绪' })
+        await readJsonBody(req).catch(() => ({}))
+        return sendJson(res, 200, await services.developerMode.recheck())
+      }
+
       if (sub === '/inspiration/stats' && method === 'GET') {
         const force = url.searchParams.get('refresh') === '1'
         return sendJson(res, 200, await insp.getStats(force))

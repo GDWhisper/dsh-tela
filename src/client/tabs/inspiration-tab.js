@@ -355,6 +355,8 @@ export function InspirationTabView(ctx) {
   const [devBusy, setDevBusy] = React.useState(false)
   const [devError, setDevError] = React.useState(null)
   const [devNotStarred, setDevNotStarred] = React.useState('')
+  const [devRecheckBusy, setDevRecheckBusy] = React.useState(false)
+  const [devRecheckWarning, setDevRecheckWarning] = React.useState('')
 
   // Search & filter state
   const [queryInput, setQueryInput] = React.useState('')
@@ -408,6 +410,7 @@ export function InspirationTabView(ctx) {
   const devStatusSeqRef = React.useRef(0)
   const devVerifiedRef = React.useRef(false)
   const devRevokeRef = React.useRef(null)
+  const devRecheckSeqRef = React.useRef(0)
   const sfwWrapRef = React.useRef(null)
 
   React.useEffect(() => {
@@ -458,12 +461,16 @@ export function InspirationTabView(ctx) {
       if (e.key === 'Escape') {
         if (detailModal) setDetailModal(null)
         else if (devDialogOpen && !devBusy) setDevDialogOpen(false)
-        else if (sfwMenuOpen) setSfwMenuOpen(false)
+        else if (sfwMenuOpen) {
+          setSfwMenuOpen(false)
+          setDevRecheckWarning('')
+        }
       }
     }
     const onPointerDown = (e) => {
       if (sfwMenuOpen && sfwWrapRef.current && !sfwWrapRef.current.contains(e.target)) {
         setSfwMenuOpen(false)
+        setDevRecheckWarning('')
       }
     }
     document.addEventListener('keydown', onKeyDown)
@@ -538,6 +545,7 @@ export function InspirationTabView(ctx) {
     // active, then restart the safe search and reload the visible lists.
     devVerifiedRef.current = false
     devStatusSeqRef.current += 1
+    devRecheckSeqRef.current += 1
     searchSeqRef.current += 1
     detailSeqRef.current += 1
     recipeSeqRef.current += 1
@@ -562,6 +570,8 @@ export function InspirationTabView(ctx) {
     setDevBusy(false)
     setDevError(null)
     setDevNotStarred('')
+    setDevRecheckBusy(false)
+    setDevRecheckWarning('')
     clearNsfwClientState()
     setSearchEpoch((value) => value + 1)
     try { window.localStorage.removeItem(SFW_KEY) } catch { /* ignore */ }
@@ -650,6 +660,9 @@ export function InspirationTabView(ctx) {
       return tr('GitHub CLI 验证失败，请检查网络或 gh 登录状态后重试。',
         'Verification failed. Check your network or gh sign-in, then retry.')
     }
+    if (code === 'gh_aborted') {
+      return tr('验证已取消。', 'Verification was cancelled.')
+    }
     return tr('验证失败：', 'Verification failed: ') + String((err && err.message) || err)
   }
 
@@ -686,6 +699,8 @@ export function InspirationTabView(ctx) {
         setSfwOnly(true)
         setDevDialogOpen(false)
         setSfwMenuOpen(true)
+        setDevRecheckBusy(false)
+        setDevRecheckWarning('')
         refreshFavorites()
         refreshUsed()
         if (flashRef.current) {
@@ -720,6 +735,59 @@ export function InspirationTabView(ctx) {
     lockDeveloperLocal(tr('开发者模式已失效，已切回 SFW 安全模式', 'Developer mode expired — switched back to SFW safe mode'))
     return true
   }, [lockDeveloperLocal])
+
+  const recheckDeveloper = React.useCallback(async () => {
+    if (!devVerifiedRef.current || !mountedRef.current) return { verified: devVerifiedRef.current }
+    const seq = ++devRecheckSeqRef.current
+    setDevRecheckBusy(true)
+    setDevRecheckWarning('')
+    const failureMessage = (code) => {
+      const info = describeDevError(code ? { payload: { code }, message: code } : {})
+      return tr('Star 复查未完成：', 'Star recheck was inconclusive: ') + info
+        + (en ? ' This session stays verified.' : '已保留当前会话的验证状态。')
+    }
+    try {
+      const res = await call('POST', '/inspiration/developer/recheck', {})
+      if (!mountedRef.current || seq !== devRecheckSeqRef.current) return { stale: true, verified: devVerifiedRef.current }
+      setDevRecheckBusy(false)
+      if (!res || res.verified !== true) {
+        const msg = res && res.recheck === 'unstarred'
+          ? tr('GitHub Star 已取消，开发者模式已重新锁定', 'GitHub star removed — developer mode locked again')
+          : tr('开发者模式已失效，已切回 SFW 安全模式', 'Developer mode expired — switched back to SFW safe mode')
+        lockDeveloperLocal(msg)
+        return { verified: false }
+      }
+      if (res.recheck === 'error' || res.recheck === 'unavailable') {
+        setDevRecheckWarning(failureMessage(String(res.recheckError || '')))
+      }
+      if (res.login) {
+        setDeveloper((prev) => (prev.verified && prev.login !== res.login ? Object.assign({}, prev, { login: res.login }) : prev))
+      }
+      return { verified: true, recheck: String(res.recheck || '') }
+    } catch (err) {
+      if (!mountedRef.current || seq !== devRecheckSeqRef.current) return { stale: true, verified: devVerifiedRef.current }
+      setDevRecheckBusy(false)
+      if (handleDeveloperLocked(err)) return { verified: false }
+      // A failed recheck request is inconclusive; never lock the session for it.
+      setDevRecheckWarning(tr('无法复查 GitHub Star（无法连接工作台服务），已保留当前会话的验证状态。',
+        'Could not recheck the GitHub star (workbench service unreachable); this session stays verified.'))
+      return { verified: true, recheck: 'error' }
+    }
+  }, [en, handleDeveloperLocked, lockDeveloperLocal])
+
+  const toggleSfwMenu = () => {
+    if (sfwMenuOpen) {
+      setSfwMenuOpen(false)
+      return
+    }
+    setSfwMenuOpen(true)
+    if (devVerifiedRef.current) recheckDeveloper()
+  }
+
+  const closeSfwMenu = () => {
+    setSfwMenuOpen(false)
+    setDevRecheckWarning('')
+  }
 
   React.useEffect(() => {
     refreshDeveloperStatus()
@@ -1340,22 +1408,34 @@ export function InspirationTabView(ctx) {
       h('input', {
         type: 'checkbox',
         checked: sfwOnly,
-        onChange: (e) => {
+        disabled: devRecheckBusy && sfwOnly,
+        onChange: async (e) => {
           const nextSfw = Boolean(e.target.checked)
-          setSfwOnly(nextSfw)
-          setOffset(0)
           if (nextSfw) {
+            setSfwOnly(true)
+            setOffset(0)
             setFilters((prev) => Object.assign({}, prev, { category: '', system: '' }))
             recipeSeqRef.current += 1
             setRecipeBusy(false)
             setSheetBusy(false)
             purgeNsfwBasket()
+            return
           }
+          // Confirm the star before revealing 18+ content. An inconclusive
+          // network check keeps the session verified; a removed star locks it.
+          const result = await recheckDeveloper()
+          if (!mountedRef.current || !result || result.verified !== true) return
+          setSfwOnly(false)
+          setOffset(0)
         },
       }),
       tr('开启 SFW 安全模式（推荐）', 'Enable SFW safe mode (recommended)')),
+    devRecheckBusy ? h('div', { className: 'tw-insp-pop-dev-note', role: 'status', 'aria-live': 'polite' },
+      tr('正在复查 GitHub Star…', 'Rechecking GitHub star…')) : null,
+    devRecheckWarning ? h('div', { className: 'tw-insp-pop-dev-note is-warn', role: 'status', 'aria-live': 'polite' },
+      devRecheckWarning) : null,
     h('div', { className: 'tw-insp-pop-foot' },
-      h('button', { type: 'button', className: 'tw-insp-btn', onClick: () => setSfwMenuOpen(false) }, tr('完成', 'Done'))),
+      h('button', { type: 'button', className: 'tw-insp-btn', onClick: closeSfwMenu }, tr('完成', 'Done'))),
     h('div', { className: 'tw-insp-pop-dev' },
       h('span', { className: 'tw-insp-pop-dev-id' },
         h(LockIcon, { size: 12 }),
@@ -1384,7 +1464,7 @@ export function InspirationTabView(ctx) {
               className: 'tw-insp-sfw' + (sfwOnly ? ' is-on' : ' is-off'),
               title: tr('默认开启 SFW 安全模式', 'SFW safe mode is ON by default'),
               'aria-haspopup': 'dialog', 'aria-expanded': sfwMenuOpen ? 'true' : 'false',
-              onClick: () => setSfwMenuOpen((v) => !v),
+              onClick: toggleSfwMenu,
             },
             h('span', { className: 'tw-insp-sfw-dot', 'aria-hidden': true }),
             sfwOnly ? tr('SFW 安全模式：开', 'SFW safe mode: on') : tr('SFW 已关闭（18+）', 'SFW: OFF (18+)')),

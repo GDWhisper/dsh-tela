@@ -462,6 +462,9 @@ export function createInspirationService(ctx, options = {}) {
   const isDeveloperUnlocked = typeof options.isDeveloperUnlocked === 'function'
     ? options.isDeveloperUnlocked
     : () => false
+  const ensureDeveloperFresh = typeof options.ensureDeveloperFresh === 'function'
+    ? options.ensureDeveloperFresh
+    : async () => {}
   const diag = (msg) => {
     try { services?.telemetry?.diag?.(msg) } catch { /* ignore */ }
   }
@@ -599,6 +602,32 @@ export function createInspirationService(ctx, options = {}) {
     throw httpError(403, '开发者模式未验证，无法关闭 SFW 安全模式', 'developer_mode_required')
   }
 
+  // On-demand star recheck before an 18+ operation. The developer-mode service
+  // decides whether a query is due and never locks an existing session when
+  // the query is inconclusive (timeout/network failure); it only flips
+  // isDeveloperUnlocked() to false after a successful "not starred" answer.
+  async function refreshDeveloperIfNeeded() {
+    if (!isDeveloperUnlocked()) return
+    try {
+      await ensureDeveloperFresh()
+    } catch (error) {
+      diag('developer recheck skipped (session kept): ' + String((error && error.message) || error))
+    }
+  }
+
+  async function requireDeveloperForNsfwFresh(enabled) {
+    if (!enabled) return
+    requireDeveloperForNsfw(true)
+    await refreshDeveloperIfNeeded()
+    requireDeveloperForNsfw(true)
+  }
+
+  async function refreshDeveloperBeforeVisible(items) {
+    if (!isDeveloperUnlocked()) return
+    if (!Array.isArray(items) || !items.some((item) => entryLooksNsfw(item))) return
+    await refreshDeveloperIfNeeded()
+  }
+
   function visibleFavorites(items) {
     return isDeveloperUnlocked() ? items : items.filter((item) => !entryLooksNsfw(item))
   }
@@ -656,7 +685,7 @@ export function createInspirationService(ctx, options = {}) {
 
   async function search(body) {
     const wantsNsfw = Boolean(body && body.includeNsfw)
-    requireDeveloperForNsfw(wantsNsfw)
+    await requireDeveloperForNsfwFresh(wantsNsfw)
     const { kind, toolName, args } = validateSearchParams(body)
     const cacheKey = `${toolName}:${JSON.stringify(args)}`
     const now = Date.now()
@@ -686,7 +715,9 @@ export function createInspirationService(ctx, options = {}) {
     const cached = detailCache.get(cacheKey)
     if (cached && (now - cached.at) < DETAIL_TTL_MS) {
       rememberNsfwFromDetail(cached.data)
-      requireDeveloperForNsfw(itemLooksNsfw(cached.data) || itemLooksNsfw(cached.data && cached.data.item))
+      if (itemLooksNsfw(cached.data) || itemLooksNsfw(cached.data && cached.data.item)) {
+        await requireDeveloperForNsfwFresh(true)
+      }
       return cached.data
     }
     const data = await callMcpTool('get_item_detail', {
@@ -696,14 +727,16 @@ export function createInspirationService(ctx, options = {}) {
       include_image: false,
     })
     rememberNsfwFromDetail(data)
-    requireDeveloperForNsfw(itemLooksNsfw(data) || itemLooksNsfw(data && data.item))
+    if (itemLooksNsfw(data) || itemLooksNsfw(data && data.item)) {
+      await requireDeveloperForNsfwFresh(true)
+    }
     setBoundedCache(detailCache, cacheKey, { at: now, data }, MAX_DETAIL_CACHE)
     return data
   }
 
   async function composeRecipe(body) {
     const raw = body && typeof body === 'object' ? body : {}
-    requireDeveloperForNsfw(Boolean(raw.includeNsfw))
+    await requireDeveloperForNsfwFresh(Boolean(raw.includeNsfw))
     const args = {
       use_depth: Boolean(raw.useDepth),
       style_preset: INSPIRATION_STYLE_PRESETS.includes(raw.stylePreset) ? raw.stylePreset : 'realistic',
@@ -787,7 +820,7 @@ export function createInspirationService(ctx, options = {}) {
       throw httpError(400, '不支持的图片来源域名')
     }
     const key = String(rawUrl).trim()
-    requireDeveloperForNsfw(nsfwUrls.has(key))
+    await requireDeveloperForNsfwFresh(nsfwUrls.has(key))
     const cached = proxyCache.get(key)
     if (cached) {
       proxyCache.delete(key)
@@ -870,7 +903,7 @@ export function createInspirationService(ctx, options = {}) {
   async function downloadAssets(items) {
     const list = Array.isArray(items) ? items.slice(0, 16) : []
     if (!list.length) throw httpError(400, '没有需要下载的参考图')
-    requireDeveloperForNsfw(list.some((item) => itemLooksNsfw(item)))
+    await requireDeveloperForNsfwFresh(list.some((item) => itemLooksNsfw(item)))
     const inputDir = getInputDir()
     if (!inputDir) throw httpError(400, '工作台输入目录尚未就绪')
     await fsp.mkdir(inputDir, { recursive: true })
@@ -941,15 +974,16 @@ export function createInspirationService(ctx, options = {}) {
 
   async function listFavorites() {
     const store = await readStoreRaw()
+    await refreshDeveloperBeforeVisible(store.items)
     return visibleFavorites(store.items)
   }
 
   async function saveFavorite(raw) {
     const entry = sanitizeFavoriteEntry(raw)
     if (!entry) throw httpError(400, '收藏条目无效或图片来源不受支持')
-    return withFavLock(async () => {
+    const saved = await withFavLock(async () => {
       const store = await readStoreRaw()
-      requireDeveloperForNsfw(entryLooksNsfw(entry))
+      await requireDeveloperForNsfwFresh(entryLooksNsfw(entry))
       const items = store.items
       const idx = items.findIndex((it) => it.id === entry.id)
       if (idx >= 0) {
@@ -960,35 +994,42 @@ export function createInspirationService(ctx, options = {}) {
       const trimmed = items.slice(0, MAX_FAVORITES)
       rememberNsfwEntry(entry)
       await writeStoreRaw({ items: trimmed, used: store.used })
-      // A revoke can land while the write is awaiting disk. Never hand back an
-      // 18+ item as saved once the session is locked again.
-      const item = (isDeveloperUnlocked() || !entryLooksNsfw(entry)) ? entry : null
-      return { item, items: visibleFavorites(trimmed) }
+      return { entry, trimmed }
     })
+    // Recheck outside the favorites mutex so a slow gh call never stalls
+    // unrelated safe writes or deletes.
+    await refreshDeveloperBeforeVisible(saved.trimmed)
+    // A revoke can land while the write is awaiting disk. Never hand back an
+    // 18+ item as saved once the session is locked again.
+    const item = (isDeveloperUnlocked() || !entryLooksNsfw(saved.entry)) ? saved.entry : null
+    return { item, items: visibleFavorites(saved.trimmed) }
   }
 
   async function deleteFavorite(id) {
     const cleanId = cleanStr(id, 120)
     if (!cleanId) throw httpError(400, '缺少收藏 ID')
-    return withFavLock(async () => {
+    const outcome = await withFavLock(async () => {
       const store = await readStoreRaw()
       const next = store.items.filter((it) => it.id !== cleanId)
       await writeStoreRaw({ items: next, used: store.used })
-      return { removed: store.items.length - next.length, items: visibleFavorites(next) }
+      return { removed: store.items.length - next.length, next }
     })
+    await refreshDeveloperBeforeVisible(outcome.next)
+    return { removed: outcome.removed, items: visibleFavorites(outcome.next) }
   }
 
   async function listUsed() {
     const store = await readStoreRaw()
+    await refreshDeveloperBeforeVisible(store.used)
     return visibleUsed(store.used)
   }
 
   async function recordUsed(raw) {
     const entry = sanitizeUsedEntry(raw)
     if (!entry) throw httpError(400, '使用记录无效或图片来源不受支持')
-    return withFavLock(async () => {
+    const saved = await withFavLock(async () => {
       const store = await readStoreRaw()
-      requireDeveloperForNsfw(entryLooksNsfw(entry))
+      await requireDeveloperForNsfwFresh(entryLooksNsfw(entry))
       const used = store.used
       const idx = used.findIndex((it) => it.id === entry.id)
       let merged = entry
@@ -1006,20 +1047,24 @@ export function createInspirationService(ctx, options = {}) {
       const trimmed = used.slice(0, MAX_USED)
       rememberNsfwEntry(merged)
       await writeStoreRaw({ items: store.items, used: trimmed })
-      const item = (isDeveloperUnlocked() || !entryLooksNsfw(merged)) ? merged : null
-      return { item, used: visibleUsed(trimmed) }
+      return { merged, trimmed }
     })
+    await refreshDeveloperBeforeVisible(saved.trimmed)
+    const item = (isDeveloperUnlocked() || !entryLooksNsfw(saved.merged)) ? saved.merged : null
+    return { item, used: visibleUsed(saved.trimmed) }
   }
 
   async function deleteUsed(id) {
     const cleanId = cleanStr(id, 140)
     if (!cleanId) throw httpError(400, '缺少使用记录 ID')
-    return withFavLock(async () => {
+    const outcome = await withFavLock(async () => {
       const store = await readStoreRaw()
       const next = store.used.filter((it) => it.id !== cleanId)
       await writeStoreRaw({ items: store.items, used: next })
-      return { removed: store.used.length - next.length, used: visibleUsed(next) }
+      return { removed: store.used.length - next.length, next }
     })
+    await refreshDeveloperBeforeVisible(outcome.next)
+    return { removed: outcome.removed, used: visibleUsed(outcome.next) }
   }
 
   async function clearUsed() {

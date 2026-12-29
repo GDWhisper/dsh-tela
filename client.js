@@ -2445,6 +2445,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-insp-pop-dev{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--insp-line);min-width:0}",
       ".tw-insp-pop-dev-id{display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}",
       ".tw-insp-pop-dev-id svg{flex:0 0 auto}",
+      ".tw-insp-pop-dev-note{font-size:11px;line-height:1.55;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}",
+      ".tw-insp-pop-dev-note.is-warn{color:var(--dsw-alias-state-warn-primary)}",
       ".tw-insp-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--insp-line-2);background:var(--insp-surface);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .08s ease,opacity .15s ease}",
       "@media (hover:hover){.tw-insp-btn:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,var(--insp-surface));border-color:var(--insp-line-3)}}",
       ".tw-insp-btn:active:not(:disabled){transform:translateY(1px)}",
@@ -19523,6 +19525,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [devBusy, setDevBusy] = import_react20.default.useState(false);
     const [devError, setDevError] = import_react20.default.useState(null);
     const [devNotStarred, setDevNotStarred] = import_react20.default.useState("");
+    const [devRecheckBusy, setDevRecheckBusy] = import_react20.default.useState(false);
+    const [devRecheckWarning, setDevRecheckWarning] = import_react20.default.useState("");
     const [queryInput, setQueryInput] = import_react20.default.useState("");
     const [filters, setFilters] = import_react20.default.useState({
       category: "",
@@ -19574,6 +19578,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const devStatusSeqRef = import_react20.default.useRef(0);
     const devVerifiedRef = import_react20.default.useRef(false);
     const devRevokeRef = import_react20.default.useRef(null);
+    const devRecheckSeqRef = import_react20.default.useRef(0);
     const sfwWrapRef = import_react20.default.useRef(null);
     import_react20.default.useEffect(() => {
       mountedRef.current = true;
@@ -19618,12 +19623,16 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (e.key === "Escape") {
           if (detailModal) setDetailModal(null);
           else if (devDialogOpen && !devBusy) setDevDialogOpen(false);
-          else if (sfwMenuOpen) setSfwMenuOpen(false);
+          else if (sfwMenuOpen) {
+            setSfwMenuOpen(false);
+            setDevRecheckWarning("");
+          }
         }
       }, "onKeyDown");
       const onPointerDown = /* @__PURE__ */ __name((e) => {
         if (sfwMenuOpen && sfwWrapRef.current && !sfwWrapRef.current.contains(e.target)) {
           setSfwMenuOpen(false);
+          setDevRecheckWarning("");
         }
       }, "onPointerDown");
       document.addEventListener("keydown", onKeyDown);
@@ -19695,6 +19704,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const lockDeveloperLocal = import_react20.default.useCallback((message, opts = {}) => {
       devVerifiedRef.current = false;
       devStatusSeqRef.current += 1;
+      devRecheckSeqRef.current += 1;
       searchSeqRef.current += 1;
       detailSeqRef.current += 1;
       recipeSeqRef.current += 1;
@@ -19719,6 +19729,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       setDevBusy(false);
       setDevError(null);
       setDevNotStarred("");
+      setDevRecheckBusy(false);
+      setDevRecheckWarning("");
       clearNsfwClientState();
       setSearchEpoch((value) => value + 1);
       try {
@@ -19818,6 +19830,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           "Verification failed. Check your network or gh sign-in, then retry."
         );
       }
+      if (code === "gh_aborted") {
+        return tr("验证已取消。", "Verification was cancelled.");
+      }
       return tr("验证失败：", "Verification failed: ") + String(err && err.message || err);
     }, "describeDevError");
     const openDeveloperDialog = /* @__PURE__ */ __name(() => {
@@ -19853,6 +19868,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           setSfwOnly(true);
           setDevDialogOpen(false);
           setSfwMenuOpen(true);
+          setDevRecheckBusy(false);
+          setDevRecheckWarning("");
           refreshFavorites();
           refreshUsed();
           if (flashRef.current) {
@@ -19886,6 +19903,54 @@ You can let the plugin move the path and save, or continue saving with the curre
       lockDeveloperLocal(tr("开发者模式已失效，已切回 SFW 安全模式", "Developer mode expired — switched back to SFW safe mode"));
       return true;
     }, [lockDeveloperLocal]);
+    const recheckDeveloper = import_react20.default.useCallback(async () => {
+      if (!devVerifiedRef.current || !mountedRef.current) return { verified: devVerifiedRef.current };
+      const seq = ++devRecheckSeqRef.current;
+      setDevRecheckBusy(true);
+      setDevRecheckWarning("");
+      const failureMessage = /* @__PURE__ */ __name((code) => {
+        const info = describeDevError(code ? { payload: { code }, message: code } : {});
+        return tr("Star 复查未完成：", "Star recheck was inconclusive: ") + info + (en ? " This session stays verified." : "已保留当前会话的验证状态。");
+      }, "failureMessage");
+      try {
+        const res = await call("POST", "/inspiration/developer/recheck", {});
+        if (!mountedRef.current || seq !== devRecheckSeqRef.current) return { stale: true, verified: devVerifiedRef.current };
+        setDevRecheckBusy(false);
+        if (!res || res.verified !== true) {
+          const msg = res && res.recheck === "unstarred" ? tr("GitHub Star 已取消，开发者模式已重新锁定", "GitHub star removed — developer mode locked again") : tr("开发者模式已失效，已切回 SFW 安全模式", "Developer mode expired — switched back to SFW safe mode");
+          lockDeveloperLocal(msg);
+          return { verified: false };
+        }
+        if (res.recheck === "error" || res.recheck === "unavailable") {
+          setDevRecheckWarning(failureMessage(String(res.recheckError || "")));
+        }
+        if (res.login) {
+          setDeveloper((prev) => prev.verified && prev.login !== res.login ? Object.assign({}, prev, { login: res.login }) : prev);
+        }
+        return { verified: true, recheck: String(res.recheck || "") };
+      } catch (err) {
+        if (!mountedRef.current || seq !== devRecheckSeqRef.current) return { stale: true, verified: devVerifiedRef.current };
+        setDevRecheckBusy(false);
+        if (handleDeveloperLocked(err)) return { verified: false };
+        setDevRecheckWarning(tr(
+          "无法复查 GitHub Star（无法连接工作台服务），已保留当前会话的验证状态。",
+          "Could not recheck the GitHub star (workbench service unreachable); this session stays verified."
+        ));
+        return { verified: true, recheck: "error" };
+      }
+    }, [en, handleDeveloperLocked, lockDeveloperLocal]);
+    const toggleSfwMenu = /* @__PURE__ */ __name(() => {
+      if (sfwMenuOpen) {
+        setSfwMenuOpen(false);
+        return;
+      }
+      setSfwMenuOpen(true);
+      if (devVerifiedRef.current) recheckDeveloper();
+    }, "toggleSfwMenu");
+    const closeSfwMenu = /* @__PURE__ */ __name(() => {
+      setSfwMenuOpen(false);
+      setDevRecheckWarning("");
+    }, "closeSfwMenu");
     import_react20.default.useEffect(() => {
       refreshDeveloperStatus();
     }, [refreshDeveloperStatus]);
@@ -20470,25 +20535,41 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("input", {
           type: "checkbox",
           checked: sfwOnly,
-          onChange: /* @__PURE__ */ __name((e) => {
+          disabled: devRecheckBusy && sfwOnly,
+          onChange: /* @__PURE__ */ __name(async (e) => {
             const nextSfw = Boolean(e.target.checked);
-            setSfwOnly(nextSfw);
-            setOffset(0);
             if (nextSfw) {
+              setSfwOnly(true);
+              setOffset(0);
               setFilters((prev) => Object.assign({}, prev, { category: "", system: "" }));
               recipeSeqRef.current += 1;
               setRecipeBusy(false);
               setSheetBusy(false);
               purgeNsfwBasket();
+              return;
             }
+            const result = await recheckDeveloper();
+            if (!mountedRef.current || !result || result.verified !== true) return;
+            setSfwOnly(false);
+            setOffset(0);
           }, "onChange")
         }),
         tr("开启 SFW 安全模式（推荐）", "Enable SFW safe mode (recommended)")
       ),
+      devRecheckBusy ? h(
+        "div",
+        { className: "tw-insp-pop-dev-note", role: "status", "aria-live": "polite" },
+        tr("正在复查 GitHub Star…", "Rechecking GitHub star…")
+      ) : null,
+      devRecheckWarning ? h(
+        "div",
+        { className: "tw-insp-pop-dev-note is-warn", role: "status", "aria-live": "polite" },
+        devRecheckWarning
+      ) : null,
       h(
         "div",
         { className: "tw-insp-pop-foot" },
-        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen(false), "onClick") }, tr("完成", "Done"))
+        h("button", { type: "button", className: "tw-insp-btn", onClick: closeSfwMenu }, tr("完成", "Done"))
       ),
       h(
         "div",
@@ -20543,7 +20624,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
                 "aria-haspopup": "dialog",
                 "aria-expanded": sfwMenuOpen ? "true" : "false",
-                onClick: /* @__PURE__ */ __name(() => setSfwMenuOpen((v) => !v), "onClick")
+                onClick: toggleSfwMenu
               },
               h("span", { className: "tw-insp-sfw-dot", "aria-hidden": true }),
               sfwOnly ? tr("SFW 安全模式：开", "SFW safe mode: on") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")

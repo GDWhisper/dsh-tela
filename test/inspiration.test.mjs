@@ -686,6 +686,7 @@ test('revoking developer mode mid-flight blocks NSFW search/recipe replies and a
   const isLocked = (err) => err.status === 403 && err.code === 'developer_mode_required'
 
   const first = svc.search({ kind: 'pose', includeNsfw: true })
+  await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(calls, ['search_poses'])
   unlocked = false
   gates.shift()()
@@ -694,16 +695,157 @@ test('revoking developer mode mid-flight blocks NSFW search/recipe replies and a
   // A new unlock must reach MCP again: the discarded response was not cached.
   unlocked = true
   const second = svc.search({ kind: 'pose', includeNsfw: true })
+  await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(calls, ['search_poses', 'search_poses'])
   gates.shift()()
   const secondResult = await second
   assert.equal(secondResult.items[0].is_nsfw, true)
 
   const recipe = svc.composeRecipe({ includeNsfw: true, random: true })
+  await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(calls, ['search_poses', 'search_poses', 'compose_character_recipe'])
   unlocked = false
   gates.shift()()
   await assert.rejects(() => recipe, isLocked)
+})
+
+test('on-demand recheck gates 18+ operations and lists while keeping access on inconclusive checks', async () => {
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-insp-recheck-'))
+  const storeFile = path.join(tmp, 'inspiration.json')
+  const inputDir = path.join(tmp, 'input')
+  const nsfwImage = 'https://ai-pose-gallery.anhao.app/img/pose/recheck-nsfw.png'
+  const safePoseImage = 'https://ai-pose-gallery.anhao.app/img/pose/recheck-safe.png'
+  const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const mcpCalls = []
+  let imageFetches = 0
+  let unlocked = true
+  let mode = 'allow' // allow | lock | throw
+  let ensureCalls = 0
+  const jsonRpc = (body, value) => new Response(JSON.stringify({
+    jsonrpc: '2.0', id: body.id,
+    result: { content: [{ type: 'text', text: JSON.stringify(value) }] },
+  }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const fetchFn = async (url, init = {}) => {
+    if (String(url).endsWith('/mcp')) {
+      const body = JSON.parse(init.body)
+      mcpCalls.push(body.params.name)
+      if (body.params.name === 'get_item_detail') {
+        return jsonRpc(body, { id: 'recheck-detail', type: 'pose', is_nsfw: true, image_url: nsfwImage })
+      }
+      if (body.params.name === 'search_poses') {
+        if (body.params.arguments && body.params.arguments.include_nsfw === false) {
+          return jsonRpc(body, { items: [{ id: 'recheck-safe', type: 'pose', is_nsfw: false, image_url: safePoseImage }], total_matched: 1 })
+        }
+        return jsonRpc(body, { items: [{ id: 'recheck-nsfw', type: 'pose', is_nsfw: true, image_url: nsfwImage }], total_matched: 1 })
+      }
+      if (body.params.name === 'compose_character_recipe') {
+        return jsonRpc(body, {
+          prompt: 'recheck recipe',
+          reference_images: [{ type: 'pose', id: 'recheck-nsfw', is_nsfw: true, image_url: nsfwImage }],
+        })
+      }
+    }
+    imageFetches += 1
+    return new Response(fakePng, { status: 200, headers: { 'content-type': 'image/png' } })
+  }
+  const svc = createInspirationService({
+    state: {},
+    services: {},
+    fetchFn,
+    getFavoritesFile: () => storeFile,
+    getInputDir: () => inputDir,
+  }, {
+    isDeveloperUnlocked: () => unlocked,
+    ensureDeveloperFresh: async () => {
+      ensureCalls += 1
+      if (mode === 'lock') unlocked = false
+      else if (mode === 'throw') throw new Error('network down')
+    },
+  })
+  const isLocked = (err) => err.status === 403 && err.code === 'developer_mode_required'
+  try {
+    // Safe browsing never triggers the 18+ recheck path.
+    const safeSearch = await svc.search({ kind: 'pose' })
+    assert.equal(safeSearch.items[0].is_nsfw, false)
+    assert.equal(ensureCalls, 0)
+
+    // A stale check that confirms "not starred" blocks 18+ search before MCP.
+    const beforeSearch = mcpCalls.length
+    mode = 'lock'
+    await assert.rejects(() => svc.search({ kind: 'pose', includeNsfw: true }), isLocked)
+    assert.equal(ensureCalls, 1)
+    assert.equal(mcpCalls.length, beforeSearch)
+
+    // An inconclusive check (thrown/network error) keeps the verified session usable.
+    unlocked = true
+    mode = 'throw'
+    const nsfwOut = await svc.search({ kind: 'pose', includeNsfw: true })
+    assert.equal(nsfwOut.items[0].is_nsfw, true)
+    assert.equal(ensureCalls, 2)
+    assert.equal(unlocked, true)
+
+    // 18+ recipe is gated before touching MCP when the recheck locks.
+    unlocked = true
+    mode = 'lock'
+    const beforeRecipe = mcpCalls.length
+    await assert.rejects(() => svc.composeRecipe({ includeNsfw: true, random: true }), isLocked)
+    assert.equal(mcpCalls.length, beforeRecipe)
+
+    // Seed safe and 18+ favorites while allowed; a stale listing rechecks and
+    // hides the 18+ entry when the star is gone.
+    mode = 'allow'
+    unlocked = true
+    await svc.saveFavorite({
+      id: 'item:character:recheck-safe', kind: 'item', type: 'character', itemId: 'recheck-safe',
+      name: 'Safe', image_url: safePoseImage,
+    })
+    await svc.saveFavorite({
+      id: 'item:portrait:recheck-nsfw', kind: 'item', type: 'portrait', itemId: 'recheck-nsfw',
+      name: 'NSFW', image_url: nsfwImage, is_nsfw: true,
+    })
+    mode = 'lock'
+    unlocked = true
+    const favs = await svc.listFavorites()
+    assert.deepEqual(favs.map((item) => item.id), ['item:character:recheck-safe'])
+    assert.equal(unlocked, false)
+
+    // Saving or recording 18+ entries while locked rejects after the fresh check.
+    unlocked = true
+    mode = 'lock'
+    await assert.rejects(() => svc.saveFavorite({
+      id: 'item:portrait:recheck-nsfw-2', kind: 'item', type: 'portrait', itemId: 'recheck-nsfw-2',
+      name: 'NSFW 2', image_url: nsfwImage, is_nsfw: true,
+    }), isLocked)
+    unlocked = true
+    mode = 'lock'
+    await assert.rejects(() => svc.recordUsed({
+      kind: 'item', target: 'imgedit', name: 'NSFW used', is_nsfw: true,
+      refs: [{ type: 'pose', id: 'recheck-nsfw', image_url: nsfwImage, is_nsfw: true }],
+    }), isLocked)
+
+    // Detail metadata is fetched, then the fresh check rejects before caching.
+    unlocked = true
+    mode = 'lock'
+    const beforeDetail = mcpCalls.length
+    await assert.rejects(() => svc.getItemDetail('pose', 'recheck-detail'), isLocked)
+    assert.equal(mcpCalls.length, beforeDetail + 1)
+
+    // A known 18+ URL is denied before any image fetch when the recheck locks;
+    // safe images never trigger a recheck.
+    unlocked = true
+    mode = 'lock'
+    const beforeProxy = imageFetches
+    await assert.rejects(() => svc.proxyImage(nsfwImage), isLocked)
+    assert.equal(imageFetches, beforeProxy)
+    unlocked = true
+    mode = 'allow'
+    const beforeSafeProxy = ensureCalls
+    const safeProxy = await svc.proxyImage(safePoseImage)
+    assert.ok(safeProxy.buffer.length > 0)
+    assert.equal(ensureCalls, beforeSafeProxy)
+  } finally {
+    await fsp.rm(tmp, { recursive: true, force: true })
+  }
 })
 
 test('locked inspiration responses filter unexpected NSFW fields from search and recipes', async () => {
@@ -804,6 +946,11 @@ test('developer gate routes default to locked, require consent, and reject unaut
   const revoke = await invokeRoute('POST', '/inspiration/developer/revoke', {})
   assert.equal(revoke.statusCode, 200)
   assert.equal(revoke.json.verified, false)
+
+  const recheck = await invokeRoute('POST', '/inspiration/developer/recheck', {})
+  assert.equal(recheck.statusCode, 200)
+  assert.equal(recheck.json.verified, false)
+  assert.equal(recheck.json.recheck, 'locked')
 })
 
 test('developer authorize route forwards explicit consent and preserves gh error codes', async () => {
@@ -813,6 +960,7 @@ test('developer authorize route forwards explicit consent and preserves gh error
     developerMode: {
       status: () => ({ verified: false }),
       verify: async () => { calls.push('verify'); return { verified: true, login: 'octocat' } },
+      recheck: async () => ({ verified: true, recheck: 'verified', login: 'octocat' }),
       revoke: () => { calls.push('revoke'); return { verified: false } },
     },
   }
@@ -822,6 +970,21 @@ test('developer authorize route forwards explicit consent and preserves gh error
   assert.equal(ok.statusCode, 200)
   assert.equal(ok.json.verified, true)
   assert.deepEqual(calls, ['verify'])
+
+  const rechecked = await routeCall('POST', '/inspiration/developer/recheck', {})
+  assert.equal(rechecked.statusCode, 200)
+  assert.equal(rechecked.json.recheck, 'verified')
+
+  // Inconclusive rechecks come back as a normal 200 body, so the client can
+  // keep the session verified and surface only a warning.
+  services.developerMode.recheck = async () => ({
+    verified: true, recheck: 'error', recheckError: 'gh_timeout', login: 'octocat',
+  })
+  const inconclusive = await routeCall('POST', '/inspiration/developer/recheck', {})
+  assert.equal(inconclusive.statusCode, 200)
+  assert.equal(inconclusive.json.verified, true)
+  assert.equal(inconclusive.json.recheck, 'error')
+  assert.equal(inconclusive.json.recheckError, 'gh_timeout')
 
   const expected = [
     ['gh_missing', 503],

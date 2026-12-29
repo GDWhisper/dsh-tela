@@ -14,8 +14,18 @@ export const DEVELOPER_MODE_REPO = {
 
 const VERIFY_TIMEOUT_MS = 15000
 const MAX_GH_OUTPUT = 256 * 1024
+// On-demand star rechecks only run after this interval, and a failed recheck
+// (timeout/network/gh error) is retried after a short backoff instead of
+// spawning gh on every click while offline.
+const RECHECK_TTL_MS = 10 * 60 * 1000
+const RECHECK_BACKOFF_MS = 30 * 1000
 const GH_QUERY = 'query { viewer { login } repository(owner: "' + DEVELOPER_MODE_REPO.owner
   + '", name: "' + DEVELOPER_MODE_REPO.name + '") { nameWithOwner viewerHasStarred } }'
+
+function positiveMs(value, fallback) {
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? n : fallback
+}
 
 function devError(status, code, message) {
   const err = new Error(message)
@@ -51,6 +61,17 @@ export function createDeveloperModeService(options = {}) {
   const ghBin = options.ghBin || process.env.TELA_WORKBENCH_GH || 'gh'
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : VERIFY_TIMEOUT_MS
   const diag = typeof options.diag === 'function' ? options.diag : () => {}
+  // Optional TTL override lets the isolated UI harness exercise stale rechecks
+  // without waiting ten minutes; normal sessions use the production default.
+  const recheckTtlMs = positiveMs(
+    options.recheckTtlMs !== undefined ? options.recheckTtlMs : process.env.TELA_WORKBENCH_DEV_RECHECK_TTL_MS,
+    RECHECK_TTL_MS,
+  )
+  const recheckBackoffMs = positiveMs(
+    options.recheckBackoffMs !== undefined ? options.recheckBackoffMs : process.env.TELA_WORKBENCH_DEV_RECHECK_BACKOFF_MS,
+    RECHECK_BACKOFF_MS,
+  )
+  const nowFn = typeof options.now === 'function' ? options.now : () => Date.now()
   const ghEnv = Object.assign({}, process.env, options.env || {}, {
     GH_PROMPT_DISABLED: '1',
     NO_COLOR: '1',
@@ -61,6 +82,8 @@ export function createDeveloperModeService(options = {}) {
   let pending = null
   let pendingAbort = null
   let generation = 0
+  let lastFailureAt = 0
+  let lastFailureCode = ''
 
   function snapshot() {
     return {
@@ -132,28 +155,10 @@ export function createDeveloperModeService(options = {}) {
     return { login, starred }
   }
 
-  function verify() {
-    if (pending) return pending
+  function beginCheck() {
     const gen = generation
     const controller = new AbortController()
     const task = runVerification(controller.signal)
-      .then((result) => {
-        if (gen !== generation) return lockedResult()
-        if (!result.starred) {
-          state = { verified: false, login: '', checkedAt: 0 }
-          diag('developer mode denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName)
-          return Object.assign(snapshot(), { starred: false, login: result.login })
-        }
-        state = { verified: true, login: result.login, checkedAt: Date.now() }
-        diag('developer mode verified for @' + result.login)
-        return Object.assign(snapshot(), { starred: true })
-      })
-      .catch((error) => {
-        if (gen !== generation) return lockedResult()
-        state = { verified: false, login: '', checkedAt: 0 }
-        diag('developer mode verification failed: ' + String((error && error.code) || 'error'))
-        throw error
-      })
     pending = task
     pendingAbort = controller
     const clear = () => {
@@ -163,7 +168,77 @@ export function createDeveloperModeService(options = {}) {
       }
     }
     task.then(clear, clear)
-    return task
+    return { task, gen }
+  }
+
+  function markVerified(login) {
+    state = { verified: true, login, checkedAt: nowFn() }
+    lastFailureAt = 0
+    lastFailureCode = ''
+  }
+
+  function markLocked() {
+    state = { verified: false, login: '', checkedAt: 0 }
+    lastFailureAt = 0
+    lastFailureCode = ''
+  }
+
+  function verify() {
+    const gen = generation
+    const task = pending || beginCheck().task
+    return task.then((result) => {
+      if (gen !== generation) return lockedResult()
+      if (!result.starred) {
+        markLocked()
+        diag('developer mode denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName)
+        return Object.assign(snapshot(), { starred: false, login: result.login })
+      }
+      markVerified(result.login)
+      diag('developer mode verified for @' + result.login)
+      return Object.assign(snapshot(), { starred: true })
+    }, (error) => {
+      if (gen !== generation) return lockedResult()
+      // A failure while a recheck is running is inconclusive and must not
+      // revoke an already verified session (same rule as recheck()).
+      if (!state.verified) markLocked()
+      diag('developer mode verification failed: ' + String((error && error.code) || 'error'))
+      throw error
+    })
+  }
+
+  // On-demand recheck. Only runs after the TTL; an inconclusive failure
+  // (timeout, network, gh missing/unauthenticated, malformed output) keeps an
+  // existing verified session intact. Only a successful query that reports the
+  // repository is no longer starred revokes the session.
+  async function recheck() {
+    if (!state.verified) return Object.assign(snapshot(), { recheck: 'locked' })
+    const t = nowFn()
+    if (t - state.checkedAt < recheckTtlMs) {
+      return Object.assign(snapshot(), { recheck: 'fresh' })
+    }
+    if (lastFailureAt && (t - lastFailureAt) < recheckBackoffMs) {
+      return Object.assign(snapshot(), { recheck: 'unavailable', recheckError: lastFailureCode || 'gh_failed' })
+    }
+    const gen = generation
+    const task = pending || beginCheck().task
+    try {
+      const result = await task
+      if (gen !== generation) return Object.assign(lockedResult(), { recheck: 'locked' })
+      if (!result.starred) {
+        markLocked()
+        diag('developer mode recheck denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName)
+        return Object.assign(snapshot(), { recheck: 'unstarred', starred: false, login: result.login })
+      }
+      diag('developer mode recheck verified for @' + result.login)
+      markVerified(result.login)
+      return Object.assign(snapshot(), { recheck: 'verified', starred: true })
+    } catch (error) {
+      if (gen !== generation) return Object.assign(lockedResult(), { recheck: 'locked' })
+      lastFailureAt = nowFn()
+      lastFailureCode = String((error && error.code) || 'gh_failed')
+      diag('developer mode recheck inconclusive (session kept): ' + lastFailureCode)
+      return Object.assign(snapshot(), { recheck: 'error', recheckError: lastFailureCode })
+    }
   }
 
   function revoke() {
@@ -171,7 +246,7 @@ export function createDeveloperModeService(options = {}) {
     const abort = pendingAbort
     pending = null
     pendingAbort = null
-    state = { verified: false, login: '', checkedAt: 0 }
+    markLocked()
     if (abort) {
       try { abort.abort() } catch { /* already settled */ }
     }
@@ -182,6 +257,8 @@ export function createDeveloperModeService(options = {}) {
   return {
     status: snapshot,
     verify,
+    recheck,
+    ensureFresh: recheck,
     revoke,
     isVerified: () => state.verified,
   }
