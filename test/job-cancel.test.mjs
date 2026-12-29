@@ -766,3 +766,85 @@ test('concurrent POST /jobs requests are serialized end-to-end (no cross-submitt
   // First job queued -> second different-version switch must be rejected busy (409), never kill first job.
   assert.equal(ctx.jobs.size, 1)
 })
+
+test('long-film snapshot exposes unconfirmed active segment and retries cancelLongFilm after runner stopped', async () => {
+  let allowCancel = false
+  let h
+  h = createLongFilmHarness({
+    cancelVideoJob: async (id) => {
+      h.calls.cancel.push(id)
+      if (!allowCancel) throw Object.assign(new Error('upstream conflict'), { status: 409 })
+      const rec = h.ctx.jobs.get(id)
+      if (rec) {
+        rec.cancelled = true
+        rec.snapshot = { ...rec.snapshot, status: 'cancelled', error: null }
+      }
+      return { ok: true, cancelled: true, status: 'cancelled' }
+    },
+  })
+  const shots = [
+    { prompt: 's1', size: '512x512', frames: 22 },
+    { prompt: 's2', size: '512x512', frames: 22 },
+  ]
+  await h.lf.startLongFilm(shots, 'unconfirmed-film', 'zh')
+  await waitFor(() => h.calls.submit.length >= 1 && Boolean(h.longFilm.currentJobId), 1000)
+  await h.lf.cancelLongFilm()
+  await waitFor(() => !h.longFilm.running, 1500)
+
+  const snap = h.lf.longFilmSnapshot()
+  assert.equal(snap.cancelled, true)
+  assert.equal(snap.cancelledWithActiveSegment, true)
+  assert.ok(snap.cancelUnconfirmedJobId && snap.cancelUnconfirmedJobId === h.calls.cancel[0])
+
+  const cancelCallsBeforeRetry = h.calls.cancel.length
+  allowCancel = true
+  const retryOut = await h.lf.cancelLongFilm()
+  assert.ok(h.calls.cancel.length > cancelCallsBeforeRetry, 'retry actually invoked cancelVideoJob again')
+  assert.equal(retryOut.segmentCancelRetried, true)
+  assert.equal(retryOut.alreadyStopped, undefined)
+  assert.equal(retryOut.cancelledWithActiveSegment, false)
+  assert.equal(retryOut.cancelUnconfirmedJobId, '')
+  assert.equal(retryOut.immediateCancel, true)
+
+  const third = await h.lf.cancelLongFilm()
+  assert.equal(third.alreadyStopped, true)
+  assert.equal(third.segmentCancelRetried, undefined)
+})
+
+test('POST /long-film/cancel route delegates to cancelLongFilm even when runner not running (segment retry)', async () => {
+  const { createRoutes: createWorkflowRoutes } = await import('../src/server/routes/workflow-routes.js')
+  const ctx = createServerContext()
+  let cancelCalls = 0
+  ctx.services.configStore = { readConfig: async () => ({}) }
+  ctx.services.telemetry = { pushState: () => undefined, diag: () => undefined }
+  ctx.services.installer = { telaInstall: { running: false } }
+  ctx.services.upscale = {}
+  ctx.services.promptProfiles = {}
+  ctx.services.llmBridge = {}
+  ctx.services.modelConfig = { PAGE_DEFS: {} }
+  ctx.services.engine = {
+    health: async () => ({ ready: false }),
+    submitJob: async () => ({}),
+    cancelVideoJob: async () => ({}),
+    pollJob: async () => ({}),
+    executeImageWork: async () => ({}),
+  }
+  ctx.services.longfilm = {
+    longFilm: { running: false },
+    longFilmSnapshot: () => ({ running: false, cancelled: true, cancelledWithActiveSegment: false }),
+    startLongFilm: async () => ({}),
+    cancelLongFilm: async () => {
+      cancelCalls += 1
+      return { running: false, cancelled: true, cancelledWithActiveSegment: false, segmentCancelRetried: true, immediateCancel: true }
+    },
+  }
+  ctx.readJsonBody = async (req) => req.body
+  ctx.sendJson = (res, code, obj) => { res.statusCode = code; res.json = obj }
+  const route = createWorkflowRoutes(ctx)
+  const res = {}
+  await route({ body: {} }, res, null, new URL('http://localhost/long-film/cancel'), '/long-film/cancel', 'POST')
+  assert.equal(cancelCalls, 1, 'route must delegate to cancelLongFilm() instead of short-circuiting on longFilm.running')
+  assert.equal(res.statusCode, 200)
+  assert.equal(res.json.segmentCancelRetried, true)
+  assert.equal(res.json.immediateCancel, true)
+})

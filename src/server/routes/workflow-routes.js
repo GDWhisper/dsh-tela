@@ -156,7 +156,11 @@ export function createRoutes(ctx) {
         const videoVaeHint = imageRoute !== 'text' && /video VAE encoder not found/i.test(message)
           ? '。图生图/改图需要视频 VAE：请在对应的图片模型版本里选择「视频 VAE」'
           : ''
-        return sendJson(res, error.status || 400, { error: message + videoVaeHint })
+        return sendJson(res, (error && (error.status || error.statusCode)) || 400, {
+          error: message + videoVaeHint,
+          code: (error && error.code) || undefined,
+          details: (error && error.details) || undefined,
+        })
       }
     }
 
@@ -336,12 +340,14 @@ export function createRoutes(ctx) {
     }
 
     if (sub === '/long-film/cancel' && method === 'POST') {
-      if (!longFilm.running) return sendJson(res, 200, Object.assign({}, longFilmSnapshot(), { alreadyStopped: true }))
       try {
         const result = await cancelLongFilm()
         return sendJson(res, 200, result)
       } catch (error) {
-        return sendJson(res, error.status || 500, { error: String((error && error.message) || error) })
+        return sendJson(res, (error && (error.status || error.statusCode)) || 500, {
+          error: String((error && error.message) || error),
+          code: (error && error.code) || undefined,
+        })
       }
     }
 

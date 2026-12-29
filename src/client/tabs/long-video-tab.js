@@ -435,11 +435,14 @@ export function renderLongVideoTab(ctx) {
             : '已取消；已完成的段落保留在视频库。'),
           longElapsedS !== null ? h('span', null, (uiLang === 'en' ? 'Elapsed ' : '已耗时 ') + formatElapsed(longElapsedS, uiLang)) : null) : null,
         longFilmInfo.cancelled && longFilmInfo.cancelledWithActiveSegment
-          ? h('div', { style: { fontSize: 11.5, color: c.warn } },
-            uiLang === 'en'
-              ? 'The current segment could not be cancelled upstream and is still rendering; use Cancel on its row in the task list.'
-              : '当前片段未能立即在引擎中停止（仍在渲染），可在上方任务列表对该任务继续点击「取消」。')
-          : null,
+          ? h('div', { style: { fontSize: 11.5, color: c.warn, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+            h('span', { style: { flex: '1 1 200px' } }, uiLang === 'en'
+              ? 'The current clip has not yet confirmed stopping on the engine. You can retry cancelling it.'
+              : '当前片段尚未确认在引擎中停止，可点击右侧按钮再次尝试取消。'),
+            h('button', {
+              type: 'button', onClick: cancelLongFilm,
+              style: Object.assign({}, smallAction, { cursor: 'pointer' }),
+            }, uiLang === 'en' ? 'Retry clip cancel' : '重试取消当前段')) : null,
         longFilmInfo.output ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
           h('span', { style: { fontSize: 12, color: c.text } },
             '已合并：' + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop())

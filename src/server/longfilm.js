@@ -13,7 +13,7 @@ export function createLongFilmService(ctx) {
     running: false, stage: '', index: 0, total: 0, currentJobId: '', error: '',
     output: '', outputName: '', clips: [], mode: '', stamp: '',
     startedAt: 0, finishedAt: 0, elapsedS: null, cancelRequested: false, cancelled: false,
-    cancelledWithActiveSegment: false,
+    cancelledWithActiveSegment: false, cancelUnconfirmedJobId: '',
     dynamic: null, prompts: [], currentPrompt: '',
   }
   // Resolver for the current runner tick sleep so /long-film/cancel wakes the loop
@@ -33,6 +33,8 @@ export function createLongFilmService(ctx) {
       outputName: longFilm.outputName, clips: longFilm.clips.slice(), mode: longFilm.mode,
       startedAt: longFilm.startedAt, finishedAt: longFilm.finishedAt, elapsedS,
       cancelRequested: longFilm.cancelRequested, cancelled: longFilm.cancelled,
+      cancelledWithActiveSegment: Boolean(longFilm.cancelledWithActiveSegment),
+      cancelUnconfirmedJobId: longFilm.cancelUnconfirmedJobId || '',
       dynamic: Boolean(longFilm.dynamic), prompts: (longFilm.prompts || []).slice(),
       currentPrompt: longFilm.currentPrompt || '',
     }
@@ -203,12 +205,14 @@ export function createLongFilmService(ctx) {
       }).catch((err) => services.telemetry.diag(`long-film history write failed: ${String((err && err.message) || err)}`))
     }
     let segmentStillActive = false
+    let segmentStillActiveJobId = ''
     const finishCancelled = () => {
       longFilm.running = false
       longFilm.finishedAt = Date.now()
       longFilm.cancelled = true
       longFilm.cancelRequested = false
       longFilm.cancelledWithActiveSegment = segmentStillActive
+      longFilm.cancelUnconfirmedJobId = segmentStillActive ? (segmentStillActiveJobId || longFilm.currentJobId || '') : ''
       longFilm.error = ''
       longFilm.currentJobId = ''
       longFilm.stage = en ? 'Canceled' : '已取消'
@@ -218,6 +222,7 @@ export function createLongFilmService(ctx) {
     }
     const cancelSegmentJob = async (jobId) => {
       segmentStillActive = false
+      segmentStillActiveJobId = ''
       if (!jobId) return
       try {
         if (services.engine.cancelVideoJob) await services.engine.cancelVideoJob(jobId)
@@ -227,6 +232,7 @@ export function createLongFilmService(ctx) {
       const rec = jobs.get(jobId)
       const st = rec && rec.snapshot && rec.snapshot.status
       segmentStillActive = Boolean(rec && st !== 'completed' && st !== 'failed' && st !== JOB_CANCELLED_STATUS)
+      segmentStillActiveJobId = segmentStillActive ? jobId : ''
     }
     const cancellableSleep = (ms) => new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -386,6 +392,7 @@ export function createLongFilmService(ctx) {
       longFilm.currentJobId = ''
       longFilm.cancelRequested = false
       longFilm.cancelledWithActiveSegment = false
+      longFilm.cancelUnconfirmedJobId = ''
       recordLongHistory('completed', {
         file: merged.name,
         path: merged.path,
@@ -407,6 +414,7 @@ export function createLongFilmService(ctx) {
       longFilm.currentJobId = ''
       longFilm.cancelRequested = false
       longFilm.cancelledWithActiveSegment = false
+      longFilm.cancelUnconfirmedJobId = ''
       longFilm.error = String((error && error.message) || error)
       longFilm.stage = en ? 'Failed' : '失败'
       recordLongHistory('failed', { completedAt: longFilm.finishedAt, error: longFilm.error })
@@ -418,7 +426,30 @@ export function createLongFilmService(ctx) {
   }
 
   async function cancelLongFilm() {
-    if (!longFilm.running) return Object.assign({}, longFilmSnapshot(), { alreadyStopped: true })
+    if (!longFilm.running) {
+      const retryId = longFilm.cancelledWithActiveSegment ? (longFilm.cancelUnconfirmedJobId || '') : ''
+      if (!retryId) return Object.assign({}, longFilmSnapshot(), { alreadyStopped: true })
+      // The long-film runner already stopped, but its current segment was never confirmed
+      // cancelled upstream (e.g. DELETE failed). Retry cancelling that specific job now.
+      let immediateCancel = false
+      if (services.engine.cancelVideoJob) {
+        try {
+          const out = await services.engine.cancelVideoJob(retryId)
+          immediateCancel = Boolean(out && out.cancelled)
+        } catch (error) {
+          services.telemetry.diag(`long-film retry cancel segment ${retryId} failed: ${String((error && error.message) || error)}`)
+        }
+      }
+      const rec = jobs.get(retryId)
+      const st = rec && rec.snapshot && rec.snapshot.status
+      const stillActive = rec
+        ? (st !== 'completed' && st !== 'failed' && st !== JOB_CANCELLED_STATUS)
+        : !immediateCancel
+      longFilm.cancelledWithActiveSegment = stillActive
+      longFilm.cancelUnconfirmedJobId = stillActive ? retryId : ''
+      services.telemetry.pushState(true)
+      return Object.assign({}, longFilmSnapshot(), { segmentCancelRetried: true, immediateCancel })
+    }
     longFilm.cancelRequested = true
     if (wakeRunCancel) {
       try { wakeRunCancel() } catch { /* already resolved */ }
@@ -452,7 +483,7 @@ export function createLongFilmService(ctx) {
       running: true, stage: en ? 'Preparing' : '准备', index: 0, total: shots.length, currentJobId: '',
       error: '', output: '', outputName: '', clips: [], mode: '', stamp: base,
       startedAt: Date.now(), finishedAt: 0, elapsedS: 0, cancelRequested: false, cancelled: false,
-      cancelledWithActiveSegment: false,
+      cancelledWithActiveSegment: false, cancelUnconfirmedJobId: '',
       dynamic, prompts: shots.map((shot) => (dynamic ? '' : String(shot.prompt || ''))),
       currentPrompt: '',
     })

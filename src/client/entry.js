@@ -2648,6 +2648,10 @@ return Boolean(
     const out = await call('POST', '/long-film/cancel', {})
     if (out && out.alreadyStopped) {
       flash(uiLang === 'en' ? 'The long video is not running' : '当前没有在运行的长视频', c.warn)
+    } else if (out && out.segmentCancelRetried) {
+      flash(out.cancelledWithActiveSegment
+        ? (uiLang === 'en' ? 'That clip still has not confirmed stopping; you can retry again' : '该片段仍未确认停止，可继续点击重试取消')
+        : (uiLang === 'en' ? 'Unconfirmed clip has been resolved; no clips are running now' : '未停止片段已处理完毕，当前没有仍在运行的片段'), c.warn)
     } else if (out && out.immediateCancel) {
       flash(uiLang === 'en' ? 'Current clip cancelled; stopping long video…' : '已取消当前片段，长视频正在停止…', c.warn)
     } else {

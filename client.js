@@ -12954,7 +12954,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         (pageId === "imgedit" || pageId === "repaint") && role === "videoVae" ? h(
           "div",
           { style: { fontSize: 11, color: c.text2, lineHeight: 1.6 } },
-          draft.kind === "ideogram4" ? "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。" : "非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。"
+          "非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。"
         ) : null,
         h(
           "div",
@@ -14782,8 +14782,13 @@ You can let the plugin move the path and save, or continue saving with the curre
           ) : null,
           longFilmInfo.cancelled && longFilmInfo.cancelledWithActiveSegment ? h(
             "div",
-            { style: { fontSize: 11.5, color: c.warn } },
-            uiLang === "en" ? "The current segment could not be cancelled upstream and is still rendering; use Cancel on its row in the task list." : "当前片段未能立即在引擎中停止（仍在渲染），可在上方任务列表对该任务继续点击「取消」。"
+            { style: { fontSize: 11.5, color: c.warn, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+            h("span", { style: { flex: "1 1 200px" } }, uiLang === "en" ? "The current clip has not yet confirmed stopping on the engine. You can retry cancelling it." : "当前片段尚未确认在引擎中停止，可点击右侧按钮再次尝试取消。"),
+            h("button", {
+              type: "button",
+              onClick: cancelLongFilm,
+              style: Object.assign({}, smallAction, { cursor: "pointer" })
+            }, uiLang === "en" ? "Retry clip cancel" : "重试取消当前段")
           ) : null,
           longFilmInfo.output ? h(
             "div",
@@ -27535,6 +27540,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const out = await call("POST", "/long-film/cancel", {});
       if (out && out.alreadyStopped) {
         flash(uiLang === "en" ? "The long video is not running" : "当前没有在运行的长视频", c.warn);
+      } else if (out && out.segmentCancelRetried) {
+        flash(out.cancelledWithActiveSegment ? uiLang === "en" ? "That clip still has not confirmed stopping; you can retry again" : "该片段仍未确认停止，可继续点击重试取消" : uiLang === "en" ? "Unconfirmed clip has been resolved; no clips are running now" : "未停止片段已处理完毕，当前没有仍在运行的片段", c.warn);
       } else if (out && out.immediateCancel) {
         flash(uiLang === "en" ? "Current clip cancelled; stopping long video…" : "已取消当前片段，长视频正在停止…", c.warn);
       } else {

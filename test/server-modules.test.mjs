@@ -492,6 +492,38 @@ test('model-config validates Ideogram 4.6 params, strips stale H3 fields, and ex
     assert.equal(stateRes.statusCode, 200)
     assert.equal(stateRes.json.modelPages.imgedit.summary.kind, 'ideogram4')
     assert.ok(stateRes.json.modelPages.imgedit.summary.fields.some((f) => f.label === 'VAE（Flux.2）'))
+
+    // POST /model-config/save must honor body.dryRun=true (never write disk) even for valid versions.
+    const drySaved = await invokeRoute('POST', '/model-config/save', {
+      page: 'imgedit',
+      dryRun: true,
+      version: {
+        name: 'Ideogram DryRun Must Not Write',
+        kind: 'ideogram4',
+        files: { checkpoint: ckpt, textEncoder: enc, imageVae: vae },
+        params: { steps: '12', sampler: 'euler' },
+      },
+    })
+    assert.equal(drySaved.statusCode, 200)
+    assert.equal(drySaved.json.saved, false)
+    const afterDryRunState = await invokeRoute('GET', '/state')
+    assert.ok(!afterDryRunState.json.modelPages.imgedit.versions.some((v) => v.name === 'Ideogram DryRun Must Not Write'))
+
+    // Invalid non-dryRun save returns HTTP 400 with code MODEL_CONFIG_INVALID and details, without writing.
+    const rejectedSave = await invokeRoute('POST', '/model-config/save', {
+      page: 'imgedit',
+      version: {
+        name: 'Ideogram Rejected Must Not Write',
+        kind: 'ideogram4',
+        files: { checkpoint: ckpt, textEncoder: enc, imageVae: vae },
+        params: { steps: '0', sampler: 'lcm' },
+      },
+    })
+    assert.equal(rejectedSave.statusCode, 400)
+    assert.equal(rejectedSave.json.code, 'MODEL_CONFIG_INVALID')
+    assert.ok(rejectedSave.json.details && Array.isArray(rejectedSave.json.details.errors))
+    const afterRejectedState = await invokeRoute('GET', '/state')
+    assert.ok(!afterRejectedState.json.modelPages.imgedit.versions.some((v) => v.name === 'Ideogram Rejected Must Not Write'))
   } finally {
     if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
     else process.env.DSH_PROFILE_DIR = prevProfile

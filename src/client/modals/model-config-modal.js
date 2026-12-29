@@ -1039,9 +1039,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       candidateSelect(role, current, (value) => setFile(role, value)),
       (pageId === 'imgedit' || pageId === 'repaint') && role === 'videoVae'
         ? h('div', { style: { fontSize: 11, color: c.text2, lineHeight: 1.6 } },
-            draft.kind === 'ideogram4'
-              ? 'Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。'
-              : '非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。')
+            '非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。')
         : null,
       h('div', { className: 'tw-file-row' },
         h('input', {

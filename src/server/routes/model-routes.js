@@ -66,10 +66,14 @@ export function createRoutes(ctx) {
       const pageId = String(body.page || '')
       if (!PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
       try {
-        const result = await saveModelVersion(pageId, body)
+        const result = await saveModelVersion(pageId, body, { dryRun: Boolean(body && body.dryRun === true) })
         return sendJson(res, 200, result)
       } catch (error) {
-        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+        return sendJson(res, (error && (error.status || error.statusCode)) || 400, {
+          error: String((error && error.message) || error),
+          code: (error && error.code) || undefined,
+          details: (error && error.details) || undefined,
+        })
       }
     }
 
@@ -81,7 +85,11 @@ export function createRoutes(ctx) {
         const result = await saveModelVersion(pageId, body, { dryRun: true })
         return sendJson(res, 200, result)
       } catch (error) {
-        return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+        return sendJson(res, (error && (error.status || error.statusCode)) || 400, {
+          error: String((error && error.message) || error),
+          code: (error && error.code) || undefined,
+          details: (error && error.details) || undefined,
+        })
       }
     }
 
