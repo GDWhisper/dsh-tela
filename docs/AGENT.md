@@ -254,7 +254,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - **即时取消与放弃**：
   - `POST /jobs/cancel { id }`：取消排队或运行中的视频任务（调上游 `DELETE /v1/videos/{id}`；上游返回 200 或已 404 时本地状态与生成历史记为 `cancelled` 且不触发失败 toast；并发重复点击合并为一次取消）。若任务已完成返回 `{ cancelled: false, alreadyCompleted: true }` 并保留成片；上游 409/502 或网络异常时不伪标已取消，先清本地取消标记并刷新真实状态后返回错误。
   - `POST /discard { id }`：只清理终态任务（含 `cancelled`）；非终态任务返回 409 `JOB_STILL_ACTIVE` 且不发上游 `DELETE`、不删本地记录。终态任务即使引擎不可达也会移除本地记录并返回 `{ discarded: true, engineCleaned, engine }`（`engineCleaned: false` 表示引擎临时文件未清到）。
-  - `POST /long-film/cancel`：立即取消当前分段并停止后续分段；未在运行时返回 `{ alreadyStopped: true }`，运行中返回即时取消结果。
+  - `POST /long-film/cancel`：立即取消当前分段并停止后续分段；未在运行且无未确认停止的分段时返回 `{ alreadyStopped: true }`。若当前分段未确认停止（快照 `cancelledWithActiveSegment: true`、`cancelUnconfirmedJobId` 带分段任务 ID），长视频页会显示「重试取消当前段」按钮，再次调用本接口会针对该分段重试取消并返回 `segmentCancelRetried: true`。
 
 ### 7.1 人物替换 / 场景替换（Viggle Remake）
 
@@ -287,7 +287,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - 动态开始和后台执行：
   - `POST /long-film/start { shots[], name, lang, dynamic? }`。有 `dynamic: { plan, mode, idea, promptProfileId }` 时，服务端重新校验计划，把每段 `shot.frames` 设为计划帧数；`shots` 数量必须和计划一致。每段 `size` 仍需由前端给出。
   - `longFilm` 状态新增 `prompts`、`currentPrompt` 和布尔 `dynamic`；前端生成中显示阶段，完成后可展开「本轮实际提示词」。
-  - 执行：动态首段首帧只在 `firstframe` 模式使用用户首帧；每段完成后保存并 `extractLastFrameFile` 取真实最后帧，作为下一段首帧，同时送入下一段提示词写作。全部完成后 `concatVideos` 合并。取帧/合并命令不变；取消改为即时生效（`POST /long-film/cancel` 立即取消当前分段上游任务、唤醒睡眠定时器并停止后续分段，已完成段落保留；若上游未确认当前分段已停止，界面如实提示当前段可能仍在生成中且可再次取消）。
+  - 执行：动态首段首帧只在 `firstframe` 模式使用用户首帧；每段完成后保存并 `extractLastFrameFile` 取真实最后帧，作为下一段首帧，同时送入下一段提示词写作。全部完成后 `concatVideos` 合并。取帧/合并命令不变；取消改为即时生效（`POST /long-film/cancel` 立即取消当前分段上游任务、唤醒睡眠定时器并停止后续分段，已完成段落保留；若上游未确认当前分段已停止，界面如实提示当前段尚未确认停止并给出「重试取消当前段」按钮，点击后再次调用 `/long-film/cancel` 重试取消该分段）。
 - 手动分镜保留原有从长文拆分/逐段编辑/首帧可选流程；UI 每段秒数输入限制 0.2–15（实际帧数按 `17n+5` 取整）。
 - 旧 `POST /long-video/prompt` 单次长文端点已移除；自动模式通过 `/long-video/plan` 先规划，再在 `/long-film/start` 的运行过程里逐段写提示词。手动分镜只保留手动编辑、拆分和片段提示词生成。
 
