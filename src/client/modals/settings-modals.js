@@ -305,7 +305,7 @@ export function renderEngineSettingsModal(ctx) {
 }
 
 export function renderWorkbenchSettingsModal(ctx) {
-  const { busy, refresh, run, setWorkbenchSettingsOpen, state, toggleImageTools, workbenchSettingsOpen } = ctx
+  const { busy, devMode, refresh, run, setWorkbenchSettingsOpen, state, toggleImageTools, workbenchSettingsOpen } = ctx
   if (workbenchSettingsOpen) {
       const wt = (zh, en) => (uiLang === 'en' ? en : zh)
       const autoSaveOn = Boolean(state && state.autoSave)
@@ -395,6 +395,48 @@ export function renderWorkbenchSettingsModal(ctx) {
           () => toggleImageTools(),
           busy || checking || !imgToolsInfo || imgToolsBusy)
       })(),
+      devMode ? (() => {
+        const dev = devMode.developer || {}
+        const verified = Boolean(dev.verified)
+        const loginLabel = dev.login ? '@' + dev.login : ''
+        return rawH('div', { className: 'tw-entry-setting' },
+          rawH('div', { className: 'tw-entry-setting-text' },
+            rawH('div', { className: 'tw-entry-setting-title', style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+              wt('开发者模式', 'Developer mode'),
+              verified
+                ? rawH('span', { className: 'tw-dev-status-badge' },
+                  loginLabel ? wt('已验证 · ', 'Verified · ') + loginLabel : wt('已验证', 'Verified'))
+                : null),
+            rawH('div', { className: 'tw-entry-setting-desc' },
+              verified
+                ? wt('已解锁灵感库内容安全设置；退出后恢复 SFW 安全模式。',
+                    'Content safety (SFW / 18+) settings are visible in Inspiration; exiting locks SFW safe mode back on.')
+                : wt('验证 GitHub Star 后解锁灵感库内容安全设置（仅本次运行有效）。',
+                    'Verify a GitHub star to reveal content safety (SFW / 18+) settings in Inspiration. Session-only.'))),
+          verified
+            ? rawH('button', {
+              type: 'button',
+              className: 'tw-btn tw-dev-exit-btn',
+              onClick: () => devMode.exitDeveloperMode(),
+              style: {
+                flex: '0 0 auto', height: 32, padding: '0 12px', borderRadius: 8, fontSize: 12,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', whiteSpace: 'nowrap', boxSizing: 'border-box',
+              },
+            }, wt('退出并锁定', 'Exit & lock'))
+            : rawH('button', {
+              type: 'button',
+              className: 'tw-btn',
+              onClick: () => devMode.openDeveloperDialog(),
+              style: {
+                flex: '0 0 auto', height: 32, padding: '0 12px', borderRadius: 8, fontSize: 12,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', whiteSpace: 'nowrap', boxSizing: 'border-box',
+                border: '1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent)',
+                background: c.layer2, color: c.text,
+              },
+            }, wt('验证开启', 'Verify')))
+      })() : null,
       rawH('div', { style: { display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12 } },
         button(wt('完成', 'Done'), () => setWorkbenchSettingsOpen(false), { primary: true }))))
   }

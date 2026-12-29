@@ -25,6 +25,17 @@ function ZoomInIcon({ size = 16, strokeWidth = 1.9 } = {}) {
   h('path', { d: 'M8 10.5 H13 M10.5 8 V13' }))
 }
 
+function LockIcon({ size = 16, style } = {}) {
+  return h('svg', {
+    viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': true, focusable: 'false',
+    fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+    style: Object.assign({ display: 'block', flex: '0 0 auto' }, style || null),
+  },
+  h('rect', { x: 5, y: 10.5, width: 14, height: 9.5, rx: 2.2 }),
+  h('path', { d: 'M8.5 10.5V7.7a3.5 3.5 0 0 1 7 0v2.8' }),
+  h('path', { d: 'M12 14.4v2.1' }))
+}
+
 const chip = (label, tone) => h('span', {
   style: {
     display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 9px',
@@ -472,6 +483,7 @@ function JobRow({ job, onSave, onPreview, onDiscard, onReveal, onContinue }) {
 export {
   Icon,
   ZoomInIcon,
+  LockIcon,
   chip,
   button,
   field,

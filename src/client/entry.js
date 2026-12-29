@@ -114,6 +114,7 @@ import { renderInspirationTab } from './tabs/inspiration-tab.js'
 import { MetaDetailModal } from './modals/meta-detail-modal.js'
 import { renderPresetModal } from './modals/preset-modal.js'
 import { renderEngineSettingsModal, renderWorkbenchSettingsModal } from './modals/settings-modals.js'
+import { renderDeveloperModeModal, useDeveloperMode } from './modals/developer-mode-modal.js'
 import { renderLlmModal } from './modals/llm-modal.js'
 
 
@@ -815,6 +816,7 @@ return Boolean(
     const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6000 : 2600)
     return () => clearTimeout(timer)
   }, [toast])
+  const devMode = useDeveloperMode({ flash })
   const [state, setState] = React.useState(null)
   const [promptPrefs, setPromptPrefs] = React.useState(loadPromptPrefs)
   const [promptManager, setPromptManager] = React.useState(null)
@@ -3480,7 +3482,8 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     || comfyDirHint || zoom || (redrawMaskOpen && imageRedrawSource) || helpModal
     || mergeList || presetCloseOpen || modelConfigHome || modelEditor
     || promptManager || imageTemplateManager || preflight || clearOpen
-    || reloadConfirmOpen || pendingDelete || pendingImageDelete,
+    || reloadConfirmOpen || pendingDelete || pendingImageDelete
+    || workbenchSettingsOpen || devMode.devDialogOpen,
   )
   const remakeToolOverlay = tab === 'remake' && remakeTool
     ? h('div', {
@@ -3602,7 +3605,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     startLongFilm, state, submitShot, suggestLlmRoute, toggleImageSelected, toggleImageTools,
     toggleSelected, undoMap, updateProviderDraft, uploadLongFirst, upscaleExtra,
     upscaleLibraryImages, upscaleSel, upscaleSourceKind, upscalesActiveNow, videoAudioMeta,
-    workInProgress, workbenchSettingsOpen,
+    workInProgress, workbenchSettingsOpen, devMode,
   }
   const { shotCard, shotTasks, addBlock } = createShotTabRenderers(panelViewCtx)
   const { imageView, imageLibraryView } = createImageTabRenderers(panelViewCtx)
@@ -4058,6 +4061,8 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
         onZoom: (target) => setZoom(target),
         getActiveDraftPaths: collectActiveDraftPaths,
         usedTick: inspUsedTick,
+        devMode,
+        onOpenWorkbenchSettings: () => setWorkbenchSettingsOpen(true),
       }) : null,
   tab === 'feature' ? longVideoView() : null,
   tab === 'image' ? imageView('text') : null,
@@ -4139,6 +4144,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     renderPresetModal(panelViewCtx),
     renderEngineSettingsModal(panelViewCtx),
     renderWorkbenchSettingsModal(panelViewCtx),
+    renderDeveloperModeModal(devMode),
     renderLlmModal(panelViewCtx),
     llmDeleteConfirm ? h(ConfirmDialog, {
       title: uiLang === 'en' ? 'Delete custom provider?' : '删除自定义提供方？',
