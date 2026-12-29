@@ -21,6 +21,13 @@ import {
   checkLoraItemRules,
   checkLoraGroupRules,
 } from './lora-rules.js'
+import {
+  checkInferenceRules,
+  extraArgsInferenceParams,
+  presetLinesToParams,
+  normalizeKnotText,
+  knotsValid,
+} from './inference-rules.js'
 
 export function createModelConfigService(ctx) {
   const { env, paths, engine, jobs, state, services } = ctx
@@ -106,30 +113,6 @@ export function createModelConfigService(ctx) {
       keys[line.slice(0, at).trim()] = line.slice(at + 1).trim()
     }
     return keys
-  }
-
-  function normalizeKnotText(value) {
-    const parts = String(value === undefined || value === null ? '' : value)
-      .split(',')
-      .map((item) => item.trim())
-    // Tela splits on commas and then parses every item, including an empty tail.
-    // Reject empties here and normalize accepted numeric spellings for the preset.
-    if (parts.length < 2 || parts.some((item) => !/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(item))) {
-      return ''
-    }
-    const numbers = parts.map((item) => Number(item))
-    if (numbers.some((n) => !Number.isFinite(n))) return ''
-    return numbers.map((n) => String(n)).join(',')
-  }
-
-  function knotsValid(value) {
-    const normalized = normalizeKnotText(value)
-    if (!normalized) return false
-    const parts = normalized.split(',').map((item) => Number(item))
-    if (parts.length < 2 || parts.some((n) => !Number.isFinite(n) || n < 0 || n > 1)) return false
-    if (Math.abs(parts[parts.length - 1]) > 1e-9) return false
-    for (let i = 1; i < parts.length; i += 1) if (!(parts[i] < parts[i - 1])) return false
-    return true
   }
 
   function buildPresetText(target, keys) {
@@ -601,8 +584,10 @@ export function createModelConfigService(ctx) {
 
   function requiredRolesFor(pageId, version) {
     if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
-    if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
-      return ['checkpoint', 'textEncoder', 'imageVae']
+    if (isIdeogramKind(pageId, version && version.kind)) return ['checkpoint', 'textEncoder', 'imageVae']
+    if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
+    if (pageId === 'imgedit' || pageId === 'repaint') {
+      return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
     }
     if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
       return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
@@ -1379,6 +1364,8 @@ export function createModelConfigService(ctx) {
         })
       }
     }
+    const globalConfig = await services.configStore.readConfig().catch(() => ({}))
+    const globalExtraArgs = globalConfig && globalConfig.engineOptions ? globalConfig.engineOptions.extraArgs : ''
     if (pageId === 'fl' && version.kind === 'dwd') {
       const addDwdError = (role, roleLabel, message, path = '') => {
         errors.push({ role, roleLabel, message, path })
@@ -1431,10 +1418,8 @@ export function createModelConfigService(ctx) {
 
       // Global extraArgs --window-frames also reaches serve startup and would
       // hit upstream "render_windowed does not support --dwd-adapter" (pack.cpp).
-      const configNow = await services.configStore.readConfig().catch(() => ({}))
-      const extraArgsRaw = configNow && configNow.engineOptions ? configNow.engineOptions.extraArgs : ''
       let extraTokens = []
-      try { extraTokens = tokenizeExtraArgs(extraArgsRaw) } catch { extraTokens = [] }
+      try { extraTokens = tokenizeExtraArgs(globalExtraArgs) } catch { extraTokens = [] }
       for (let i = 0; i < extraTokens.length - 1; i += 1) {
         if (extraTokens[i] === '--window-frames' && Number(extraTokens[i + 1]) > 0) {
           addDwdError('window-frames', '窗口化 (window-frames)', 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）')
@@ -1446,11 +1431,8 @@ export function createModelConfigService(ctx) {
         // Ideogram 4.6 parameter rules are validated below across all image pages.
       } else {
       const p = version.params || {}
-      if (p.knots && !normalizeKnotText(p.knots)) {
+      if (p.knots && !knotsValid(p.knots)) {
         errors.push({ role: 'knots', roleLabel: 'Sigma 值', message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）', path: '' })
-      }
-      if (p.cfg !== undefined && String(p.cfg).trim() !== '' && !(Number.isFinite(Number(p.cfg)) && Number(p.cfg) >= 0)) {
-        errors.push({ role: 'cfg', roleLabel: 'CFG', message: 'CFG 必须是非负数字', path: '' })
       }
       if (p['keyframe-until'] !== undefined && String(p['keyframe-until']).trim() !== ''
         && !(Number.isFinite(Number(p['keyframe-until'])) && Number(p['keyframe-until']) >= 0 && Number(p['keyframe-until']) <= 1)) {
@@ -1481,6 +1463,27 @@ export function createModelConfigService(ctx) {
       const cfgText = String(p.cfg === undefined || p.cfg === null ? '' : p.cfg).trim()
       if (cfgText && !(Number.isFinite(Number(cfgText)) && Math.abs(Number(cfgText) - 1) < 1e-6)) {
         errors.push({ role: 'cfg', roleLabel: 'CFG', message: 'Ideogram 4.6 是 CFG-free 模型，CFG 必须为 1.0（或留空）', path: '' })
+      }
+    }
+    // Cross-parameter rules run against the effective runtime preset (plus global
+    // extraArgs which are appended after --preset), so ignored legacy params from
+    // DWD/Pika/latent recipes never produce false positives.
+    const extraInference = extraArgsInferenceParams(globalExtraArgs)
+    const effectiveParams = Object.assign(
+      {},
+      presetLinesToParams(services.engine.versionPresetLines(pageId, version)),
+      extraInference,
+    )
+    const sourceParams = Object.assign({}, version.params || {}, extraInference)
+    const crossRules = checkInferenceRules({
+      pageId,
+      kind: version.kind,
+      params: effectiveParams,
+      rawParams: sourceParams,
+    })
+    for (const item of crossRules.errors) {
+      if (!errors.some((existing) => existing.role === item.role && existing.message === item.message)) {
+        errors.push(item)
       }
     }
     // Upscaler and its VAE are a pair; a mismatch would only fail after model
@@ -1656,7 +1659,10 @@ export function createModelConfigService(ctx) {
     }
     if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
       const ideogram = isIdeogramKind(pageId, version.kind)
-      for (const role of ['checkpoint', 'textEncoder', 'imageVae']) {
+      const summaryRoles = !ideogram && (pageId === 'imgedit' || pageId === 'repaint')
+        ? ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+        : ['checkpoint', 'textEncoder', 'imageVae']
+      for (const role of summaryRoles) {
         const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
         fields.push({
           label: (ideogram && role === 'imageVae') ? 'VAE（Flux.2）' : ROLE_LABELS[role],

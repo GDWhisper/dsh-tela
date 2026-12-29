@@ -429,7 +429,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'checkpoint', required: true },
       { role: 'textEncoder', required: true },
       { role: 'imageVae', required: true },
-      { role: 'videoVae', required: false },
+      { role: 'videoVae', required: true },
     ]
   }
   return [

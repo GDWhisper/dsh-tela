@@ -152,6 +152,17 @@ test('buildRecommendedStacks matches GPU support and picks Ostris image VAE and 
   assert.equal(imgeditInt8.partial, true)
   assert.deepEqual(imgeditInt8.missingRoles, ['videoVae'])
 
+  // repaint also requires videoVae for canvas/base-image encoding
+  const repaintNoVideoVae = buildRecommendedStacks('repaint', 'ref2va', {
+    ...SAMPLE_CANDIDATES,
+    videoVae: [],
+  }, rtx4090)
+  const repaintInt8 = repaintNoVideoVae.find((s) => s.id === 'int8')
+  assert.equal(repaintInt8.ready, false)
+  assert.equal(repaintInt8.partial, true)
+  assert.deepEqual(repaintInt8.missingRoles, ['videoVae'])
+  assert.equal(repaintInt8.requiredCount, 4)
+
   // upscale stacks
   const upStacks = buildRecommendedStacks('upscale', 'relayvsr', SAMPLE_CANDIDATES, rtx4090)
   assert.equal(upStacks.length, 2)
@@ -230,7 +241,7 @@ test('analyzeVersionCompatibility blocks Comfy-Org NVFP4 H3-Image, non-Blackwell
   assert.equal(badUpscale.errors.length, 1)
   assert.match(badUpscale.errors[0].message, /RelayVSR.*SeedVR2/)
 
-  // Soft warnings: mixed precision + wrong LoRA variant + missing imgedit videoVae
+  // Soft warnings: mixed precision + wrong LoRA variant; missing videoVae is a required-role error, not a soft warning
   const mixed = analyzeVersionCompatibility('fl', {
     kind: 'pika',
     files: {
@@ -254,7 +265,7 @@ test('analyzeVersionCompatibility blocks Comfy-Org NVFP4 H3-Image, non-Blackwell
     },
   }, rtx4090)
   assert.equal(imgEditNoVideoVae.errors.length, 0)
-  assert.ok(imgEditNoVideoVae.warnings.some((w) => /video VAE encoder not found/.test(w.message)))
+  assert.ok(!imgEditNoVideoVae.warnings.some((w) => w.role === 'videoVae'))
   assert.ok(imgEditNoVideoVae.warnings.some((w) => /ostris/.test(w.message)))
 })
 

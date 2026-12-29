@@ -3,6 +3,13 @@ import { FIXED_I18N_MESSAGES } from './en-dict.js'
 
 export function createDynamicRules(translateString) {
   const DYNAMIC_RULES = [
+    [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '
+      + match[1].split('；').map((part) => {
+        const idx = part.indexOf('：')
+        return idx > 0
+          ? translateString(part.slice(0, idx), false) + ': ' + translateString(part.slice(idx + 1), false)
+          : translateString(part, false)
+      }).join('; ')],
     [/^生成第 (\d+) 段$/, (match) => 'Generating clip ' + match[1]],
     [/^保存第 (\d+) 段$/, (match) => 'Saving clip ' + match[1]],
     [/^提取第 (\d+) 段尾帧$/, (match) => 'Extracting the last frame of clip ' + match[1]],

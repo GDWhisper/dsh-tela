@@ -623,9 +623,8 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
   }
 
   const roles = stackRolesFor(pageId, kind)
-  // For imgedit, videoVae is required by Tela for latent reference-image encoding;
-  // keep it part of readiness so a stack missing videoVae does not claim to be fully ready.
-  const optionalRoles = new Set(pageId === 'repaint' ? ['videoVae'] : [])
+  // Non-Ideogram imgedit and repaint both encode reference/canvas media through
+  // the H3 Video VAE encoder, so videoVae is required for every stack's readiness.
   const stacks = []
 
   for (const tier of TIER_ORDER) {
@@ -643,7 +642,7 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
       files[role] = picked ? picked.path : ''
       if (picked) {
         foundCount += 1
-      } else if (!optionalRoles.has(role)) {
+      } else {
         missingRoles.push(role)
       }
     }
@@ -660,7 +659,7 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
       }
     }
 
-    const requiredCount = roles.filter((r) => !optionalRoles.has(r)).length
+    const requiredCount = roles.length
     stacks.push({
       id: tier,
       tier,
@@ -756,7 +755,6 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
 
   const ckpt = String(files.checkpoint || '').trim()
   const textEnc = String(files.textEncoder || '').trim()
-  const videoVae = String(files.videoVae || '').trim()
   const imageVae = String(files.imageVae || '').trim()
   const ckptTier = detectPrecisionTier(ckpt)
   const textTier = detectPrecisionTier(textEnc)
@@ -853,17 +851,10 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
     }
   }
 
-  // 4. Soft warning: imgedit / repaint without videoVae (needed for reference image encoding).
-  if (!ideogram && pageId === 'imgedit' && !videoVae) {
-    warnings.push({
-      role: 'videoVae',
-      roleLabel: '视频 VAE',
-      path: '',
-      message: '图生图带参考图编辑时，Tela 需要 H3 视频 VAE 来编码参考图；留空会在提交参考图时报错（video VAE encoder not found）。',
-    })
-  }
+  // Note: missing videoVae on non-Ideogram imgedit / repaint is a hard missing-role
+  // error owned by requiredRolesFor / validateVersion, not a soft compatibility warning.
 
-  // 5. Soft warning: checkpoint vs text encoder precision mismatch (allowed by Tela, worth flagging).
+  // 4. Soft warning: checkpoint vs text encoder precision mismatch (allowed by Tela, worth flagging).
   const compareTiers = ideogram ? IDEOGRAM_TIER_ORDER : TIER_ORDER
   const compareMeta = ideogram ? IDEOGRAM_TIER_META : TIER_META
   if (ckptTier && textTier && compareTiers.includes(ckptTier) && compareTiers.includes(textTier) && ckptTier !== textTier) {

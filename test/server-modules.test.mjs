@@ -753,3 +753,281 @@ test('DWD validation enforces tensor pruned/audio, 2/4/8 steps, window conflicts
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('model-config check enforces spectral/guidance/slg/cfg/knots cross rules and required videoVae on imgedit/repaint', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-inf-val-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const writeTensors = async (name, keys) => {
+    const headerObj = {}
+    for (const k of keys) headerObj[k] = { dtype: 'F16', shape: [1], data_offsets: [0, 2] }
+    const header = Buffer.from(JSON.stringify(headerObj), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(header.length), 0)
+    const file = path.join(tmpDir, name)
+    await fsp.writeFile(file, Buffer.concat([len, header, Buffer.alloc(2)]))
+    return file
+  }
+  try {
+    const emptyPages = {}
+    for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
+      emptyPages[p] = { activeVersionId: '', versions: [] }
+    }
+    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+      schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages,
+    }), 'utf8')
+    const ckpt = await writeTensors('minimax_h3_fl2va_pruned_int8_convrot.safetensors', ['adaln_t_table', 'audio_patch_proj.weight'])
+    const h3ImgCkpt = await writeTensors('minimax_h3_image_pruned_int8_convrot.safetensors', ['adaln_t_table'])
+    const enc = await writeTensors('qwen3vl_32b_minimax_h3_int8_convrot.safetensors', ['model.embed_tokens.weight'])
+    const vvae = await writeTensors('minimax_h3_video_vae_int8_convrot.safetensors', ['encoder.conv.weight'])
+    const avae = await writeTensors('minimax_h3_audio_vae_fp32.safetensors', ['audio_enc.weight'])
+    const ivae = await writeTensors('ostris_h3_image_vae_fp16.safetensors', ['dec.weight'])
+
+    const check = async (page, version) => {
+      const input = (page === 'fl' || page === 'ref') && version.kind === 'standard'
+        ? { scheduleMode: 'steps', ...version, params: { steps: '25', ...(version.params || {}) } }
+        : version
+      const res = await invokeRoute('POST', '/model-config/check', { page, version: input })
+      assert.equal(res.statusCode, 200, res.raw)
+      return res.json.version
+    }
+
+    const flFiles = { checkpoint: ckpt, textEncoder: enc, videoVae: vvae, audioVae: avae }
+
+    // Clean spectral preset on H3 FL2VA (default sampler lcm / euler) is accepted.
+    const cleanSpectral = await check('fl', { name: 'Spectral OK', kind: 'standard', files: flFiles, loras: [], params: { steps: '28', sampler: 'euler', spectral: 'on' } })
+    assert.equal(cleanSpectral.validation.ok, true, JSON.stringify(cleanSpectral.validation.errors))
+
+    // Spectral conflicts with latent-upscaler (kind latent) and guidance without cfg>1.
+    const latentSpectral = await check('fl', {
+      name: 'Latent Spectral', kind: 'latent', files: Object.assign({}, flFiles),
+      loras: [], latentPlan: '6', latentRecipe: 'h3', params: { spectral: 'on' },
+    })
+    assert.equal(latentSpectral.validation.ok, false)
+    assert.ok(latentSpectral.validation.errors.some((e) => /spectral/.test(e.message) && /latent-upscaler|潜空间放大/.test(e.message)))
+
+    const guidLowCfg = await check('fl', {
+      name: 'Guidance low cfg', kind: 'standard', files: flFiles, loras: [],
+      params: { steps: '25', guidance: 'zero-star', cfg: '1.0' },
+    })
+    assert.equal(guidLowCfg.validation.ok, false)
+    assert.ok(guidLowCfg.validation.errors.some((e) => e.role === 'guidance'))
+
+    const guidNeedNeg = await check('fl', {
+      name: 'Guidance no neg', kind: 'standard', files: flFiles, loras: [],
+      params: { steps: '25', guidance: 'zero-star', cfg: '4.0', 'prompt-neg': '' },
+    })
+    assert.equal(guidNeedNeg.validation.ok, false)
+    assert.ok(guidNeedNeg.validation.errors.some((e) => e.role === 'prompt-neg'))
+
+    const guidOk = await check('fl', {
+      name: 'Guidance ok', kind: 'standard', files: flFiles, loras: [],
+      params: { steps: '25', guidance: 'zero-star', cfg: '4.0', 'prompt-neg': 'blurry, low quality' },
+    })
+    assert.equal(guidOk.validation.ok, true, JSON.stringify(guidOk.validation.errors))
+
+    // remake/scene/repaint knots now require knotsValid (strictly decreasing, [0,1], ending in 0).
+    for (const page of ['remake', 'scene']) {
+      const badKnots = await check(page, {
+        name: page + ' bad knots', kind: 'standard',
+        files: flFiles, loras: [],
+        params: { remake: 'on', sampler: 'euler', cfg: '1.0', knots: '1.0,0.8,0.5', 'keyframe-until': '0.9' },
+      })
+      assert.equal(badKnots.validation.ok, false)
+      assert.ok(badKnots.validation.errors.some((e) => e.role === 'knots'), page)
+    }
+    const repaintBadKnots = await check('repaint', {
+      name: 'Repaint bad knots', kind: 'ref2va',
+      files: { checkpoint: ckpt, textEncoder: enc, imageVae: ivae, videoVae: vvae },
+      loras: [], params: { sampler: 'lcm', knots: '1.2,0.8,0', cfg: '1.0' },
+    })
+    assert.ok(repaintBadKnots.validation.errors.some((e) => e.role === 'knots'))
+
+    // remake with default remake=on + keyframe-until=0.9 rejects spectral.
+    const remakeSpectral = await check('remake', {
+      name: 'Remake spectral', kind: 'standard', files: flFiles, loras: [],
+      params: { remake: 'on', sampler: 'euler', cfg: '1.0', knots: '1.0,0.8,0', 'keyframe-until': '0.9', spectral: 'on' },
+    })
+    assert.equal(remakeSpectral.validation.ok, false)
+    assert.ok(remakeSpectral.validation.errors.some((e) => /spectral/.test(e.message)))
+
+    // Global extraArgs --window-frames conflicts with spectral=on on H3 FL2VA.
+    const s1 = await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '--window-frames 120' } })
+    assert.equal(s1.statusCode, 200, s1.raw)
+    try {
+      const extraWin = await check('fl', { name: 'Spectral plus extra window', kind: 'standard', files: flFiles, loras: [], params: { steps: '25', spectral: 'on' } })
+      assert.equal(extraWin.validation.ok, false)
+      assert.ok(extraWin.validation.errors.some((e) => /window-frames/.test(e.message)))
+    } finally {
+      await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '' } })
+    }
+
+    // Ideogram rejects spectral, guidance, and slg even via direct API payloads.
+    const ideoCkpt = await writeTensors('ideogram_4.6_int8_convrot.safetensors', ['embed_image_indicator.weight'])
+    const ideoEnc = await writeTensors('qwen3vl_8b_int8_convrot.safetensors', ['model.embed_tokens.weight'])
+    const fluxVae = await writeTensors('flux2-vae.safetensors', ['decoder.conv_in.bias'])
+    const ideoSpec = await check('imgedit', {
+      name: 'Ideo spectral', kind: 'ideogram4',
+      files: { checkpoint: ideoCkpt, textEncoder: ideoEnc, imageVae: fluxVae },
+      loras: [], params: { spectral: 'on', guidance: 'linear' },
+    })
+    assert.equal(ideoSpec.validation.ok, false)
+    assert.ok(ideoSpec.validation.errors.some((e) => e.role === 'spectral'))
+    assert.ok(ideoSpec.validation.errors.some((e) => e.role === 'guidance'))
+
+    // DWD ignores leftover sampler/knots from prior kind in version.params: spectral=on uses effective piflow and no knots.
+    const adapter = await writeTensors('pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors', ['dwd_norm_out.linear.weight'])
+    const dwdSpec = await check('fl', {
+      name: 'DWD with spectral', kind: 'dwd',
+      files: { checkpoint: ckpt, textEncoder: enc, audioVae: avae, dwdAdapter: adapter },
+      loras: [], params: { sampler: 'er_sde', knots: '0.3,0.1', spectral: 'on' },
+    })
+    assert.equal(dwdSpec.validation.ok, true, JSON.stringify(dwdSpec.validation.errors))
+
+    // videoVae required for non-Ideogram imgedit and repaint, not for Ideogram or image.
+    for (const [page, kind, files] of [
+      ['imgedit', 'image', { checkpoint: h3ImgCkpt, textEncoder: enc, imageVae: ivae, videoVae: '' }],
+      ['repaint', 'ref2va', { checkpoint: ckpt, textEncoder: enc, imageVae: ivae, videoVae: '' }],
+    ]) {
+      const missingVvae = await check(page, { name: page + ' no vvae', kind, files, loras: [], params: {} })
+      assert.equal(missingVvae.validation.ok, false, page)
+      assert.ok(missingVvae.validation.requiredRoles.includes('videoVae'))
+      assert.equal(missingVvae.validation.results.videoVae.state, 'missing')
+      assert.ok(missingVvae.validation.errors.some((e) => e.role === 'videoVae'))
+      assert.ok(!missingVvae.validation.warnings.some((w) => w.role === 'videoVae'))
+      assert.ok(!missingVvae.validation.confirmRequired.some((c) => c.role === 'videoVae'))
+    }
+
+    // Valid imgedit with videoVae passes and shows videoVae in 6-cell summary card.
+    const savedImgedit = await invokeRoute('POST', '/model-config/save', {
+      page: 'imgedit', activate: true,
+      version: {
+        name: 'ImgEdit ready', kind: 'image',
+        files: { checkpoint: h3ImgCkpt, textEncoder: enc, imageVae: ivae, videoVae: vvae },
+        loras: [], params: {},
+      },
+    })
+    assert.equal(savedImgedit.statusCode, 200, savedImgedit.raw)
+    assert.equal(savedImgedit.json.version.validation.ok, true, JSON.stringify(savedImgedit.json.version.validation.errors))
+    const stateRes = await invokeRoute('GET', '/state')
+    const summaryFields = stateRes.json.modelPages.imgedit.summary.fields
+    const vvaeCard = summaryFields.find((f) => f.role === 'videoVae')
+    assert.ok(vvaeCard && vvaeCard.state === 'ok')
+
+    // versionPresetLines normalizes knots spaces on remake/repaint so Tela from_chars parses them.
+    const localCtx = createServerContext()
+    const localEngine = createEngineService(localCtx)
+    const lines = localEngine.versionPresetLines('remake', {
+      kind: 'standard', files: flFiles, params: { knots: '1.0, 0.8, 0' },
+    })
+    assert.ok(lines.includes('knots=1,0.8,0'), JSON.stringify(lines))
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('submitJob and generateImage preflight reject invalid spectral combinations before calling upstream engine', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-inf-job-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const prevFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, opts) => {
+    calls.push({ url: String(url), opts })
+    if (String(url).endsWith('/v1/videos')) {
+      return {
+        ok: true,
+        json: async () => ({ id: 'vid-preflight-1', size: '736x1312', frames: 22, seconds: 1 }),
+      }
+    }
+    if (String(url).includes('/v1/images/')) {
+      const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex'), Buffer.alloc(16)])
+      return { ok: true, json: async () => ({ data: [{ b64_json: png.toString('base64') }] }) }
+    }
+    return { ok: false, status: 404, json: async () => ({}) }
+  }
+  try {
+    const ctx = createServerContext()
+    ctx.state.OUTPUT_DIR = path.join(tmpDir, 'out')
+    ctx.state.INDEX_FILE = path.join(tmpDir, 'library.json')
+    ctx.state.SPILL_DIR = path.join(tmpDir, 'spill')
+    ctx.services.telemetry = { diag: () => undefined, pushLog: () => undefined, pushState: () => undefined }
+    ctx.services.history = {
+      newHistoryId: () => 'img_preflight_1',
+      recordHistory: async () => undefined,
+      readIndex: async () => ({}),
+      writeIndexEntry: async () => undefined,
+    }
+    const versionConflict = {
+      id: 'vConflict', name: 'Bad spectral', kind: 'standard', scheduleMode: 'steps',
+      files: { checkpoint: path.join(tmpDir, 'ckpt.safetensors'), textEncoder: path.join(tmpDir, 'enc.safetensors'), videoVae: path.join(tmpDir, 'vvae.safetensors'), audioVae: path.join(tmpDir, 'avae.safetensors') },
+      loras: [], params: { steps: '25', spectral: 'on', guidance: 'zero-star', cfg: '4.0', 'prompt-neg': 'neg' },
+    }
+    const versionClean = Object.assign({}, versionConflict, { id: 'vClean', name: 'Clean', params: { steps: '25' } })
+    const versionRepaintSpec = Object.assign({}, versionConflict, { id: 'vRepSpec', name: 'Repaint spectral', kind: 'ref2va', params: { sampler: 'lcm', spectral: 'on' } })
+    const versionImgSpec = {
+      id: 'vImgSpec', name: 'H3 image spectral', kind: 'image',
+      files: { checkpoint: path.join(tmpDir, 'h3img.safetensors'), textEncoder: path.join(tmpDir, 'enc.safetensors'), imageVae: path.join(tmpDir, 'ivae.safetensors') },
+      loras: [], params: { spectral: 'on', sampler: 'euler', steps: '28' },
+    }
+    const config = {
+      engineOptions: {},
+      pageConfigs: {
+        fl: { activeVersionId: 'vConflict', versions: [versionConflict, versionClean] },
+        repaint: { activeVersionId: 'vRepSpec', versions: [versionRepaintSpec] },
+        image: { activeVersionId: 'vImgSpec', versions: [versionImgSpec] },
+      },
+    }
+    ctx.services.configStore = { readConfig: async () => config }
+    ctx.services.modelConfig = {
+      MODEL_PATH_KEYS: ['checkpoint'],
+      pageVersionFor: (cfg, pageId, versionId) => {
+        const pg = cfg && cfg.pageConfigs ? cfg.pageConfigs[pageId] : null
+        if (!pg || !Array.isArray(pg.versions)) return null
+        return versionId ? (pg.versions.find((v) => v.id === versionId) || null) : pg.versions[0]
+      },
+    }
+    const service = createEngineService(ctx)
+    ctx.engine.session = { pageId: 'fl', versionId: 'vConflict', kind: 'standard' }
+    await assert.rejects(
+      service.submitJob({ page: 'fl', prompt: 'a cat', size: '736x1312', frames: 22 }),
+      (err) => {
+        assert.equal(err.statusCode, 400)
+        assert.equal(err.code, 'INFERENCE_PARAMS_INVALID')
+        assert.ok(err.message.includes('spectral'))
+        return true
+      },
+    )
+    assert.equal(calls.length, 0, 'conflicting job must not reach engine fetch')
+
+    // Clean preset goes through to mocked /v1/videos.
+    ctx.engine.session = { pageId: 'fl', versionId: 'vClean', kind: 'standard', versionName: 'Clean' }
+    const okRecord = await service.submitJob({ page: 'fl', prompt: 'a cat', size: '736x1312', frames: 22, seed: '123' })
+    assert.equal(okRecord.id, 'vid-preflight-1')
+    assert.equal(calls.length, 1)
+
+    // Repaint redraw with session spectral=on is blocked before /v1/images/edits fetch even at denoise=1 (canvas conflict).
+    const pngFile = path.join(tmpDir, 'base.png')
+    await fsp.writeFile(pngFile, Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex'))
+    ctx.engine.session = { pageId: 'repaint', versionId: 'vRepSpec', kind: 'ref2va', versionName: 'Repaint spectral' }
+    const beforeImgCalls = calls.length
+    await assert.rejects(
+      service.generateImage({ mode: 'redraw', prompt: 'repaint test', image: pngFile, denoise: '1' }),
+      (err) => err.statusCode === 400 && err.code === 'INFERENCE_PARAMS_INVALID',
+    )
+    assert.equal(calls.length, beforeImgCalls, 'conflicting redraw must not call engine image API')
+
+    // H3-Image text generation with valid spectral preset succeeds and reaches engine.
+    ctx.engine.session = { pageId: 'image', versionId: 'vImgSpec', kind: 'image', versionName: 'H3 image spectral', paramsSummary: {} }
+    const imgRes = await service.generateImage({ mode: 'text', prompt: 'portrait', size: '512x512', seed: '42' })
+    assert.ok(imgRes && (Array.isArray(imgRes.images) || imgRes.files || typeof imgRes === 'object'))
+    assert.ok(calls.some((c) => c.url.endsWith('/v1/images/generations')))
+  } finally {
+    globalThis.fetch = prevFetch
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

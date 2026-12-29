@@ -24,6 +24,12 @@ import {
   encodedImageDimensions,
 } from './image-format.js'
 import { serializeLoraSpec } from './lora-rules.js'
+import {
+  checkInferenceRules,
+  extraArgsInferenceParams,
+  presetLinesToParams,
+  normalizeKnotText,
+} from './inference-rules.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -316,9 +322,6 @@ export function createEngineService(ctx) {
     const lines = [
       'checkpoint=' + String(version.files.checkpoint || '').replace(/\r?\n/g, ' '),
     ]
-    const latentKnots = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
-      ? latentKnotsText(version)
-      : ''
     const latent = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
     const latentPlan = latent ? normaliseLatentPlan(version.latentPlan) : ''
     const latentPlanSteps = latent ? latentPlanTotal(version) : 0
@@ -330,15 +333,17 @@ export function createEngineService(ctx) {
     const ideogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && version.kind === 'ideogram4'
     const ordinaryScheduleMode = ordinaryH3 ? normaliseScheduleMode(version.scheduleMode) : ''
     let hasStepSetting = false
+    const modelPathKeys = (services.modelConfig && services.modelConfig.MODEL_PATH_KEYS) || []
     for (const [key, value] of Object.entries(version.params || {})) {
-      if (services.modelConfig.MODEL_PATH_KEYS.includes(key)) continue
+      if (modelPathKeys.includes(key)) continue
         let text = String(value === undefined || value === null ? '' : value).replace(/\r?\n/g, ' ').trim()
         if (text) {
           // The two-stage total is controlled by latentPlan, not by a raw steps
           // parameter left in an old config or hidden from the form.
           if ((latent || dwd) && key === 'steps') continue
           // Ideogram 4.6 is CFG-free Euler; strip H3-only or conflicting keys.
-          if (ideogram && (key === 'knots' || key === 'shift' || key === 'spark' || key === 'cfg' || key === 'sampler' || key === 'prompt-neg')) continue
+          if (ideogram && (key === 'knots' || key === 'shift' || key === 'spark' || key === 'cfg' || key === 'sampler'
+            || key === 'prompt-neg' || key === 'guidance' || key === 'slg' || key === 'ref-tokens')) continue
           // Pi-H3 DWD always runs the fixed pi-H3 1.5 recipe. Sampling
           // parameters left in older configs are deliberately ignored.
           if (dwd && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
@@ -351,9 +356,9 @@ export function createEngineService(ctx) {
           if (ordinaryH3 && key === 'steps' && ordinaryScheduleMode === 'sigma') continue
           if (ordinaryH3 && key === 'knots' && ordinaryScheduleMode === 'steps') continue
           // Tela parses each knot with std::from_chars, which rejects the spaces
-          // many users put after commas. The host accepts those, so normalize.
-          if ((latentKnots || (ordinaryH3 && ordinaryScheduleMode === 'sigma')) && key === 'knots') {
-            text = services.modelConfig.normalizeKnotText(text) || text.replace(/\s+/g, '')
+          // many users put after commas. Normalize every preset that emits knots.
+          if (key === 'knots') {
+            text = normalizeKnotText(text) || text.replace(/\s+/g, '')
           }
           lines.push(key + '=' + text)
         if (key === 'steps' || key === 'knots') hasStepSetting = true
@@ -442,7 +447,7 @@ export function createEngineService(ctx) {
     const source = params && typeof params === 'object' ? params : {}
     const knots = String(source.knots === undefined || source.knots === null ? '' : source.knots).trim()
     if (knots) {
-      const normalized = services.modelConfig.normalizeKnotText(knots)
+      const normalized = normalizeKnotText(knots)
       if (!normalized) return 0
       const parts = normalized.split(',')
       return parts.length > 1 ? parts.length - 1 : 0
@@ -972,6 +977,51 @@ export function createEngineService(ctx) {
     return { status: 'stopped' }
   }
 
+  // Cross-check the effective preset (plus global extraArgs and job media facts)
+  // against upstream inference rules before sending a job to a running engine.
+  async function assertInferenceParamsForJob(overrides = {}) {
+    const session = engine.session || {}
+    const pageId = overrides.pageId || session.pageId || ''
+    const config = services.configStore && typeof services.configStore.readConfig === 'function'
+      ? await services.configStore.readConfig().catch(() => ({}))
+      : {}
+    const version = session.pageId && services.modelConfig && typeof services.modelConfig.pageVersionFor === 'function'
+      ? services.modelConfig.pageVersionFor(config, session.pageId, session.versionId)
+      : null
+    const kind = version ? version.kind : (overrides.kind || session.kind || '')
+    const presetParams = version && session.pageId
+      ? presetLinesToParams(versionPresetLines(session.pageId, version))
+      : {}
+    const engineOpts = await resolveEngineOptions()
+    const params = Object.assign(
+      {},
+      presetParams,
+      extraArgsInferenceParams(engineOpts && engineOpts.extraArgs),
+      overrides.paramOverrides || {},
+    )
+    const check = checkInferenceRules({
+      pageId,
+      kind,
+      params,
+      hasCanvas: overrides.hasCanvas,
+      hasMask: overrides.hasMask,
+      facefix: overrides.facefix,
+      denoise: overrides.denoise,
+      latentUpscalerActive: overrides.latentUpscalerActive,
+      controlnet: overrides.controlnet,
+    })
+    if (check.errors.length) {
+      const message = '推理参数组合不被引擎支持：'
+        + check.errors.map((e) => e.roleLabel + '：' + e.message).join('；')
+      throw Object.assign(new Error(message), {
+        status: 400,
+        statusCode: 400,
+        code: 'INFERENCE_PARAMS_INVALID',
+        details: { errors: check.errors },
+      })
+    }
+  }
+
   async function submitJob(input) {
     engine.parked = false
     const form = new FormData()
@@ -980,6 +1030,11 @@ export function createEngineService(ctx) {
     const size = String(input.size || '736x1312').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
     form.set('size', size)
     const latentSpec = await buildLatentJobSpec(engine.session, size, input)
+    await assertInferenceParamsForJob({
+      pageId: (engine.session && engine.session.pageId) || input.page || '',
+      kind: (engine.session && engine.session.kind) || '',
+      latentUpscalerActive: latentSpec ? true : undefined,
+    })
     if (latentSpec) form.set('latent_upscaler', latentSpec)
     form.set('frames', String(input.frames || 362))
     // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
@@ -1379,6 +1434,14 @@ export function createEngineService(ctx) {
         for (const file of refPaths) extraRefs.push(await readSourceImage(file, '参考图'))
       }
     }
+    await assertInferenceParamsForJob({
+      pageId: imagePageIdForMode(mode),
+      kind: (engine.session && engine.session.kind) || '',
+      hasCanvas: mode === 'redraw' ? true : undefined,
+      hasMask: mask ? true : undefined,
+      facefix: facefix ? true : undefined,
+      denoise: denoise !== null ? denoise : undefined,
+    })
     const session = engine.session || {}
     const imagePageId = imagePageIdForMode(mode)
     const imageParams = compactObject(Object.assign({}, session.paramsSummary || {}, {
@@ -1725,6 +1788,7 @@ export function createEngineService(ctx) {
     resolveEngineOptions,
     loadRuntimeSettingsFromConfig,
     writeRuntimePreset,
+    versionPresetLines,
     loraSpecValue,
     videoDecodeQuant,
     latentUpscalerInfo,

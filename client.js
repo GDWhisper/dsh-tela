@@ -1327,13 +1327,75 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["DWD 需要剪枝（pruned）H3 主模型：文件缺少 adaln_t_table 张量，非剪枝主模型不能搭配 DWD", "DWD requires a pruned H3 checkpoint: adaln_t_table tensor is missing; unpruned checkpoints cannot be paired with DWD"],
     ["该主模型不含音频分支（不是 H3 音视频主模型），DWD 仅支持 FL2VA 音视频主模型", "This checkpoint has no audio branch (not an H3 audio-video model); DWD only supports FL2VA audio-video checkpoints"],
     ["DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）", "DWD (pi-H3 1.5) only supports single-pass rendering and cannot be combined with window-frames (disable window-frames or use a non-DWD version)"],
-    ["窗口化 (window-frames)", "Windowed mode (window-frames)"]
+    ["窗口化 (window-frames)", "Windowed mode (window-frames)"],
+    ["频谱加速 (spectral)", "Spectral (--spectral)"],
+    ["引导策略 (guidance)", "Guidance (--guidance)"],
+    ["跳层引导 (slg)", "SLG (--slg)"],
+    ["CFG", "CFG"],
+    ["负面提示词 (prompt-neg)", "Negative prompt (prompt-neg)"],
+    ["推理参数组合不被引擎支持：", "Unsupported inference parameter combination: "],
+    ["关闭 spectral", "Turn off spectral"],
+    ["spectral 格式不正确：仅支持 off、on 或 speed（可带 :delta[:min_scale] 或 :<scale>@<step> 调度表），留空表示不传", "Invalid spectral format: use off, on, or speed (optionally :delta[:min_scale] or a <scale>@<step> schedule); leave blank to omit"],
+    ["spectral 固定调度表格式不正确：不能为空项，每项须写为 <比例>@<步数> 或 <宽>x<高>@<步数>", "Invalid spectral schedule: items must not be empty and must be written as <scale>@<step> or <W>x<H>@<step>"],
+    ["spectral 固定调度表的步数必须是非负整数，且尺度为正数（(0, 1]）或正偶数宽x高", "Spectral schedule steps must be non-negative integers, and sizes must be positive scales in (0, 1] or positive even WxH"],
+    ["spectral 固定调度表必须从第 0 步开始，且不能有重复步数", "Spectral schedule must start at step 0 and cannot contain duplicate steps"],
+    ["spectral 固定调度表的尺寸必须逐级不减（不能从大尺寸往回缩小）", "Spectral schedule sizes must not shrink across steps (sizes cannot decrease at a later step)"],
+    ["spectral 的 delta 必须在 (0, 0.25] 之间（例如 on:0.01 或 speed:0.01）", "spectral delta must be in (0, 0.25] (for example on:0.01 or speed:0.01)"],
+    ["spectral 的 min_scale 必须为 0（自动）或 (0, 1] 之间的小数（格式为 on:<delta>:<min_scale>）", "spectral min_scale must be 0 (auto) or a decimal in (0, 1] (format: on:<delta>:<min_scale>)"],
+    ["guidance 格式不正确：支持 off、linear、zero-star[:zero-init]、apg[:eta[:norm_thresh[:momentum]]]、tcfg、norm=<值>[:pre|:post]（多阶段用英文逗号分隔）", "Invalid guidance format: use off, linear, zero-star[:zero-init], apg[:eta[:norm_thresh[:momentum]]], tcfg, or norm=<value>[:pre|:post] (separate stages with commas)"],
+    ["guidance 的 off / none 不能与其他阶段组合使用", "guidance off / none cannot be combined with other stages"],
+    ["guidance 中同类阶段重复（CFG 合并模式 linear/zero-star/apg 只能选一种，tcfg 和 norm 各最多一个）", "Duplicate stage in guidance (choose at most one CFG combine mode: linear, zero-star, or apg; at most one tcfg and one norm)"],
+    ["guidance 的 norm=<值> 必须是 >= 0 的数字，可选修饰符仅支持 :pre 或 :post", "guidance norm=<value> must be a number >= 0, with optional modifier :pre or :post only"],
+    ["guidance 的 linear 不能带修饰参数", "guidance linear takes no modifiers"],
+    ["guidance 的 zero-star 仅支持可选修饰符 :zero-init", "guidance zero-star only accepts the optional :zero-init modifier"],
+    ["guidance 的 apg 格式应为 apg[:eta[:norm_thresh[:momentum]]]，其中 norm_thresh 必须 >= 0", "guidance apg format must be apg[:eta[:norm_thresh[:momentum]]] with norm_thresh >= 0"],
+    ["guidance 含无法识别的阶段名：仅支持 linear、zero-star、apg、tcfg、norm=<值> 或 off", "Unknown guidance stage: only linear, zero-star, apg, tcfg, norm=<value>, or off are supported"],
+    ["guidance 的非线性阶段（zero-star、apg、tcfg、norm>0）要求 cfg > 1.0；请调高 CFG 或改用 linear / off", "Non-linear guidance stages (zero-star, apg, tcfg, norm>0) require cfg > 1.0; raise CFG or use linear / off"],
+    ["窗口化（window-frames > 0）不支持非线性 guidance 或 slg；请将 window-frames 设为 0 或关闭它们", "Windowed mode (window-frames > 0) does not support non-linear guidance or slg; set window-frames to 0 or disable them"],
+    ["slg 格式不正确：支持 off 或 <层索引>[:scale=<值>][:range=<起>..<止>][:rescale=<值>]，例如 7,8:scale=2.5:range=0.1..0.5", "Invalid slg format: use off or <blocks>[:scale=<v>][:range=<start>..<end>][:rescale=<v>], e.g. 7,8:scale=2.5:range=0.1..0.5"],
+    ["slg 层索引必须是 0 到 49 的整数或起止范围（如 7,8 或 7..9），且满足 起 <= 止", "slg block indices must be integers from 0 to 49 or ranges (e.g. 7,8 or 7..9) with start <= end"],
+    ["slg 的 off / none 不能带修饰参数", "slg off / none takes no modifiers"],
+    ["slg 修饰参数格式应为 key=value（仅支持 scale、range、rescale，且各不能重复）", "slg modifiers must use key=value format (only scale, range, and rescale are allowed, each at most once)"],
+    ["slg 的 scale 必须是 >= 0 的数字", "slg scale must be a number >= 0"],
+    ["slg 的 range 必须满足 0 <= 起始 <= 结束 <= 1（例如 range=0.01..0.15）", "slg range must satisfy 0 <= start <= end <= 1 (for example range=0.01..0.15)"],
+    ["slg 的 rescale 必须在 [0, 1] 之间", "slg rescale must be in [0, 1]"],
+    ["slg 不能与 ControlNet 同用（跳层后没有残差可注入；请关闭 slg 或移除 controlnet）", "slg cannot be combined with ControlNet (skipped layers have no residual to inject into); disable slg or remove controlnet"],
+    ["CFG 必须是非负数字", "CFG must be a non-negative number"],
+    ["cfg > 1.0 时必须填写非空的负面提示词（prompt-neg），否则引擎会拒绝渲染", "cfg > 1.0 requires a non-empty negative prompt (prompt-neg), otherwise the engine rejects the render"],
+    ["窗口化（window-frames > 0）不支持 cfg > 1.0（请将 cfg 设为 1.0 或关闭窗口化）", "Windowed mode (window-frames > 0) does not support cfg > 1.0 (set cfg to 1.0 or disable windowing)"],
+    ["DWD（pi-H3 1.5）不支持 cfg > 1.0（请保持 cfg 为 1.0）", "DWD (pi-H3 1.5) does not support cfg > 1.0 (keep cfg at 1.0)"],
+    ["spectral 仅 H3 模型支持，Ideogram 4.6 不支持频谱加速（请留空或设为 off）", "spectral is only supported on H3 models; Ideogram 4.6 does not support spectral (leave blank or set to off)"],
+    ["guidance 是 H3 专属参数，Ideogram 4.6 不支持（请留空或设为 off）", "guidance is an H3-only parameter and is not supported by Ideogram 4.6 (leave blank or set to off)"],
+    ["slg 是 H3 专属参数，Ideogram 4.6 不支持（请留空或设为 off）", "slg is an H3-only parameter and is not supported by Ideogram 4.6 (leave blank or set to off)"],
+    ["spectral 不能与 window-frames 窗口化同用（请关闭 spectral 或将 window-frames 设为 0）", "spectral cannot be combined with window-frames windowing (turn off spectral or set window-frames to 0)"],
+    ["spectral 不能与 dub（音画锁定）同用（请关闭 spectral 或移除 dub）", "spectral cannot be combined with dub (audio-lock); turn off spectral or remove dub"],
+    ["spectral 不能与 extend（视频续写）同用（请关闭 spectral 或移除 extend）", "spectral cannot be combined with extend (video extension); turn off spectral or remove extend"],
+    ["spectral 不能与 guidance 非线性引导阶段同用（可将 guidance 改为 linear / off，或关闭 spectral）", "spectral cannot be combined with non-linear guidance stages (set guidance to linear / off or turn off spectral)"],
+    ["spectral 不能与 slg 跳层引导同用（请将 slg 设为 off 或关闭 spectral）", "spectral cannot be combined with slg skip-layer guidance (set slg to off or turn off spectral)"],
+    ["spectral 不能与 remake 模式同用（人物/场景替换默认 remake=on；请关闭 spectral 或关闭 remake）", "spectral cannot be combined with remake mode (character/scene replacement defaults to remake=on); turn off spectral or remake"],
+    ["spectral 不能与 diff-diffusion=on 同用（请改为 off/auto 或关闭 spectral）", "spectral cannot be combined with diff-diffusion=on (use off/auto or turn off spectral)"],
+    ["spectral 不能与 canvas（底图）同用（请关闭 spectral 或不使用 canvas 底图）", "spectral cannot be combined with canvas (base image); turn off spectral or omit canvas"],
+    ["重绘（repaint）任务始终上传底图 canvas，而 spectral 禁止与 canvas 同用，因此重绘版本不能开启 spectral", "Redraw (repaint) jobs always upload a canvas image and spectral forbids canvas, so spectral cannot be enabled on repaint versions"],
+    ["spectral 不能与 mask（局部重绘遮罩）同用（请关闭 spectral 或不使用遮罩）", "spectral cannot be combined with a mask (inpainting mask); turn off spectral or omit the mask"],
+    ["spectral 不能与 facefix（面部修复）同用（请关闭 spectral 或关闭 facefix）", "spectral cannot be combined with facefix; turn off spectral or disable facefix"],
+    ["spectral 不能与 stop-after-step（提前停止）同用", "spectral cannot be combined with stop-after-step (early stop)"],
+    ["spectral 不能与 resume-step（断点续采）同用", "spectral cannot be combined with resume-step (resume sampling)"],
+    ["spectral 不能与 ControlNet 同用", "spectral cannot be combined with ControlNet"],
+    ["spectral 不能与 latent-upscaler（二采潜空间放大）同用（二采版本不能开启 spectral）", "spectral cannot be combined with latent-upscaler (two-stage latent upscale); spectral cannot be enabled on two-stage versions"],
+    ["spectral 要求 keyframe-until 为 0（当前设置 > 0；替换类默认 0.9，请在调度参数中改为 0 或关闭 spectral）", "spectral requires keyframe-until to be 0 (currently > 0; replacement presets default to 0.9 — set it to 0 or turn off spectral)"],
+    ["spectral 要求 denoise = 1 从纯噪声完整去噪，不支持 denoise < 1（请提高降噪强度至 1 或关闭 spectral）", "spectral requires denoise = 1 (full denoise from pure noise) and does not support denoise < 1; raise denoise to 1 or turn off spectral"],
+    ["spectral 需要单阶段采样器（lcm、euler、piflow、res_multistep 或 dpmpp_2m）；当前 sampler 不支持，请更换采样器或关闭 spectral", "spectral requires a single-stage sampler (lcm, euler, piflow, res_multistep, or dpmpp_2m); change sampler or turn off spectral"],
+    ["spectral 要求从纯噪声起步（Sigma 首值必须 >= 0.999）；当前 Sigma 首值偏小，请调整 Sigma 列表或关闭 spectral", "spectral requires a pure-noise start (first Sigma must be >= 0.999); adjust the Sigma list or turn off spectral"]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
   // src/client/i18n/dynamic-rules.js
   function createDynamicRules(translateString2) {
     const DYNAMIC_RULES2 = [
+      [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => "Unsupported inference parameter combination: " + match[1].split("；").map((part) => {
+        const idx = part.indexOf("：");
+        return idx > 0 ? translateString2(part.slice(0, idx), false) + ": " + translateString2(part.slice(idx + 1), false) : translateString2(part, false);
+      }).join("; ")],
       [/^生成第 (\d+) 段$/, (match) => "Generating clip " + match[1]],
       [/^保存第 (\d+) 段$/, (match) => "Saving clip " + match[1]],
       [/^提取第 (\d+) 段尾帧$/, (match) => "Extracting the last frame of clip " + match[1]],
@@ -1792,7 +1854,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(translateString, "translateString");
   function translateChild(child, exactOnly) {
     if (typeof child === "string") return translateString(child, exactOnly);
-    if (Array.isArray(child)) return child.map((item) => translateChild(item, exactOnly));
+    if (Array.isArray(child)) return child.map((item2) => translateChild(item2, exactOnly));
     return child;
   }
   __name(translateChild, "translateChild");
@@ -3000,12 +3062,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     if (!Array.isArray(input2)) return [];
     const rows = [];
     const seen = /* @__PURE__ */ new Set();
-    for (const item of input2) {
-      if (!item || typeof item !== "object") continue;
-      const id = typeof item.id === "string" && item.id ? item.id : newImageTemplateId();
+    for (const item2 of input2) {
+      if (!item2 || typeof item2 !== "object") continue;
+      const id = typeof item2.id === "string" && item2.id ? item2.id : newImageTemplateId();
       if (seen.has(id)) continue;
-      const name = typeof item.name === "string" ? item.name : "";
-      const text = typeof item.text === "string" ? item.text : "";
+      const name = typeof item2.name === "string" ? item2.name : "";
+      const text = typeof item2.text === "string" ? item2.text : "";
       if (!name.trim() && !text.trim()) continue;
       seen.add(id);
       rows.push({ id, name, text });
@@ -3025,7 +3087,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (src.language === "zh" || src.language === "en") next[mode].language = src.language;
           next[mode].templates = sanitizeImageTemplates(src.templates);
           const baseId = typeof src.fixedBaseId === "string" ? src.fixedBaseId : "";
-          next[mode].fixedBaseId = next[mode].templates.some((item) => item.id === baseId) ? baseId : "";
+          next[mode].fixedBaseId = next[mode].templates.some((item2) => item2.id === baseId) ? baseId : "";
         }
       }
     } catch {
@@ -3099,7 +3161,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     { id: "scene", label: "场景替换" },
     { id: "upscale", label: "超分" }
   ];
-  var MODEL_PAGE_LABELS = Object.fromEntries(MODEL_PAGES.map((item) => [item.id, item.label]));
+  var MODEL_PAGE_LABELS = Object.fromEntries(MODEL_PAGES.map((item2) => [item2.id, item2.label]));
   var START_FUNCTIONS = [
     { id: "fl", label: "首尾帧", pageId: "fl", tab: "fl" },
     { id: "ref", label: "参考图", pageId: "ref", tab: "ref" },
@@ -3111,8 +3173,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     { id: "scene", label: "场景替换", pageId: "scene", tab: "scene" },
     { id: "upscale", label: "超分", pageId: "upscale", tab: "upscale" }
   ];
-  var FUNCTION_BY_ID = Object.fromEntries(START_FUNCTIONS.map((item) => [item.id, item]));
-  var FUNCTION_BY_TAB = Object.fromEntries(START_FUNCTIONS.map((item) => [item.tab, item]));
+  var FUNCTION_BY_ID = Object.fromEntries(START_FUNCTIONS.map((item2) => [item2.id, item2]));
+  var FUNCTION_BY_TAB = Object.fromEntries(START_FUNCTIONS.map((item2) => [item2.tab, item2]));
   var TAB_HINTS = {
     fl: "支持仅首帧、仅尾帧、首尾都给，或纯文本生成。",
     ref: "放人物 / 场景 / 道具图或参考视频，走参考图管线。",
@@ -3272,7 +3334,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         { role: "checkpoint", required: true },
         { role: "textEncoder", required: true },
         { role: "imageVae", required: true },
-        { role: "videoVae", required: false }
+        { role: "videoVae", required: true }
       ];
     }
     return [
@@ -3374,7 +3436,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         hasAudio: true
       });
     }
-    const videoItems = items.filter((item) => item.kind === "video");
+    const videoItems = items.filter((item2) => item2.kind === "video");
     const guideVideo = videoItems[0] || null;
     let forcedAllowed = false;
     let forcedReason = "";
@@ -3397,7 +3459,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       counts: {
         pictures,
         videos,
-        videoHasAudio: videoItems.filter((item) => item.hasAudio === true).length,
+        videoHasAudio: videoItems.filter((item2) => item2.hasAudio === true).length,
         standaloneAudios: standaloneAudioCount,
         audios
       },
@@ -6353,7 +6415,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }, ...children), "docLine");
   var docList = /* @__PURE__ */ __name((items) => h("div", {
     style: { display: "grid", gap: 4, fontSize: 12.5, color: c.text2, lineHeight: 1.85 }
-  }, items.map((item, index) => h("div", { key: index }, item))), "docList");
+  }, items.map((item2, index) => h("div", { key: index }, item2))), "docList");
   var docLinkTable = /* @__PURE__ */ __name((rows) => {
     const headStyle = {
       padding: "7px 10px",
@@ -6830,9 +6892,9 @@ You can let the plugin move the path and save, or continue saving with the curre
               h("th", { style: tableHeadStyle, scope: "col" }, "国内（hf-mirror）"),
               h("th", { style: tableHeadStyle, scope: "col" }, "国外（Hugging Face）")
             )),
-            h("tbody", null, group.rows.map((item, index) => {
-              const mirrorUrl = mirrorBase + "/" + item.repo + "/resolve/main/" + item.path;
-              const hfUrl = hfBase + "/" + item.repo + "/resolve/main/" + item.path;
+            h("tbody", null, group.rows.map((item2, index) => {
+              const mirrorUrl = mirrorBase + "/" + item2.repo + "/resolve/main/" + item2.path;
+              const hfUrl = hfBase + "/" + item2.repo + "/resolve/main/" + item2.path;
               const last = index === group.rows.length - 1;
               const cellStyle = Object.assign({}, tableCellStyle, {
                 borderBottom: last ? "none" : tableCellStyle.borderBottom
@@ -6848,20 +6910,20 @@ You can let the plugin move the path and save, or continue saving with the curre
                 h(
                   "td",
                   { style: cellStyle },
-                  h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text } }, item.name),
+                  h("div", { style: { fontSize: 11.5, fontWeight: 600, color: c.text } }, item2.name),
                   h("div", {
                     style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2, wordBreak: "break-all" }
-                  }, item.repo)
+                  }, item2.repo)
                 ),
                 h(
                   "td",
                   { style: cellStyle },
                   h("div", {
                     style: { fontFamily: mono, fontSize: 10.5, lineHeight: 1.45, color: c.text, wordBreak: "break-all" }
-                  }, item.path.split("/").pop()),
-                  item.note ? h("div", {
+                  }, item2.path.split("/").pop()),
+                  item2.note ? h("div", {
                     style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2 }
-                  }, item.note) : null
+                  }, item2.note) : null
                 ),
                 h("td", { style: cellStyle }, docLink(mirrorUrl, "下载")),
                 h("td", { style: cellStyle }, docLink(hfUrl, "下载"))
@@ -7650,7 +7712,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const errors = Array.isArray(details.errors) ? details.errors : [];
     const confirmRequired = Array.isArray(details.confirmRequired) ? details.confirmRequired : [];
     const warnings = Array.isArray(details.warnings) ? details.warnings : [];
-    const label = /* @__PURE__ */ __name((item) => MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role || "", "label");
+    const label = /* @__PURE__ */ __name((item2) => MODEL_ROLE_LABELS[item2.role] || item2.roleLabel || item2.role || "", "label");
     return h(
       "div",
       {
@@ -7687,28 +7749,28 @@ You can let the plugin move the path and save, or continue saving with the curre
         errors.length ? h(
           "div",
           { style: { display: "grid", gap: 5 } },
-          errors.map((item, index) => h(
+          errors.map((item2, index) => h(
             "div",
             { key: "pf-err-" + index, style: { fontSize: 12, color: c.error, lineHeight: 1.6 } },
-            "✕ " + label(item) + "：" + (item.message || "文件不可用")
+            "✕ " + label(item2) + "：" + (item2.message || "文件不可用")
           ))
         ) : null,
         confirmRequired.length ? h(
           "div",
           { style: { display: "grid", gap: 5 } },
-          confirmRequired.map((item, index) => h(
+          confirmRequired.map((item2, index) => h(
             "div",
             { key: "pf-confirm-" + index, style: { fontSize: 12, color: c.warn, lineHeight: 1.6 } },
-            "! " + label(item) + "：" + (item.message || "需要确认") + " — " + (item.path || "")
+            "! " + label(item2) + "：" + (item2.message || "需要确认") + " — " + (item2.path || "")
           ))
         ) : null,
         warnings.length ? h(
           "div",
           { style: { display: "grid", gap: 5 } },
-          warnings.map((item, index) => h(
+          warnings.map((item2, index) => h(
             "div",
             { key: "pf-warn-" + index, style: { fontSize: 11.5, color: c.text2, lineHeight: 1.6 } },
-            "· " + label(item) + "：" + item.message
+            "· " + label(item2) + "：" + item2.message
           ))
         ) : null,
         h(
@@ -7790,7 +7852,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       return null;
     }
     const versions = pageInfo && pageInfo.versions || [];
-    const currentVersion = versions.find((item) => item.id === pageInfo.activeVersionId) || null;
+    const currentVersion = versions.find((item2) => item2.id === pageInfo.activeVersionId) || null;
     const summary = pageInfo && pageInfo.summary || {};
     const versionName = currentVersion && currentVersion.name || summary.versionName || "未配置";
     const attention = summary.migrationPending || summary.visibleOk === false;
@@ -8211,19 +8273,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           style: menuPos ? { maxHeight: menuPos.paneHeight + "px" } : void 0
         },
         h("div", { className: "tw-menu-head" }, "功能选择"),
-        START_FUNCTIONS.map((item) => h(
+        START_FUNCTIONS.map((item2) => h(
           "button",
           {
-            key: item.id,
+            key: item2.id,
             type: "button",
             role: "menuitem",
-            className: "tw-menu-item" + (item.id === groupFunction ? " is-open" : ""),
+            className: "tw-menu-item" + (item2.id === groupFunction ? " is-open" : ""),
             "aria-haspopup": "menu",
-            "aria-expanded": item.id === groupFunction,
-            title: "查看 " + item.label + " 的模型版本",
-            onClick: /* @__PURE__ */ __name(() => setGroupFunction(item.id), "onClick")
+            "aria-expanded": item2.id === groupFunction,
+            title: "查看 " + item2.label + " 的模型版本",
+            onClick: /* @__PURE__ */ __name(() => setGroupFunction(item2.id), "onClick")
           },
-          h("span", { className: "tw-menu-name" }, item.label),
+          h("span", { className: "tw-menu-name" }, item2.label),
           h("span", { className: "tw-menu-arrow", "aria-hidden": "true" }, "›")
         ))
       ),
@@ -9529,19 +9591,19 @@ You can let the plugin move the path and save, or continue saving with the curre
       "div",
       { ref: menuElRef, className: "tw-menu", role: "menu", style: menuPos || void 0 },
       h("div", { className: "tw-menu-head" }, "提示词风格"),
-      (profiles || []).map((item) => h(
+      (profiles || []).map((item2) => h(
         "button",
         {
-          key: item.id,
+          key: item2.id,
           type: "button",
           role: "menuitemradio",
-          "aria-checked": Boolean(profile && item.id === profile.id),
-          className: "tw-menu-item" + (profile && item.id === profile.id ? " is-current" : ""),
-          title: item.name,
-          onClick: /* @__PURE__ */ __name(() => pickProfile(item.id), "onClick")
+          "aria-checked": Boolean(profile && item2.id === profile.id),
+          className: "tw-menu-item" + (profile && item2.id === profile.id ? " is-current" : ""),
+          title: item2.name,
+          onClick: /* @__PURE__ */ __name(() => pickProfile(item2.id), "onClick")
         },
-        h("span", { className: "tw-menu-check" }, profile && item.id === profile.id ? "✓" : ""),
-        h("span", { className: "tw-menu-name" }, item.name)
+        h("span", { className: "tw-menu-check" }, profile && item2.id === profile.id ? "✓" : ""),
+        h("span", { className: "tw-menu-name" }, item2.name)
       )),
       h("div", { className: "tw-menu-sep" }),
       h(
@@ -9641,7 +9703,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [error, setError] = import_react11.default.useState("");
     const [closeConfirm, setCloseConfirm] = import_react11.default.useState(false);
     const list = Array.isArray(draft[group]) ? draft[group] : [];
-    const current = profileId ? list.find((item) => item.id === profileId) || null : null;
+    const current = profileId ? list.find((item2) => item2.id === profileId) || null : null;
     const dirty = JSON.stringify(draft) !== initialFingerprintRef.current;
     const activeId = prefs && prefs[group] && prefs[group].profileId;
     function makeId(prefix) {
@@ -9651,7 +9713,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     function uniqueName(base, items) {
       let candidate = base;
       let suffix = 2;
-      while (items.some((item) => item.name === candidate)) {
+      while (items.some((item2) => item2.name === candidate)) {
         candidate = base + " " + suffix;
         suffix += 1;
       }
@@ -9663,7 +9725,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setDraft((prev) => {
         const next = JSON.parse(JSON.stringify(prev));
         const sourceList = Array.isArray(next[group]) ? next[group] : [];
-        const target = sourceList.find((item) => item.id === profileId);
+        const target = sourceList.find((item2) => item2.id === profileId);
         if (target) mutator(target);
         next[group] = sourceList;
         return next;
@@ -9691,13 +9753,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       setError("");
     }
     __name(backToList, "backToList");
-    function copyProfile(item) {
-      if (!item || busy) return;
+    function copyProfile(item2) {
+      if (!item2 || busy) return;
       const sourceList = list;
-      const copy = JSON.parse(JSON.stringify(item));
+      const copy = JSON.parse(JSON.stringify(item2));
       copy.id = makeId("custom-" + group);
       copy.group = group;
-      copy.name = uniqueName(String(item.name || "风格") + " 副本", sourceList);
+      copy.name = uniqueName(String(item2.name || "风格") + " 副本", sourceList);
       copy.rules = (copy.rules || []).map((rule) => Object.assign({}, rule, { id: makeId("rule") }));
       setDraft((prev) => {
         const next = JSON.parse(JSON.stringify(prev));
@@ -9732,18 +9794,18 @@ You can let the plugin move the path and save, or continue saving with the curre
       setError("");
     }
     __name(newProfile, "newProfile");
-    function deleteProfile(item) {
-      if (!item || busy) return;
+    function deleteProfile(item2) {
+      if (!item2 || busy) return;
       if (list.length <= 1) {
         setError("每个功能至少保留一个风格");
         return;
       }
       setDraft((prev) => {
         const next = JSON.parse(JSON.stringify(prev));
-        next[group] = (Array.isArray(next[group]) ? next[group] : []).filter((entry) => entry.id !== item.id);
+        next[group] = (Array.isArray(next[group]) ? next[group] : []).filter((entry) => entry.id !== item2.id);
         return next;
       });
-      if (profileId === item.id) {
+      if (profileId === item2.id) {
         setView("list");
         setProfileId("");
       }
@@ -9799,18 +9861,18 @@ You can let the plugin move the path and save, or continue saving with the curre
           return;
         }
         const seenNames = /* @__PURE__ */ new Set();
-        for (const item of groupList) {
-          const name = String(item.name || "").trim();
+        for (const item2 of groupList) {
+          const name = String(item2.name || "").trim();
           if (!name) {
             setGroup(groupId);
-            setProfileId(item.id);
+            setProfileId(item2.id);
             setView("detail");
             setError("风格名称不能为空");
             return;
           }
           if (seenNames.has(name)) {
             setGroup(groupId);
-            setProfileId(item.id);
+            setProfileId(item2.id);
             setView("detail");
             setError("同一功能下的风格名称不能重复：" + name);
             return;
@@ -9820,18 +9882,18 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       const all = [];
       for (const groupId of groups) {
-        for (const item of draft[groupId] || []) {
+        for (const item2 of draft[groupId] || []) {
           all.push({
-            id: item.id,
+            id: item2.id,
             group: groupId,
-            name: String(item.name || "").trim(),
-            rules: (item.rules || []).filter((rule) => String(rule.text || "").trim()).map((rule) => ({
+            name: String(item2.name || "").trim(),
+            rules: (item2.rules || []).filter((rule) => String(rule.text || "").trim()).map((rule) => ({
               id: rule.id,
               label: String(rule.label || "").trim(),
               text: String(rule.text || "").trim(),
               enabled: rule.enabled !== false
             })),
-            extra: String(item.extra || "").trim()
+            extra: String(item2.extra || "").trim()
           });
         }
       }
@@ -9883,29 +9945,29 @@ You can let the plugin move the path and save, or continue saving with the curre
       whiteSpace: "nowrap",
       opacity: busy ? 0.55 : 1
     };
-    const profileTab = /* @__PURE__ */ __name((item) => h("button", {
-      key: item[0],
+    const profileTab = /* @__PURE__ */ __name((item2) => h("button", {
+      key: item2[0],
       type: "button",
-      onClick: /* @__PURE__ */ __name(() => switchGroup(item[0]), "onClick"),
+      onClick: /* @__PURE__ */ __name(() => switchGroup(item2[0]), "onClick"),
       disabled: busy,
       style: {
         padding: "5px 12px",
         borderRadius: 8,
         fontSize: 12,
         cursor: busy ? "default" : "pointer",
-        border: "1px solid " + (group === item[0] ? c.brand : c.border),
-        background: group === item[0] ? "color-mix(in srgb, " + c.brand + " 14%, transparent)" : c.layer2,
+        border: "1px solid " + (group === item2[0] ? c.brand : c.border),
+        background: group === item2[0] ? "color-mix(in srgb, " + c.brand + " 14%, transparent)" : c.layer2,
         color: c.text,
-        fontWeight: group === item[0] ? 600 : 400
+        fontWeight: group === item2[0] ? 600 : 400
       }
-    }, item[1]), "profileTab");
+    }, item2[1]), "profileTab");
     const currentBadge = /* @__PURE__ */ __name(() => h("span", {
       className: "tw-badge",
       style: { padding: "1px 8px", borderRadius: 999, fontSize: 10.5 }
     }, "当前使用"), "currentBadge");
-    const profileSummary = /* @__PURE__ */ __name((item) => {
-      const count = (item.rules || []).filter((rule) => rule.enabled !== false && String(rule.text || "").trim()).length;
-      const extraLength = String(item.extra || "").trim().length;
+    const profileSummary = /* @__PURE__ */ __name((item2) => {
+      const count = (item2.rules || []).filter((rule) => rule.enabled !== false && String(rule.text || "").trim()).length;
+      const extraLength = String(item2.extra || "").trim().length;
       if (!count && !extraLength) return "仅 H3 固定要求";
       return count + " 条可选要求" + (extraLength ? " · 额外要求 " + extraLength + " 字" : "");
     }, "profileSummary");
@@ -9937,10 +9999,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       ),
       !list.length ? h("div", {
         style: { padding: "18px 12px", border: "1px dashed " + c.border, borderRadius: 10, fontSize: 12, color: c.text2 }
-      }, "还没有风格；点击右上角「＋ 新建风格」开始。") : list.map((item) => h(
+      }, "还没有风格；点击右上角「＋ 新建风格」开始。") : list.map((item2) => h(
         "div",
         {
-          key: item.id,
+          key: item2.id,
           style: {
             display: "flex",
             alignItems: "center",
@@ -9956,7 +10018,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           "button",
           {
             type: "button",
-            onClick: /* @__PURE__ */ __name(() => openProfile(item.id), "onClick"),
+            onClick: /* @__PURE__ */ __name(() => openProfile(item2.id), "onClick"),
             disabled: busy,
             style: {
               flex: "1 1 260px",
@@ -9988,22 +10050,22 @@ You can let the plugin move the path and save, or continue saving with the curre
                   fontWeight: 600,
                   color: c.text
                 }
-              }, item.name),
-              activeId === item.id ? currentBadge() : null
+              }, item2.name),
+              activeId === item2.id ? currentBadge() : null
             ),
-            h("div", { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.5 } }, profileSummary(item))
+            h("div", { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.5 } }, profileSummary(item2))
           ),
           h("span", { style: { flex: "0 0 auto", fontSize: 11.5, color: c.text2, whiteSpace: "nowrap" } }, "编辑 ›")
         ),
         h("button", {
           type: "button",
-          onClick: /* @__PURE__ */ __name(() => copyProfile(item), "onClick"),
+          onClick: /* @__PURE__ */ __name(() => copyProfile(item2), "onClick"),
           disabled: busy,
           style: Object.assign({}, smallButtonStyle, { opacity: busy ? 0.55 : 1 })
         }, "复制"),
         h("button", {
           type: "button",
-          onClick: /* @__PURE__ */ __name(() => deleteProfile(item), "onClick"),
+          onClick: /* @__PURE__ */ __name(() => deleteProfile(item2), "onClick"),
           disabled: busy || list.length <= 1,
           title: list.length <= 1 ? "每个功能至少保留一个风格" : "删除这个风格",
           style: Object.assign({}, smallButtonStyle, {
@@ -10363,10 +10425,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       setPendingDelete("");
       setView("edit");
     }, "beginNew");
-    const beginEdit = /* @__PURE__ */ __name((item) => {
-      setEditingId(item.id);
-      setName(item.name || "");
-      setText(item.text || "");
+    const beginEdit = /* @__PURE__ */ __name((item2) => {
+      setEditingId(item2.id);
+      setName(item2.name || "");
+      setText(item2.text || "");
       setError("");
       setPendingDelete("");
       setView("edit");
@@ -10388,11 +10450,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         setError("请输入模板内容");
         return;
       }
-      if (list.some((item) => item.name.trim() === cleanName && item.id !== editingId)) {
+      if (list.some((item2) => item2.name.trim() === cleanName && item2.id !== editingId)) {
         setError("模板名称已经存在");
         return;
       }
-      const next = editingId ? list.map((item) => item.id === editingId ? Object.assign({}, item, { name: cleanName, text: content }) : item) : list.concat([{ id: newImageTemplateId(), name: cleanName, text: content }]);
+      const next = editingId ? list.map((item2) => item2.id === editingId ? Object.assign({}, item2, { name: cleanName, text: content }) : item2) : list.concat([{ id: newImageTemplateId(), name: cleanName, text: content }]);
       onChange(next);
       backToList();
     }, "saveTemplate");
@@ -10401,7 +10463,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         setPendingDelete(id);
         return;
       }
-      onChange(list.filter((item) => item.id !== id));
+      onChange(list.filter((item2) => item2.id !== id));
       if (fixedBaseId === id) onSetFixedBase("");
       setPendingDelete("");
     }, "removeTemplate");
@@ -10513,10 +10575,10 @@ You can let the plugin move the path and save, or continue saving with the curre
             ) : h(
               "div",
               { style: { display: "grid", gap: 8 } },
-              list.map((item) => h(
+              list.map((item2) => h(
                 "div",
                 {
-                  key: item.id,
+                  key: item2.id,
                   style: {
                     display: "grid",
                     gap: 6,
@@ -10530,7 +10592,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                   "div",
                   { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 } },
                   h("div", {
-                    title: item.name || "",
+                    title: item2.name || "",
                     style: {
                       fontSize: 12.5,
                       fontWeight: 600,
@@ -10540,8 +10602,8 @@ You can let the plugin move the path and save, or continue saving with the curre
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap"
                     }
-                  }, item.name || "未命名模板"),
-                  item.id === fixedBaseId ? h("span", {
+                  }, item2.name || "未命名模板"),
+                  item2.id === fixedBaseId ? h("span", {
                     style: {
                       flex: "0 0 auto",
                       padding: "1px 6px",
@@ -10553,7 +10615,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                   }, "当前固定底稿") : null
                 ),
                 h("div", {
-                  title: item.text || "",
+                  title: item2.text || "",
                   style: {
                     fontSize: 11.5,
                     color: c.text2,
@@ -10564,31 +10626,31 @@ You can let the plugin move the path and save, or continue saving with the curre
                     WebkitLineClamp: 2,
                     overflow: "hidden"
                   }
-                }, item.text || ""),
+                }, item2.text || ""),
                 h(
                   "div",
                   { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
                   h("button", {
                     type: "button",
-                    onClick: /* @__PURE__ */ __name(() => beginEdit(item), "onClick"),
+                    onClick: /* @__PURE__ */ __name(() => beginEdit(item2), "onClick"),
                     style: smallButton
                   }, "编辑"),
                   h("button", {
                     type: "button",
-                    onClick: /* @__PURE__ */ __name(() => removeTemplate(item.id), "onClick"),
+                    onClick: /* @__PURE__ */ __name(() => removeTemplate(item2.id), "onClick"),
                     style: Object.assign({}, smallButton, {
-                      color: pendingDelete === item.id ? c.error : c.text,
-                      borderColor: pendingDelete === item.id ? c.error : c.borderStrong
+                      color: pendingDelete === item2.id ? c.error : c.text,
+                      borderColor: pendingDelete === item2.id ? c.error : c.borderStrong
                     })
-                  }, pendingDelete === item.id ? "确认删除" : "删除"),
+                  }, pendingDelete === item2.id ? "确认删除" : "删除"),
                   h("button", {
                     type: "button",
-                    onClick: /* @__PURE__ */ __name(() => onSetFixedBase(item.id === fixedBaseId ? "" : item.id), "onClick"),
+                    onClick: /* @__PURE__ */ __name(() => onSetFixedBase(item2.id === fixedBaseId ? "" : item2.id), "onClick"),
                     style: Object.assign({}, smallButton, {
-                      borderColor: item.id === fixedBaseId ? c.brand : c.borderStrong,
-                      color: item.id === fixedBaseId ? c.brand : c.text
+                      borderColor: item2.id === fixedBaseId ? c.brand : c.borderStrong,
+                      color: item2.id === fixedBaseId ? c.brand : c.text
                     })
-                  }, item.id === fixedBaseId ? "取消固定底稿" : "设为固定底稿")
+                  }, item2.id === fixedBaseId ? "取消固定底稿" : "设为固定底稿")
                 )
               ))
             )
@@ -10746,7 +10808,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const allPages = pages || {};
     const kindLabel = /* @__PURE__ */ __name((pageId, kindId) => {
       const kinds = MODEL_VERSION_KINDS[pageId] || [];
-      return (kinds.find((item) => item.id === kindId) || {}).label || kindId || "";
+      return (kinds.find((item2) => item2.id === kindId) || {}).label || kindId || "";
     }, "kindLabel");
     const lockNote = workRunning ? "当前有任务在运行：可以新增或修改非当前版本；切换版本和删除要先等任务结束。" : "新增版本或修改后，都要先通过必填项和文件检查才能保存；取消不会留下空版本。";
     const versionRow = /* @__PURE__ */ __name((pageId, version, activeId, count) => {
@@ -10847,7 +10909,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ["lora", "LoRA"]
     ];
     const candidateTotal = candidateCounts ? candidateSummaryItems.reduce((sum, [role]) => sum + (Number(candidateCounts[role]) || 0), 0) : 0;
-    const candidateChips = candidateCounts ? candidateSummaryItems.map(([role, label]) => ({ role, label, count: Number(candidateCounts[role]) || 0 })).filter((item) => item.count > 0) : [];
+    const candidateChips = candidateCounts ? candidateSummaryItems.map(([role, label]) => ({ role, label, count: Number(candidateCounts[role]) || 0 })).filter((item2) => item2.count > 0) : [];
     const gpuSummary = formatGpuSummary(gpuProfile, uiLang);
     const telaDir = scanDirs && scanDirs.tela ? scanDirs.tela : "";
     const comfyDir = scanDirs && scanDirs.comfy ? scanDirs.comfy : "";
@@ -10900,11 +10962,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         scanning && !candidateCounts ? h("div", { className: "tw-scan-status" }, "正在扫描候选模型…") : candidateChips.length > 0 ? h(
           "div",
           { className: "tw-scan-chips" },
-          candidateChips.map((item) => h(
+          candidateChips.map((item2) => h(
             "span",
-            { key: "cand-" + item.role, className: "tw-scan-chip" },
-            h("span", { className: "tw-scan-chip-label" }, item.label),
-            h("span", { className: "tw-scan-chip-count" }, String(item.count))
+            { key: "cand-" + item2.role, className: "tw-scan-chip" },
+            h("span", { className: "tw-scan-chip-label" }, item2.label),
+            h("span", { className: "tw-scan-chip-count" }, String(item2.count))
           ))
         ) : h("div", { className: "tw-scan-status" }, "未扫到符合目录和命名规则的候选模型")
       ) : null,
@@ -10964,6 +11026,427 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/modals/model-config-modal.js
   var import_react13 = __toESM(require_react(), 1);
+
+  // src/server/inference-rules.js
+  var SPECTRAL_SAMPLERS = Object.freeze(["lcm", "euler", "piflow", "res_multistep", "dpmpp_2m"]);
+  var SLG_MAX_BLOCK = 49;
+  var SPECTRAL_MIN_START_SIGMA = 0.999;
+  var M = {
+    spectralFormat: "spectral 格式不正确：仅支持 off、on 或 speed（可带 :delta[:min_scale] 或 :<scale>@<step> 调度表），留空表示不传",
+    spectralScheduleEmpty: "spectral 固定调度表格式不正确：不能为空项，每项须写为 <比例>@<步数> 或 <宽>x<高>@<步数>",
+    spectralScheduleStep: "spectral 固定调度表的步数必须是非负整数，且尺度为正数（(0, 1]）或正偶数宽x高",
+    spectralScheduleStart: "spectral 固定调度表必须从第 0 步开始，且不能有重复步数",
+    spectralScheduleShrink: "spectral 固定调度表的尺寸必须逐级不减（不能从大尺寸往回缩小）",
+    spectralDelta: "spectral 的 delta 必须在 (0, 0.25] 之间（例如 on:0.01 或 speed:0.01）",
+    spectralMinScale: "spectral 的 min_scale 必须为 0（自动）或 (0, 1] 之间的小数（格式为 on:<delta>:<min_scale>）",
+    guidanceFormat: "guidance 格式不正确：支持 off、linear、zero-star[:zero-init]、apg[:eta[:norm_thresh[:momentum]]]、tcfg、norm=<值>[:pre|:post]（多阶段用英文逗号分隔）",
+    guidanceOffCombined: "guidance 的 off / none 不能与其他阶段组合使用",
+    guidanceDuplicate: "guidance 中同类阶段重复（CFG 合并模式 linear/zero-star/apg 只能选一种，tcfg 和 norm 各最多一个）",
+    guidanceNormValue: "guidance 的 norm=<值> 必须是 >= 0 的数字，可选修饰符仅支持 :pre 或 :post",
+    guidanceLinearMod: "guidance 的 linear 不能带修饰参数",
+    guidanceZeroStarMod: "guidance 的 zero-star 仅支持可选修饰符 :zero-init",
+    guidanceApgMod: "guidance 的 apg 格式应为 apg[:eta[:norm_thresh[:momentum]]]，其中 norm_thresh 必须 >= 0",
+    guidanceStageUnknown: "guidance 含无法识别的阶段名：仅支持 linear、zero-star、apg、tcfg、norm=<值> 或 off",
+    guidanceNeedsCfg: "guidance 的非线性阶段（zero-star、apg、tcfg、norm>0）要求 cfg > 1.0；请调高 CFG 或改用 linear / off",
+    guidanceWindowed: "窗口化（window-frames > 0）不支持非线性 guidance 或 slg；请将 window-frames 设为 0 或关闭它们",
+    slgFormat: "slg 格式不正确：支持 off 或 <层索引>[:scale=<值>][:range=<起>..<止>][:rescale=<值>]，例如 7,8:scale=2.5:range=0.1..0.5",
+    slgBlocks: "slg 层索引必须是 0 到 49 的整数或起止范围（如 7,8 或 7..9），且满足 起 <= 止",
+    slgOffMod: "slg 的 off / none 不能带修饰参数",
+    slgModifierFormat: "slg 修饰参数格式应为 key=value（仅支持 scale、range、rescale，且各不能重复）",
+    slgScale: "slg 的 scale 必须是 >= 0 的数字",
+    slgRange: "slg 的 range 必须满足 0 <= 起始 <= 结束 <= 1（例如 range=0.01..0.15）",
+    slgRescale: "slg 的 rescale 必须在 [0, 1] 之间",
+    slgControlnet: "slg 不能与 ControlNet 同用（跳层后没有残差可注入；请关闭 slg 或移除 controlnet）",
+    cfgNegative: "CFG 必须是非负数字",
+    cfgNeedsPromptNeg: "cfg > 1.0 时必须填写非空的负面提示词（prompt-neg），否则引擎会拒绝渲染",
+    windowedCfg: "窗口化（window-frames > 0）不支持 cfg > 1.0（请将 cfg 设为 1.0 或关闭窗口化）",
+    dwdCfg: "DWD（pi-H3 1.5）不支持 cfg > 1.0（请保持 cfg 为 1.0）",
+    spectralIdeogram: "spectral 仅 H3 模型支持，Ideogram 4.6 不支持频谱加速（请留空或设为 off）",
+    guidanceIdeogram: "guidance 是 H3 专属参数，Ideogram 4.6 不支持（请留空或设为 off）",
+    slgIdeogram: "slg 是 H3 专属参数，Ideogram 4.6 不支持（请留空或设为 off）",
+    spectralWindowFrames: "spectral 不能与 window-frames 窗口化同用（请关闭 spectral 或将 window-frames 设为 0）",
+    spectralDub: "spectral 不能与 dub（音画锁定）同用（请关闭 spectral 或移除 dub）",
+    spectralExtend: "spectral 不能与 extend（视频续写）同用（请关闭 spectral 或移除 extend）",
+    spectralGuidance: "spectral 不能与 guidance 非线性引导阶段同用（可将 guidance 改为 linear / off，或关闭 spectral）",
+    spectralSlg: "spectral 不能与 slg 跳层引导同用（请将 slg 设为 off 或关闭 spectral）",
+    spectralRemake: "spectral 不能与 remake 模式同用（人物/场景替换默认 remake=on；请关闭 spectral 或关闭 remake）",
+    spectralDiffDiffusion: "spectral 不能与 diff-diffusion=on 同用（请改为 off/auto 或关闭 spectral）",
+    spectralCanvas: "spectral 不能与 canvas（底图）同用（请关闭 spectral 或不使用 canvas 底图）",
+    spectralRepaintCanvas: "重绘（repaint）任务始终上传底图 canvas，而 spectral 禁止与 canvas 同用，因此重绘版本不能开启 spectral",
+    spectralMask: "spectral 不能与 mask（局部重绘遮罩）同用（请关闭 spectral 或不使用遮罩）",
+    spectralFacefix: "spectral 不能与 facefix（面部修复）同用（请关闭 spectral 或关闭 facefix）",
+    spectralStopAfter: "spectral 不能与 stop-after-step（提前停止）同用",
+    spectralResumeStep: "spectral 不能与 resume-step（断点续采）同用",
+    spectralControlnet: "spectral 不能与 ControlNet 同用",
+    spectralLatentUpscaler: "spectral 不能与 latent-upscaler（二采潜空间放大）同用（二采版本不能开启 spectral）",
+    spectralKeyframeUntil: "spectral 要求 keyframe-until 为 0（当前设置 > 0；替换类默认 0.9，请在调度参数中改为 0 或关闭 spectral）",
+    spectralDenoise: "spectral 要求 denoise = 1 从纯噪声完整去噪，不支持 denoise < 1（请提高降噪强度至 1 或关闭 spectral）",
+    spectralSampler: "spectral 需要单阶段采样器（lcm、euler、piflow、res_multistep 或 dpmpp_2m）；当前 sampler 不支持，请更换采样器或关闭 spectral",
+    spectralKnotsStart: "spectral 要求从纯噪声起步（Sigma 首值必须 >= 0.999）；当前 Sigma 首值偏小，请调整 Sigma 列表或关闭 spectral"
+  };
+  var INFERENCE_MESSAGES = Object.freeze(Object.assign({}, M));
+  var INFERENCE_ROLE_LABELS = {
+    spectral: "频谱加速 (spectral)",
+    guidance: "引导策略 (guidance)",
+    slg: "跳层引导 (slg)",
+    cfg: "CFG",
+    "prompt-neg": "负面提示词 (prompt-neg)",
+    sampler: "采样方式",
+    "window-frames": "窗口化 (window-frames)",
+    knots: "Sigma 值"
+  };
+  function strictNumber(text) {
+    const t = String(text === void 0 || text === null ? "" : text).trim();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(t)) return NaN;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : NaN;
+  }
+  __name(strictNumber, "strictNumber");
+  function strictInt(text) {
+    const t = String(text === void 0 || text === null ? "" : text).trim();
+    if (!/^[+-]?\d+$/.test(t)) return NaN;
+    const n = Number(t);
+    return Number.isSafeInteger(n) ? n : NaN;
+  }
+  __name(strictInt, "strictInt");
+  function isToggleOn(value) {
+    if (value === true) return true;
+    if (value === false || value === void 0 || value === null) return false;
+    return ["on", "1", "true"].includes(String(value).trim().toLowerCase());
+  }
+  __name(isToggleOn, "isToggleOn");
+  function isDiffDiffusionOn(value) {
+    return ["on", "1", "true"].includes(String(value === void 0 || value === null ? "" : value).trim().toLowerCase());
+  }
+  __name(isDiffDiffusionOn, "isDiffDiffusionOn");
+  function pathValueActive(value) {
+    const text = String(value === void 0 || value === null ? "" : value).trim();
+    if (!text) return false;
+    return !["off", "none", "0", "false"].includes(text.toLowerCase());
+  }
+  __name(pathValueActive, "pathValueActive");
+  function latentUpscalerParamActive(value) {
+    const text = String(value === void 0 || value === null ? "" : value).trim().toLowerCase();
+    if (!text || text === "off" || text === "none") return false;
+    return true;
+  }
+  __name(latentUpscalerParamActive, "latentUpscalerParamActive");
+  function nonNegIntOrOff(value) {
+    const text = String(value === void 0 || value === null ? "" : value).trim().toLowerCase();
+    if (!text || text === "auto" || text === "off") return 0;
+    const n = strictInt(text);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+  __name(nonNegIntOrOff, "nonNegIntOrOff");
+  function validateSpectralSchedule(scheduleText) {
+    const rawItems = String(scheduleText || "").split(",");
+    const items = [];
+    for (const raw of rawItems) {
+      const piece = raw.trim();
+      if (!piece) return M.spectralScheduleEmpty;
+      const at = piece.indexOf("@");
+      if (at <= 0) return M.spectralScheduleEmpty;
+      const step = strictInt(piece.slice(at + 1));
+      if (!Number.isFinite(step) || step < 0) return M.spectralScheduleStep;
+      const sizeText = piece.slice(0, at).trim();
+      if (!sizeText) return M.spectralScheduleStep;
+      if (sizeText.includes("x")) {
+        const parts = sizeText.split("x");
+        if (parts.length !== 2) return M.spectralScheduleStep;
+        const h2 = strictInt(parts[0]);
+        const w = strictInt(parts[1]);
+        if (!Number.isFinite(h2) || !Number.isFinite(w) || h2 <= 0 || w <= 0 || h2 % 2 !== 0 || w % 2 !== 0) {
+          return M.spectralScheduleStep;
+        }
+        items.push({ step, isScale: false, h: h2, w, scale: 0 });
+      } else {
+        const scale = strictNumber(sizeText);
+        if (!(scale > 0 && scale <= 1)) return M.spectralScheduleStep;
+        items.push({ step, isScale: true, h: 0, w: 0, scale });
+      }
+    }
+    if (!items.length) return M.spectralScheduleEmpty;
+    items.sort((a, b) => a.step - b.step);
+    for (let i = 0; i < items.length; i += 1) {
+      if (i === 0 && items[i].step !== 0) return M.spectralScheduleStart;
+      if (i > 0 && items[i].step === items[i - 1].step) return M.spectralScheduleStart;
+      if (i > 0) {
+        const prev = items[i - 1];
+        const next = items[i];
+        if (prev.isScale === next.isScale) {
+          const shrinks = prev.isScale ? next.scale < prev.scale : next.h < prev.h || next.w < prev.w;
+          if (shrinks) return M.spectralScheduleShrink;
+        }
+      }
+    }
+    return "";
+  }
+  __name(validateSpectralSchedule, "validateSpectralSchedule");
+  function parseSpectralSpec(value) {
+    if (value === void 0 || value === null || String(value).trim() === "") {
+      return { specified: false, active: false, head: "", error: "" };
+    }
+    const spec = String(value).trim();
+    const colon = spec.indexOf(":");
+    const head = (colon === -1 ? spec : spec.slice(0, colon)).toLowerCase();
+    const rest = colon === -1 ? "" : spec.slice(colon + 1);
+    if (head === "off") {
+      if (colon !== -1) return { specified: true, active: false, head, error: M.spectralFormat };
+      return { specified: true, active: false, head, error: "" };
+    }
+    if (head !== "on" && head !== "speed") {
+      return { specified: true, active: false, head, error: M.spectralFormat };
+    }
+    if (colon !== -1 && rest.trim() === "") {
+      return { specified: true, active: false, head, error: M.spectralFormat };
+    }
+    if (rest.includes("@")) {
+      const scheduleError = validateSpectralSchedule(rest.trim());
+      return { specified: true, active: !scheduleError, head, error: scheduleError };
+    }
+    const parts = colon === -1 ? [] : rest.split(":");
+    if (parts.length > 2) {
+      return { specified: true, active: false, head, error: M.spectralFormat };
+    }
+    const delta = parts.length >= 1 ? strictNumber(parts[0]) : 0.01;
+    if (!(delta > 0 && delta <= 0.25)) {
+      return { specified: true, active: false, head, error: M.spectralDelta };
+    }
+    const minScale = parts.length >= 2 ? strictNumber(parts[1]) : 0;
+    if (!(minScale === 0 || minScale > 0 && minScale <= 1)) {
+      return { specified: true, active: false, head, error: M.spectralMinScale };
+    }
+    return { specified: true, active: true, head, error: "" };
+  }
+  __name(parseSpectralSpec, "parseSpectralSpec");
+  function parseGuidanceSpec(value) {
+    if (value === void 0 || value === null || String(value).trim() === "") {
+      return { specified: false, needsCfg: false, isDefault: true, error: "" };
+    }
+    const low = String(value).trim().toLowerCase();
+    const tokens = low.split(",");
+    let mode = "linear";
+    let hasMode = false;
+    let tcfg = false;
+    let hasTcfg = false;
+    let normStrength = 0;
+    let hasNorm = false;
+    for (const rawTok of tokens) {
+      const tok = rawTok.trim();
+      if (!tok) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceFormat };
+      if (tok === "off" || tok === "none") {
+        if (tokens.length > 1) {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceOffCombined };
+        }
+        break;
+      }
+      if (tok === "tcfg") {
+        if (hasTcfg) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceDuplicate };
+        tcfg = true;
+        hasTcfg = true;
+        continue;
+      }
+      if (tok.startsWith("norm=")) {
+        if (hasNorm) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceDuplicate };
+        const parts2 = tok.slice(5).split(":");
+        if (!parts2[0] || parts2.length > 2) {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceNormValue };
+        }
+        const s = strictNumber(parts2[0]);
+        if (!(s >= 0)) {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceNormValue };
+        }
+        if (parts2.length === 2 && parts2[1] !== "pre" && parts2[1] !== "post") {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceNormValue };
+        }
+        normStrength = s;
+        hasNorm = true;
+        continue;
+      }
+      const parts = tok.split(":");
+      const head = parts[0];
+      if (head === "linear") {
+        if (hasMode) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceDuplicate };
+        if (parts.length > 1) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceLinearMod };
+        mode = "linear";
+        hasMode = true;
+      } else if (head === "zero-star" || head === "zero_star") {
+        if (hasMode) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceDuplicate };
+        if (parts.length > 2 || parts.length === 2 && parts[1] !== "zero-init" && parts[1] !== "zero_init") {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceZeroStarMod };
+        }
+        mode = "zero_star";
+        hasMode = true;
+      } else if (head === "apg") {
+        if (hasMode) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceDuplicate };
+        if (parts.length > 4) return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceApgMod };
+        if (parts.length >= 2 && !Number.isFinite(strictNumber(parts[1]))) {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceApgMod };
+        }
+        if (parts.length >= 3 && !(strictNumber(parts[2]) >= 0)) {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceApgMod };
+        }
+        if (parts.length === 4 && !Number.isFinite(strictNumber(parts[3]))) {
+          return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceApgMod };
+        }
+        mode = "apg";
+        hasMode = true;
+      } else {
+        return { specified: true, needsCfg: false, isDefault: false, error: M.guidanceStageUnknown };
+      }
+    }
+    const needsCfg = mode !== "linear" || tcfg || normStrength > 0;
+    return { specified: true, needsCfg, isDefault: !needsCfg, mode, error: "" };
+  }
+  __name(parseGuidanceSpec, "parseGuidanceSpec");
+  function parseSlgSpec(value) {
+    if (value === void 0 || value === null || String(value).trim() === "") {
+      return { specified: false, hasSlg: false, error: "" };
+    }
+    const low = String(value).trim().toLowerCase();
+    if (low === "off" || low === "none") return { specified: true, hasSlg: false, error: "" };
+    const parts = low.split(":");
+    const blocksSv = parts[0].trim();
+    if (blocksSv === "off" || blocksSv === "none") {
+      return { specified: true, hasSlg: false, error: M.slgOffMod };
+    }
+    if (!blocksSv) return { specified: true, hasSlg: false, error: M.slgBlocks };
+    let hasBlocks = false;
+    for (const rawTok of blocksSv.split(",")) {
+      const tok = rawTok.trim();
+      if (!tok) return { specified: true, hasSlg: false, error: M.slgBlocks };
+      if (tok.includes("..")) {
+        const rangeParts = tok.split("..");
+        if (rangeParts.length !== 2) return { specified: true, hasSlg: false, error: M.slgBlocks };
+        const lo = strictInt(rangeParts[0]);
+        const hi = strictInt(rangeParts[1]);
+        if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo < 0 || hi > SLG_MAX_BLOCK || lo > hi) {
+          return { specified: true, hasSlg: false, error: M.slgBlocks };
+        }
+      } else {
+        const b = strictInt(tok);
+        if (!Number.isFinite(b) || b < 0 || b > SLG_MAX_BLOCK) {
+          return { specified: true, hasSlg: false, error: M.slgBlocks };
+        }
+      }
+      hasBlocks = true;
+    }
+    let scale = 3;
+    const seenMod = /* @__PURE__ */ new Set();
+    for (const rawMod of parts.slice(1)) {
+      const mod = rawMod.trim();
+      const eq = mod.indexOf("=");
+      if (!mod || eq <= 0 || eq + 1 >= mod.length) {
+        return { specified: true, hasSlg: false, error: M.slgModifierFormat };
+      }
+      const mk = mod.slice(0, eq).trim();
+      const mv = mod.slice(eq + 1).trim();
+      if (seenMod.has(mk)) return { specified: true, hasSlg: false, error: M.slgModifierFormat };
+      seenMod.add(mk);
+      if (mk === "scale") {
+        const s = strictNumber(mv);
+        if (!(s >= 0)) return { specified: true, hasSlg: false, error: M.slgScale };
+        scale = s;
+      } else if (mk === "range") {
+        const rParts = mv.split("..");
+        if (rParts.length !== 2) return { specified: true, hasSlg: false, error: M.slgRange };
+        const a = strictNumber(rParts[0]);
+        const b = strictNumber(rParts[1]);
+        if (!(a >= 0 && b <= 1 && a <= b)) return { specified: true, hasSlg: false, error: M.slgRange };
+      } else if (mk === "rescale") {
+        const r = strictNumber(mv);
+        if (!(r >= 0 && r <= 1)) return { specified: true, hasSlg: false, error: M.slgRescale };
+      } else {
+        return { specified: true, hasSlg: false, error: M.slgModifierFormat };
+      }
+    }
+    const hasSlg = scale > 0 && hasBlocks;
+    return { specified: true, hasSlg, error: "" };
+  }
+  __name(parseSlgSpec, "parseSlgSpec");
+  function item(role, message, path = "") {
+    return { role, roleLabel: INFERENCE_ROLE_LABELS[role] || role, message, path };
+  }
+  __name(item, "item");
+  function effectiveDenoise(params, override) {
+    if (override !== void 0 && override !== null && String(override).trim() !== "") {
+      const n2 = Number(override);
+      return Number.isFinite(n2) ? n2 : null;
+    }
+    const raw = params.denoise;
+    if (raw === void 0 || raw === null || String(raw).trim() === "") return 1;
+    const n = strictNumber(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+  __name(effectiveDenoise, "effectiveDenoise");
+  function effectiveWindowFrames(params) {
+    return nonNegIntOrOff(params["window-frames"]);
+  }
+  __name(effectiveWindowFrames, "effectiveWindowFrames");
+  function effectiveKeyUntil(params) {
+    const raw = params["keyframe-until"];
+    if (raw === void 0 || raw === null || String(raw).trim() === "") return 0;
+    const n = strictNumber(raw);
+    return Number.isFinite(n) ? n : 0;
+  }
+  __name(effectiveKeyUntil, "effectiveKeyUntil");
+  function analyzeSpectralCompatibility(input2 = {}) {
+    const params = input2.params || {};
+    const kind = String(input2.kind || "");
+    const pageId = String(input2.pageId || "");
+    const parsed = parseSpectralSpec(params.spectral);
+    const conflicts = [];
+    const add = /* @__PURE__ */ __name((role, message) => conflicts.push(item(role, message)), "add");
+    if (parsed.active) {
+      const windowFrames = input2.windowFrames !== void 0 ? Number(input2.windowFrames) : effectiveWindowFrames(params);
+      if (Number.isFinite(windowFrames) && windowFrames > 0) add("window-frames", M.spectralWindowFrames);
+      if (input2.hasDub || pathValueActive(params.dub)) add("spectral", M.spectralDub);
+      if (input2.hasExtend || pathValueActive(params.extend)) add("spectral", M.spectralExtend);
+      const guidance = parseGuidanceSpec(params.guidance);
+      if (!guidance.error && guidance.needsCfg) add("guidance", M.spectralGuidance);
+      const slg = parseSlgSpec(params.slg);
+      if (!slg.error && slg.hasSlg) add("slg", M.spectralSlg);
+      if (isToggleOn(params.remake)) add("spectral", M.spectralRemake);
+      if (isDiffDiffusionOn(params["diff-diffusion"])) add("spectral", M.spectralDiffDiffusion);
+      if (pageId === "repaint" && kind !== "ideogram4") {
+        add("spectral", M.spectralRepaintCanvas);
+      } else {
+        const canvasPresent = input2.hasCanvas !== void 0 ? Boolean(input2.hasCanvas) : pathValueActive(params.canvas);
+        if (canvasPresent) add("spectral", M.spectralCanvas);
+      }
+      const maskPresent = input2.hasMask !== void 0 ? Boolean(input2.hasMask) : pathValueActive(params.mask);
+      if (maskPresent) add("spectral", M.spectralMask);
+      const facefixActive = input2.facefix !== void 0 ? isToggleOn(input2.facefix) : isToggleOn(params.facefix);
+      if (facefixActive) add("spectral", M.spectralFacefix);
+      if (nonNegIntOrOff(params["stop-after-step"]) > 0) add("spectral", M.spectralStopAfter);
+      if (nonNegIntOrOff(params["resume-step"]) > 0) add("spectral", M.spectralResumeStep);
+      if (pathValueActive(params.controlnet) || pathValueActive(input2.controlnet)) add("spectral", M.spectralControlnet);
+      const latentUp = input2.latentUpscalerActive !== void 0 ? Boolean(input2.latentUpscalerActive) : kind === "latent" || latentUpscalerParamActive(params["latent-upscaler"]);
+      if (latentUp) add("spectral", M.spectralLatentUpscaler);
+      if (effectiveKeyUntil(params) > 0) add("spectral", M.spectralKeyframeUntil);
+      const denoise = effectiveDenoise(params, input2.denoise);
+      if (denoise !== null && denoise < 1) add("spectral", M.spectralDenoise);
+      const samplerRaw = String(params.sampler === void 0 || params.sampler === null ? "" : params.sampler).trim().toLowerCase();
+      const sampler = samplerRaw || "lcm";
+      if (!SPECTRAL_SAMPLERS.includes(sampler)) add("sampler", M.spectralSampler);
+      if (params.knots !== void 0 && String(params.knots).trim() !== "") {
+        const pieces = String(params.knots).split(",").map((s) => Number(String(s).trim()));
+        if (pieces.length >= 2 && pieces.every((n) => Number.isFinite(n))) {
+          if (pieces[0] < SPECTRAL_MIN_START_SIGMA - 1e-6) add("knots", M.spectralKnotsStart);
+        }
+      }
+    }
+    return {
+      specified: parsed.specified,
+      active: parsed.active,
+      formatError: parsed.error,
+      conflicts,
+      compatible: parsed.active && conflicts.length === 0
+    };
+  }
+  __name(analyzeSpectralCompatibility, "analyzeSpectralCompatibility");
+
+  // src/client/modals/model-config-modal.js
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
     const [pageId, setPageId] = import_react13.default.useState(initialPageId || "fl");
     const [data, setData] = import_react13.default.useState(null);
@@ -11027,7 +11510,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         id: "",
         name: "",
         kind,
-        files: Object.fromEntries(editorFileRoles(targetPageId, kind).map((item) => [item.role, ""])),
+        files: Object.fromEntries(editorFileRoles(targetPageId, kind).map((item2) => [item2.role, ""])),
         loras: [],
         params: Object.assign({}, defaults.params || {}),
         latentPlan: "",
@@ -11042,7 +11525,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     function loadExistingVersion(versionId) {
       if (!data) return false;
       const versions2 = data.versions || [];
-      const version = versions2.find((item) => item.id === versionId) || versions2.find((item) => item.id === data.activeVersionId) || versions2[0];
+      const version = versions2.find((item2) => item2.id === versionId) || versions2.find((item2) => item2.id === data.activeVersionId) || versions2[0];
       if (!version) return false;
       const copy = JSON.parse(JSON.stringify(version));
       delete copy.validation;
@@ -11067,7 +11550,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (seq !== seqRef.current) return;
         setData(payload);
         if (selection && selection.mode === "new") {
-          const requestedKind = (payload.kinds || []).find((item) => item.id === selection.kind);
+          const requestedKind = (payload.kinds || []).find((item2) => item2.id === selection.kind);
           const kind = requestedKind ? selection.kind : payload.kinds && payload.kinds[0] && payload.kinds[0].id || "standard";
           setDraft(makeNewDraft(payload, kind, targetPage));
           setValidation(null);
@@ -11075,7 +11558,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         } else {
           autoActivateRef.current = false;
           const versions2 = payload.versions || [];
-          const version = versions2.find((item) => item.id === (selection && selection.versionId)) || versions2.find((item) => item.id === payload.activeVersionId) || versions2[0];
+          const version = versions2.find((item2) => item2.id === (selection && selection.versionId)) || versions2.find((item2) => item2.id === payload.activeVersionId) || versions2[0];
           if (version) {
             const copy = JSON.parse(JSON.stringify(version));
             delete copy.validation;
@@ -11183,7 +11666,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (out && out.rankedCandidates) setLiveRanked(out.rankedCandidates);
         const suggestion = out && out.suggestion;
         if (!suggestion) return;
-        const changedRoles = (suggestion.changes || []).map((item) => MODEL_ROLE_LABELS[item.role] || item.role);
+        const changedRoles = (suggestion.changes || []).map((item2) => MODEL_ROLE_LABELS[item2.role] || item2.role);
         const loraAdjusted = Number(suggestion.loraAdjusted) || 0;
         if (!changedRoles.length && !loraAdjusted) return;
         let applied = false;
@@ -11192,9 +11675,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           const prevCkpt = reqPageId === "upscale" ? String(prev.files && prev.files.upscaler || "") : String(prev.files && prev.files.checkpoint || "");
           if (prevCkpt !== checkpointPath) return prev;
           const mergedFiles = Object.assign({}, prev.files);
-          for (const item of suggestion.changes || []) {
-            if (!String(mergedFiles[item.role] || "").trim()) {
-              mergedFiles[item.role] = item.path;
+          for (const item2 of suggestion.changes || []) {
+            if (!String(mergedFiles[item2.role] || "").trim()) {
+              mergedFiles[item2.role] = item2.path;
               applied = true;
             }
           }
@@ -11304,13 +11787,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (switchingFamily) {
         for (const key of Object.keys(files)) files[key] = "";
       }
-      for (const item of editorFileRoles(pageId, kind)) {
-        if (files[item.role] === void 0) files[item.role] = "";
+      for (const item2 of editorFileRoles(pageId, kind)) {
+        if (files[item2.role] === void 0) files[item2.role] = "";
       }
       const params = Object.assign({}, draft.params);
       const defaults = data.defaults && data.defaults[kind] && data.defaults[kind].params || {};
       if (switchingFamily) {
-        for (const key of ["steps", "knots", "sampler", "cfg", "shift", "spark", "prompt-neg"]) delete params[key];
+        for (const key of ["steps", "knots", "sampler", "cfg", "shift", "spark", "prompt-neg", "guidance", "slg", "ref-tokens", "spectral"]) {
+          delete params[key];
+        }
         for (const [key, value] of Object.entries(defaults)) params[key] = value;
       }
       if (kind === "dwd") {
@@ -11422,7 +11907,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     function savePayload(name) {
       const roles2 = editorFileRoles(pageId, draft.kind);
       const files = Object.assign({}, draft.files);
-      for (const item of roles2) if (typeof files[item.role] !== "string") files[item.role] = "";
+      for (const item2 of roles2) if (typeof files[item2.role] !== "string") files[item2.role] = "";
       const version = Object.assign({}, draft, { name, files });
       if (version.kind === "latent") {
         version.params = Object.assign({}, version.params);
@@ -11467,8 +11952,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       for (const error2 of validation2.errors || []) {
         lines.push("- " + (error2.roleLabel || error2.role || "模型文件") + "：" + (error2.message || "未通过检查"));
       }
-      for (const item of validation2.confirmRequired || []) {
-        lines.push("- " + (item.roleLabel || item.role || "模型文件") + "：需要确认使用这个文件");
+      for (const item2 of validation2.confirmRequired || []) {
+        lines.push("- " + (item2.roleLabel || item2.role || "模型文件") + "：需要确认使用这个文件");
       }
       if (!lines.length && validation2.loraOk === false) lines.push("- LoRA 文件未通过检查");
       if (!lines.length) lines.push("- 模型配置未通过检查");
@@ -11488,7 +11973,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setData((prev) => {
         if (!prev) return prev;
         const versions2 = (prev.versions || []).slice();
-        const index = versions2.findIndex((item) => item.id === savedEntry.id);
+        const index = versions2.findIndex((item2) => item2.id === savedEntry.id);
         if (index >= 0) versions2[index] = savedEntry;
         else versions2.push(savedEntry);
         return Object.assign({}, prev, {
@@ -11608,14 +12093,14 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
       const needsPikaLora = draft.kind === "pika" || latentRecipe === "pika";
-      if ((pageId === "fl" || pageId === "ref") && needsPikaLora && !(draft.loras || []).some((item) => /pika/i.test(pathName(item && item.path)))) {
+      if ((pageId === "fl" || pageId === "ref") && needsPikaLora && !(draft.loras || []).some((item2) => /pika/i.test(pathName(item2 && item2.path)))) {
         setError((draft.kind === "pika" ? "Pika H3" : "Pika 二采") + " 需要至少一个文件名包含 Pika 的 LoRA。");
         setNotice("");
         return;
       }
-      const badLoraStrength = (draft.loras || []).some((item) => {
-        if (!item || !String(item.path || "").trim()) return false;
-        const raw = item.strength === void 0 || item.strength === null ? "" : String(item.strength).trim();
+      const badLoraStrength = (draft.loras || []).some((item2) => {
+        if (!item2 || !String(item2.path || "").trim()) return false;
+        const raw = item2.strength === void 0 || item2.strength === null ? "" : String(item2.strength).trim();
         return !raw || !Number.isFinite(Number(raw));
       });
       if (badLoraStrength) {
@@ -11797,7 +12282,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const confirmable = validation && validation.confirmRequired || [];
     const errors = validation && validation.errors || [];
     const warnings = validation && validation.warnings || [];
-    const loraErrors = (validation && validation.loras || []).filter((item) => item.state !== "ok");
+    const loraErrors = (validation && validation.loras || []).filter((item2) => item2.state !== "ok");
     const versions = data.versions || [];
     const isNewDraft = !draft.id;
     const pageLabel = MODEL_PAGE_LABELS[pageId] || data.label || pageId;
@@ -11974,8 +12459,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         }, "对齐为 " + ckptTier.toUpperCase() + " 编码器") : null
       ) : null
     ) : null;
-    const roleField = /* @__PURE__ */ __name((item) => {
-      const role = item.role;
+    const roleField = /* @__PURE__ */ __name((item2) => {
+      const role = item2.role;
       const isIdeogram = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
       const label = isIdeogram && role === "imageVae" ? "VAE（Flux.2）" : MODEL_ROLE_LABELS[role] || role;
       const current = String(draft.files && draft.files[role] || "");
@@ -11988,7 +12473,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           "div",
           { className: "tw-file-label" },
           h("span", null, label),
-          h("span", { className: "tw-cfg-note" }, item.required ? "必需" : "可选")
+          h("span", { className: "tw-cfg-note" }, item2.required ? "必需" : "可选")
         ),
         candidateSelect(role, current, (value) => setFile(role, value)),
         (pageId === "imgedit" || pageId === "repaint") && role === "videoVae" ? h(
@@ -12002,7 +12487,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("input", {
             className: "tw-file-input",
             value: current,
-            placeholder: item.required ? "输入完整路径" : "可留空",
+            placeholder: item2.required ? "输入完整路径" : "可留空",
             title: current,
             disabled: saving,
             onChange: /* @__PURE__ */ __name((event) => setFile(role, event.target.value), "onChange")
@@ -12120,10 +12605,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           )
         );
       }) : h("div", { className: "tw-cfg-note" }, "没有添加 LoRA。"),
-      loraErrors.map((item, index) => h(
+      loraErrors.map((item2, index) => h(
         "div",
         { key: "lora-error-" + index, className: "tw-cfg-error" },
-        (item.message || "LoRA 无效") + "：" + pathName(item.path || "")
+        (item2.message || "LoRA 无效") + "：" + pathName(item2.path || "")
       ))
     );
     const showParams = pageId === "fl" || pageId === "ref";
@@ -12535,6 +13020,37 @@ You can let the plugin move the path and save, or continue saving with the curre
         )
       )
     ) : null;
+    const spectralLockedByKind = Boolean(draft && (draft.kind === "latent" || pageId === "repaint"));
+    const spectralLockReason = draft && draft.kind === "latent" ? mt(
+      "二采每次生成都启用潜空间放大器（latent-upscaler），引擎禁止与 spectral 同用，因此已禁用 on / speed。",
+      "Two-stage (latent) always runs the latent upscaler, which the engine forbids with spectral; on / speed are disabled."
+    ) : mt(
+      "重绘每次生成都上传底图（canvas），而 spectral 禁止与 canvas 同用，因此已禁用 on / speed。",
+      "Redraw always uploads a canvas image, which the engine forbids with spectral; on / speed are disabled."
+    );
+    const spectralUi = draft ? analyzeSpectralCompatibility({ pageId, kind: draft.kind, params: draft.params || {} }) : { active: false, formatError: "", conflicts: [] };
+    const spectralProblemMessages = spectralUi.formatError ? [spectralUi.formatError] : spectralUi.conflicts.map((item2) => item2.message);
+    const spectralFeedback = spectralProblemMessages.length ? rawH(
+      "div",
+      {
+        className: "tw-cfg-warning",
+        style: { marginTop: 10, padding: "8px 10px", borderRadius: 8, fontSize: 12, lineHeight: 1.6 }
+      },
+      rawH(
+        "div",
+        { style: { fontWeight: 600, marginBottom: 4 } },
+        mt("spectral 当前组合会被引擎拒绝：", "The engine will reject this spectral setting:")
+      ),
+      spectralProblemMessages.map((msg, idx) => h("div", { key: idx }, msg)),
+      rawH(
+        "div",
+        { style: { marginTop: 8, display: "flex", flexWrap: "wrap", gap: 8 } },
+        button(mt("关闭 spectral", "Turn off spectral"), () => setParam("spectral", ""), {
+          disabled: saving,
+          style: { height: 28, padding: "0 10px", fontSize: 12 }
+        })
+      )
+    ) : null;
     const nativeInferenceSection = showNativeInference ? rawH(
       "details",
       { className: "tw-cfg-disclosure" },
@@ -12578,12 +13094,16 @@ You can let the plugin move the path and save, or continue saving with the curre
             className: "tw-cfg-select",
             value: draft.params.spectral || "",
             disabled: saving,
+            title: mt(
+              "支持 lcm / euler / piflow / res_multistep / dpmpp_2m；要求从纯噪声起步，且与二采、重绘、Remake、非线性 guidance、slg、窗口化等互斥",
+              "Supports lcm / euler / piflow / res_multistep / dpmpp_2m; requires a pure-noise start and excludes two-stage, redraw, Remake, non-linear guidance, slg, windowing, etc."
+            ),
             onChange: /* @__PURE__ */ __name((event) => setParam("spectral", event.target.value), "onChange")
           }, [
             rawH("option", { key: "default", value: "" }, mt("默认（不传 / off）", "Default (omit / off)")),
             rawH("option", { key: "off", value: "off" }, "off"),
-            rawH("option", { key: "on", value: "on" }, "on"),
-            rawH("option", { key: "speed", value: "speed" }, "speed")
+            rawH("option", { key: "on", value: "on", disabled: spectralLockedByKind }, "on"),
+            rawH("option", { key: "speed", value: "speed", disabled: spectralLockedByKind }, "speed")
           ])),
           field(mt("步缓存（step-cache）", "Step cache (--step-cache)"), rawH("select", {
             className: "tw-cfg-select",
@@ -12600,7 +13120,9 @@ You can let the plugin move the path and save, or continue saving with the curre
             rawH("option", { key: "reuse+taylor", value: "reuse+taylor" }, "reuse+taylor"),
             rawH("option", { key: "liteca", value: "liteca" }, "liteca")
           ]))
-        )
+        ),
+        spectralLockedByKind && !spectralProblemMessages.length ? rawH("div", { className: "tw-cfg-note", style: { marginTop: 10, fontSize: 11.5, lineHeight: 1.55 } }, spectralLockReason) : null,
+        spectralFeedback
       )
     ) : null;
     const migrationRow = pendingMigration ? h(
@@ -12627,38 +13149,38 @@ You can let the plugin move the path and save, or continue saving with the curre
       "div",
       { className: "tw-cfg-warning" },
       h("div", { style: { fontWeight: 600, marginBottom: 6 } }, "请确认这些无法从文件名判断角色的文件："),
-      confirmable.map((item) => h(
+      confirmable.map((item2) => h(
         "label",
         {
-          key: "confirm-" + item.role,
+          key: "confirm-" + item2.role,
           style: { display: "flex", alignItems: "flex-start", gap: 8, fontSize: 11.5, color: c.text2, lineHeight: 1.6, cursor: "pointer", marginTop: 4 }
         },
         h("input", {
           type: "checkbox",
-          checked: Boolean(confirmRoles[item.role]),
+          checked: Boolean(confirmRoles[item2.role]),
           disabled: saving,
           accentColor: c.brand,
           onChange: /* @__PURE__ */ __name((event) => {
-            setConfirmRoles((prev) => Object.assign({}, prev, { [item.role]: event.target.checked }));
+            setConfirmRoles((prev) => Object.assign({}, prev, { [item2.role]: event.target.checked }));
             setDirty(true);
           }, "onChange")
         }),
-        h("span", null, (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + "：" + (item.message || "无法确认角色") + " — " + (item.path || ""))
+        h("span", null, (MODEL_ROLE_LABELS[item2.role] || item2.roleLabel || item2.role) + "：" + (item2.message || "无法确认角色") + " — " + (item2.path || ""))
       ))
     ) : null;
     const issueRows = errors.length || warnings.length ? h(
       "div",
       { className: "tw-cfg-section" },
       h("div", { className: "tw-cfg-section-title" }, "检查信息"),
-      errors.map((item, index) => h(
+      errors.map((item2, index) => h(
         "div",
         { key: "err-" + index, className: "tw-cfg-error" },
-        "✕ " + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + "：" + item.message
+        "✕ " + (MODEL_ROLE_LABELS[item2.role] || item2.roleLabel || item2.role) + "：" + item2.message
       )),
-      warnings.map((item, index) => h(
+      warnings.map((item2, index) => h(
         "div",
         { key: "warn-" + index, className: "tw-cfg-note" },
-        "! " + (MODEL_ROLE_LABELS[item.role] || item.roleLabel || item.role) + "：" + item.message
+        "! " + (MODEL_ROLE_LABELS[item2.role] || item2.roleLabel || item2.role) + "：" + item2.message
       ))
     ) : null;
     const pageLevel = h(
@@ -12965,7 +13487,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("div", { className: "tw-cfg-section-title" }, "模型文件"),
             h("div", { className: "tw-cfg-section-hint" }, "直接填写完整路径，或点右侧按钮选择文件" + (pageId === "fl" || pageId === "ref" ? "；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA" : ""))
           ),
-          roles.map((item) => roleField(item))
+          roles.map((item2) => roleField(item2))
         ),
         loraSection,
         paramSection,
@@ -13098,7 +13620,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       else if (part.type === "text" && typeof part.text === "string") textParts.push(part.text);
     }
     const meta = result && result.meta && typeof result.meta === "object" ? result.meta : null;
-    const metaImages = meta && Array.isArray(meta.images) ? meta.images.filter((item) => item && typeof item.path === "string") : [];
+    const metaImages = meta && Array.isArray(meta.images) ? meta.images.filter((item2) => item2 && typeof item2.path === "string") : [];
     const summary = textParts.join("\n") || (meta && typeof meta.summary === "string" ? meta.summary : "") || (result && typeof result.error === "string" ? result.error : "");
     const isError = phase === "result" && Boolean(result && result.isError);
     const body = [];
@@ -13242,7 +13764,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       lines.push((en ? "Clips: " : "片段数：") + plan.segments.length + (en ? " · " : " · 总时长约 ") + (totalFrames / 24).toFixed(2) + (en ? " s" : " 秒"));
       if (Array.isArray(plan.characters) && plan.characters.length) {
         lines.push("", en ? "Characters:" : "角色：");
-        plan.characters.forEach((item) => lines.push("- " + item));
+        plan.characters.forEach((item2) => lines.push("- " + item2));
       }
       if (plan.setting) lines.push("", (en ? "Setting: " : "场景：") + plan.setting);
       if (plan.lighting) lines.push((en ? "Lighting: " : "光线：") + plan.lighting);
@@ -14013,11 +14535,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         const map = referenceMap.labels[key];
         audioLabels[key] = shot[key] ? { label: "额外添加的音频", tag: map.tag } : { label: "额外音频（可选）", tag: "" };
       }
-      const videoItems = referenceMap.items.filter((item) => item.kind === "video");
-      const videoAudioTags = videoItems.filter((item) => item.audioTag).map((item) => item.audioTag);
+      const videoItems = referenceMap.items.filter((item2) => item2.kind === "video");
+      const videoAudioTags = videoItems.filter((item2) => item2.audioTag).map((item2) => item2.audioTag);
       let audioNumberingNote = "";
       if (mode === "ref") {
-        if (videoItems.some((item) => item.hasAudio === null)) {
+        if (videoItems.some((item2) => item2.hasAudio === null)) {
           audioNumberingNote = "正在检测参考视频有没有声音；检测完成后再确定下面额外音频的编号。";
         } else if (videoAudioTags.length) {
           audioNumberingNote = "参考视频的声音 " + videoAudioTags.join("、") + " 已占用；下面第一个额外音频是 <Audio " + (videoAudioTags.length + 1) + ">，不是 <Audio 1>。";
@@ -15318,7 +15840,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const setModePromptSettings = isRedraw ? setImageRedrawPromptSettings : isEdit ? setImageEditPromptSettings : setImageTextPromptSettings;
       const modeTemplates = Array.isArray(modePromptSettings.templates) ? modePromptSettings.templates : [];
       const selectedBaseTemplate = modeTemplates.find(
-        (item) => item.id === modePromptSettings.fixedBaseId
+        (item2) => item2.id === modePromptSettings.fixedBaseId
       ) || null;
       const fixedBaseText = selectedBaseTemplate && selectedBaseTemplate.text.trim() ? selectedBaseTemplate.text.trim() : "";
       const promptReady = Boolean(modePrompt.trim() || fixedBaseText);
@@ -15326,7 +15848,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         setModePromptSettings((prev) => Object.assign({}, prev, patch));
       }, "updateModePromptSettings");
       const applyImageTemplate = /* @__PURE__ */ __name((templateId) => {
-        const template = modeTemplates.find((item) => item.id === templateId);
+        const template = modeTemplates.find((item2) => item2.id === templateId);
         if (!template || !template.text.trim()) return;
         if (modePrompt === template.text) return;
         setPromptUndo(modePrompt.trim() ? modePrompt : "");
@@ -15798,10 +16320,10 @@ You can let the plugin move the path and save, or continue saving with the curre
                 style: Object.assign({}, imageInput, { width: 152 })
               }, [
                 h("option", { value: "" }, modeTemplates.length ? "套用模板…" : "还没有模板"),
-                ...modeTemplates.map((item) => h(
+                ...modeTemplates.map((item2) => h(
                   "option",
-                  { key: item.id, value: item.id },
-                  item.name || "未命名模板"
+                  { key: item2.id, value: item2.id },
+                  item2.name || "未命名模板"
                 ))
               ]),
               h("button", {
@@ -15897,10 +16419,10 @@ You can let the plugin move the path and save, or continue saving with the curre
                   style: Object.assign({}, imageInput, { width: 210, maxWidth: "100%" })
                 }, [
                   h("option", { value: "" }, "无（不拼接）"),
-                  ...modeTemplates.map((item) => h(
+                  ...modeTemplates.map((item2) => h(
                     "option",
-                    { key: item.id, value: item.id },
-                    item.name || "未命名模板"
+                    { key: item2.id, value: item2.id },
+                    item2.name || "未命名模板"
                   ))
                 ]),
                 h(
@@ -16864,9 +17386,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       const remakeRunningJobs = remakeJobs.filter((job) => job.status !== "completed" && job.status !== "failed");
       const remakeResultJobs = remakeJobs.filter((job) => job.status === "completed" || job.status === "failed");
       const remakeRows = normalizeRefSlots(remakeRefs, 4);
-      const remakeFilled = remakeRows.map((row, index) => ({ row, index })).filter((item) => item.row.path);
+      const remakeFilled = remakeRows.map((row, index) => ({ row, index })).filter((item2) => item2.row.path);
       const refsDone = remakeFilled.length > 0;
-      const pinnedRefs = remakeFilled.filter((item) => String(item.row.pin || "").trim()).length;
+      const pinnedRefs = remakeFilled.filter((item2) => String(item2.row.pin || "").trim()).length;
       const promptDone = Boolean(remakePrompt.trim());
       const legalFrames = /* @__PURE__ */ __name((value) => value >= 5 ? 5 + 17 * Math.floor((value - 5) / 17) : 0, "legalFrames");
       const framesLegal = Boolean(guideFrames && legalFrames(guideFrames) === guideFrames);
@@ -16938,9 +17460,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       }, "remakePasteTarget");
       const onRemakePaste = /* @__PURE__ */ __name((event) => {
         const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
-        for (const item of items) {
-          if (item.kind !== "file") continue;
-          const file = item.getAsFile();
+        for (const item2 of items) {
+          if (item2.kind !== "file") continue;
+          const file = item2.getAsFile();
           if (!file) continue;
           const isImage = /^image\//.test(file.type || "") || /\.(jpe?g|png|webp)$/i.test(file.name || "");
           if (!isImage) continue;
@@ -16993,7 +17515,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             const out = await call("POST", "/remake/prompt", {
               idea,
               guide: remakeGuide,
-              refs: remakeFilled.map((item) => item.row.path),
+              refs: remakeFilled.map((item2) => item2.row.path),
               language: en ? "en" : "zh",
               seconds: Number(seconds) || 0,
               skillNotes: remakeSkillNotes.trim()
@@ -17033,7 +17555,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (info && info.frames) exact = info.frames;
         } catch {
         }
-        const rawPins = remakeFilled.map((item) => String(item.row.pin || "").trim());
+        const rawPins = remakeFilled.map((item2) => String(item2.row.pin || "").trim());
         const pinned = rawPins.filter(Boolean).length > 0;
         const pins = pinned ? rawPins.map((raw) => {
           if (!raw) return "none";
@@ -17050,7 +17572,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           seed: "-1",
           audio: "forced",
           pins: pins || void 0,
-          refs: remakeFilled.map((item) => item.row.path).concat([remakeGuide])
+          refs: remakeFilled.map((item2) => item2.row.path).concat([remakeGuide])
         }), "post");
         if (legalFrames(exact) !== exact) {
           throw new Error("引导视频 " + exact + " 帧，Viggle 只接受 17n+5（如 " + legalFrames(exact) + " 帧），请在第 ② 步点「裁到 " + legalFrames(exact) + " 帧」");
@@ -17086,7 +17608,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ), "stepHead");
       const remakeRefSlot = /* @__PURE__ */ __name((index) => {
         const row = remakeRows[index];
-        const filledBefore = remakeRows.slice(0, index).filter((item) => item.path).length;
+        const filledBefore = remakeRows.slice(0, index).filter((item2) => item2.path).length;
         const pictureNumber = filledBefore + 1;
         const label = row.path ? h(
           import_react16.default.Fragment,
@@ -17678,8 +18200,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         return align(Math.sqrt(area * aspectRatio)) + "x" + align(Math.sqrt(area / aspectRatio));
       })();
       const sceneRows = normalizeRefSlots(sceneRefs, 2);
-      const sceneFilled = sceneRows.map((row, index) => ({ row, index })).filter((item) => item.row.path);
-      const sceneOrder = new Map(sceneFilled.map((item, order) => [item.index, order + 1]));
+      const sceneFilled = sceneRows.map((row, index) => ({ row, index })).filter((item2) => item2.row.path);
+      const sceneOrder = new Map(sceneFilled.map((item2, order) => [item2.index, order + 1]));
       const refsDone = sceneFilled.length > 0;
       const promptDone = Boolean(scenePrompt.trim());
       const ready = Boolean(sceneGuide && fpsOk && framesLegal && refsDone && promptDone);
@@ -17755,9 +18277,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       }, "scenePasteTarget");
       const onScenePaste = /* @__PURE__ */ __name((event) => {
         const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
-        for (const item of items) {
-          if (item.kind !== "file") continue;
-          const file = item.getAsFile();
+        for (const item2 of items) {
+          if (item2.kind !== "file") continue;
+          const file = item2.getAsFile();
           if (!file) continue;
           const isImage = /^image\//.test(file.type || "") || /\.(jpe?g|png|webp)$/i.test(file.name || "");
           if (!isImage) continue;
@@ -17858,7 +18380,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (!framesLegal) throw new Error("帧数必须是 17n+5，先点「裁到 " + legalFrames(sceneFrames) + " 帧」");
         if (!sceneFilled.length) throw new Error("至少放一张目标帧");
         if (!scenePrompt.trim()) throw new Error("提示词是空的");
-        const rawPins = sceneFilled.map((item) => String(item.row.pin || "").trim());
+        const rawPins = sceneFilled.map((item2) => String(item2.row.pin || "").trim());
         const pinned = rawPins.filter(Boolean).length > 0;
         const pins = pinned ? rawPins.map((raw) => {
           if (!raw) return "none";
@@ -17876,7 +18398,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           seed: "-1",
           audio: "forced",
           pins: pins || void 0,
-          refs: sceneFilled.map((item) => item.row.path).concat([sceneGuide])
+          refs: sceneFilled.map((item2) => item2.row.path).concat([sceneGuide])
         });
         flash("已提交场景替换任务：" + sceneFrames + " 帧");
       }), "submit");
@@ -18513,7 +19035,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     return base;
   }
   __name(formatHistoryKindLabel, "formatHistoryKindLabel");
-  function MetaDetailModal({ item, onClose, onPlay, onZoom, onReveal, flash }) {
+  function MetaDetailModal({ item: item2, onClose, onPlay, onZoom, onReveal, flash }) {
     const en = uiLang === "en";
     const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const [fullRecord, setFullRecord] = import_react18.default.useState(null);
@@ -18529,12 +19051,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     import_react18.default.useEffect(() => {
       const seq = ++seqRef.current;
       setFullRecord(null);
-      if (!item || item.prompt || !item.historyId) {
+      if (!item2 || item2.prompt || !item2.historyId) {
         setLoading(false);
         return void 0;
       }
       setLoading(true);
-      call("GET", "/history/item?id=" + encodeURIComponent(item.historyId)).then((res) => {
+      call("GET", "/history/item?id=" + encodeURIComponent(item2.historyId)).then((res) => {
         if (!mountedRef.current || seq !== seqRef.current) return;
         if (res && res.item) setFullRecord(res.item);
       }).catch(() => {
@@ -18542,18 +19064,18 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === seqRef.current) setLoading(false);
       });
       return void 0;
-    }, [item && item.historyId, item && item.path, item && item.name]);
+    }, [item2 && item2.historyId, item2 && item2.path, item2 && item2.name]);
     import_react18.default.useEffect(() => {
-      if (!item) return void 0;
+      if (!item2) return void 0;
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onClose();
       }, "onKey");
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
-    }, [item, onClose]);
-    if (!item) return null;
-    const merged = Object.assign({}, item, fullRecord || {}, {
-      params: Object.assign({}, item && item.params || {}, fullRecord && fullRecord.params || {})
+    }, [item2, onClose]);
+    if (!item2) return null;
+    const merged = Object.assign({}, item2, fullRecord || {}, {
+      params: Object.assign({}, item2 && item2.params || {}, fullRecord && fullRecord.params || {})
     });
     const kind = merged.kind || (merged.mediaKind === "image" ? "image" : "video");
     const status = merged.status || "completed";
@@ -19278,8 +19800,8 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(adaptInspirationPrompt, "adaptInspirationPrompt");
 
   // src/client/inspiration-favorite.js
-  function buildInspirationFavoriteItemPayload(item, normalized, fid) {
-    const source = item && typeof item === "object" ? item : {};
+  function buildInspirationFavoriteItemPayload(item2, normalized, fid) {
+    const source = item2 && typeof item2 === "object" ? item2 : {};
     return {
       id: fid,
       kind: "item",
@@ -19397,10 +19919,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       const nextSlots = {};
       let changed = false;
       for (const key of ["character", "portrait", "costume", "pose"]) {
-        const item = parsed.slots[key];
-        if (!item) continue;
-        if (item.is_nsfw || item.isNsfw) changed = true;
-        else nextSlots[key] = item;
+        const item2 = parsed.slots[key];
+        if (!item2) continue;
+        if (item2.is_nsfw || item2.isNsfw) changed = true;
+        else nextSlots[key] = item2;
       }
       if (changed) {
         window.localStorage.setItem(INSPIRATION_BASKET_KEY, JSON.stringify(Object.assign({}, parsed, { slots: nextSlots })));
@@ -19861,13 +20383,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     return API + "/inspiration/proxy?url=" + encodeURIComponent(rawUrl);
   }
   __name(proxySrc, "proxySrc");
-  function resolveFullImageUrl(item, useDepth, fallback) {
-    if (!item || typeof item !== "object") return fallback || "";
-    if (item.type === "pose") {
-      const preferDepth = useDepth !== void 0 ? Boolean(useDepth) : item.variant === "depth";
-      return (preferDepth ? item.depth_url : item.mannequin_url) || item.image_url || fallback || "";
+  function resolveFullImageUrl(item2, useDepth, fallback) {
+    if (!item2 || typeof item2 !== "object") return fallback || "";
+    if (item2.type === "pose") {
+      const preferDepth = useDepth !== void 0 ? Boolean(useDepth) : item2.variant === "depth";
+      return (preferDepth ? item2.depth_url : item2.mannequin_url) || item2.image_url || fallback || "";
     }
-    return item.image_url || fallback || "";
+    return item2.image_url || fallback || "";
   }
   __name(resolveFullImageUrl, "resolveFullImageUrl");
   function firstRefOfEntry(entry) {
@@ -19910,34 +20432,34 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
   }
   __name(readInitialBasket, "readInitialBasket");
-  function normalizeBasketItem(item, forceDepth) {
-    if (!item || typeof item !== "object") return null;
-    const type = item.type || (item.role === "character_sheet" ? "character" : item.role) || "character";
-    const id = String(item.itemId || item.id || "");
+  function normalizeBasketItem(item2, forceDepth) {
+    if (!item2 || typeof item2 !== "object") return null;
+    const type = item2.type || (item2.role === "character_sheet" ? "character" : item2.role) || "character";
+    const id = String(item2.itemId || item2.id || "");
     if (!id) return null;
-    const useDepth = type === "pose" && (forceDepth !== void 0 ? Boolean(forceDepth) : item.variant === "depth");
-    const imageUrl = type === "pose" ? (useDepth ? item.depth_url : item.mannequin_url) || item.image_url || "" : item.image_url || item.preview_url || "";
-    const thumbUrl = type === "pose" ? (useDepth ? item.depth_thumbnail_url : item.thumbnail_url) || item.thumbnail_url || imageUrl : item.thumbnail_url || imageUrl;
-    const label = item.title || item.name || item.label || id;
+    const useDepth = type === "pose" && (forceDepth !== void 0 ? Boolean(forceDepth) : item2.variant === "depth");
+    const imageUrl = type === "pose" ? (useDepth ? item2.depth_url : item2.mannequin_url) || item2.image_url || "" : item2.image_url || item2.preview_url || "";
+    const thumbUrl = type === "pose" ? (useDepth ? item2.depth_thumbnail_url : item2.thumbnail_url) || item2.thumbnail_url || imageUrl : item2.thumbnail_url || imageUrl;
+    const label = item2.title || item2.name || item2.label || id;
     return {
       type,
       role: type === "character" ? "character_sheet" : type,
       id,
       label,
-      name_en: item.name_en || item.title_en || "",
-      category: item.category || "",
-      angle: item.angle || "",
-      tier: item.tier || "",
-      style: item.style || "",
+      name_en: item2.name_en || item2.title_en || "",
+      category: item2.category || "",
+      angle: item2.angle || "",
+      tier: item2.tier || "",
+      style: item2.style || "",
       variant: useDepth ? "depth" : "default",
       image_url: imageUrl,
       thumbnail_url: thumbUrl,
-      mannequin_url: item.mannequin_url || (type === "pose" && !useDepth ? item.image_url || "" : ""),
-      depth_url: item.depth_url || (type === "pose" && useDepth ? item.image_url || "" : ""),
-      depth_thumbnail_url: item.depth_thumbnail_url || "",
-      source: item.source || "",
-      license: item.license || "",
-      is_nsfw: Boolean(item.is_nsfw)
+      mannequin_url: item2.mannequin_url || (type === "pose" && !useDepth ? item2.image_url || "" : ""),
+      depth_url: item2.depth_url || (type === "pose" && useDepth ? item2.image_url || "" : ""),
+      depth_thumbnail_url: item2.depth_thumbnail_url || "",
+      source: item2.source || "",
+      license: item2.license || "",
+      is_nsfw: Boolean(item2.is_nsfw)
     };
   }
   __name(normalizeBasketItem, "normalizeBasketItem");
@@ -19961,16 +20483,16 @@ You can let the plugin move the path and save, or continue saving with the curre
     return out.filter(Boolean);
   }
   __name(orderedRefsFromSlots, "orderedRefsFromSlots");
-  function itemFavId(item) {
-    const id = item.itemId || item.id;
-    return "item:" + (item.type || "character") + ":" + id;
+  function itemFavId(item2) {
+    const id = item2.itemId || item2.id;
+    return "item:" + (item2.type || "character") + ":" + id;
   }
   __name(itemFavId, "itemFavId");
-  function displayTitle(item, en) {
+  function displayTitle(item2, en) {
     if (en) {
-      return item.title_en || item.name_en || item.title || item.name || item.id || "";
+      return item2.title_en || item2.name_en || item2.title || item2.name || item2.id || "";
     }
-    return item.name || item.title || item.name_en || item.id || "";
+    return item2.name || item2.title || item2.name_en || item2.id || "";
   }
   __name(displayTitle, "displayTitle");
   var ENGLISH_STYLE_TERMS = { "写实": "Realistic", "二次元": "Anime" };
@@ -19993,21 +20515,21 @@ You can let the plugin move the path and save, or continue saving with the curre
     return en && entry.name_en ? entry.name_en : entry.name || "";
   }
   __name(entryName, "entryName");
-  function displaySub(item, en) {
-    if (item.type === "character") {
-      const parts = [en ? item.category_en || item.category : item.category, englishTerm(item.style, en, ENGLISH_STYLE_TERMS, item.style_en)].filter(Boolean);
+  function displaySub(item2, en) {
+    if (item2.type === "character") {
+      const parts = [en ? item2.category_en || item2.category : item2.category, englishTerm(item2.style, en, ENGLISH_STYLE_TERMS, item2.style_en)].filter(Boolean);
       return parts.join(" · ");
     }
-    if (item.type === "pose") {
-      const parts = [en ? item.angle_en || item.angle : item.angle, en ? item.category_en || item.category : item.category].filter(Boolean);
+    if (item2.type === "pose") {
+      const parts = [en ? item2.angle_en || item2.angle : item2.angle, en ? item2.category_en || item2.category : item2.category].filter(Boolean);
       return parts.join(" · ");
     }
-    if (item.type === "costume") {
-      const parts = [englishTerm(item.tier, en, ENGLISH_STYLE_TERMS, item.tier_en), en ? item.category_en || item.category : item.category].filter(Boolean);
+    if (item2.type === "costume") {
+      const parts = [englishTerm(item2.tier, en, ENGLISH_STYLE_TERMS, item2.tier_en), en ? item2.category_en || item2.category : item2.category].filter(Boolean);
       return parts.join(" · ");
     }
-    if (item.type === "portrait") {
-      const parts = [englishTerm(item.hair_length, en, ENGLISH_HAIR_LENGTH_TERMS, item.hair_length_en), en ? item.hairstyle_en || item.hairstyle : item.hairstyle].filter(Boolean);
+    if (item2.type === "portrait") {
+      const parts = [englishTerm(item2.hair_length, en, ENGLISH_HAIR_LENGTH_TERMS, item2.hair_length_en), en ? item2.hairstyle_en || item2.hairstyle : item2.hairstyle].filter(Boolean);
       return parts.join(" · ");
     }
     return "";
@@ -20329,19 +20851,19 @@ You can let the plugin move the path and save, or continue saving with the curre
         const nextSlots = {};
         let changed = false;
         for (const key of ["character", "portrait", "costume", "pose"]) {
-          const item = prev.slots[key];
-          if (!item) continue;
-          if (item.is_nsfw || item.isNsfw) changed = true;
-          else nextSlots[key] = item;
+          const item2 = prev.slots[key];
+          if (!item2) continue;
+          if (item2.is_nsfw || item2.isNsfw) changed = true;
+          else nextSlots[key] = item2;
         }
         if (!changed) return prev;
         return Object.assign({}, prev, { slots: nextSlots });
       });
     }, []);
     const clearNsfwClientState = import_react21.default.useCallback(() => {
-      setItems((prev) => Array.isArray(prev) ? prev.filter((item) => !item.is_nsfw && !item.isNsfw) : prev);
-      setFavorites((prev) => prev.filter((item) => !item.is_nsfw && !item.isNsfw));
-      setUsedItems((prev) => prev.filter((item) => !item.is_nsfw && !item.isNsfw));
+      setItems((prev) => Array.isArray(prev) ? prev.filter((item2) => !item2.is_nsfw && !item2.isNsfw) : prev);
+      setFavorites((prev) => prev.filter((item2) => !item2.is_nsfw && !item2.isNsfw));
+      setUsedItems((prev) => prev.filter((item2) => !item2.is_nsfw && !item2.isNsfw));
       purgeNsfwBasket();
     }, [purgeNsfwBasket]);
     import_react21.default.useEffect(() => {
@@ -20609,12 +21131,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     const hasActiveFilters = Boolean(
       queryInput.trim() || searchTerm || filters.category || filters.style || filters.gender || filters.system || filters.angle || filters.tier || filters.source || filters.hairstyle || filters.hairLength || filters.popularOnly
     );
-    const isItemInBasket = /* @__PURE__ */ __name((item) => {
-      const key = slotKeyForType(item.type);
+    const isItemInBasket = /* @__PURE__ */ __name((item2) => {
+      const key = slotKeyForType(item2.type);
       const cur = basket.slots[key];
-      if (!cur || cur.id !== (item.itemId || item.id)) return false;
+      if (!cur || cur.id !== (item2.itemId || item2.id)) return false;
       if (key !== "pose") return true;
-      const wantDepth = item.variant ? item.variant === "depth" : Boolean(filters.poseDepth);
+      const wantDepth = item2.variant ? item2.variant === "depth" : Boolean(filters.poseDepth);
       return cur.variant === "depth" === wantDepth;
     }, "isItemInBasket");
     const setBasketPoseDepth = /* @__PURE__ */ __name((next) => {
@@ -20625,10 +21147,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         return Object.assign({}, prev, { useDepth: depth, slots: nextSlots });
       });
     }, "setBasketPoseDepth");
-    const toggleBasketItem = /* @__PURE__ */ __name((item, explicitDepth) => {
-      const key = slotKeyForType(item.type);
-      const forceDepth = key === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item.variant ? item.variant === "depth" : Boolean(filters.poseDepth) : false;
-      const normalized = normalizeBasketItem(item, key === "pose" ? forceDepth : void 0);
+    const toggleBasketItem = /* @__PURE__ */ __name((item2, explicitDepth) => {
+      const key = slotKeyForType(item2.type);
+      const forceDepth = key === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item2.variant ? item2.variant === "depth" : Boolean(filters.poseDepth) : false;
+      const normalized = normalizeBasketItem(item2, key === "pose" ? forceDepth : void 0);
       if (!normalized) return;
       recipeSeqRef.current += 1;
       const existing = basket.slots[key];
@@ -20668,8 +21190,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       recipeSeqRef.current += 1;
       setBasket((prev) => Object.assign({}, prev, { slots: {}, prompt: "" }));
     }, "clearBasket");
-    const toggleFavoriteItem = /* @__PURE__ */ __name(async (item, explicitDepth) => {
-      const fid = itemFavId(item);
+    const toggleFavoriteItem = /* @__PURE__ */ __name(async (item2, explicitDepth) => {
+      const fid = itemFavId(item2);
       const exists = favIdSet.has(fid);
       try {
         if (exists) {
@@ -20681,10 +21203,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (flashRef.current) flashRef.current(tr("已取消收藏", "Removed from favorites"));
         } else {
           const seq = ++favSeqRef.current;
-          const forceDepth = item.type === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item.variant ? item.variant === "depth" : Boolean(filters.poseDepth) : void 0;
-          const normalized = normalizeBasketItem(item, forceDepth);
+          const forceDepth = item2.type === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item2.variant ? item2.variant === "depth" : Boolean(filters.poseDepth) : void 0;
+          const normalized = normalizeBasketItem(item2, forceDepth);
           if (!normalized) return;
-          const payload = buildInspirationFavoriteItemPayload(item, normalized, fid);
+          const payload = buildInspirationFavoriteItemPayload(item2, normalized, fid);
           const res = await call("POST", "/inspiration/favorites", payload);
           if (mountedRef.current && seq === favSeqRef.current) {
             setFavorites(Array.isArray(res && res.items) ? res.items : []);
@@ -20861,12 +21383,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === recipeSeqRef.current) setSheetBusy(false);
       }
     }, "generateSheetPrompt");
-    const openDetail = /* @__PURE__ */ __name((item) => {
+    const openDetail = /* @__PURE__ */ __name((item2) => {
       const seq = ++detailSeqRef.current;
-      const initialDepth = item.type === "pose" && (Boolean(filters.poseDepth) || item.variant === "depth");
-      const itemId = item.itemId || item.id;
-      setDetailModal({ loading: true, item, detail: null, useDepth: initialDepth, error: "" });
-      call("GET", "/inspiration/item?type=" + encodeURIComponent(item.type) + "&id=" + encodeURIComponent(itemId) + "&useDepth=" + (initialDepth ? "1" : "0")).then((detail) => {
+      const initialDepth = item2.type === "pose" && (Boolean(filters.poseDepth) || item2.variant === "depth");
+      const itemId = item2.itemId || item2.id;
+      setDetailModal({ loading: true, item: item2, detail: null, useDepth: initialDepth, error: "" });
+      call("GET", "/inspiration/item?type=" + encodeURIComponent(item2.type) + "&id=" + encodeURIComponent(itemId) + "&useDepth=" + (initialDepth ? "1" : "0")).then((detail) => {
         if (!mountedRef.current || seq !== detailSeqRef.current) return;
         setDetailModal((prev) => prev ? Object.assign({}, prev, { loading: false, detail }) : null);
       }).catch((err) => {
@@ -21573,15 +22095,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       studioHeader,
       basketOpen ? h("div", { className: "tw-insp-studio-body" }, refsRow, toolsRow, saveRow, promptBlock, exportBlock) : null
     );
-    const renderAssetCard = /* @__PURE__ */ __name((item) => {
-      const key = (item.type || subTab) + ":" + (item.itemId || item.id);
-      const inBasket = isItemInBasket(item);
-      const isFav = favIdSet.has(itemFavId(item));
-      const showDepth = item.type === "pose" && Boolean(filters.poseDepth);
-      const thumb = item.type === "pose" ? (showDepth ? item.depth_thumbnail_url : item.thumbnail_url) || item.thumbnail_url || item.image_url : item.thumbnail_url || item.image_url;
-      const title = displayTitle(item, en);
-      const sub = displaySub(item, en);
-      const fullUrl = resolveFullImageUrl(item, showDepth, thumb);
+    const renderAssetCard = /* @__PURE__ */ __name((item2) => {
+      const key = (item2.type || subTab) + ":" + (item2.itemId || item2.id);
+      const inBasket = isItemInBasket(item2);
+      const isFav = favIdSet.has(itemFavId(item2));
+      const showDepth = item2.type === "pose" && Boolean(filters.poseDepth);
+      const thumb = item2.type === "pose" ? (showDepth ? item2.depth_thumbnail_url : item2.thumbnail_url) || item2.thumbnail_url || item2.image_url : item2.thumbnail_url || item2.image_url;
+      const title = displayTitle(item2, en);
+      const sub = displaySub(item2, en);
+      const fullUrl = resolveFullImageUrl(item2, showDepth, thumb);
       const zoomCaption = [title, sub].filter(Boolean).join(" · ");
       return h(
         "article",
@@ -21593,10 +22115,10 @@ You can let the plugin move the path and save, or continue saving with the curre
             "button",
             {
               type: "button",
-              className: "tw-insp-thumb-btn" + (item.type === "character" ? " is-landscape" : ""),
+              className: "tw-insp-thumb-btn" + (item2.type === "character" ? " is-landscape" : ""),
               title: tr("查看详情", "Open details"),
               "aria-label": tr("查看详情：", "Open details: ") + title,
-              onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
+              onClick: /* @__PURE__ */ __name(() => openDetail(item2), "onClick")
             },
             h("img", {
               src: proxySrc(thumb),
@@ -21604,7 +22126,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               alt: title,
               className: "tw-insp-thumb"
             }),
-            item.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw" }, "18+") : null,
+            item2.is_nsfw ? h("span", { className: "tw-insp-badge is-nsfw" }, "18+") : null,
             showDepth ? h("span", { className: "tw-insp-badge is-depth" }, "DEPTH") : null
           ),
           renderZoomBtn(fullUrl, zoomCaption, title)
@@ -21623,7 +22145,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 type: "button",
                 className: "tw-insp-addbtn" + (inBasket ? " is-on" : ""),
                 "aria-pressed": inBasket ? "true" : "false",
-                onClick: /* @__PURE__ */ __name(() => toggleBasketItem(item), "onClick")
+                onClick: /* @__PURE__ */ __name(() => toggleBasketItem(item2), "onClick")
               },
               inBasket ? h(CheckIcon, { size: 13 }) : h(PlusIcon, { size: 13 }),
               inBasket ? tr("已加入", "Added") : tr("加入组合", "Add")
@@ -21634,14 +22156,14 @@ You can let the plugin move the path and save, or continue saving with the curre
               title: isFav ? tr("取消收藏", "Remove favorite") : tr("收藏", "Add to favorites"),
               "aria-label": isFav ? tr("取消收藏", "Remove favorite") : tr("收藏", "Add to favorites"),
               "aria-pressed": isFav ? "true" : "false",
-              onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(item), "onClick")
+              onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(item2), "onClick")
             }, h(StarIcon, { size: 15, filled: isFav })),
             h("button", {
               type: "button",
               className: "tw-insp-iconbtn",
               title: tr("查看详情", "Details"),
               "aria-label": tr("查看详情：", "Details: ") + title,
-              onClick: /* @__PURE__ */ __name(() => openDetail(item), "onClick")
+              onClick: /* @__PURE__ */ __name(() => openDetail(item2), "onClick")
             }, h(InfoIcon2, { size: 15 }))
           )
         )
@@ -23166,7 +23688,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "startEditCustom");
     const toggleDiscoveredModel = /* @__PURE__ */ __name((m) => {
       const exists = addedModelIds.has(m.id);
-      const nextModels = exists ? (draft.models || []).filter((item) => String(item.id || "").trim() !== m.id) : (draft.models || []).concat([{
+      const nextModels = exists ? (draft.models || []).filter((item2) => String(item2.id || "").trim() !== m.id) : (draft.models || []).concat([{
         _key: nextLlmRowKey(),
         id: m.id,
         name: m.name && m.name !== m.id ? m.name : "",
@@ -24492,7 +25014,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [imageEditSources, setImageEditSources] = import_react22.default.useState(() => {
       const draft = readImageDraft();
       const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
-      const slots = saved.filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
+      const slots = saved.filter((item2) => typeof item2 === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
@@ -24524,7 +25046,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
     const [imageRedrawRefs, setImageRedrawRefs] = import_react22.default.useState(() => {
       const saved = readImageDraft().redrawRefs;
-      const slots = (Array.isArray(saved) ? saved : []).filter((item) => typeof item === "string").slice(0, IMAGE_EDIT_MAX_REFS);
+      const slots = (Array.isArray(saved) ? saved : []).filter((item2) => typeof item2 === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
@@ -24777,7 +25299,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         for (const group of PROMPT_GROUP_IDS) {
           const list = Array.isArray(source[group]) ? source[group] : [];
           const current = prev[group] || {};
-          if (list.length && !list.some((item) => item.id === current.profileId)) {
+          if (list.length && !list.some((item2) => item2.id === current.profileId)) {
             next[group] = Object.assign({}, current, { profileId: list[0].id });
             changed = true;
           }
@@ -24792,7 +25314,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     function activePromptProfile(group) {
       const list = promptProfilesForGroup(group);
       const wanted = promptPrefs[group] && promptPrefs[group].profileId;
-      return list.find((item) => item.id === wanted) || list[0] || {
+      return list.find((item2) => item2.id === wanted) || list[0] || {
         id: PROMPT_DEFAULT_IDS[group],
         group,
         name: PROMPT_DEFAULT_NAME,
@@ -24803,7 +25325,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(activePromptProfile, "activePromptProfile");
     function changePromptProfile(group, profileId) {
       const list = promptProfilesForGroup(group);
-      if (!list.some((item) => item.id === profileId)) return;
+      if (!list.some((item2) => item2.id === profileId)) return;
       setPromptPrefs((prev) => Object.assign({}, prev, {
         [group]: Object.assign({}, prev[group] || {}, { profileId })
       }));
@@ -24833,7 +25355,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const nextTemplates = sanitizeImageTemplates(templates);
         return Object.assign({}, prev, {
           templates: nextTemplates,
-          fixedBaseId: nextTemplates.some((item) => item.id === prev.fixedBaseId) ? prev.fixedBaseId : ""
+          fixedBaseId: nextTemplates.some((item2) => item2.id === prev.fixedBaseId) ? prev.fixedBaseId : ""
         });
       }), "apply");
       if (mode === "edit") apply(setImageEditPromptSettings);
@@ -25005,7 +25527,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (!alive) return;
         const map = out && out.exists || {};
         const ok = /* @__PURE__ */ __name((value) => !value || map[value] !== false, "ok");
-        const missing = list.filter((item) => map[item] === false);
+        const missing = list.filter((item2) => map[item2] === false);
         if (!missing.length) return;
         flash("草稿里有 " + missing.length + " 个文件已不在（目录变了或被删了），已自动去掉", c.warn);
         if (remakeGuide && !ok(remakeGuide)) {
@@ -25376,7 +25898,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (!form2) return;
       const encoderValue = String(presetTextEncoder).trim();
       const encoderChanged = encoderValue !== String(presetTextEncoderBase.current).trim();
-      const valid = /* @__PURE__ */ __name((item) => Boolean(item && (item.checkpoint || String(item.manualPath || "").trim())), "valid");
+      const valid = /* @__PURE__ */ __name((item2) => Boolean(item2 && (item2.checkpoint || String(item2.manualPath || "").trim())), "valid");
       const pending = /* @__PURE__ */ new Map();
       for (const [key, draft] of Object.entries(presetDrafts.current)) {
         if (draft && draft.dirty) pending.set(draft.target || key, Object.assign({}, draft, { target: draft.target || key }));
@@ -25396,24 +25918,24 @@ You can let the plugin move the path and save, or continue saving with the curre
         setPresetForm(Object.assign({}, form2, { saving: true, error: "" }));
         try {
           const saved = [];
-          for (const item of forms) {
+          for (const item2 of forms) {
             const body = {
-              target: item.target,
-              checkpoint: String(item.manualPath || "").trim() || item.checkpoint
+              target: item2.target,
+              checkpoint: String(item2.manualPath || "").trim() || item2.checkpoint
             };
-            if (!item.fixed) {
-              body.lora = item.lora;
-              body.loraStrength = Number(item.loraStrength);
-              body.sampler = item.sampler;
-              body.cfg = item.cfg;
-              body.knots = item.knots;
-              body.spark = item.spark;
+            if (!item2.fixed) {
+              body.lora = item2.lora;
+              body.loraStrength = Number(item2.loraStrength);
+              body.sampler = item2.sampler;
+              body.cfg = item2.cfg;
+              body.knots = item2.knots;
+              body.spark = item2.spark;
             }
             try {
               const out = await call("POST", "/preset-save", body);
               saved.push(String(out.file || "").split(/[\\/]/).pop());
             } catch (error) {
-              throw new Error((item.label || item.target) + "：" + String(error.message || error));
+              throw new Error((item2.label || item2.target) + "：" + String(error.message || error));
             }
           }
           if (encoderChanged) {
@@ -26379,8 +26901,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const next = prev.slice();
       const to = index + delta;
       if (to < 0 || to >= next.length) return prev;
-      const item = next.splice(index, 1)[0];
-      next.splice(to, 0, item);
+      const item2 = next.splice(index, 1)[0];
+      next.splice(to, 0, item2);
       return next;
     }), "moveMerge");
     const removeMerge = /* @__PURE__ */ __name((index) => setMergeList((prev) => prev ? prev.filter((_, at) => at !== index) : prev), "removeMerge");
@@ -26580,8 +27102,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       const to = index + delta;
       if (index < 0 || to < 0 || to >= prev.segments.length) return prev;
       const segments = prev.segments.slice();
-      const item = segments.splice(index, 1)[0];
-      segments.splice(to, 0, item);
+      const item2 = segments.splice(index, 1)[0];
+      segments.splice(to, 0, item2);
       return Object.assign({}, prev, { segments });
     }), "moveLongSegment");
     const acceptImage = /* @__PURE__ */ __name((file, target, allowVideo) => run(async () => {
@@ -26710,7 +27232,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("参考图已更新");
     }), "replaceImageEditRef");
     const clearImageEditRef = /* @__PURE__ */ __name((index) => {
-      setImageEditSources((prev) => prev.map((item, i) => i === index ? "" : item));
+      setImageEditSources((prev) => prev.map((item2, i) => i === index ? "" : item2));
     }, "clearImageEditRef");
     const removeImageEditSlot = /* @__PURE__ */ __name((index) => {
       if (index < 2) return;
@@ -26740,7 +27262,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("参考图已更新");
     }), "replaceImageRedrawRef");
     const clearImageRedrawRef = /* @__PURE__ */ __name((index) => {
-      setImageRedrawRefs((prev) => prev.map((item, i) => i === index ? "" : item));
+      setImageRedrawRefs((prev) => prev.map((item2, i) => i === index ? "" : item2));
     }, "clearImageRedrawRef");
     const removeImageRedrawRefSlot = /* @__PURE__ */ __name((index) => {
       if (index < 2) return;
@@ -26768,7 +27290,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (typeof imageEditActive === "number" && imageEditActive >= 0 && imageEditActive < imageEditSources.length) {
             target = imageEditActive;
           } else {
-            target = imageEditSources.findIndex((item) => !item);
+            target = imageEditSources.findIndex((item2) => !item2);
           }
           if (target >= 0) {
             replaceImageEditRef(target, file);
@@ -26816,9 +27338,9 @@ You can let the plugin move the path and save, or continue saving with the curre
     const onPaste = /* @__PURE__ */ __name((event) => {
       const items = event.clipboardData && event.clipboardData.items;
       if (!items) return;
-      for (const item of items) {
-        if (item.kind !== "file") continue;
-        const file = item.getAsFile();
+      for (const item2 of items) {
+        if (item2.kind !== "file") continue;
+        const file = item2.getAsFile();
         if (!file) continue;
         const video = /^video\//.test(file.type || "") || isVideoPath(file.name);
         if (!video && !/^image\//.test(file.type || "")) continue;
@@ -26903,12 +27425,12 @@ You can let the plugin move the path and save, or continue saving with the curre
             slot: key,
             slotIndex: index + 1,
             path: shot[key]
-          })).filter((item) => item.path) : [],
+          })).filter((item2) => item2.path) : [],
           audioItems: pipeline === "ref" || pipeline === "ref2va" ? AUDIO_SLOT_KEYS.map((key, index) => ({
             slot: key,
             slotIndex: index + 1,
             path: shot[key]
-          })).filter((item) => item.path) : [],
+          })).filter((item2) => item2.path) : [],
           audioMode: shot.audio || "auto"
         };
         if (mode === "expand") {
@@ -26977,14 +27499,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       const active = container.querySelector(".tw-nav-tab.is-active");
       if (active) {
         const view = container.getBoundingClientRect();
-        const item = active.getBoundingClientRect();
+        const item2 = active.getBoundingClientRect();
         const leftPad = container.scrollLeft > 1 ? 40 : 8;
         const rightPad = container.scrollLeft + container.clientWidth < container.scrollWidth - 1 ? 40 : 8;
-        if (item.left < view.left + leftPad) {
-          container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item.left));
-        } else if (item.right > view.right - rightPad) {
+        if (item2.left < view.left + leftPad) {
+          container.scrollLeft = Math.max(0, container.scrollLeft - (view.left + leftPad - item2.left));
+        } else if (item2.right > view.right - rightPad) {
           const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
-          container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item.right - (view.right - rightPad)));
+          container.scrollLeft = Math.min(maxScroll, container.scrollLeft + (item2.right - (view.right - rightPad)));
         }
       }
       syncNavOverflow();
@@ -27241,7 +27763,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const targetPage = targetFunction.pageId;
       const targetInfo = modelPages[targetPage];
       if (!targetInfo) throw new Error("找不到这个功能的模型配置");
-      const targetVersion = Array.isArray(targetInfo.versions) ? targetInfo.versions.find((item) => item.id === versionId) : null;
+      const targetVersion = Array.isArray(targetInfo.versions) ? targetInfo.versions.find((item2) => item2.id === versionId) : null;
       if (!targetVersion) throw new Error("找不到这个模型版本");
       const activeChanged = targetInfo.activeVersionId !== versionId;
       if (activeChanged) {

@@ -12,6 +12,7 @@ import {
   call,
 } from '../api.js'
 import { button, field, ConfirmDialog } from '../components/primitives.js'
+import { analyzeSpectralCompatibility } from '../../server/inference-rules.js'
 
 function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
   const [pageId, setPageId] = React.useState(initialPageId || 'fl')
@@ -374,7 +375,9 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     const params = Object.assign({}, draft.params)
     const defaults = (data.defaults && data.defaults[kind] && data.defaults[kind].params) || {}
     if (switchingFamily) {
-      for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift', 'spark', 'prompt-neg']) delete params[key]
+      for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift', 'spark', 'prompt-neg', 'guidance', 'slg', 'ref-tokens', 'spectral']) {
+        delete params[key]
+      }
       for (const [key, value] of Object.entries(defaults)) params[key] = value
     }
     if (kind === 'dwd') {
@@ -1405,6 +1408,33 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           onChange: (event) => setParam('spark', event.target.checked ? 'on' : 'off'),
         }), mt('加速开关（spark）', 'Spark sparse attention')))) : null
 
+  const spectralLockedByKind = Boolean(draft && (draft.kind === 'latent' || pageId === 'repaint'))
+  const spectralLockReason = draft && draft.kind === 'latent'
+    ? mt('二采每次生成都启用潜空间放大器（latent-upscaler），引擎禁止与 spectral 同用，因此已禁用 on / speed。',
+      'Two-stage (latent) always runs the latent upscaler, which the engine forbids with spectral; on / speed are disabled.')
+    : mt('重绘每次生成都上传底图（canvas），而 spectral 禁止与 canvas 同用，因此已禁用 on / speed。',
+      'Redraw always uploads a canvas image, which the engine forbids with spectral; on / speed are disabled.')
+  const spectralUi = draft
+    ? analyzeSpectralCompatibility({ pageId, kind: draft.kind, params: draft.params || {} })
+    : { active: false, formatError: '', conflicts: [] }
+  const spectralProblemMessages = spectralUi.formatError
+    ? [spectralUi.formatError]
+    : spectralUi.conflicts.map((item) => item.message)
+  const spectralFeedback = spectralProblemMessages.length
+    ? rawH('div', {
+      className: 'tw-cfg-warning',
+      style: { marginTop: 10, padding: '8px 10px', borderRadius: 8, fontSize: 12, lineHeight: 1.6 },
+    },
+      rawH('div', { style: { fontWeight: 600, marginBottom: 4 } },
+        mt('spectral 当前组合会被引擎拒绝：', 'The engine will reject this spectral setting:')),
+      spectralProblemMessages.map((msg, idx) => h('div', { key: idx }, msg)),
+      rawH('div', { style: { marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 8 } },
+        button(mt('关闭 spectral', 'Turn off spectral'), () => setParam('spectral', ''), {
+          disabled: saving,
+          style: { height: 28, padding: '0 10px', fontSize: 12 },
+        })))
+    : null
+
   const nativeInferenceSection = showNativeInference ? rawH('details', { className: 'tw-cfg-disclosure' },
     rawH('summary', null, mt('高级推理参数（Tela 原生）', 'Advanced inference params (Tela native)')),
     rawH('div', { className: 'tw-cfg-disclosure-body' },
@@ -1437,12 +1467,14 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           className: 'tw-cfg-select',
           value: draft.params.spectral || '',
           disabled: saving,
+          title: mt('支持 lcm / euler / piflow / res_multistep / dpmpp_2m；要求从纯噪声起步，且与二采、重绘、Remake、非线性 guidance、slg、窗口化等互斥',
+            'Supports lcm / euler / piflow / res_multistep / dpmpp_2m; requires a pure-noise start and excludes two-stage, redraw, Remake, non-linear guidance, slg, windowing, etc.'),
           onChange: (event) => setParam('spectral', event.target.value),
         }, [
           rawH('option', { key: 'default', value: '' }, mt('默认（不传 / off）', 'Default (omit / off)')),
           rawH('option', { key: 'off', value: 'off' }, 'off'),
-          rawH('option', { key: 'on', value: 'on' }, 'on'),
-          rawH('option', { key: 'speed', value: 'speed' }, 'speed'),
+          rawH('option', { key: 'on', value: 'on', disabled: spectralLockedByKind }, 'on'),
+          rawH('option', { key: 'speed', value: 'speed', disabled: spectralLockedByKind }, 'speed'),
         ])),
         field(mt('步缓存（step-cache）', 'Step cache (--step-cache)'), rawH('select', {
           className: 'tw-cfg-select',
@@ -1458,7 +1490,11 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           rawH('option', { key: 'reuse+tea', value: 'reuse+tea' }, 'reuse+tea'),
           rawH('option', { key: 'reuse+taylor', value: 'reuse+taylor' }, 'reuse+taylor'),
           rawH('option', { key: 'liteca', value: 'liteca' }, 'liteca'),
-        ]))))) : null
+        ]))),
+      spectralLockedByKind && !spectralProblemMessages.length
+        ? rawH('div', { className: 'tw-cfg-note', style: { marginTop: 10, fontSize: 11.5, lineHeight: 1.55 } }, spectralLockReason)
+        : null,
+      spectralFeedback)) : null
 
   const migrationRow = pendingMigration
     ? h('div', { className: 'tw-cfg-warning' },
