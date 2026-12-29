@@ -136,6 +136,8 @@
 
 ### 4.2 覆盖矩阵
 
+> 注：本表及下文各缺口的“现象与证据”为修复前审计快照（保留问题原始依据）；当前实际落地状态与剩余范围以第 5 节跟踪表和各小节「落地记录」为准。
+
 | 能力 / 模型 | 引擎 `v0.6.1` | 插件现状 |
 | --- | --- | --- |
 | FL2VA / Ref2VA 基础与 Pika | ✅ | ✅ 已覆盖（参考数量有自限） |
@@ -163,12 +165,12 @@
 
 | ID | 优先级 | 状态 | 缺口摘要 | 主要落点 |
 | --- | --- | --- | --- | --- |
-| `GAP-P0-1` | P0 | 未开始 | DWD 套组误推 INT4/NVFP4、缺硬校验、摘要卡显示空 Video VAE | `model-recipes.js`、`src/server/model-config.js` |
+| `GAP-P0-1` | P0 | 已落地 | DWD 套组误推 INT4/NVFP4、缺硬校验、摘要卡显示空 Video VAE | `model-recipes.js`、`src/server/model-config.js` |
 | `GAP-P0-2` | P0 | 未开始 | Plato Key 与 Qwen3-VL 2B/4B/8B 编码器被硬拒 | `src/server/model-config.js`、`engine-settings.js`（无需改）、模态框 |
 | `GAP-P0-3` | P0 | 未开始 | FastH3 Omni 不识别，强制 steps/knots 破坏自带 `pdd_sigmas` | `src/server/model-config.js`、`src/server/engine.js` |
-| `GAP-P0-4` | P0 | 未开始 | `:ref` LoRA 误开放给 Ideogram、默认 `fold`、多选静默覆盖 | `model-config-modal.js`、`src/server/model-config.js` |
-| `GAP-P0-5` | P0 | 未开始 | 固定种子批量出图产出完全相同的多张图；未用 `n` 1..10 | `src/server/engine.js`、`src/client/tabs/image-tab.js` |
-| `GAP-P0-6` | P0 | 未开始 | 运行中视频任务无即时取消，长视频取消需等当前段跑完 | `workflow-routes.js`、`src/server/longfilm.js`、`media-routes.js`、UI |
+| `GAP-P0-4` | P0 | 已落地 | `:ref` LoRA 误开放给 Ideogram、默认 `fold`、多选静默覆盖 | `model-config-modal.js`、`src/server/model-config.js` |
+| `GAP-P0-5` | P0 | 已落地 | 固定种子批量出图产出完全相同的多张图；未用 `n` 1..10 | `src/server/engine.js`、`src/client/tabs/image-tab.js` |
+| `GAP-P0-6` | P0 | 已落地 | 运行中视频任务无即时取消，长视频取消需等当前段跑完 | `workflow-routes.js`、`src/server/longfilm.js`、`media-routes.js`、UI |
 | `GAP-P1-1` | P1 | 未开始 | 像素超分未用 HTTP 链式/独立模式；缺 `:quant` 与修饰符；停引擎硬拦截 | `src/server/upscale.js`、超分 UI、文档 |
 | `GAP-P1-2` | P1 | 未开始 | 潜空间超分只支持 S1+S2，且文件名/目录规则挡住 TaoMate-RefVSR 2K | `src/server/engine.js`、`src/server/model-config.js`、模态框 |
 | `GAP-P1-3` | P1 | 未开始 | AnyFlow 2.0、LightX2V 8 步、pi-H3 LoRA 缺一键配方与预设 | `model-recipes.js`、模态框、模型下载文档 |
@@ -178,12 +180,14 @@
 | `GAP-P1-7` | P1 | 未开始 | 长视频未利用原生 `window_*` 窗口化与 `shots` 故事板，且不带参考素材 | `src/server/longfilm.js`、`longfilm-harness.js` |
 | `GAP-P1-8` | P1 | 未开始 | 未使用 `remix` 与 `preview` 实时预览帧 / SSE 进度 | `src/server/engine.js`、`index.js`、视频库/任务行 UI |
 | `GAP-P1-9` | P1 | 未开始 | Ideogram 几何/token 预算未预检；缺低显存编码器套组；`snapback` 静默失效场景 | `src/server/engine.js`、`model-recipes.js`、图片页 UI |
-| `GAP-P2-1` | P2 | 未开始 | GPU 量化硬件红线未拦；纯文件名识别可绕过 `wrong`；不扫 HF 缓存/不支持 URL | `engine-settings.js`、`src/server/model-config.js` |
-| `GAP-P2-2` | P2 | 未开始 | LoRA 强度 `0`/负数被改成 1；未禁 LoHa/DoRA 的 `:branch` | `src/server/model-config.js` |
-| `GAP-P2-3` | P2 | 未开始 | `spectral`/`guidance`/`slg`/`knots` 互斥与格式预检不全 | `model-config-modal.js`、`src/server/model-config.js` |
-| `GAP-P2-4` | P2 | 未开始 | 非 Ideogram 图生图/重绘 `videoVae` 必填性三处不一致 | `model-recipes.js`、`src/server/model-config.js` |
+| `GAP-P2-1` | P2 | 部分落地 | GPU 量化硬件红线未拦；纯文件名识别可绕过 `wrong`；不扫 HF 缓存/不支持 URL | `engine-settings.js`、`src/server/model-config.js` |
+| `GAP-P2-2` | P2 | 已落地 | LoRA 强度 `0`/负数被改成 1；未禁 LoHa/DoRA 的 `:branch` | `src/server/model-config.js` |
+| `GAP-P2-3` | P2 | 已落地 | `spectral`/`guidance`/`slg`/`knots` 互斥与格式预检不全 | `model-config-modal.js`、`src/server/model-config.js` |
+| `GAP-P2-4` | P2 | 已落地 | 非 Ideogram 图生图/重绘 `videoVae` 必填性三处不一致 | `model-recipes.js`、`src/server/model-config.js` |
 | `GAP-P2-5` | P2 | 未开始 | 参考数截断 9/4（引擎 16）、缺参考修饰符、`pins` 不预检、Remake UI 自限过严 | `src/server/engine.js`、`remake-tab.js`、参考槽 UI |
-| `GAP-P2-6` | P2 | 未开始 | 全局 `extraArgs` 绕过校验；`metadata` 对 `serve` 误导；`/jobs` 不查会话匹配；文档过时 | `engine-settings.js`、`workflow-routes.js`、README/`docs/` |
+| `GAP-P2-6` | P2 | 部分落地 | 全局 `extraArgs` 绕过校验；`metadata` 对 `serve` 误导；`/jobs` 不查会话匹配；文档过时 | `engine-settings.js`、`workflow-routes.js`、README/`docs/` |
+
+**第一批验证汇总**：全量 `npm test` **165/165** 通过（`client.js` 与 `src/client/` 打包同步校验通过）；真实 `tela 0.6.1` 三阶段 GPU 冒烟总报告 `overall=true`（图片批量与格式/种子、DWD INT8+NVFP4 出 MP4、CodecOPSD V1.0 `:ref` 剪枝与 `0`/`-0.5` 强度加载、运行中视频取消与 `/discard` 保护、长视频当前段即时取消全部实测通过；另实机查明上游 `serve` 图片 `job.refs` 锁升级缺陷并如实呈现，详见 `GAP-P0-4` 落地记录）；隔离临时 `DSH_HOME` 的 `dsh web` + Playwright 完成中英文（ZH/EN）、桌面与 640/480/375px 窄屏视觉检查（弹窗内部横向溢出 0px、取消按钮与「取消中…/已取消/放弃」状态切换及英文翻译通过，Playwright console 为 **0 errors / 0 warnings**）；实现阶段独立审查的有效发现已在 `539ae36`、`01cc0b7` 中修复并补回归测试。
 
 ### P0：会导致运行失败、产出错误或硬拦截合法模型
 
@@ -194,6 +198,7 @@
   - 步数只靠文件名正则识别，识别失败仅发软警告仍可保存（[src/server/model-config.js#L1370-L1379](../src/server/model-config.js#L1370-L1379)）；UI 步数切换写死 2/4 步（[model-config-modal.js#L1208-L1213](../src/client/modals/model-config-modal.js#L1208-L1213)），不支持上游允许的 8 步或 LoRA overlay 形态。
   - 主卡片 6 格摘要（`summaryFieldsFor`）对 DWD 仍输出空白的「视频 VAE」槽，而不显示 `dwdAdapter`（[src/server/model-config.js#L1589-L1598](../src/server/model-config.js#L1589-L1598)）。
 - **建议接入方式**：DWD 套组只生成 INT8/BF16 档；`analyzeVersionCompatibility` 对 DWD × 自量化低比特主模型给硬错误并校验 pruned（safetensors `adaln_t_table` 张量存在，或明确 pruned 命名+可读取头）及窗口/CFG 冲突；版本校验在文件名无法识别步数时要求用户显式选择步数（UI 提供官方 2/4/8 选项并优先按适配器文件名预选），`versionPresetLines` 写入所选 `steps`；`summaryFieldsFor` 在 DWD 下把 `videoVae` 位置换成 `dwdAdapter`（参照 `videoRoles` 对 `latent` 的写法）。
+- **落地记录**（`fa9e693`）：套组只推 INT8/BF16（`DWD_TIER_ORDER=['int8','bf16']`）；主模型校验 pruned（`adaln_t_table`）与音频分支（`audio_patch_proj.weight`）并禁 INT4/W4A8/W4A4/NVFP4 预量化主模型；步数限 2/4/8、顶层 `dwdSteps` 优先于适配器文件名且绝不重命名适配器文件；`versionPresetLines` 强制 `sampler=piflow`、`cfg=1.0`、`shift=12/3`、`steps=<dwdSteps>`，不传 `--video-vae`/`--video-vae-decode`；禁 `window-frames`（含全局 `extraArgs`）与 `cfg>1`；摘要卡与弹窗展示 `dwdAdapter`（`visibleRolesFor`/`summaryFieldsFor`）。验证：单测通过；真实 `tela 0.6.1` 下 INT8 pruned FL2VA + NVFP4 编码器 + 4step 适配器 93.28s 启动就绪，22 帧 512×320 `piflow` 任务约 12s 完成并下载 105,622 字节合法 MP4。
 
 #### `GAP-P0-2` Plato Key 与 Qwen3-VL 2B/4B/8B 小编码器被硬拒
 - **现象与证据**：`recogniseFileRole` 对非 `32b` 文本编码器返回 `state: 'wrong'`，文案直接写明未支持：`这个功能需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，插件暂未支持`（[src/server/model-config.js#L1028-L1033](../src/server/model-config.js#L1028-L1033)）。版本角色里也没有 `platoKey` 槽位，`extraArgs` 白名单未放行 `--plato-key`（且 `plato-key` 涉及本地模型路径，不宜走裸 `extraArgs` 字符串拼接）。
@@ -206,14 +211,18 @@
 #### `GAP-P0-4` LoRA `:ref` 模式误开放、默认 `fold` 与多槽覆盖
 - **现象与证据**：模态框对所有非超分页（含 Ideogram）统一渲染 `['fold', 'branch', 'ref']` 下拉（[model-config-modal.js#L1105](../src/client/modals/model-config-modal.js#L1105)）。Ideogram 收到 `:ref` 会直接报错；多个 LoRA 同选 `ref` 时上游单槽覆盖，静默只有最后一个生效；`:ref` 还与 ControlNet 互斥。`normaliseLora` 默认 `apply` 为 `'fold'`（[src/server/model-config.js#L415-L424](../src/server/model-config.js#L415-L424)），`codecopsd` 权重不会自动归入 `:ref`，也没有 `ref-tokens=codec` 配套校验。
 - **建议接入方式**：仅在支持 `:ref` 的 H3 音视频页显示 `ref` 选项（Ideogram 与 H3-Image 禁选并做后端校验）；同一版本最多 1 个 `ref` LoRA，且只接受标准 LoRA（读取 safetensors header 拦截 LoKr/LoHa/DoRA/`.diff`）；文件名含 `codecopsd` 的 LoRA 在允许 `ref` 的版本里自动建议 `apply: 'ref'`；开启 `ref-tokens=codec` 时校验必须存在 `:ref` LoRA 且其强度 `> 0`（`ref-tokens` 本身为 HTTP `allow`，也可写入版本 preset，注意 `lora=none` 会连带清空 `codec_opsd.lora`）。
+- **落地记录**（`cb16d8e`、`522dd84`）：新增 `src/server/lora-rules.js` 与 `supportsRefLora`；`:ref` 仅 H3 音视频页开放（Ideogram 与 H3-Image 后端拦截、前端不开放），单槽（第 2 个 `:ref` 禁用选项并报错）、仅标准 LoRA；`codecopsd` 文件名自动建议 `apply:'ref'`；`ref-tokens=codec` 要求搭配 `:ref` 且强度 `>0`。验证：单测与英文翻译断言通过；实机下载 CodecOPSD **V1.0**（SHA256 `6836d3496613f806e2c3bd69b81e267c9f8741a0bb9ef24ad1ea3692ed1b79c8` 与 ModelScope 官方一致；未选 v1.5 因其要求 `lora_rows=all` 新加载器）后用官方 `tela render` CLI 配真实参考图实测参考 token 剪枝（`sheet=39/169`）并产出 361,869 字节合法 MP4；`serve` 下 `codecopsd:1:ref` + `ref-tokens=codec` 正常启动加载。
+  - 实机顺带查明的上游边界：Tela 0.6.1 `serve` 的 `POST /v1/videos` 若携带图片参考 `job.refs`，会在 `ref_grant.back` 共享门内加载图片并调用 `require_host_memory`（申请独占门），触发上游账本防死锁抛错 `cannot upgrade shared ledger gate`（与插件校验、LoRA 或强度无关，释放显存重试无效；插件如实将任务标为 `failed` 并显示说明该上游锁冲突与 `first_frame` 绕过方案的本地化提示）。首帧 `first_frame`（走 options，不进 `job.refs`）已实机验证在该 `serve` 引擎上 20.26s 产出 418,573 字节合法 MP4。另观察到 4096 维的非 H3 LoRA 可凭 `transformer_blocks.*` 键名通过现有 LoRA 类型检查而在引擎启动时报 `lora_A ... expected [rank, 5376]`（张量 shape 维度预检不在第一批 9 项内，未擅自扩范围）。
 
 #### `GAP-P0-5` 图片批量生成产出重复图与 `n` 限制过时
 - **现象与证据**：`generateImage` 以“Tela 0.5.21 supports exactly one image”为由拒绝 `n !== 1`，且请求体硬编码 `n: 1`（[src/server/engine.js#L1271-L1274](../src/server/engine.js#L1271-L1274)、[#L1291](../src/server/engine.js#L1291)）。前端串行发 `count` 次请求，每次传**同一个** `seed: modeSeed`（[src/client/tabs/image-tab.js#L236-L240](../src/client/tabs/image-tab.js#L236-L240)）：用户设置固定种子 + 张数 >1 时得到的多张图**完全相同**。另外上游把 `seed=0` 视为随机种子，插件把 `0` 当固定种子。图片卡角标写死 `'PNG'`（[src/client/tabs/image-tab.js#L762](../src/client/tabs/image-tab.js#L762)），选 jpeg/webp 后仍显示 PNG。
 - **建议接入方式**：后端 `generateImage` 支持 `n` 整数 1..10（多图响应解码端已支持多图），单次请求传 `n = count` 由上游派生 `seed+i`（或保留循环但固定种子时传 `seed + index`）；UI 张数上限与 `n <= 10` 对齐。角标显示实际 `outputFormat`；可顺带暴露 `output_compression`（0–100）。
+- **落地记录**（`0c2ea9e`）：`generateImage` 单次请求 `n` 整数 1..10（`n=11` 拦截）；`resolveImageSeed` 将空/`-1`/`0` 映射为非零随机基底并派生 `base+i`（与 6.0 第 8 条消除“固定种子批量重复图”的目标一致，且插件主动抽非零基底可保证返回与历史中记录的具体种子可直接复现——实机两次 `seed='0'` 得到不同随机非零种子与不同图片）；支持 `outputFormat`（`png`/`jpeg`/`webp`）与 `outputCompression`（0–100 quality，越大越清晰），前端显示画质输入与真实格式角标，引擎默认图片格式改动立即生效且不触发重启。验证：单测通过；真实 Ideogram 4.6 引擎上 `n=2` 固定种子出 2 张不同 PNG（`123456`/`123457`）、JPEG q85 出 2 个有效 `.jpg`、WebP q80 出有效 `.webp`、`n=11` 被拦截。
 
 #### `GAP-P0-6` 运行中视频任务缺少即时取消
 - **现象与证据**：长视频 `/long-film/cancel` 只置 `longFilm.cancelRequested = true`，等当前分段渲染完才在下一段循环退出（[src/server/routes/workflow-routes.js#L239-L244](../src/server/routes/workflow-routes.js#L239-L244)、[src/server/longfilm.js#L197-L202](../src/server/longfilm.js#L197-L202)）。普通视频任务没有取消入口；`/discard` 调上游 `DELETE` 后不检查 `upstream.ok` 就执行 `jobs.delete(body.id)`（[src/server/routes/media-routes.js#L91-L106](../src/server/routes/media-routes.js#L91-L106)），上游渲染若未中止会继续占用 GPU。
 - **建议接入方式**：为运行中的单段视频和长视频当前段提供「取消」操作，调用上游 `DELETE /v1/videos/{id}` 并检查 HTTP 响应；在本地记录取消意图，使后续轮询遇到 404 或引擎中断时报为「已取消」而非「失败」（上游 `DELETE` 会立即删除 job 记录，见 6.0）。注意 `active_sync_renders > 0` 时上游只标记不触发 `tela_cancel` 的限制；长视频取消时同时置 `cancelRequested` 并取消当前分段 job，长视频轮询循环优先响应取消标记；`/discard` 仅对终态任务开放，运行中任务提示先取消。
+- **落地记录**（`7d82401`、`539ae36`、`01cc0b7`）：新增 `src/server/job-cancel.js` 与 `POST /jobs/cancel`；仅在上游 `DELETE` 返回 200/404 时本地收尾为 `cancelled` 并记录一次取消历史；已完成任务返回 `alreadyCompleted` 保留成片；上游 409/502 或网络异常时先清 `cancelRequested` 再轮询真实状态，绝不伪标已取消；`pollJob` 信任真实 `200 failed/completed`；`failUnfinishedJobs` 不再跳过取消中的任务避免停引擎留下孤儿。`/discard` 对非终态任务返回 409 `JOB_STILL_ACTIVE`，终态任务上游不可达仍删本地记录并返回 `engineCleaned`。长视频 `cancelLongFilm` 唤醒睡眠定时器并立即取消当前分段，runner 各检查点统一收口 `cancelled` 且记录一次历史，新增并发双开保护。任务行 UI 在 `queued`/`in_progress` 显示防连点「取消/取消中…」按钮，`cancelled` 琥珀色显示并给「放弃」，全局状态派生对 `cancelled` 静默不弹失败 toast。另加固 `submitJob` 准备期 `jobSubmitPending` 与 `engineStartPending` 计数及会话身份复核。验证：单测（含竞态回归）与独立审查复核通过；实机 768×768×124 帧任务运行中 `/discard` 返回 409 `JOB_STILL_ACTIVE` 且上游仍 `in_progress`，`/jobs/cancel` HTTP 30ms、上游 31ms 返回 404、历史恰好 1 条 `cancelled`、`hasActiveWork=false`，取消后新任务顺利完成；长视频第 1 段真实 `in_progress` 时取消 HTTP 18ms、上游 404、仅提交 1 段、幂等二次取消返回 `alreadyStopped`。
 
 ### P1：引擎已支持的核心模型、工作流与大块生态缺口
 
@@ -279,10 +288,12 @@
   - `nvfp4`/`nvfp4a8`/`attn=fp4` 不可在 Ampere/Ada（`sm_86`/`sm_89`）上使用；官方 H3 NVFP4 权重标注架构为 `sm_120`/`sm_121`（`minimax-h3.md#L201`）。
   VAE 文件名带 `int4` 时插件自动推 `vae-video-dec=int4` 会在上述 `cc >= 9.0` 显卡上触发拒绝。模型识别只靠文件名正则，改名后的编码器或第三方 NVFP4 H3-Image 会落入 `unknown` 被人工确认绕过 `wrong` 硬拦截。候选扫描不覆盖 `HF_HUB_CACHE`/`HF_HOME`，也不支持上游启动参数支持的 HF/Civitai URL（[SKILL.md#L77-L89](https://github.com/sfumato-ai/tela/blob/v0.6.1/skills/tela/SKILL.md#L77-L89)）。
 - **建议接入方式**：`validateEngineOptions`/`updateEngineOptions` 增加 `gpu` profile 参数（项目已采集 `compute_cap`），在后端硬拦硬件不支持的 quant 组合并同步在引擎设置 UI 禁用对应选项；`inspectSafetensors` 除容器头外读取 safetensors header JSON 中的 tensor keys/shapes 与 `__metadata__.quantization`，用于识别 `has_audio`、`spatial_residual`（TaoMate）、预量化类型与 H3-Image/音视频变体；扫描根补充 HF Hub 缓存快照目录；模型槽支持填入 HF/Civitai URL 时改写为启动 `--checkpoint`/`--lora` 参数（由引擎在启动阶段下载，而非 HTTP）。
+- **落地记录（部分落地）**（`38cc58a`）：本批范围内「GPU 量化硬件门禁」已全部落地——`engine-settings.js` 新增 7 个 part 精确上游枚举 `QUANT_PART_TYPES`、`validateQuantSpec`、`parseComputeCapSm`、`quantHardwareIssuesForMap`：按 6.0 第 5 条口径拦截 `dit=w4a4`/`vae-video-dec=int4` 于 `sm_90+`、限制 `nvfp4`/`nvfp4a8`/`fp4` 于 `sm_120`/`sm_121`、限制 `attn*` `fp8` 于 `sm_89+`（`computeCap` 未知时不硬拦硬件、仅查枚举）；`POST /settings` 保存、`extraArgs` 中 `--quant` 解析、引擎 `spawn` 前 `assertServeQuantSupported`（含文件名自动推断 `int4` 解码 + 实时遥测复查）三路拦截；设置弹窗禁用红线选项并加中英「当前显卡不支持」后缀、显示 computeCap 提示与实时警告；中英文消息经 `EN_DICT` 精确翻译。剩余未做子项（属本条其它部分）：HF 缓存（`HF_HUB_CACHE`/`HF_HOME`）扫描接入候选与套组；模型槽 `hf://` 及 HF/Civitai URL 输入；泛化张量 header 变体识别（用 tensor shapes/dtypes/`__metadata__` 识别改名后的量化主模型与编码器变体，替代纯文件名判定）。
 
 #### `GAP-P2-2` LoRA 强度 `0`/负数被篡改；未拦 LoHa/DoRA 的 `:branch`
 - **现象与证据**：`normaliseLora` 把非正强度统一改成 `1`（[src/server/model-config.js#L420-L424](../src/server/model-config.js#L420-L424)）；`normalisePresetLoRA` 把 `<= 0` 的强度改成 `'1'`（[src/server/model-config.js#L228-L230](../src/server/model-config.js#L228-L230)）。上游支持 `0`（临时禁用）和负强度。此外预量化只拦 `fold`，未拦上游同样禁止 `:branch` 的 LoHa/DoRA/full-rank `.diff`（[lora/stack.cpp#L708-L741](https://github.com/sfumato-ai/tela/blob/v0.6.1/native/src/lora/stack.cpp#L708-L741)）。
 - **建议接入方式**：强度仅拒绝非有限数值（`!Number.isFinite(n)`），允许 `0` 与负数，并同步修复 `normaliseLora`、旧 preset 保存、`splitLegacyLoraSpec` 与运行时 `engine.js` `loraSpecValue` 四处（详见 6.0）；对 `:branch` 增加 LoHa/DoRA/full-rank `.diff`/`.diff_b` 的拦截（读取 safetensors header 键结构做准确硬拦截，文件名特征只做辅助提示，LoKr 允许），提示改用 `:fold`（INT8/BF16）或先用 `tela quantize --lora` 烘焙。
+- **落地记录**（`cb16d8e`）：`normalizeLoraStrength`/`loraStrengthText`/`serializeLoraSpec` 统一四处与旧 preset 解析，`0` 与负数原样保留并恒输出三段 `file:strength:apply`（仅非有限值回退默认）；读取 safetensors header 键由 `classifyLoraTensorKeys` 判定 LoHa/DoRA/`.diff`（含 `.diff_b`）禁 `branch`、LoKr 放行，并保留低档位预量化禁 `fold`；提示文案按中英双语精确翻译（含文件路径后缀行）。验证：单测与真实 `runtime.js` 英文环境测试通过；实机 `DANCE-minimax-h3.safetensors:0:fold` 与 `:-0.5:fold` 均在真实 `tela 0.6.1` 启动横幅确认加载（`DANCE-minimax-h3 0.0 fold`、`DANCE-minimax-h3 -0.5 fold`）。
 
 #### `GAP-P2-3` `spectral` / `guidance` / `slg` / `knots` 预检不全
 - **现象与证据**：
@@ -290,6 +301,7 @@
   - `guidance`（非线性）需要 `cfg>1`，H3 `cfg>1` 又要求非空 `prompt-neg`；`slg` 与 ControlNet 互斥；`remake`/`scene`/`repaint` 的 `cfg` 只查 `>=0`（[src/server/model-config.js#L1389](../src/server/model-config.js#L1389)）。
   - `remake`/`scene`/`repaint` 的 knots 用 `normalizeKnotText` 判错（[#L1386](../src/server/model-config.js#L1386)），该函数只验证“是数字列表”（[#L101-L113](../src/server/model-config.js#L101-L113)），不查 `[0,1]`、严格递减和末值 `0`（正确的检查在 `knotsValid` [#L115](../src/server/model-config.js#L115)）。
 - **建议接入方式**：抽取统一的推理参数交叉校验函数（放在独立模块供 `validateVersion` 和 `submitJob` 调用），覆盖 `spectral` 全量互斥表、`cfg>1 -> prompt-neg` 非空、`guidance`/`slg` 前置条件；`validateVersion` 第 1386 行改用 `knotsValid`；UI 在选中 `spectral=on` 或冲突 kind 时禁用并隐藏/提示不兼容组合。
+- **落地记录**（`7567f19`、`539ae36`）：新增纯模块 `src/server/inference-rules.js`（前后端共用，零 Node 内置依赖）实现 `parseSpectralSpec`/`parseGuidanceSpec`/`parseSlgSpec`/`analyzeSpectralCompatibility`/`checkInferenceRules`/`knotsValid` 等；`spectral` 值只接受合法 `off`/`on`/`speed`（空字符串省略），互斥判定严格对齐上游 `needsCfg`/`has_slg`/`auto` 等非激活语义；`cfg>1` 要求非空 `prompt-neg`、非线性 `guidance` 需 `cfg>1`、`slg` 禁 `controlnet`、`window-frames` 交叉限制；`remake`/`scene`/`repaint` 改用 `knotsValid`；Ideogram 屏蔽 H3-only `spectral`/`guidance`/`slg`/`ref-tokens`。`validateVersion` 以 `presetLinesToParams(versionPresetLines(...))` + `extraArgs` 计算有效参数与 `submitJob`/`generateImage`（抛 400 `INFERENCE_PARAMS_INVALID`）双路执行。UI 在 `latent`/`repaint` 禁用 `spectral` `on`/`speed` 并显示锁定原因，其他冲突组合显示冲突列表与一键「关闭 spectral」按钮；复合错误按 ` ‖ ` 分隔并在英文模式逐条精确查表翻译（测试覆盖内部含 `；` 的消息）。验证：单测、真实 `runtime.js` 英文测试与隔离 UI 中英文截图检查通过。
 
 #### `GAP-P2-4` 非 Ideogram 图生图/重绘 `videoVae` 必填性不一致
 - **现象与证据**：
@@ -297,7 +309,8 @@
   - `analyzeVersionCompatibility` 只对 `imgedit` 缺 `videoVae` 发软警告，漏掉 `repaint`（[model-recipes.js#L764](../model-recipes.js#L764)）；
   - `stackRolesFor` 包含 `videoVae`（[model-recipes.js#L470](../model-recipes.js#L470)），但 `buildRecommendedStacks` 把 `repaint` 的 `videoVae` 放进 `optionalRoles` 视为可选（[model-recipes.js#L556](../model-recipes.js#L556)）。
   - 上游事实：**任何非 `prompt_only` 的参考图/首尾帧/底图/canvas 编码都走 `ensure_video_enc()`（Video VAE 编码器）**（[codecs.cpp#L1115-L1216](https://github.com/sfumato-ai/tela/blob/v0.6.1/native/src/models/h3/codecs.cpp#L1115-L1216)），`imageVae` 只负责 `video_t == 1` 的最终静帧解码（[#L510-L511](https://github.com/sfumato-ai/tela/blob/v0.6.1/native/src/models/h3/codecs.cpp#L510-L511)）。
-- **建议接入方式**：统一规则：非 Ideogram 的 `imgedit`（带参考图）和 `repaint`（带 canvas/底图）必须有 `videoVae`（若两者都无参考素材的纯文生图模式才可用 Video VAE 解码替代）；`requiredRolesFor`、兼容性分析与 `stackRolesFor`/`optionalRoles` 三处按同一规则收敛，避免推荐卡片显示“已就绪”但提交时报 `video VAE encoder not found`。
+- **建议接入方式**：统一规则：非 Ideogram 的 `imgedit`（带参考图）和 `repaint`（带 canvas/底图）必须有 `videoVae`（若两者都无参考素材的纯文生图模式才可用 Video VAE 解码替代）；`requiredRolesFor`、`stackRolesFor`/`optionalRoles` 与 `analyzeVersionCompatibility` 三处按同一规则收敛，避免推荐卡片显示“已就绪”但提交时报 `video VAE encoder not found`。
+- **落地记录**（`7567f19`、`522dd84`）：`requiredRolesFor`、`stackRolesFor`/`buildRecommendedStacks`（移出 `optionalRoles`）、编辑器 `editorFileRoles`（`required: true`）与 `summaryFieldsFor` 摘要卡统一为非 Ideogram `imgedit`/`repaint` 必填 `videoVae`（Ideogram 4.6 例外使用 Flux.2 VAE），移除 `analyzeVersionCompatibility` 中的旧软警告避免矛盾重复提示；保存校验与提交预检双路拦截，弹窗字段下方提示、应用内说明文档与 `DETAIL`/`INSTALL`/`MODELS`/`AGENT` 中英文用户文档同步改为必填表述。验证：单测与隔离 UI 中英文截图检查通过。
 
 #### `GAP-P2-5` 参考数量截断、修饰符与 `pins` 预检缺失、Remake UI 自限过严
 - **现象与证据**：`submitJob` 把 `refs` 截断为 9 个、`audios` 截断为 4 个（[src/server/engine.js#L985](../src/server/engine.js#L985)、[#L988](../src/server/engine.js#L988)），上游各支持 **16** 个；所有参考混塞进同一 `ref` multipart 字段（[#L1029](../src/server/engine.js#L1029)），不支持按参考指定 `:0.5mp`/`:match`/`:max`/`:prompt`/`:w` 修饰符。`pins` 只在表单字符串非空时透传（[#L1011](../src/server/engine.js#L1011)），不预检 pin 条目数与参考图数量是否一致（上游不一致直接报错）。Remake 前端强制源视频必须精确 24fps（误差很小）且原始帧数本身满足 `17n+5`（[src/client/tabs/remake-tab.js#L258](../src/client/tabs/remake-tab.js#L258)、[#L293](../src/client/tabs/remake-tab.js#L293)），上游其实会自动重采样帧率并按目标输出帧数对齐 `17k+5`。
@@ -310,6 +323,7 @@
   - `POST /jobs` 直接把请求发给当前 `serve` 会话（[src/server/routes/workflow-routes.js#L19](../src/server/routes/workflow-routes.js#L19)），不像图片接口那样确保当前会话匹配目标版本配置指纹；外部直接调 API 时可能把 `fl` 请求发给正在运行的 `ref` 或图片引擎。
   - 文档标称测试版本停留在 `0.5.26`（[README.md#L41](../README.md#L41)、[docs/INSTALL.md#L35](./INSTALL.md#L35)），`docs/DETAIL.md` / `docs/AGENT.md` 仍有“超分需停引擎”、“运行中不可取消”、“外部音轨 HTTP 不支持”等过时结论（注意 AGENT.md 的中文/英文两份与客户端内嵌 `GuideDoc` 同步更新）。
 - **建议接入方式**：保存版本时把全局 `extraArgs` 解析后的参数纳入交叉冲突预检，并校验 `extraArgs` 中 `--quant` 的 part/type 枚举；设置 UI 为 `metadata` 加注“仅独立超分渲染生效（`serve` 不写元数据）”或由插件侧自行记录 sidecar（插件 `history.json` 已存参数，可复用）；`POST /jobs` 提交前校验当前引擎会话与请求版本的 fingerprint（不匹配时触发 `ensureEngine` 切换或明确返回 409）；将引擎测试基线更新到 `0.6.1` 并做一次 `npm test` + 隔离环境实测回归。
+- **落地记录（部分落地）**（`49a58bf`、`7d82401`、`539ae36`）：本批范围（`metadata` 与 `POST /jobs` 会话校验 + `extraArgs --quant` 门禁）已落地：`metadata` 移出 `buildEngineServeArgs` 与 `engineLaunchSignature`（保留在 `RENDER_COMPAT_FLAGS`/`buildEngineRenderArgs` 供独立超分 `tela render` 使用），设置 UI 标签改为「元数据写入（仅独立超分生效）」并附不重启引擎说明；`parseExtraArgs` 的 `managedMap` 与设置 UI `conflictPairs` 移除 `--metadata` 重复冲突；`POST /jobs` 校验目标 `page`/`versionId`（未知返回 400 / `TARGET_VERSION_NOT_FOUND`），核对 `session.fingerprint` 与 `engineLaunchSignature`，不一致经串行 `startEngine` 安全切换（忙时 409），整段路由包在 `jobPostChain` 串行执行，`submitJob` 内部在 POST `/v1/videos` 前复核子进程与会话对象未变；`extraArgs` 中 `--quant` 枚举与硬件门禁已随 `GAP-P2-1` 落地。剩余未做子项：`extraArgs` 其它参数与版本 preset 的全量交叉冲突预检矩阵；文档 `0.5.26` 基线字样全量刷新为 `0.6.1` 与超分/外部音轨等其余结论的全量同步（本批仅同步第一批已改变行为的段落）。
 
 ---
 

@@ -61,7 +61,7 @@
 | 图片 VAE（官方备用，2D） | `Comfy-Org/MiniMax-H3-Image` → `vae/minimax_h3_image_vae_fp16.safetensors` | `model\vae\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) |
 
 - 视频、音频 VAE 用于视频生成（首尾帧、参考图、长视频、人物替换/场景替换）。
-- 普通视频功能会把选中的视频 VAE 同时传给 Tela 的编码器和解码器；解码精度按文件名选择（int8 / int4 / fp16）。文件可以留在 ComfyUI 的嵌套目录里，插件会传绝对路径。
+- 普通视频功能会把选中的视频 VAE 同时传给 Tela 的编码器和解码器；解码精度按文件名选择（int8 / int4 / fp16）。文件可以留在 ComfyUI 的嵌套目录里，插件会传绝对路径。注意：`int4` 解码（含文件名带 `int4` 自动推断）在 `compute_cap ≥ 9.0`（`sm_90` 及以上，含 RTX 50 系）不被 Tela 支持，插件保存引擎设置与启动引擎前都会拦截并提示改用 `int8` 或 `fp16`；同理 `--quant` 的 `nvfp4`/`nvfp4a8`/`fp4` 仅限 Blackwell `sm_120`/`sm_121`，`dit=w4a4` 在 `sm_90+` 禁用，引擎设置弹窗会按当前显卡 `compute_cap` 自动禁用硬件红线选项。
 - 图片 VAE 用于文生图、图生图、重绘。Ostris 版是 Tela 推荐项，官方版是自动回退项；两个二选一即可。
 
 ## 主模型：首尾帧 / 长视频
@@ -118,7 +118,7 @@
 
 **不要使用：** `Comfy-Org/MiniMax-H3-Image` 的 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`（普通 ComfyUI NVFP4）或任何社区 ComfyUI NVFP4 生图权重。它们不在 Tela 支持清单中。NVFP4 H3-Image 请只用上表的 `sfumato-ai/MiniMax-H3-NVFP4` 文件，并且只能用于 Blackwell 显卡。
 
-文生图和图生图是两个独立的模型配置页，两者都需要 [文本编码器](#公共模型文本编码器) 和 [图片 VAE](#公共模型vae)，并可以分别设置 LoRA。**图生图（带参考图）还需要一个 H3 视频 VAE** 来编码输入图片；请在图生图版本的「视频 VAE」一栏选择它（`minimax_h3_video_vae_int8_convrot.safetensors` 或 fp16 版都可以，若文件在 ComfyUI 的嵌套子文件夹里也能选）。文生图版本不需要视频 VAE；图生图缺视频 VAE 时 Tela 的 latent 参考图编辑会报 video VAE encoder not found。
+文生图和图生图是两个独立的模型配置页，两者都需要 [文本编码器](#公共模型文本编码器) 和 [图片 VAE](#公共模型vae)，并可以分别设置 LoRA。**非 Ideogram 图生图必须配置一个 H3 视频 VAE** 来编码参考素材；请在图生图版本的「视频 VAE」一栏选择它（`minimax_h3_video_vae_int8_convrot.safetensors` 或 fp16 版都可以，若文件在 ComfyUI 的嵌套子文件夹里也能选）。文生图版本不需要视频 VAE；非 Ideogram 图生图和重绘缺视频 VAE 时，插件会在保存版本与提交任务前直接预检拦截并提示缺少「视频 VAE」（不再等到引擎报 `video VAE encoder not found`）。Ideogram 4.6 图生图使用 Flux.2 VAE，不需要视频 VAE。
 
 ## 主模型：文生图 / 图生图 / 重绘（Ideogram 4.6 dev）
 
@@ -148,9 +148,18 @@ Ideogram 4.6 dev 是独立的文生图、文字排版、多参考图编辑与蒙
 
 首次跑通可以先不下载这些。
 
+使用规则（插件保存与启动前强制执行）：
+
+- LoRA 强度保留 `0`（临时停用）和负数；应用方式支持 `fold`（仅 INT8/BF16 等非预量化主模型）与 `branch`（各精度主模型通用）。INT4/W4A8/W4A4/NVFP4 预量化主模型不能用 `fold`；LoHa / DoRA / `.diff` 不支持 `branch`（LoKr 支持），需改用 `fold` 或先 `tela quantize --lora` 烘焙。
+- `:ref` 是 H3 音视频模型的参考行通道（Ideogram 与 H3-Image 不支持），每版本最多 1 个且仅限标准 LoRA；配置 `ref-tokens=codec` 时必须搭配 `:ref` LoRA 且强度 `>0`。
+- pi-H3 1.5 DWD 只用 INT8 / BF16 剪枝（pruned，含 `adaln_t_table`）且含音频分支的 FL2VA 主模型（不支持 INT4/W4A8/W4A4/NVFP4 预量化主模型），需配 DWD Adapter 且**不使用**视频 VAE；步数只支持 2 / 4 / 8，只决定 `piflow` 采样曲线而**不改适配器文件名**（采样固定 `piflow`、`cfg=1.0`、`shift=12/3`，禁 `window-frames` 与 `cfg>1`）。
+
+下载条目：
+
 - 首尾帧 / 长视频 6 步 LoRA：`Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_fl2va_v1_bf16.safetensors`（[国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors) / [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors)）
 - 参考图 6 步 LoRA：`Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_ref2va_v1_bf16.safetensors`（[国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) / [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors)）
 - Pi-H3 1.5 DWD 适配器（首尾帧配置选 DWD 类型时需要）：`Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` 或 `pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors`（[4 步国内](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) / [4 步国外](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors)；[2 步国内](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors) / [2 步国外](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors)）
+- CodecOPSD 参考行 LoRA（`:ref` 专用）：`HikariDawn/CodecOPSD-H3-Ref2VA` → `codecopsd_minimax_h3_ref2va.safetensors`（约 2.44 GiB；**选 V1.0 原版** `codecopsd_minimax_h3_ref2va.safetensors`，不要选仓库里的 v1.5——v1.5 要求支持 `lora_rows=all` 的新加载器，而 Tela 的 `:ref` 使用原始参考行加载器）（[国内](https://hf-mirror.com/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors) / [国外](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors)）。放入 `model\loras\`（或 ComfyUI `models\loras\`）后，版本应用方式选 `:ref`，并在参数中设置 `ref-tokens=codec`。
 
 ## 用法速查
 

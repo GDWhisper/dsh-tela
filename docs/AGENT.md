@@ -192,7 +192,11 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - `GET /model-config?page=<fl|ref|image|imgedit|repaint|remake|scene|upscale>`：返回版本、默认参数、每版本校验、扫描候选（`candidates`）与扫描目录（`scanDirs`）
 - `GET /model-candidates` / `POST /model-candidates`：返回 / 强制重新扫描模型候选；ComfyUI 模型目录通过 `POST /settings { comfyDir }` 保存
 - `POST /model-config/check`：与 save 相同的请求体，只做检查、不写盘；返回 `version.validation`
-- `POST /model-config/save`：保存版本；允许存草稿/未通过版本，返回校验。`confirmMigration`、`confirmRoles`、`activate` 为可选控制
+- `POST /model-config/save`：保存版本；非 `dryRun` 仅在 `validation.ok` 时写盘，未通过返回 400 `MODEL_CONFIG_INVALID`（`dryRun: true` 只返回校验结果不写盘）。`confirmMigration`、`confirmRoles`、`activate` 为可选控制
+- 保存与提交前统一预检（`validateVersion` 与 `submitJob`/`generateImage` 双路执行）：
+  - LoRA：强度保留 `0` 与负数，恒序列化为三段 `file:strength:apply`；`:ref` 仅 H3 音视频页、单槽、标准 LoRA（Ideogram 与 H3-Image 不支持），`ref-tokens=codec` 要求存在 `:ref` 且强度 `>0`；LoHa/DoRA/`.diff` 禁 `branch`（LoKr 允许），预量化 INT4/W4A8/W4A4/NVFP4 主模型禁 `fold`
+  - 角色与套组：非 Ideogram `imgedit`/`repaint` 的 `videoVae` 必填（Ideogram 使用 Flux.2 VAE 不需要）；DWD 仅支持 INT8/BF16、含 `adaln_t_table` 与音频分支的 pruned FL2VA，步数限 2/4/8（顶层 `dwdSteps` 优先，只控制 `piflow` 曲线，不改适配器文件名），禁 `window-frames` 与 `cfg>1`
+  - 推理交叉规则（`src/server/inference-rules.js`）：`spectral` 互斥矩阵、`guidance`/`slg` 格式与前置、`cfg>1` 需非空 `prompt-neg`、`window-frames>0` 禁 `cfg>1`/非默认 guidance/slg、`remake`/`scene`/`repaint` 的 `knotsValid`（`[0,1]` 严格递减以 `0` 结尾）
 - `POST /model-config/active`、`/model-config/delete`、`/model-config/duplicate`：版本管理；有任务运行时 active/delete 返回 409
 - `/engine/start` 或 `/engine/ensure`：`{ page, versionId? }`；会使用该功能的激活版本；模型配置错误返回 `MODEL_CONFIG_INVALID` 和结构化详情
 - `GET /image-tools` / `POST /image-tools { enabled }` / `POST /image-tools { dismiss: true }`：读取、设置 DSH 本地生图与改图开关，或关闭当前工作台内的提示；开启时分别检查 `image` 和 `imgedit`，只要其中至少一个通过就会放行并仅注册对应工具，另一个未就绪时在工作台内做可关闭的软提醒（`dismiss` 与 `enabled` 互斥；仅在 `enabled && !ready` 时会一并关闭并写回 `imageToolsEnabled: false`，部分开启状态下仅关闭软提醒）
@@ -234,7 +238,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 | `size` | 宽x高，或面板算出的 `WxH` / `0.92mp` |
 | `frames` | 必须是 `17n+5`：5、22、39、…、124≈5s、362≈15s（24 fps） |
 | `audio` | `auto` / `generate` / `forced` / `none`；`auto` 在 Host 解析后提交引擎 |
-| `page` | 主面板必填 `fl` / `ref`；参考页用于校验音频模式，其它调用可不传 |
+| `page` | 视频任务目标页（`fl` / `ref` / `remake` / `scene`；省略时用当前引擎会话页，未知或其它页返回 400）。提交前服务端核对目标版本 `fingerprint` 与 `launchSignature`，不一致时经串行 `startEngine` 安全切换（忙时 409），并发 `/jobs` 串行执行；`versionId` 可指定版本，找不到返回 400 `TARGET_VERSION_NOT_FOUND` |
 | `seed` | 空或 `-1` → 插件抽一个具体种子并记录；其它值原样提交 |
 | `name` | 保存文件名；非法字符替换，重名自动加 `_2` |
 | `source` | 面板用来把任务归属到某个镜头/片段的 id |
@@ -245,7 +249,12 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 参考编号与提示词清单：Tela 按图片、视频、额外音频分别从 1 编号；参考视频自带的声音先占用 `<Audio N>`，额外音频接在其后。界面输入槽号不是 Tela 标签，每个已填槽位显示“槽 N → 引用标签”。额外音频区默认收起，没有额外音频时不显示，点“添加额外音频”才展开；展开后写明参考视频已占用哪些编号以及下面第一个额外音频的标签。参考视频的声音和额外音频使用不同的标签，转写规则会明确要求不要把下面第一个额外音频默认写成 `<Audio 1>`。`/prompt` 接收 `refItems` / `audioItems`（含 `slot`、`slotIndex`）和 `audioMode`，把清单传给模型，并在返回前校验不存在的标签、残留的界面说法，以及 `forced` 模式下误用的新对白标签；这些检查只发生在“规范提示词”/AI 扩写动作里，提交任务时不检查提示词语法。`/clip-meta` 返回视频 `hasAudio`。
 
-`POST /long-film/start` 额外接收 `shots[]`（每项含 `prompt`、`first`、`last`、`size`、`frames`、`seed`、`audio`、`source`）和可选 `name`（长视频/分段文件名前缀）。
+`POST /long-film/start` 额外接收 `shots[]`（每项含 `prompt`、`first`、`last`、`size`、`frames`、`seed`、`audio`、`source`）和可选 `name`（长视频/分段文件名前缀）。已在运行时重复开始返回 409。
+
+- **即时取消与放弃**：
+  - `POST /jobs/cancel { id }`：取消排队或运行中的视频任务（调上游 `DELETE /v1/videos/{id}`；上游返回 200 或已 404 时本地状态与生成历史记为 `cancelled` 且不触发失败 toast；并发重复点击合并为一次取消）。若任务已完成返回 `{ cancelled: false, alreadyCompleted: true }` 并保留成片；上游 409/502 或网络异常时不伪标已取消，先清本地取消标记并刷新真实状态后返回错误。
+  - `POST /discard { id }`：只清理终态任务（含 `cancelled`）；非终态任务返回 409 `JOB_STILL_ACTIVE` 且不发上游 `DELETE`、不删本地记录。终态任务即使引擎不可达也会移除本地记录并返回 `{ discarded: true, engineCleaned, engine }`（`engineCleaned: false` 表示引擎临时文件未清到）。
+  - `POST /long-film/cancel`：立即取消当前分段并停止后续分段；未在运行时返回 `{ alreadyStopped: true }`，运行中返回即时取消结果。
 
 ### 7.1 人物替换 / 场景替换（Viggle Remake）
 
@@ -254,7 +263,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - 人物替换页使用「AI 读图生成」：在「目标与参考图映射」里写清每张参考图替换视频中的哪个人（不会按左/右或上传顺序猜），再调用 `POST /remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`、`skillNotes`，其中 `skillNotes` 最多 4000 字）。Harness 先用当前 DSH 视觉模型做场景规划，识别视频主人物、把每张参考图映射到目标并标注参考角色（face / body / outfit / general）；再加载 `skills/person-swap` 中固定的基础 / 场景 skill 和用户补充经验；由模型自己写官方 MiniMax-H3 六段式正文；随后校验字段、标签、参考图角色、目标 / 保留主体和禁止项，失败时最多自动修复一次。模型不调用工具。生成正文固定为英文（`language` 只影响界面提示/错误消息语言）。不再提取或注入原目标的 `targetTraits`。需要支持图片输入的模型；参考图顺序对应 `<Picture 1>`…，场景替换当前仍用六段式模板。
 - 钉帧由 API 的 `pins` 逐个参考图传递，API 可省略。官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明：无 pin 时参考图只是外观参考，模型自行决定位置；有切镜或构图重要时应钉帧。因此人物替换通常不必钉帧，场景替换目标帧建议钉到来源帧；Tela 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验尚未强制场景替换至少一个 pin。界面中人物替换钉帧在「帧锁定」折叠内，场景替换钉帧直接显示在目标帧下方。
 - 结果区复用 `renderTaskPanel` / `JobRow`，提供与首尾帧相同的任务操作；人物替换任务按 `人物替换|换人|person-replacement-|person-swap-`、场景替换任务按 `场景替换|换场景|scene-replacement-|scene-change-` 名称前缀筛选，首尾帧仍按 `source` 归属片段。
-- 人物替换页把正在执行或排队的任务与已完成/已失败的生成结果分开展示；清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已完成/已失败的人物替换结果，正在执行或排队的任务保留。引擎不能中断渲染，但保留的任务不受影响；已经生成的文件不会被删除。
+- 人物替换页把正在执行或排队的任务与已完成/已失败的生成结果分开展示；清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已终态（完成/失败/已取消）的人物替换结果，正在执行或排队的任务保留。运行中或排队的任务可点「取消」立即中断并标记为「已取消」，再点「放弃」移除记录；已经生成的文件不会被删除。
 
 ---
 
@@ -278,7 +287,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - 动态开始和后台执行：
   - `POST /long-film/start { shots[], name, lang, dynamic? }`。有 `dynamic: { plan, mode, idea, promptProfileId }` 时，服务端重新校验计划，把每段 `shot.frames` 设为计划帧数；`shots` 数量必须和计划一致。每段 `size` 仍需由前端给出。
   - `longFilm` 状态新增 `prompts`、`currentPrompt` 和布尔 `dynamic`；前端生成中显示阶段，完成后可展开「本轮实际提示词」。
-  - 执行：动态首段首帧只在 `firstframe` 模式使用用户首帧；每段完成后保存并 `extractLastFrameFile` 取真实最后帧，作为下一段首帧，同时送入下一段提示词写作。全部完成后 `concatVideos` 合并。取消语义、取帧/合并命令与旧版一致。
+  - 执行：动态首段首帧只在 `firstframe` 模式使用用户首帧；每段完成后保存并 `extractLastFrameFile` 取真实最后帧，作为下一段首帧，同时送入下一段提示词写作。全部完成后 `concatVideos` 合并。取帧/合并命令不变；取消改为即时生效（`POST /long-film/cancel` 立即取消当前分段上游任务、唤醒睡眠定时器并停止后续分段，已完成段落保留；若上游未确认当前分段已停止，界面如实提示当前段可能仍在生成中且可再次取消）。
 - 手动分镜保留原有从长文拆分/逐段编辑/首帧可选流程；UI 每段秒数输入限制 0.2–15（实际帧数按 `17n+5` 取整）。
 - 旧 `POST /long-video/prompt` 单次长文端点已移除；自动模式通过 `/long-video/plan` 先规划，再在 `/long-film/start` 的运行过程里逐段写提示词。手动分镜只保留手动编辑、拆分和片段提示词生成。
 
@@ -329,15 +338,16 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 | 改文本编码器不生效 | 改的不是当前功能版本，或引擎正在任务中 | 保存正确版本；空闲时下次生成/启动会自动重启，任务中不能切换 |
 | `local file paths are not allowed over HTTP for 'audio'` | Tela 0.5.22+ 把 multipart `audio` 字段当成音频素材 | 使用已修复的插件版本；视频任务应通过 `options` 传音频模式，不要传 `audio` 表单字段 |
 | `video VAE decoder not found: ...\minimax_h3_video_vae_int8_convrot.safetensors` | 引擎没收到显式 `--video-vae-decode`，退回 Tela 自己的平铺模型目录 | 更新插件；视频版本需要有效的 `videoVae`，插件会把它同时传给编码器和解码器 |
-| 图生图报 `video VAE encoder not found` | `imgedit` 版本没选视频 VAE | 在「图生图」的模型版本里选择 H3 视频 VAE；图片 VAE 不能替代它 |
+| 图生图报 `video VAE encoder not found` | `imgedit` 版本没选视频 VAE（旧配置迁移遗留） | 非 Ideogram 图生图/重绘现已将 `videoVae` 设为必填，保存与提交前插件直接预检拦截提示；在对应模型版本里选 H3 视频 VAE（图片 VAE 不能替代）；Ideogram 4.6 不需要视频 VAE |
+| 视频带图片参考报 `cannot upgrade shared ledger gate` | Tela 0.6.1 `serve` 上游缺陷：`POST /v1/videos` 带 `job.refs` 图片时在 `ref_grant.back` 共享门内读图并触发 `require_host_memory` 独占门 | 已在 v0.6.1 源码与实机复现确认，与 LoRA/强度/插件参数无关，释放显存或重启重试无效；插件会显示准确原因并把任务如实记为 `failed`（不误标已取消）。改用 `first`（`first_frame`）首帧参数不经过 `job.refs` 可正常出片；官方 `tela render` CLI 也不触发该分支 |
 
 ---
 
-## 12. 已知限制（0.5.26 实测）
+## 12. 已知限制（0.5.26 实测；取消规则按 0.6.1 更新）
 
 - `tela serve` 不提供放大能力，超分必须走独立 render
 - `/v1/videos` 不接受本地路径，素材必须 multipart 上传
-- `DELETE /v1/videos/{id}` 只支持 queued/completed/failed，**in_progress 无法取消**
+- 视频取消（按 0.6.1 规则）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress`（返回 200 后上游 `GET` 为 404，插件本地与历史记为 `cancelled`）；上游返回 409 时不伪标已取消；同步图片 `/v1/images/*` 无 `DELETE` 取消端点，不能中途即时取消
 - serve 模式成片在引擎临时目录，有 `expires_at`（约 70 分钟），不会自动落盘
 - 参考图与首尾帧功能各自使用自己的当前版本；旧“按预设名称判断管线”的提示条已移除，功能摘要会显示引擎当前是否使用同一配置
 - 长视频只支持首尾帧（FL2VA），不支持自动参考图长视频

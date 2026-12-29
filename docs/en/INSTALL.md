@@ -74,7 +74,7 @@ Within a set, the main model and text encoder must match:
 | Reference | Ref2VA | Text encoder, Video VAE, Audio VAE; optional Ref2VA LoRA |
 | Redraw | Ref2VA | Text encoder, Image VAE (2D), Video VAE (to encode the base image) |
 | Text to image | H3-Image | Text encoder, Image VAE (2D) |
-| Image edit | H3-Image | Text encoder, Image VAE (2D); optionally add a Video VAE to encode reference images |
+| Image edit | H3-Image (or Ideogram 4.6) | Non-Ideogram: text encoder, Image VAE (2D), Video VAE (required, encodes reference media); Ideogram 4.6: 8B text encoder, Flux.2 VAE (no Video VAE needed) |
 | Person replacement | Viggle Remake Swap | Text encoder, Video VAE, Audio VAE |
 | Scene replacement | Viggle Remake Edit | Text encoder, Video VAE, Audio VAE |
 | Upscale | RelayVSR 2x / SeedVR2 | VAE matching the selected upscaler (RelayVSR 2x or SeedVR2) |
@@ -274,7 +274,7 @@ If the `hf` command is not installed: `pip install -U "huggingface_hub[cli]"`. T
 | Engine starts slowly | Loading weights for the first time takes 30–120 seconds; check "Engine logs" to confirm progress |
 | Long video reports that the engine is not running | Long video reuses the version currently selected for the First/Last frame feature; just click start and the plugin starts / switches the engine automatically |
 | Cannot start after legacy configuration migration | Open "Modify configuration" for the feature, verify the files, check the migration confirmation, save, and try again |
-| Image edit reports `video VAE encoder not found` | Open "Modify configuration" for the Image edit feature and select an H3 Video VAE in the current "Image edit" version (the Image VAE cannot replace it) |
+| Image edit reports `video VAE encoder not found` | Non-Ideogram Image edit and Redraw now strictly require a Video VAE, and the plugin's preflight flags a missing Video VAE before save or submission. Open "Modify configuration" for the feature, pick an H3 Video VAE in the version, and save (the Image VAE cannot substitute; Ideogram 4.6 does not need one) |
 | Video reports `video VAE decoder not found` | Update the plugin; make sure the version for the corresponding video feature has a valid Video VAE selected. The plugin now passes the same file to Tela as both encoder and decoder |
 | `local file paths are not allowed over HTTP for 'audio'` | This is a change in how Tela 0.5.22+ handles the multipart `audio` field; after updating the plugin, video jobs pass the audio mode through `options` |
 | The DSH local image generation/editing switch cannot be turned on | At least one of Text to image or Image edit must have a current version that passes validation; open "Modify configuration" on the corresponding page to view the specific error |

@@ -31,7 +31,7 @@
 - **主生成管线**：
   - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
   - 参考图（Ref2VA）：最多 9 个参考图/视频 + 4 个额外音频；新镜头音频默认“自动”，只有一个带声音的参考视频且没有额外音频时沿用原声，否则生成音频；参考图、参考视频画面、参考原声、额外音频都显示引用标签；额外音频区默认收起，需要时点“添加额外音频”；参考视频自带的声音和额外音频按 Tela 顺序显示标签并明确提示编号关系
-  - 图片（H3-Image）：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；图生图可另选视频 VAE 编码参考图。重绘固定使用 Ref2VA 主模型 + 图片 VAE 生成静帧；结果进入图片库
+  - 图片：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；非 Ideogram 图生图必须配置视频 VAE 编码参考素材（Ideogram 4.6 使用 Flux.2 VAE，不需要视频 VAE）；文生图单次请求支持 1–10 张批量、固定种子按 `seed+i` 派生，输出格式（PNG/JPEG/WebP）与画质（0–100）跟随引擎设置中的图片默认格式（该设置立即生效）。非 Ideogram 重绘使用 Ref2VA 主模型 + 图片 VAE + 视频 VAE（必填，编码底图）生成静帧；结果进入图片库
 - **本地生图 / 改图（DSH 工具）**：顶部硬件状态行有「DSH 本地生图 / 改图能力」开关；开启后 DSH 对话按可用情况提供 `tela_generate_image`（使用文生图当前版本）和/或 `tela_edit_image`（使用图生图当前版本）。两个图片模型页独立检查：仅一个通过时也会放行并注册对应工具，另一个未就绪时在工作台内做可关闭的软提醒；两个都未通过才阻止开启。任一图片模型页改动后会重新检查
 - **长视频**：默认「AI 动态」模式：AI 先规划 2–12 段和每段 5–362 帧（`17n+5`），开始生成后由 AI 在每段提交前根据实际首帧/上一段真实末帧写该段提示词，再自动串行生成并合并；纯文字规划与首帧规划分别对应第 1 段无首帧/使用用户首帧。「手动分镜」保留原有编辑片段流程。音频只提供「生成音频 / 无音频」，默认生成音频
 - **人物替换 / 场景替换（Viggle Remake）**：引导视频 + 参考图 + 提示词；人物替换支持「AI 读图生成」：上传 1–4 张参考图（不要求固定分组或脸部特写/三视图配对），先在「目标与参考图映射」中指定每张参考图对应哪个人；harness 用当前 DSH 视觉模型做场景规划，按固定 skill 和可编辑补充经验让模型写官方 MiniMax-H3 六段式，再校验并最多修复一次（模型不调用工具，需要支持图片输入的模型）。钉帧可选；场景替换目标帧建议钉到来源帧（不钉时只作为外观参考、构图由模型决定）。参考图槽和下方任务结果分别复用首尾帧的图片槽与任务列表交互；人物替换最多 4 张参考图、场景替换最多 2 张目标帧；音频固定沿用引导视频原声。带 ffmpeg 小工具（帧率、裁剪、转码、帧数、normalize）
@@ -49,7 +49,7 @@
 - 不解析引擎的渲染日志进度：读取 HTTP 的 `progress` 字段
 - 不自动下载模型；下载地址在顶栏「模型下载」、安装说明和 `docs/MODELS.md` 里
 - 不实现参考图模式的自动长视频：长视频目前只使用首尾帧（FL2VA）管线
-- 不终止正在渲染的 tela 任务：长视频停止会等当前段完成后停止
+- 不强杀正在运行的任务来切换模型：切换模型不直接终止运行中的任务；如需停止，排队/运行中的视频任务可点「取消」，长视频可点「取消长视频」立即取消当前分段并停止后续分段
 
 ## 默认路径与环境变量
 
@@ -91,10 +91,13 @@
 - `fl`：普通版本需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；`kind=dwd` 的版本跳过 `videoVae`，增加 `dwdAdapter`。LoRA 可选
 - `ref` / `remake` / `scene`：需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；LoRA 仅参考图功能可编辑
 - `image`（文生图）：需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`；LoRA 单独配置
-- `imgedit`（图生图）：需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`；`videoVae` 可选（编码参考图时需要），LoRA 单独配置
-- `repaint`（重绘）：需要 `checkpoint`（Ref2VA 主模型）、`textEncoder`、`imageVae`；编码底图时还需要 `videoVae`
+- `imgedit`（图生图）：非 Ideogram 版本需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`、`videoVae`（必填，编码参考素材），LoRA 单独配置；Ideogram 4.6 版本使用 Ideogram 主模型、8B 文本编码器、Flux.2 VAE，不需要 `videoVae`
+- `repaint`（重绘）：非 Ideogram 版本需要 `checkpoint`（Ref2VA 主模型）、`textEncoder`、`imageVae`、`videoVae`（必填，编码底图）；Ideogram 4.6 版本使用 Ideogram 主模型、8B 文本编码器与 Flux.2 VAE
 - `upscale`：需要 `upscaler` 与 `upscalerVae`，两者必须匹配倍率；没有文本编码器、主模型或音频 VAE
-- DWD Adapter 只在 pi-H3 DWD 版本中必需；它显示在配置弹窗里，不显示在主界面的版本下拉中，但保存、启动引擎、切换引擎和生成前的完整预检都会检查它
+- DWD Adapter 只在 pi-H3 DWD 版本中必需；它显示在配置弹窗和主卡片摘要里（DWD 不显示空视频 VAE 卡），保存、启动引擎、切换引擎和生成前的完整预检都会检查它
+- DWD（pi-H3 1.5）规则：套组只推荐 INT8 / BF16；主模型须含 `adaln_t_table`（剪枝 pruned）与音频分支（`audio_patch_proj.weight`），禁 INT4/W4A8/W4A4/NVFP4 预量化主模型；步数只可选 2 / 4 / 8（顶层 `dwdSteps` 优先于适配器文件名，只决定 `piflow` 步数曲线，**不改写适配器文件名**）；强制 `sampler=piflow`、`cfg=1.0`、`shift=12/3`，不传视频 VAE，禁 `window-frames`（含全局 `extraArgs`）与 `cfg>1`
+- LoRA 规则：强度保留 `0`（临时停用）与负数，启动参数恒为三段 `file:strength:apply`（`fold`/`branch`/`ref`）。`:ref` 仅 H3 音视频页开放（Ideogram 与 H3-Image 不开放），单槽、仅标准 LoRA；`ref-tokens=codec` 必须搭配 `:ref` 且其强度 `>0`；LoHa / DoRA / `.diff` 禁 `branch`（LoKr 允许）；INT4/W4A8/W4A4/NVFP4 预量化主模型禁 `fold`
+- 推理参数交叉预检：`spectral`（`on`/`speed` 等激活态）与窗口化、`dub`、`extend`、非线性 `guidance`、活跃 `slg`、`remake`、`diff-diffusion=on`、`canvas`/`mask`/`facefix`、`stop-after-step`、`resume-step>0`、`controlnet`、潜空间放大、`keyframe-until>0`、`denoise<1`、非白名单采样器（`lcm`/`euler`/`piflow`/`res_multistep`/`dpmpp_2m` 之外）及非纯噪声 `knots` 起点互斥；`cfg>1` 需非空 `prompt-neg`，非线性 `guidance` 需 `cfg>1`，`slg` 禁配 `controlnet`，`window-frames>0` 禁 `cfg>1` 与非默认 `guidance`/`slg`；`remake`/`scene`/`repaint` 的 `knots` 须满足 `[0,1]` 严格递减且以 `0` 结尾。版本保存与 `submitJob`/`generateImage` 提交双路拦截（提交时错误码 `INFERENCE_PARAMS_INVALID`）；`spectral` 冲突时 UI 给出一键「关闭 spectral」按钮
 
 ### 主界面与三级配置窗口
 
@@ -136,11 +139,11 @@
 - `GET /model-candidates` 返回当前候选和扫描目录；`POST /model-candidates` 清除 30 秒缓存后强制重新扫描。ComfyUI 模型目录通过 `POST /settings { comfyDir }` 保存
 - `GET /image-tools` 返回本地生图 / 改图开关状态、已就绪页面（`readyPages` / `partial`）和提示信息；`POST /image-tools { enabled }` 请求开启或关闭，`POST /image-tools { dismiss: true }` 关闭工作台内的提示（与 `enabled` 互斥；仅在已开启但未就绪时一并关闭并持久化，部分开启时保留已就绪工具）。开启时分别检查 `image` 和 `imgedit` 页面的当前版本，至少一个通过即放行并对未就绪页做软提醒
 - `POST /model-config/check` 只检查、不写盘，请求体与 save 相同；返回 `version.validation`
-- `POST /model-config/save` 保存版本；可以保存未通过校验的版本；版本名称必填且同页不能重复。`confirmMigration` 清除迁移标记，`confirmRoles` 记录用户对未知角色的确认，新建版本可用 `activate`
+- `POST /model-config/save` 保存版本；非 `dryRun` 保存仅在 `validation.ok` 时写盘，未通过校验或未确认文件角色时返回 400 `MODEL_CONFIG_INVALID`（`dryRun: true` 只返回检查结果不写盘）；版本名称必填且同页不能重复。`confirmMigration` 清除迁移标记，`confirmRoles` 记录用户对未知角色的确认，新建版本可用 `activate`
 - `POST /model-config/active` 切换当前版本；任务运行中会返回 409
 - `POST /model-config/delete` / `duplicate` 管理版本；不能删除最后一个版本
 - `/state` 顶层增加 `modelPages` 和 `promptProfiles`；前者包含所有功能的版本列表、当前版本、摘要与配置指纹；后者是按功能分组、包含初始标准风格在内的完整提示词风格列表
-- `/engine/start` 和 `/engine/ensure` 接受 `{ page, versionId? }`；生成前客户端会先调用 `/engine/ensure`。引擎空闲且目标不同、或同一版本的配置内容发生变化时，会停止旧引擎并启动新引擎；有任务运行时拒绝切换
+- `/engine/start` 和 `/engine/ensure` 接受 `{ page, versionId? }`；生成前客户端会先调用 `/engine/ensure`。引擎空闲且目标不同、或同一版本的配置内容发生变化时，会停止旧引擎并启动新引擎；有任务运行时拒绝切换。`POST /jobs` 额外校验 `body.page`（`fl`/`ref`/`remake`/`scene`）与目标版本 `fingerprint`/`launchSignature`：不一致时经串行 `startEngine` 安全切换（忙时 409），并发 `/jobs` 请求串行执行，不会把任务投到别的模型会话
 - 引擎会话保存 `pageId`、`versionId`、`kind`、`fingerprint`；请求严格使用当前配置
 - 生成前检查包括功能可见角色、DWD Adapter 等隐藏附加角色、LoRA 文件和迁移确认；任何未通过项返回结构化 `MODEL_CONFIG_INVALID` 预检错误，客户端弹出配置检查弹窗
 
@@ -161,7 +164,7 @@ tela serve --preset <运行时预设> --quant text=auto
            [--vram-budget <x>gb] [--gpu-limit <n>%]
 ```
 
-`kind=dwd` 的版本不传 `--video-vae`，也不传视频解码量化。普通视频版本会把同一个版本视频 VAE 同时传给编码器和解码器；解码精度按文件名选择 int8 / int4 / fp16（Tela 0.5.26 支持 fp16 解码）。
+`kind=dwd` 的版本不传 `--video-vae`，也不传视频解码量化。普通视频版本会把同一个版本视频 VAE 同时传给编码器和解码器；解码精度按文件名选择 int8 / int4 / fp16。注意 `int4` 解码（含文件名带 `int4` 自动推断）在 `compute_cap >= 9.0`（`sm_90` 及以上，含 RTX 50 系）会被插件保存设置与启动前门禁拦截并提示改用 `int8`/`fp16`；`nvfp4`/`fp4` 量化仅限 `sm_120`/`sm_121`。引擎设置中的 `--quant` 各部件选项按当前显卡 `compute_cap` 实时禁用硬件红线项；`metadata` 选项只传给独立超分的 `tela render`，不传给 `serve`，也不触发引擎重启。
 
 子进程环境包括 `TELA_MODELS`、`COMFYUI_MODELS`（填了 ComfyUI 目录时）、`TELA_CACHE`、`TELA_SPILL_DIR`；`PATH` 前插入 tela 的 `bin` 目录，确保 tela 能找到 ffmpeg/ffprobe。**不传 `--quant dit=`**，由 tela 按 checkpoint 自动判断精度。
 
@@ -188,7 +191,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
   3. 每段完成后由长视频流程保存（避免与自动保存重复），再提交下一段
   4. 全部完成后用 `concatVideos` 合并：先 `-f concat -c copy`，失败回退 `libx264 crf16 + aac`
   5. 输出命名为 `<名称>` 或 `长视频-MMDD-HHmm`，分段为 `<名称>-01` 等；合并结果在 index 中标记 `source: 'long-video'`
-- 支持 `POST /long-film/cancel`：当前段跑完后停止，已完成段落保留；状态在 `/state` 和 SSE 的 `longFilm` 字段中
+- 支持 `POST /long-film/cancel`：立即取消当前正在运行/排队的分段（调上游 `DELETE` 并唤醒等待定时器）并停止后续分段，已完成段落保留；若上游未确认当前分段停止，界面如实提示当前段可能仍在生成中（可再次取消）。未在运行时重复调用返回 `{ alreadyStopped: true }`；运行中状态在 `/state` 和 SSE 的 `longFilm` 字段中
 - 长视频功能第 4 区显示正在生成的状态与**最新一条**已完成长视频；动态模式还可查看本轮实际提示词
 
 ## Viggle Remake（人物替换 / 场景替换）
@@ -199,7 +202,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 - 人物替换的「AI 读图生成」在「目标与参考图映射」中读取用户明确写出的替换关系（不按左/右或上传顺序猜），再调用 `/remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`、`skillNotes`；`skillNotes` 最多 4000 字）。Harness 先用当前 DSH 视觉模型做场景规划，识别主人物并验证映射；然后加载 `skills/person-swap` 的固定基础 / 场景 skill 和 `skillNotes` 可编辑补充经验，由模型写出官方 MiniMax-H3 六段式正文；随后检查六段字段、标签、参考图使用、目标 / 保留主体和禁止项，失败时最多自动修复一次。不向模型提供工具。生成正文固定为英文（`language` 只影响界面提示/错误消息）；不再提取或注入原目标的 `targetTraits`。没有读图模型时明确报错，仍可手写提示词。场景替换当前仍使用六段式模板。
 - 钉帧：API 的 `--pins` 可省略；官方 [Viggle Remake PROMPTING.md](https://huggingface.co/Viggle/Viggle-Remake/blob/main/PROMPTING.md) 说明不钉时参考图只是“set the look”，位置由模型决定，有切镜或构图重要时应钉帧。因此人物替换参考图通常不必钉帧；场景替换目标帧建议填其来源帧号。Tela CLI 的 [`--pins`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) 同样是可选项，当前提交校验也未强制场景替换必须填钉帧。界面中人物替换的钉帧在「帧锁定」折叠里，场景替换的钉帧直接显示在目标帧下方。
 - 生成结果与首尾帧共用 `renderTaskPanel` / `JobRow`：任务面板按名称前缀筛选（人物替换 `人物替换|换人|person-replacement-|person-swap-`，场景替换 `场景替换|换场景|scene-replacement-|scene-change-`），提供预览、保存、放弃、打开文件夹、续首尾帧、续参考图等同一套操作；首尾帧仍按 `source` 归属到片段。
-- 人物替换页把正在执行或排队的任务与已完成/已失败的生成结果分开展示。清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已完成/已失败的人物替换结果；正在执行或排队的任务保留。引擎不支持中断渲染，但保留的任务不受影响；已经生成的文件不会被删除。
+- 人物替换页把正在执行或排队的任务与已完成/已失败/已取消的生成结果分开展示。清空草稿调用 `POST /jobs/clear`（`kind: 'remake'`），只隐藏已终态的人物替换结果；正在执行或排队的任务保留。运行中或排队任务可直接点「取消」即时停止（标记为「已取消」，再点「放弃」清理记录）；已经生成的文件不会被删除。
 
 ## 视频库、续拍与合并
 
@@ -229,7 +232,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 - Ref2VA 六段式：`subject_definitions` / `summary` / `retention_analysis` / `detailed_description` / `overall_soundscape` / `non_diegetic_music`
 - 官方 H3 要求（来自 `h3-prompt-writing`）：字段名与顺序、镜头标签和时间记法、参考标签、英文官方正文、保留旁白/对白/歌词/招牌/画面文字的原文、按镜头描述并避免情节概述和时长不匹配。FL2VA 官方指南通常偏好单镜头；用户明确要求，或故事/整体想法中明确描述切镜头/镜头切换时使用多镜头；Ref2VA 可以使用多个镜头。长视频片段标记与续帧是插件约定，单独显示。
 - 提示词风格的安全边界：自定义风格的要求可以改变内容、风格和镜头偏好，但不能改变 H3 字段名、输出结构、结构标签、时间记法、正文语言（所有视频模式固定英文）和原文保留规则。长视频逐段写作会把 extra 中标题明确为输出模式/输出格式/双语交付的 Markdown 章节从该次上下文剔除，不修改风格文件。标准风格不再预置插件旧默认要求。
-- 保存流程：客户端先调 `/model-config/check`；写入前不落盘。检查通过后保存并关闭；失败时弹出自绘确认框，可返回修改或保存为草稿并关闭；当前正在使用的版本失败时会额外提示（`POST /model-config/save` 本身仍直接写盘）
+- 保存流程：客户端保存前做完整校验，检查通过才调用 `/model-config/save` 写盘并关闭；未通过检查时展示具体错误并拦截保存（`/model-config/save` 后端对非 `dryRun` 请求同样拒绝 `validation.ok === false` 的版本，返回 `MODEL_CONFIG_INVALID`），不留半成品草稿配置
 
 ## 面板 API（前缀 `/api/tela-workbench`）
 
@@ -250,8 +253,10 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | POST | `/install-ffmpeg`、`/install-ffmpeg/cancel` | 自动安装 ffmpeg/ffprobe 及取消 |
 | POST | `/resources` | 显存 / GPU 上限 |
 | POST | `/autosave` | 自动保存开关 |
-| POST | `/jobs`、GET `/job`、POST `/save`、`/discard` | 任务提交、查询、保存、放弃 |
-| POST | `/jobs/clear` | 隐藏已完成/已失败的人物替换结果（`kind: 'remake'`）；正在执行或排队的任务保留 |
+| POST | `/jobs`、GET `/job`、POST `/save` | 任务提交（核对并安全匹配目标会话）、查询、保存 |
+| POST | `/jobs/cancel` | 即时取消排队或运行中的视频任务（上游 `DELETE` 成功或已 404 时本地收尾为 `cancelled` 并记一次取消历史；已完成任务不取消，保留成片） |
+| POST | `/discard` | 放弃任务记录：非终态（运行中/排队）任务返回 409 `JOB_STILL_ACTIVE`，仅终态任务可移除（上游临时文件清理失败仍移除本地记录并返回 `engineCleaned: false`） |
+| POST | `/jobs/clear` | 隐藏已终态的人物替换结果（`kind: 'remake'`）；正在执行或排队的任务保留 |
 | GET | `/outputs` | 成片分页（带 probe、meta） |
 | POST | `/delete-file`、`/delete-files`、`/reveal` | 删除成片、在资源管理器中定位 |
 | POST | `/upload` | 上传图片/视频/音频到输入目录 |
@@ -265,14 +270,14 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | POST | `/remake/prompt` | 用当前 DSH 模型做场景规划、按人物替换 skill 写六段式并校验，生成官方 MiniMax-H3 人物替换提示词 |
 | POST | `/long-video/plan` | AI 规划长视频：决定 2–12 段、每段 5–362 帧（`17n+5`）；纯文字或首帧模式；固定 plan skill；最多修复一次 |
 | GET / POST | `/prompt-profiles` / `/prompt-profiles/save` | 读取或保存提示词风格 |
-| POST | `/long-film/start`、`/long-film/cancel` | 开始/请求停止长视频生成（`{ shots, name }`；动态模式另带 `dynamic` 计划对象） |
+| POST | `/long-film/start`、`/long-film/cancel` | 开始长视频生成（`{ shots, name }`；动态模式另带 `dynamic` 计划对象；已在运行时返回 409）/ 立即取消当前分段并停止后续分段 |
 | POST | `/check-paths` | 清理浏览器草稿中已不存在的文件引用 |
 | POST | `/diag` | 客户端把错误写进 Host 日志 |
 
 ## 已知限制
 
 - tela 0.5.26：`/v1/videos` 不接受本地路径，图片/视频/音频必须 multipart 上传；multipart 的 `audio` / `audios` 字段保留给音频素材
-- `DELETE /v1/videos/{id}` 只支持 `queued/completed/failed`，**in_progress 无法取消**；长视频「停止」会在当前段完成后停止
+- 视频取消（按 Tela 0.6.1 更新）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress` 任务（上游立即从队列与任务表移除并返回 200，后续 `GET` 为 404；插件收到 200/404 后将本地与历史记为 `cancelled`，上游返回 409 拒绝时不伪标已取消）；图片 `/v1/images/*` 为同步接口无 `DELETE` 取消端点，不能中途即时取消
 - 已移除 `/file`、`/open-presets` 等旧路由
 - 「AI 扩写」是否能读图取决于当前 DSH 模型是否支持图片输入；不支持时会显示「只用了文字」。新的长视频动态规划与逐段写作不做这个检查：首帧或真实尾帧图片会直接发给当前模型，模型不支持时报错，不自动降级
 - 长视频只支持 FL2VA（首尾帧）版本；要使用参考图流程，请手动逐段「续参考图」+ 合并

@@ -72,7 +72,7 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 | 参考图 | Ref2VA | 文本编码器、视频 VAE、音频 VAE；可选 Ref2VA LoRA |
 | 重绘 | Ref2VA | 文本编码器、图片 VAE（2D）、视频 VAE（编码底图） |
 | 文生图 | H3-Image | 文本编码器、图片 VAE（2D） |
-| 图生图 | H3-Image | 文本编码器、图片 VAE（2D）；可再配视频 VAE 编码参考图 |
+| 图生图 | H3-Image（或 Ideogram 4.6） | 非 Ideogram：文本编码器、图片 VAE（2D）、视频 VAE（必填，编码参考素材）；Ideogram 4.6：8B 文本编码器、Flux.2 VAE（不需要视频 VAE） |
 | 人物替换 | Viggle Remake Swap | 文本编码器、视频 VAE、音频 VAE |
 | 场景替换 | Viggle Remake Edit | 文本编码器、视频 VAE、音频 VAE |
 | 超分 | RelayVSR 2x / SeedVR2 | 与所选超分模型匹配的 VAE（RelayVSR 2x 或 SeedVR2） |
@@ -272,7 +272,7 @@ hf download ostris/ostris_h3_image_vae `
 | 引擎启动慢 | 首次加载权重需要 30–120 秒，看「引擎日志」确认进度 |
 | 长视频提示引擎未启动 | 长视频复用首尾帧功能当前选中的版本；直接点开始即可，插件会自动启动 / 切换 |
 | 旧配置迁移后不能启动 | 打开功能「修改配置」，核对文件并勾选迁移确认，保存后再试 |
-| 图生图报 `video VAE encoder not found` | 打开图生图功能的「修改配置」，在「图生图」当前版本中选择 H3 视频 VAE（图片 VAE 不能替代） |
+| 图生图报 `video VAE encoder not found` | 非 Ideogram 图生图/重绘现已强制要求视频 VAE，保存或提交前插件会直接预检提示缺少「视频 VAE」；打开对应功能的「修改配置」在版本中选择 H3 视频 VAE 并保存（图片 VAE 不能替代；Ideogram 4.6 不需要） |
 | 视频报 `video VAE decoder not found` | 更新插件；确认对应视频功能的版本里选了有效的视频 VAE。插件现在会把同一文件同时作为编码器和解码器传给 Tela |
 | `local file paths are not allowed over HTTP for 'audio'` | 这是 Tela 0.5.22+ 对 multipart `audio` 字段的处理变化；更新插件后视频任务会通过 `options` 传音频模式 |
 | DSH 本地生图 / 改图开关打不开 | 至少需要文生图或图生图其中一页有一个校验通过的当前版本；打开对应页面的「修改配置」查看具体错误 |

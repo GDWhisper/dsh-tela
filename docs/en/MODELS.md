@@ -63,7 +63,7 @@ Put these models in `model\vae\`.
 | Image VAE (official fallback, 2D) | `Comfy-Org/MiniMax-H3-Image` → `vae/minimax_h3_image_vae_fp16.safetensors` | `model\vae\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors) |
 
 - Video and audio VAEs are used for video generation (First/Last frame, Reference, Long video, Person replacement/Scene replacement).
-- Regular video features pass the selected Video VAE to Tela as both encoder and decoder; decode precision is chosen by file name (int8 / int4 / fp16). Files can stay in nested ComfyUI directories; the plugin passes absolute paths.
+- Regular video features pass the selected Video VAE to Tela as both encoder and decoder; decode precision is chosen by file name (int8 / int4 / fp16). Files can stay in nested ComfyUI directories; the plugin passes absolute paths. Note: `int4` decode (including automatic inference from an `int4` filename) is unsupported by Tela on `compute_cap ≥ 9.0` (`sm_90` and newer, including RTX 50-series) and is blocked by the plugin on settings save and before engine startup with a prompt to switch to `int8` or `fp16`. Likewise `--quant` `nvfp4`/`nvfp4a8`/`fp4` requires Blackwell `sm_120`/`sm_121` and `dit=w4a4` is disabled on `sm_90+`; The engine settings dialog disables hardware-redline options for your GPU's `compute_cap`.
 - Image VAEs are used for Text to image, Image edit, and Redraw. The Ostris version is Tela's recommended option, and the official version is the automatic fallback; choose either one.
 
 ## Main models: First/Last frame / Long video
@@ -120,7 +120,7 @@ Put these models in `model\diffusion_models\`. The three below are the H3-Image 
 
 **Do not use:** `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors` from `Comfy-Org/MiniMax-H3-Image` (ordinary ComfyUI NVFP4) or any community ComfyUI NVFP4 image-generation weights. They are not on the Tela-supported list. For NVFP4 H3-Image, use only the `sfumato-ai/MiniMax-H3-NVFP4` file in the table above, and only on Blackwell GPUs.
 
-Text to image and Image edit are two independent model configuration pages. Both need a [text encoder](#shared-models-text-encoder) and an [Image VAE](#shared-models-vae), and LoRA can be set separately. **Image edit (with reference images) also needs an H3 video VAE** to encode input images; select it in the "Video VAE" field of the Image edit version (`minimax_h3_video_vae_int8_convrot.safetensors` or the fp16 version both work, and files in nested ComfyUI subfolders can also be selected). The Text to image version does not need a Video VAE; if Image edit is missing a Video VAE, Tela's latent reference-image editing reports `video VAE encoder not found`.
+Text to image and Image edit are two independent model configuration pages. Both need a [text encoder](#shared-models-text-encoder) and an [Image VAE](#shared-models-vae), and LoRA can be set separately. **Non-Ideogram Image edit requires an H3 Video VAE** to encode reference media; select it in the "Video VAE" field of the Image edit version (`minimax_h3_video_vae_int8_convrot.safetensors` or the fp16 version both work, and files in nested ComfyUI subfolders can also be selected). The Text to image version does not need a Video VAE. If non-Ideogram Image edit or Redraw lacks a Video VAE, the plugin blocks save and submission during preflight with a clear prompt (instead of letting Tela fail later with `video VAE encoder not found`). Ideogram 4.6 Image edit uses the Flux.2 VAE and needs no Video VAE.
 
 ## Main models: Text to image / Image edit / Redraw (Ideogram 4.6 dev)
 
@@ -150,9 +150,18 @@ Put models in `model\upscale_models\` and the VAE in `model\vae\`. The model ver
 
 You can skip downloading these for your first successful run.
 
+Usage rules (enforced by the plugin before save and engine startup):
+
+- LoRA strengths preserve `0` (temporarily disabled) and negative values. Apply modes are `fold` (non-pre-quantized INT8/BF16 checkpoints only) and `branch` (all precisions). Pre-quantized INT4/W4A8/W4A4/NVFP4 checkpoints cannot use `fold`; LoHa / DoRA / `.diff` cannot use `branch` (LoKr can) and must use `fold` or be baked first with `tela quantize --lora`.
+- `:ref` is the reference-row channel for H3 audio-video models (not Ideogram or H3-Image); at most one per version, standard LoRA only. Setting `ref-tokens=codec` requires a `:ref` LoRA with strength `>0`.
+- pi-H3 1.5 DWD requires an INT8 / BF16 pruned (`adaln_t_table`) FL2VA main model with an audio branch (INT4/W4A8/W4A4/NVFP4 pre-quantized checkpoints are unsupported), uses a DWD Adapter, and **does not** use a Video VAE. Steps are limited to 2 / 4 / 8 and only set the `piflow` schedule — they **do not rename the adapter file** (fixed `piflow`, `cfg=1.0`, `shift=12/3`; no `window-frames` or `cfg>1`).
+
+Downloads:
+
 - First/Last frame / Long video 6-step LoRA: `Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_fl2va_v1_bf16.safetensors` ([Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors) / [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_fl2va_v1_bf16.safetensors))
 - Reference 6-step LoRA: `Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_ref2va_v1_bf16.safetensors` ([Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) / [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors))
 - Pi-H3 1.5 DWD adapter (needed when the First/Last frame configuration selects the DWD type): `Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` or `pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors` ([4-step Mirror](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) / [4-step Hugging Face](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors); [2-step Mirror](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors) / [2-step Hugging Face](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors))
+- CodecOPSD ref-row LoRA (dedicated to `:ref`): `HikariDawn/CodecOPSD-H3-Ref2VA` → `codecopsd_minimax_h3_ref2va.safetensors` (~2.44 GiB; **choose the original V1.0 file** `codecopsd_minimax_h3_ref2va.safetensors`, not v1.5 in the same repo — v1.5 requires a loader supporting `lora_rows=all`, whereas Tela's `:ref` uses the original reference-row loader) ([Mirror](https://hf-mirror.com/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors) / [Hugging Face](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors)). Place it in `model\loras\` (or ComfyUI `models\loras\`), set the version's LoRA apply mode to `:ref`, and set `ref-tokens=codec` in parameters.
 
 ## Quick usage reference
 
