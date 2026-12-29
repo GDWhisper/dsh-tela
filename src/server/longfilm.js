@@ -13,6 +13,7 @@ export function createLongFilmService(ctx) {
     running: false, stage: '', index: 0, total: 0, currentJobId: '', error: '',
     output: '', outputName: '', clips: [], mode: '', stamp: '',
     startedAt: 0, finishedAt: 0, elapsedS: null, cancelRequested: false, cancelled: false,
+    cancelledWithActiveSegment: false,
     dynamic: null, prompts: [], currentPrompt: '',
   }
   // Resolver for the current runner tick sleep so /long-film/cancel wakes the loop
@@ -201,11 +202,13 @@ export function createLongFilmService(ctx) {
         error: extra.error || null,
       }).catch((err) => services.telemetry.diag(`long-film history write failed: ${String((err && err.message) || err)}`))
     }
+    let segmentStillActive = false
     const finishCancelled = () => {
       longFilm.running = false
       longFilm.finishedAt = Date.now()
       longFilm.cancelled = true
       longFilm.cancelRequested = false
+      longFilm.cancelledWithActiveSegment = segmentStillActive
       longFilm.error = ''
       longFilm.currentJobId = ''
       longFilm.stage = en ? 'Canceled' : '已取消'
@@ -214,12 +217,16 @@ export function createLongFilmService(ctx) {
       services.telemetry.pushState(true)
     }
     const cancelSegmentJob = async (jobId) => {
-      if (!jobId || !services.engine.cancelVideoJob) return
+      segmentStillActive = false
+      if (!jobId) return
       try {
-        await services.engine.cancelVideoJob(jobId)
+        if (services.engine.cancelVideoJob) await services.engine.cancelVideoJob(jobId)
       } catch (error) {
         services.telemetry.diag(`long-film cancel current job ${jobId}: ${String((error && error.message) || error)}`)
       }
+      const rec = jobs.get(jobId)
+      const st = rec && rec.snapshot && rec.snapshot.status
+      segmentStillActive = Boolean(rec && st !== 'completed' && st !== 'failed' && st !== JOB_CANCELLED_STATUS)
     }
     const cancellableSleep = (ms) => new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -378,6 +385,7 @@ export function createLongFilmService(ctx) {
       longFilm.elapsedS = roundSeconds(finishedAt - runStartedAt)
       longFilm.currentJobId = ''
       longFilm.cancelRequested = false
+      longFilm.cancelledWithActiveSegment = false
       recordLongHistory('completed', {
         file: merged.name,
         path: merged.path,
@@ -398,6 +406,7 @@ export function createLongFilmService(ctx) {
       longFilm.elapsedS = roundSeconds(longFilm.finishedAt - runStartedAt)
       longFilm.currentJobId = ''
       longFilm.cancelRequested = false
+      longFilm.cancelledWithActiveSegment = false
       longFilm.error = String((error && error.message) || error)
       longFilm.stage = en ? 'Failed' : '失败'
       recordLongHistory('failed', { completedAt: longFilm.finishedAt, error: longFilm.error })
@@ -429,8 +438,12 @@ export function createLongFilmService(ctx) {
   }
 
   async function startLongFilm(shots, title, lang, dynamic = null) {
-    const now = new Date()
     const en = /^en/i.test(String(lang || ''))
+    // Synchronous guard inside the service so concurrent callers cannot double-start.
+    if (longFilm.running) {
+      throw Object.assign(new Error(en ? 'A long video job is already running' : '已经有一条长视频在跑'), { status: 409 })
+    }
+    const now = new Date()
     const pad = (value) => String(value).padStart(2, '0')
     const stamp = pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes())
     const base = services.engine.safeStem(String(title || '').replace(/\.mp4$/i, '').trim()).slice(0, 40)
@@ -439,6 +452,7 @@ export function createLongFilmService(ctx) {
       running: true, stage: en ? 'Preparing' : '准备', index: 0, total: shots.length, currentJobId: '',
       error: '', output: '', outputName: '', clips: [], mode: '', stamp: base,
       startedAt: Date.now(), finishedAt: 0, elapsedS: 0, cancelRequested: false, cancelled: false,
+      cancelledWithActiveSegment: false,
       dynamic, prompts: shots.map((shot) => (dynamic ? '' : String(shot.prompt || ''))),
       currentPrompt: '',
     })

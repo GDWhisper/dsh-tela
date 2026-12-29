@@ -14776,6 +14776,11 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("span", null, uiLang === "en" ? "Cancelled; completed clips are kept in the video library." : "已取消；已完成的段落保留在视频库。"),
             longElapsedS !== null ? h("span", null, (uiLang === "en" ? "Elapsed " : "已耗时 ") + formatElapsed(longElapsedS, uiLang)) : null
           ) : null,
+          longFilmInfo.cancelled && longFilmInfo.cancelledWithActiveSegment ? h(
+            "div",
+            { style: { fontSize: 11.5, color: c.warn } },
+            uiLang === "en" ? "The current segment could not be cancelled upstream and is still rendering; use Cancel on its row in the task list." : "当前片段未能立即在引擎中停止（仍在渲染），可在上方任务列表对该任务继续点击「取消」。"
+          ) : null,
           longFilmInfo.output ? h(
             "div",
             { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
@@ -27412,8 +27417,12 @@ You can let the plugin move the path and save, or continue saving with the curre
             flash("已保存到 " + saved.path);
           }), "onSave"),
           onDiscard: /* @__PURE__ */ __name((id) => run(async () => {
-            await call("POST", "/discard", { id });
-            flash("已放弃这条，临时文件已删除");
+            const out = await call("POST", "/discard", { id });
+            if (out && out.engineCleaned === false) {
+              flash(uiLang === "en" ? "Removed task record (engine temp file not cleaned)" : "已移除任务记录（引擎临时文件未清理）");
+            } else {
+              flash("已放弃这条，临时文件已删除");
+            }
           }), "onDiscard")
         }))
       );

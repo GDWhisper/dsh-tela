@@ -2535,8 +2535,12 @@ return Boolean(
         flash('已保存到 ' + saved.path)
       }),
       onDiscard: (id) => run(async () => {
-        await call('POST', '/discard', { id })
-        flash('已放弃这条，临时文件已删除')
+        const out = await call('POST', '/discard', { id })
+        if (out && out.engineCleaned === false) {
+          flash(uiLang === 'en' ? 'Removed task record (engine temp file not cleaned)' : '已移除任务记录（引擎临时文件未清理）')
+        } else {
+          flash('已放弃这条，临时文件已删除')
+        }
       }),
     })))
   }

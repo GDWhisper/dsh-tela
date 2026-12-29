@@ -327,8 +327,12 @@ export function createRoutes(ctx) {
           }
         }
       }
-      const result = await startLongFilm(shots, String(body.name || '').trim(), body.lang, dynamic)
-      return sendJson(res, 200, result)
+      try {
+        const result = await startLongFilm(shots, String(body.name || '').trim(), body.lang, dynamic)
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, (error && error.status) || 500, { error: String((error && error.message) || error) })
+      }
     }
 
     if (sub === '/long-film/cancel' && method === 'POST') {
