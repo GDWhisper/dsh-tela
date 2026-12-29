@@ -96,7 +96,7 @@
 - `upscale`：需要 `upscaler` 与 `upscalerVae`，两者必须匹配倍率；没有文本编码器、主模型或音频 VAE
 - DWD Adapter 只在 pi-H3 DWD 版本中必需；它显示在配置弹窗和主卡片摘要里（DWD 不显示空视频 VAE 卡），保存、启动引擎、切换引擎和生成前的完整预检都会检查它
 - DWD（pi-H3 1.5）规则：套组只推荐 INT8 / BF16；主模型须含 `adaln_t_table`（剪枝 pruned）与音频分支（`audio_patch_proj.weight`），禁 INT4/W4A8/W4A4/NVFP4 预量化主模型；步数只可选 2 / 4 / 8（顶层 `dwdSteps` 优先于适配器文件名，只决定 `piflow` 步数曲线，**不改写适配器文件名**）；强制 `sampler=piflow`、`cfg=1.0`、`shift=12/3`，不传视频 VAE，禁 `window-frames`（含全局 `extraArgs`）与 `cfg>1`
-- LoRA 规则：强度保留 `0`（临时停用）与负数，启动参数恒为三段 `file:strength:apply`（`fold`/`branch`/`ref`）。`:ref` 仅 H3 音视频页开放（Ideogram 与 H3-Image 不开放），单槽、仅标准 LoRA；`ref-tokens=codec` 必须搭配 `:ref` 且其强度 `>0`；LoHa / DoRA / `.diff` 禁 `branch`（LoKr 允许）；INT4/W4A8/W4A4/NVFP4 预量化主模型禁 `fold`
+- LoRA 规则：强度保留 `0`（临时停用）与负数，启动参数恒为三段 `file:strength:apply`（`fold`/`branch`/`ref`）。`:ref` 仅 H3 音视频页开放（Ideogram 与 H3-Image 不开放），单槽、仅标准 LoRA；`ref-tokens=codec` 必须搭配 `:ref` 且其强度 `>0`；LoHa / DoRA / `.diff` 禁 `branch`（LoKr 允许）；INT4/W4A8/W4A4/NVFP4 预量化主模型禁 `fold`；H3 页面会读取 LoRA safetensors 头预检 `lora_A`/`lora_down` 输入维度（块级 `qkv_proj`/`fc1` 5376、`out_proj` 7168、`fc2` 14336，跳过 `adaln` 特殊维度），拦截 Qwen 等非 H3 LoRA 在保存/启动前报错
 - 推理参数交叉预检：`spectral`（`on`/`speed` 等激活态）与窗口化、`dub`、`extend`、非线性 `guidance`、活跃 `slg`、`remake`、`diff-diffusion=on`、`canvas`/`mask`/`facefix`、`stop-after-step`、`resume-step>0`、`controlnet`、潜空间放大、`keyframe-until>0`、`denoise<1`、非白名单采样器（`lcm`/`euler`/`piflow`/`res_multistep`/`dpmpp_2m` 之外）及非纯噪声 `knots` 起点互斥；`cfg>1` 需非空 `prompt-neg`，非线性 `guidance` 需 `cfg>1`，`slg` 禁配 `controlnet`，`window-frames>0` 禁 `cfg>1` 与非默认 `guidance`/`slg`；`remake`/`scene`/`repaint` 的 `knots` 须满足 `[0,1]` 严格递减且以 `0` 结尾。版本保存与 `submitJob`/`generateImage` 提交双路拦截（提交时错误码 `INFERENCE_PARAMS_INVALID`）；`spectral` 冲突时 UI 给出一键「关闭 spectral」按钮
 
 ### 主界面与三级配置窗口
