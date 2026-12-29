@@ -189,6 +189,13 @@
 
 **第一批验证汇总**：全量 `npm test` **167/167** 通过（`client.js` 与 `src/client/` 打包同步校验通过）；真实 `tela 0.6.1` 三阶段 GPU 冒烟总报告 `overall=true`（图片批量与格式/种子、DWD INT8+NVFP4 出 MP4、CodecOPSD V1.0 `:ref` 剪枝与 `0`/`-0.5` 强度加载、运行中视频取消与 `/discard` 保护、长视频当前段即时取消全部实测通过；另实机查明上游 `serve` 图片 `job.refs` 锁升级缺陷并如实呈现，详见 `GAP-P0-4` 落地记录）；隔离临时 `DSH_HOME` 的 `dsh web` + Playwright 完成中英文（ZH/EN）、桌面与 640/480/375px 窄屏视觉检查（弹窗内部横向溢出 0px、取消按钮与「取消中…/已取消/放弃」状态切换及英文翻译通过，Playwright console 为 **0 errors / 0 warnings**）；实现阶段独立审查的有效发现已在 `539ae36`、`01cc0b7` 中修复并补回归测试。
 
+**第一批收尾更新（2026-12-29，代码/测试提交 `2a0ed90`，文档提交 `fd10c09`）**：第一批实施报告列出的非 GAP「尚未处理事项」已全部清理完毕，跟踪表中各 GAP 状态不变（全量落地 7 项、部分落地 2 项、未开始 12 项）：
+- **非 H3 LoRA 维度预检已落地**：`lora-rules.js` 解析二维 `lora_down`/`lora_A` 输入宽度，按上游键解析规则核对 H3 块级 GEMM（`qkv_proj`/`fc1` 5376、`out_proj` 7168、`fc2` 14336；跳过 `adaln` 特殊宽度与越界块索引 50 / 2），4096 维等 Qwen LoRA 在 `validateVersion` 阶段判 `invalid`，保存与引擎启动前均拦截（详见 `GAP-P0-4` 落地记录与中英 `DETAIL.md`）。
+- **历史英文 i18n 瑕疵清零**：`LoRA（可选）` 英文修正为 `LoRA (optional)`；显存软警告补齐 `：文件名` 后缀与 `· <label>：`（PreflightModal 警告行）前缀匹配，不再落入短语碎片兜底产生 `CurrentGPUVRAM为...`；同一 LoRA 多条错误改为后端逐条下发 `errors`、前端按 `messages` 分行渲染，400 保存失败 footer 改为固定英文提示 + 内联结构化错误，`fold` 限制文案补英文动态规则。
+- **测试日志隔离**：`test/inspiration.test.mjs` 的 developer revoke/recheck 路由测试改用本地 `createInspirationRouteHarness` stub，不再经全局 `__handleForTest` 触发真实 telemetry 写日志；实测用户真实 `tela-workbench.log` 无 `developer mode revoked` 测试残留，临时验证目录、junction、`.playwright-cli` 快照及上一任 scratch 文件均已清理。
+- **口径与上游边界复核**：§6.0 第 8 条 `seed=0` 口径已与 `resolveImageSeed` 实现（随机非零 `base` 显式下发 + 上游 `base+i` 派生）对齐；上游 Tela 0.6.1 `serve` 图片 `job.refs` 触发 `cannot upgrade shared ledger gate` 属上游二进制锁缺陷，插件提示与中英文档（`AGENT.md` / `engine-errors.js`）已准确说明原因及 `first_frame` 绕过方案，维持不改。
+- **收尾验证**：全量 `npm test` **173/173** 通过（含新增维度/去重/索引边界/i18n 管线断言）；独立代码审查发现的 2 项重要 i18n 拼接问题与 3 项建议全部修复后复验；隔离临时 `DSH_HOME` / `DSH_PROFILE_DIR` 的 `dsh web` + Playwright 在 ZH/EN、桌面 1440px 与窄屏 480px 下确认标签、显存警告、单条/多条 LoRA 错误与保存拦截提示渲染正确，console **0 errors / 0 warnings**，验证进程树与临时端口已全部回收。
+
 ### P0：会导致运行失败、产出错误或硬拦截合法模型
 
 #### `GAP-P0-1` DWD（pi-H3 1.5）套组精度、约束校验与摘要展示错误
@@ -350,7 +357,7 @@
 
 ### 6.1 三批落地顺序
 
-1. **第一批（止损与小成本规则修正，优先纯逻辑模块 + 单测）**
+1. **第一批（止损与小成本规则修正，优先纯逻辑模块 + 单测）**（当前进度：已完成并收尾非 GAP 遗留项，见第 5 节「第一批收尾更新」；`GAP-P2-1`、`GAP-P2-6` 剩余尾项留后续批次）
    - `GAP-P0-5`（批量出图 `n` 与种子）、`GAP-P0-4`（`:ref` 误开放与强度）、`GAP-P2-2`（LoRA 强度/`branch` 格式）。
    - `GAP-P0-1`（DWD 硬校验与套组/摘要）、`GAP-P0-6`（即时取消，改动小收益高）、`GAP-P2-3`（`spectral`/`knots`/`cfg` 互斥）、`GAP-P2-1` 中的 GPU 量化硬件红线、`GAP-P2-4`（`videoVae` 一致性）、`GAP-P2-6` 中的 `metadata` 文案与 `POST /jobs` 会话校验。
 2. **第二批（热门模型与一键体验补齐）**
