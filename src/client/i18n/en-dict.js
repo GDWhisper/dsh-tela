@@ -1244,4 +1244,36 @@ Object.assign(EN_DICT, {
   '请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。': ' Match the file variant to this page: FL2VA for first/last frame, Ref2VA for reference (variant mismatch is not blocked automatically).',
 })
 
+// Fixed bilingual validation / UI strings shared by exact lookup, phrase
+// fallback, and dynamic-rules.js (which also handles trailing filename suffixes).
+export const FIXED_I18N_MESSAGES = [
+  ['当前页面不支持 :ref LoRA（仅 H3 音视频模型支持；Ideogram 与 H3-Image 不支持）', 'The current page does not support :ref LoRA (H3 audio-video models only; not Ideogram or H3-Image)'],
+  [':ref 仅支持标准 LoRA 权重（不支持 LoKr / LoHa / DoRA / .diff）', ':ref only supports standard LoRA weights (no LoKr / LoHa / DoRA / .diff)'],
+  ['同一版本最多只能配置 1 个 :ref LoRA（上游单槽会覆盖前一项）', 'At most one :ref LoRA is allowed per version (upstream single slot overwrites earlier entries)'],
+  ['ref-tokens 是 H3 专属参数，Ideogram 4.6 不支持', 'ref-tokens is an H3-only parameter and is not supported by Ideogram 4.6'],
+  ['ref-tokens=codec 必须搭配 1 个 :ref 模式的 LoRA（如 codecopsd_minimax_h3_ref2va.safetensors）', 'ref-tokens=codec requires one :ref LoRA (such as codecopsd_minimax_h3_ref2va.safetensors)'],
+  ['ref-tokens=codec 要求 :ref LoRA 的强度大于 0（当前为 0 或负数）', 'ref-tokens=codec requires the :ref LoRA strength to be greater than 0 (currently 0 or negative)'],
+  ['ref-tokens 仅支持 full、off、codec[:drop|threshold] 或 pcrg[:drop[:sigma]]', 'ref-tokens only supports full, off, codec[:drop|threshold], or pcrg[:drop[:sigma]]'],
+  ['ref-tokens 的 full / off 模式不能带参数', 'ref-tokens full / off modes take no parameters'],
+  ['ref-tokens 的 codec 模式格式应为 codec 或 codec:<0 到 1 之间的小数> 或 codec:threshold', 'ref-tokens codec format must be codec, codec:<decimal in (0, 1)>, or codec:threshold'],
+  ['ref-tokens 的 codec drop 必须在 (0, 1) 之间（或写 threshold）', 'ref-tokens codec drop must be in (0, 1) (or write threshold)'],
+  ['ref-tokens 的 pcrg 模式格式应为 pcrg[:drop[:sigma]]', 'ref-tokens pcrg format must be pcrg[:drop[:sigma]]'],
+  ['ref-tokens 的 pcrg drop 必须在 (0, 1) 之间', 'ref-tokens pcrg drop must be in (0, 1)'],
+  ['ref-tokens 的 pcrg sigma 必须在 [0, 1] 之间', 'ref-tokens pcrg sigma must be in [0, 1]'],
+  ['LoRA 强度必须是有限数字（支持 0 或负数）。', 'LoRA strength must be a finite number (0 and negative values allowed).'],
+  ['LoRA 强度（支持正数、0 临时停用、负数）', 'LoRA strength (positive, 0 to disable temporarily, or negative)'],
+  [':ref 参考行通道（单槽，仅标准 LoRA）', ':ref reference-row channel (single slot, standard LoRA only)'],
+  [' （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）', ' (Strength supports 0 or negative values; :ref takes standard LoRA only, max 1)'],
+  ['参考行模式 (ref-tokens)', 'Reference token mode (ref-tokens)'],
+  ['DWD（pi-H3 1.5）仅支持 INT8 或 BF16 主模型，不能搭配 INT4 / W4A8 / NVFP4 预量化权重。', 'DWD (pi-H3 1.5) only supports INT8 or BF16 checkpoints, not INT4 / W4A8 / NVFP4 pre-quantized weights.'],
+  ['DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步', 'DWD (pi-H3 1.5) steps only support 2, 4, or 8'],
+  ['无法从 DWD 适配器文件名识别步数，请显式选择 2、4 或 8 步', 'Cannot infer DWD step count from the adapter filename; select 2, 4, or 8 explicitly'],
+  ['DWD 需要剪枝（pruned）H3 主模型：文件缺少 adaln_t_table 张量，非剪枝主模型不能搭配 DWD', 'DWD requires a pruned H3 checkpoint: adaln_t_table tensor is missing; unpruned checkpoints cannot be paired with DWD'],
+  ['该主模型不含音频分支（不是 H3 音视频主模型），DWD 仅支持 FL2VA 音视频主模型', 'This checkpoint has no audio branch (not an H3 audio-video model); DWD only supports FL2VA audio-video checkpoints'],
+  ['DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）', 'DWD (pi-H3 1.5) only supports single-pass rendering and cannot be combined with window-frames (disable window-frames or use a non-DWD version)'],
+  ['窗口化 (window-frames)', 'Windowed mode (window-frames)'],
+]
+
+for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en
+
 export { EN_DICT }

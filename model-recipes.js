@@ -30,8 +30,18 @@ export const TIER_META = {
     summary: 'RTX 50 系 / PRO 6000 / GB10 专用 Sfumato Tela 校准权重；LoRA 需使用 branch。',
     summaryEn: 'Sfumato Tela-calibrated NVFP4 for RTX 50 / PRO 6000 / GB10 only; LoRAs must use :branch.',
   },
+  bf16: {
+    id: 'bf16',
+    label: 'BF16 未量化主模型',
+    labelEn: 'BF16 Unquantized',
+    shortLabel: 'BF16',
+    summary: 'BF16 非预量化主模型，可用于 DWD / 需要 fold 的配方；显存占用高于 INT8。',
+    summaryEn: 'BF16 non-pre-quantized checkpoint, usable with DWD and fold recipes; higher VRAM usage than INT8.',
+  },
 }
 export const IDEOGRAM_TIER_ORDER = ['int8', 'bf16']
+export const DWD_TIER_ORDER = ['int8', 'bf16']
+export const DWD_ALLOWED_STEPS = [2, 4, 8]
 export const IDEOGRAM_TIER_META = {
   int8: {
     id: 'int8',
@@ -266,6 +276,15 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
     if (ideogram && (tier === 'int4' || tier === 'nvfp4')) {
       return { compatible: 'wrong', score: -900, tier, badge: '不支持', note: 'Ideogram 4.6 仅支持 INT8 / BF16 主模型，不支持 INT4 或 NVFP4。' }
     }
+    if (pageId === 'fl' && kind === 'dwd' && (tier === 'int4' || tier === 'nvfp4')) {
+      return {
+        compatible: 'wrong',
+        score: -950,
+        tier,
+        badge: tier === 'int4' ? 'INT4' : 'NVFP4',
+        note: 'DWD（pi-H3 1.5）仅支持 INT8 或 BF16 主模型，不能搭配 INT4 / W4A8 / NVFP4 预量化权重。',
+      }
+    }
     if (!ideogram && (pageId === 'image' || pageId === 'imgedit') && isUnsupportedComfyImageNvfp4(name)) {
       return {
         compatible: 'wrong',
@@ -294,7 +313,7 @@ export function scoreCandidateForContext(pageId, kind, role, file, options = {})
       badge = metaMap[tier]?.shortLabel || tier.toUpperCase()
     }
     // Prefer official pruned convrot checkpoints over unpruned when equal tier.
-    if (/pruned/.test(name)) score += 6
+    if (/pruned/.test(name)) score += (pageId === 'fl' && kind === 'dwd' ? 25 : 6)
     if (/convrot/.test(name)) score += 4
     if (pageId === 'ref' && /singularity/.test(name)) score += 2
     return { compatible, score, tier, badge, note }
@@ -550,6 +569,59 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
     })
   }
 
+  if (pageId === 'fl' && kind === 'dwd') {
+    // DWD adapter overlays cannot load on pre-quantized INT4/NVFP4 DiTs and skip
+    // Video VAE decoding. Only offer INT8 and BF16 stacks, never Pika LoRA add-ons.
+    const roles = stackRolesFor(pageId, kind)
+    const dwdMeta = {
+      int8: {
+        label: 'INT8 DWD 推荐', labelEn: 'INT8 DWD (Recommended)',
+        summary: 'pruned INT8 FL2VA 主模型 + DWD Adapter + 音频 VAE（不走视频 VAE 解码），piflow 2/4/8 步。',
+        summaryEn: 'pruned INT8 FL2VA checkpoint + DWD adapter + audio VAE (no Video VAE decode), piflow at 2/4/8 steps.',
+      },
+      bf16: {
+        label: 'BF16 DWD 画质', labelEn: 'BF16 DWD Quality',
+        summary: 'pruned BF16 FL2VA 主模型 + DWD Adapter + 音频 VAE，适合显存充足时追求更高主模型精度。',
+        summaryEn: 'pruned BF16 FL2VA checkpoint + DWD adapter + audio VAE, for higher DiT precision when VRAM allows.',
+      },
+    }
+    return DWD_TIER_ORDER.map((tier) => {
+      const files = {}
+      const missingRoles = []
+      let foundCount = 0
+      for (const role of roles) {
+        // DWD only constrains DiT precision; the 32B text encoder may stay INT8/INT4/NVFP4.
+        const options = role === 'checkpoint'
+          ? { targetTier: tier, requireTier: tier, gpu: gpuProfile }
+          : { gpu: gpuProfile }
+        const picked = pickBestCandidate(cand[role], pageId, kind, role, options)
+        files[role] = picked ? picked.path : ''
+        if (picked) foundCount += 1
+        else missingRoles.push(role)
+      }
+      const meta = dwdMeta[tier]
+      return {
+        id: tier,
+        tier,
+        kind,
+        label: meta.label,
+        labelEn: meta.labelEn,
+        summary: meta.summary,
+        summaryEn: meta.summaryEn,
+        recommended: tier === 'int8',
+        supported: true,
+        ready: missingRoles.length === 0,
+        partial: foundCount > 0 && missingRoles.length > 0,
+        missingRoles,
+        requiredCount: roles.length,
+        foundCount,
+        files,
+        loraApply: 'fold',
+        recommendedLora: null,
+      }
+    })
+  }
+
   const roles = stackRolesFor(pageId, kind)
   // For imgedit, videoVae is required by Tela for latent reference-image encoding;
   // keep it part of readiness so a stack missing videoVae does not claim to be fully ready.
@@ -717,6 +789,27 @@ export function analyzeVersionCompatibility(pageId, version, gpu) {
       path: ckpt,
       message: '普通 ComfyUI / Comfy-Org 的 NVFP4 H3-Image 主模型不兼容 Tela；请改用 Sfumato Tela 校准版（minimax-h3-image-nvfp4.safetensors，仅 Blackwell）或 INT8 / INT4 版本。',
     })
+  }
+
+  // 1c. Hard guard: DWD (pi-H3 1.5) only runs on unquantized INT8/BF16 pruned FL2VA.
+  if (pageId === 'fl' && kind === 'dwd') {
+    if (ckpt && (ckptTier === 'int4' || ckptTier === 'nvfp4')) {
+      errors.push({
+        role: 'checkpoint',
+        roleLabel: '大模型',
+        path: ckpt,
+        message: 'DWD（pi-H3 1.5）仅支持 INT8 或 BF16 主模型，不能搭配 INT4 / W4A8 / NVFP4 预量化权重。',
+      })
+    }
+    const wf = (version && version.params) ? String(version.params['window-frames'] || '').trim() : ''
+    if (wf && Number.isFinite(Number(wf)) && Number(wf) > 0) {
+      errors.push({
+        role: 'window-frames',
+        roleLabel: '窗口化 (window-frames)',
+        path: '',
+        message: 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）',
+      })
+    }
   }
 
   // 2. Hard guard: NVFP4 requires Blackwell (sm_120/sm_121).

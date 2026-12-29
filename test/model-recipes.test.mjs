@@ -439,3 +439,66 @@ test('Ideogram 4.6 stacks, ranking, companion pairing, and compatibility rules',
   assert.ok(bf16Warn.warnings.some((w) => /档位不一致/.test(w.message)))
   assert.ok(bf16Warn.warnings.some((w) => /BF16/.test(w.message)))
 })
+
+test('DWD stacks only offer INT8/BF16 tiers, never attach Pika LoRA, and hard-block low-bit DWD checkpoints', () => {
+  const rtx5070 = classifyGpuProfile({ gpuName: 'NVIDIA GeForce RTX 5070 Ti', computeCap: '12.0', vramTotalMB: 16303 })
+  const textEnc = { name: 'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', path: 'D:/m/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors' }
+  const audioVae = { name: 'minimax_h3_audio_vae_fp32.safetensors', path: 'D:/m/vae/minimax_h3_audio_vae_fp32.safetensors' }
+  const adapter = { name: 'pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors', path: 'D:/m/loras/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors' }
+  const candidates = {
+    checkpoint: [
+      { name: 'minimax-h3-fl2va-int4.safetensors', path: 'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors' },
+      { name: 'minimax-h3-fl2va-nvfp4.safetensors', path: 'D:/m/diffusion_models/minimax-h3-fl2va-nvfp4.safetensors' },
+      { name: 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', path: 'D:/m/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors' },
+      { name: 'minimax_h3_fl2va_bf16.safetensors', path: 'D:/m/diffusion_models/minimax_h3_fl2va_bf16.safetensors' },
+    ],
+    textEncoder: [textEnc],
+    audioVae: [audioVae],
+    dwdAdapter: [adapter],
+    lora: [{ name: 'pika_h3_flex_fl2va_v1_bf16.safetensors', path: 'D:/m/loras/pika_h3_flex_fl2va_v1_bf16.safetensors' }],
+  }
+  const stacks = buildRecommendedStacks('fl', 'dwd', candidates, rtx5070)
+  assert.deepEqual(stacks.map((s) => s.tier), ['int8', 'bf16'])
+  assert.ok(stacks.every((s) => s.supported === true && s.recommendedLora === null))
+  assert.deepEqual(stacks.map((s) => s.recommended), [true, false])
+  assert.ok(stacks[0].files.checkpoint.includes('int8_convrot'))
+  assert.equal(stacks[0].files.textEncoder, textEnc.path, 'DWD pairs best available 32B encoder without forcing same quant tier')
+  assert.equal(stacks[0].files.dwdAdapter, adapter.path)
+  assert.ok(stacks[0].ready)
+  assert.ok(stacks[1].files.checkpoint.endsWith('_bf16.safetensors'))
+  assert.ok(stacks[1].ready)
+
+  // With only INT4/NVFP4 checkpoints locally, DWD must NOT fill checkpoint as a fallback.
+  const lowBitOnly = buildRecommendedStacks('fl', 'dwd', Object.assign({}, candidates, {
+    checkpoint: candidates.checkpoint.slice(0, 2),
+  }), rtx5070)
+  assert.ok(lowBitOnly.every((s) => s.files.checkpoint === '' && s.missingRoles.includes('checkpoint') && !s.ready))
+
+  // Candidate scoring marks INT4/NVFP4 DWD checkpoints wrong and prefers pruned INT8.
+  const int4Score = scoreCandidateForContext('fl', 'dwd', 'checkpoint', 'minimax-h3-fl2va-int4.safetensors', { targetTier: 'int4', gpu: rtx5070 })
+  assert.equal(int4Score.compatible, 'wrong')
+  const prunedScore = scoreCandidateForContext('fl', 'dwd', 'checkpoint', 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', { targetTier: 'int8', gpu: rtx5070 })
+  const unprunedScore = scoreCandidateForContext('fl', 'dwd', 'checkpoint', 'minimax_h3_fl2va_int8_convrot.safetensors', { targetTier: 'int8', gpu: rtx5070 })
+  assert.ok(prunedScore.score > unprunedScore.score)
+
+  const lowBitCompat = analyzeVersionCompatibility('fl', {
+    kind: 'dwd',
+    files: { checkpoint: 'D:/m/minimax-h3-fl2va-int4.safetensors', textEncoder: textEnc.path },
+    params: {},
+  }, rtx5070)
+  assert.ok(lowBitCompat.errors.some((e) => e.role === 'checkpoint' && /DWD/.test(e.message)))
+
+  const windowCompat = analyzeVersionCompatibility('fl', {
+    kind: 'dwd',
+    files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors', textEncoder: textEnc.path },
+    params: { 'window-frames': '240' },
+  }, rtx5070)
+  assert.ok(windowCompat.errors.some((e) => e.role === 'window-frames'))
+
+  const cleanCompat = analyzeVersionCompatibility('fl', {
+    kind: 'dwd',
+    files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors', textEncoder: textEnc.path },
+    params: {},
+  }, rtx5070)
+  assert.equal(cleanCompat.errors.length, 0)
+})

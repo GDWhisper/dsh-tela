@@ -9,7 +9,6 @@ import {
   MODEL_SAMPLERS,
   editorFileRoles,
   pathName,
-  replaceDwdStepPath,
   call,
 } from '../api.js'
 import { button, field, ConfirmDialog } from '../components/primitives.js'
@@ -355,14 +354,8 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   }
 
   function setDwdStep(step) {
-    const current = String((draft.files && draft.files.dwdAdapter) || '')
-    const next = replaceDwdStepPath(current, step)
-    if (!next) {
-      setError('请先在“模型文件”里选择 DWD Adapter（文件名需包含 2step 或 4step），再切换 2 步 / 4 步。')
-      setNotice('')
-      return
-    }
-    if (next !== current) setFile('dwdAdapter', next)
+    // Only adjust piflow steps; keep the chosen adapter file path untouched.
+    touch(Object.assign({}, draft, { dwdSteps: String(step) }))
   }
 
   function changeKind(kind) {
@@ -408,6 +401,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     }
     touch(Object.assign({}, draft, {
       kind, name: nextName, files, params,
+      dwdSteps: kind === 'dwd' ? String(draft.dwdSteps || '') : '',
       ...(switchingFamily ? { loras: [] } : {}),
       latentPlan: '',
       latentCustomSteps: '',
@@ -1155,23 +1149,26 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   const pikaH3 = showParams && draft.kind === 'pika'
   const scheduleMode = String(draft.scheduleMode || '')
   const standardModeReady = !ordinaryH3 || ['steps', 'sigma'].includes(scheduleMode)
+  const dwdUi = (zh, en) => (uiLang === 'en' ? en : zh)
   const dwdAdapterName = pathName(draft.files && draft.files.dwdAdapter).toLowerCase()
   const dwdMatch = /(\d+)[\s_-]*step/.exec(dwdAdapterName)
-  const dwdSteps = dwdMatch && Number(dwdMatch[1]) >= 1 && Number(dwdMatch[1]) <= 64
+  const dwdInferredSteps = dwdMatch && Number(dwdMatch[1]) >= 1 && Number(dwdMatch[1]) <= 64
     ? Number(dwdMatch[1]) : 0
-  const dwdAdapterText = String((draft.files && draft.files.dwdAdapter) || '')
-  const dwdStepSwitchable = Boolean(dwdAdapterText) && /(\d+)[\s_-]*step/i.test(dwdAdapterName)
+  const dwdExplicitSteps = String(draft.dwdSteps === undefined || draft.dwdSteps === null ? '' : draft.dwdSteps).trim()
+  const dwdSteps = dwdExplicitSteps
+    ? (['2', '4', '8'].includes(dwdExplicitSteps) ? Number(dwdExplicitSteps) : 0)
+    : dwdInferredSteps
   const dwdChoice = (step, label) => h('label', {
     key: 'dwd-step-' + step,
     style: {
       display: 'inline-flex', alignItems: 'center', gap: 6,
       cursor: 'pointer', color: c.text, fontSize: 12.5,
-      opacity: saving || !dwdStepSwitchable ? 0.55 : 1,
+      opacity: saving ? 0.55 : 1,
     },
   },
   h('input', {
     type: 'radio', name: 'tw-dwd-step', value: String(step),
-    checked: dwdSteps === Number(step), disabled: saving || !dwdStepSwitchable,
+    checked: dwdSteps === Number(step), disabled: saving,
     accentColor: c.brand,
     onChange: () => setDwdStep(step),
   }), h('span', null, label))
@@ -1185,7 +1182,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         ? '二采总步数由上方方案决定；不需要覆盖默认值时留空即可'
         : '请先选择二采配方'))
     : (draft.kind === 'dwd'
-      ? 'Pi-H3 1.5（DWD）：只选择 2 步或 4 步，其它采样参数固定'
+      ? dwdUi('Pi-H3 1.5（DWD）：选择 2、4 或 8 步，其它采样参数固定', 'Pi-H3 1.5 (DWD): choose 2, 4, or 8 steps; other sampling settings are fixed')
       : (draft.kind === 'pika'
         ? 'Pika H3：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma'
         : (ordinaryH3
@@ -1241,16 +1238,20 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       onChange: (event) => setParam('spark', event.target.checked ? 'on' : 'off'),
     }), '加速开关（spark）')
   const dwdStepBlock = h('div', { style: { display: 'grid', gap: 8 } },
-    field('DWD 步数方案', h('div', { style: { display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' } },
-      dwdChoice('2', '2 步（2step）'),
-      dwdChoice('4', '4 步（4step）'))),
+    field(dwdUi('DWD 步数方案', 'DWD step count'), h('div', { style: { display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' } },
+      dwdChoice('2', dwdUi('2 步', '2 steps')),
+      dwdChoice('4', dwdUi('4 步', '4 steps')),
+      dwdChoice('8', dwdUi('8 步', '8 steps')))),
+    !dwdExplicitSteps && !dwdInferredSteps ? h('div', { className: 'tw-cfg-error', style: { lineHeight: 1.7 } },
+      dwdUi('未能从适配器文件名识别步数，请在上方显式选择 2、4 或 8 步。',
+        'Cannot infer step count from the adapter filename; select 2, 4, or 8 above.')) : null,
     h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
-      dwdStepSwitchable
-        ? '切换步数会自动把 DWD Adapter 路径替换成对应的 2step / 4step 文件。'
-        : '请先在“模型文件”里选择文件名包含 2step 或 4step 的 DWD Adapter。'),
+      dwdUi('步数只控制 piflow 采样曲线，不会替换 DWD Adapter 文件；未手动选择时按适配器文件名（如 4step）推断。',
+        'Step count only controls the piflow schedule and never replaces the DWD adapter file; defaults to the adapter filename (e.g. 4step) unless chosen manually.')),
     h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
-      '固定配方：采样方式 piflow；步数 ' + (dwdSteps ? dwdSteps + ' 步（' + dwdSteps + 'step 适配器）' : '由适配器决定')
-      + '；CFG 1.0；shift 12/3。'))
+      dwdUi('固定配方：采样方式 piflow；步数 ', 'Fixed recipe: sampler piflow; steps ')
+      + (dwdSteps ? (uiLang === 'en' ? dwdSteps : dwdSteps + ' 步') : dwdUi('待选择', 'not selected'))
+      + dwdUi('；CFG 1.0；shift 12/3。', '; CFG 1.0; shift 12/3.')))
   const pikaScheduleBlock = h('div', { style: { display: 'grid', gap: 8 } },
     h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
       '固定调度：Tela 默认 Pika 6步；采样方式 lcm；步数 6；CFG 1.0；shift 12/3。'),

@@ -1302,6 +1302,34 @@ You can let the plugin move the path and save, or continue saving with the curre
     "预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch": "fold is also unavailable on pre-quantized checkpoints; bake with tela quantize --lora first, then use branch",
     "请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。": " Match the file variant to this page: FL2VA for first/last frame, Ref2VA for reference (variant mismatch is not blocked automatically)."
   });
+  var FIXED_I18N_MESSAGES = [
+    ["当前页面不支持 :ref LoRA（仅 H3 音视频模型支持；Ideogram 与 H3-Image 不支持）", "The current page does not support :ref LoRA (H3 audio-video models only; not Ideogram or H3-Image)"],
+    [":ref 仅支持标准 LoRA 权重（不支持 LoKr / LoHa / DoRA / .diff）", ":ref only supports standard LoRA weights (no LoKr / LoHa / DoRA / .diff)"],
+    ["同一版本最多只能配置 1 个 :ref LoRA（上游单槽会覆盖前一项）", "At most one :ref LoRA is allowed per version (upstream single slot overwrites earlier entries)"],
+    ["ref-tokens 是 H3 专属参数，Ideogram 4.6 不支持", "ref-tokens is an H3-only parameter and is not supported by Ideogram 4.6"],
+    ["ref-tokens=codec 必须搭配 1 个 :ref 模式的 LoRA（如 codecopsd_minimax_h3_ref2va.safetensors）", "ref-tokens=codec requires one :ref LoRA (such as codecopsd_minimax_h3_ref2va.safetensors)"],
+    ["ref-tokens=codec 要求 :ref LoRA 的强度大于 0（当前为 0 或负数）", "ref-tokens=codec requires the :ref LoRA strength to be greater than 0 (currently 0 or negative)"],
+    ["ref-tokens 仅支持 full、off、codec[:drop|threshold] 或 pcrg[:drop[:sigma]]", "ref-tokens only supports full, off, codec[:drop|threshold], or pcrg[:drop[:sigma]]"],
+    ["ref-tokens 的 full / off 模式不能带参数", "ref-tokens full / off modes take no parameters"],
+    ["ref-tokens 的 codec 模式格式应为 codec 或 codec:<0 到 1 之间的小数> 或 codec:threshold", "ref-tokens codec format must be codec, codec:<decimal in (0, 1)>, or codec:threshold"],
+    ["ref-tokens 的 codec drop 必须在 (0, 1) 之间（或写 threshold）", "ref-tokens codec drop must be in (0, 1) (or write threshold)"],
+    ["ref-tokens 的 pcrg 模式格式应为 pcrg[:drop[:sigma]]", "ref-tokens pcrg format must be pcrg[:drop[:sigma]]"],
+    ["ref-tokens 的 pcrg drop 必须在 (0, 1) 之间", "ref-tokens pcrg drop must be in (0, 1)"],
+    ["ref-tokens 的 pcrg sigma 必须在 [0, 1] 之间", "ref-tokens pcrg sigma must be in [0, 1]"],
+    ["LoRA 强度必须是有限数字（支持 0 或负数）。", "LoRA strength must be a finite number (0 and negative values allowed)."],
+    ["LoRA 强度（支持正数、0 临时停用、负数）", "LoRA strength (positive, 0 to disable temporarily, or negative)"],
+    [":ref 参考行通道（单槽，仅标准 LoRA）", ":ref reference-row channel (single slot, standard LoRA only)"],
+    [" （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）", " (Strength supports 0 or negative values; :ref takes standard LoRA only, max 1)"],
+    ["参考行模式 (ref-tokens)", "Reference token mode (ref-tokens)"],
+    ["DWD（pi-H3 1.5）仅支持 INT8 或 BF16 主模型，不能搭配 INT4 / W4A8 / NVFP4 预量化权重。", "DWD (pi-H3 1.5) only supports INT8 or BF16 checkpoints, not INT4 / W4A8 / NVFP4 pre-quantized weights."],
+    ["DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步", "DWD (pi-H3 1.5) steps only support 2, 4, or 8"],
+    ["无法从 DWD 适配器文件名识别步数，请显式选择 2、4 或 8 步", "Cannot infer DWD step count from the adapter filename; select 2, 4, or 8 explicitly"],
+    ["DWD 需要剪枝（pruned）H3 主模型：文件缺少 adaln_t_table 张量，非剪枝主模型不能搭配 DWD", "DWD requires a pruned H3 checkpoint: adaln_t_table tensor is missing; unpruned checkpoints cannot be paired with DWD"],
+    ["该主模型不含音频分支（不是 H3 音视频主模型），DWD 仅支持 FL2VA 音视频主模型", "This checkpoint has no audio branch (not an H3 audio-video model); DWD only supports FL2VA audio-video checkpoints"],
+    ["DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）", "DWD (pi-H3 1.5) only supports single-pass rendering and cannot be combined with window-frames (disable window-frames or use a non-DWD version)"],
+    ["窗口化 (window-frames)", "Windowed mode (window-frames)"]
+  ];
+  for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
   // src/client/i18n/dynamic-rules.js
   function createDynamicRules(translateString2) {
@@ -1356,26 +1384,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^生成耗时：(.+)$/, (match) => "Generation time: " + match[1]]
     ];
     const escapeRegExp = /* @__PURE__ */ __name((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegExp");
-    const FIXED_RULE_MESSAGES = [
-      ["当前页面不支持 :ref LoRA（仅 H3 音视频模型支持；Ideogram 与 H3-Image 不支持）", "The current page does not support :ref LoRA (H3 audio-video models only; not Ideogram or H3-Image)"],
-      [":ref 仅支持标准 LoRA 权重（不支持 LoKr / LoHa / DoRA / .diff）", ":ref only supports standard LoRA weights (no LoKr / LoHa / DoRA / .diff)"],
-      ["同一版本最多只能配置 1 个 :ref LoRA（上游单槽会覆盖前一项）", "At most one :ref LoRA is allowed per version (upstream single slot overwrites earlier entries)"],
-      ["ref-tokens 是 H3 专属参数，Ideogram 4.6 不支持", "ref-tokens is an H3-only parameter and is not supported by Ideogram 4.6"],
-      ["ref-tokens=codec 必须搭配 1 个 :ref 模式的 LoRA（如 codecopsd_minimax_h3_ref2va.safetensors）", "ref-tokens=codec requires one :ref LoRA (such as codecopsd_minimax_h3_ref2va.safetensors)"],
-      ["ref-tokens=codec 要求 :ref LoRA 的强度大于 0（当前为 0 或负数）", "ref-tokens=codec requires the :ref LoRA strength to be greater than 0 (currently 0 or negative)"],
-      ["ref-tokens 仅支持 full、off、codec[:drop|threshold] 或 pcrg[:drop[:sigma]]", "ref-tokens only supports full, off, codec[:drop|threshold], or pcrg[:drop[:sigma]]"],
-      ["ref-tokens 的 full / off 模式不能带参数", "ref-tokens full / off modes take no parameters"],
-      ["ref-tokens 的 codec 模式格式应为 codec 或 codec:<0 到 1 之间的小数> 或 codec:threshold", "ref-tokens codec format must be codec, codec:<decimal in (0, 1)>, or codec:threshold"],
-      ["ref-tokens 的 codec drop 必须在 (0, 1) 之间（或写 threshold）", "ref-tokens codec drop must be in (0, 1) (or write threshold)"],
-      ["ref-tokens 的 pcrg 模式格式应为 pcrg[:drop[:sigma]]", "ref-tokens pcrg format must be pcrg[:drop[:sigma]]"],
-      ["ref-tokens 的 pcrg drop 必须在 (0, 1) 之间", "ref-tokens pcrg drop must be in (0, 1)"],
-      ["ref-tokens 的 pcrg sigma 必须在 [0, 1] 之间", "ref-tokens pcrg sigma must be in [0, 1]"],
-      ["LoRA 强度必须是有限数字（支持 0 或负数）。", "LoRA strength must be a finite number (0 and negative values allowed)."],
-      ["LoRA 强度（支持正数、0 临时停用、负数）", "LoRA strength (positive, 0 to disable temporarily, or negative)"],
-      [":ref 参考行通道（单槽，仅标准 LoRA）", ":ref reference-row channel (single slot, standard LoRA only)"],
-      [" （强度支持 0 或负数；:ref 仅标准 LoRA、最多 1 个）", " (Strength supports 0 or negative values; :ref takes standard LoRA only, max 1)"]
-    ];
-    for (const [zh, en] of FIXED_RULE_MESSAGES) {
+    for (const [zh, en] of FIXED_I18N_MESSAGES) {
       DYNAMIC_RULES2.push([
         new RegExp("^" + escapeRegExp(zh) + "(?:：([^：]+))?$"),
         (match) => en + (match[1] ? ": " + match[1] : "")
@@ -1384,6 +1393,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     DYNAMIC_RULES2.push([
       /^(.+?) 权重不支持 branch（kernel 分支限制）；(.+?)(?:：([^：]+))?$/,
       (match) => match[1] + " weights cannot use branch (kernel branch limitation); " + translateString2(match[2], false) + (match[3] ? ": " + match[3] : "")
+    ]);
+    DYNAMIC_RULES2.push([
+      /^([✕!]) ([^：]+)：([\s\S]+)$/,
+      (match) => match[1] + " " + translateString2(match[2], false) + ": " + translateString2(match[3], false)
     ]);
     return DYNAMIC_RULES2;
   }
@@ -3395,18 +3408,6 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(buildTelaReferenceLabels, "buildTelaReferenceLabels");
   var pathName = /* @__PURE__ */ __name((value) => String(value || "").split(/[\\/]/).pop(), "pathName");
-  var replaceDwdStepPath = /* @__PURE__ */ __name((value, step) => {
-    const raw = String(value || "");
-    const slash = Math.max(raw.lastIndexOf("\\"), raw.lastIndexOf("/"));
-    const dir = raw.slice(0, slash + 1);
-    const base = raw.slice(slash + 1);
-    if (!/(\d+)[\s_-]*step/i.test(base)) return "";
-    const nextBase = base.replace(
-      /(\d+)([\s_-]*step)/i,
-      (_, _number, suffix) => String(step) + suffix
-    );
-    return nextBase === base ? "" : dir + nextBase;
-  }, "replaceDwdStepPath");
   var formatElapsed = /* @__PURE__ */ __name((seconds, lang = "zh") => {
     const value = Number(seconds);
     if (!Number.isFinite(value) || value < 0) return "";
@@ -11291,14 +11292,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }
     __name(setFile, "setFile");
     function setDwdStep(step) {
-      const current = String(draft.files && draft.files.dwdAdapter || "");
-      const next = replaceDwdStepPath(current, step);
-      if (!next) {
-        setError("请先在“模型文件”里选择 DWD Adapter（文件名需包含 2step 或 4step），再切换 2 步 / 4 步。");
-        setNotice("");
-        return;
-      }
-      if (next !== current) setFile("dwdAdapter", next);
+      touch(Object.assign({}, draft, { dwdSteps: String(step) }));
     }
     __name(setDwdStep, "setDwdStep");
     function changeKind(kind) {
@@ -11346,6 +11340,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         name: nextName,
         files,
         params,
+        dwdSteps: kind === "dwd" ? String(draft.dwdSteps || "") : "",
         ...switchingFamily ? { loras: [] } : {},
         latentPlan: "",
         latentCustomSteps: "",
@@ -12136,11 +12131,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     const pikaH3 = showParams && draft.kind === "pika";
     const scheduleMode = String(draft.scheduleMode || "");
     const standardModeReady = !ordinaryH3 || ["steps", "sigma"].includes(scheduleMode);
+    const dwdUi = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "dwdUi");
     const dwdAdapterName = pathName(draft.files && draft.files.dwdAdapter).toLowerCase();
     const dwdMatch = /(\d+)[\s_-]*step/.exec(dwdAdapterName);
-    const dwdSteps = dwdMatch && Number(dwdMatch[1]) >= 1 && Number(dwdMatch[1]) <= 64 ? Number(dwdMatch[1]) : 0;
-    const dwdAdapterText = String(draft.files && draft.files.dwdAdapter || "");
-    const dwdStepSwitchable = Boolean(dwdAdapterText) && /(\d+)[\s_-]*step/i.test(dwdAdapterName);
+    const dwdInferredSteps = dwdMatch && Number(dwdMatch[1]) >= 1 && Number(dwdMatch[1]) <= 64 ? Number(dwdMatch[1]) : 0;
+    const dwdExplicitSteps = String(draft.dwdSteps === void 0 || draft.dwdSteps === null ? "" : draft.dwdSteps).trim();
+    const dwdSteps = dwdExplicitSteps ? ["2", "4", "8"].includes(dwdExplicitSteps) ? Number(dwdExplicitSteps) : 0 : dwdInferredSteps;
     const dwdChoice = /* @__PURE__ */ __name((step, label) => h(
       "label",
       {
@@ -12152,7 +12148,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           cursor: "pointer",
           color: c.text,
           fontSize: 12.5,
-          opacity: saving || !dwdStepSwitchable ? 0.55 : 1
+          opacity: saving ? 0.55 : 1
         }
       },
       h("input", {
@@ -12160,7 +12156,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         name: "tw-dwd-step",
         value: String(step),
         checked: dwdSteps === Number(step),
-        disabled: saving || !dwdStepSwitchable,
+        disabled: saving,
         accentColor: c.brand,
         onChange: /* @__PURE__ */ __name(() => setDwdStep(step), "onChange")
       }),
@@ -12168,7 +12164,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     ), "dwdChoice");
     const PIKA_DEFAULT_SIGMA = "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0";
     const hideStepField = draft.kind === "latent" || draft.kind === "dwd" || draft.kind === "pika" || ordinaryH3 && scheduleMode !== "steps";
-    const stepHint = draft.kind === "latent" ? latentPika ? "Pika 二采：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma" : latentH3 ? "二采总步数由上方方案决定；不需要覆盖默认值时留空即可" : "请先选择二采配方" : draft.kind === "dwd" ? "Pi-H3 1.5（DWD）：只选择 2 步或 4 步，其它采样参数固定" : draft.kind === "pika" ? "Pika H3：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma" : ordinaryH3 ? scheduleMode === "steps" ? "按步数：Tela 按步数和 shift 生成调度，步数必填" : scheduleMode === "sigma" ? "手动 Sigma：按下方 Sigma 运行，步数由列表长度决定" : "请先选择调度方案" : "不需要覆盖默认值时留空即可";
+    const stepHint = draft.kind === "latent" ? latentPika ? "Pika 二采：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma" : latentH3 ? "二采总步数由上方方案决定；不需要覆盖默认值时留空即可" : "请先选择二采配方" : draft.kind === "dwd" ? dwdUi("Pi-H3 1.5（DWD）：选择 2、4 或 8 步，其它采样参数固定", "Pi-H3 1.5 (DWD): choose 2, 4, or 8 steps; other sampling settings are fixed") : draft.kind === "pika" ? "Pika H3：固定使用 Tela 默认 Pika 6步，不需要填写步数或 Sigma" : ordinaryH3 ? scheduleMode === "steps" ? "按步数：Tela 按步数和 shift 生成调度，步数必填" : scheduleMode === "sigma" ? "手动 Sigma：按下方 Sigma 运行，步数由列表长度决定" : "请先选择调度方案" : "不需要覆盖默认值时留空即可";
     const scheduleModeHint = scheduleMode === "steps" ? "适合其他 H3 或没有固定 Sigma 的 LoRA；必须填写步数。" : scheduleMode === "sigma" ? "适合自带 Sigma 列表的 LoRA 或 H3 底模；请填写下方 Sigma 值。" : "Pika LoRA 版本请使用 Pika H3 类型；其他 H3 请选择按步数或手动 Sigma。";
     const scheduleModeSection = ordinaryH3 ? h(
       "div",
@@ -12230,21 +12226,33 @@ You can let the plugin move the path and save, or continue saving with the curre
     const dwdStepBlock = h(
       "div",
       { style: { display: "grid", gap: 8 } },
-      field("DWD 步数方案", h(
+      field(dwdUi("DWD 步数方案", "DWD step count"), h(
         "div",
         { style: { display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" } },
-        dwdChoice("2", "2 步（2step）"),
-        dwdChoice("4", "4 步（4step）")
+        dwdChoice("2", dwdUi("2 步", "2 steps")),
+        dwdChoice("4", dwdUi("4 步", "4 steps")),
+        dwdChoice("8", dwdUi("8 步", "8 steps"))
       )),
+      !dwdExplicitSteps && !dwdInferredSteps ? h(
+        "div",
+        { className: "tw-cfg-error", style: { lineHeight: 1.7 } },
+        dwdUi(
+          "未能从适配器文件名识别步数，请在上方显式选择 2、4 或 8 步。",
+          "Cannot infer step count from the adapter filename; select 2, 4, or 8 above."
+        )
+      ) : null,
       h(
         "div",
         { className: "tw-cfg-note", style: { lineHeight: 1.7 } },
-        dwdStepSwitchable ? "切换步数会自动把 DWD Adapter 路径替换成对应的 2step / 4step 文件。" : "请先在“模型文件”里选择文件名包含 2step 或 4step 的 DWD Adapter。"
+        dwdUi(
+          "步数只控制 piflow 采样曲线，不会替换 DWD Adapter 文件；未手动选择时按适配器文件名（如 4step）推断。",
+          "Step count only controls the piflow schedule and never replaces the DWD adapter file; defaults to the adapter filename (e.g. 4step) unless chosen manually."
+        )
       ),
       h(
         "div",
         { className: "tw-cfg-note", style: { lineHeight: 1.7 } },
-        "固定配方：采样方式 piflow；步数 " + (dwdSteps ? dwdSteps + " 步（" + dwdSteps + "step 适配器）" : "由适配器决定") + "；CFG 1.0；shift 12/3。"
+        dwdUi("固定配方：采样方式 piflow；步数 ", "Fixed recipe: sampler piflow; steps ") + (dwdSteps ? uiLang === "en" ? dwdSteps : dwdSteps + " 步" : dwdUi("待选择", "not selected")) + dwdUi("；CFG 1.0；shift 12/3。", "; CFG 1.0; shift 12/3.")
       )
     );
     const pikaScheduleBlock = h(

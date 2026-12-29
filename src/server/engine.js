@@ -373,7 +373,7 @@ export function createEngineService(ctx) {
       lines.push('sampler=piflow')
       lines.push('cfg=1.0')
       lines.push('shift=12/3')
-      const dwdSteps = dwdAdapterStepCount(version)
+      const dwdSteps = dwdStepsForVersion(version)
       if (dwdSteps >= 1) lines.push('steps=' + String(dwdSteps))
     }
     if (ideogram) {
@@ -479,6 +479,16 @@ export function createEngineService(ctx) {
     if (!matches.length) return 0
     const steps = Number(matches[matches.length - 1][1])
     return Number.isInteger(steps) && steps >= 1 && steps <= 64 ? steps : 0
+  }
+
+  // Explicit version.dwdSteps ('2'|'4'|'8') overrides the step count inferred
+  // from the adapter filename. Never mutates the adapter file path: Tela's
+  // piflow builds its schedule from --steps + --shift directly.
+  function dwdStepsForVersion(version) {
+    const explicit = String(version && version.dwdSteps !== undefined && version.dwdSteps !== null
+      ? version.dwdSteps : '').trim()
+    if (/^\d+$/.test(explicit)) return Number(explicit)
+    return dwdAdapterStepCount(version)
   }
 
   function normaliseScheduleMode(value) {
@@ -1724,6 +1734,7 @@ export function createEngineService(ctx) {
     legacyLatentStepCountFromParams,
     latentPlanTotal,
     dwdAdapterStepCount,
+    dwdStepsForVersion,
     normaliseScheduleMode,
     versionHasPikaLora,
     scheduleModeFromLegacy,

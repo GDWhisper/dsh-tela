@@ -10,7 +10,9 @@ import {
   rankCandidatesForPage,
   isIdeogramKind,
   isFlux2SmallVae,
+  DWD_ALLOWED_STEPS,
 } from '../../model-recipes.js'
+import { tokenizeExtraArgs } from '../../engine-settings.js'
 import {
   LORA_APPLY_MODES,
   normalizeLoraStrength,
@@ -464,6 +466,7 @@ export function createModelConfigService(ctx) {
     let latentPlan = ''
     let latentCustomSteps = ''
     let latentRecipe = ''
+    let dwdSteps = ''
     if (kind === 'latent') {
       if (Object.prototype.hasOwnProperty.call(source, 'latentPlan')) {
         latentPlan = services.engine.normaliseLatentPlan(source.latentPlan)
@@ -498,9 +501,12 @@ export function createModelConfigService(ctx) {
       delete params.steps
     }
     if (pageId === 'fl' && kind === 'dwd') {
-      // Pi-H3 1.5 DWD uses a fixed recipe and the step count comes from the
-      // 2step/4step adapter filename. Do not keep a stale Tela steps field.
+      // Pi-H3 1.5 DWD uses a fixed piflow recipe. Steps come from the explicit
+      // dwdSteps selector when set, otherwise inferred from the adapter name.
+      // Never swap the adapter file path to change steps.
       delete params.steps
+      dwdSteps = source.dwdSteps === undefined || source.dwdSteps === null
+        ? '' : String(source.dwdSteps).trim()
     }
     let scheduleMode = ''
     if ((pageId === 'fl' || pageId === 'ref') && kind === 'standard') {
@@ -543,6 +549,7 @@ export function createModelConfigService(ctx) {
       latentPlan,
       latentCustomSteps,
       latentRecipe,
+      dwdSteps,
       scheduleMode,
       confirmations,
       migrationPending: Boolean(source.migrationPending),
@@ -611,6 +618,9 @@ export function createModelConfigService(ctx) {
     if (isIdeogramKind(pageId, version && version.kind)) return ['checkpoint', 'textEncoder', 'imageVae']
     if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
     if (pageId === 'imgedit' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+    if (pageId === 'fl' && version && version.kind === 'dwd') {
+      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
+    }
     if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
       return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
     }
@@ -1217,16 +1227,6 @@ export function createModelConfigService(ctx) {
     }
     for (const role of rolesToCheck) {
       if (!PAGE_DEFS[pageId].roles.includes(role)) continue
-      // A pi-H3 DWD version deliberately bypasses the video VAE. Keep showing
-      // the slot as empty rather than flagging a required file that is not used.
-      if (role === 'videoVae' && pageId === 'fl' && version.kind === 'dwd') {
-        results[role] = Object.assign(roleResultBase(role, '', false), {
-          value: '无',
-          state: 'empty',
-          message: 'pi-H3 DWD 版本不使用视频 VAE',
-        })
-        continue
-      }
       const file = version.files ? version.files[role] : ''
       const result = await validateRole(pageId, version, role, file, required.has(role))
       results[role] = result
@@ -1380,14 +1380,65 @@ export function createModelConfigService(ctx) {
       }
     }
     if (pageId === 'fl' && version.kind === 'dwd') {
-      const dwdSteps = services.engine.dwdAdapterStepCount(version)
-      if (!dwdSteps) {
-        warnings.push({
-          role: 'steps',
-          roleLabel: 'DWD 步数',
-          message: '无法从 DWD 适配器文件名识别步数；Pi-H3 1.5 请选择文件名包含 2step 或 4step 的适配器。',
-          path: '',
-        })
+      const addDwdError = (role, roleLabel, message, path = '') => {
+        errors.push({ role, roleLabel, message, path })
+      }
+      const explicitSteps = String(version.dwdSteps || '').trim()
+      if (explicitSteps) {
+        const n = Number(explicitSteps)
+        if (!/^\d+$/.test(explicitSteps) || !DWD_ALLOWED_STEPS.includes(n)) {
+          addDwdError('steps', 'DWD 步数', 'DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步')
+        }
+      } else {
+        const inferred = services.engine.dwdAdapterStepCount(version)
+        if (!inferred) {
+          addDwdError('steps', 'DWD 步数', '无法从 DWD 适配器文件名识别步数，请显式选择 2、4 或 8 步')
+        } else if (!DWD_ALLOWED_STEPS.includes(inferred)) {
+          addDwdError('steps', 'DWD 步数', 'DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步')
+        }
+      }
+
+      // Tela skips pruned verification until DiT load; verify adaln_t_table and
+      // audio branch from the safetensors header now (and never leave a
+      // contradictory confirmRequired entry once we mark the role invalid).
+      const ckptPath = version.files && version.files.checkpoint
+      const ckRole = results.checkpoint
+      if (ckptPath && ckRole && ckRole.state !== 'invalid' && ckRole.state !== 'missing') {
+        const ckInfo = await inspectSafetensors(ckptPath)
+        if (ckInfo.ok && Array.isArray(ckInfo.tensorKeys)) {
+          const keys = ckInfo.tensorKeys
+          const hasAdaLnTable = keys.some((k) => k === 'adaln_t_table' || k.endsWith('.adaln_t_table'))
+          const hasAudioBranch = keys.some((k) => k === 'audio_patch_proj.weight' || k.endsWith('.audio_patch_proj.weight'))
+          const failCheckpoint = (message) => {
+            results.checkpoint.state = 'invalid'
+            results.checkpoint.message = message
+            results.checkpoint.value = path.basename(ckptPath)
+            for (let i = confirmRequired.length - 1; i >= 0; i -= 1) {
+              if (confirmRequired[i].role === 'checkpoint') confirmRequired.splice(i, 1)
+            }
+            for (let i = warnings.length - 1; i >= 0; i -= 1) {
+              if (warnings[i].role === 'checkpoint') warnings.splice(i, 1)
+            }
+            addDwdError('checkpoint', ROLE_LABELS.checkpoint, message, ckptPath)
+          }
+          if (!hasAdaLnTable) {
+            failCheckpoint('DWD 需要剪枝（pruned）H3 主模型：文件缺少 adaln_t_table 张量，非剪枝主模型不能搭配 DWD')
+          } else if (!hasAudioBranch) {
+            failCheckpoint('该主模型不含音频分支（不是 H3 音视频主模型），DWD 仅支持 FL2VA 音视频主模型')
+          }
+        }
+      }
+
+      // Global extraArgs --window-frames also reaches serve startup and would
+      // hit upstream "render_windowed does not support --dwd-adapter" (pack.cpp).
+      const configNow = await services.configStore.readConfig().catch(() => ({}))
+      const extraArgsRaw = configNow && configNow.engineOptions ? configNow.engineOptions.extraArgs : ''
+      let extraTokens = []
+      try { extraTokens = tokenizeExtraArgs(extraArgsRaw) } catch { extraTokens = [] }
+      for (let i = 0; i < extraTokens.length - 1; i += 1) {
+        if (extraTokens[i] === '--window-frames' && Number(extraTokens[i + 1]) > 0) {
+          addDwdError('window-frames', '窗口化 (window-frames)', 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）')
+        }
       }
     }
     if (pageId === 'remake' || pageId === 'scene' || pageId === 'repaint') {
@@ -1622,17 +1673,18 @@ export function createModelConfigService(ctx) {
       while (fields.length < 6) fields.push({ label: '', value: '', title: '', state: 'empty', role: null, pad: true })
       return fields
     }
-    const videoRoles = version.kind === 'latent'
-      ? ['checkpoint', 'textEncoder', 'videoVae', 'latentUpscaler']
-      : ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+    const videoRoles = version.kind === 'dwd'
+      ? ['checkpoint', 'textEncoder', 'dwdAdapter', 'audioVae']
+      : (version.kind === 'latent'
+        ? ['checkpoint', 'textEncoder', 'videoVae', 'latentUpscaler']
+        : ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'])
     for (const role of videoRoles) {
       const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
-      const fieldState = role === 'videoVae' && version.kind === 'dwd' ? 'empty' : result.state
       fields.push({
         label: ROLE_LABELS[role],
         value: result.value || '无',
         title: result.title || '',
-        state: fieldState,
+        state: result.state,
         role,
       })
     }

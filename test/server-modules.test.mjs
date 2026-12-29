@@ -634,3 +634,122 @@ test('model-config check enforces :ref page/slot/format rules and preserves 0 / 
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('DWD validation enforces tensor pruned/audio, 2/4/8 steps, window conflicts, and shows dwdAdapter in summary', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-dwd-val-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const writeTensors = async (name, keys) => {
+    const headerObj = {}
+    for (const k of keys) headerObj[k] = { dtype: 'F16', shape: [1], data_offsets: [0, 2] }
+    const header = Buffer.from(JSON.stringify(headerObj), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(header.length), 0)
+    const file = path.join(tmpDir, name)
+    await fsp.writeFile(file, Buffer.concat([len, header, Buffer.alloc(2)]))
+    return file
+  }
+  try {
+    const emptyPages = {}
+    for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
+      emptyPages[p] = { activeVersionId: '', versions: [] }
+    }
+    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+      schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages,
+    }), 'utf8')
+
+    const ckptOk = await writeTensors('minimax_h3_fl2va_pruned_int8_convrot.safetensors', ['adaln_t_table', 'audio_patch_proj.weight'])
+    const ckptUnpruned = await writeTensors('minimax_h3_fl2va_unpruned_int8_convrot.safetensors', ['time_embedder.weight', 'audio_patch_proj.weight'])
+    const ckptNoAudio = await writeTensors('custom_fl2va_pruned_imageonly.safetensors', ['adaln_t_table'])
+    const int4Unknown = await writeTensors('custom_w4a8_mystery.safetensors', ['adaln_t_table', 'audio_patch_proj.weight'])
+    const enc = await writeTensors('qwen3vl_32b_minimax_h3_int8_convrot.safetensors', ['model.embed_tokens.weight'])
+    const avae = await writeTensors('minimax_h3_audio_vae_fp32.safetensors', ['audio_enc.weight'])
+    const adapter = await writeTensors('pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors', ['dwd_norm_out.linear.weight', 'dwd_pixel_refiner.register_tokens'])
+    const customAdapter = await writeTensors('dwd_custom_adapter.safetensors', ['dwd_norm_out.linear.weight', 'dwd_pixel_refiner.register_tokens'])
+
+    const files = { checkpoint: ckptOk, textEncoder: enc, audioVae: avae, dwdAdapter: adapter }
+    const check = async (version) => {
+      const res = await invokeRoute('POST', '/model-config/check', { page: 'fl', version: { kind: 'dwd', name: 'DWD Test', files, loras: [], ...version, files: version.files || files } })
+      assert.equal(res.statusCode, 200, res.raw)
+      return res.json.version
+    }
+
+    // Default infers 4 steps from adapter filename; pruned INT8 + audio branch passes.
+    const base = await check({})
+    assert.equal(base.validation.ok, true, JSON.stringify(base.validation.errors))
+    assert.equal(base.dwdSteps, '')
+    assert.equal(base.params.steps, undefined)
+    assert.equal(base.validation.visibleRoles.includes('dwdAdapter'), true)
+    assert.equal(base.validation.visibleRoles.includes('videoVae'), false)
+
+    // Explicit 8 and 2 steps are written into runtime preset without touching adapter path.
+    const localCtx = createServerContext()
+    localCtx.services.configStore = { profileDir: () => tmpDir }
+    localCtx.services.modelConfig = { MODEL_PATH_KEYS: [] }
+    const localEngine = createEngineService(localCtx)
+    for (const step of ['2', '8']) {
+      const v = await check({ dwdSteps: step })
+      assert.equal(v.validation.ok, true, JSON.stringify(v.validation.errors))
+      assert.equal(v.files.dwdAdapter, adapter)
+      const presetFile = await localEngine.writeRuntimePreset('fl', v)
+      const text = await fsp.readFile(presetFile, 'utf8')
+      assert.ok(text.includes('steps=' + step + '\n') || text.includes('steps=' + step + '\r\n'))
+      assert.ok(text.includes('sampler=piflow') && text.includes('cfg=1.0') && text.includes('shift=12/3'))
+    }
+
+    // Invalid explicit steps rejected.
+    assert.equal((await check({ dwdSteps: '6' })).validation.ok, false)
+    assert.equal((await check({ dwdSteps: 'abc' })).validation.ok, false)
+
+    // Filename without step count: hard error unless user explicitly picks dwdSteps.
+    const noNameStep = await check({ files: Object.assign({}, files, { dwdAdapter: customAdapter }) })
+    assert.equal(noNameStep.validation.ok, false)
+    assert.ok(noNameStep.validation.errors.some((e) => e.role === 'steps'))
+    const fixedNameStep = await check({ files: Object.assign({}, files, { dwdAdapter: customAdapter }), dwdSteps: '4' })
+    assert.equal(fixedNameStep.validation.ok, true)
+
+    // Unpruned checkpoint (even with pruned-like filename? filename has unpruned & fl2va) rejected by missing adaln_t_table.
+    const unpruned = await check({ files: Object.assign({}, files, { checkpoint: ckptUnpruned }) })
+    assert.equal(unpruned.validation.ok, false)
+    assert.ok(unpruned.validation.results.checkpoint.state === 'invalid')
+    assert.ok(!unpruned.validation.confirmRequired.some((c) => c.role === 'checkpoint'))
+
+    // Missing audio branch caught by header keys.
+    const noAudio = await check({ files: Object.assign({}, files, { checkpoint: ckptNoAudio }) })
+    assert.equal(noAudio.validation.ok, false)
+    assert.ok(noAudio.validation.results.checkpoint.message.includes('音频分支'))
+
+    // Filename has w4a8 but no fl2va -> starts as confirm (unknown family); DWD low-bit guard flips to invalid and clears confirmRequired.
+    const lowBitConfirm = await check({ files: Object.assign({}, files, { checkpoint: int4Unknown }) })
+    assert.equal(lowBitConfirm.validation.ok, false)
+    assert.equal(lowBitConfirm.validation.results.checkpoint.state, 'invalid')
+    assert.ok(!lowBitConfirm.validation.confirmRequired.some((c) => c.role === 'checkpoint'))
+
+    // Global extraArgs --window-frames blocks DWD saves.
+    const settingsRes = await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '--window-frames 240' } })
+    assert.equal(settingsRes.statusCode, 200, settingsRes.raw)
+    const withGlobalWindow = await check({})
+    assert.equal(withGlobalWindow.validation.ok, false)
+    assert.ok(withGlobalWindow.validation.errors.some((e) => e.role === 'window-frames'))
+    await invokeRoute('POST', '/settings', { engineOptions: { extraArgs: '' } })
+
+    // Save a valid DWD version and verify the 6-cell summary card swaps videoVae for dwdAdapter.
+    const saved = await invokeRoute('POST', '/model-config/save', {
+      page: 'fl', activate: true,
+      version: { name: 'DWD Summary', kind: 'dwd', files, loras: [], dwdSteps: '4' },
+    })
+    assert.equal(saved.statusCode, 200, saved.raw)
+    const stateRes = await invokeRoute('GET', '/state')
+    const summary = stateRes.json.modelPages.fl.summary
+    assert.equal(summary.kind, 'dwd')
+    const roleIds = summary.fields.map((f) => f.role)
+    assert.ok(roleIds.includes('dwdAdapter') && !roleIds.includes('videoVae'))
+    const dwdField = summary.fields.find((f) => f.role === 'dwdAdapter')
+    assert.equal(dwdField.label, 'DWD Adapter')
+    assert.equal(dwdField.state, 'ok')
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
