@@ -618,7 +618,15 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       setNotice('')
     } catch (err) {
       setSaving(false)
-      setError(String((err && err.message) || err))
+      const payload = err && err.payload
+      if (payload && payload.code === 'MODEL_CONFIG_INVALID' && payload.details) {
+        // Render structured per-item errors inline (each translates cleanly)
+        // instead of the joined Chinese err.message wrapper in the footer.
+        setValidation(payload.details)
+        setError('模型配置未通过检查，本次没有保存；请补齐必填项或修正错误后再保存。')
+      } else {
+        setError(String((err && err.message) || err))
+      }
     }
   }
 
@@ -1144,8 +1152,14 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
             }, '移除')))
       })
         : h('div', { className: 'tw-cfg-note' }, '没有添加 LoRA。'),
-    loraErrors.map((item, index) => h('div', { key: 'lora-error-' + index, className: 'tw-cfg-error' },
-      (item.message || 'LoRA 无效') + '：' + pathName(item.path || ''))))
+    loraErrors.flatMap((item, index) => {
+      const messages = Array.isArray(item.messages) && item.messages.length
+        ? item.messages
+        : [item.message || 'LoRA 无效']
+      return messages.map((message, msgIndex) => h('div', {
+        key: 'lora-error-' + index + '-' + msgIndex, className: 'tw-cfg-error',
+      }, message + '：' + pathName(item.path || '')))
+    }))
 
   const showParams = pageId === 'fl' || pageId === 'ref'
   const ordinaryH3 = showParams && draft.kind === 'standard'

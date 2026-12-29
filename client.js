@@ -1102,6 +1102,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     "LoRA 无效": "Invalid LoRA",
     "LoRA 与 DWD 适配器": "LoRA and DWD Adapter",
     "LoRA：官方建议用 Pika 的 Ref2VA 加速 LoRA，强度 1、应用选 fold": "LoRA: the official recommendation is to use Pika's Ref2VA acceleration LoRA with strength 1 and apply mode fold",
+    "LoRA（可选）": "LoRA (optional)",
     "LoRA（可选，可多个）": "LoRA (optional, multiple allowed)",
     "LoRA（至少一个 Pika）": "LoRA (at least one Pika)",
     "megapixels 必须在 0.1 到 16 之间": "megapixels must be between 0.1 and 16",
@@ -1472,6 +1473,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^已填入「(.+?)」本地已扫描到的 (\d+) 项；仍缺少：(.+?)（可手动选择或查看模型下载文档）。$/, (match) => "Filled " + match[2] + ' scanned item(s) for "' + translateString2(match[1], false) + '"; still missing: ' + translateString2(match[3], false) + "."],
       [/^已将文本编码器切换为与主模型同档位的：(.+)$/, (match) => "Aligned text encoder to match checkpoint tier: " + match[1]],
       [/^当前显卡（(.+?)）不支持 NVFP4（仅 RTX 50 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 INT8 或 INT4\/W4A8。$/, (match) => "Current GPU (" + match[1] + ") does not support NVFP4 (RTX 50 Blackwell / PRO 6000 / GB10 only); choose INT8 or INT4/W4A8."],
+      [/^当前显卡显存为 ([\d.]+) GB，全套 INT8 需要频繁卸载到内存；如果速度偏慢，建议改用 INT4 \/ W4A8 组合。(?:：([^：]+))?$/, (match) => "Current GPU VRAM is " + match[1] + " GB; a full INT8 stack needs frequent offloading to RAM. If generation is slow, switch to an INT4 / W4A8 stack." + (match[2] ? " (" + match[2] + ")" : "")],
+      [/^当前显卡显存为 ([\d.]+) GB，Ideogram 4\.6 BF16（18 GB DiT）需要较频繁卸载；日常推荐改用官方 INT8-ConvRot（9 GB）。(?:：([^：]+))?$/, (match) => "Current GPU VRAM is " + match[1] + " GB; Ideogram 4.6 BF16 (18 GB DiT) needs frequent offloading. For everyday use, switch to the official INT8-ConvRot (9 GB)." + (match[2] ? " (" + match[2] + ")" : "")],
+      [/^主模型是 (.+?) 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch(?:：([^：]+))?$/, (match) => "Main model is a prequantized " + match[1] + " model; LoRA on it cannot use fold, switch apply mode to branch" + (match[2] ? ": " + match[2] : "")],
+      [/^LoRA 输入维度与 H3 主模型不匹配：([^：]+) 输入为 (\d+)（应为 (\d+)）(?:，共 (\d+) 个模块不匹配)?，请换用 MiniMax H3 专用 LoRA(?:：([^：]+))?$/, (match) => "LoRA input dimension does not match H3: module " + match[1] + " has " + match[2] + " input columns (expected " + match[3] + ")" + (match[4] ? ", " + match[4] + " modules mismatch in total" : "") + "; use a MiniMax H3 LoRA instead" + (match[5] ? ": " + match[5] : "")],
       [/^当前组合已对齐：([A-Z0-9]+) 主模型 \+ ([A-Z0-9]+) 文本编码器(.*)。$/, (match) => "Stack aligned: " + match[1] + " checkpoint + " + match[2] + " text encoder" + translateString2(match[3], false) + "."],
       [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => "Mixed tiers: " + match[1] + " checkpoint + " + match[2] + " text encoder (allowed by Tela, though matching tiers balance VRAM and speed better)."],
       [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => "Split into " + match[1] + " clips and filled into the clip prompt boxes below"],
@@ -1487,7 +1492,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ]);
     }
     DYNAMIC_RULES2.push([
-      /^([✕!]) ([^：]+)：([\s\S]+)$/,
+      /^([✕!·]) ([^：]+)：([\s\S]+)$/,
       (match) => match[1] + " " + translateString2(match[2], false) + ": " + translateString2(match[3], false)
     ]);
     DYNAMIC_RULES2.push([
@@ -12508,7 +12513,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         setNotice("");
       } catch (err) {
         setSaving(false);
-        setError(String(err && err.message || err));
+        const payload = err && err.payload;
+        if (payload && payload.code === "MODEL_CONFIG_INVALID" && payload.details) {
+          setValidation(payload.details);
+          setError("模型配置未通过检查，本次没有保存；请补齐必填项或修正错误后再保存。");
+        } else {
+          setError(String(err && err.message || err));
+        }
       }
     }
     __name(commitSave, "commitSave");
@@ -13080,11 +13091,13 @@ You can let the plugin move the path and save, or continue saving with the curre
           )
         );
       }) : h("div", { className: "tw-cfg-note" }, "没有添加 LoRA。"),
-      loraErrors.map((item2, index) => h(
-        "div",
-        { key: "lora-error-" + index, className: "tw-cfg-error" },
-        (item2.message || "LoRA 无效") + "：" + pathName(item2.path || "")
-      ))
+      loraErrors.flatMap((item2, index) => {
+        const messages = Array.isArray(item2.messages) && item2.messages.length ? item2.messages : [item2.message || "LoRA 无效"];
+        return messages.map((message, msgIndex) => h("div", {
+          key: "lora-error-" + index + "-" + msgIndex,
+          className: "tw-cfg-error"
+        }, message + "：" + pathName(item2.path || "")));
+      })
     );
     const showParams = pageId === "fl" || pageId === "ref";
     const ordinaryH3 = showParams && draft.kind === "standard";

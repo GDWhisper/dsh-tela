@@ -1043,6 +1043,7 @@ Object.assign(EN_DICT, {
   "LoRA 无效": "Invalid LoRA",
   "LoRA 与 DWD 适配器": "LoRA and DWD Adapter",
   "LoRA：官方建议用 Pika 的 Ref2VA 加速 LoRA，强度 1、应用选 fold": "LoRA: the official recommendation is to use Pika's Ref2VA acceleration LoRA with strength 1 and apply mode fold",
+  "LoRA（可选）": "LoRA (optional)",
   "LoRA（可选，可多个）": "LoRA (optional, multiple allowed)",
   "LoRA（至少一个 Pika）": "LoRA (at least one Pika)",
   "megapixels 必须在 0.1 到 16 之间": "megapixels must be between 0.1 and 16",

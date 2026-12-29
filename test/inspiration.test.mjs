@@ -943,14 +943,25 @@ test('developer gate routes default to locked, require consent, and reject unaut
   }, { ctx: null })
   assert.equal(badStatus, 400)
 
-  const revoke = await invokeRoute('POST', '/inspiration/developer/revoke', {})
+  // Use a local stubbed service instead of global __handleForTest so revoke
+  // never triggers the real telemetry diag writer (tela-workbench.log).
+  const localCalls = []
+  const localRoute = createInspirationRouteHarness({
+    inspiration: {},
+    developerMode: {
+      revoke: () => { localCalls.push('revoke'); return { verified: false } },
+      recheck: async () => { localCalls.push('recheck'); return { verified: false, recheck: 'locked' } },
+    },
+  })
+  const revoke = await localRoute('POST', '/inspiration/developer/revoke', {})
   assert.equal(revoke.statusCode, 200)
   assert.equal(revoke.json.verified, false)
 
-  const recheck = await invokeRoute('POST', '/inspiration/developer/recheck', {})
+  const recheck = await localRoute('POST', '/inspiration/developer/recheck', {})
   assert.equal(recheck.statusCode, 200)
   assert.equal(recheck.json.verified, false)
   assert.equal(recheck.json.recheck, 'locked')
+  assert.deepEqual(localCalls, ['revoke', 'recheck'])
 })
 
 test('developer authorize route forwards explicit consent and preserves gh error codes', async () => {

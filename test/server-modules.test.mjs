@@ -1384,3 +1384,96 @@ test('DWD window-frames error is emitted once and global extraArgs --window-fram
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('model-config check and save reject non-H3 LoRA input dimensions from real 2D headers before engine launch', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-lora-dim-'))
+  const prevProfile = process.env.DSH_PROFILE_DIR
+  process.env.DSH_PROFILE_DIR = tmpDir
+  const writeShaped = async (name, entries) => {
+    const headerObj = {}
+    let offset = 0
+    for (const [key, shape] of Object.entries(entries)) {
+      headerObj[key] = { dtype: 'F16', shape, data_offsets: [offset, offset + 2] }
+      offset += 2
+    }
+    const header = Buffer.from(JSON.stringify(headerObj), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(header.length), 0)
+    const file = path.join(tmpDir, name)
+    await fsp.writeFile(file, Buffer.concat([len, header, Buffer.alloc(offset)]))
+    return file
+  }
+  try {
+    const emptyPages = {}
+    for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
+      emptyPages[p] = { activeVersionId: '', versions: [] }
+    }
+    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+      schemaVersion: 2,
+      imageEditSplitDone: true,
+      pageConfigs: emptyPages,
+    }), 'utf8')
+    const [ckpt, enc, vvae, avae] = await Promise.all([
+      writeShaped('minimax_h3_fl2va_int8.safetensors', { 'blocks.0.attn.qkv_proj.weight': [1, 1] }),
+      writeShaped('qwen3vl_32b_minimax_h3_int8.safetensors', { 'model.embed_tokens.weight': [1, 1] }),
+      writeShaped('minimax_h3_video_vae.safetensors', { 'encoder.conv.weight': [1, 1] }),
+      writeShaped('minimax_h3_audio_vae.safetensors', { 'audio_enc.weight': [1, 1] }),
+    ])
+    const badLora = await writeShaped('next_scene_step2500.safetensors', {
+      'diffusion_model.transformer_blocks.0.attn.to_q.lora_A.weight': [64, 4096],
+      'diffusion_model.transformer_blocks.0.attn.to_q.lora_B.weight': [64, 5376],
+    })
+    const goodLora = await writeShaped('h3_style_lora.safetensors', {
+      'diffusion_model.blocks.0.attn.qkv_proj.lora_A.weight': [32, 5376],
+      'diffusion_model.blocks.0.attn.out_proj.lora_A.weight': [32, 7168],
+      'diffusion_model.blocks.0.mlp.fc1.lora_A.weight': [32, 5376],
+      'diffusion_model.blocks.0.mlp.fc2.lora_A.weight': [32, 14336],
+      'diffusion_model.blocks.0.adaln_proj.linear.lora_A.weight': [32, 8],
+    })
+    const baseFiles = { checkpoint: ckpt, textEncoder: enc, videoVae: vvae, audioVae: avae }
+    const draft = (loras) => ({
+      name: 'dim check', kind: 'standard', files: baseFiles, loras,
+      scheduleMode: 'steps', params: { steps: '25' },
+    })
+
+    const badCheck = await invokeRoute('POST', '/model-config/check', { page: 'fl', version: draft([{ path: badLora, strength: 1, apply: 'branch' }]) })
+    assert.equal(badCheck.statusCode, 200, badCheck.raw)
+    const badVersion = badCheck.json.version
+    assert.equal(badVersion.validation.ok, false)
+    assert.equal(badVersion.validation.loraOk, false)
+    assert.equal(badVersion.validation.loras[0].state, 'invalid')
+    assert.ok(badVersion.validation.loras[0].message.includes('4096') && badVersion.validation.loras[0].message.includes('5376'))
+
+    const badSave = await invokeRoute('POST', '/model-config/save', { page: 'fl', version: draft([{ path: badLora, strength: 1, apply: 'branch' }]) })
+    assert.equal(badSave.statusCode, 400, 'save must reject incompatible LoRA dimensions: ' + badSave.raw)
+    assert.equal(badSave.json.code, 'MODEL_CONFIG_INVALID')
+    assert.ok(badSave.json.error.includes('LoRA 输入维度'))
+
+    // A single LoRA failing both dimension and fold rules yields separate
+    // structured error entries and per-item messages so each translates cleanly.
+    const w4a8Ckpt = await writeShaped('minimax_h3_fl2va_w4a8.safetensors', { 'blocks.0.attn.qkv_proj.weight': [1, 1] })
+    const multiDraft = { ...draft([{ path: badLora, strength: 1, apply: 'fold' }]), files: { ...baseFiles, checkpoint: w4a8Ckpt } }
+    const multiCheck = await invokeRoute('POST', '/model-config/check', { page: 'fl', version: multiDraft })
+    assert.equal(multiCheck.statusCode, 200, multiCheck.raw)
+    const multiValidation = multiCheck.json.version.validation
+    assert.equal(multiValidation.loraOk, false)
+    assert.equal(multiValidation.loras[0].messages.length, 2)
+    const loraErrors = multiValidation.errors.filter((item) => item.role === 'lora')
+    assert.equal(loraErrors.length, 2)
+    assert.ok(loraErrors.some((item) => item.message.includes('LoRA 输入维度与 H3 主模型不匹配：')))
+    assert.ok(loraErrors.some((item) => item.message.startsWith('主模型是 INT4/W4A8 量化模型；')))
+    const multiSave = await invokeRoute('POST', '/model-config/save', { page: 'fl', version: multiDraft })
+    assert.equal(multiSave.statusCode, 400, multiSave.raw)
+    assert.equal(multiSave.json.code, 'MODEL_CONFIG_INVALID')
+    assert.equal(multiSave.json.details.errors.filter((item) => item.role === 'lora').length, 2)
+
+    const goodCheck = await invokeRoute('POST', '/model-config/check', { page: 'fl', version: draft([{ path: goodLora, strength: 1, apply: 'branch' }]) })
+    assert.equal(goodCheck.statusCode, 200, goodCheck.raw)
+    assert.equal(goodCheck.json.version.validation.loraOk, true)
+    assert.equal(goodCheck.json.version.validation.loras[0].state, 'ok')
+  } finally {
+    if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
+    else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

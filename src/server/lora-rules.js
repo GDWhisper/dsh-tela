@@ -86,9 +86,11 @@ const KEY_INFINS = [
   ['.lora_mid.', 'mid'],
 ]
 
-function keyRole(name) {
+function parseKeyEntry(name) {
   for (const [suffix, role] of KEY_SUFFIXES) {
-    if (name.endsWith(suffix) && name.length > suffix.length) return role
+    if (name.endsWith(suffix) && name.length > suffix.length) {
+      return { role, stem: name.slice(0, -suffix.length) }
+    }
   }
   if (name.endsWith('.weight')) {
     const stem = name.slice(0, -'.weight'.length)
@@ -96,10 +98,148 @@ function keyRole(name) {
       const pos = stem.lastIndexOf(infix)
       if (pos <= 0) continue
       const adapter = stem.slice(pos + infix.length)
-      if (adapter && !adapter.includes('.')) return role
+      if (adapter && !adapter.includes('.')) return { role, stem: stem.slice(0, pos) }
     }
   }
+  return null
+}
+
+function keyRole(name) {
+  const entry = parseKeyEntry(name)
+  return entry ? entry.role : ''
+}
+
+// Upstream keys.cpp strip_prefixes (repeated until stable).
+const LORA_STRIP_PREFIXES = ['base_model.', 'model.', 'diffusion_model.', 'transformer.', 'unet.']
+
+function stripLoraPrefixes(value) {
+  let bare = String(value || '')
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const pfx of LORA_STRIP_PREFIXES) {
+      if (bare.startsWith(pfx)) {
+        bare = bare.slice(pfx.length)
+        changed = true
+      }
+    }
+  }
+  return bare
+}
+
+// H3 block GEMM input widths (native/src/models/h3/config.h: hidden=5376,
+// k_inner = heads * head_dim = 56 * 128 = 7168, ffn=14336). Only these four
+// projections are checked: adaln_proj.linear accepts special curve widths
+// (8 or 2688 via skip_in_cols) and is intentionally left alone, so genuine
+// H3 LoRAs with adaln variants never false-positive. Other keys that do not
+// resolve to these linears are skipped by upstream too (record_skip).
+const H3_GEMM_COLS = { '.attn.qkv_proj': 5376, '.attn.out_proj': 7168, '.mlp.fc1': 5376, '.mlp.fc2': 14336 }
+const H3_DIFFUSERS_GEMM_TAILS = [
+  ['.attn.to_qkv', '.attn.qkv_proj'],
+  ['.attn.to_q', '.attn.qkv_proj'],
+  ['.attn.to_k', '.attn.qkv_proj'],
+  ['.attn.to_v', '.attn.qkv_proj'],
+  ['.attn.to_out.0', '.attn.out_proj'],
+  ['.ff.net.0.proj', '.mlp.fc1'],
+  ['.ff.net.2', '.mlp.fc2'],
+]
+const H3_UNDER_GEMM_TAILS = {
+  attn_qkv_proj: '.attn.qkv_proj',
+  attn_out_proj: '.attn.out_proj',
+  mlp_fc1: '.mlp.fc1',
+  mlp_fc2: '.mlp.fc2',
+}
+
+// Upstream H3 block_count = 50 and refiner_block_count = 2 (config.h); by_key
+// never contains out-of-range indices and upstream skips them via record_skip.
+const H3_BLOCK_COUNT = 50
+const H3_REFINER_BLOCK_COUNT = 2
+
+function h3BlockIndexOk(isRefiner, rawIdx) {
+  if (!/^(0|[1-9]\d*)$/.test(rawIdx)) return false
+  const idx = Number(rawIdx)
+  return isRefiner ? idx < H3_REFINER_BLOCK_COUNT : idx < H3_BLOCK_COUNT
+}
+
+// Direct by_key hit for canonical dot keys or lora_unet_/lycoris_/lora_transformer_
+// under keys (stack.cpp: by_key keys are lin.key, bare, and prefix + dot_to_under(bare)).
+function canonicalH3BlockTarget(targetKey) {
+  const dot = /^(blocks|token_refiner\.blocks)\.(0|[1-9]\d*)(\.attn\.(?:qkv_proj|out_proj)|\.mlp\.(?:fc1|fc2))$/.exec(targetKey)
+  if (!dot || !h3BlockIndexOk(dot[1] === 'token_refiner.blocks', dot[2])) return 0
+  return H3_GEMM_COLS[dot[3]] || 0
+}
+
+function directH3GemmCols(key) {
+  const direct = canonicalH3BlockTarget(key)
+  if (direct) return direct
+  const under = /^(?:lora_unet_|lycoris_|lora_transformer_)(blocks|token_refiner_blocks)_(0|[1-9]\d*)_(attn_qkv_proj|attn_out_proj|mlp_fc1|mlp_fc2)$/.exec(key)
+  if (!under || !h3BlockIndexOk(under[1] === 'token_refiner_blocks', under[2])) return 0
+  return H3_GEMM_COLS[H3_UNDER_GEMM_TAILS[under[3]]] || 0
+}
+
+function h3AliasBlockTarget(rawKey) {
+  let bare = stripLoraPrefixes(rawKey)
+  let under = false
+  for (const pfx of ['lora_unet_', 'lycoris_', 'lora_transformer_']) {
+    if (bare.startsWith(pfx)) {
+      bare = bare.slice(pfx.length)
+      under = true
+      break
+    }
+  }
+  const sep = under ? '_' : '.'
+  const blkPfx = under ? 'transformer_blocks_' : 'transformer_blocks.'
+  const refPfx = under ? 'token_refiner_refiner_blocks_' : 'token_refiner.refiner_blocks.'
+  let outPrefix = ''
+  let rest = ''
+  if (bare.startsWith(blkPfx)) {
+    outPrefix = 'blocks.'
+    rest = bare.slice(blkPfx.length)
+  } else if (bare.startsWith(refPfx)) {
+    outPrefix = 'token_refiner.blocks.'
+    rest = bare.slice(refPfx.length)
+  } else {
+    return ''
+  }
+  const sepIdx = rest.indexOf(sep)
+  if (sepIdx <= 0) return ''
+  const idx = rest.slice(0, sepIdx)
+  const tail = rest.slice(sepIdx)
+  if (!h3BlockIndexOk(outPrefix === 'token_refiner.blocks.', idx)) return ''
+  for (const [diffusersTail, canonicalTail] of H3_DIFFUSERS_GEMM_TAILS) {
+    const expectedTail = under ? diffusersTail.replace(/\./g, '_') : diffusersTail
+    if (tail === expectedTail) return outPrefix + idx + canonicalTail
+  }
   return ''
+}
+
+export function resolveH3BlockInputCols(rawStem) {
+  const canonical = stripLoraPrefixes(rawStem)
+  for (const key of [canonical, String(rawStem || '')]) {
+    const cols = directH3GemmCols(key)
+    if (cols) return cols
+  }
+  for (const key of [canonical, String(rawStem || '')]) {
+    const target = h3AliasBlockTarget(key)
+    const cols = target ? canonicalH3BlockTarget(target) : 0
+    if (cols) return cols
+  }
+  return 0
+}
+
+export function collectLoraDownFactors(header) {
+  const factors = []
+  if (!header || typeof header !== 'object' || Array.isArray(header)) return factors
+  for (const [name, value] of Object.entries(header)) {
+    if (name === '__metadata__') continue
+    const entry = parseKeyEntry(name)
+    if (!entry || entry.role !== 'down') continue
+    const shape = value && Array.isArray(value.shape) ? value.shape : []
+    if (shape.length === 2 && Number.isInteger(shape[1]) && shape[1] > 0) {
+      factors.push({ stem: entry.stem, inCols: shape[1] })
+    }
+  }
+  return factors
 }
 
 export function classifyLoraTensorKeys(keys) {
@@ -171,10 +311,30 @@ export function parseRefTokensSpec(raw) {
 const FIX_FOLD_OR_BAKE = '请改用 fold（需 INT8/BF16 主模型）或先用 tela quantize --lora 烘焙'
 const FIX_BAKE_ONLY = '预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch'
 
-export function checkLoraItemRules({ pageId, kind, apply, prequantized, tensorKeys, refLoraCount = 0 }) {
+export function checkLoraItemRules({ pageId, kind, apply, prequantized, tensorKeys, loraDownFactors, refLoraCount = 0 }) {
   const errors = []
   const mode = String(apply || 'fold').toLowerCase()
   const cls = Array.isArray(tensorKeys) ? classifyLoraTensorKeys(tensorKeys) : null
+  if (Array.isArray(loraDownFactors) && pageId !== 'upscale' && kind !== 'ideogram4') {
+    const seenFactors = new Set()
+    const mismatchedStems = new Set()
+    const mismatches = []
+    for (const factor of loraDownFactors) {
+      if (!factor) continue
+      const dedupeKey = factor.stem + '\0' + factor.inCols
+      if (seenFactors.has(dedupeKey)) continue
+      seenFactors.add(dedupeKey)
+      const expected = resolveH3BlockInputCols(factor.stem)
+      if (!expected || factor.inCols === expected || mismatchedStems.has(factor.stem)) continue
+      mismatchedStems.add(factor.stem)
+      mismatches.push({ ...factor, expected })
+    }
+    if (mismatches.length) {
+      const first = mismatches[0]
+      const extra = mismatches.length > 1 ? `，共 ${mismatches.length} 个模块不匹配` : ''
+      errors.push(`LoRA 输入维度与 H3 主模型不匹配：${first.stem} 输入为 ${first.inCols}（应为 ${first.expected}）${extra}，请换用 MiniMax H3 专用 LoRA`)
+    }
+  }
   if (mode === 'fold' && prequantized) {
     errors.push('主模型是 ' + prequantized + ' 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch')
   }

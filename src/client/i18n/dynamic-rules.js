@@ -59,6 +59,11 @@ export function createDynamicRules(translateString) {
     [/^已填入「(.+?)」本地已扫描到的 (\d+) 项；仍缺少：(.+?)（可手动选择或查看模型下载文档）。$/, (match) => 'Filled ' + match[2] + ' scanned item(s) for "' + translateString(match[1], false) + '"; still missing: ' + translateString(match[3], false) + '.'],
     [/^已将文本编码器切换为与主模型同档位的：(.+)$/, (match) => 'Aligned text encoder to match checkpoint tier: ' + match[1]],
     [/^当前显卡（(.+?)）不支持 NVFP4（仅 RTX 50 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 INT8 或 INT4\/W4A8。$/, (match) => 'Current GPU (' + match[1] + ') does not support NVFP4 (RTX 50 Blackwell / PRO 6000 / GB10 only); choose INT8 or INT4/W4A8.'],
+    [/^当前显卡显存为 ([\d.]+) GB，全套 INT8 需要频繁卸载到内存；如果速度偏慢，建议改用 INT4 \/ W4A8 组合。(?:：([^：]+))?$/, (match) => 'Current GPU VRAM is ' + match[1] + ' GB; a full INT8 stack needs frequent offloading to RAM. If generation is slow, switch to an INT4 / W4A8 stack.' + (match[2] ? ' (' + match[2] + ')' : '')],
+    [/^当前显卡显存为 ([\d.]+) GB，Ideogram 4\.6 BF16（18 GB DiT）需要较频繁卸载；日常推荐改用官方 INT8-ConvRot（9 GB）。(?:：([^：]+))?$/, (match) => 'Current GPU VRAM is ' + match[1] + ' GB; Ideogram 4.6 BF16 (18 GB DiT) needs frequent offloading. For everyday use, switch to the official INT8-ConvRot (9 GB).' + (match[2] ? ' (' + match[2] + ')' : '')],
+    [/^主模型是 (.+?) 量化模型；这类主模型上的 LoRA 不能使用 fold，请把应用方式改成 branch(?:：([^：]+))?$/, (match) => 'Main model is a prequantized ' + match[1] + ' model; LoRA on it cannot use fold, switch apply mode to branch' + (match[2] ? ': ' + match[2] : '')],
+    [/^LoRA 输入维度与 H3 主模型不匹配：([^：]+) 输入为 (\d+)（应为 (\d+)）(?:，共 (\d+) 个模块不匹配)?，请换用 MiniMax H3 专用 LoRA(?:：([^：]+))?$/, (match) => 'LoRA input dimension does not match H3: module ' + match[1] + ' has ' + match[2] + ' input columns (expected ' + match[3] + ')'
+      + (match[4] ? ', ' + match[4] + ' modules mismatch in total' : '') + '; use a MiniMax H3 LoRA instead' + (match[5] ? ': ' + match[5] : '')],
     [/^当前组合已对齐：([A-Z0-9]+) 主模型 \+ ([A-Z0-9]+) 文本编码器(.*)。$/, (match) => 'Stack aligned: ' + match[1] + ' checkpoint + ' + match[2] + ' text encoder' + translateString(match[3], false) + '.'],
     [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => 'Mixed tiers: ' + match[1] + ' checkpoint + ' + match[2] + ' text encoder (allowed by Tela, though matching tiers balance VRAM and speed better).'],
     [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => 'Split into ' + match[1] + ' clips and filled into the clip prompt boxes below'],
@@ -77,11 +82,12 @@ export function createDynamicRules(translateString) {
       (match) => en + (match[1] ? ': ' + match[1] : ''),
     ])
   }
-  // Modal issueRows lines look like "✕ <label>：<body>" or "! <label>：<body>".
-  // Put this before body-specific rules so its prefix '✕ <label>：' is stripped and
-  // body is translated recursively by its own rule without prefix contamination.
+  // Modal issueRows and PreflightModal lines look like "✕ <label>：<body>",
+  // "! <label>：<body>" or "· <label>：<body>" (PreflightModal warnings).
+  // Put this before body-specific rules so its prefix is stripped and the label
+  // and body are translated separately without prefix contamination.
   DYNAMIC_RULES.push([
-    /^([✕!]) ([^：]+)：([\s\S]+)$/,
+    /^([✕!·]) ([^：]+)：([\s\S]+)$/,
     (match) => match[1] + ' ' + translateString(match[2], false) + ': ' + translateString(match[3], false),
   ])
   DYNAMIC_RULES.push([

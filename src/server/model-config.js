@@ -19,6 +19,7 @@ import {
   isCodecOpsdFile,
   checkLoraItemRules,
   checkLoraGroupRules,
+  collectLoraDownFactors,
 } from './lora-rules.js'
 import { isTerminalJobStatus } from './job-cancel.js'
 import {
@@ -946,6 +947,7 @@ export function createModelConfigService(ctx) {
         headerKeys: Object.keys(header).slice(0, 12),
         // Internal only (never spread into public role/LoRA result objects).
         tensorKeys: Object.keys(header).filter((key) => key !== '__metadata__'),
+        loraDownFactors: collectLoraDownFactors(header),
       }
     } catch (error) {
       return { ok: false, code: 'unreadable', message: '读取失败：' + String((error && error.message) || error) }
@@ -1538,16 +1540,23 @@ export function createModelConfigService(ctx) {
               strength: item.strength,
               prequantized,
               tensorKeys: info.tensorKeys,
+              loraDownFactors: info.loraDownFactors,
               refLoraCount,
             }).errors
           }
         }
         if (itemErrors.length) {
           result.state = 'invalid'
+          result.messages = itemErrors
           result.message = itemErrors.join('；')
         }
         loras.push(result)
-        if (result.state !== 'ok') addMessage(errors, 'lora', (result.message || 'LoRA 无效') + '：' + path.basename(file))
+        if (itemErrors.length) {
+          // Keep one entry per error so UI prefix rules translate each message cleanly.
+          for (const itemError of itemErrors) addMessage(errors, 'lora', itemError + '：' + path.basename(file))
+        } else if (result.state !== 'ok') {
+          addMessage(errors, 'lora', (result.message || 'LoRA 无效') + '：' + path.basename(file))
+        }
       }
       const groupRules = checkLoraGroupRules({
         pageId,
