@@ -20,7 +20,7 @@
 
 ## 它做什么
 
-- **安装与发现**：用户选一个安装目录后，插件下载 tela 最新版 zip：当 GitHub API 提供 SHA-256 摘要时优先走 `gh-proxy.com` / `ghproxy.net` 镜像，GitHub 作为回退；tela 按 24 段并发下载，卡住的分段会自动终止并重试，已校验通过的缓存 zip 会复用。随后解压并自动安装 `ffmpeg.exe` / `ffprobe.exe` 到 `<安装目录>\bin`。取消会中止下载，也覆盖解压后自动安装 ffmpeg 的阶段。也支持手动选择已有 `tela.exe`。
+- **安装与发现**：用户选一个安装目录后，插件下载 tela 最新版 zip：当 GitHub API 提供 SHA-256 摘要时优先走 `gh-proxy.com` / `ghproxy.net` 镜像，GitHub 作为回退；tela 按 24 段并发下载，支持断点续传（半截分块按磁盘已有字节偏移续拉追加，完整分块直接跳过，未完成 `.parts` 分块缓存自首次下载起 24 小时内有效，超期或换版本自动清空重下；合并并校验大小后删除 `.parts`）。压缩包本身**不长期缓存**：`installTela` 在 `finally` 中无论成败删除 tela zip，`installFfmpeg` 每次源尝试结束删除压缩包；`cleanupInstallCache` 在插件启动后及复用每分钟 `idleTimer`（内部 10 分钟节流）自动清理 `tela-install` 下过期 `.parts`、空闲超 10 分钟的残留 zip/7z、超 1 小时的 `extract-*` / `ffmpeg-extract` 目录（安装进行中跳过，符号链接与未知文件不动）。随后解压并自动安装 `ffmpeg.exe` / `ffprobe.exe` 到 `<安装目录>\bin`。取消会中止下载，也覆盖解压后自动安装 ffmpeg 的阶段。也支持手动选择已有 `tela.exe`。
 - **环境自检**：发现 tela / ffmpeg 并读取版本；模型是否可用改由每个功能版本的显式文件检查负责
 - **启动 / 停止 / 接管**：拉起 `tela serve`，DSH 重启后若端口上已有健康引擎则接管；停止时必要时按端口查 PID 后结束
 - **路径与缓存**：

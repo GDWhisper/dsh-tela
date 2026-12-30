@@ -4,6 +4,14 @@ import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync, promises as fsp } from 'node:fs'
 import path from 'node:path'
 import { createDownloadSpeedTracker } from './download-speed.js'
+import {
+  CACHE_SWEEP_INTERVAL_MS,
+  RESUME_TTL_MS,
+  canResumeParts,
+  planChunkRanges,
+  planPartDownload,
+  selectStaleCacheEntries,
+} from './download-resume.js'
 
 export function parseSemverParts(input) {
   const clean = String(input || '').trim().replace(/^v/i, '')
@@ -193,68 +201,117 @@ export function createInstaller({
     return new Promise((resolve) => setTimeout(resolve, ms))
   }
 
-  function spawnCurlPart(url, start, end, out) {
+  function spawnCurlPart(url, start, end, out, append) {
     return spawn('curl.exe', [
-      '-sS', '-L', '--fail', '--retry', '3', '--retry-delay', '2',
+      '-sS', '-L', '--fail',
+      // In append mode curl writes to stdout; an internal --retry would resend
+      // the range from byte 0 of the range and duplicate bytes in our file.
+      // Outer retries instead recompute the offset from the file on disk.
+      '--retry', append ? '0' : '3', '--retry-delay', '2',
       '--connect-timeout', '15', '--speed-limit', '1000', '--speed-time', '60',
       '--max-time', '600',
-      '-r', start + '-' + end, '-o', out, url,
-    ], { windowsHide: true, stdio: 'ignore' })
+      '-r', start + '-' + end,
+      ...(append ? ['--output', '-'] : ['-o', out]),
+      url,
+    ], { windowsHide: true, stdio: ['ignore', append ? 'pipe' : 'ignore', 'ignore'] })
   }
 
   async function runCurlChunkOnce(url, start, end, out, need, cancelCheck) {
-    await fsp.rm(out, { force: true }).catch(() => undefined)
-    return await new Promise((resolve, reject) => {
-      const child = spawnCurlPart(url, start, end, out)
+    let existing = 0
+    try { existing = (await fsp.stat(out)).size } catch { /* missing part */ }
+    const plan = planPartDownload(start, end, existing)
+    if (plan.reset) {
+      await fsp.rm(out, { force: true }).catch(() => undefined)
+    }
+    if (plan.complete) return
+
+    const append = plan.append
+    const rangeStart = plan.rangeStart
+    await new Promise((resolve, reject) => {
+      const child = spawnCurlPart(url, rangeStart, end, out, append)
       let settled = false
-      let lastSize = 0
+      let exited = false
+      let flushed = !append
+      let exitCode = null
+      let failure = null
+      let lastSize = append ? existing : 0
       let lastChange = Date.now()
-      const settle = (error) => {
-        if (settled) return
-        settled = true
-        if (!error) return resolve()
-        try { child.kill() } catch { /* ignore */ }
-        let done = false
-        const finish = () => {
-          if (done) return
-          done = true
-          reject(error)
-        }
-        child.once('exit', finish)
-        setTimeout(finish, 2000)
+      let monitorTimer = null
+      let watchdog = null
+      let sink = null
+
+      const stopTimers = () => {
+        if (monitorTimer) clearTimeout(monitorTimer)
+        if (watchdog) clearTimeout(watchdog)
       }
-      child.on('error', (error) => settle(error))
-      child.on('exit', async (code) => {
-        if (settled) return
+      const finishIfDone = async () => {
+        if (settled || !exited || !flushed) return
+        settled = true
+        stopTimers()
         let size = 0
         try { size = (await fsp.stat(out)).size } catch { /* ignore */ }
-        if (code === 0 && size === need) {
-          settled = true
+        if (!failure && exitCode === 0 && size === need) {
           resolve()
         } else {
-          settled = true
-          reject(new Error('分块下载失败'))
+          reject(failure || new Error(size > need ? '分块超出预期大小' : '分块下载失败'))
         }
+      }
+      const abortDownload = (err) => {
+        if (settled) return
+        failure = failure || err
+        try { child.kill() } catch { /* ignore */ }
+        if (sink) {
+          try { child.stdout.unpipe(sink) } catch { /* ignore */ }
+          sink.destroy()
+          flushed = true
+        }
+        if (!watchdog) {
+          watchdog = setTimeout(() => {
+            if (settled) return
+            settled = true
+            stopTimers()
+            reject(failure)
+          }, 2000)
+        }
+        finishIfDone().catch(() => undefined)
+      }
+      const monitorStep = async () => {
+        if (settled) return
+        if (cancelCheck()) { abortDownload(new Error('已取消')); return }
+        let size = 0
+        try { size = (await fsp.stat(out)).size } catch { /* not created yet */ }
+        if (size > need) { abortDownload(new Error('分块超出预期大小')); return }
+        if (size !== lastSize) {
+          lastSize = size
+          lastChange = Date.now()
+        } else if (Date.now() - lastChange > CHUNK_STALL_MS) {
+          abortDownload(new Error('分块下载超时'))
+          return
+        }
+        if (!settled) monitorTimer = setTimeout(monitorStep, 1000)
+      }
+
+      if (append) {
+        sink = createWriteStream(out, { flags: 'a' })
+        sink.on('finish', () => {
+          flushed = true
+          finishIfDone().catch(() => undefined)
+        })
+        sink.on('error', (err) => abortDownload(err))
+        if (child.stdout) {
+          child.stdout.on('error', (err) => abortDownload(err))
+          child.stdout.pipe(sink)
+        } else {
+          abortDownload(new Error('curl stdout unavailable'))
+        }
+      }
+      child.on('error', (err) => abortDownload(err))
+      child.on('close', (code) => {
+        exited = true
+        exitCode = code
+        finishIfDone().catch(() => undefined)
       })
-      ;(async () => {
-        while (!settled) {
-          await delay(1000)
-          if (settled) break
-          if (cancelCheck()) {
-            settle(new Error('已取消'))
-            break
-          }
-          let size = 0
-          try { size = (await fsp.stat(out)).size } catch { /* not created yet */ }
-          if (size !== lastSize) {
-            lastSize = size
-            lastChange = Date.now()
-          } else if (Date.now() - lastChange > CHUNK_STALL_MS) {
-            settle(new Error('分块下载超时'))
-            break
-          }
-        }
-      })()
+      monitorTimer = setTimeout(monitorStep, 1000)
     })
   }
 
@@ -275,59 +332,74 @@ export function createInstaller({
     throw lastError || new Error('分块下载失败')
   }
 
-  async function downloadChunks(url, target, total, cancelCheck, onProgress, requestedCount = 6) {
-    const count = Math.max(1, Math.min(24, Math.floor(Number(requestedCount) || 6)))
-    const size = Math.ceil(total / count)
-    const partsDir = target + '.parts'
-    await fsp.rm(partsDir, { recursive: true, force: true })
-    await fsp.mkdir(partsDir, { recursive: true })
-    const parts = []
-    const tasks = []
+  async function readResumeMeta(metaPath) {
     try {
-      for (let i = 0; i < count; i += 1) {
-        const start = i * size
-        const end = Math.min(total - 1, (i + 1) * size - 1)
-        const out = path.join(partsDir, 'part-' + i)
-        parts.push(out)
-        tasks.push(downloadChunkWithRetry(url, start, end, out, end - start + 1, cancelCheck))
-      }
-      let settled = false
-      const all = Promise.allSettled(tasks).then((results) => {
-        settled = true
-        return results
-      })
-      while (!settled) {
-        let got = 0
-        for (const part of parts) {
-          try { got += (await fsp.stat(part)).size } catch { /* not created yet */ }
-        }
-        onProgress(total ? Math.min(100, Math.round(got * 100 / total)) : 0, got)
-        await Promise.race([all, delay(500)])
-      }
-      const results = await all
-      if (cancelCheck()) throw new Error('已取消')
-      const failed = results.find((result) => result.status === 'rejected')
-      if (failed) {
-        throw new Error(String((failed.reason && failed.reason.message) || '分块下载失败'))
-      }
-      const sink = createWriteStream(target)
-      try {
-        for (const part of parts) {
-          await new Promise((resolve, reject) => {
-            const source = createReadStream(part)
-            source.on('error', reject)
-            source.on('end', resolve)
-            source.pipe(sink, { end: false })
-          })
-        }
-      } finally {
-        await new Promise((resolve) => sink.end(() => resolve()))
-      }
-      const stats = await fsp.stat(target)
-      if (total && stats.size !== total) throw new Error('下载大小不对')
-    } finally {
-      await fsp.rm(partsDir, { recursive: true, force: true }).catch(() => undefined)
+      return JSON.parse(await fsp.readFile(metaPath, 'utf8'))
+    } catch {
+      return null
     }
+  }
+
+  async function downloadChunks(url, target, total, cancelCheck, onProgress, requestedCount = 6, resumeKey = url) {
+    const ranges = planChunkRanges(total, requestedCount)
+    const count = ranges.length
+    const partsDir = target + '.parts'
+    const metaPath = path.join(partsDir, 'meta.json')
+    const key = String(resumeKey || url || target)
+    const existingMeta = await readResumeMeta(metaPath)
+    // Reuse partial parts only when they belong to the same release asset and
+    // are younger than RESUME_TTL_MS; otherwise wipe and start fresh.
+    const reusable = canResumeParts(existingMeta, { key, total, count, now: Date.now() }, RESUME_TTL_MS)
+
+    if (!reusable) await fsp.rm(partsDir, { recursive: true, force: true })
+    await fsp.mkdir(partsDir, { recursive: true })
+    if (!reusable) {
+      await fsp.writeFile(metaPath, JSON.stringify({
+        version: 1, key, size: total, count, createdAt: Date.now(),
+      }), 'utf8')
+    }
+
+    const parts = ranges.map((range) => path.join(partsDir, 'part-' + range.index))
+    const tasks = ranges.map((range, i) => downloadChunkWithRetry(
+      url, range.start, range.end, parts[i], range.need, cancelCheck,
+    ))
+    // Keep partsDir on failure/cancel so the next run resumes; only a
+    // concatenated, size-verified archive removes its chunk folder below.
+    let settled = false
+    const all = Promise.allSettled(tasks).then((results) => {
+      settled = true
+      return results
+    })
+    while (!settled) {
+      let got = 0
+      for (let i = 0; i < parts.length; i += 1) {
+        try { got += Math.min(ranges[i].need, (await fsp.stat(parts[i])).size) } catch { /* not created yet */ }
+      }
+      onProgress(total ? Math.min(100, Math.round(got * 100 / total)) : 0, got)
+      await Promise.race([all, delay(500)])
+    }
+    const results = await all
+    if (cancelCheck()) throw new Error('已取消')
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) {
+      throw new Error(String((failed.reason && failed.reason.message) || '分块下载失败'))
+    }
+    const sink = createWriteStream(target)
+    try {
+      for (const part of parts) {
+        await new Promise((resolve, reject) => {
+          const source = createReadStream(part)
+          source.on('error', reject)
+          source.on('end', resolve)
+          source.pipe(sink, { end: false })
+        })
+      }
+    } finally {
+      await new Promise((resolve) => sink.end(() => resolve()))
+    }
+    const stats = await fsp.stat(target)
+    if (total && stats.size !== total) throw new Error('下载大小不对')
+    await fsp.rm(partsDir, { recursive: true, force: true }).catch(() => undefined)
   }
 
   async function downloadStream(url, target, cancelCheck, onProgress) {
@@ -412,14 +484,16 @@ export function createInstaller({
           if (total > 0) {
             ffmpegInstall.total = total
             try {
-              await downloadChunks(source.url, archivePath, total, () => ffmpegInstall.cancel, onProgress)
+              await downloadChunks(source.url, archivePath, total, () => ffmpegInstall.cancel, onProgress, 6, source.url)
             } catch (error) {
               if (String((error && error.message) || '') === '已取消') throw error
               pushLog('[ffmpeg] chunked download failed: ' + String((error && error.message) || error))
               await downloadStream(source.url, archivePath, () => ffmpegInstall.cancel, onProgress)
+              await fsp.rm(archivePath + '.parts', { recursive: true, force: true }).catch(() => undefined)
             }
           } else {
             await downloadStream(source.url, archivePath, () => ffmpegInstall.cancel, onProgress)
+            await fsp.rm(archivePath + '.parts', { recursive: true, force: true }).catch(() => undefined)
           }
           if (ffmpegInstall.cancel) throw new Error('已取消')
           pushLog('[ffmpeg] downloaded -> ' + archivePath)
@@ -463,6 +537,10 @@ export function createInstaller({
           if (message === '已取消') throw error
           lastError = message
           pushLog('[ffmpeg] source failed (' + source.url + '): ' + message)
+        } finally {
+          // Archives are consumed inside this attempt; never cache the zip/7z
+          // long-term. Partial .parts stay for in-TTL resume and TTL cleanup.
+          await fsp.rm(archivePath, { force: true }).catch(() => undefined)
         }
       }
       if (!installed) throw new Error('下载 ffmpeg 失败：' + String(lastError || '没有可用的下载源'))
@@ -515,6 +593,66 @@ export function createInstaller({
       return exeDir
     }
     return String(config.installDir || '').trim()
+  }
+
+  async function resolveCacheDir() {
+    const config = await readConfig().catch(() => ({}))
+    const exe = getDetection().exe || config.exe || ''
+    let installBase = String(config.installDir || '').trim()
+    if (exe) {
+      const exeDir = path.dirname(exe)
+      installBase = path.basename(exeDir).toLowerCase() === 'bin' ? path.dirname(exeDir) : exeDir
+    }
+    return installBase ? path.join(path.dirname(installBase), 'tela-install') : ''
+  }
+
+  let lastCacheSweepAt = 0
+  let cacheSweepPromise = null
+
+  // Periodically removes expired partial-chunk folders, leftover archives, and
+  // crashed extraction directories inside the dedicated tela-install folder.
+  function cleanupInstallCache({ force = false } = {}) {
+    if (cacheSweepPromise) return cacheSweepPromise
+    const now = Date.now()
+    if (!force && now - lastCacheSweepAt < CACHE_SWEEP_INTERVAL_MS) {
+      return Promise.resolve({ cleaned: 0, skipped: true })
+    }
+    lastCacheSweepAt = now
+    cacheSweepPromise = (async () => {
+      const cacheDir = await resolveCacheDir()
+      if (!cacheDir) return { cleaned: 0 }
+      const dirents = await fsp.readdir(cacheDir, { withFileTypes: true }).catch(() => null)
+      if (!dirents) return { cleaned: 0 }
+      const entries = []
+      for (const dirent of dirents) {
+        const full = path.join(cacheDir, dirent.name)
+        const st = await fsp.lstat(full).catch(() => null)
+        if (!st) continue
+        const kind = st.isSymbolicLink() ? 'symlink' : (st.isDirectory() ? 'dir' : (st.isFile() ? 'file' : 'other'))
+        const meta = kind === 'dir' && dirent.name.endsWith('.parts')
+          ? await readResumeMeta(path.join(full, 'meta.json'))
+          : null
+        entries.push({ name: dirent.name, kind, mtimeMs: st.mtimeMs, meta })
+      }
+      const targets = selectStaleCacheEntries(entries, {
+        running: telaInstall.running || ffmpegInstall.running,
+        now: Date.now(),
+      })
+      let cleaned = 0
+      for (const name of targets) {
+        if (telaInstall.running || ffmpegInstall.running) break
+        const full = path.join(cacheDir, name)
+        try {
+          const st = await fsp.lstat(full)
+          if (st.isSymbolicLink()) continue
+          await fsp.rm(full, { recursive: true, force: true })
+          cleaned += 1
+        } catch { /* locked or already removed; next sweep retries */ }
+      }
+      if (cleaned > 0) pushLog('[cache] cleaned ' + cleaned + ' stale install cache item(s) in ' + cacheDir)
+      return { cleaned }
+    })().finally(() => { cacheSweepPromise = null })
+    return cacheSweepPromise
   }
 
   async function waitEngineExit(child, wasAdopted, timeoutMs = 10000) {
@@ -598,6 +736,7 @@ export function createInstaller({
     let stageDir = ''
     let enteredDownload = false
     let copyStarted = false
+    let archiveToClean = ''
     pushState(true)
     try {
       const outDir = await resolveTelaInstallDir(requestedDir)
@@ -617,6 +756,7 @@ export function createInstaller({
       // the default profile lives there.
       const installRoot = path.join(path.dirname(outDir), 'tela-install')
       const zipPath = path.join(installRoot, asset.name)
+      archiveToClean = zipPath
       stageDir = path.join(installRoot, 'extract-' + Date.now())
       enteredDownload = true
       telaInstall.stage = '下载中'
@@ -640,7 +780,7 @@ export function createInstaller({
           telaInstall.percent = 100
           telaInstall.received = asset.size || cached.size
           telaInstall.total = asset.size || cached.size
-          pushLog('[tela] using verified cached archive -> ' + zipPath)
+          pushLog('[tela] using verified complete archive -> ' + zipPath)
           pushState(true)
         } else {
           await fsp.rm(zipPath, { force: true }).catch(() => undefined)
@@ -666,7 +806,7 @@ export function createInstaller({
         try {
           await downloadChunks(
             source.url, zipPath, asset.size || 0, () => telaInstall.cancel,
-            onProgress, TELA_DOWNLOAD_CHUNKS,
+            onProgress, TELA_DOWNLOAD_CHUNKS, sha256 || asset.url || asset.name,
           )
           if (telaInstall.cancel) throw new Error('已取消')
           if (sha256) {
@@ -690,6 +830,7 @@ export function createInstaller({
         }
       }
       if (!downloaded) throw new Error('下载 tela 安装包失败')
+      await fsp.rm(zipPath + '.parts', { recursive: true, force: true }).catch(() => undefined)
       telaInstall.stage = '解压中'
       telaInstall.speedBps = 0
       telaInstall.percent = 100
@@ -803,6 +944,10 @@ export function createInstaller({
       throw error
     } finally {
       if (stageDir) await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
+      // Never keep the downloaded tela zip after install/update exits, whether
+      // it succeeded, failed, or was cancelled. Interrupted downloads keep only
+      // their .parts chunk folder for time-bounded resume.
+      if (archiveToClean) await fsp.rm(archiveToClean, { force: true }).catch(() => undefined)
       telaInstall.running = false
       telaInstall.speedBps = 0
       pushState(true)
@@ -817,5 +962,7 @@ export function createInstaller({
     rememberLastPickDir,
     installFfmpeg,
     installTela,
+    cleanupInstallCache,
+    downloadChunks,
   }
 }

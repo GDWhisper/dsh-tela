@@ -22,7 +22,7 @@ The UI supports switching between Chinese and English: the top bar button toggle
 
 In the English UI, new jobs' default filenames use English prefixes (`first-last-frame-`, `reference-`, `person-replacement-`, `scene-replacement-`, `long-video-`, `last-frame-`), while the Chinese UI uses `首尾帧-` / `参考图-` / `人物替换-` / `场景替换-` / `长视频-` / `尾帧-`; grouping/identifying jobs by name also recognizes the legacy prefixes `person-swap-` / `scene-change-` / `换人-` / `换场景-`. Relevant requests pass the current `lang` or default `name` to the Host, and the Host also names intermediate frames/merged files according to that language.
 
-**Can already be done automatically**: downloading and installing tela (mirror-first, automatic retries for stalled chunks, reuse of verified cached archives), automatically installing ffmpeg/ffprobe, downloading cache directories, extracting the last frame, and merging videos.
+**Can already be done automatically**: downloading and installing tela (mirror-first, automatic retries for stalled chunks, resumable chunk parts within 24h, archives deleted right after use and expired chunks/leftovers cleaned by a background sweep), automatically installing ffmpeg/ffprobe, downloading cache directories, extracting the last frame, and merging videos.
 **Still requires manual user action**: downloading model weights (the top bar's "Model downloads" and `MODELS.md` provide domestic/international links), and selecting model files for a new version in the feature's "Modify configuration".
 
 Side effects for the user (consent must be obtained first):

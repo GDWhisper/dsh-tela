@@ -169,6 +169,7 @@ export function apply(ctx) {
     await ensureConfigMigrated()
     await loadImageToolsPreference()
     await detectTela()
+    services.installer.cleanupInstallCache?.({ force: true }).catch(() => undefined)
     // A render left over from the previous Host is adopted (never killed): run
     // after applyProfileDirs()/detectTela() so state.DIAG_FILE points to the real base.
     await recoverUpscaleRun()
@@ -182,7 +183,11 @@ export function apply(ctx) {
   }, `${name}: engine cleanup`)
 
   // One minute is plenty for a 10/60 minute policy and costs nothing when idle.
-  const idleTimer = setInterval(() => { idleTick().catch(() => undefined) }, 60000)
+  // The installer throttles its own stale-cache sweep to once per 10 minutes.
+  const idleTimer = setInterval(() => {
+    idleTick().catch(() => undefined)
+    services.installer.cleanupInstallCache?.().catch(() => undefined)
+  }, 60000)
   idleTimer.unref?.()
   ctx.effect(() => () => { clearInterval(idleTimer) }, `${name}: idle policy`)
 

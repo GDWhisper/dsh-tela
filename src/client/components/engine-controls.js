@@ -297,7 +297,7 @@ function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, 
         ? h('div', { style: { fontSize: 11.5, color: c.error } }, '安装失败：' + engine.install.error)
         : null,
       h('div', { style: { fontSize: 11, color: c.text2, lineHeight: 1.7 } },
-        '一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。压缩包不会自动删除，不需要的话可以自己删。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。'))
+        '一键安装会下载约 500 MB 的压缩包，存到安装目录旁边的 tela-install 文件夹里，再解压到你选的目录（约 1.5 GB），还会自动下载安装 ffmpeg/ffprobe（下载约 35 MB，解压后约 210 MB）。安装包用后立即自动删除；下载中断/取消保留分块断点（自首次下载起 24 小时内可续传），过期分块与残留压缩包也会自动清理。安装位置必须自己选，建议选空间大的盘。可能遇到的问题：需要能访问 GitHub，网络慢或不通时安装会失败，可以改用「打开发布页」手动下载；版本按显卡驱动自动选（CUDA 13.4 或 12.8），驱动太旧会装不上；安装完成后还需要下载模型（新用户）或配置模型（comfyui用户）。'))
     : null,
   detected && detected.exe && (installRunning || hasUpdate || showInstallError)
     ? h('div', {

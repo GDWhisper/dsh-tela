@@ -26,7 +26,7 @@ Open Tela Workbench, click **"Download and install in one click"** in the engine
 
 The plugin will:
 
-1. Download the latest tela zip (mirrors first, GitHub as fallback; parallel chunks with automatic retries for stalled chunks), verify it against the SHA-256 digest from the GitHub API, and cache it in the `tela-install` folder next to the installation folder; a verified cached archive is reused
+1. Download the latest tela zip (mirrors first, GitHub as fallback; 24 parallel chunks with automatic retries for stalled chunks, plus resumable downloads), staging chunks in the `tela-install` folder next to the installation folder and verifying against the GitHub API SHA-256 digest before extraction. On interruption, failure, or cancellation, unfinished chunks are kept for resume (valid for **24 hours** from first download of the same release asset; retries and mirror fallbacks continue from already-downloaded bytes). **Downloaded archives are never cached long-term**: both the tela zip and ffmpeg archives are deleted automatically as soon as installation exits (success, failure, or cancel), and a background sweep every 10 minutes removes expired chunks, leftover archives, and crashed extraction directories.
 2. Extract it into the selected folder (`<installation folder>\bin\tela.exe`)
 3. Automatically download `ffmpeg.exe` and `ffprobe.exe` to `<installation folder>\bin`
 
