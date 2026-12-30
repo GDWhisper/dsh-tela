@@ -37,6 +37,7 @@ import {
 } from './job-cancel.js'
 import {
   checkInferenceRules,
+  parseSpectralSpec,
   extraArgsInferenceParams,
   presetLinesToParams,
   normalizeKnotText,
@@ -53,6 +54,11 @@ import {
   validateDialList,
   buildDialSpec,
 } from './ecology-rules.js'
+import {
+  parseAudioWindowSpec,
+  parseExtendSpec,
+  validateVideoEditInput,
+} from './video-edit-rules.js'
 import {
   validateRefItems,
   validatePinsSpec,
@@ -1235,6 +1241,9 @@ export function createEngineService(ctx) {
       hasMask: overrides.hasMask,
       facefix: overrides.facefix,
       denoise: overrides.denoise,
+      diffDiffusion: overrides.diffDiffusion,
+      hasDub: overrides.hasDub,
+      hasExtend: overrides.hasExtend,
       latentUpscalerActive: overrides.latentUpscalerActive,
       controlnet: overrides.controlnet,
     })
@@ -1286,6 +1295,7 @@ export function createEngineService(ctx) {
       '.ogg': 'audio/ogg',
       '.m4a': 'audio/mp4',
       '.aac': 'audio/aac',
+      '.safetensors': 'application/x-safetensors',
     }
     return MAP[ext] || 'application/octet-stream'
   }
@@ -1359,6 +1369,122 @@ export function createEngineService(ctx) {
       extraArgsInferenceParams(jobEngineOpts && jobEngineOpts.extraArgs),
     )
 
+    const framesValue = String(input.frames || 362)
+    // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
+    // keep it, so the clip can be reproduced later. Any other value is literal.
+    const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
+    const randomSeed = rawSeed === '' || rawSeed === '-1'
+    const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
+
+    // Validate references against Tela v0.6.1 limits (16 images / 16 videos / 16 audios),
+    // extension whitelist, and modifier syntax (no silent truncation).
+    const refCheck = validateRefItems(input.refs, input.audios)
+    if (!refCheck.ok) {
+      throw Object.assign(new Error(refCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    const allRefs = [...refCheck.images, ...refCheck.videos]
+    const allAudios = refCheck.audios
+    const refPaths = allRefs.map((item) => item.path)
+    const audioPaths = allAudios.map((item) => item.path)
+
+    // Parse HTTP audio mode (supports forced:START-END partial audio window lock).
+    const audioSpecCheck = parseAudioWindowSpec(input.audio)
+    if (!audioSpecCheck.ok) {
+      throw Object.assign(new Error(audioSpecCheck.error), { status: 400, statusCode: 400 })
+    }
+    let audioMode = audioSpecCheck.normalized
+    const hasDubInput = Boolean(String(input.dub || '').trim())
+    let hasVoicedGuideForDub = false
+    if (String(input.page || '') === 'ref') {
+      // Auto/forced are only resolved for the Ref2VA page. Other callers keep
+      // their historical explicit audio values.
+      const referenceMap = await services.mediaFfmpeg.buildReferenceMap(refPaths, audioPaths)
+      hasVoicedGuideForDub = Boolean(referenceMap && referenceMap.forcedAllowed)
+      if (hasDubInput && audioMode === 'auto') {
+        // dub rejects full-clip audio=forced; default auto to generate.
+        audioMode = 'generate'
+      } else {
+        try {
+          audioMode = resolveReferenceAudioMode(audioMode, referenceMap)
+        } catch (error) {
+          if (error && typeof error === 'object') error.statusCode = 400
+          throw error
+        }
+      }
+    } else if (audioMode === 'auto') {
+      audioMode = 'generate'
+    }
+    const resolvedAudioSpec = parseAudioWindowSpec(audioMode)
+    if (!resolvedAudioSpec.ok) {
+      throw Object.assign(new Error(resolvedAudioSpec.error), { status: 400, statusCode: 400 })
+    }
+    audioMode = resolvedAudioSpec.normalized
+
+    // Parse optional repeatable extend items (video or latent .safetensors).
+    const rawExtend = input.extend === undefined || input.extend === null
+      ? []
+      : (Array.isArray(input.extend) ? input.extend : [input.extend])
+    const extendItems = []
+    for (const rawExt of rawExtend) {
+      if (rawExt === '' || rawExt === null || rawExt === undefined) continue
+      const parsedExt = parseExtendSpec(rawExt)
+      if (!parsedExt.ok) {
+        throw Object.assign(new Error(parsedExt.error), { status: 400, statusCode: 400 })
+      }
+      extendItems.push(parsedExt.normalized)
+    }
+
+    const facefixOn = input.facefix === true || input.facefix === 'on'
+      || (input.params && ['on', '1', 'true'].includes(String(input.params.facefix || '').toLowerCase()))
+    const remakeOn = String(input.page || '') === 'remake' || String(input.page || '') === 'scene'
+    if (remakeOn && ([...refCheck.images, ...refCheck.videos].some((item) => item.promptOnly))) {
+      throw Object.assign(new Error('Remake 模式不支持仅文本提示参考图（prompt_only）'), { status: 400, statusCode: 400 })
+    }
+    const pinsCheck = validatePinsSpec({
+      rawPins: input.pins,
+      imageRefs: refCheck.images,
+      frames: Number(framesValue),
+      hasFirst: Boolean(input.first),
+      hasLast: Boolean(input.last),
+      facefix: facefixOn,
+      remake: remakeOn,
+    })
+    if (!pinsCheck.ok) {
+      throw Object.assign(new Error(pinsCheck.error), { status: 400, statusCode: 400 })
+    }
+    const pinsValue = pinsCheck.normalized
+
+    const videoEditCheck = validateVideoEditInput({
+      canvas: input.canvas,
+      mask: input.mask,
+      maskInvert: input.maskInvert === true,
+      maskGrow: input.maskGrow,
+      maskFeather: input.maskFeather,
+      denoise: input.denoise,
+      diffDiffusion: input.diffDiffusion,
+      facefix: facefixOn,
+      dub: input.dub,
+      extendItems,
+      audioSpec: resolvedAudioSpec,
+      audioRefCount: allAudios.length,
+      hasVoicedGuide: hasVoicedGuideForDub,
+      frames: Number(framesValue),
+      hasFirst: Boolean(input.first),
+      hasLast: Boolean(input.last),
+      hasPins: Boolean(pinsValue),
+      remake: remakeOn,
+      hasAudioCheckpoint: !(jobIdeogram || (jobPageId === 'image' && jobKind !== 'ref2va')),
+      isDwd: jobKind === 'dwd',
+      latentActive: Boolean(latentSpec),
+      latentMode: jobVersion && jobVersion.kind === 'latent' ? (normaliseLatentMode(jobVersion.latentMode) || 'split') : '',
+      hasUpscaler: Boolean(chainedUpscaler.spec),
+      spectralOn: parseSpectralSpec(jobEffectiveParams.spectral).active,
+    })
+    if (!videoEditCheck.ok) {
+      throw Object.assign(new Error(videoEditCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    const ve = videoEditCheck.normalized
+
     // ControlNet-Union per-job resolution (bare_model_id + upload_only control media).
     const controlMediaPath = String(input.control || '').trim()
     const explicitControlnet = input.controlnet !== undefined ? String(input.controlnet || '').trim() : null
@@ -1382,8 +1508,6 @@ export function createEngineService(ctx) {
       const jobLoras = (jobVersion && Array.isArray(jobVersion.loras)) ? jobVersion.loras : []
       const hasRefLora = jobLoras.some((l) => l && l.path && String(l.apply || '').toLowerCase() === 'ref')
       const effDitQuant = effectiveServeQuantMap(jobPageId, jobVersion, jobEngineOpts).dit || ''
-      const jobFacefix = input.facefix === true || input.facefix === 'on'
-        || (input.params && ['on', '1', 'true'].includes(String(input.params.facefix || '').toLowerCase()))
       let isUnprunedCheckpoint = false
       if (jobSession.checkpoint && services.modelConfig && typeof services.modelConfig.inspectSafetensors === 'function' && existsSync(jobSession.checkpoint)) {
         const ckInfo = await services.modelConfig.inspectSafetensors(jobSession.checkpoint)
@@ -1402,10 +1526,10 @@ export function createEngineService(ctx) {
         checkpointPath: jobSession.checkpoint || '',
         isUnprunedCheckpoint,
         hasRefLora,
-        hasCanvas: Boolean(input.canvas),
-        hasMask: Boolean(input.mask),
-        facefix: jobFacefix,
-        hasDub: Boolean(input.dub),
+        hasCanvas: ve.hasCanvas,
+        hasMask: ve.hasMask,
+        facefix: ve.facefix,
+        hasDub: ve.hasDub,
         latentActive: Boolean(latentSpec),
         latentMode: jobVersion && jobVersion.kind === 'latent' ? (normaliseLatentMode(jobVersion.latentMode) || 'split') : '',
         params: jobEffectiveParams,
@@ -1441,76 +1565,41 @@ export function createEngineService(ctx) {
     await assertInferenceParamsForJob({
       pageId: jobPageId,
       kind: jobKind,
+      hasCanvas: ve.hasCanvas || undefined,
+      hasMask: ve.hasMask || undefined,
+      facefix: ve.facefix || undefined,
+      denoise: ve.denoise !== null ? ve.denoise : undefined,
+      diffDiffusion: ve.diffDiffusion || undefined,
+      hasDub: ve.hasDub || undefined,
+      hasExtend: ve.hasExtend || undefined,
       latentUpscalerActive: latentSpec ? true : undefined,
       controlnet: controlnetSpec || undefined,
     })
-    const framesValue = String(input.frames || 362)
-    // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
-    // keep it, so the clip can be reproduced later. Any other value is literal.
-    const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
-    const randomSeed = rawSeed === '' || rawSeed === '-1'
-    const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
-
-    // Validate references against Tela v0.6.1 limits (16 images / 16 videos / 16 audios),
-    // extension whitelist, and modifier syntax (no silent truncation).
-    const refCheck = validateRefItems(input.refs, input.audios)
-    if (!refCheck.ok) {
-      throw Object.assign(new Error(refCheck.errors.join('；')), { status: 400, statusCode: 400 })
-    }
-    const allRefs = [...refCheck.images, ...refCheck.videos]
-    const allAudios = refCheck.audios
-    const refPaths = allRefs.map((item) => item.path)
-    const audioPaths = allAudios.map((item) => item.path)
-
-    let audioMode = String(input.audio || 'generate').trim().toLowerCase()
-    if (String(input.page || '') === 'ref') {
-      // Auto/forced are only resolved for the Ref2VA page. Other callers keep
-      // their historical explicit audio values.
-      const referenceMap = await services.mediaFfmpeg.buildReferenceMap(refPaths, audioPaths)
-      try {
-        audioMode = resolveReferenceAudioMode(audioMode, referenceMap)
-      } catch (error) {
-        if (error && typeof error === 'object') error.statusCode = 400
-        throw error
-      }
-    } else {
-      if (audioMode === 'auto') audioMode = 'generate'
-      if (audioPaths.length) audioMode = 'generate'
-    }
-    if (!['forced', 'generate', 'none'].includes(audioMode)) audioMode = 'generate'
-
-    const facefixOn = input.facefix === true || input.facefix === 'on'
-      || (input.params && ['on', '1', 'true'].includes(String(input.params.facefix || '').toLowerCase()))
-    const remakeOn = String(input.page || '') === 'remake' || String(input.page || '') === 'scene'
-    if (remakeOn && ([...refCheck.images, ...refCheck.videos].some((item) => item.promptOnly))) {
-      throw Object.assign(new Error('Remake 模式不支持仅文本提示参考图（prompt_only）'), { status: 400, statusCode: 400 })
-    }
-    const pinsCheck = validatePinsSpec({
-      rawPins: input.pins,
-      imageRefs: refCheck.images,
-      frames: Number(framesValue),
-      hasFirst: Boolean(input.first),
-      hasLast: Boolean(input.last),
-      facefix: facefixOn,
-      remake: remakeOn,
-    })
-    if (!pinsCheck.ok) {
-      throw Object.assign(new Error(pinsCheck.error), { status: 400, statusCode: 400 })
-    }
-    const pinsValue = pinsCheck.normalized
     const uploadedRefs = []
     let requestBody
     let requestHeaders
 
     const jobOptions = ['audio=' + audioMode]
+    if (ve.diffDiffusion) jobOptions.push('diff-diffusion=' + ve.diffDiffusion)
     if (controlnetSpec) jobOptions.push('controlnet=' + controlnetSpec)
     for (const rm of refmodSpecs) jobOptions.push('refmod=' + rm)
     for (const dl of dialSpecs) jobOptions.push('dial=' + dl)
 
-    if (refCheck.hasModifiers) {
+    if (refCheck.hasModifiers || ve.hasExtendModifiers) {
       // Pre-check estimated base64 JSON payload size via stat before reading files into memory.
       let rawTotalBytes = 0
-      for (const file of [input.first, input.last, controlMediaPath, ...refCheck.images.map((i) => i.path), ...refCheck.videos.map((v) => v.path), ...allAudios.map((a) => a.path)]) {
+      for (const file of [
+        input.first,
+        input.last,
+        controlMediaPath,
+        ve.canvas,
+        ve.mask,
+        ve.dub,
+        ...ve.extendItems.map((e) => e.path),
+        ...refCheck.images.map((i) => i.path),
+        ...refCheck.videos.map((v) => v.path),
+        ...allAudios.map((a) => a.path),
+      ]) {
         if (!file) continue
         const st = await fsp.stat(file)
         rawTotalBytes += st.size
@@ -1530,10 +1619,32 @@ export function createEngineService(ctx) {
       if (latentSpec) jsonBody.latent_upscaler = latentSpec
       if (chainedUpscaler.spec) jsonBody.upscaler = chainedUpscaler.spec
       if (pinsValue) jsonBody.pins = pinsValue
-      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last], ['control', controlnetSpec ? controlMediaPath : '']]) {
+      if (ve.denoise !== null) jsonBody.denoise = ve.denoise
+      if (ve.facefix) jsonBody.facefix = true
+      if (ve.hasMask) {
+        if (ve.maskInvert) jsonBody.mask_invert = true
+        if (ve.maskGrow > 0) jsonBody.mask_grow = ve.maskGrow
+        if (ve.maskFeather > 0) jsonBody.mask_feather = ve.maskFeather
+      }
+      for (const [field, file] of [
+        ['first_frame', input.first],
+        ['last_frame', input.last],
+        ['control', controlnetSpec ? controlMediaPath : ''],
+        ['canvas', ve.canvas],
+        ['mask', ve.mask],
+        ['dub', ve.dub],
+      ]) {
         if (!file) continue
         const bytes = await fsp.readFile(file)
         jsonBody[field] = `data:${refMediaMime(file)};base64,${bytes.toString('base64')}`
+      }
+      if (ve.extendItems.length) {
+        jsonBody.extend = []
+        for (const extItem of ve.extendItems) {
+          const bytes = await fsp.readFile(extItem.path)
+          const uri = `data:${refMediaMime(extItem.path)};base64,${bytes.toString('base64')}`
+          jsonBody.extend.push(uri + (extItem.suffix || ''))
+        }
       }
       if (refCheck.images.length) {
         jsonBody.images = []
@@ -1576,10 +1687,28 @@ export function createEngineService(ctx) {
       if (chainedUpscaler.spec) form.set('upscaler', chainedUpscaler.spec)
       form.set('frames', framesValue)
       form.set('seed', seed)
-      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last], ['control', controlnetSpec ? controlMediaPath : '']]) {
+      if (ve.denoise !== null) form.set('denoise', String(ve.denoise))
+      if (ve.facefix) form.set('facefix', 'true')
+      if (ve.hasMask) {
+        if (ve.maskInvert) form.set('mask_invert', 'true')
+        if (ve.maskGrow > 0) form.set('mask_grow', String(ve.maskGrow))
+        if (ve.maskFeather > 0) form.set('mask_feather', String(ve.maskFeather))
+      }
+      for (const [field, file] of [
+        ['first_frame', input.first],
+        ['last_frame', input.last],
+        ['control', controlnetSpec ? controlMediaPath : ''],
+        ['canvas', ve.canvas],
+        ['mask', ve.mask],
+        ['dub', ve.dub],
+      ]) {
         if (!file) continue
         const bytes = await fsp.readFile(file)
-        form.append(field, new Blob([bytes], field === 'control' ? { type: refMediaMime(file) } : undefined), path.basename(file))
+        form.append(field, new Blob([bytes], (field === 'control' || field === 'canvas' || field === 'mask' || field === 'dub') ? { type: refMediaMime(file) } : undefined), path.basename(file))
+      }
+      for (const extItem of ve.extendItems) {
+        const bytes = await fsp.readFile(extItem.path)
+        form.append('extend', new Blob([bytes], { type: refMediaMime(extItem.path) }), path.basename(extItem.path))
       }
       // Tela's multipart parser treats a form field named "audio" as an audio ref
       // file, not as the audio mode. Pass the mode through its options list instead.
@@ -1618,6 +1747,13 @@ export function createEngineService(ctx) {
       controlnetSpec: controlnetSpec || '',
       refmods: refmodSpecs.length ? refmodSpecs : null,
       dials: dialSpecs.length ? dialSpecs : null,
+      hasCanvas: ve.hasCanvas || null,
+      hasMask: ve.hasMask || null,
+      hasDub: ve.hasDub || null,
+      extendCount: ve.extendItems.length || null,
+      denoise: ve.denoise !== null ? ve.denoise : null,
+      diffDiffusion: ve.diffDiffusion || null,
+      facefix: ve.facefix || null,
     }))
     const record = {
       id: payload.id,

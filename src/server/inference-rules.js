@@ -507,7 +507,8 @@ export function analyzeSpectralCompatibility(input = {}) {
     if (!slg.error && slg.hasSlg) add('slg', M.spectralSlg)
 
     if (isToggleOn(params.remake)) add('spectral', M.spectralRemake)
-    if (isDiffDiffusionOn(params['diff-diffusion'])) add('spectral', M.spectralDiffDiffusion)
+    const diffDiffVal = input.diffDiffusion !== undefined ? input.diffDiffusion : params['diff-diffusion']
+    if (isDiffDiffusionOn(diffDiffVal)) add('spectral', M.spectralDiffDiffusion)
 
     // Every job submitted for a non-Ideogram repaint version is a redraw that
     // uploads body.canvas (see engine.js generateImage mode='redraw').

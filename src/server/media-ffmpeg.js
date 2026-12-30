@@ -29,6 +29,11 @@ export function normaliseMediaItems(items) {
 export function resolveReferenceAudioMode(choice, refMap) {
   const selected = String(choice || 'generate').trim().toLowerCase()
   if (selected === 'auto') return refMap.autoAudioMode
+  if (selected.startsWith('forced:')) {
+    const standaloneCount = (refMap && refMap.counts && Number(refMap.counts.audios)) || 0
+    if (refMap.forcedAllowed || standaloneCount === 1) return selected
+    throw new Error('不能沿用参考视频原声：' + (refMap.forcedReason || '请提供单条音频参考或带原声的单个参考视频'))
+  }
   if (selected === 'forced') {
     if (!refMap.forcedAllowed) {
       throw new Error('不能沿用参考视频原声：' + (refMap.forcedReason || '当前参考素材不满足条件'))
@@ -56,7 +61,8 @@ export function referenceMapPromptText(refMap, audioMode) {
     }
     lines.push(line)
   }
-  if (refMap.forcedAllowed && audioMode === 'forced') {
+  const isForcedAudio = audioMode === 'forced' || String(audioMode || '').startsWith('forced:')
+  if (refMap.forcedAllowed && isForcedAudio) {
     const audioTrack = refMap.audioTracks.find((track) => track.kind === 'video')
     if (audioTrack) {
       lines.push('- 原声复用：' + audioTrack.sourceLabel + ' 的参考原声 ' + audioTrack.label
@@ -71,7 +77,7 @@ export function referenceMapPromptText(refMap, audioMode) {
   lines.push('- 用户说“额外音频”“下面音频”时，只能使用清单中标注为“额外添加的音频”的标签，不能改用视频的参考原声标签。')
   lines.push('- 参考视频自带的声音已经占用引用标签；下面额外音频从后续编号开始，不要把下面第一个额外音频默认写成 <Audio 1>。')
   lines.push('- 参考视频的原声是独立编号的音频标签，不能假设 <Video N> 与 <Audio N> 编号相同。')
-  if (audioMode === 'forced') {
+  if (isForcedAudio) {
     lines.push('- 当前音频模式是 forced（沿用原声）：不要写 (S1) 或 <d> 新对白标签；把对应 <Audio N> 标为原声复用/fully_copy，并让嘴型与保留的原声同步。')
   } else if (audioMode === 'generate') {
     lines.push('- 当前音频模式是 generate（生成音频）：新对白使用 (S1) 和 <d> 标签；如果引用了音频标签，明确它是音色参考还是原始音轨。')
@@ -104,7 +110,8 @@ export function validatePromptReferenceTags(text, refMap, audioMode) {
     || /第(?:一|1)个?\s*(?:额外(?:添加的)?|独立)\s*音频/.test(promptText)) {
     issues.push('提示词里仍有“参考视频N / 槽N / 下面第一个音频”这类界面说法，Tela 只识别引用标签')
   }
-  if (audioMode === 'forced' && (/\((S\d+)\)/.test(String(text || '')) || /<\s*d\s*>/i.test(String(text || '')))) {
+  const isForcedAudio = audioMode === 'forced' || String(audioMode || '').startsWith('forced:')
+  if (isForcedAudio && !String(audioMode || '').includes(':') && (/\((S\d+)\)/.test(String(text || '')) || /<\s*d\s*>/i.test(String(text || '')))) {
     issues.push('当前为沿用原声模式，但提示词里出现了 (S1) 或 <d> 新对白标签')
   }
   return [...new Set(issues)]

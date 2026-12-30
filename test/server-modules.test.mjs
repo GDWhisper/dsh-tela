@@ -2203,3 +2203,177 @@ test('GAP-P1-5: ControlNet-Union, RefMod, and Dials ecology service, validation,
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('GAP-P1-6: video inpaint (canvas/mask/facefix), dub, audio=forced:START-END, and extend dispatch', async () => {
+  const { createEngineService } = await import('../src/server/engine.js')
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-p16-'))
+  const origFetch = globalThis.fetch
+
+  try {
+    const canvasMp4 = path.join(tmpDir, 'canvas.mp4')
+    const maskPng = path.join(tmpDir, 'mask.png')
+    const dubMp4 = path.join(tmpDir, 'dub.mp4')
+    const extMp4 = path.join(tmpDir, 'ext.mp4')
+    await fsp.writeFile(canvasMp4, Buffer.alloc(64))
+    await fsp.writeFile(maskPng, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    await fsp.writeFile(dubMp4, Buffer.alloc(64))
+    await fsp.writeFile(extMp4, Buffer.alloc(64))
+
+    const ctx = {
+      env: { TELA_EXE: '', MODEL_ROOT: tmpDir },
+      paths: { models: tmpDir, comfy: '' },
+      state: { PORT: 18998, detection: { exe: '' }, DIAG_FILE: '', engineStartPending: 0 },
+      jobs: new Map(),
+      engine: { child: { pid: 1 }, adopted: false, session: { modelRoots: [tmpDir], pageId: 'fl', kind: 'standard', checkpoint: '' } },
+      engineBase: () => 'http://127.0.0.1:18998',
+      services: {},
+    }
+    ctx.services.configStore = {
+      readConfig: async () => ({ schemaVersion: 2, pageConfigs: { fl: { activeVersionId: '', versions: [] } }, engineOptions: { extraArgs: '' } }),
+      writeConfig: async () => {},
+    }
+    ctx.services.telemetry = { pushLog: () => {}, pushState: () => {}, diag: () => {}, sampleSystem: async () => ({}) }
+    ctx.services.history = { recordHistory: async () => {}, newHistoryId: () => 'h_p16' }
+    ctx.services.upscale = { isSeedvrParentDir: () => false, upscaleModelInfo: () => ({}), readUpscaleMeta: async () => ({}), upscales: new Map(), upscaleQueue: [] }
+    ctx.services.mediaFfmpeg = { buildReferenceMap: async () => ({ forcedAllowed: true, autoAudioMode: 'forced', items: [], audioTracks: [], counts: { images: 0, videos: 1, audios: 0 } }) }
+    ctx.services.modelConfig = createModelConfigService(ctx)
+    ctx.services.engine = createEngineService(ctx)
+
+    // 1. Multipart inpaint + mask + denoise + diff-diffusion + facefix + forced:START-END
+    let lastBody = null
+    globalThis.fetch = async (url, init) => {
+      lastBody = init.body
+      return { ok: true, status: 200, json: async () => ({ id: 'job_p16_1', size: '512x512', frames: 73, seconds: 3.0 }) }
+    }
+    await ctx.services.engine.submitJob({
+      page: 'ref',
+      prompt: 'inpaint video',
+      size: '512x512',
+      frames: 73,
+      canvas: canvasMp4,
+      mask: maskPng,
+      maskInvert: true,
+      maskGrow: 12,
+      maskFeather: 6,
+      denoise: 0.7,
+      diffDiffusion: 'on',
+      facefix: true,
+      audio: 'forced:0.5-2.0',
+    })
+    assert.ok(lastBody instanceof FormData)
+    assert.ok(lastBody.get('canvas'))
+    assert.ok(lastBody.get('mask'))
+    assert.equal(lastBody.get('mask_invert'), 'true')
+    assert.equal(lastBody.get('mask_grow'), '12')
+    assert.equal(lastBody.get('mask_feather'), '6')
+    assert.equal(lastBody.get('denoise'), '0.7')
+    assert.equal(lastBody.get('facefix'), 'true')
+    assert.equal(lastBody.get('audio'), null, 'multipart audio field must not be set directly')
+    const opts1 = JSON.parse(lastBody.get('options'))
+    assert.ok(opts1.includes('audio=forced:0.5-2'))
+    assert.ok(opts1.includes('diff-diffusion=on'))
+
+    // 2. JSON extend-with-modifiers sends data URI + :39:at=51:tail:soft
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'extend clip',
+      size: '512x512',
+      frames: 124,
+      extend: [{ path: extMp4, frames: 39, at: 51, anchor: 'tail', soft: true }],
+    })
+    const parsed = JSON.parse(lastBody)
+    assert.ok(Array.isArray(parsed.extend) && parsed.extend.length === 1)
+    assert.match(parsed.extend[0], /^data:video\/mp4;base64,.*:39:at=51:tail:soft$/)
+
+    // 3. dub conflicts rejected upfront
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: 'bad dub',
+        size: '512x512',
+        frames: 73,
+        dub: dubMp4,
+        canvas: canvasMp4,
+      }),
+      /dub 不能与 canvas 同用/,
+    )
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: 'bad dub forced',
+        size: '512x512',
+        frames: 73,
+        dub: dubMp4,
+        audio: 'forced',
+      }),
+      /全片 audio=forced/,
+    )
+
+    // 4. Valid dub with audio=generate dispatches dub multipart field
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'good dub',
+      size: '512x512',
+      frames: 73,
+      dub: dubMp4,
+      audio: 'generate',
+    })
+    assert.ok(lastBody instanceof FormData)
+    assert.ok(lastBody.get('dub'))
+
+    // 5. .safetensors extend-with-modifiers emits application/x-safetensors MIME
+    const extLatent = path.join(tmpDir, 'seg.safetensors')
+    await fsp.writeFile(extLatent, Buffer.alloc(64))
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'extend latent',
+      size: '512x512',
+      frames: 124,
+      extend: [{ path: extLatent, frames: 39, at: 51, soft: true }],
+    })
+    const latentJson = JSON.parse(lastBody)
+    assert.match(latentJson.extend[0], /^data:application\/x-safetensors;base64,.*:39:at=51:soft$/)
+
+    // 6. ref page: forced:START-END allowed with standalone audio ref; dub + auto resolves to generate
+    const wavPath = path.join(tmpDir, 'voice.wav')
+    await fsp.writeFile(wavPath, Buffer.alloc(64))
+    ctx.services.mediaFfmpeg = {
+      buildReferenceMap: async () => ({
+        forcedAllowed: false,
+        forcedReason: '没有参考视频',
+        autoAudioMode: 'forced',
+        items: [],
+        audioTracks: [],
+        counts: { images: 0, videos: 0, audios: 1 },
+      }),
+    }
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'ref',
+      prompt: 'audio window on standalone wav',
+      size: '512x512',
+      frames: 73,
+      audios: [wavPath],
+      audio: 'forced:0.5-2',
+    })
+    assert.ok(JSON.parse(lastBody.get('options')).includes('audio=forced:0.5-2'))
+
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'ref',
+      prompt: 'dub auto defaults to generate',
+      size: '512x512',
+      frames: 73,
+      dub: dubMp4,
+      audio: 'auto',
+    })
+    assert.ok(JSON.parse(lastBody.get('options')).includes('audio=generate'))
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

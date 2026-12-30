@@ -730,6 +730,8 @@ const freshShotId = () => 's' + (++shotCounter) + Date.now().toString(36) + Math
   ratio: '9:16', mp: 1, audio, manual: false, sizeText: '', framesText: '',
   latentSplit: '4+2', latentScale: '2', pins: '', refMods: {},
   control: '', controlnetStrength: '', controlnetStart: '', controlnetEnd: '', refmodItems: [], dialItems: [],
+  audioWindowStart: '', audioWindowEnd: '', canvas: '', mask: '', maskInvert: false, maskGrow: '', maskFeather: '',
+  denoise: '', diffDiffusion: '', facefix: false, dub: '', extendItems: [],
   ...emptySlotMap(REFERENCE_SLOT_KEYS),
   ...emptySlotMap(AUDIO_SLOT_KEYS),
   })
@@ -740,6 +742,8 @@ const reviveShot = (shot) => Object.assign(
     pins: '',
     refMods: {},
     control: '', controlnetStrength: '', controlnetStart: '', controlnetEnd: '', refmodItems: [], dialItems: [],
+    audioWindowStart: '', audioWindowEnd: '', canvas: '', mask: '', maskInvert: false, maskGrow: '', maskFeather: '',
+    denoise: '', diffDiffusion: '', facefix: false, dub: '', extendItems: [],
     ...emptySlotMap(REFERENCE_SLOT_KEYS),
     ...emptySlotMap(AUDIO_SLOT_KEYS),
   },

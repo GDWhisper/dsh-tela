@@ -3,6 +3,7 @@ import React from 'react'
 import { h, uiLang, useUiLang, brandTitle, brandDescription, translateString } from './i18n/runtime.js'
 import { ensureStyles } from './styles/workbench-styles.js'
 import { getSlotDims, setSlotDims, clearSlotDims, clearShotDims } from './slot-dims.js'
+import { isLatentFile } from '../server/video-edit-rules.js'
 import {
   PROMPT_PREF_KEY,
   PROMPT_GROUP_IDS,
@@ -1035,6 +1036,7 @@ return Boolean(
     if (!form || !Array.isArray(form.shots)) return
     const needsFix = form.shots.some((shot) => {
       if (shot.audio !== 'forced') return false
+      if (shot.dub) return true
       const map = buildTelaReferenceLabels(shot, videoAudioMeta)
       return !map.forcedAllowed
     })
@@ -1043,6 +1045,10 @@ return Boolean(
       let changed = false
       const shots = prev.shots.map((shot) => {
         if (shot.audio !== 'forced') return shot
+        if (shot.dub) {
+          changed = true
+          return Object.assign({}, shot, { audio: 'generate' })
+        }
         const map = buildTelaReferenceLabels(shot, videoAudioMeta)
         if (map.forcedAllowed) return shot
         changed = true
@@ -3307,19 +3313,40 @@ return Boolean(
       : undefined
     const refmodItems = Array.isArray(shot.refmodItems) && shot.refmodItems.length ? shot.refmodItems : undefined
     const dialItems = Array.isArray(shot.dialItems) && shot.dialItems.length ? shot.dialItems : undefined
+    const winStart = String(shot.audioWindowStart ?? '').trim()
+    const winEnd = String(shot.audioWindowEnd ?? '').trim()
+    const audioValue = (winStart !== '' || winEnd !== '')
+      ? `forced:${winStart}-${winEnd}`
+      : shot.audio
+    const extendItems = Array.isArray(shot.extendItems) && shot.extendItems.length
+      ? shot.extendItems.filter((e) => e && String(e.path || '').trim())
+      : undefined
+    const canvasActive = Boolean(shot.canvas)
+    const canvasMediaMaskOk = canvasActive && !isLatentFile(shot.canvas)
+    const maskActive = canvasMediaMaskOk && Boolean(shot.mask)
     await ensureEngineForPage(pageId)
   await call('POST', '/jobs', {
 name: shot.name || (defaultNamePrefix(tab === 'ref' ? 'ref' : 'fl') + shortStamp()),
 source: shot.id,
 page: pageId,
 first: shot.first, last: shot.last, prompt: shot.prompt,
-      size: sizeFor(shot), frames: framesFor(shot), seed: shot.seed, audio: shot.audio,
+      size: sizeFor(shot), frames: framesFor(shot), seed: shot.seed, audio: audioValue,
       latentSplit, latentScale: shot.latentScale || '2',
       pins: pins || undefined,
       control: shot.control || undefined,
       controlnetConfig,
       refmods: refmodItems,
       dials: dialItems,
+      canvas: canvasActive ? shot.canvas : undefined,
+      mask: maskActive ? shot.mask : undefined,
+      maskInvert: maskActive ? Boolean(shot.maskInvert) : undefined,
+      maskGrow: maskActive && String(shot.maskGrow ?? '').trim() !== '' ? shot.maskGrow : undefined,
+      maskFeather: maskActive && String(shot.maskFeather ?? '').trim() !== '' ? shot.maskFeather : undefined,
+      denoise: canvasActive && String(shot.denoise ?? '').trim() !== '' ? shot.denoise : undefined,
+      diffDiffusion: canvasActive && shot.diffDiffusion ? shot.diffDiffusion : undefined,
+      facefix: maskActive && shot.facefix ? true : undefined,
+      dub: shot.dub || undefined,
+      extend: extendItems,
       refs, audios,
     })
     flash(new Date().toLocaleTimeString() + ' · 已提交「' + (shot.name || ('片段 ' + (form.shots.indexOf(shot) + 1))) + '」')

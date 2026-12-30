@@ -13,6 +13,9 @@ export function createDynamicRules(translateString) {
     [/^蒙版文件不存在：([\s\S]+)$/, (match) => 'Mask file does not exist: ' + match[1]],
     [/^tela refmod 退出码 (-?\d+)(?:（提示：主引擎正在占用显存，请先停止引擎后再烘焙 RefMod）)?$/, (match) => 'tela refmod exited with code ' + match[1] + (/主引擎正在占用显存/.test(match[0]) ? ' (stop the main engine if VRAM is full before baking a RefMod)' : '')],
     [/^([\s\S]+?)（提示：主引擎正在占用显存，请先停止引擎后再烘焙 RefMod）$/, (match) => translateString(match[1], false) + ' (stop the main engine if VRAM is full before baking a RefMod)'],
+    [/^音频锁定起点（([^）]+)）超出输出视频时长（([^）]+)）$/, (match) => 'Audio lock start (' + match[1] + ') is at or past output duration (' + match[2] + ')'],
+    [/^extend 修饰符重复：([\s\S]+)$/, (match) => 'Duplicate extend modifier: ' + match[1]],
+    [/^extend 未知修饰符：([\s\S]+)$/, (match) => 'Unknown extend modifier: ' + match[1]],
     // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
     // messages that contain '；' internally are translated whole via EN_DICT.
     [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '
