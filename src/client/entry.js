@@ -516,6 +516,7 @@ return Boolean(
   const [remakeGuideW, setRemakeGuideW] = React.useState(() => readRemakeDraft().width || 0)
   const [remakeGuideH, setRemakeGuideH] = React.useState(() => readRemakeDraft().height || 0)
   const [remakeRefs, setRemakeRefs] = React.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4))
+  const [remakeRefmods, setRemakeRefmods] = React.useState([])
   const [remakePrompt, setRemakePrompt] = React.useState(() => readRemakeDraft().prompt || '')
   const [remakeIdea, setRemakeIdea] = React.useState(() => readRemakeDraft().idea || '')
   const [remakeSkillNotes, setRemakeSkillNotes] = React.useState(() => readRemakeDraft().skillNotes || '')
@@ -3294,6 +3295,18 @@ return Boolean(
     }).filter(Boolean)
     const audios = AUDIO_SLOT_KEYS.map((key) => shot[key]).filter(Boolean)
     const pins = String(shot.pins || '').trim()
+    const hasCnOverrides = String(shot.controlnetStrength ?? '') !== ''
+      || String(shot.controlnetStart ?? '') !== ''
+      || String(shot.controlnetEnd ?? '') !== ''
+    const controlnetConfig = (shot.control && hasCnOverrides)
+      ? {
+          strength: String(shot.controlnetStrength ?? '') !== '' ? shot.controlnetStrength : undefined,
+          start: String(shot.controlnetStart ?? '') !== '' ? shot.controlnetStart : undefined,
+          end: String(shot.controlnetEnd ?? '') !== '' ? shot.controlnetEnd : undefined,
+        }
+      : undefined
+    const refmodItems = Array.isArray(shot.refmodItems) && shot.refmodItems.length ? shot.refmodItems : undefined
+    const dialItems = Array.isArray(shot.dialItems) && shot.dialItems.length ? shot.dialItems : undefined
     await ensureEngineForPage(pageId)
   await call('POST', '/jobs', {
 name: shot.name || (defaultNamePrefix(tab === 'ref' ? 'ref' : 'fl') + shortStamp()),
@@ -3303,6 +3316,10 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       size: sizeFor(shot), frames: framesFor(shot), seed: shot.seed, audio: shot.audio,
       latentSplit, latentScale: shot.latentScale || '2',
       pins: pins || undefined,
+      control: shot.control || undefined,
+      controlnetConfig,
+      refmods: refmodItems,
+      dials: dialItems,
       refs, audios,
     })
     flash(new Date().toLocaleTimeString() + ' · 已提交「' + (shot.name || ('片段 ' + (form.shots.indexOf(shot) + 1))) + '」')
@@ -3615,7 +3632,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     promptProfilesForGroup, refresh, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt,
     remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH,
     remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt,
-    remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
+    remakePromptBusy, remakeRefs, remakeRefmods, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
     remakeUpload, removeImageEditSlot, removeImageRedrawRefSlot, removeLongSegment, removeShot,
     renderTaskPanel, replaceImageEditRef, replaceImageRedrawRef, run, runPrompt,
     saveCustomProvider, saveLlmSelection, savePresetForm, saveSettings, sceneActiveRef,
@@ -3637,7 +3654,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setPresetTextEncoder, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt,
     setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH,
     setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen,
-    setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeSkillNotes, setRemakeTool,
+    setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeRefmods, setRemakeSkillNotes, setRemakeTool,
     setRemakeToolResult, setRemakeUpload, setSceneActiveRef, setSceneAspect, setSceneFps,
     setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW,
     setSceneRefs, setSceneSeconds, setSceneUpload, setSelected, setSettingsForm, setTab,

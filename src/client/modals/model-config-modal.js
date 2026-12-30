@@ -13,6 +13,7 @@ import {
 } from '../api.js'
 import { button, field, ConfirmDialog } from '../components/primitives.js'
 import { analyzeSpectralCompatibility, LIGHTX2V_KNOTS } from '../../server/inference-rules.js'
+import { EcologyModelSection } from '../components/ecology-controls.js'
 
 function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
   const [pageId, setPageId] = React.useState(initialPageId || 'fl')
@@ -2083,6 +2084,13 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       sigmaSection,
       specializedScheduleSection,
       nativeInferenceSection,
+      h(EcologyModelSection, {
+        pageId,
+        kind: draft.kind,
+        draft,
+        saving,
+        onPatchDraft: (patch) => touch(Object.assign({}, draft, patch)),
+      }),
       migrationRow,
       confirmRows,
       issueRows,

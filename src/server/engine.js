@@ -44,6 +44,16 @@ import {
   LIGHTX2V_KNOTS,
 } from './inference-rules.js'
 import {
+  buildControlNetSpec,
+  validateControlNetSchedule,
+  checkControlNetCompatibility,
+  isControlMediaFile,
+  validateRefModList,
+  buildRefModSpec,
+  validateDialList,
+  buildDialSpec,
+} from './ecology-rules.js'
+import {
   validateRefItems,
   validatePinsSpec,
   buildRefJsonItem,
@@ -1028,6 +1038,10 @@ export function createEngineService(ctx) {
       launchSignature: engineLaunchSignature(resources, engineOptions),
       latentRoot: target.latentRoot || '',
       modelRoots: [...new Set([paths.models, target.latentRoot || paths.comfy, MODEL_ROOT].filter(Boolean))],
+      controlnet: (target.version && target.version.files && target.version.files.controlnet) || '',
+      controlnetConfig: (target.version && target.version.controlnetConfig) || { strength: 1, start: 0, end: 1 },
+      refmods: (target.version && Array.isArray(target.version.refmods)) ? target.version.refmods : [],
+      dials: (target.version && Array.isArray(target.version.dials)) ? target.version.dials : [],
       startedAt: Date.now(),
       served: '',
     }
@@ -1327,10 +1341,108 @@ export function createEngineService(ctx) {
     const size = String(input.size || '736x1312').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
     const latentSpec = await buildLatentJobSpec(engine.session, size, input)
     const chainedUpscaler = await resolveChainedUpscalerSpec(input, { latentActive: Boolean(latentSpec) })
+    const jobSession = engine.session || {}
+    const jobPageId = String(jobSession.pageId || input.page || '')
+    const jobKind = String(jobSession.kind || '')
+    const jobIdeogram = jobKind === 'ideogram4'
+    const jobConfig = await services.configStore.readConfig().catch(() => ({}))
+    const jobVersion = jobSession.pageId && services.modelConfig
+      ? services.modelConfig.pageVersionFor(jobConfig, jobSession.pageId, jobSession.versionId)
+      : null
+    const jobPresetParams = jobVersion && jobSession.pageId
+      ? presetLinesToParams(versionPresetLines(jobSession.pageId, jobVersion))
+      : {}
+    const jobEngineOpts = await resolveEngineOptions()
+    const jobEffectiveParams = Object.assign(
+      {},
+      jobPresetParams,
+      extraArgsInferenceParams(jobEngineOpts && jobEngineOpts.extraArgs),
+    )
+
+    // ControlNet-Union per-job resolution (bare_model_id + upload_only control media).
+    const controlMediaPath = String(input.control || '').trim()
+    const explicitControlnet = input.controlnet !== undefined ? String(input.controlnet || '').trim() : null
+    const controlnetFile = explicitControlnet !== null ? explicitControlnet : String((jobVersion && jobVersion.files && jobVersion.files.controlnet) || jobSession.controlnet || '').trim()
+    const controlnetActive = Boolean(controlMediaPath) || Boolean(explicitControlnet)
+    let controlnetSpec = ''
+    if (controlnetActive) {
+      if (explicitControlnet !== null && explicitControlnet !== '' && !isBareAssetSpec(explicitControlnet, false)) {
+        throw Object.assign(new Error('ControlNet 权重名称不合法，须为 model_patches/ 下的裸文件名'), { status: 400, statusCode: 400 })
+      }
+      if (controlMediaPath && !isControlMediaFile(controlMediaPath)) {
+        throw Object.assign(new Error('ControlNet 控制素材格式不受支持（仅支持 png/jpg/jpeg/webp/bmp 图片或 mp4/mov/mkv/webm/avi 视频）'), { status: 400, statusCode: 400 })
+      }
+      const rawCnCfg = input.controlnetConfig && typeof input.controlnetConfig === 'object'
+        ? input.controlnetConfig
+        : ((jobVersion && jobVersion.controlnetConfig) || jobSession.controlnetConfig || {})
+      const cnSchedule = validateControlNetSchedule(rawCnCfg)
+      if (!cnSchedule.ok) {
+        throw Object.assign(new Error(cnSchedule.error), { status: 400, statusCode: 400 })
+      }
+      const jobLoras = (jobVersion && Array.isArray(jobVersion.loras)) ? jobVersion.loras : []
+      const hasRefLora = jobLoras.some((l) => l && l.path && String(l.apply || '').toLowerCase() === 'ref')
+      const effDitQuant = effectiveServeQuantMap(jobPageId, jobVersion, jobEngineOpts).dit || ''
+      const jobFacefix = input.facefix === true || input.facefix === 'on'
+        || (input.params && ['on', '1', 'true'].includes(String(input.params.facefix || '').toLowerCase()))
+      let isUnprunedCheckpoint = false
+      if (jobSession.checkpoint && services.modelConfig && typeof services.modelConfig.inspectSafetensors === 'function' && existsSync(jobSession.checkpoint)) {
+        const ckInfo = await services.modelConfig.inspectSafetensors(jobSession.checkpoint)
+        if (ckInfo && ckInfo.ok && Array.isArray(ckInfo.tensorKeys) && ckInfo.tensorKeys.length > 0) {
+          isUnprunedCheckpoint = !ckInfo.tensorKeys.some((k) => k === 'adaln_t_table' || k.endsWith('.adaln_t_table'))
+        }
+      }
+      const cnCompat = checkControlNetCompatibility({
+        active: Boolean(controlnetFile),
+        hasControlMedia: Boolean(controlMediaPath),
+        requireMedia: Boolean(controlnetFile),
+        pageId: jobPageId,
+        kind: jobKind,
+        ideogram: jobIdeogram,
+        ditQuant: effDitQuant,
+        checkpointPath: jobSession.checkpoint || '',
+        isUnprunedCheckpoint,
+        hasRefLora,
+        hasCanvas: Boolean(input.canvas),
+        hasMask: Boolean(input.mask),
+        facefix: jobFacefix,
+        hasDub: Boolean(input.dub),
+        latentActive: Boolean(latentSpec),
+        latentMode: jobVersion && jobVersion.kind === 'latent' ? (normaliseLatentMode(jobVersion.latentMode) || 'split') : '',
+        params: jobEffectiveParams,
+      })
+      if (!cnCompat.ok) {
+        throw Object.assign(new Error(cnCompat.errors.join('；')), { status: 400, statusCode: 400 })
+      }
+      controlnetSpec = buildControlNetSpec(controlnetFile, cnSchedule.normalized)
+      if (!controlnetSpec) {
+        throw Object.assign(new Error('ControlNet 权重名称不合法，须为 model_patches/ 下的裸文件名'), { status: 400, statusCode: 400 })
+      }
+    }
+
+    // RefMod & Dials per-job resolution (bare_model_id HTTP options; no restart needed).
+    const rawRefmods = input.refmods !== undefined
+      ? (Array.isArray(input.refmods) ? input.refmods : (input.refmods ? [input.refmods] : []))
+      : ((jobVersion && Array.isArray(jobVersion.refmods)) ? jobVersion.refmods : (Array.isArray(jobSession.refmods) ? jobSession.refmods : []))
+    const refmodCheck = validateRefModList(rawRefmods, { isIdeogram: jobIdeogram })
+    if (!refmodCheck.ok) {
+      throw Object.assign(new Error(refmodCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    const refmodSpecs = refmodCheck.normalized.map((item) => buildRefModSpec(item)).filter(Boolean)
+
+    const rawDials = input.dials !== undefined
+      ? (Array.isArray(input.dials) ? input.dials : (input.dials ? [input.dials] : []))
+      : ((jobVersion && Array.isArray(jobVersion.dials)) ? jobVersion.dials : (Array.isArray(jobSession.dials) ? jobSession.dials : []))
+    const dialCheck = validateDialList(rawDials, { isIdeogram: jobIdeogram })
+    if (!dialCheck.ok) {
+      throw Object.assign(new Error(dialCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    const dialSpecs = dialCheck.normalized.map((item) => buildDialSpec(item)).filter(Boolean)
+
     await assertInferenceParamsForJob({
-      pageId: (engine.session && engine.session.pageId) || input.page || '',
-      kind: (engine.session && engine.session.kind) || '',
+      pageId: jobPageId,
+      kind: jobKind,
       latentUpscalerActive: latentSpec ? true : undefined,
+      controlnet: controlnetSpec || undefined,
     })
     const framesValue = String(input.frames || 362)
     // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
@@ -1390,10 +1502,15 @@ export function createEngineService(ctx) {
     let requestBody
     let requestHeaders
 
+    const jobOptions = ['audio=' + audioMode]
+    if (controlnetSpec) jobOptions.push('controlnet=' + controlnetSpec)
+    for (const rm of refmodSpecs) jobOptions.push('refmod=' + rm)
+    for (const dl of dialSpecs) jobOptions.push('dial=' + dl)
+
     if (refCheck.hasModifiers) {
       // Pre-check estimated base64 JSON payload size via stat before reading files into memory.
       let rawTotalBytes = 0
-      for (const file of [input.first, input.last, ...refCheck.images.map((i) => i.path), ...refCheck.videos.map((v) => v.path), ...allAudios.map((a) => a.path)]) {
+      for (const file of [input.first, input.last, controlMediaPath, ...refCheck.images.map((i) => i.path), ...refCheck.videos.map((v) => v.path), ...allAudios.map((a) => a.path)]) {
         if (!file) continue
         const st = await fsp.stat(file)
         rawTotalBytes += st.size
@@ -1408,12 +1525,12 @@ export function createEngineService(ctx) {
         size,
         frames: framesValue,
         seed,
-        options: ['audio=' + audioMode],
+        options: jobOptions,
       }
       if (latentSpec) jsonBody.latent_upscaler = latentSpec
       if (chainedUpscaler.spec) jsonBody.upscaler = chainedUpscaler.spec
       if (pinsValue) jsonBody.pins = pinsValue
-      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
+      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last], ['control', controlnetSpec ? controlMediaPath : '']]) {
         if (!file) continue
         const bytes = await fsp.readFile(file)
         jsonBody[field] = `data:${refMediaMime(file)};base64,${bytes.toString('base64')}`
@@ -1459,14 +1576,14 @@ export function createEngineService(ctx) {
       if (chainedUpscaler.spec) form.set('upscaler', chainedUpscaler.spec)
       form.set('frames', framesValue)
       form.set('seed', seed)
-      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
+      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last], ['control', controlnetSpec ? controlMediaPath : '']]) {
         if (!file) continue
         const bytes = await fsp.readFile(file)
-        form.append(field, new Blob([bytes]), path.basename(file))
+        form.append(field, new Blob([bytes], field === 'control' ? { type: refMediaMime(file) } : undefined), path.basename(file))
       }
       // Tela's multipart parser treats a form field named "audio" as an audio ref
       // file, not as the audio mode. Pass the mode through its options list instead.
-      form.set('options', JSON.stringify(['audio=' + audioMode]))
+      form.set('options', JSON.stringify(jobOptions))
       if (pinsValue) form.set('pins', pinsValue)
       for (const item of [...refCheck.images, ...refCheck.videos, ...allAudios]) {
         const bytes = await fsp.readFile(item.path)
@@ -1498,6 +1615,9 @@ export function createEngineService(ctx) {
       refCount: allRefs.length || null,
       audioRefCount: allAudios.length || null,
       pins: pinsValue || '',
+      controlnetSpec: controlnetSpec || '',
+      refmods: refmodSpecs.length ? refmodSpecs : null,
+      dials: dialSpecs.length ? dialSpecs : null,
     }))
     const record = {
       id: payload.id,
@@ -2010,6 +2130,33 @@ export function createEngineService(ctx) {
     })
     const session = engine.session || {}
     const imagePageId = imagePageIdForMode(mode)
+    const imageIdeogram = session.kind === 'ideogram4'
+    const imageCfg = services.configStore && typeof services.configStore.readConfig === 'function'
+      ? await services.configStore.readConfig().catch(() => ({}))
+      : {}
+    const imageVersion = session.pageId && services.modelConfig && typeof services.modelConfig.pageVersionFor === 'function'
+      ? services.modelConfig.pageVersionFor(imageCfg, session.pageId, session.versionId)
+      : null
+    const rawImageRefmods = input.refmods !== undefined
+      ? (Array.isArray(input.refmods) ? input.refmods : (input.refmods ? [input.refmods] : []))
+      : ((imageVersion && Array.isArray(imageVersion.refmods)) ? imageVersion.refmods : (Array.isArray(session.refmods) ? session.refmods : []))
+    const imageRefmodCheck = validateRefModList(rawImageRefmods, { isIdeogram: imageIdeogram })
+    if (!imageRefmodCheck.ok) {
+      throw Object.assign(new Error(imageRefmodCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    const imageRefmodSpecs = imageRefmodCheck.normalized.map((item) => buildRefModSpec(item)).filter(Boolean)
+    const rawImageDials = input.dials !== undefined
+      ? (Array.isArray(input.dials) ? input.dials : (input.dials ? [input.dials] : []))
+      : ((imageVersion && Array.isArray(imageVersion.dials)) ? imageVersion.dials : (Array.isArray(session.dials) ? session.dials : []))
+    const imageDialCheck = validateDialList(rawImageDials, { isIdeogram: imageIdeogram })
+    if (!imageDialCheck.ok) {
+      throw Object.assign(new Error(imageDialCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    const imageDialSpecs = imageDialCheck.normalized.map((item) => buildDialSpec(item)).filter(Boolean)
+    const imageEcoOptions = [
+      ...imageRefmodSpecs.map((rm) => 'refmod=' + rm),
+      ...imageDialSpecs.map((dl) => 'dial=' + dl),
+    ]
     const imageParams = compactObject(Object.assign({}, session.paramsSummary || {}, {
       pageId: imagePageId,
       denoise: denoise !== null ? denoise : null,
@@ -2022,6 +2169,8 @@ export function createEngineService(ctx) {
       snapbackSilentNoop: snapbackInfo && snapbackInfo.silentNoop ? true : null,
       upscalerSpec: chainedUpscaler.spec || '',
       upscalerLabel: chainedUpscaler.label || '',
+      refmods: imageRefmodSpecs.length ? imageRefmodSpecs : null,
+      dials: imageDialSpecs.length ? imageDialSpecs : null,
       refCount: mode === 'edit' ? sources.length : (extraRefs.length || null),
     }))
     const startedAt = Date.now()
@@ -2032,10 +2181,11 @@ export function createEngineService(ctx) {
     let buffers
     try {
       if (mode === 'text') {
+        const textBody = imageEcoOptions.length ? { ...fields, options: imageEcoOptions } : fields
         response = await fetch(`${engineBase()}/v1/images/generations`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(fields),
+          body: JSON.stringify(textBody),
           signal: AbortSignal.timeout(600000),
         })
       } else if (mode === 'redraw') {
@@ -2045,6 +2195,7 @@ export function createEngineService(ctx) {
         const imageDataUri = (image) => 'data:' + (image.type || 'image/png') + ';base64,'
           + Buffer.from(image.bytes).toString('base64')
         const body = { ...fields, canvas: imageDataUri(sources[0]) }
+        if (imageEcoOptions.length) body.options = imageEcoOptions
         if (denoise !== null) body.denoise = denoise
         if (facefix) body.facefix = true
         if (mask) {
@@ -2069,8 +2220,11 @@ export function createEngineService(ctx) {
             form.set(key, String(value))
           }
         }
-        if (snapbackOption) {
-          form.set('options', JSON.stringify([snapbackOption]))
+        const editOptions = []
+        if (snapbackOption) editOptions.push(snapbackOption)
+        editOptions.push(...imageEcoOptions)
+        if (editOptions.length) {
+          form.set('options', JSON.stringify(editOptions))
         }
         for (const source of sources) {
           form.append('image', new Blob([source.bytes], { type: source.type }), source.name)

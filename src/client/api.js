@@ -394,6 +394,7 @@ const MODEL_ROLE_LABELS = {
   dwdAdapter: 'DWD Adapter',
   latentUpscaler: '潜空间放大器',
   platoKey: 'Plato Key',
+  controlnet: 'ControlNet',
   upscaler: '超分模型',
   upscalerVae: '超分 VAE',
   lora: 'LoRA',
@@ -416,6 +417,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'audioVae', required: true },
       { role: 'dwdAdapter', required: true },
       { role: 'platoKey', required: false },
+      { role: 'controlnet', required: false },
     ]
   }
   if ((pageId === 'fl' || pageId === 'ref') && kind === 'latent') {
@@ -426,6 +428,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'audioVae', required: true },
       { role: 'latentUpscaler', required: false },
       { role: 'platoKey', required: false },
+      { role: 'controlnet', required: false },
     ]
   }
   if ((pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4') {
@@ -466,6 +469,16 @@ function editorFileRoles(pageId, kind) {
       { role: 'imageVae', required: true },
       { role: 'videoVae', required: true },
       { role: 'platoKey', required: false },
+    ]
+  }
+  if (pageId === 'fl' || pageId === 'ref') {
+    return [
+      { role: 'checkpoint', required: true },
+      { role: 'textEncoder', required: true },
+      { role: 'videoVae', required: true },
+      { role: 'audioVae', required: true },
+      { role: 'platoKey', required: false },
+      { role: 'controlnet', required: false },
     ]
   }
   return [
@@ -716,6 +729,7 @@ const freshShotId = () => 's' + (++shotCounter) + Date.now().toString(36) + Math
   id: freshShotId(), name: '', first: '', last: '', prompt: '', seconds: 15, seed: '-1',
   ratio: '9:16', mp: 1, audio, manual: false, sizeText: '', framesText: '',
   latentSplit: '4+2', latentScale: '2', pins: '', refMods: {},
+  control: '', controlnetStrength: '', controlnetStart: '', controlnetEnd: '', refmodItems: [], dialItems: [],
   ...emptySlotMap(REFERENCE_SLOT_KEYS),
   ...emptySlotMap(AUDIO_SLOT_KEYS),
   })
@@ -725,6 +739,7 @@ const reviveShot = (shot) => Object.assign(
   {
     pins: '',
     refMods: {},
+    control: '', controlnetStrength: '', controlnetStart: '', controlnetEnd: '', refmodItems: [], dialItems: [],
     ...emptySlotMap(REFERENCE_SLOT_KEYS),
     ...emptySlotMap(AUDIO_SLOT_KEYS),
   },

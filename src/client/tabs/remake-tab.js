@@ -7,17 +7,18 @@ import { button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { isTerminalJobStatus } from '../../server/job-cancel.js'
+import { RemakeRefModRow } from '../components/ecology-controls.js'
 
 export function renderRemakeTab(ctx) {
   const {
     engine, ensureEngineForPage, flash, modelPages, remakeActiveRef, remakeAspect, remakeBase,
     remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH,
     remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt,
-    remakePromptBusy, remakeRefs, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
+    remakePromptBusy, remakeRefs, remakeRefmods, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
     remakeUpload, renderTaskPanel, run, setPlaying, setRemakeActiveRef, setRemakeAspect,
     setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps,
     setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea,
-    setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs,
+    setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeRefmods,
     setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setZoom, state,
     workInProgress,
   } = ctx
@@ -79,7 +80,8 @@ export function renderRemakeTab(ctx) {
     const remakeFilled = remakeRows
       .map((row, index) => ({ row, index }))
       .filter((item) => item.row.path)
-    const refsDone = remakeFilled.length > 0
+    const activeRefmods = Array.isArray(remakeRefmods) ? remakeRefmods.filter((r) => r && String(r.id || '').trim()) : []
+    const refsDone = remakeFilled.length > 0 || activeRefmods.length > 0
     const pinnedRefs = remakeFilled.filter((item) => String(item.row.pin || '').trim()).length
     const promptDone = Boolean(remakePrompt.trim())
     // Tela v0.6.1 resamples any guide fps to 24 fps and rounds output frames up
@@ -216,10 +218,10 @@ export function renderRemakeTab(ctx) {
         flash(en ? 'Select a guide video first.' : '先选引导视频', c.warn)
         return
       }
-      if (!refsDone) {
+      if (!remakeFilled.length) {
         flash(en
-          ? 'Add at least one reference image.'
-          : '至少放 1 张参考图。', c.warn)
+          ? 'Add at least one reference image for AI prompt reading.'
+          : 'AI 读图生成提示词需要至少放 1 张参考图。', c.warn)
         return
       }
       const idea = remakeIdea.trim()
@@ -265,7 +267,7 @@ export function renderRemakeTab(ctx) {
     const submit = () => run(async () => {
       if (remakePromptBusy) throw new Error('AI 正在生成提示词，请等它完成后再提交')
       if (!remakeGuide) throw new Error('先选引导视频')
-      if (!refsDone) throw new Error('至少放 1 张参考图')
+      if (!refsDone) throw new Error('至少放 1 张参考图或选择 1 个视觉 RefMod')
       if (!remakePrompt.trim()) throw new Error('提示词是空的')
       if (!guideSeconds && !guideFrames) throw new Error('读不到引导视频的时长或帧数')
       // Target frames align to 17k+5 from resampled 24 fps duration (no +0.1 inflation
@@ -309,6 +311,7 @@ export function renderRemakeTab(ctx) {
         seed: '-1',
         audio: 'forced',
         pins: pins || undefined,
+        refmods: activeRefmods.length ? activeRefmods : undefined,
         refs: remakeFilled.map((item) => item.row.path).concat([remakeGuide]),
       })
       await ensureEngineForPage('remake')
@@ -548,6 +551,11 @@ export function renderRemakeTab(ctx) {
             : '可放 1–4 张，按填写顺序编号')),
       h('div', { className: 'tw-step-refs' },
         [0, 1, 2, 3].map(remakeRefSlot)),
+      h(RemakeRefModRow, {
+        value: remakeRefmods || [],
+        onChange: setRemakeRefmods,
+        disabled: remakePromptBusy,
+      }),
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: c.text2 } },
         h('button', {
           type: 'button', className: 'tw-prompt-quiet',

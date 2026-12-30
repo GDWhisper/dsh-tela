@@ -1848,3 +1848,358 @@ test('GAP-P1-1 & GAP-P1-2: RelayVSR metadata factor, HTTP standalone/chained ups
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('GAP-P1-5: ControlNet-Union, RefMod, and Dials ecology service, validation, and HTTP dispatch', async () => {
+  const { createEcologyService } = await import('../src/server/ecology.js')
+  const { createRoutes: createEcologyRoutes } = await import('../src/server/routes/ecology-routes.js')
+  const { CONTROLNET_REQUIRED_KEYS } = await import('../src/server/ecology-rules.js')
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  const { createEngineService } = await import('../src/server/engine.js')
+
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-p15-'))
+  const origFetch = globalThis.fetch
+  const writeHeaderFile = async (filePath, tensorKeys, metadata = {}) => {
+    await fsp.mkdir(path.dirname(filePath), { recursive: true })
+    const header = {}
+    if (Object.keys(metadata).length) header.__metadata__ = metadata
+    for (const key of tensorKeys) header[key] = { dtype: 'BF16', shape: [1], data_offsets: [0, 2] }
+    const headerBuf = Buffer.from(JSON.stringify(header), 'utf8')
+    const lenBuf = Buffer.alloc(8)
+    lenBuf.writeBigUInt64LE(BigInt(headerBuf.length), 0)
+    await fsp.writeFile(filePath, Buffer.concat([lenBuf, headerBuf, Buffer.alloc(16)]))
+  }
+
+  try {
+    const modelsDir = path.join(tmpDir, 'models')
+    const ckptPruned = path.join(modelsDir, 'diffusion_models', 'minimax_h3_fl2va_pruned_int8_convrot.safetensors')
+    const ckptUnpruned = path.join(modelsDir, 'diffusion_models', 'minimax_h3_fl2va_int8.safetensors')
+    const textEnc = path.join(modelsDir, 'text_encoders', 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors')
+    const vVae = path.join(modelsDir, 'vae', 'minimax_h3_video_vae_fp16.safetensors')
+    const aVae = path.join(modelsDir, 'vae', 'minimax_h3_audio_vae_fp16.safetensors')
+    const cnFile = path.join(modelsDir, 'model_patches', 'custom_pose_patch.safetensors')
+    const refmodFile = path.join(modelsDir, 'refmods', 'hero_v1.safetensors')
+    const dialFileA = path.join(modelsDir, 'dials', 'warm_tone.safetensors')
+    const dialFileB = path.join(modelsDir, 'loras', 'dials', 'sharp_motion.safetensors')
+    const controlPng = path.join(tmpDir, 'pose.png')
+
+    await writeHeaderFile(ckptPruned, ['adaln_t_table', 'audio_patch_proj.weight'])
+    await writeHeaderFile(ckptUnpruned, ['audio_patch_proj.weight'])
+    await writeHeaderFile(textEnc, ['model.embed_tokens.weight'])
+    await writeHeaderFile(vVae, ['decoder.weight'])
+    await writeHeaderFile(aVae, ['decoder.weight'])
+    await writeHeaderFile(cnFile, CONTROLNET_REQUIRED_KEYS)
+    await writeHeaderFile(refmodFile, ['refmod.latent'])
+    await writeHeaderFile(dialFileA, ['token_refiner.dials_shift'])
+    await writeHeaderFile(dialFileB, ['condition_proj.diff_b'])
+    await fsp.writeFile(controlPng, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+
+    const ctx = {
+      env: { TELA_EXE: '', MODEL_ROOT: modelsDir },
+      paths: { models: modelsDir, comfy: '' },
+      state: { PORT: 18999, detection: { exe: '' }, DIAG_FILE: '', engineStartPending: 0, OUTPUT_DIR: tmpDir, IMAGE_DIR: tmpDir },
+      jobs: new Map(),
+      engine: { child: { pid: 1 }, adopted: false, session: { modelRoots: [modelsDir], pageId: 'fl', kind: 'standard', checkpoint: ckptPruned } },
+      engineBase: () => 'http://127.0.0.1:18999',
+      services: {},
+      sendJson: (res, code, body) => { res.statusCode = code; res.body = body; return res },
+      readJsonBody: async () => ({}),
+    }
+    ctx.services.configStore = {
+      readConfig: async () => ({ modelsDir, comfyDir: '', engineOptions: { extraArgs: '' } }),
+      writeConfig: async () => {},
+      readIndex: async () => [],
+      writeIndex: async () => {},
+      withConfigMutationLock: (fn) => fn(),
+      readConfigForWrite: () => ctx.services.configStore.readConfig(),
+    }
+    ctx.services.telemetry = { pushLog: () => {}, pushState: () => {}, diag: () => {}, sampleSystem: async () => ({ gpuName: 'RTX 5070 Ti', computeCap: '12.0', vramTotal: 16384 }) }
+    ctx.services.history = { recordHistory: async () => {}, newHistoryId: () => 'h_1' }
+    ctx.services.longfilm = { longFilm: { running: false } }
+    ctx.services.imageTools = { recheckImageToolsForPage: async () => {} }
+    ctx.services.upscale = { isSeedvrParentDir: () => false, upscaleModelInfo: () => ({}), readUpscaleMeta: async () => ({}), upscales: new Map(), upscaleQueue: [] }
+    ctx.services.engine = createEngineService(ctx)
+    ctx.services.modelConfig = createModelConfigService(ctx)
+    ctx.services.ecology = createEcologyService(ctx)
+    const ecoRoute = createEcologyRoutes(ctx)
+
+    // 1. GET /refmods proxies engine list and merges disk scan; GET /dials scans both dials/ and loras/dials/
+    globalThis.fetch = async (url) => {
+      if (String(url).endsWith('/v1/refmods')) {
+        return { ok: true, status: 200, json: async () => ({ object: 'list', data: [{ id: 'engine_only', bytes: 1234 }] }) }
+      }
+      return { ok: true, status: 200, json: async () => ({ id: 'job_p15', size: '512x512', frames: 22, seconds: 0.9 }) }
+    }
+    const rmRes = {}
+    await ecoRoute({}, rmRes, '', new URL('http://127.0.0.1/refmods'), '/refmods', 'GET')
+    assert.equal(rmRes.statusCode, 200)
+    assert.deepEqual(rmRes.body.items.map((x) => x.id), ['engine_only', 'hero_v1'])
+
+    const dlRes = {}
+    await ecoRoute({}, dlRes, '', new URL('http://127.0.0.1/dials'), '/dials', 'GET')
+    assert.equal(dlRes.statusCode, 200)
+    assert.deepEqual(dlRes.body.items.map((x) => x.name), ['sharp_motion', 'warm_tone'])
+
+    // 2. model-config validates renamed ControlNet via tensor keys on pruned INT8, rejects unpruned & spectral
+    const baseVersion = {
+      id: 'cn_v1',
+      name: 'CN Test',
+      kind: 'standard',
+      files: {
+        checkpoint: ckptPruned,
+        textEncoder: textEnc,
+        videoVae: vVae,
+        audioVae: aVae,
+        controlnet: cnFile,
+      },
+      controlnetConfig: { strength: 0.8, start: 0.1, end: 0.9 },
+      refmods: [{ id: 'hero_v1', strength: 0.9, copies: 2 }],
+      dials: [{ name: 'warm_tone', strength: 0.5, hold: true }],
+      params: { steps: '8', sampler: 'euler', cfg: '1.0' },
+      scheduleMode: 'steps',
+      loras: [],
+    }
+    const cnOk = await ctx.services.modelConfig.validateVersion('fl', baseVersion)
+    assert.equal(cnOk.results.controlnet.state, 'ok')
+    assert.equal(cnOk.ok, true, cnOk.errors.map((e) => e.message).join(' | '))
+
+    const cnUnpruned = await ctx.services.modelConfig.validateVersion('fl', Object.assign({}, baseVersion, {
+      files: Object.assign({}, baseVersion.files, { checkpoint: ckptUnpruned }),
+    }))
+    assert.equal(cnUnpruned.ok, false)
+    assert.equal(cnUnpruned.results.controlnet.state, 'invalid')
+
+    const cnSpectral = await ctx.services.modelConfig.validateVersion('fl', Object.assign({}, baseVersion, {
+      params: Object.assign({}, baseVersion.params, { spectral: 'on' }),
+    }))
+    assert.equal(cnSpectral.ok, false)
+    assert.ok(cnSpectral.errors.some((e) => /spectral/i.test(e.message)))
+
+    // 3. submitJob sends controlnet/refmod/dial options + control multipart field
+    let capturedForm = null
+    globalThis.fetch = async (url, init) => {
+      capturedForm = init.body
+      return { ok: true, status: 200, json: async () => ({ id: 'job_cn_1', size: '512x512', frames: 22, seconds: 0.9 }) }
+    }
+    ctx.services.configStore.readConfig = async () => ({
+      modelsDir,
+      comfyDir: '',
+      engineOptions: { extraArgs: '' },
+      schemaVersion: 2,
+      pageConfigs: { fl: { activeVersionId: 'cn_v1', versions: [baseVersion] } },
+    })
+    ctx.engine.session = {
+      modelRoots: [modelsDir],
+      pageId: 'fl',
+      versionId: 'cn_v1',
+      versionName: 'CN Test',
+      kind: 'standard',
+      checkpoint: ckptPruned,
+      controlnet: cnFile,
+      controlnetConfig: baseVersion.controlnetConfig,
+      refmods: baseVersion.refmods,
+      dials: baseVersion.dials,
+    }
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'test controlnet',
+      size: '512x512',
+      frames: 22,
+      control: controlPng,
+    })
+    assert.ok(capturedForm instanceof FormData)
+    assert.ok(capturedForm.get('control'))
+    const sentOpts = JSON.parse(capturedForm.get('options'))
+    assert.ok(sentOpts.includes('controlnet=custom_pose_patch.safetensors:0.8:0.1:0.9'))
+    assert.ok(sentOpts.includes('refmod=hero_v1:0.9:2'))
+    assert.ok(sentOpts.includes('dial=warm_tone:0.5:hold'))
+
+    // 4. Control media without controlnet weight is rejected with 400
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: 'missing cn',
+        size: '512x512',
+        frames: 22,
+        control: controlPng,
+        controlnet: '',
+      }),
+      /未配置 ControlNet 权重/,
+    )
+
+    // 5. Untrusted relative/traversal controlnet override is rejected with 400
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: 'traversal cn',
+        size: '512x512',
+        frames: 22,
+        control: controlPng,
+        controlnet: '../../evil.safetensors',
+      }),
+      /裸文件名/,
+    )
+
+    // 6. Explicit empty arrays clear version default refmods/dials on submitJob
+    capturedForm = null
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'clear defaults',
+      size: '512x512',
+      frames: 22,
+      refmods: [],
+      dials: [],
+    })
+    const clearedOpts = JSON.parse(capturedForm.get('options'))
+    assert.ok(!clearedOpts.some((o) => o.startsWith('refmod=') || o.startsWith('dial=')))
+
+    // 7. JSON-with-modifiers path sends control as data URI
+    let capturedJson = null
+    globalThis.fetch = async (url, init) => {
+      capturedJson = JSON.parse(init.body)
+      return { ok: true, status: 200, json: async () => ({ id: 'job_cn_json', size: '512x512', frames: 22, seconds: 0.9 }) }
+    }
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'json modifier controlnet',
+      size: '512x512',
+      frames: 22,
+      control: controlPng,
+      refs: [{ path: controlPng, size: '0.5mp' }],
+    })
+    assert.ok(capturedJson && typeof capturedJson.control === 'string' && capturedJson.control.startsWith('data:image/png;base64,'))
+    assert.ok(capturedJson.options.includes('controlnet=custom_pose_patch.safetensors:0.8:0.1:0.9'))
+
+    // 8. Global quantDit=int8 overridden by extraArgs --quant dit=w4a8 --quant text=int8 rejects ControlNet
+    const { extraArgsInferenceParams } = await import('../src/server/inference-rules.js')
+    assert.equal(extraArgsInferenceParams('--quant dit=w4a8 --quant text=int8').quant, 'dit=w4a8,text=int8')
+    ctx.services.configStore.readConfig = async () => ({
+      modelsDir,
+      comfyDir: '',
+      engineOptions: { quantDit: 'int8', extraArgs: '--quant dit=w4a8 --quant text=int8' },
+      schemaVersion: 2,
+      pageConfigs: { fl: { activeVersionId: 'cn_v1', versions: [baseVersion] } },
+    })
+    const cnExtraQuant = await ctx.services.modelConfig.validateVersion('fl', baseVersion)
+    assert.equal(cnExtraQuant.ok, false)
+    assert.ok(cnExtraQuant.errors.some((e) => /int8|bf16/i.test(e.message)))
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: 'blocked by extraArgs dit=int4',
+        size: '512x512',
+        frames: 22,
+        control: controlPng,
+      }),
+      /int8|bf16/i,
+    )
+
+    // 9. saveModelVersion preserves raw invalid controlnetConfig and Ideogram refmods/dials for rejection
+    ctx.services.configStore.readConfig = async () => ({
+      modelsDir,
+      comfyDir: '',
+      engineOptions: { extraArgs: '' },
+      schemaVersion: 2,
+      pageConfigs: { fl: { activeVersionId: '', versions: [] }, image: { activeVersionId: '', versions: [] } },
+    })
+    await assert.rejects(
+      () => ctx.services.modelConfig.saveModelVersion('fl', {
+        version: Object.assign({}, baseVersion, { controlnetConfig: { strength: -0.5, start: 0, end: 1 } }),
+      }),
+      /大于等于 0/,
+    )
+    await assert.rejects(
+      () => ctx.services.modelConfig.saveModelVersion('image', {
+        version: {
+          name: 'Ideo bad eco',
+          kind: 'ideogram4',
+          files: {},
+          refmods: [{ id: 'hero_v1', strength: 1, copies: 1 }],
+        },
+      }),
+      /Ideogram 4\.6 不支持 RefMod/,
+    )
+    await assert.rejects(
+      () => ctx.services.modelConfig.saveModelVersion('image', {
+        version: {
+          name: 'Ideo bad dial',
+          kind: 'ideogram4',
+          files: {},
+          dials: [{ name: 'warm_tone', strength: 1, hold: false }],
+        },
+      }),
+      /Ideogram 4\.6 不支持 Dials/,
+    )
+
+    // 10. generateImage uses live version.refmods/dials without restart and rejects on Ideogram
+    let capturedImgBody = null
+    globalThis.fetch = async (url, init) => {
+      capturedImgBody = JSON.parse(init.body)
+      return { ok: true, status: 200, json: async () => ({ data: [{ b64_json: Buffer.from([137, 80, 78, 71]).toString('base64') }] }) }
+    }
+    const imgVersion = {
+      id: 'img_eco_1',
+      name: 'H3 Image Eco',
+      kind: 'image',
+      files: { checkpoint: ckptPruned, textEncoder: textEnc },
+      refmods: [{ id: 'hero_v1', strength: 0.6, copies: 1 }],
+      dials: [{ name: 'warm_tone', strength: -0.4, hold: true }],
+      params: {},
+      loras: [],
+    }
+    ctx.services.configStore.readConfig = async () => ({
+      modelsDir,
+      comfyDir: '',
+      engineOptions: { extraArgs: '' },
+      schemaVersion: 2,
+      pageConfigs: { image: { activeVersionId: 'img_eco_1', versions: [imgVersion] } },
+    })
+    ctx.engine.session = {
+      modelRoots: [modelsDir],
+      pageId: 'image',
+      versionId: 'img_eco_1',
+      versionName: 'H3 Image Eco',
+      kind: 'image',
+      checkpoint: ckptPruned,
+      refmods: [],
+      dials: [],
+    }
+    ctx.services.engine.ensureEngineForPage = async () => {}
+    ctx.services.history.recordImage = async () => {}
+    await ctx.services.engine.generateImage({ mode: 'text', prompt: 'hello eco', size: '512x512', n: 1 })
+    assert.deepEqual(capturedImgBody.options, ['refmod=hero_v1:0.6', 'dial=warm_tone:-0.4:hold'])
+
+    ctx.engine.session = Object.assign({}, ctx.engine.session, { kind: 'ideogram4', versionId: 'ideo_1' })
+    await assert.rejects(
+      () => ctx.services.engine.generateImage({ mode: 'text', prompt: 'nope', size: '512x512', dials: [{ name: 'warm_tone' }] }),
+      /Ideogram 4\.6 不支持 Dials/,
+    )
+
+    // 11. startRefModBake rejects directory refs and missing executable
+    await assert.rejects(
+      () => ctx.services.ecology.startRefModBake({ refs: [tmpDir], output: 'bad_dir' }),
+      /参考文件不存在|tela/,
+    )
+
+    // 12. Dynamic EN rules translate parameterized RefMod/Dial/bake messages
+    const { createDynamicRules } = await import('../src/client/i18n/dynamic-rules.js')
+    const { EN_DICT } = await import('../src/client/i18n/en-dict.js')
+    const tr = (s) => EN_DICT[s] || s
+    const rules = createDynamicRules(tr)
+    const translateDyn = (s) => {
+      for (const [re, fn] of rules) {
+        const m = re.exec(s)
+        if (m) return fn(m)
+      }
+      return s
+    }
+    assert.equal(translateDyn('RefMod「hero」强度必须在 0 到 1 之间'), 'RefMod "hero" strength must be between 0 and 1')
+    assert.equal(translateDyn('RefMod「hero」copies 必须是 1 到 10 的整数'), 'RefMod "hero" copies must be an integer between 1 and 10')
+    assert.equal(translateDyn('Dial「warm」强度必须是有限数字'), 'Dial "warm" strength must be a finite number')
+    assert.equal(translateDyn('参考文件不存在：C:\\in\\a.png'), 'Reference file does not exist: C:\\in\\a.png')
+    assert.equal(translateDyn('蒙版文件不存在：C:\\in\\m.png'), 'Mask file does not exist: C:\\in\\m.png')
+    assert.match(translateDyn('tela refmod 退出码 2（提示：主引擎正在占用显存，请先停止引擎后再烘焙 RefMod）'), /exited with code 2.*VRAM/)
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

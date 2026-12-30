@@ -6,6 +6,13 @@ export function createDynamicRules(translateString) {
     [/^--quant 参数格式应为 <part>=<type>：([\s\S]+)$/, (match) => '--quant format must be <part>=<type>: ' + match[1]],
     [/^quant 分区不支持：([^（]+)（可选：([^）]+)）$/, (match) => 'Unsupported --quant part: ' + match[1].trim() + ' (allowed: ' + match[2] + ')'],
     [/^quant 类型不支持：([^=（]+)=([^（]+)（可选：([^）]+)）$/, (match) => 'Unsupported --quant type: ' + match[1].trim() + '=' + match[2].trim() + ' (allowed: ' + match[3] + ')'],
+    [/^RefMod「([^」]+)」强度必须在 0 到 1 之间$/, (match) => 'RefMod "' + match[1] + '" strength must be between 0 and 1'],
+    [/^RefMod「([^」]+)」copies 必须是 1 到 (\d+) 的整数$/, (match) => 'RefMod "' + match[1] + '" copies must be an integer between 1 and ' + match[2]],
+    [/^Dial「([^」]+)」强度必须是有限数字$/, (match) => 'Dial "' + match[1] + '" strength must be a finite number'],
+    [/^参考文件不存在：([\s\S]+)$/, (match) => 'Reference file does not exist: ' + match[1]],
+    [/^蒙版文件不存在：([\s\S]+)$/, (match) => 'Mask file does not exist: ' + match[1]],
+    [/^tela refmod 退出码 (-?\d+)(?:（提示：主引擎正在占用显存，请先停止引擎后再烘焙 RefMod）)?$/, (match) => 'tela refmod exited with code ' + match[1] + (/主引擎正在占用显存/.test(match[0]) ? ' (stop the main engine if VRAM is full before baking a RefMod)' : '')],
+    [/^([\s\S]+?)（提示：主引擎正在占用显存，请先停止引擎后再烘焙 RefMod）$/, (match) => translateString(match[1], false) + ' (stop the main engine if VRAM is full before baking a RefMod)'],
     // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
     // messages that contain '；' internally are translated whole via EN_DICT.
     [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '

@@ -34,6 +34,15 @@ import {
 } from './lora-rules.js'
 import { isTerminalJobStatus } from './job-cancel.js'
 import {
+  hasControlNetTensorKeys,
+  isControlNetFileName,
+  normalizeControlNetConfig,
+  validateControlNetSchedule,
+  checkControlNetCompatibility,
+  validateRefModList,
+  validateDialList,
+} from './ecology-rules.js'
+import {
   parseRelayVsrMetaFactor,
   hasSpatialResidualTensorKeys,
   isPreQuantInt8Filename,
@@ -295,7 +304,7 @@ export function createModelConfigService(ctx) {
         { id: 'latent', label: '二采' },
         { id: 'standard', label: '其他 H3' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'dwdAdapter', 'latentUpscaler', 'platoKey'],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'dwdAdapter', 'latentUpscaler', 'platoKey', 'controlnet'],
     },
     ref: {
       label: '参考图',
@@ -307,7 +316,7 @@ export function createModelConfigService(ctx) {
         { id: 'latent', label: '二采' },
         { id: 'standard', label: '其他 H3' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler', 'platoKey'],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler', 'platoKey', 'controlnet'],
     },
     image: {
       label: '文生图',
@@ -369,6 +378,7 @@ export function createModelConfigService(ctx) {
     dwdAdapter: 'DWD Adapter',
     latentUpscaler: '潜空间放大器',
     platoKey: 'Plato Key',
+    controlnet: 'ControlNet',
     upscaler: '超分模型',
     upscalerVae: '超分 VAE',
   }
@@ -377,7 +387,7 @@ export function createModelConfigService(ctx) {
     'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'plato-key', 'controlnet', 'refmod',
   ]
   const CANDIDATE_ROLES = [
-    'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'platoKey', 'upscaler', 'upscalerVae', 'lora',
+    'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'platoKey', 'controlnet', 'upscaler', 'upscalerVae', 'lora',
   ]
   const LATENT_UPSCALER_FOLDER = 'latent_upscale_models'
   const LATENT_DEFAULT_STEPS = 6
@@ -634,6 +644,16 @@ export function createModelConfigService(ctx) {
       files.videoVae = ''
       files.platoKey = ''
     }
+    const controlnetAllowed = ['fl', 'ref'].includes(pageId)
+    if (!controlnetAllowed && files.controlnet) files.controlnet = ''
+    const controlnetConfig = controlnetAllowed ? normalizeControlNetConfig(source.controlnetConfig) : { strength: 1, start: 0, end: 1 }
+    const ideogramPage = isIdeogramKind(pageId, kind)
+    const refmods = (!ideogramPage && pageId !== 'upscale' && Array.isArray(source.refmods))
+      ? source.refmods.filter((item) => item && (typeof item === 'string' ? item.trim() : String(item.id || item.name || item.path || '').trim()))
+      : []
+    const dials = (!ideogramPage && pageId !== 'upscale' && Array.isArray(source.dials))
+      ? source.dials.filter((item) => item && (typeof item === 'string' ? item.trim() : String(item.name || item.id || item.path || '').trim()))
+      : []
     const rawQuantText = String(source.quantText === undefined || source.quantText === null ? '' : source.quantText).trim().toLowerCase()
     const quantText = QUANT_TEXT_ALLOWED.includes(rawQuantText) ? rawQuantText : ''
     const confirmations = {}
@@ -667,6 +687,9 @@ export function createModelConfigService(ctx) {
       latentSparkWarmup,
       dwdSteps,
       scheduleMode,
+      controlnetConfig,
+      refmods,
+      dials,
       confirmations,
       migrationPending: Boolean(source.migrationPending),
     }
@@ -753,10 +776,13 @@ export function createModelConfigService(ctx) {
       return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae', 'platoKey']
     }
     if (pageId === 'fl' && version && version.kind === 'dwd') {
-      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter', 'platoKey']
+      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter', 'platoKey', 'controlnet']
     }
     if ((pageId === 'fl' || pageId === 'ref') && version && version.kind === 'latent') {
-      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler', 'platoKey']
+      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler', 'platoKey', 'controlnet']
+    }
+    if (pageId === 'fl' || pageId === 'ref') {
+      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'platoKey', 'controlnet']
     }
     return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'platoKey']
   }
@@ -1280,6 +1306,17 @@ export function createModelConfigService(ctx) {
       }
       return { state: 'unknown', message: '无法从文件名确认这是 Plato Key 文件' }
     }
+    if (role === 'controlnet') {
+      if (ideogram) return { state: 'wrong', message: 'Ideogram 4.6 不支持 ControlNet-Union' }
+      if (!['fl', 'ref'].includes(pageId)) {
+        return { state: 'wrong', message: 'ControlNet-Union 仅支持 pruned H3 音视频模型（不支持纯图页面）' }
+      }
+      if (isControlNetFileName(file)) return { state: 'ok' }
+      if (/vae|fl2va|ref2va|viggle|qwen3[_-]?vl|relayvsr|seedvr|dwd|plato/.test(name)) {
+        return { state: 'wrong', message: '这不是 MiniMax-H3 ControlNet-Union 权重' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 MiniMax-H3 ControlNet-Union 权重' }
+    }
     return { state: 'unknown', message: '无法确认这个文件的角色' }
   }
 
@@ -1357,6 +1394,16 @@ export function createModelConfigService(ctx) {
         value: path.basename(file),
         title: file,
         isRefVsr: true,
+        stats: { size: info.size, mtimeMs: info.mtimeMs },
+      })
+    }
+    if (info.ok && role === 'controlnet' && !isIdeogramKind(pageId, version && version.kind) && hasControlNetTensorKeys(info.tensorKeys)) {
+      const inPatches = path.basename(path.dirname(file)).toLowerCase() === 'model_patches'
+      return Object.assign(base, {
+        state: 'ok',
+        value: path.basename(file),
+        title: file,
+        warning: inPatches ? '' : '建议将 ControlNet 权重放在 model_patches/ 目录下，以便 HTTP 按裸文件名覆盖',
         stats: { size: info.size, mtimeMs: info.mtimeMs },
       })
     }
@@ -1634,7 +1681,10 @@ export function createModelConfigService(ctx) {
             : (version.params && version.params['window-frames'])) || 0,
         ) > 0,
         hasSpectral: ['on', 'speed'].includes(String((version.params && version.params.spectral) || '').trim().toLowerCase()),
-        hasControlnet: Boolean(version.params && String(version.params.controlnet || '').trim() && String(version.params.controlnet || '').trim().toLowerCase() !== 'none'),
+        hasControlnet: Boolean(
+          (version.files && version.files.controlnet)
+          || (version.params && String(version.params.controlnet || '').trim() && String(version.params.controlnet || '').trim().toLowerCase() !== 'none'),
+        ),
       })
       for (const msg of modeCheck.errors) {
         if (results.latentUpscaler && luPath && (hasSpatialResidual || /潜空间放大器|TaoMate-RefVSR/.test(msg))) {
@@ -1771,11 +1821,75 @@ export function createModelConfigService(ctx) {
       kind: version.kind,
       params: effectiveParams,
       rawParams: sourceParams,
+      controlnet: (version.files && version.files.controlnet) || '',
     })
     for (const item of crossRules.errors) {
       if (!errors.some((existing) => existing.role === item.role && existing.message === item.message)) {
         errors.push(item)
       }
+    }
+    // ControlNet-Union version-level schedule and full v0.6.1 mutex checks.
+    const cnPath = String((version.files && version.files.controlnet) || '').trim()
+    if (cnPath) {
+      const cnSchedule = validateControlNetSchedule(version.controlnetConfig)
+      if (!cnSchedule.ok) {
+        if (results.controlnet) {
+          results.controlnet.state = 'invalid'
+          results.controlnet.message = cnSchedule.error
+        }
+        addMessage(errors, 'controlnet', cnSchedule.error)
+      }
+      const ckptPath = String((version.files && version.files.checkpoint) || '').trim()
+      let isUnprunedCheckpoint = false
+      if (ckptPath && existsSync(ckptPath)) {
+        const ckInfo = await inspectSafetensors(ckptPath)
+        if (ckInfo.ok && Array.isArray(ckInfo.tensorKeys) && ckInfo.tensorKeys.length > 0) {
+          isUnprunedCheckpoint = !ckInfo.tensorKeys.some((k) => k === 'adaln_t_table' || k.endsWith('.adaln_t_table'))
+        }
+      }
+      const hasRefLora = (version.loras || []).some((item) => item && item.path && String(item.apply || '').toLowerCase() === 'ref')
+      const latentActive = version.kind === 'latent'
+      const latentMode = latentActive ? (normaliseLatentMode(version.latentMode) || 'split') : ''
+      const globalOpts = (globalConfig && globalConfig.engineOptions) || {}
+      const effDitQuant = (services.engine && typeof services.engine.effectiveServeQuantMap === 'function')
+        ? (services.engine.effectiveServeQuantMap(pageId, version, globalOpts).dit || '')
+        : ((extraInference.quant && /dit=([^,\s]+)/i.exec(extraInference.quant)?.[1])
+          || globalOpts.quantDit
+          || (effectiveParams.quant && /dit=([^,\s]+)/i.exec(effectiveParams.quant)?.[1])
+          || '')
+      const cnCompat = checkControlNetCompatibility({
+        active: true,
+        pageId,
+        kind: version.kind,
+        ideogram: isIdeogramKind(pageId, version.kind),
+        ditQuant: effDitQuant,
+        checkpointPath: ckptPath,
+        isUnprunedCheckpoint,
+        hasRefLora,
+        latentActive,
+        latentMode,
+        params: effectiveParams,
+      })
+      for (const msg of cnCompat.errors) {
+        if (results.controlnet) {
+          results.controlnet.state = 'invalid'
+          results.controlnet.message = msg
+        }
+        if (!errors.some((existing) => existing.role === 'controlnet' && existing.message === msg)) {
+          addMessage(errors, 'controlnet', msg)
+        }
+      }
+      for (const msg of cnCompat.warnings) {
+        addMessage(warnings, 'controlnet', msg)
+      }
+    }
+    const refmodCheck = validateRefModList(version.refmods, { isIdeogram: isIdeogramKind(pageId, version.kind) })
+    for (const msg of refmodCheck.errors) {
+      errors.push({ role: 'refmod', roleLabel: 'RefMod', message: msg, path: '' })
+    }
+    const dialCheck = validateDialList(version.dials, { isIdeogram: isIdeogramKind(pageId, version.kind) })
+    for (const msg of dialCheck.errors) {
+      errors.push({ role: 'dial', roleLabel: 'Dials', message: msg, path: '' })
     }
     // Upscaler and its VAE are a pair; a mismatch would only fail after model
     // loading, so catch it before the engine is allowed to start.
@@ -2200,7 +2314,8 @@ export function createModelConfigService(ctx) {
     }
     if (role === 'upscaler') return /relayvsr|relay[_-]?vsr|seedvr|upscal|esrgan/i.test(name) && !/vae|latent[_-]?upscaler/i.test(name)
     if (role === 'platoKey') return isPlatoKeyFile(file) && /\.safetensors$/i.test(name)
-    if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name) && !/plato/i.test(name)
+    if (role === 'controlnet') return isControlNetFileName(file) && /\.safetensors$/i.test(name)
+    if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name) && !/plato/i.test(name) && !isControlNetFileName(file)
     return false
   }
 
@@ -2237,6 +2352,7 @@ export function createModelConfigService(ctx) {
         dwdAdapter: ['loras', 'model_patches'],
         latentUpscaler: ['latent_upscale_models'],
         platoKey: ['plato_keys'],
+        controlnet: ['model_patches'],
         upscalerVae: ['vae', 'SEEDVR2', 'upscale_models', 'diffusion_models'],
         upscaler: ['upscale_models', 'SEEDVR2', 'diffusion_models'],
         lora: ['loras'],
@@ -2273,6 +2389,24 @@ export function createModelConfigService(ctx) {
               path: file,
               bytes: info.size || 0,
               isRefVsr: true,
+            })
+          }
+        }
+        // ControlNet-Union weights may be renamed; detect via official tensor keys.
+        const patchesDir = path.join(root, 'model_patches')
+        const patchFiles = walked.get(path.resolve(patchesDir).toLowerCase()) || []
+        for (const file of patchFiles) {
+          if (classifyCandidate('controlnet', file)) continue
+          const key = path.resolve(file).toLowerCase()
+          if (!seenByRole.has('controlnet')) seenByRole.set('controlnet', new Set())
+          if (seenByRole.get('controlnet').has(key)) continue
+          const info = await inspectSafetensors(file)
+          if (info.ok && hasControlNetTensorKeys(info.tensorKeys)) {
+            seenByRole.get('controlnet').add(key)
+            out.controlnet.push({
+              name: path.basename(file),
+              path: file,
+              bytes: info.size || 0,
             })
           }
         }
@@ -2382,6 +2516,23 @@ export function createModelConfigService(ctx) {
       }
     }
     const next = normaliseVersion(pageId, raw)
+    // Validate raw ecology fields before normaliseVersion defaults/strips invalid inputs.
+    if (['fl', 'ref'].includes(pageId) && raw.controlnetConfig && typeof raw.controlnetConfig === 'object') {
+      const rawCnCheck = validateControlNetSchedule(raw.controlnetConfig)
+      if (!rawCnCheck.ok) {
+        throw Object.assign(new Error(rawCnCheck.error), { status: 400 })
+      }
+    }
+    if (isIdeogramKind(pageId, next.kind)) {
+      const rawRmCheck = validateRefModList(raw.refmods, { isIdeogram: true })
+      if (!rawRmCheck.ok) {
+        throw Object.assign(new Error(rawRmCheck.errors.join('；')), { status: 400 })
+      }
+      const rawDlCheck = validateDialList(raw.dials, { isIdeogram: true })
+      if (!rawDlCheck.ok) {
+        throw Object.assign(new Error(rawDlCheck.errors.join('；')), { status: 400 })
+      }
+    }
     if ((pageId === 'fl' || pageId === 'ref') && next.kind === 'standard'
       && !Object.prototype.hasOwnProperty.call(raw, 'scheduleMode')) {
       throw Object.assign(new Error('请选择调度方案：按步数或手动 Sigma'), { status: 400 })

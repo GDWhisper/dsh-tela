@@ -23,6 +23,7 @@ import { createMediaFfmpeg } from './src/server/media-ffmpeg.js'
 import { createInstaller } from './src/server/installer.js'
 import { createInspirationService } from './src/server/inspiration.js'
 import { createDeveloperModeService } from './src/server/developer-mode.js'
+import { createEcologyService } from './src/server/ecology.js'
 import { createRoutes as createEngineRoutes } from './src/server/routes/engine-routes.js'
 import { createRoutes as createModelRoutes } from './src/server/routes/model-routes.js'
 import { createRoutes as createWorkflowRoutes } from './src/server/routes/workflow-routes.js'
@@ -31,6 +32,7 @@ import { createRoutes as createInstallerRoutes } from './src/server/routes/insta
 import { createRoutes as createMediaRoutes } from './src/server/routes/media-routes.js'
 import { isTerminalJobStatus } from './src/server/job-cancel.js'
 import { createRoutes as createInspirationRoutes } from './src/server/routes/inspiration-routes.js'
+import { createRoutes as createEcologyRoutes } from './src/server/routes/ecology-routes.js'
 
 export const name = PLUGIN_NAME
 
@@ -118,6 +120,7 @@ services.inspiration = createInspirationService(serverCtx, {
   ensureDeveloperFresh: services.developerMode.ensureFresh,
 })
 
+services.ecology = createEcologyService(serverCtx)
 const routeHandlers = [
   createEngineRoutes(serverCtx),
   createModelRoutes(serverCtx),
@@ -126,6 +129,7 @@ const routeHandlers = [
   createInstallerRoutes(serverCtx),
   createMediaRoutes(serverCtx),
   createInspirationRoutes(serverCtx),
+  createEcologyRoutes(serverCtx),
 ]
 
 async function handle(req, res, host) {
@@ -172,7 +176,10 @@ export function apply(ctx) {
 
   // Stop the engine when the plugin unloads: an orphaned `tela serve` keeps
   // ~14 GB of weights resident and the next start fights it for VRAM.
-  ctx.effect(() => () => { stopEngine().catch(() => undefined) }, `${name}: engine cleanup`)
+  ctx.effect(() => () => {
+    stopEngine().catch(() => undefined)
+    services.ecology?.cancelRefModBake?.()
+  }, `${name}: engine cleanup`)
 
   // One minute is plenty for a 10/60 minute policy and costs nothing when idle.
   const idleTimer = setInterval(() => { idleTick().catch(() => undefined) }, 60000)

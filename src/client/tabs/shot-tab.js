@@ -6,6 +6,7 @@ import { button, field, input } from '../components/primitives.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
 import { AudioSlot } from '../components/media-slots.js'
+import { EcologyShotBar } from '../components/ecology-controls.js'
 
 export function createShotTabRenderers(ctx) {
   const {
@@ -503,6 +504,7 @@ export function createShotTabRenderers(ctx) {
       },
       '一采 + 二采 = 总步数；每步 sigma 由 Tela 按当前模型调度自动生成。' +
       '总步数在「修改模型配置 → 二采总步数方案」里改。')) : null,
+    h(EcologyShotBar, { shot, patchShot, busy }),
     h('div', {
       className: 'tw-shot-actual',
     },

@@ -396,6 +396,22 @@ function item(role, message, path = '') {
   return { role, roleLabel: INFERENCE_ROLE_LABELS[role] || role, message, path }
 }
 
+function mergeQuantSpec(existing, incoming) {
+  const map = new Map()
+  for (const source of [existing, incoming]) {
+    const text = String(source || '').trim()
+    if (!text) continue
+    for (const part of text.split(',')) {
+      const seg = part.trim()
+      if (!seg) continue
+      const eq = seg.indexOf('=')
+      if (eq > 0) map.set(seg.slice(0, eq).trim().toLowerCase(), seg.slice(eq + 1).trim())
+      else map.set(seg.toLowerCase(), '')
+    }
+  }
+  return [...map.entries()].map(([k, v]) => (v ? `${k}=${v}` : k)).join(',')
+}
+
 // Parse global extraArgs (normalized --flag value tokens) into a key/value overlay.
 // extraArgs are appended after --preset in serve argv, so later flags win upstream.
 export function extraArgsInferenceParams(extraArgsRaw) {
@@ -414,7 +430,8 @@ export function extraArgsInferenceParams(extraArgsRaw) {
     if (!token.startsWith('--')) continue
     const key = token.slice(2)
     const value = tokens[i + 1]
-    out[key] = value === undefined ? '' : String(value)
+    const strVal = value === undefined ? '' : String(value)
+    out[key] = key === 'quant' ? mergeQuantSpec(out[key], strVal) : strVal
     i += 1
   }
   return out
@@ -427,7 +444,9 @@ export function presetLinesToParams(lines) {
     if (!text || text.startsWith('#')) continue
     const eq = text.indexOf('=')
     if (eq < 1) continue
-    out[text.slice(0, eq).trim()] = text.slice(eq + 1).trim()
+    const key = text.slice(0, eq).trim()
+    const val = text.slice(eq + 1).trim()
+    out[key] = key === 'quant' ? mergeQuantSpec(out[key], val) : val
   }
   return out
 }
