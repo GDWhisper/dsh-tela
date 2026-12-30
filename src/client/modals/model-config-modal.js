@@ -14,6 +14,11 @@ import {
 import { button, field, ConfirmDialog } from '../components/primitives.js'
 import { analyzeSpectralCompatibility, LIGHTX2V_KNOTS } from '../../server/inference-rules.js'
 import { EcologyModelSection } from '../components/ecology-controls.js'
+import {
+  detectPrecisionTier,
+  isUnsupportedComfyImageNvfp4,
+  isIdeogramKind,
+} from '../../server/model-registry.js'
 
 function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
   const [pageId, setPageId] = React.useState(initialPageId || 'fl')
@@ -206,22 +211,11 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   }
 
   function clientDetectTier(file) {
-    const name = pathName(file).toLowerCase()
-    if (!name) return ''
-    if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return 'nvfp4'
-    if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'int4'
-    if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return 'int8'
-    if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return 'bf16'
-    return ''
+    return detectPrecisionTier(file)
   }
 
   function clientIsBadComfyImageNvfp4(file) {
-    const name = pathName(file).toLowerCase()
-    if (!name) return false
-    if (!/h3[_-]?image|image[_-]?h3/.test(name) || clientDetectTier(name) !== 'nvfp4') return false
-    if (name === 'minimax-h3-image-nvfp4.safetensors') return false
-    if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false
-    return /pruned|comfy/.test(name)
+    return isUnsupportedComfyImageNvfp4(file)
   }
 
   async function autoPairAfterCheckpoint(nextDraft, checkpointPath) {
@@ -1033,7 +1027,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   // Live client-side compatibility hint (updates immediately while editing before Save).
   const liveCombo = (() => {
     if (pageId === 'upscale') return null
-    const isIdeogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && draft.kind === 'ideogram4'
+    const isIdeogram = isIdeogramKind(pageId, draft.kind)
     if (isIdeogram && ckptPath && (ckptTier === 'int4' || ckptTier === 'nvfp4')) {
       return {
         tone: 'is-error',
@@ -1133,7 +1127,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   const roleField = (item) => {
     const role = item.role
-    const isIdeogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && draft.kind === 'ideogram4'
+    const isIdeogram = isIdeogramKind(pageId, draft.kind)
     const smallEncoderSelected = !isIdeogram && /(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/i.test(pathName((draft.files && draft.files.textEncoder) || ''))
     const isRequired = role === 'platoKey' ? smallEncoderSelected : Boolean(item.required)
     const label = (isIdeogram && role === 'imageVae') ? 'VAE（Flux.2）' : (MODEL_ROLE_LABELS[role] || role)

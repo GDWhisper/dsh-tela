@@ -64,6 +64,11 @@ import {
   validateShotsArray,
 } from './longfilm-native.js'
 import {
+  isIdeogramKind,
+  isPikaFile,
+  detectPrequantizedLabel,
+} from './model-registry.js'
+import {
   validateRefItems,
   validatePinsSpec,
   buildRefJsonItem,
@@ -392,7 +397,7 @@ export function createEngineService(ctx) {
     const ref2vaStill = (pageId === 'image' || pageId === 'imgedit') && version.kind === 'ref2va'
     const fixedRecipe = fasth3 || anyflow2 || lightx2v || pih3Overlay || ref2vaStill
     const ordinaryH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'standard'
-    const ideogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && version.kind === 'ideogram4'
+    const ideogram = isIdeogramKind(pageId, version.kind)
     const ordinaryScheduleMode = ordinaryH3 ? normaliseScheduleMode(version.scheduleMode) : ''
     const fastH3ScheduleMode = fasth3
       ? ((['steps', 'sigma'].includes(String(version.scheduleMode || '').trim().toLowerCase()))
@@ -686,7 +691,7 @@ export function createEngineService(ctx) {
 
   function versionHasPikaLora(version) {
     return ((version && version.loras) || [])
-      .some((item) => /pika/i.test(path.basename(String((item && item.path) || ''))))
+      .some((item) => isPikaFile((item && item.path) || ''))
   }
 
   function scheduleModeFromLegacy(params) {
@@ -699,10 +704,7 @@ export function createEngineService(ctx) {
   }
 
   function prequantizedCheckpointLabel(file) {
-    const name = path.basename(String(file || '')).toLowerCase()
-    if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'INT4/W4A8'
-    if (/(?:^|[^a-z0-9])nvfp4(?:[^a-z0-9]|$)/.test(name)) return 'NVFP4'
-    return ''
+    return detectPrequantizedLabel(file)
   }
 
   function latentStepCount(version) {

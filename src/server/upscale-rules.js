@@ -5,10 +5,12 @@
 //
 // Zero Node built-in imports so both backend and browser bundle can share it.
 
+import { LATENT_DEFAULT_STEPS } from './model-registry.js'
+
 export const UPSCALE_QUANT_VALUES = ['auto', 'int8', 'bf16', 'fp16']
 export const SEEDVR2_COLOR_FIX_VALUES = ['lab', 'wavelet', 'adain', 'off']
 export const LATENT_MODE_VALUES = ['split', 'refine', 'upscale_only', 'same_size', 'refvsr']
-export const LATENT_DEFAULT_STEPS = 6
+export { LATENT_DEFAULT_STEPS }
 
 export const SPATIAL_RESIDUAL_TENSOR_KEYS = [
   'spatial_residual.depthwise.weight',

@@ -1,6 +1,8 @@
 // Pure LoRA rules aligned with Tela v0.6.1 (engine/options.cpp, lora/keys.cpp,
 // lora/stack.cpp, models/h3/ref_lora.cpp, models/h3/options.cpp).
 
+import { isDwdAdapterFile } from './model-registry.js'
+
 export const LORA_APPLY_MODES = ['fold', 'branch', 'ref']
 
 export function normalizeLoraStrength(raw, fallback = 1) {
@@ -439,9 +441,7 @@ export function isPddHeadLoraFile(file) {
   return /(?:^|[_./-])pdd(?:[_./-]|$)|fasth3|fast[_-]?h3|omniref/i.test(String(file || ''))
 }
 
-export function isDwdAdapterFile(file) {
-  return /dwd/i.test(String(file || ''))
-}
+export { isDwdAdapterFile }
 
 // Mirrors upstream step_head.cpp check_head_conflicts / pipeline.cpp resolve_adapter_overlay
 // plus the plugin-level guard preventing AnyFlow 2.0 basis LoRAs from stacking with Pika/DWD/PDD LoRAs.

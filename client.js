@@ -12548,6 +12548,40 @@ You can let the plugin move the path and save, or continue saving with the curre
   // src/client/components/ecology-controls.js
   var import_react13 = __toESM(require_react(), 1);
 
+  // src/server/model-registry.js
+  var KNOWN_TELA_FAMILIES = Object.freeze(["h3", "ideogram4", "relayvsr", "seedvr2"]);
+  function baseNameLower(file) {
+    const text = String(file || "").replace(/\\/g, "/");
+    const idx = text.lastIndexOf("/");
+    return (idx >= 0 ? text.slice(idx + 1) : text).toLowerCase();
+  }
+  __name(baseNameLower, "baseNameLower");
+  function isIdeogramKind(pageId, kind) {
+    return (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && kind === "ideogram4";
+  }
+  __name(isIdeogramKind, "isIdeogramKind");
+  function detectPrecisionTier(file) {
+    const name = baseNameLower(file);
+    if (!name) return "";
+    if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return "nvfp4";
+    if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return "int4";
+    if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return "int8";
+    if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return "bf16";
+    return "";
+  }
+  __name(detectPrecisionTier, "detectPrecisionTier");
+  function isUnsupportedComfyImageNvfp4(file) {
+    const name = baseNameLower(file);
+    if (!name) return false;
+    const isImage = /h3[_-]?image|image[_-]?h3/.test(name);
+    const isNvfp4 = detectPrecisionTier(name) === "nvfp4";
+    if (!isImage || !isNvfp4) return false;
+    if (name === "minimax-h3-image-nvfp4.safetensors") return false;
+    if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false;
+    return /pruned|comfy/.test(name);
+  }
+  __name(isUnsupportedComfyImageNvfp4, "isUnsupportedComfyImageNvfp4");
+
   // src/server/ecology-rules.js
   var REFMOD_RETENTION_PRESETS = [
     "fully_preserved",
@@ -13372,22 +13406,11 @@ You can let the plugin move the path and save, or continue saving with the curre
     }
     __name(formatBytesShort, "formatBytesShort");
     function clientDetectTier(file) {
-      const name = pathName(file).toLowerCase();
-      if (!name) return "";
-      if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return "nvfp4";
-      if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return "int4";
-      if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return "int8";
-      if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return "bf16";
-      return "";
+      return detectPrecisionTier(file);
     }
     __name(clientDetectTier, "clientDetectTier");
     function clientIsBadComfyImageNvfp4(file) {
-      const name = pathName(file).toLowerCase();
-      if (!name) return false;
-      if (!/h3[_-]?image|image[_-]?h3/.test(name) || clientDetectTier(name) !== "nvfp4") return false;
-      if (name === "minimax-h3-image-nvfp4.safetensors") return false;
-      if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false;
-      return /pruned|comfy/.test(name);
+      return isUnsupportedComfyImageNvfp4(file);
     }
     __name(clientIsBadComfyImageNvfp4, "clientIsBadComfyImageNvfp4");
     async function autoPairAfterCheckpoint(nextDraft, checkpointPath) {
@@ -14189,7 +14212,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "candidateSelect");
     const liveCombo = (() => {
       if (pageId === "upscale") return null;
-      const isIdeogram = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
+      const isIdeogram = isIdeogramKind(pageId, draft.kind);
       if (isIdeogram && ckptPath && (ckptTier === "int4" || ckptTier === "nvfp4")) {
         return {
           tone: "is-error",
@@ -14284,7 +14307,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     ) : null;
     const roleField = /* @__PURE__ */ __name((item2) => {
       const role = item2.role;
-      const isIdeogram = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
+      const isIdeogram = isIdeogramKind(pageId, draft.kind);
       const smallEncoderSelected = !isIdeogram && /(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/i.test(pathName(draft.files && draft.files.textEncoder || ""));
       const isRequired = role === "platoKey" ? smallEncoderSelected : Boolean(item2.required);
       const label = isIdeogram && role === "imageVae" ? "VAE（Flux.2）" : MODEL_ROLE_LABELS[role] || role;

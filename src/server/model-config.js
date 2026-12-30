@@ -68,6 +68,12 @@ import {
   isSmallEncoderHidden,
 } from './model-assets.js'
 import { checkExtraArgsAgainstVersion } from './extra-args-rules.js'
+import {
+  LATENT_DEFAULT_STEPS,
+  TARGET_SWAP_KNOTS,
+  TARGET_EDIT_KNOTS,
+  detectCheckpointFamilyFlags,
+} from './model-registry.js'
 
 export function createModelConfigService(ctx) {
   const { env, paths, engine, jobs, state, services } = ctx
@@ -77,9 +83,7 @@ export function createModelConfigService(ctx) {
   // Path settings + preset builder
   // ---------------------------------------------------------------------------
   const SETTINGS_KEYS = ['exe', 'modelsDir', 'comfyDir', 'textEncoder', 'upscaleModel']
-    const TARGET_SWAP_KNOTS = '1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0'
-    const TARGET_EDIT_KNOTS = '1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0'
-    const TARGET_REFINE_KNOTS = PIKA_KNOTS
+  const TARGET_REFINE_KNOTS = PIKA_KNOTS
   const QUANT_TEXT_ALLOWED = ['', 'auto', 'int8', 'int4', 'w4a8', 'w4a16', 'nvfp4', 'nvfp4a8', 'bf16']
   const PREFERRED_PIPELINE = { fl: 'FL2VA', ref: 'Ref2VA', remake: '', scene: '' }
 
@@ -407,7 +411,6 @@ export function createModelConfigService(ctx) {
     'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'platoKey', 'controlnet', 'upscaler', 'upscalerVae', 'lora',
   ]
   const LATENT_UPSCALER_FOLDER = 'latent_upscale_models'
-  const LATENT_DEFAULT_STEPS = 6
   let modelCandidateCache = { at: 0, key: '', value: null }
   let modelCandidatePromise = null
   let configMigrationPromise = null
@@ -1150,10 +1153,11 @@ export function createModelConfigService(ctx) {
   }
 
   function recogniseFileRole(pageId, version, role, file) {
-    const name = path.basename(file).toLowerCase()
-    const isH3Fl = /fl2va|fl_2va/.test(name)
-    const isH3Ref = /ref2va|ref_2va/.test(name)
-    const isIdeogram = /ideogram/.test(name)
+    const ckptFlags = detectCheckpointFamilyFlags(file)
+    const name = ckptFlags.name
+    const isH3Fl = ckptFlags.isFl
+    const isH3Ref = ckptFlags.isRef
+    const isIdeogram = ckptFlags.isIdeogram
     const ideogram = isIdeogramKind(pageId, version && version.kind)
     if (role === 'checkpoint') {
       if (ideogram) {

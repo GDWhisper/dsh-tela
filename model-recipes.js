@@ -2,6 +2,35 @@
 // companion auto-pairing, and cross-file compatibility analysis.
 // Pure helpers kept separate from index.js so they can be unit-tested directly.
 import path from 'node:path'
+import {
+  baseNameLower,
+  isSmallQwenEncoder,
+  isFastH3File,
+  isAnyFlow2File,
+  isLightX2VFile,
+  isPiH3OverlayFile,
+  isPlatoKeyFile,
+  isIdeogramKind,
+  isFlux2SmallVae,
+  detectPrecisionTier,
+  isUnsupportedComfyImageNvfp4,
+  isSeedvrParentDirPath,
+  detectLoraVariantFlags,
+  detectCheckpointFamilyFlags,
+} from './src/server/model-registry.js'
+
+export {
+  isSmallQwenEncoder,
+  isFastH3File,
+  isAnyFlow2File,
+  isLightX2VFile,
+  isPiH3OverlayFile,
+  isPlatoKeyFile,
+  isIdeogramKind,
+  isFlux2SmallVae,
+  detectPrecisionTier,
+  isUnsupportedComfyImageNvfp4,
+}
 
 export const TIER_ORDER = ['int8', 'int4', 'nvfp4']
 
@@ -121,51 +150,6 @@ const IDEOGRAM_STACK_DEFS = [
   },
 ]
 
-export function isSmallQwenEncoder(file) {
-  return /(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/.test(baseNameLower(file))
-}
-
-export function isFastH3File(file) {
-  return /fasth3|fast[_-]?h3|omniref/.test(baseNameLower(file))
-}
-
-export function isAnyFlow2File(file) {
-  return /anyflow|any[_-]?flow/.test(String(file || '').toLowerCase())
-}
-
-export function isLightX2VFile(file) {
-  return /lightx2v|light[_-]?x2v/.test(String(file || '').toLowerCase())
-}
-
-export function isPiH3OverlayFile(file) {
-  const full = String(file || '').replace(/\\/g, '/').toLowerCase()
-  const base = path.basename(full)
-  const parent = path.basename(path.dirname(full))
-  if (/pi[_-]?h3/.test(base) && !/dwd/.test(base)) return true
-  if (/pi[_-]?h3/.test(parent) && !/dwd/.test(base)) return true
-  return false
-}
-
-export function isPlatoKeyFile(file) {
-  const full = String(file || '').replace(/\\/g, '/').toLowerCase()
-  const base = path.basename(full)
-  const parent = path.basename(path.dirname(full))
-  return /plato/.test(base) || parent === 'plato_keys'
-}
-
-export function isIdeogramKind(pageId, kind) {
-  return (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4'
-}
-
-export function isFlux2SmallVae(file) {
-  const name = baseNameLower(file)
-  return /flux2[_-]?vae.*[_.-](?:small|tiny|mini)(?:[_.-]|$)|flux2[_-]?(?:small|tiny|mini)[_-]?vae/.test(name)
-}
-
-function baseNameLower(file) {
-  return path.basename(String(file || '')).toLowerCase()
-}
-
 /** Parse NVIDIA compute capability string like '8.9' or '12.0' into { major, minor, sm }. */
 export function parseComputeCap(raw) {
   const text = String(raw || '').trim()
@@ -279,58 +263,14 @@ export function classifyGpuProfile(sys) {
   }
 }
 
-/** Detect precision tier of a checkpoint or text encoder filename. */
-export function detectPrecisionTier(file) {
-  const name = baseNameLower(file)
-  if (!name) return ''
-  if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return 'nvfp4'
-  if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'int4'
-  if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return 'int8'
-  if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return 'bf16'
-  return ''
-}
-
-/**
- * Detect known Comfy-Org / community H3-Image NVFP4 weights that Tela does NOT support.
- * Tela only supports Sfumato's calibrated `minimax-h3-image-nvfp4.safetensors` (hyphenated, no `pruned`).
- * `Comfy-Org/MiniMax-H3-Image` ships `minimax_h3_image_pruned_nvfp4.safetensors` (ComfyUI format).
- */
-export function isUnsupportedComfyImageNvfp4(file) {
-  const name = baseNameLower(file)
-  if (!name) return false
-  const isImage = /h3[_-]?image|image[_-]?h3/.test(name)
-  const isNvfp4 = detectPrecisionTier(name) === 'nvfp4'
-  if (!isImage || !isNvfp4) return false
-  // Exact Sfumato Tela-calibrated NVFP4 H3-Image filename is `minimax-h3-image-nvfp4.safetensors`
-  // (or an explicit sfumato/tela-calibrated variant without `_pruned_`).
-  if (name === 'minimax-h3-image-nvfp4.safetensors') return false
-  if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false
-  return /pruned|comfy/.test(name)
-}
-
-function isSeedvrParentDirPath(file) {
-  const parent = path.basename(path.dirname(String(file || ''))).toLowerCase()
-  return /seedvr/.test(parent)
-}
-
 function detectLoraVariant(name) {
-  const isFl = /(?:^|[^a-z0-9])(?:fl[_-]?2va?|t2va?)(?:[^a-z0-9]|$)/.test(name)
-  const isRef = /(?:^|[^a-z0-9])ref[_-]?2va?(?:[^a-z0-9]|$)/.test(name)
-  return { isFl, isRef }
+  return detectLoraVariantFlags(name)
 }
 
 /** True if a checkpoint file belongs to the expected family for `pageId`. */
 export function checkpointMatchesPage(pageId, file, kind = '') {
-  const name = baseNameLower(file)
+  const { name, isFl, isRef, isFast, isImg, isIdeogram, isViggle, isSwap, isEdit } = detectCheckpointFamilyFlags(file)
   if (!name) return 'unknown'
-  const isFl = /fl2va|fl_2va/.test(name)
-  const isRef = /ref2va|ref_2va/.test(name)
-  const isFast = isFastH3File(name)
-  const isImg = /h3[_-]?image|image[_-]?h3/.test(name)
-  const isIdeogram = /ideogram/.test(name)
-  const isViggle = /viggle/.test(name)
-  const isSwap = isViggle && /swap/.test(name)
-  const isEdit = isViggle && /edit/.test(name)
 
   if (isIdeogramKind(pageId, kind)) return isIdeogram ? 'match' : ((isFl || isRef || isFast || isImg || isViggle) ? 'wrong' : 'unknown')
   if ((pageId === 'image' || pageId === 'imgedit') && kind === 'ref2va') {
