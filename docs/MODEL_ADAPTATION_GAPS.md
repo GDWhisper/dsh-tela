@@ -166,25 +166,25 @@
 | ID | 优先级 | 状态 | 缺口摘要 | 主要落点 |
 | --- | --- | --- | --- | --- |
 | `GAP-P0-1` | P0 | 已落地 | DWD 套组误推 INT4/NVFP4、缺硬校验、摘要卡显示空 Video VAE | `model-recipes.js`、`src/server/model-config.js` |
-| `GAP-P0-2` | P0 | 未开始 | Plato Key 与 Qwen3-VL 2B/4B/8B 编码器被硬拒 | `src/server/model-config.js`、`engine-settings.js`（无需改）、模态框 |
-| `GAP-P0-3` | P0 | 未开始 | FastH3 Omni 不识别，强制 steps/knots 破坏自带 `pdd_sigmas` | `src/server/model-config.js`、`src/server/engine.js` |
+| `GAP-P0-2` | P0 | 已落地 | Plato Key 与 Qwen3-VL 2B/4B/8B 编码器被硬拒 | `src/server/model-config.js`、`src/server/engine.js`、`model-recipes.js`、模态框 |
+| `GAP-P0-3` | P0 | 已落地 | FastH3 Omni 不识别，强制 steps/knots 破坏自带 `pdd_sigmas` | `src/server/model-config.js`、`src/server/engine.js`、`model-recipes.js` |
 | `GAP-P0-4` | P0 | 已落地 | `:ref` LoRA 误开放给 Ideogram、默认 `fold`、多选静默覆盖 | `model-config-modal.js`、`src/server/model-config.js` |
 | `GAP-P0-5` | P0 | 已落地 | 固定种子批量出图产出完全相同的多张图；未用 `n` 1..10 | `src/server/engine.js`、`src/client/tabs/image-tab.js` |
 | `GAP-P0-6` | P0 | 已落地 | 运行中视频任务无即时取消，长视频取消需等当前段跑完 | `workflow-routes.js`、`src/server/longfilm.js`、`media-routes.js`、UI |
-| `GAP-P1-1` | P1 | 未开始 | 像素超分未用 HTTP 链式/独立模式；缺 `:quant` 与修饰符；停引擎硬拦截 | `src/server/upscale.js`、超分 UI、文档 |
+| `GAP-P1-1` | P1 | 部分落地 | 像素超分未用 HTTP 链式/独立模式；缺 `:quant` 与修饰符；停引擎硬拦截 | `src/server/upscale.js`、超分 UI、文档 |
 | `GAP-P1-2` | P1 | 未开始 | 潜空间超分只支持 S1+S2，且文件名/目录规则挡住 TaoMate-RefVSR 2K | `src/server/engine.js`、`src/server/model-config.js`、模态框 |
-| `GAP-P1-3` | P1 | 未开始 | AnyFlow 2.0、LightX2V 8 步、pi-H3 LoRA 缺一键配方与预设 | `model-recipes.js`、模态框、模型下载文档 |
-| `GAP-P1-4` | P1 | 未开始 | Ref2VA 静帧与 FL2VA 参考叠加被页面家族锁死 | `src/server/model-config.js`、提交参数构造 |
+| `GAP-P1-3` | P1 | 已落地 | AnyFlow 2.0、LightX2V 8 步、pi-H3 LoRA 缺一键配方与预设 | `model-recipes.js`、`src/server/lora-rules.js`、模态框、模型下载文档 |
+| `GAP-P1-4` | P1 | 已落地 | Ref2VA 静帧与 FL2VA 参考叠加被页面家族锁死 | `src/server/model-config.js`、`src/server/engine.js`、`src/client/tabs/shot-tab.js` |
 | `GAP-P1-5` | P1 | 未开始 | ControlNet-Union、RefMod、Dials 三块生态未接入 | 新增 `src/server/` 域模块、`model-config.js`、新路由、模态框/任务表单 |
 | `GAP-P1-6` | P1 | 未开始 | 视频局部重绘（canvas+mask）、`dub` 配音、音频窗口锁定、`extend` 未接入 | `src/server/engine.js`、UI 表单、重绘页输出逻辑 |
 | `GAP-P1-7` | P1 | 未开始 | 长视频未利用原生 `window_*` 窗口化与 `shots` 故事板，且不带参考素材 | `src/server/longfilm.js`、`longfilm-harness.js` |
 | `GAP-P1-8` | P1 | 未开始 | 未使用 `remix` 与 `preview` 实时预览帧 / SSE 进度 | `src/server/engine.js`、`index.js`、视频库/任务行 UI |
-| `GAP-P1-9` | P1 | 未开始 | Ideogram 几何/token 预算未预检；缺低显存编码器套组；`snapback` 静默失效场景 | `src/server/engine.js`、`model-recipes.js`、图片页 UI |
+| `GAP-P1-9` | P1 | 已落地 | Ideogram 几何/token 预算未预检；缺低显存编码器套组；`snapback` 静默失效场景 | `src/server/ideogram-rules.js`、`src/server/engine.js`、`model-recipes.js`、`image-tab.js` |
 | `GAP-P2-1` | P2 | 部分落地 | GPU 量化硬件红线未拦；纯文件名识别可绕过 `wrong`；不扫 HF 缓存/不支持 URL | `engine-settings.js`、`src/server/model-config.js` |
 | `GAP-P2-2` | P2 | 已落地 | LoRA 强度 `0`/负数被改成 1；未禁 LoHa/DoRA 的 `:branch` | `src/server/model-config.js` |
 | `GAP-P2-3` | P2 | 已落地 | `spectral`/`guidance`/`slg`/`knots` 互斥与格式预检不全 | `model-config-modal.js`、`src/server/model-config.js` |
 | `GAP-P2-4` | P2 | 已落地 | 非 Ideogram 图生图/重绘 `videoVae` 必填性三处不一致 | `model-recipes.js`、`src/server/model-config.js` |
-| `GAP-P2-5` | P2 | 未开始 | 参考数截断 9/4（引擎 16）、缺参考修饰符、`pins` 不预检、Remake UI 自限过严 | `src/server/engine.js`、`remake-tab.js`、参考槽 UI |
+| `GAP-P2-5` | P2 | 已落地 | 参考数截断 9/4（引擎 16）、缺参考修饰符、`pins` 不预检、Remake UI 自限过严 | `src/server/reference-rules.js`、`src/server/engine.js`、`remake-tab.js`、`shot-tab.js` |
 | `GAP-P2-6` | P2 | 部分落地 | 全局 `extraArgs` 绕过校验；`metadata` 对 `serve` 误导；`/jobs` 不查会话匹配；文档过时 | `engine-settings.js`、`workflow-routes.js`、README/`docs/` |
 
 **第一批验证汇总**：全量 `npm test` **167/167** 通过（`client.js` 与 `src/client/` 打包同步校验通过）；真实 `tela 0.6.1` 三阶段 GPU 冒烟总报告 `overall=true`（图片批量与格式/种子、DWD INT8+NVFP4 出 MP4、CodecOPSD V1.0 `:ref` 剪枝与 `0`/`-0.5` 强度加载、运行中视频取消与 `/discard` 保护、长视频当前段即时取消全部实测通过；另实机查明上游 `serve` 图片 `job.refs` 锁升级缺陷并如实呈现，详见 `GAP-P0-4` 落地记录）；隔离临时 `DSH_HOME` 的 `dsh web` + Playwright 完成中英文（ZH/EN）、桌面与 640/480/375px 窄屏视觉检查（弹窗内部横向溢出 0px、取消按钮与「取消中…/已取消/放弃」状态切换及英文翻译通过，Playwright console 为 **0 errors / 0 warnings**）；实现阶段独立审查的有效发现已在 `539ae36`、`01cc0b7` 中修复并补回归测试。
@@ -196,7 +196,8 @@
 - **口径与上游边界复核**：§6.0 第 8 条 `seed=0` 口径已与 `resolveImageSeed` 实现（随机非零 `base` 显式下发 + 上游 `base+i` 派生）对齐；上游 Tela 0.6.1 `serve` 图片 `job.refs` 触发 `cannot upgrade shared ledger gate` 属上游二进制锁缺陷，插件提示与中英文档（`AGENT.md` / `engine-errors.js`）已准确说明原因及 `first_frame` 绕过方案，维持不改。
 - **收尾验证**：全量 `npm test` **173/173** 通过（含新增维度/去重/索引边界/i18n 管线断言）；独立代码审查发现的 2 项重要 i18n 拼接问题与 3 项建议全部修复后复验；隔离临时 `DSH_HOME` / `DSH_PROFILE_DIR` 的 `dsh web` + Playwright 在 ZH/EN、桌面 1440px 与窄屏 480px 下确认标签、显存警告、单条/多条 LoRA 错误与保存拦截提示渲染正确，console **0 errors / 0 warnings**，验证进程树与临时端口已全部回收。
 
-> **第二批暂停快照（2026-12-30）**：第二批暂停于上游源码核查与落地方案设计阶段，**未修改任何业务代码、未运行构建/测试、未做 UI 或真机验证**；上表所有缺口状态保持原样不变。已核实的上游规则、误读旧源码目录的警示、落地方案文件清单与下次续作前待补核项见 [§6.4](#64-第二批暂停快照与续作清单2026-12-30)。
+> **第二批落地汇总（2026-12-30，提交 `787e2d1`）**：全量落地 **6** 项（`GAP-P0-2`、`GAP-P0-3`、`GAP-P1-3`、`GAP-P1-4`、`GAP-P1-9`、`GAP-P2-5`），部分落地新增/推进 **2** 项（`GAP-P1-1` 下载目录与说明补齐、`GAP-P2-6` 文档基线刷新至 `0.6.1`）。当前跟踪表：**已落地 13 项 / 部分落地 3 项（`GAP-P1-1`、`GAP-P2-1`、`GAP-P2-6`）/ 未开始 5 项（第三批：`GAP-P1-2`、`GAP-P1-5`、`GAP-P1-6`、`GAP-P1-7`、`GAP-P1-8`）**。
+> - 验证：新建 `src/server/reference-rules.js`、`src/server/ideogram-rules.js` 及单测（`test/reference-rules.test.mjs`、`test/ideogram-rules.test.mjs`）并扩充 `lora-rules`/`model-recipes`/`server-modules` 测试；`npm run build:client` 与全量 `npm test` **183/183** 通过；独立代码审查发现的 2 项 CRITICAL（Remake 帧率/时长计算、Ideogram 空尺寸 `snapback`）、7 项 IMPORTANT（`remake` `:prompt`、`1024*1024` 像素换算、`dwd+overlay` 计数、`cfgNode.transformer` 解包、`autoPairAfterCheckpoint` React 18 批处理竞态、`+0.5mp` 正则、`entry.js` 16 槽路径清理）与主要 MINOR（重复报错、`bf16` on `int8`、`240 MB` `stat` 预检、`pih3` `savePayload` 归一化、FL 警告文案重复展开、i18n 缺失规则）已全部修复复验；本机 `tela.exe 0.6.1` 实测解析 4 份新 preset（`fasth3` / `anyflow2` / `lightx2v` / `pih3`）及 `--plato-key` / `--quant text=w4a16` 参数零未知报错；隔离临时 `DSH_HOME` 的 `dsh web` + Playwright 验证桌面与 `480px` 窄屏 **0 console error / 0 warning**，验证后已清理进程树、端口 `2390` 与临时目录。
 
 ### P0：会导致运行失败、产出错误或硬拦截合法模型
 
@@ -212,10 +213,12 @@
 #### `GAP-P0-2` Plato Key 与 Qwen3-VL 2B/4B/8B 小编码器被硬拒
 - **现象与证据**：`recogniseFileRole` 对非 `32b` 文本编码器返回 `state: 'wrong'`，文案直接写明未支持：`这个功能需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，插件暂未支持`（[src/server/model-config.js#L1028-L1033](../src/server/model-config.js#L1028-L1033)）。版本角色里也没有 `platoKey` 槽位，`extraArgs` 白名单未放行 `--plato-key`（且 `plato-key` 涉及本地模型路径，不宜走裸 `extraArgs` 字符串拼接）。
 - **建议接入方式**：为 H3 视频/图片页新增 `platoKey` 角色，扫描 `plato_keys/` 目录；`textEncoder` 对 H3 放开带 `2b`/`4b`/`8b` 的编码器并要求配置对应 `platoKey`（缺 Key 报硬错误）。在 `buildServeArgs` 启动参数中传 `--plato-key <abs path>`（`plato-key` 与 `text-encoder` 都是 HTTP `deny`，必须启动传入），`text` 量化按编码器实际精度或引擎支持值下发。**Ideogram 页面禁止暴露 `platoKey`**（固定 8B 编码器且不支持 Plato Key）。
+- **落地记录**（`787e2d1`）：H3 各页（非 Ideogram）新增 `platoKey` 角色（扫描 `plato_keys/`，支持文件名与 safetensors schema `weight/mu_x/mu_y` 或 `R/donor_mean/target_mean` 张量识别）；`2b`/`4b`/`8b` 编码器在 H3 改为可用并动态要求 `platoKey`（自动配对补齐）；新增版本级 `quantText`（`w4a16`/`w4a8`/`int4`/`nvfp4`/`nvfp4a8`/`bf16`/`int8`/`auto`）与硬件/文件格式校验；`buildServeArgs` 仅在非 Ideogram 下发 `--plato-key` 与 `--quant text=<...>`，Ideogram 彻底隔离并清空 `platoKey`。
 
 #### `GAP-P0-3` FastH3 Omni 识别与自带 PDD 调度不适配
 - **现象与证据**：`recogniseFileRole` 在 `fl`/`ref` 只认 `fl2va`/`ref2va`（`isH3Fl` 为 true 才在 `fl` 给 `ok`，见 [src/server/model-config.js#L968](../src/server/model-config.js#L968)），`fasth3_omniref_8step_pruned_int8_convrot.safetensors` 落到 `unknown`，每次保存要人工确认且候选排序被降权。即便放进 `standard` kind，`standard` 强制要求填 `steps` 或 `knots` 之一（[#L1226-L1278](../src/server/model-config.js#L1226-L1278)），而上游只在 `steps==0` 且无显式 knots 时才用权重自带 `pdd_sigmas`（[h3/options.cpp#L1155-L1177](https://github.com/sfumato-ai/tela/blob/v0.6.1/native/src/models/h3/options.cpp#L1155-L1177)）。
 - **建议接入方式**：新增 `fasth3` kind（放在 `fl`/`ref` 或统一的 OmniRef 入口），`recogniseFileRole` 对 `fasth3`/`omniref` 命名返回 `ok`；该 kind 下 preset 默认**不写** `steps`/`knots`/`shift`（仅写 `spark=on` 与固定 `cfg=1.0`），允许 `scheduleMode='auto'`（留空跳过 steps/knots 非空校验）。`checkpointMatchesPage` 候选匹配需给 `fasth3` 关键字对应权重正分。
+- **落地记录**（`787e2d1`）：`fl`/`ref` 新增 `fasth3` kind，`scheduleMode` 本地支持 `auto`/`steps`/`sigma`（默认 `auto`，`auto` 仅写入 `cfg=1.0` 与 `spark`，不写 `steps`/`knots`/`shift`/`sampler`，以便引擎自动加载内嵌 `pdd_sigmas`）；`checkpointMatchesPage` 对 `fasth3` 严格隔离非 FastH3 已知系列（如 `fl2va`/`ref2va` 判 `wrong`），并探测 `metadata.config`（含 `.transformer` 嵌套）的 `pdd_steps`/`pdd_sigmas` 以阻止与 AnyFlow2 basis 头叠用；`tela.exe 0.6.1` 实测接受 `fasth3` 最小预设。
 
 #### `GAP-P0-4` LoRA `:ref` 模式误开放、默认 `fold` 与多槽覆盖
 - **现象与证据**：模态框对所有非超分页（含 Ideogram）统一渲染 `['fold', 'branch', 'ref']` 下拉（[model-config-modal.js#L1105](../src/client/modals/model-config-modal.js#L1105)）。Ideogram 收到 `:ref` 会直接报错；多个 LoRA 同选 `ref` 时上游单槽覆盖，静默只有最后一个生效；`:ref` 还与 ControlNet 互斥。`normaliseLora` 默认 `apply` 为 `'fold'`（[src/server/model-config.js#L415-L424](../src/server/model-config.js#L415-L424)），`codecopsd` 权重不会自动归入 `:ref`，也没有 `ref-tokens=codec` 配套校验。
@@ -243,6 +246,7 @@
   - 保留现有 CLI 独占模式作为选项，同时新增 `serve` HTTP 超分路径：独立超分在 `/v1/videos` multipart 中上传源文件并传 `upscaler=<裸文件名>:x<f>:vae=<vae 裸名>`（必要时加 `:quant=bf16` 等冒号段）；链式超分在视频/图片生成请求里直接附 `upscaler` 字段。
   - 校验 RelayVSR 权重内嵌倍率与 `:x` 严格一致（不可给 x2 权重强传 `:x4`），SeedVR2 允许 `(0,8]`；把常用修饰符做成结构化表单并序列化进 `upscaler` 字符串；超分请求可指定超分版本而非只读激活版本。
   - 补全下载目录与弹窗条目（记得同步 `src/client/i18n/en-dict.js`）。
+- **落地记录（部分落地）**（`787e2d1`）：已完成第二批范围内的下载目录与说明文档子项（`docs/INSTALL.md`、`docs/MODELS.md`、`docs/en/` 镜像及应用内 `ModelDownloadDoc` 均补入 SeedVR2 3B/7B + EMA VAE、RelayVSR x4、FastH3 Omni、AnyFlow 2.0 转换提示、LightX2V 8 步、pi-H3 overlay、Plato Key + 2B/4B/8B 与 `quantText` `w4a16` vs `w4a8` 说明；无未经验证的直链，统一使用上游 `v0.6.1` 文档链接）。剩余未做子项（留第三批）：HTTP 链式/独立超分执行路径、`:quant` 与常用修饰符结构化表单、RelayVSR 内嵌 `upscale_factor` 严格预检。
 
 #### `GAP-P1-2` 潜空间超分只支持 S1+S2 一种模式，TaoMate-RefVSR 2K 被规则挡住
 - **现象与证据**：`buildLatentJobSpec` 固定返回 `info.id + ':' + split.s1 + '+' + split.s2 + ...`（[src/server/engine.js#L543-L569](../src/server/engine.js#L543-L569)），只支持官方拆步二采。不支持 `upscale_only`（纯放大不二采）、`refine`（`:denoise=`，上游唯一支持窗口化的二采模式）、免文件 `none:denoise=` 同尺寸精修、以及 TaoMate-RefVSR 2K。
@@ -252,10 +256,12 @@
 #### `GAP-P1-3` AnyFlow 2.0、LightX2V 8 步、pi-H3 LoRA overlay 缺一键配方
 - **现象与证据**：`fl`/`ref` 只有 `pika`/`dwd`/`latent`/`standard` 四种 kind；`buildRecommendedStacks` 只自动挑选 Pika LoRA（[model-recipes.js#L579-L588](../model-recipes.js#L579-L588)）。`standard` 手配 AnyFlow 2 需自行写对 `euler`、`shift=12/3` 与 `:fold`（INT4/NVFP4 下还必须手改 `:branch`，否则预量化权重拒绝 fold）；LightX2V 8 步需 `euler`、`shift=6/3` 与特定 9 值 knots，UI 只有文字提示。官方 FL2VA 主推的 LightX2V 8 步在下载文档里也缺失。
 - **建议接入方式**：新增 `anyflow2`（细分 T2VA/Ref2VA 校验）与 `lightx2v`（8 步）kind 与推荐 LoRA 候选/下载链接；`buildRecommendedStacks` 与 `suggestCompanionsForCheckpoint` 按 kind 推荐对应 LoRA、步数、`shift` 与 `loraApply`（INT4/NVFP4 自动 `branch`）；preset 写入规则允许 LoRA 自带 basis 头自举 knots 时留空或填官方 4/6/8 步配方；模态框对 basis 头限制“不可与 Pika/DWD/PDD 头 LoRA 混叠”。补充 pi-H3 LoRA overlay 说明（走 Video VAE、强制 `fold`、INT8/BF16 主模型）；下载说明提及 AnyFlow2 `.pt` 需 `scripts/convert_anyflow2.py` 转换。
+- **落地记录**（`787e2d1`）：新增 `anyflow2`（`fl`/`ref`，按官方 `anyflow2-*.txt` 写入 `steps=4`/`euler`/`cfg=1.0`/`shift=12/3` 不写 `knots`，INT4/NVFP4 自动 `:branch`）、`lightx2v`（`fl`，官方 9 值 knots + `euler`/`shift=6/3`）与 `pih3`（`fl`，INT8/BF16 pruned、强制 `:fold`、保留 Video VAE、2/4/8 步）；`lora-rules.js` 实现 `hasH3BasisTensorKeys`/`hasH3DitOverlayTensorKeys`/`checkHeadCompatibilityRules`，拦重复 basis/overlay、`dwdAdapter + overlay` 以及 basis × Pika/DWD/PDD 混叠；`model-config-modal.js` 修复 React 18 批处理竞态并补充 `pih3` `savePayload` 归一化。
 
 #### `GAP-P1-4` Ref2VA 零样本静帧与 FL2VA 参考叠加被页面锁死
 - **现象与证据**：`recogniseFileRole` 在 `image`/`imgedit` 页把 `isH3Fl || isH3Ref` 判为 `wrong`（[src/server/model-config.js#L993-L995](../src/server/model-config.js#L993-L995)），阻止用 Ref2VA 直出 4–8MP 静帧（上游 `--frames 1` 25 步 `shift=3/3` 或 Pika 6 步 2MP）。`fl` 页表单不展示参考图/视频槽，而上游 FL2VA 支持首尾帧与 `--ref` 混用。
 - **建议接入方式**：在 `image`/`imgedit` 允许 Ref2VA 作为可选基础模型（或在 `image` 增加 `ref2va` kind），选中 Ref2VA 时提交固定 `frames=1`、25 步 `shift=3/3`（Pika 时走 Pika 曲线），后端按 checkpoint 子类型下发正确尺寸默认（静帧推荐 4–8MP 区间而非 16MP）；`fl` 页放开可选 `refs`/`audios` 参考输入（注意 FL2VA 的音频/参考语义与 Ref2VA 差异，做好 `ref` 页现有的变体软提示对齐）。
+- **落地记录**（`787e2d1`）：`image`/`imgedit` 新增 `ref2va` kind（必填 `videoVae`、`imageVae` 可选，默认 25 步 `euler`/`shift=3/3` 或挂 Pika LoRA 时走 6 步曲线，无显式尺寸默认 `2048x2048` 4MP，页头显示 `Ref2VA`）；`fl` 页新增折叠式「附加参考素材 / 音频（FL2VA 可选）」，如实提示 Tela 0.6.1 `serve` `job.refs` 共享账本锁升级边界（文案已避开内联错误短语重复展开）。
 
 #### `GAP-P1-5` ControlNet-Union、RefMod、Dials 三块生态未接入
 - **现象与证据**：`controlnet` 与 `refmod` 虽列在 `MODEL_PATH_KEYS`（[src/server/model-config.js#L351-L354](../src/server/model-config.js#L351-L354)），却不在任何 `PAGE_DEFS.roles` 中，也没有 `files` 槽位或 UI 控件；版本归一化逻辑会把 `params` 里键名命中 `MODEL_PATH_KEYS` 的项直接跳过丢弃（[src/server/model-config.js#L444-L447](../src/server/model-config.js#L444-L447)），因此即使手动写 `params.controlnet` 也保存不下来。`extraArgs` 白名单未放行 `--controlnet`/`--control`；`--dial`/`--refmod` 即便手塞进全局 `extraArgs` 也只能全局固定，无法按任务切换。
@@ -288,6 +294,7 @@
 #### `GAP-P1-9` Ideogram 参数边界未预检、缺低显存编码器套组与 `snapback` 提示
 - **现象与证据**：`generateImage` 只检查尺寸字符串格式 `^\d{2,5}x\d{2,5}$`（[src/server/engine.js#L1277](../src/server/engine.js#L1277)），未检查 Ideogram 的 16 倍数、`256..8192`、面积 `<=4096x4096`、比例 `<=6:1` 与参考图总 token `<=20480`（H3 也未查 32 倍数）。`IDEOGRAM_TIER_ORDER` 只含 `int8`/`bf16`（[model-recipes.js#L34](../model-recipes.js#L34)），一键推荐不提供 `int4`/`w4a8`/`nvfp4` 文本编码器套组。`snapback` 在无 `canvas` 且输出尺寸 == `refs[0]` 尺寸时才生效，UI 默认尺寸常不等于首参考图尺寸，勾选后静默无效。
 - **建议接入方式**：在 `engine.js` 预检或独立纯函数模块中按 `session.kind === 'ideogram4'` 校验几何与参考 token 预算（超限报可读中文/英文错误并给出建议尺寸）；`image` 页支持 `imageVae` 填 `auto` 或留空（上游默认 auto 回退）；`IDEOGRAM_TIER_ORDER` 增加低显存 text 档（DiT 仍只 `int8`/`bf16`，`text` 允许 `w4a8`/`int4`/`nvfp4`/`nvfp4a8` 并按 `supportsNvfp4` 过滤）；`snapback` 勾选且尺寸不匹配时提示“将输出尺寸设为第一张参考图尺寸”并提供一键匹配。
+- **落地记录**（`787e2d1`）：新建纯模块 `src/server/ideogram-rules.js`（前后端共用），实现 Ideogram 16 倍数/`256..8192`/面积 `<=4096^2`/比例 `<=6:1`/参考 token `<=20480`、H3 32 倍数尺寸校验与 `analyzeSnapback`（空尺寸按上游 `ideogram4/pipeline.cpp` 精确回缩至 `refs[0]` 判定为生效）；`image` 页支持 `imageVae` 留空或 `'auto'`；`model-recipes.js` 新增 `IDEOGRAM_STACK_DEFS`（`int8`、`int8-w4a16`、`int8-w4a8`、`int8-nvfp4`、`bf16`）；`image-tab.js` 修正像素换算基准为 `1024*1024`（与 `solveSize` 一致）并提供一键建议尺寸/匹配首图尺寸。
 
 ### P2：硬约束校验不全、LoRA/参数细节缺陷与一致性/文档问题
 
@@ -324,6 +331,7 @@
 #### `GAP-P2-5` 参考数量截断、修饰符与 `pins` 预检缺失、Remake UI 自限过严
 - **现象与证据**：`submitJob` 把 `refs` 截断为 9 个、`audios` 截断为 4 个（[src/server/engine.js#L985](../src/server/engine.js#L985)、[#L988](../src/server/engine.js#L988)），上游各支持 **16** 个；所有参考混塞进同一 `ref` multipart 字段（[#L1029](../src/server/engine.js#L1029)），不支持按参考指定 `:0.5mp`/`:match`/`:max`/`:prompt`/`:w` 修饰符。`pins` 只在表单字符串非空时透传（[#L1011](../src/server/engine.js#L1011)），不预检 pin 条目数与参考图数量是否一致（上游不一致直接报错）。Remake 前端强制源视频必须精确 24fps（误差很小）且原始帧数本身满足 `17n+5`（[src/client/tabs/remake-tab.js#L258](../src/client/tabs/remake-tab.js#L258)、[#L293](../src/client/tabs/remake-tab.js#L293)），上游其实会自动重采样帧率并按目标输出帧数对齐 `17k+5`。
 - **建议接入方式**：上限提升到 16/16（UI 槽位同步放宽并确认窄屏布局）；参考列表支持可选修饰符，走 multipart 时把修饰符编码进文件名或使用 JSON `data:` URI + 对象格式 `{"data":...,"size":...,"window":...,"prompt_only":...}` 放 `images`/`videos`/`audios` 字段（切勿给 base64 字符串直接拼 `:size` 后缀）；提交前校验 `pins` 数量与非 prompt 图像参考数一致；Remake 放宽客户端对原始帧数 `17n+5` 的硬限制（保留一键转 24fps/裁剪工具作为可选优化），改为校验引导视频时长足以覆盖目标 `frames`。
+- **落地记录**（`787e2d1`）：新建纯模块 `src/server/reference-rules.js`（前后端共用），上限提升为 16 图 / 16 视频 / 16 音频（超限直接 400 不静默截断）、对齐上游扩展名白名单与修饰符规则（音频禁 `size`/`window`/`prompt_only`，视频禁 `WxH`/`match`/`max`，`mp` 禁前导 `+`）、`remake`/`scene` 禁图/视频 `:prompt`；`submitJobInner` 含修饰符时改走 JSON `{data,size,window,prompt_only}`（先用 `stat.size` 预估 240 MB 上限防 OOM）；`pins` 严格对齐 `geometry.cpp`（数量等于全部图像参考数、禁 `-1`/全 `none`/重复/首尾冲突/`facefix` 冲突）；`entry.js`/`shot-tab.js` 全部槽位循环与折叠区扩至 16/16；`remake-tab.js` 去掉精确 24fps 与原始帧数 `17n+5` 硬拦截，改为按重采样 24fps 帧数（无 `+0.1` 虚高）安全对齐 `17k+5` 并保留转码/裁剪工具。
 
 #### `GAP-P2-6` 全局 `extraArgs` 绕过页面校验、`metadata` 误导、`POST /jobs` 不查会话、文档过时
 - **现象与证据**：
@@ -332,7 +340,7 @@
   - `POST /jobs` 直接把请求发给当前 `serve` 会话（[src/server/routes/workflow-routes.js#L19](../src/server/routes/workflow-routes.js#L19)），不像图片接口那样确保当前会话匹配目标版本配置指纹；外部直接调 API 时可能把 `fl` 请求发给正在运行的 `ref` 或图片引擎。
   - 文档标称测试版本停留在 `0.5.26`（[README.md#L41](../README.md#L41)、[docs/INSTALL.md#L35](./INSTALL.md#L35)），`docs/DETAIL.md` / `docs/AGENT.md` 仍有“超分需停引擎”、“运行中不可取消”、“外部音轨 HTTP 不支持”等过时结论（注意 AGENT.md 的中文/英文两份与客户端内嵌 `GuideDoc` 同步更新）。
 - **建议接入方式**：保存版本时把全局 `extraArgs` 解析后的参数纳入交叉冲突预检，并校验 `extraArgs` 中 `--quant` 的 part/type 枚举；设置 UI 为 `metadata` 加注“仅独立超分渲染生效（`serve` 不写元数据）”或由插件侧自行记录 sidecar（插件 `history.json` 已存参数，可复用）；`POST /jobs` 提交前校验当前引擎会话与请求版本的 fingerprint（不匹配时触发 `ensureEngine` 切换或明确返回 409）；将引擎测试基线更新到 `0.6.1` 并做一次 `npm test` + 隔离环境实测回归。
-- **落地记录（部分落地）**（`49a58bf`、`7d82401`、`539ae36`、`f354943`）：本批范围（`metadata` 与 `POST /jobs` 会话校验 + `extraArgs --quant` 门禁）已落地：`metadata` 移出 `buildEngineServeArgs` 与 `engineLaunchSignature`（保留在 `RENDER_COMPAT_FLAGS`/`buildEngineRenderArgs` 供独立超分 `tela render` 使用），设置 UI 标签改为「元数据写入（仅独立超分生效）」并附不重启引擎说明；`parseExtraArgs` 的 `managedMap` 与设置 UI `conflictPairs` 移除 `--metadata` 重复冲突；`POST /jobs` 校验目标 `page`/`versionId`（未知返回 400 / `TARGET_VERSION_NOT_FOUND`），核对 `session.fingerprint` 与 `engineLaunchSignature`，不一致经串行 `startEngine` 安全切换（忙时 409），整段路由包在 `jobPostChain` 串行执行，`submitJob` 内部在 POST `/v1/videos` 前复核子进程与会话对象未变；`extraArgs` 中 `--quant` 枚举与硬件门禁已随 `GAP-P2-1` 落地。另经独立审查补齐 HTTP 契约一致性（`f354943`）：`POST /model-config/save` 透传 `body.dryRun`（`dryRun: true` 只校验不写盘）并在校验失败时返回 `code: 'MODEL_CONFIG_INVALID'` 与 `details`（附该路由单测）；图片生成 HTTP 接口同步透传 `INFERENCE_PARAMS_INVALID` `code`（预检拦截本身已有提交前服务级测试覆盖）。剩余未做子项：`extraArgs` 其它参数与版本 preset 的全量交叉冲突预检矩阵；文档 `0.5.26` 基线字样全量刷新为 `0.6.1` 与超分/外部音轨等其余结论的全量同步（本批仅同步第一批已改变行为的段落）。
+- **落地记录（部分落地）**（`49a58bf`、`7d82401`、`539ae36`、`f354943`、`787e2d1`）：第一批落地了 `metadata`（仅独立超分生效）、`POST /jobs` 会话指纹校验、`extraArgs` `--quant` 枚举/硬件门禁与 `/model-config/save` `dryRun`/错误码一致性；第二批（`787e2d1`）已把 `README`/`README.zh.md`/`docs/INSTALL`/`docs/DETAIL`/`docs/AGENT`（含 `docs/en/`）及应用内文档基线刷新至 `0.6.1`，并同步第二批全部已落地行为（新 kind、`platoKey`、`quantText`、Ref2VA 静帧、`imageVae` 可选、16 槽/修饰符/`pins`、Remake 放宽），未声称第三批能力已落地。剩余未做子项：`extraArgs` 其它参数与版本 preset 的全量交叉冲突预检矩阵。
 
 ---
 
