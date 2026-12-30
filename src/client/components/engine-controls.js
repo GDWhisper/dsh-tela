@@ -812,14 +812,14 @@ function EngineModelBar({ tab, pages, engine, busy, workRunning, onSwitch }) {
     : (tab === 'images' ? '图片库' : (tab === 'history' ? '生成历史' : (tab === 'logs' ? '引擎日志' : (MODEL_PAGE_LABELS[pageId] || '当前功能'))))
     const viewLabel = pageId ? '当前功能' : '当前页签'
     let tone = c.idle
-    let stateText = tab === 'upscale' ? '超分不需要启动生成引擎' : '引擎未启动'
+    let stateText = tab === 'upscale' ? '引擎未启动（可走 CLI 独占超分）' : '引擎未启动'
     if (starting) {
       tone = c.warn
       stateText = '引擎启动中…'
     } else if (ready) {
       if (tab === 'upscale') {
-        tone = c.warn
-        stateText = '开始超分前请先停止生成引擎'
+        tone = c.ok
+        stateText = '引擎就绪（默认走 HTTP 独立超分，免停机）'
       } else {
         tone = c.ok
         const sessionInfo = engineSessionText(pages, engine)

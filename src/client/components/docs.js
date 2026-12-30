@@ -128,11 +128,11 @@ function GuideDoc({ onModels }) {
     '2. 点顶栏「说明文档」旁的「模型下载」，按显存档位下载模型；里面每个文件都有国内（HF 镜像）和国外（Hugging Face）地址。模型可以放到「安装目录\\model」对应子文件夹，也可以选择任意已有路径。',
     '3. 点页签栏右边醒目的「修改模型配置」，打开模型配置主页；主页列出各个功能和功能下的模型版本，可以新增、修改、删除或切换当前版本。进入某个版本后填写文件路径和参数，路径可以直接输入，也可以点「选择文件」。版本名字自己起，例如 Pika H3、Pi-H3 1.5（DWD）。',
     '4. 点「保存并检查」；必填项没填完或文件检查未通过时不能保存，只能返回修改或取消。保存通过后新版本会自动设为当前版本，之后在页签旁切换版本并提交视频即可。',
-    '5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也会列在这里，可直接跳到超分功能并修改超分配置，但超分不需要启动生成引擎。模型配置未完成时，主按钮会变成「先完成模型配置」。',
+    '5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也列在这里：引擎运行时默认走 HTTP 独立超分（免停机），引擎停止时走 CLI 独占模式。模型配置未完成时，主按钮会变成「先完成模型配置」。',
   ]),
   docHeading('ComfyUI 用户怎么用'),
   docList([
-    '1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。在对应版本里可从候选下拉选择，也可以直接填写或选择任意文件。',
+    '1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录、已配置的 ComfyUI 目录与本机 HuggingFace Hub 缓存（HF_HUB_CACHE / HF_HOME，可设 off 禁用）；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。此外模型槽也支持直接填入 hf://、huggingface.co 或 civitai.com 远程 URL（启动时下载一次并缓存，HTTP 请求永不下载）。',
     '2. 主模型、LoRA、文本编码器和 VAE 都可以留在 ComfyUI 原来的目录里，不需要复制；VAE 也可以直接选嵌套子文件夹里的文件。',
     '3. 「修改模型配置」里每个文件都有地址输入框、「选择文件」按钮和候选下拉；文件选择器会从当前路径附近开始。',
     '4. 保存并检查通过后，在页签旁选择版本并提交生成。',
@@ -155,22 +155,18 @@ function GuideDoc({ onModels }) {
   ]),
   docHeading('各个功能怎么用'),
   docList([
-    h('b', { style: { color: c.text } }, '首尾帧：'),
-    ' 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。',
-    h('b', { style: { color: c.text } }, '参考图：'),
-    uiLang === 'en'
-      ? ' Add up to 16 reference images, 16 reference videos, and 16 standalone audio tracks (with optional size / window / prompt_only modifiers and pins precheck). Video soundtracks are numbered automatically.'
-      : ' 支持最多 16 张参考图、16 段参考视频和 16 条额外音频（默认展示常用槽位，其余可折叠展开），支持参考修饰符（size / window / prompt_only）与 pins 钉帧预检；参考视频自带的声音会自动编号。',
+    h('b', { style: { color: c.text } }, '首尾帧 / 参考图（含生态与视频编辑）：'),
+    ' 首尾帧支持仅首帧、仅尾帧、首尾都给或纯文字，也可展开附加参考素材；参考图支持最多 16 张参考图、16 段参考视频和 16 条额外音频（含 size / window / prompt_only 修饰符与 pins 钉帧预检）。两页均支持 ControlNet-Union v2（需已预处理控制图/视频）、RefMod 预编码参考包（含在线烘焙）、Dials 转向向量，以及视频局部重绘（canvas+mask+denoise+facefix）、dub 无损配音、forced:START-END 音频窗口锁定和 extend 续写。任务运行中可即时取消、查看实时预览帧（需在引擎设置开启 previewMode），完成后支持一键 remix 重混。',
     h('b', { style: { color: c.text } }, '文生图 / 图生图 / 重绘：'),
     ' 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。',
     h('b', { style: { color: c.text } }, '长视频：'),
     uiLang === 'en'
-      ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining."
-      : ' 默认是 AI 动态模式：选第 1 段首帧（可不选）→ 写整体想法 → 点「纯文字 AI 规划」或「AI 根据首帧规划」→ 检查 AI 决定的段数和每段帧数 → 点「开始生成长视频」。每段提示词会在生成时按上一段真实最后一帧（首帧模式的首段用首帧）逐段写出。切到「手动分镜」可以自己写片段提示词；手动模式仍然使用选中的 FL2VA 引擎和同样的尾帧续接。',
+      ? " Supports three execution modes: AI/manual ffmpeg concat (FL2VA, default), native windowed streaming (FL2VA/Ref2VA, constant VRAM with window-frames/overlap/blend/rope), and native shots storyboard (up to 64 shots with chain carry-over on one warm engine)."
+      : ' 支持三种执行模式：尾帧拼接（FL2VA 默认，含 AI 动态分镜与手动分镜）、原生窗口化（FL2VA/Ref2VA，恒定显存无缝长片，支持 window-frames/overlap/blend/rope）与 shots 故事板（单次会话最多 64 镜头，默认 chain 尾帧衔接）。',
     h('b', { style: { color: c.text } }, '人物替换 / 场景替换：'),
-    ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
+    ' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选（支持用视觉 RefMod 替代参考图）。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。',
     h('b', { style: { color: c.text } }, '超分：'),
-    ' 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（支持 RelayVSR 与 SeedVR2），在「修改模型配置」里设置。',
+    ' 源文件可来自视频库、图片库，也可拖入或选择视频/图片；支持自动/HTTP/CLI 三种模式——主引擎运行时默认走 HTTP 独立超分（免停机），停止时走 CLI 独占模式。支持 RelayVSR x2/x4、SeedVR2 3B/7B Sharp 及量化/高级修饰符，以及 5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K），在「修改模型配置」里设置。',
     h('b', { style: { color: c.text } }, '视频库：'),
     ' 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。',
     h('b', { style: { color: c.text } }, '顶栏：'),
@@ -314,6 +310,9 @@ function ModelDownloadDoc() {
         { name: 'pi-H3 1.5 LoRA overlay', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors', note: '保留父目录名；强制 :fold 并保留 Video VAE（仅 INT8/BF16 pruned FL2VA）。' },
         { name: 'RelayVSR x4 / SeedVR2 3B/7B Sharp', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'seedvr2_ema_vae_fp16.safetensors', note: 'RelayVSR 权重 upscale_factor 须与倍率严格一致；SeedVR2 配套 EMA VAE。' },
         { name: 'Plato Key + 2B/4B/8B 编码器', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'plato_keys/<name>.safetensors', note: '仅非 Ideogram H3 支持，可用 tools/calibrate_plato_key.py 校准；text=w4a16 在线重打包 INT8，int4/w4a8 需预烘焙 W4A8 文件。' },
+        { name: 'TaoMate-RefVSR 2K（潜空间放大）', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'latent_upscale_models/<upsampler>.safetensors', note: '按 spatial_residual 张量自动识别，步数仅 1/2，严禁 S1+S2。' },
+        { name: 'ControlNet-Union v2.0', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors', note: '仅 pruned H3 INT8/BF16 音视频主模型；须提供已预处理好的控制图/视频。' },
+        { name: 'RefMod / Dials（参考包与转向向量）', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'refmods/ 或 dials/（或 loras/dials/）', note: 'RefMod 可在插件内在线烘焙；Dials 仅 H3 音视频模型支持（H3-Image 与 Ideogram 不支持）。' },
       ],
     },
   ]

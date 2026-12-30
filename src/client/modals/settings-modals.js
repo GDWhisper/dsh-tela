@@ -344,7 +344,7 @@ export function renderEngineSettingsModal(ctx) {
               'Only allowlisted Tela native flags are accepted (--quant, --spectral, --step-cache, --guidance, --slg, --window-*, --ref-*, --preview, --offline, etc.). Managed flags like --preset, --listen, --port, --models, --checkpoint, --api-key are blocked. Passed as an argv array without a shell.')),
           (liveExtraWarnings.length || (settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length))
             ? rawH('div', { className: 'tw-settings-warn' },
-                Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH('div', { key: i }, '· ' + w)))
+                Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => h('div', { key: i }, '· ' + w)))
             : null)),
 
       settingsForm.error ? h('div', { style: { fontSize: 12, color: c.error, lineHeight: 1.5 } }, settingsForm.error) : null),

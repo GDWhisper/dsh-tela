@@ -307,13 +307,13 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 ## 10. 超分
 
-- 独立 `tela render` 进程，不在 `tela serve` 内部
+- 支持 `auto` / `http` / `cli` 三种模式：主引擎运行时 `auto` 直接走 HTTP `/v1/videos` 独立超分（省略 `model`/`prompt`，免停机）；引擎停止时走独立 `tela render` 进程。后端生成接口同样支持链式 `upscalerVersionId`/`upscalerSpec`（与潜空间二采互斥）。
 
 ```
 tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VAE 路径> -o <输出> [--vram-budget ...]
 ```
 
-- 主引擎运行时 `POST /upscale` 返回 409；已有遗留 render 时也 409
+- `POST /upscale` 接受 `{ sources, modelId?, scale?, modifiers?, mode?: 'auto'|'http'|'cli' }`；仅 `cli` 独占模式在主引擎运行时返回 409，遗留 `render` 进程存在时同样返回 409。`POST /upscale/clear` 清理已完成记录
 - 模型和 VAE 来自「超分」功能当前版本；在超分功能的「修改配置」里选择。倍率必须一致（RelayVSR x2 配 Flash VAE x2 等）
 - 提交前会校验版本；迁移未确认/缺文件会返回预检错误，不会先入队
 - 输出 `<源名>_upscale<N>x.mp4`；界面源名过长会截到 28 字符；重名加 `_2`
@@ -347,13 +347,13 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 ## 12. 已知限制（0.6.1 基线）
 
-- `tela serve` 尚未接入插件侧 HTTP 超分，超分仍须走独立 `tela render`；TaoMate-RefVSR、ControlNet-Union、RefMod、Dials、视频局部重绘/`dub`/`extend`、原生 `window_*`/`shots`、`remix`/`preview` 与全量 `extraArgs` × preset 冲突矩阵均未实现
+- 插件已完整落地 `v0.6.1` 基线适配清单（详见 `docs/MODEL_ADAPTATION_GAPS.md`）：含 HTTP 链式/独立超分与修饰符、潜空间 5 模式（含 TaoMate-RefVSR 2K）、ControlNet-Union / RefMod（含在线烘焙） / Dials、视频局部重绘 / `dub` / `forced:START-END` / `extend`、原生 `windowed` / `shots` 长视频、`remix` / 实时预览帧 / SSE、HF 缓存扫描、远程 URL 模型槽、泛化文件头变体识别，以及全局 `extraArgs` × 版本 preset 全量冲突矩阵
 - `/v1/videos` 不接受本地路径，素材必须上传（multipart 或带修饰符的 JSON `data:` URI 对象）；**上游缺陷**：`POST /v1/videos` 在 `serve` 模式下带图片 `job.refs` 会触发 `cannot upgrade shared ledger gate`（影响 Ref2VA 与 FL2VA 可选图片参考）
 - 视频取消（按 0.6.1 规则）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress`（返回 200 后上游 `GET` 为 404，插件本地与历史记为 `cancelled`）；上游返回 409 时不伪标已取消；同步图片 `/v1/images/*` 无 `DELETE` 取消端点，不能中途即时取消
 - serve 模式成片在引擎临时目录，有 `expires_at`（约 70 分钟），不会自动落盘
 - 参考图与首尾帧功能各自使用自己的当前版本；旧“按预设名称判断管线”的提示条已移除，功能摘要会显示引擎当前是否使用同一配置
-- 长视频只支持首尾帧（FL2VA），不支持自动参考图长视频
-- 外部音频轨（指定一段音乐当作片子音轨）HTTP 接口不支持；参考音频只做音色参考
+- 长视频 `concat`（尾帧拼接）仅支持 FL2VA；原生 `windowed` 与 `shots` 模式支持 FL2VA 与 Ref2VA
+- 音频锁定：`POST /v1/videos` 支持 `forced:START-END` 局部时间窗锁音与 `dub` 无损重配音（独立音频仍通过 `audios`/`ref` 上传，不在 `audio` 字符串中填文件路径）
 - 超分可配置 RelayVSR 或 SeedVR2；模型和 VAE 的倍率必须匹配
 
 ---
@@ -371,6 +371,6 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 ## 14. 本地测试与发布
 
-- 自动化测试：`npm test`（等价于 `node --test test/longfilm-harness.test.mjs`）。当前覆盖长视频帧数规则、计划 schema、分段字段、镜头时间戳、引用标签、锚点（含声音字段）、JSON 提取、风格输出格式章节过滤，以及固定 skill / 系统提示组装。
+- 自动化测试：`npm test` 运行 `package.json` `scripts.test` 中的全部 `node:test` 单测与集成测试（覆盖长视频规划/原生窗口化、模型配方、引擎设置与 `extraArgs` 冲突矩阵、HF/URL/文件头变体识别、LoRA/推理/参考/Ideogram/超分/生态/视频编辑规则、任务取消与客户端打包校验）。
 - 任何代码改动后至少运行 `node --check index.js client.js longfilm-harness.js` 和 `npm test`；发布前用 `npm pack --dry-run` 确认 `files` 包含 `longfilm-harness.js`、`skills/long-video` 和 `docs`。
 - 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> dsh-tela-<version>.tgz --title "vX.Y.Z — dsh-tela" --notes-file <notes> --verify-tag --latest` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。

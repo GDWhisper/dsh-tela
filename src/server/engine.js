@@ -83,6 +83,8 @@ import {
   validateLatentConfig,
   buildLatentUpscalerSpec,
 } from './upscale-rules.js'
+import { isRemoteModelUrl, remoteModelDisplayLabel } from './model-assets.js'
+import { checkExtraArgsAgainstVersion } from './extra-args-rules.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -817,14 +819,15 @@ export function createEngineService(ctx) {
       if (arg === '--preset') { index += 1; normalized.push(arg, '<runtime>'); continue }
       normalized.push(arg)
     }
-    // Windows paths are case-insensitive; normalize them the way the old
-    // fingerprint did so the same file configured with different casing still
-    // compares equal. Preset values other than the checkpoint keep their case.
-    const normalizedArgs = normalized.map((arg) => (/[\\/]/.test(arg) ? arg.toLowerCase() : arg))
+    // Windows paths are case-insensitive; normalize local paths the way the old
+    // fingerprint did while preserving case on remote HF/Civitai URLs (repo IDs are case-sensitive).
+    const normalizedArgs = normalized.map((arg) => (
+      !isRemoteModelUrl(arg) && /[\\/]/.test(arg) ? arg.toLowerCase() : arg
+    ))
     // Preset lines are a key/value bag, so compare them order-insensitively.
     // Otherwise {steps:'12'} and the Ideogram default steps=12 would differ.
     const preset = versionPresetLines(pageId, version).map((line) => (
-      line.startsWith('checkpoint=')
+      line.startsWith('checkpoint=') && !isRemoteModelUrl(line.slice('checkpoint='.length))
         ? 'checkpoint=' + line.slice('checkpoint='.length).toLowerCase()
         : line
     )).sort()
@@ -927,7 +930,9 @@ export function createEngineService(ctx) {
       validation,
       runtimePreset,
       pipeline: services.modelConfig.PAGE_DEFS[pageId].pipeline,
-      checkpoint: path.basename(version.files.checkpoint || ''),
+      checkpoint: isRemoteModelUrl(version.files.checkpoint || '')
+        ? remoteModelDisplayLabel(version.files.checkpoint)
+        : path.basename(version.files.checkpoint || ''),
       latentRoot: latent && latent.folderOk ? latent.root : '',
       fingerprint: versionFingerprint(pageId, version),
     }
@@ -1027,6 +1032,26 @@ export function createEngineService(ctx) {
       : null
     const gpu = gpuSys ? { computeCap: gpuSys.computeCap || '', gpuName: gpuSys.gpuName || '' } : null
     assertServeQuantSupported(target.pageId, target.version, engineOptions, resources, gpu)
+    const effectiveParams = presetLinesToParams(versionPresetLines(target.pageId, target.version))
+    const extraCheck = checkExtraArgsAgainstVersion({
+      pageId: target.pageId,
+      version: target.version,
+      extraArgs: engineOptions && engineOptions.extraArgs,
+      engineOptions,
+      effectiveParams,
+      latentMode: target.version && target.version.kind === 'latent'
+        ? (normaliseLatentMode(target.version.latentMode) || 'split')
+        : '',
+      hasControlnet: Boolean(target.version && target.version.files && target.version.files.controlnet),
+      hasRefLora: Boolean(target.version && Array.isArray(target.version.loras)
+        && target.version.loras.some((l) => l && l.path && String(l.apply || '').toLowerCase() === 'ref')),
+    })
+    if (extraCheck.errors.length) {
+      throw Object.assign(
+        new Error('全局 extraArgs 与当前模型版本冲突：' + extraCheck.errors.map((e) => e.message).join(' ‖ ')),
+        { status: 400, statusCode: 400, code: 'EXTRA_ARGS_CONFLICT', details: extraCheck },
+      )
+    }
     // A start may have been queued or validated while an upscale was admitted.
     // Re-check immediately before spawning so the two GPU clients cannot overlap.
     if (services.modelConfig.hasActiveWork()) {
@@ -1325,6 +1350,9 @@ export function createEngineService(ctx) {
     const validation = await services.modelConfig.validateVersion('upscale', version)
     if (!validation.ok) throw services.modelConfig.makeConfigPreflightError('upscale', version, validation)
     const info = services.upscale.upscaleModelInfo(version)
+    if (isRemoteModelUrl(info.file) || (info.vae && isRemoteModelUrl(info.vae))) {
+      throw Object.assign(new Error('HTTP 超分模式不支持远程 URL 权重；请改用 CLI 独占模式或先下载到本地模型目录'), { status: 409, statusCode: 409 })
+    }
     const meta = await services.upscale.readUpscaleMeta(version)
     const rawScale = input.upscalerScale !== undefined && input.upscalerScale !== null && input.upscalerScale !== ''
       ? input.upscalerScale : info.scale

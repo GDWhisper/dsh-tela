@@ -1726,7 +1726,67 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["缺少源任务 ID", "Missing source job ID"],
     ["remix frames 必须是正整数", "remix frames must be a positive integer"],
     ["引擎未返回有效的重混任务 ID", "Engine did not return a valid remix job ID"],
-    ["预览帧", "Preview frame"]
+    ["预览帧", "Preview frame"],
+    ["支持 HTTP 独立超分（引擎运行时免停机）或 CLI 独占模式，支持 RelayVSR x2/x4 与 SeedVR2 3B/7B 及参数修饰符。", "Supports HTTP standalone upscaling (no engine stop needed) or CLI exclusive mode, with RelayVSR x2/x4, SeedVR2 3B/7B, and modifier options."],
+    ["引擎未启动（可走 CLI 独占超分）", "Engine stopped (CLI upscale available)"],
+    ["引擎就绪（默认走 HTTP 独立超分，免停机）", "Engine ready (HTTP standalone upscale, no restart)"],
+    ["超分默认自动切换：引擎运行时走 HTTP 独立超分（免停机），停止时走 CLI 独占模式", "Upscale switches automatically: HTTP standalone while the engine is running (no stop needed), CLI exclusive when stopped"],
+    ["输入完整路径或 HF / Civitai URL", "Enter full path or HF / Civitai URL"],
+    ["可留空（或填 HF / Civitai URL）", "Optional (or HF / Civitai URL)"],
+    ["LoRA 完整路径或 HF / Civitai URL", "LoRA full path or HF / Civitai URL"],
+    ["额外启动参数 (extraArgs)", "Extra launch flags (extraArgs)"],
+    ["远程模型地址格式不合法（支持 hf://owner/repo[@rev]/path、https://huggingface.co/... 或 https://civitai.com/...）", "Invalid remote model URL (supports hf://owner/repo[@rev]/path, https://huggingface.co/..., or https://civitai.com/...)"],
+    ["远程模型地址仅支持 hf:// 或 https:// 协议（不接受 http:// 或本地 file://）", "Remote model URLs only support hf:// or https:// (http:// and file:// are rejected)"],
+    ["远程模型地址仅支持 HuggingFace（huggingface.co）与 Civitai（civitai.com / civitai.red）", "Remote model URLs only support HuggingFace (huggingface.co) and Civitai (civitai.com / civitai.red)"],
+    ["远程模型地址不允许内嵌用户名或密码（请改用 HF_TOKEN / CIVITAI_TOKEN 环境变量）", "Remote model URLs cannot embed credentials (use HF_TOKEN / CIVITAI_TOKEN environment variables)"],
+    ["远程模型地址不能包含相对路径遍历（..）", "Remote model URLs cannot contain parent path traversal (..)"],
+    ["远程模型地址不能包含空白或控制字符", "Remote model URLs cannot contain whitespace or control characters"],
+    ["当前额外启动参数包含 --offline，引擎不会在启动时下载未缓存的远程 URL；请移除 --offline 或改用本地文件", "extraArgs contains --offline, so the engine will not download uncached remote URLs at startup; remove --offline or use local files"],
+    ["远程 URL 仅在引擎启动时由 Tela 下载一次并缓存（HTTP 请求永不触发下载）；首次启动可能需要较长时间", "Remote URLs are downloaded once by Tela at engine startup and cached (HTTP requests never download); first launch may take longer"],
+    ["HTTP 超分模式不能按 URL 传递权重；使用远程 URL 的超分版本仅支持 CLI 独占模式或缓存到本地模型目录", "HTTP upscale mode cannot pass weights by URL; upscale versions with remote URLs require CLI exclusive mode or local cached files"],
+    ["全局 extraArgs 开启了 --offline，但当前版本包含远程 URL；引擎不会在启动时下载未缓存的模型，请移除 --offline 或改用本地文件", "Global extraArgs enables --offline, but this version uses remote URLs; remove --offline or use local files"],
+    ["Ideogram 4.6 使用 Flux.2 VAE，不支持全局 --quant vae-video-enc / vae-video-dec", "Ideogram 4.6 uses Flux.2 VAE and does not support global --quant vae-video-enc / vae-video-dec"],
+    ["全局 --diff-diffusion=on 仅在携带遮罩（mask）时生效，文生图/无遮罩编辑可能被引擎拒绝", "Global --diff-diffusion=on only applies when a mask is supplied; unmasked generation/edits may be rejected"],
+    ["H3-Image 为单帧静图模型，不能与全局 --window-frames 窗口化参数同时使用", "H3-Image is a single-frame image model and cannot be combined with global --window-frames"],
+    ["H3-Image 不支持 :ref LoRA，无法搭配全局 --ref-tokens=codec", "H3-Image does not support :ref LoRAs and cannot use global --ref-tokens=codec"],
+    ["ControlNet-Union 不能与全局 --step-cache 同时开启（请将 --step-cache 设为 off 或移除 ControlNet）", "ControlNet-Union cannot be combined with global --step-cache (set --step-cache off or remove ControlNet)"],
+    ["ControlNet-Union 不能与全局 --ref-cache 同时开启（请将 --ref-cache 设为 off 或移除 ControlNet）", "ControlNet-Union cannot be combined with global --ref-cache (set --ref-cache off or remove ControlNet)"],
+    ["ControlNet-Union 不能与全局 --ref-tokens=pcrg 同时使用", "ControlNet-Union cannot be combined with global --ref-tokens=pcrg"],
+    ["窗口化运行会自动禁用全局 --step-cache（上游行为 windowed_cache_disable）", "Windowed rendering automatically disables global --step-cache (upstream windowed_cache_disable)"],
+    ["窗口化运行会自动禁用全局 --ref-cache（上游行为 windowed_cache_disable）", "Windowed rendering automatically disables global --ref-cache (upstream windowed_cache_disable)"],
+    ["窗口化搭配 4 步及以下低步数时，建议将 --spark-reblock-reuse 设为 off 以避免画面伪影", "When windowing at 4 steps or fewer, set --spark-reblock-reuse off to avoid artifacts"],
+    ["二采拆步模式（S1+S2）不能与全局 --window-frames 同时使用（请改用精修模式 refine 或移除 --window-frames）", "S1+S2 split mode cannot be combined with global --window-frames (use refine or remove --window-frames)"],
+    ["全局 --ref-tokens=codec 需要当前版本挂载 1 个强度 > 0 的 :ref 模式 LoRA", "Global --ref-tokens=codec requires one :ref LoRA with strength > 0"],
+    ["全局 --ref-tokens=codec 要求 :ref LoRA 的强度大于 0（当前为 0 或负数）", "Global --ref-tokens=codec requires :ref LoRA strength > 0 (currently 0 or negative)"],
+    ["检测到 2B/4B/8B 小型文本编码器（按张量维度识别），必须配置 Plato Key", "Detected a 2B/4B/8B small text encoder (by tensor dimensions); a Plato Key is required"],
+    ["这不是 Ideogram 4.6 主模型（检测到 H3 架构张量）", "Not an Ideogram 4.6 checkpoint (H3 architecture tensors detected)"],
+    ["这是文本编码器，不是 Ideogram 4.6 主模型", "This is a text encoder, not an Ideogram 4.6 checkpoint"],
+    ["这是 Ideogram 4.6 主模型，不是当前 H3 模型", "This is an Ideogram 4.6 checkpoint, not an H3 model"],
+    ["这是 Ideogram 4.6 主模型，不能用于 H3 视频/重绘功能", "This is an Ideogram 4.6 checkpoint and cannot be used for H3 video/repaint"],
+    ["这是文本编码器，不是主模型", "This is a text encoder, not a main checkpoint"],
+    ["检测到 H3-Image 纯图模型（不含音频分支）；Ref2VA 静帧模式需要 Ref2VA 音视频主模型", "Detected an H3-Image checkpoint (no audio branch); Ref2VA still mode requires an audio-video H3 checkpoint"],
+    ["检测到 H3 音视频主模型（含音频分支）；H3-Image 模式需要纯图主模型，请改用 Ref2VA 静帧模式", "Detected an audio-video H3 checkpoint; H3-Image mode requires an image-only checkpoint (use Ref2VA still mode instead)"],
+    ["检测到 H3-Image 纯图主模型（不含音频分支），当前功能需要 H3 音视频主模型", "Detected an image-only H3-Image checkpoint (no audio branch); this feature requires an audio-video H3 checkpoint"],
+    ["检测到 ComfyUI / diffusers 布局的 NVFP4 H3-Image 权重，Tela 不支持；请改用 Sfumato 校准版或 INT8 / INT4", "Detected a ComfyUI / diffusers-layout NVFP4 H3-Image checkpoint unsupported by Tela; use the Sfumato calibrated version or INT8 / INT4"],
+    ["Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道）；检测到精简版 Flux.2 VAE（384 通道），会导致解码器维度不匹配报错", "Ideogram 4.6 requires the full flux2-vae.safetensors (512 channels); detected the small Flux.2 VAE (384 channels) which fails with a decoder dimension mismatch"],
+    ["HTTP 超分模式不支持远程 URL 权重；请改用 CLI 独占模式或先下载到本地模型目录", "HTTP upscale mode does not support remote URL weights; use CLI exclusive mode or download them locally first"],
+    ["TaoMate-RefVSR 2K（潜空间放大）", "TaoMate-RefVSR 2K (latent upscaler)"],
+    ["按 spatial_residual 张量自动识别，步数仅 1/2，严禁 S1+S2。", "Auto-detected via spatial_residual tensors; steps limited to 1 or 2, S1+S2 forbidden."],
+    ["ControlNet-Union v2.0", "ControlNet-Union v2.0"],
+    ["仅 pruned H3 INT8/BF16 音视频主模型；须提供已预处理好的控制图/视频。", "Pruned H3 INT8/BF16 audio-video checkpoints only; requires preprocessed control image/video."],
+    ["RefMod / Dials（参考包与转向向量）", "RefMod / Dials (reference packs & steering vectors)"],
+    ["RefMod 可在插件内在线烘焙；Dials 仅 H3 支持，Ideogram 不支持。", "RefMods can be baked inside the plugin; Dials are H3-only (not Ideogram)."],
+    ["首尾帧 / 参考图（含生态与视频编辑）：", "First/last frame / Reference (with ecology & video editing):"],
+    ["直接填写完整路径（或 HF / Civitai URL），或点右侧按钮选择文件", "Enter a full path (or HF / Civitai URL), or click Browse on the right"],
+    [" · 已自动扫描 HF 缓存", " · HF cache scanned automatically"],
+    ["H3-Image 不支持转向向量（--dial，仅 H3 音视频模型支持）", "H3-Image does not support steering vectors (--dial; H3 audio-video models only)"],
+    ["refmods/ 或 dials/（或 loras/dials/）", "refmods/ or dials/ (or loras/dials/)"],
+    ["RefMod 可在插件内在线烘焙；Dials 仅 H3 音视频模型支持（H3-Image 与 Ideogram 不支持）。", "RefMods can be baked inside the plugin; Dials are supported on H3 audio-video models only (not H3-Image or Ideogram)."],
+    ["1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录、已配置的 ComfyUI 目录与本机 HuggingFace Hub 缓存（HF_HUB_CACHE / HF_HOME，可设 off 禁用）；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。此外模型槽也支持直接填入 hf://、huggingface.co 或 civitai.com 远程 URL（启动时下载一次并缓存，HTTP 请求永不下载）。", '1. Open "Edit model configuration". The top bar scans the Tela models dir, any ComfyUI models dir you add, and the local HuggingFace Hub cache (HF_HUB_CACHE / HF_HOME; set off to disable). Model slots also accept hf://, huggingface.co, and civitai.com URLs (downloaded once at engine startup and cached; HTTP requests never download).'],
+    ["5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也列在这里：引擎运行时默认走 HTTP 独立超分（免停机），引擎停止时走 CLI 独占模式。模型配置未完成时，主按钮会变成「先完成模型配置」。", '5. "Start current feature engine" launches the selected version. Click the selector beside it to switch features and model versions without auto-starting. Upscale is listed here too: when the main engine is running it defaults to HTTP standalone mode (no stop needed), and uses CLI exclusive mode when stopped.'],
+    [" 首尾帧支持仅首帧、仅尾帧、首尾都给或纯文字，也可展开附加参考素材；参考图支持最多 16 张参考图、16 段参考视频和 16 条额外音频（含 size / window / prompt_only 修饰符与 pins 钉帧预检）。两页均支持 ControlNet-Union v2（需已预处理控制图/视频）、RefMod 预编码参考包（含在线烘焙）、Dials 转向向量，以及视频局部重绘（canvas+mask+denoise+facefix）、dub 无损配音、forced:START-END 音频窗口锁定和 extend 续写。任务运行中可即时取消、查看实时预览帧（需在引擎设置开启 previewMode），完成后支持一键 remix 重混。", " First/last-frame accepts first frame, last frame, both, or text only (with optional extra refs). Reference accepts up to 16 images, 16 videos, and 16 audio tracks (with size / window / prompt_only modifiers and pins precheck). Both support ControlNet-Union v2 (preprocessed media required), RefMod (with in-app baking), Dials, video inpainting (canvas+mask+denoise+facefix), dub, forced:START-END audio lock, and extend. Active jobs support Cancel, live preview frames (enable previewMode), and one-click remix when completed."],
+    [" 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选（支持用视觉 RefMod 替代参考图）。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。", " Upload a guide/source video, add reference images or a visual RefMod, and write a prompt (base frame and pins are optional). For person replacement, map 1–4 reference images to target people and click AI image prompt to generate the official H3 six-section prompt (validated with up to one auto-repair)."],
+    [" 源文件可来自视频库、图片库，也可拖入或选择视频/图片；支持自动/HTTP/CLI 三种模式——主引擎运行时默认走 HTTP 独立超分（免停机），停止时走 CLI 独占模式。支持 RelayVSR x2/x4、SeedVR2 3B/7B Sharp 及量化/高级修饰符，以及 5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K），在「修改模型配置」里设置。", " Pick sources from the Video/Image library or drop/browse files. Supports Auto / HTTP / CLI modes: while the engine is running, Auto uses HTTP standalone upscale (no stop needed), and CLI exclusive mode when stopped. Covers RelayVSR x2/x4, SeedVR2 3B/7B Sharp with quantization/modifiers, and 5 H3 latent modes (incl. TaoMate-RefVSR 2K)."]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -1839,7 +1899,22 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^当前为跨档位混配：主模型 ([A-Z0-9]+) \+ 文本编码器 ([A-Z0-9]+)（Tela 允许混配，但同档位配套显存与速度更均衡）。$/, (match) => "Mixed tiers: " + match[1] + " checkpoint + " + match[2] + " text encoder (allowed by Tela, though matching tiers balance VRAM and speed better)."],
       [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => "Split into " + match[1] + " clips and filled into the clip prompt boxes below"],
       [/^用时 (.+)$/, (match) => "Elapsed " + match[1]],
-      [/^生成耗时：(.+)$/, (match) => "Generation time: " + match[1]]
+      [/^生成耗时：(.+)$/, (match) => "Generation time: " + match[1]],
+      [/^Ideogram 4\.6 不支持以下 H3 专属全局参数：(.+?)（请从引擎设置 extraArgs 中移除）$/, (match) => "Ideogram 4.6 does not support these H3-only global flags: " + match[1].replace(/、/g, ", ") + " (remove them from Engine Settings extraArgs)"],
+      [/^Ideogram 4\.6 仅支持 dit=int8 或 dit=bf16，与当前全局量化 dit=([^ ]+) 冲突$/, (match) => "Ideogram 4.6 only supports dit=int8 or dit=bf16, conflicting with global dit=" + match[1]],
+      [/^(.+?) 仅支持 INT8 或 BF16 主模型，与当前全局量化 dit=([^ ]+) 冲突$/, (match) => translateString2(match[1], false) + " only supports INT8 or BF16 checkpoints, conflicting with global dit=" + match[2]],
+      [/^窗口化（--window-frames (\d+)）不能与 keyframe-until=([\d.]+) 同时使用（人物\/场景替换默认 0\.9，请移除全局 --window-frames）$/, (match) => "Windowing (--window-frames " + match[1] + ") cannot be combined with keyframe-until=" + match[2] + " (Remake/Scene default to 0.9; remove global --window-frames)"],
+      [/^窗口混合模式 (\S+) 不支持多步采样器 (\S+)（请改用 lcm \/ euler \/ piflow 或将 --window-blend 改为 pin）$/, (match) => "Window blend mode " + match[1] + " does not support multistep sampler " + match[2] + " (use lcm / euler / piflow or switch --window-blend to pin)"],
+      [/^全局 extraArgs 与当前模型版本冲突：([\s\S]+)$/, (match) => "Global extraArgs conflict with this model version: " + match[1].split(" ‖ ").map((part) => translateString2(part, false)).join(" ‖ ")],
+      [/^\[([^·\]]+) · ([^\]]+)\] ([\s\S]+)$/, (match) => "[" + translateString2(match[1].trim(), false) + " · " + match[2] + "] " + translateString2(match[3], false)],
+      [/^已选择超分模型版本：(.+?)；引擎运行时自动走 HTTP 独立超分（免停机），停止时走 CLI 模式$/, (match) => "Selected upscale version: " + match[1] + "; uses HTTP standalone upscale while the engine is running (no stop needed), or CLI mode when stopped"],
+      [/^Ideogram 4\.6 仅支持 INT8 或 BF16 主模型，检测到文件为 ([A-Z0-9]+) 量化格式$/, (match) => "Ideogram 4.6 only supports INT8 or BF16 checkpoints; file header indicates " + match[1]],
+      [/^(.+?) 仅支持 INT8 或 BF16 主模型，检测到文件为 ([A-Z0-9]+) 量化格式$/, (match) => translateString2(match[1], false) + " only supports INT8 or BF16 checkpoints; file header indicates " + match[2]],
+      [/^Ideogram 4\.6 需要 Qwen3-VL-8B 文本编码器（hidden=4096），检测到 (.+)$/, (match) => "Ideogram 4.6 requires Qwen3-VL-8B (hidden=4096); detected " + match[1]],
+      [/^(.+?) 不支持 NVFP4 主模型（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + " does not support NVFP4 checkpoints (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8"],
+      [/^(.+?) 不支持 NVFP4 文本编码器（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + " does not support NVFP4 text encoders (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8"],
+      [/^text=([^ ]+) 需要预烘焙 W4A8 INT4 编码器，但文件头检测到为 ([A-Z0-9]+)；如需在线压缩请改用 text=w4a16$/, (match) => "text=" + match[1] + " requires a pre-baked W4A8 INT4 encoder, but the header indicates " + match[2] + "; use text=w4a16 for online repacking"],
+      [/^文件头检测到 NVFP4 编码器，与 text=([^ ]+) 不匹配；请设为 auto、nvfp4 或 nvfp4a8$/, (match) => "Header indicates an NVFP4 encoder, which conflicts with text=" + match[1] + "; set auto, nvfp4, or nvfp4a8"]
     ];
     const escapeRegExp = /* @__PURE__ */ __name((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegExp");
     for (const [zh, en] of FIXED_I18N_MESSAGES) {
@@ -3595,7 +3670,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     feature: "长视频与首尾帧共用模型版本；这里切换会同时作用于两个页签。",
     remake: "用引导视频和参考图替换人物；钉帧可选，按步骤完成后提交。",
     scene: "用引导视频和目标帧替换场景或背景；按步骤完成后提交。",
-    upscale: "放大已有视频或图片；不需要启动生成引擎，开始前若有引擎在运行则先停止。",
+    upscale: "支持 HTTP 独立超分（引擎运行时免停机）或 CLI 独占模式，支持 RelayVSR x2/x4 与 SeedVR2 3B/7B 及参数修饰符。",
     outputs: "播放、查看、删除和合并已经保存的视频。",
     images: "查看、打开文件夹和删除已经保存的图片。",
     history: "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。",
@@ -7108,11 +7183,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         "2. 点顶栏「说明文档」旁的「模型下载」，按显存档位下载模型；里面每个文件都有国内（HF 镜像）和国外（Hugging Face）地址。模型可以放到「安装目录\\model」对应子文件夹，也可以选择任意已有路径。",
         "3. 点页签栏右边醒目的「修改模型配置」，打开模型配置主页；主页列出各个功能和功能下的模型版本，可以新增、修改、删除或切换当前版本。进入某个版本后填写文件路径和参数，路径可以直接输入，也可以点「选择文件」。版本名字自己起，例如 Pika H3、Pi-H3 1.5（DWD）。",
         "4. 点「保存并检查」；必填项没填完或文件检查未通过时不能保存，只能返回修改或取消。保存通过后新版本会自动设为当前版本，之后在页签旁切换版本并提交视频即可。",
-        "5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也会列在这里，可直接跳到超分功能并修改超分配置，但超分不需要启动生成引擎。模型配置未完成时，主按钮会变成「先完成模型配置」。"
+        "5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也列在这里：引擎运行时默认走 HTTP 独立超分（免停机），引擎停止时走 CLI 独占模式。模型配置未完成时，主按钮会变成「先完成模型配置」。"
       ]),
       docHeading("ComfyUI 用户怎么用"),
       docList([
-        "1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。在对应版本里可从候选下拉选择，也可以直接填写或选择任意文件。",
+        "1. 打开「修改模型配置」，顶部会扫描 Tela 模型目录、已配置的 ComfyUI 目录与本机 HuggingFace Hub 缓存（HF_HUB_CACHE / HF_HOME，可设 off 禁用）；如果模型在 ComfyUI 里，点「添加 ComfyUI 目录」选择 ComfyUI 的 models 文件夹，再点「重新扫描」。此外模型槽也支持直接填入 hf://、huggingface.co 或 civitai.com 远程 URL（启动时下载一次并缓存，HTTP 请求永不下载）。",
         "2. 主模型、LoRA、文本编码器和 VAE 都可以留在 ComfyUI 原来的目录里，不需要复制；VAE 也可以直接选嵌套子文件夹里的文件。",
         "3. 「修改模型配置」里每个文件都有地址输入框、「选择文件」按钮和候选下拉；文件选择器会从当前路径附近开始。",
         "4. 保存并检查通过后，在页签旁选择版本并提交生成。",
@@ -7135,18 +7210,16 @@ You can let the plugin move the path and save, or continue saving with the curre
       ]),
       docHeading("各个功能怎么用"),
       docList([
-        h("b", { style: { color: c.text } }, "首尾帧："),
-        " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。",
-        h("b", { style: { color: c.text } }, "参考图："),
-        uiLang === "en" ? " Add up to 16 reference images, 16 reference videos, and 16 standalone audio tracks (with optional size / window / prompt_only modifiers and pins precheck). Video soundtracks are numbered automatically." : " 支持最多 16 张参考图、16 段参考视频和 16 条额外音频（默认展示常用槽位，其余可折叠展开），支持参考修饰符（size / window / prompt_only）与 pins 钉帧预检；参考视频自带的声音会自动编号。",
+        h("b", { style: { color: c.text } }, "首尾帧 / 参考图（含生态与视频编辑）："),
+        " 首尾帧支持仅首帧、仅尾帧、首尾都给或纯文字，也可展开附加参考素材；参考图支持最多 16 张参考图、16 段参考视频和 16 条额外音频（含 size / window / prompt_only 修饰符与 pins 钉帧预检）。两页均支持 ControlNet-Union v2（需已预处理控制图/视频）、RefMod 预编码参考包（含在线烘焙）、Dials 转向向量，以及视频局部重绘（canvas+mask+denoise+facefix）、dub 无损配音、forced:START-END 音频窗口锁定和 extend 续写。任务运行中可即时取消、查看实时预览帧（需在引擎设置开启 previewMode），完成后支持一键 remix 重混。",
         h("b", { style: { color: c.text } }, "文生图 / 图生图 / 重绘："),
         " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。",
         h("b", { style: { color: c.text } }, "长视频："),
-        uiLang === "en" ? " AI dynamic mode (default): pick a first frame (optional) → write the overall idea → click 'Text-only AI plan' or 'AI plan from first frame' → review the AI-chosen clip count and frame counts → click 'Start generating long video'. Each segment prompt is written at generation time from the real last frame (or the first frame in clip 1 of first-frame mode). Switch to 'Manual storyboard' to write the segment prompts yourself; it still uses the selected FL2VA engine and the same last-frame chaining." : " 默认是 AI 动态模式：选第 1 段首帧（可不选）→ 写整体想法 → 点「纯文字 AI 规划」或「AI 根据首帧规划」→ 检查 AI 决定的段数和每段帧数 → 点「开始生成长视频」。每段提示词会在生成时按上一段真实最后一帧（首帧模式的首段用首帧）逐段写出。切到「手动分镜」可以自己写片段提示词；手动模式仍然使用选中的 FL2VA 引擎和同样的尾帧续接。",
+        uiLang === "en" ? " Supports three execution modes: AI/manual ffmpeg concat (FL2VA, default), native windowed streaming (FL2VA/Ref2VA, constant VRAM with window-frames/overlap/blend/rope), and native shots storyboard (up to 64 shots with chain carry-over on one warm engine)." : " 支持三种执行模式：尾帧拼接（FL2VA 默认，含 AI 动态分镜与手动分镜）、原生窗口化（FL2VA/Ref2VA，恒定显存无缝长片，支持 window-frames/overlap/blend/rope）与 shots 故事板（单次会话最多 64 镜头，默认 chain 尾帧衔接）。",
         h("b", { style: { color: c.text } }, "人物替换 / 场景替换："),
-        " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。",
+        " 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选（支持用视觉 RefMod 替代参考图）。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。",
         h("b", { style: { color: c.text } }, "超分："),
-        " 源文件可来自视频库、图片库，也可拖入或选择视频/图片；先停止生成引擎，选定后开始超分。模型、VAE 和倍率由超分功能自己的模型版本决定（支持 RelayVSR 与 SeedVR2），在「修改模型配置」里设置。",
+        " 源文件可来自视频库、图片库，也可拖入或选择视频/图片；支持自动/HTTP/CLI 三种模式——主引擎运行时默认走 HTTP 独立超分（免停机），停止时走 CLI 独占模式。支持 RelayVSR x2/x4、SeedVR2 3B/7B Sharp 及量化/高级修饰符，以及 5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K），在「修改模型配置」里设置。",
         h("b", { style: { color: c.text } }, "视频库："),
         " 播放、在文件夹中打开、删除；勾选多条后可以「合并所选」并调整拼接顺序；每行的「续首尾帧」「续参考图」会把这条视频的最后一帧放进新镜头。",
         h("b", { style: { color: c.text } }, "顶栏："),
@@ -7295,7 +7368,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           { name: "LightX2V 8 步 LoRA", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", note: "FL2VA 8 步加速，固定 euler / shift 6/3 与官方 9 值 knots。" },
           { name: "pi-H3 1.5 LoRA overlay", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors", note: "保留父目录名；强制 :fold 并保留 Video VAE（仅 INT8/BF16 pruned FL2VA）。" },
           { name: "RelayVSR x4 / SeedVR2 3B/7B Sharp", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "seedvr2_ema_vae_fp16.safetensors", note: "RelayVSR 权重 upscale_factor 须与倍率严格一致；SeedVR2 配套 EMA VAE。" },
-          { name: "Plato Key + 2B/4B/8B 编码器", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "plato_keys/<name>.safetensors", note: "仅非 Ideogram H3 支持，可用 tools/calibrate_plato_key.py 校准；text=w4a16 在线重打包 INT8，int4/w4a8 需预烘焙 W4A8 文件。" }
+          { name: "Plato Key + 2B/4B/8B 编码器", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "plato_keys/<name>.safetensors", note: "仅非 Ideogram H3 支持，可用 tools/calibrate_plato_key.py 校准；text=w4a16 在线重打包 INT8，int4/w4a8 需预烘焙 W4A8 文件。" },
+          { name: "TaoMate-RefVSR 2K（潜空间放大）", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "latent_upscale_models/<upsampler>.safetensors", note: "按 spatial_residual 张量自动识别，步数仅 1/2，严禁 S1+S2。" },
+          { name: "ControlNet-Union v2.0", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors", note: "仅 pruned H3 INT8/BF16 音视频主模型；须提供已预处理好的控制图/视频。" },
+          { name: "RefMod / Dials（参考包与转向向量）", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "refmods/ 或 dials/（或 loras/dials/）", note: "RefMod 可在插件内在线烘焙；Dials 仅 H3 音视频模型支持（H3-Image 与 Ideogram 不支持）。" }
         ]
       }
     ];
@@ -8592,14 +8668,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       const tabLabel = tab === "outputs" ? "视频库" : tab === "images" ? "图片库" : tab === "history" ? "生成历史" : tab === "logs" ? "引擎日志" : MODEL_PAGE_LABELS[pageId] || "当前功能";
       const viewLabel = pageId ? "当前功能" : "当前页签";
       let tone2 = c.idle;
-      let stateText2 = tab === "upscale" ? "超分不需要启动生成引擎" : "引擎未启动";
+      let stateText2 = tab === "upscale" ? "引擎未启动（可走 CLI 独占超分）" : "引擎未启动";
       if (starting) {
         tone2 = c.warn;
         stateText2 = "引擎启动中…";
       } else if (ready) {
         if (tab === "upscale") {
-          tone2 = c.warn;
-          stateText2 = "开始超分前请先停止生成引擎";
+          tone2 = c.ok;
+          stateText2 = "引擎就绪（默认走 HTTP 独立超分，免停机）";
         } else {
           tone2 = c.ok;
           const sessionInfo = engineSessionText(pages, engine);
@@ -14042,6 +14118,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "candidateRowsFor");
     const optionLabel = /* @__PURE__ */ __name((row) => {
       const tags = [];
+      if (row.source === "hf") tags.push("HF");
       if (row.badge) tags.push(row.badge);
       const sz = formatBytesShort(row.bytes);
       if (sz) tags.push(sz);
@@ -14272,7 +14349,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("input", {
             className: "tw-file-input",
             value: current,
-            placeholder: isRequired ? "输入完整路径" : "可留空",
+            placeholder: isRequired ? "输入完整路径或 HF / Civitai URL" : "可留空（或填 HF / Civitai URL）",
             title: current,
             disabled: saving,
             onChange: /* @__PURE__ */ __name((event) => setFile(role, event.target.value), "onChange")
@@ -14329,7 +14406,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("input", {
               className: "tw-file-input",
               value: row.path || "",
-              placeholder: "LoRA 完整路径",
+              placeholder: "LoRA 完整路径或 HF / Civitai URL",
               title: row.path || "",
               disabled: saving,
               onChange: /* @__PURE__ */ __name((event) => {
@@ -15488,7 +15565,13 @@ You can let the plugin move the path and save, or continue saving with the curre
             "div",
             { className: "tw-cfg-section-head" },
             h("div", { className: "tw-cfg-section-title" }, "模型文件"),
-            h("div", { className: "tw-cfg-section-hint" }, "直接填写完整路径，或点右侧按钮选择文件" + (pageId === "fl" || pageId === "ref" ? "；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA" : ""))
+            h(
+              "div",
+              { className: "tw-cfg-section-hint" },
+              h("span", null, "直接填写完整路径（或 HF / Civitai URL），或点右侧按钮选择文件"),
+              data.scanDirs && data.scanDirs.hf ? h("span", null, " · 已自动扫描 HF 缓存") : null,
+              pageId === "fl" || pageId === "ref" ? h("span", null, "；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA") : null
+            )
           ),
           roles.map((item2) => {
             const dynamicReq = draft.kind === "latent" && item2.role === "latentUpscaler" ? latentModeValue !== "same_size" : item2.required;
@@ -26848,7 +26931,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 liveExtraWarnings.length || settingsForm.extraArgsWarnings && settingsForm.extraArgsWarnings.length ? rawH(
                   "div",
                   { className: "tw-settings-warn" },
-                  Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => rawH("div", { key: i }, "· " + w))
+                  Array.from(new Set(liveExtraWarnings.concat(settingsForm.extraArgsWarnings || []))).map((w, i) => h("div", { key: i }, "· " + w))
                 ) : null
               )
             ),
@@ -31383,7 +31466,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (activeChanged) await refresh();
       if (tabRef.current === startTab) navigateTab(targetFunction.tab);
       if (targetFunction.id === "upscale") {
-        flash("已选择超分模型版本：" + targetVersion.name + "；超分不需要启动生成引擎", c.ok);
+        flash("已选择超分模型版本：" + targetVersion.name + "；引擎运行时自动走 HTTP 独立超分（免停机），停止时走 CLI 模式", c.ok);
         return;
       }
       flash("已选择 " + targetFunction.label + " · " + targetVersion.name + "；请点击「启动当前功能引擎」", c.ok);
@@ -32077,7 +32160,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 panelRef: shellRef
               }) : null,
               startDisabled: !currentEnginePageId,
-              startTitle: tab === "upscale" ? "超分不需要启动生成引擎；直接选择超分模型版本和源视频或图片即可开始超分" : "当前页签没有可启动的模型；请切到首尾帧 / 参考图 / 长视频 / 人物替换 / 场景替换等功能",
+              startTitle: tab === "upscale" ? "超分默认自动切换：引擎运行时走 HTTP 独立超分（免停机），停止时走 CLI 独占模式" : "当前页签没有可启动的模型；请切到首尾帧 / 参考图 / 长视频 / 人物替换 / 场景替换等功能",
               mobileExpanded: mobileEngineOpen,
               onToggleMobileExpanded: /* @__PURE__ */ __name(() => setMobileEngineOpen((v) => !v), "onToggleMobileExpanded"),
               mobileSysSummary: (() => {

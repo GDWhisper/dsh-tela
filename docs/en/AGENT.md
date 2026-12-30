@@ -310,13 +310,13 @@ Reference numbering and the prompt manifest: Tela numbers images, videos, and ex
 
 ## 10. Upscale
 
-- A separate `tela render` process, not inside `tela serve`
+- Supports `auto` / `http` / `cli` modes: while the main engine is running, `auto` routes directly to HTTP `/v1/videos` standalone upscaling (omitting `model`/`prompt`, no engine stop needed); when stopped, it runs a separate `tela render` process. Chained upscaling (`upscalerVersionId`/`upscalerSpec`, incompatible with latent two-stage) is also available on generation endpoints.
 
 ```
 tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<version VAE path> -o <output> [--vram-budget ...]
 ```
 
-- While the main engine is running, `POST /upscale` returns 409; a leftover render also returns 409
+- `POST /upscale` accepts `{ sources, modelId?, scale?, modifiers?, mode?: 'auto'|'http'|'cli' }`; only `cli` exclusive mode returns 409 while the main engine is running (leftover `render` processes also return 409). `POST /upscale/clear` cleans finished records
 - The model and VAE come from the current version of the "Upscale" feature and are selected in the Upscale feature's "Modify configuration". Scales must match (RelayVSR x2 with Flash VAE x2, etc.)
 - The version is validated before submission; unconfirmed migration/missing files return a preflight error instead of being queued first
 - Output is `<source name>_upscale<N>x.mp4`; the UI truncates overly long source names to 28 characters; name collisions get `_2`
@@ -350,13 +350,13 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 
 ## 12. Known limitations (0.6.1 baseline)
 
-- Plugin-side HTTP upscaling is not yet implemented; Upscale still runs via standalone `tela render`. TaoMate-RefVSR, ControlNet-Union, RefMod, Dials, video inpainting/`dub`/`extend`, native `window_*`/`shots`, `remix`/`preview`, and the full `extraArgs` × preset conflict matrix are not yet implemented
+- The full `v0.6.1` adaptation checklist is implemented (see `docs/MODEL_ADAPTATION_GAPS.md`): HTTP chained/standalone upscaling and modifiers, 5 H3 latent modes (incl. TaoMate-RefVSR 2K), ControlNet-Union / RefMod (with baking) / Dials, video inpainting / `dub` / `forced:START-END` / `extend`, native `windowed` / `shots` long video, `remix` / live preview frames / SSE, HF cache scanning, remote URL model slots, generalized safetensors header variant detection, and the full global `extraArgs` × version preset conflict matrix
 - `/v1/videos` does not accept local paths; assets must be uploaded (multipart or JSON `data:` URI objects with modifiers); **upstream defect**: `POST /v1/videos` in `serve` mode with image `job.refs` triggers `cannot upgrade shared ledger gate` (affects both Ref2VA and optional FL2VA image refs)
 - Video cancellation (0.6.1 rules): `DELETE /v1/videos/{id}` supports `queued` and `in_progress` (after 200, upstream `GET` returns 404 and the plugin records `cancelled`); upstream 409 rejection is never faked as canceled; synchronous `/v1/images/*` has no `DELETE` cancel endpoint so image generation cannot be canceled mid-request
 - In serve mode, finished clips are in the engine temporary directory with an `expires_at` (about 70 minutes) and are not automatically written to disk
 - The Reference and First/Last frame features each use their own current version; the old notice that determined the pipeline by preset name has been removed, and the feature summary shows whether the engine is currently using the same configuration
-- Long video supports only First/Last frame (FL2VA); automatic reference-image long video is not supported
-- External audio tracks (specifying a piece of music as the video's audio track) are not supported by the HTTP API; reference audio is only used as a voice-timbre reference
+- Long video `concat` (last-frame stitching) supports only FL2VA; native `windowed` and `shots` modes support both FL2VA and Ref2VA
+- Audio locking: `POST /v1/videos` supports `forced:START-END` partial audio window lock and `dub` video-to-audio replacement (external audio tracks are uploaded via `audios`/`ref`, never passed as file paths inside `audio=`)
 - Upscale can be configured with RelayVSR or SeedVR2; model and VAE scales must match
 
 ---
@@ -374,6 +374,6 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 
 ## 14. Local testing and release
 
-- Automated tests: `npm test` (equivalent to `node --test test/longfilm-harness.test.mjs`). They cover the long-video frame grid, plan schema, segment fields, shot timestamps, reference tags, anchors (including sound-field anchors), JSON extraction, style output-format section filtering, and fixed-skill / system-prompt assembly.
+- Automated tests: `npm test` runs all `node:test` unit and integration suites listed in `package.json` `scripts.test` (covering long-video planning/native windowing, model recipes, engine settings & `extraArgs` conflict matrix, HF/URL/header variant detection, LoRA/inference/reference/Ideogram/upscale/ecology/video-edit rules, job cancel, and client bundle sync).
 - After any code change run at least `node --check index.js client.js longfilm-harness.js` and `npm test`; before a release use `npm pack --dry-run` to confirm `files` includes `longfilm-harness.js`, `skills/long-video`, and `docs`.
 - Release flow: update the version in `package.json`, `CHANGELOG.md`, and the README Latest release / Release package URLs; commit and tag (for example `Release v1.5.0` / `v1.5.0`); push to GitHub; run `npm publish`; run `npm pack` and create the GitHub Release with `gh release create <tag> dsh-tela-<version>.tgz --title "vX.Y.Z — dsh-tela" --notes-file <notes> --verify-tag --latest`. Release notes must list breaking changes and removed APIs.

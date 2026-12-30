@@ -59,6 +59,15 @@ import {
   PIKA_KNOTS,
   LIGHTX2V_KNOTS,
 } from './inference-rules.js'
+import {
+  isRemoteModelUrl,
+  parseRemoteModelUrl,
+  remoteModelDisplayLabel,
+  REMOTE_MODEL_MESSAGES,
+  inspectSafetensorsVariant,
+  isSmallEncoderHidden,
+} from './model-assets.js'
+import { checkExtraArgsAgainstVersion } from './extra-args-rules.js'
 
 export function createModelConfigService(ctx) {
   const { env, paths, engine, jobs, state, services } = ctx
@@ -80,15 +89,23 @@ export function createModelConfigService(ctx) {
     return path.join(path.dirname(exe), '..', 'presets')
   }
 
-  async function walkSafetensors(dir, out, depth = 0, limit = 1200) {
+  async function walkSafetensors(dir, out, depth = 0, limit = 1200, followSymlinks = false) {
     if (depth > 6 || out.length >= limit) return
     let entries = []
     try { entries = await fsp.readdir(dir, { withFileTypes: true }) } catch { return }
     for (const entry of entries) {
       if (out.length >= limit) return
       const full = path.join(dir, entry.name)
-      if (entry.isDirectory()) await walkSafetensors(full, out, depth + 1, limit)
-      else if (entry.isFile() && /\.safetensors$/i.test(entry.name)) out.push(full)
+      if (entry.isDirectory()) {
+        await walkSafetensors(full, out, depth + 1, limit, followSymlinks)
+      } else if (entry.isFile() && /\.safetensors$/i.test(entry.name)) {
+        out.push(full)
+      } else if (followSymlinks && entry.isSymbolicLink() && /\.safetensors$/i.test(entry.name)) {
+        try {
+          const st = await fsp.stat(full)
+          if (st.isFile()) out.push(full)
+        } catch { /* skip broken symlink */ }
+      }
     }
   }
 
@@ -1123,6 +1140,7 @@ export function createModelConfigService(ctx) {
         metadata: header.__metadata__ && typeof header.__metadata__ === 'object' ? header.__metadata__ : null,
         tensorKeys: Object.keys(header).filter((key) => key !== '__metadata__'),
         loraDownFactors: collectLoraDownFactors(header),
+        variant: inspectSafetensorsVariant(header),
       }
     } catch (error) {
       return { ok: false, code: 'unreadable', message: '读取失败：' + String((error && error.message) || error) }
@@ -1355,6 +1373,26 @@ export function createModelConfigService(ctx) {
         title: '自动查找默认图片 VAE（找不到时回退 Video VAE）',
       })
     }
+    if (isRemoteModelUrl(file)) {
+      const parsed = parseRemoteModelUrl(file)
+      if (!parsed.ok) {
+        return Object.assign(base, {
+          state: 'invalid',
+          value: parsed.label || file,
+          title: file,
+          remote: true,
+          message: parsed.error || REMOTE_MODEL_MESSAGES.badUrl,
+        })
+      }
+      return Object.assign(base, {
+        state: 'ok',
+        value: parsed.label || remoteModelDisplayLabel(file),
+        title: file,
+        remote: true,
+        provider: parsed.provider,
+        warning: pageId === 'upscale' ? REMOTE_MODEL_MESSAGES.upscaleHttpWarn : REMOTE_MODEL_MESSAGES.serveHint,
+      })
+    }
     if (!assertAbsoluteModelFile(file)) {
       return Object.assign(base, {
         state: 'invalid',
@@ -1407,6 +1445,119 @@ export function createModelConfigService(ctx) {
         stats: { size: info.size, mtimeMs: info.mtimeMs },
       })
     }
+    const v = info.variant || null
+    const ideogram = isIdeogramKind(pageId, version && version.kind)
+    // Header-level variant checks run before filename heuristics so renamed
+    // files cannot slip into "unknown" and bypass hard incompatibilities via confirmRoles.
+    if (v && role === 'checkpoint') {
+      const failVariant = (message) => Object.assign(base, {
+        state: 'invalid',
+        value: path.basename(file),
+        title: file,
+        message,
+      })
+      if (ideogram) {
+        if (v.family === 'h3') return failVariant('这不是 Ideogram 4.6 主模型（检测到 H3 架构张量）')
+        if (v.family === 'qwen3vl') return failVariant('这是文本编码器，不是 Ideogram 4.6 主模型')
+        if (v.family === 'ideogram4' && (v.ditQuant === 'int4' || v.ditQuant === 'nvfp4')) {
+          return failVariant('Ideogram 4.6 仅支持 INT8 或 BF16 主模型，检测到文件为 ' + v.ditQuant.toUpperCase() + ' 量化格式')
+        }
+        if (v.family === 'ideogram4') {
+          return Object.assign(base, {
+            state: 'ok',
+            value: path.basename(file),
+            title: file,
+            stats: { size: info.size, mtimeMs: info.mtimeMs },
+            _variant: v,
+          })
+        }
+      } else if (pageId === 'image' || pageId === 'imgedit') {
+        const isRef2vaStill = version && version.kind === 'ref2va'
+        if (v.family === 'ideogram4') return failVariant('这是 Ideogram 4.6 主模型，不是当前 H3 模型')
+        if (v.family === 'qwen3vl') return failVariant('这是文本编码器，不是主模型')
+        if (isRef2vaStill && v.family === 'h3' && v.hasAudio === false) {
+          return failVariant('检测到 H3-Image 纯图模型（不含音频分支）；Ref2VA 静帧模式需要 Ref2VA 音视频主模型')
+        }
+        if (!isRef2vaStill && v.family === 'h3' && v.hasAudio === true) {
+          return failVariant('检测到 H3 音视频主模型（含音频分支）；H3-Image 模式需要纯图主模型，请改用 Ref2VA 静帧模式')
+        }
+        if (!isRef2vaStill && v.family === 'h3' && v.isComfyLayoutNvfp4) {
+          return failVariant('检测到 ComfyUI / diffusers 布局的 NVFP4 H3-Image 权重，Tela 不支持；请改用 Sfumato 校准版或 INT8 / INT4')
+        }
+      } else {
+        if (v.family === 'ideogram4') return failVariant('这是 Ideogram 4.6 主模型，不能用于 H3 视频/重绘功能')
+        if (v.family === 'qwen3vl') return failVariant('这是文本编码器，不是主模型')
+        if (v.family === 'h3' && v.hasAudio === false) {
+          return failVariant('检测到 H3-Image 纯图主模型（不含音频分支），当前功能需要 H3 音视频主模型')
+        }
+        if (pageId === 'fl' && (version.kind === 'dwd' || version.kind === 'pih3')
+          && v.family === 'h3' && (v.ditQuant === 'int4' || v.ditQuant === 'nvfp4')) {
+          const modeLabel = version.kind === 'pih3' ? 'pi-H3 1.5（LoRA overlay）' : 'DWD（pi-H3 1.5）'
+          return failVariant(`${modeLabel} 仅支持 INT8 或 BF16 主模型，检测到文件为 ${v.ditQuant.toUpperCase()} 量化格式`)
+        }
+      }
+    }
+    if (v && role === 'textEncoder' && v.family === 'qwen3vl') {
+      if (ideogram) {
+        if (v.encoderHidden && v.encoderHidden !== 4096) {
+          const sizeLabel = v.encoderSize ? v.encoderSize.toUpperCase() : `hidden=${v.encoderHidden}`
+          return Object.assign(base, {
+            state: 'invalid',
+            value: path.basename(file),
+            title: file,
+            message: `Ideogram 4.6 需要 Qwen3-VL-8B 文本编码器（hidden=4096），检测到 ${sizeLabel}`,
+          })
+        }
+        if (v.encoderHidden === 4096) {
+          return Object.assign(base, {
+            state: 'ok',
+            value: path.basename(file),
+            title: file,
+            stats: { size: info.size, mtimeMs: info.mtimeMs },
+            _variant: v,
+          })
+        }
+      } else {
+        if (isSmallEncoderHidden(v)) {
+          return Object.assign(base, {
+            state: 'ok',
+            value: path.basename(file),
+            title: file,
+            isSmallEncoder: true,
+            stats: { size: info.size, mtimeMs: info.mtimeMs },
+            _variant: v,
+          })
+        }
+        if (v.encoderHidden === 5120) {
+          return Object.assign(base, {
+            state: 'ok',
+            value: path.basename(file),
+            title: file,
+            stats: { size: info.size, mtimeMs: info.mtimeMs },
+            _variant: v,
+          })
+        }
+      }
+    }
+    if (v && role === 'imageVae' && ideogram && v.family === 'flux2_vae') {
+      if (v.isFlux2SmallVae) {
+        return Object.assign(base, {
+          state: 'invalid',
+          value: path.basename(file),
+          title: file,
+          message: 'Ideogram 4.6 需要完整版 flux2-vae.safetensors（512 通道）；检测到精简版 Flux.2 VAE（384 通道），会导致解码器维度不匹配报错',
+        })
+      }
+      if (v.flux2DecoderChannels === 512) {
+        return Object.assign(base, {
+          state: 'ok',
+          value: path.basename(file),
+          title: file,
+          stats: { size: info.size, mtimeMs: info.mtimeMs },
+          _variant: v,
+        })
+      }
+    }
     const recognition = recogniseFileRole(pageId, version, role, file)
     if (recognition.state === 'wrong') {
       return Object.assign(base, {
@@ -1424,6 +1575,7 @@ export function createModelConfigService(ctx) {
           title: file,
           warning: (recognition.message || '文件角色无法确认') + '（已确认使用）',
           stats: { size: info.size, mtimeMs: info.mtimeMs },
+          _variant: v,
         })
       }
       return Object.assign(base, {
@@ -1432,6 +1584,7 @@ export function createModelConfigService(ctx) {
         title: file,
         message: recognition.message || '无法确认文件角色，请确认是否使用此文件',
         stats: { size: info.size, mtimeMs: info.mtimeMs },
+        _variant: v,
       })
     }
     return Object.assign(base, {
@@ -1439,6 +1592,7 @@ export function createModelConfigService(ctx) {
       value: path.basename(file),
       title: file,
       stats: { size: info.size, mtimeMs: info.mtimeMs },
+      _variant: v,
     })
   }
 
@@ -1828,6 +1982,49 @@ export function createModelConfigService(ctx) {
         errors.push(item)
       }
     }
+    const extraArgsCheck = checkExtraArgsAgainstVersion({
+      pageId,
+      version,
+      extraArgs: globalExtraArgs,
+      engineOptions: (globalConfig && globalConfig.engineOptions) || null,
+      effectiveParams,
+      latentMode: version.kind === 'latent' ? (normaliseLatentMode(version.latentMode) || 'split') : '',
+      hasControlnet: Boolean(version.files && version.files.controlnet),
+      hasRefLora: (version.loras || []).some((item) => item && item.path && String(item.apply || '').toLowerCase() === 'ref'),
+    })
+    for (const item of extraArgsCheck.errors) {
+      // Skip errors that are owned with full detail by validateLatentConfig or checkControlNetCompatibility below.
+      if (item.role === 'controlnet' && Boolean(version.files && version.files.controlnet)) continue
+      if (item.role === 'window-frames' && version.kind === 'latent'
+        && (normaliseLatentMode(version.latentMode) || 'split') === 'split') continue
+      if (results[item.role]) {
+        results[item.role].state = 'invalid'
+        results[item.role].message = results[item.role].message
+          ? (results[item.role].message.includes(item.message) ? results[item.role].message : results[item.role].message + '；' + item.message)
+          : item.message
+      }
+      if (!errors.some((existing) => existing.role === item.role && existing.message === item.message)) {
+        errors.push(item)
+      }
+    }
+    for (const item of extraArgsCheck.warnings) {
+      if (!warnings.some((existing) => existing.role === item.role && existing.message === item.message)) {
+        warnings.push(item)
+      }
+    }
+    // Dynamic Plato Key enforcement from safetensors header (catches renamed 2B/4B/8B encoders).
+    if (!isIdeogramKind(pageId, version.kind)
+      && results.textEncoder && results.textEncoder.isSmallEncoder
+      && (!version.files || !String(version.files.platoKey || '').trim())) {
+      const msg = '检测到 2B/4B/8B 小型文本编码器（按张量维度识别），必须配置 Plato Key'
+      if (!errors.some((e) => e.role === 'platoKey')) {
+        if (results.platoKey) {
+          results.platoKey.state = 'missing'
+          results.platoKey.message = msg
+        }
+        addMessage(errors, 'platoKey', msg)
+      }
+    }
     // ControlNet-Union version-level schedule and full v0.6.1 mutex checks.
     const cnPath = String((version.files && version.files.controlnet) || '').trim()
     if (cnPath) {
@@ -1942,16 +2139,21 @@ export function createModelConfigService(ctx) {
     const loras = []
     let loraGroupInvalid = false
     if (pageUsesLoras(pageId)) {
-      const prequantized = services.engine.prequantizedCheckpointLabel(version.files && version.files.checkpoint)
+      let prequantized = services.engine.prequantizedCheckpointLabel(version.files && version.files.checkpoint)
+      const ckptHeaderVariant = results.checkpoint && results.checkpoint._variant
+      if (!prequantized && ckptHeaderVariant) {
+        if (ckptHeaderVariant.ditQuant === 'int4') prequantized = 'INT4/W4A8'
+        else if (ckptHeaderVariant.ditQuant === 'nvfp4') prequantized = 'NVFP4'
+      }
       const activeLoras = (version.loras || []).filter((item) => item && item.path)
       const refLoraCount = activeLoras
         .filter((item) => String(item.apply || '').toLowerCase() === 'ref').length
       const basisFlags = []
       const overlayFlags = []
-      let ckptHasPdd = false
-      let ckptHasBasis = false
+      let ckptHasPdd = Boolean(ckptHeaderVariant && ckptHeaderVariant.hasPdd)
+      let ckptHasBasis = Boolean(ckptHeaderVariant && ckptHeaderVariant.hasBasis)
       const ckptPathForHead = version.files && version.files.checkpoint
-      if (ckptPathForHead && !isIdeogramKind(pageId, version.kind)) {
+      if (ckptPathForHead && !ckptHeaderVariant && !isRemoteModelUrl(ckptPathForHead) && !isIdeogramKind(pageId, version.kind)) {
         if (isFastH3File(ckptPathForHead)) ckptHasPdd = true
         const ckHeadInfo = await inspectSafetensors(ckptPathForHead)
         if (ckHeadInfo.ok) {
@@ -1978,7 +2180,28 @@ export function createModelConfigService(ctx) {
         let itemErrors = []
         let isBasis = false
         let isOverlay = false
-        if (!assertAbsoluteModelFile(file)) {
+        if (isRemoteModelUrl(file)) {
+          const parsedUrl = parseRemoteModelUrl(file)
+          if (!parsedUrl.ok) {
+            result.state = 'invalid'
+            result.message = parsedUrl.error || REMOTE_MODEL_MESSAGES.badUrl
+          } else {
+            result.state = 'ok'
+            result.remote = true
+            result.warning = REMOTE_MODEL_MESSAGES.serveHint
+            addMessage(warnings, 'lora', result.warning + '：' + (parsedUrl.label || file))
+            itemErrors = checkLoraItemRules({
+              pageId,
+              kind: version.kind,
+              apply: item.apply,
+              strength: item.strength,
+              prequantized,
+              tensorKeys: null,
+              loraDownFactors: null,
+              refLoraCount,
+            }).errors
+          }
+        } else if (!assertAbsoluteModelFile(file)) {
           result.state = 'invalid'; result.message = 'LoRA 必须使用绝对路径：' + file
         } else {
           const info = await inspectSafetensors(file)
@@ -2096,8 +2319,52 @@ export function createModelConfigService(ctx) {
         path: '',
       })
     }
+    const ckptVariant = (results.checkpoint && results.checkpoint._variant) || null
+    const textVariant = (results.textEncoder && results.textEncoder._variant) || null
+    // Strip internal _variant payload before returning validation JSON.
+    for (const r of Object.values(results)) {
+      if (r && Object.prototype.hasOwnProperty.call(r, '_variant')) delete r._variant
+    }
     const sys = await services.telemetry.sampleSystem()
     const gpuProfile = classifyGpuProfile(sys)
+    // Variant-level GPU / quantText enforcement (catches renamed NVFP4 or mismatched W4A8/INT8 encoders).
+    if (ckptVariant && ckptVariant.ditQuant === 'nvfp4' && gpuProfile && gpuProfile.supportsNvfp4 === false) {
+      const gpuDesc = gpuProfile.gpuName || gpuProfile.arch || '当前显卡'
+      const msg = `${gpuDesc} 不支持 NVFP4 主模型（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4/W4A8`
+      if (results.checkpoint && results.checkpoint.state !== 'invalid') {
+        results.checkpoint.state = 'invalid'
+        results.checkpoint.message = msg
+        if (!errors.some((e) => e.role === 'checkpoint' && e.message === msg)) addMessage(errors, 'checkpoint', msg)
+      }
+    }
+    if (textVariant && textVariant.family === 'qwen3vl' && textVariant.encoderQuant) {
+      const eq = textVariant.encoderQuant
+      const qt = String(version.quantText || '').trim().toLowerCase()
+      const isNvfp4Enc = eq === 'native_nvfp4' || eq === 'comfy_nvfp4'
+      if (isNvfp4Enc && gpuProfile && gpuProfile.supportsNvfp4 === false) {
+        const gpuDesc = gpuProfile.gpuName || gpuProfile.arch || '当前显卡'
+        const msg = `${gpuDesc} 不支持 NVFP4 文本编码器（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4/W4A8`
+        if (results.textEncoder && results.textEncoder.state !== 'invalid') {
+          results.textEncoder.state = 'invalid'
+          results.textEncoder.message = msg
+          if (!errors.some((e) => e.role === 'textEncoder' && e.message === msg)) addMessage(errors, 'textEncoder', msg)
+        }
+      } else if ((qt === 'int4' || qt === 'w4a8') && (eq === 'int8' || eq === 'bf16')) {
+        const msg = `text=${qt} 需要预烘焙 W4A8 INT4 编码器，但文件头检测到为 ${eq.toUpperCase()}；如需在线压缩请改用 text=w4a16`
+        if (results.textEncoder && results.textEncoder.state !== 'invalid') {
+          results.textEncoder.state = 'invalid'
+          results.textEncoder.message = msg
+          if (!errors.some((e) => e.role === 'textEncoder' && e.message === msg)) addMessage(errors, 'textEncoder', msg)
+        }
+      } else if (isNvfp4Enc && qt && !['auto', 'nvfp4', 'nvfp4a8'].includes(qt)) {
+        const msg = `文件头检测到 NVFP4 编码器，与 text=${qt} 不匹配；请设为 auto、nvfp4 或 nvfp4a8`
+        if (results.textEncoder && results.textEncoder.state !== 'invalid') {
+          results.textEncoder.state = 'invalid'
+          results.textEncoder.message = msg
+          if (!errors.some((e) => e.role === 'textEncoder' && e.message === msg)) addMessage(errors, 'textEncoder', msg)
+        }
+      }
+    }
     const compat = analyzeVersionCompatibility(pageId, version, gpuProfile)
     for (const item of compat.errors) {
       const existing = results[item.role]
@@ -2319,10 +2586,62 @@ export function createModelConfigService(ctx) {
     return false
   }
 
+  function resolveHfCacheRoots() {
+    const rawHub = process.env.HF_HUB_CACHE
+    const rawHome = process.env.HF_HOME
+    const isOff = (v) => v !== undefined && /^(off|none|0|false)$/i.test(String(v).trim())
+    if (isOff(rawHub) || isOff(rawHome)) return []
+    const candidates = []
+    if (rawHub && String(rawHub).trim()) candidates.push(String(rawHub).trim())
+    if (rawHome && String(rawHome).trim()) candidates.push(path.join(String(rawHome).trim(), 'hub'))
+    if (process.env.XDG_CACHE_HOME && String(process.env.XDG_CACHE_HOME).trim()) {
+      candidates.push(path.join(String(process.env.XDG_CACHE_HOME).trim(), 'huggingface', 'hub'))
+    }
+    candidates.push(path.join(os.homedir(), '.cache', 'huggingface', 'hub'))
+    const unique = []
+    const seen = new Set()
+    for (const dir of candidates) {
+      const resolved = path.resolve(dir)
+      const key = resolved.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (existsSync(resolved)) unique.push(resolved)
+    }
+    return unique
+  }
+
+  async function walkHfSnapshotFiles(hfRoot, out, seenReal, limit = 1200) {
+    let entries = []
+    try { entries = await fsp.readdir(hfRoot, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      if (out.length >= limit) return
+      if (!entry.isDirectory() || !entry.name.startsWith('models--')) continue
+      const snapParent = path.join(hfRoot, entry.name, 'snapshots')
+      let revs = []
+      try { revs = await fsp.readdir(snapParent, { withFileTypes: true }) } catch { continue }
+      for (const rev of revs) {
+        if (out.length >= limit) return
+        if (!rev.isDirectory()) continue
+        const snapDir = path.join(snapParent, rev.name)
+        const files = []
+        await walkSafetensors(snapDir, files, 0, Math.max(0, limit - out.length), true)
+        for (const file of files) {
+          let real = file
+          try { real = await fsp.realpath(file) } catch { continue } // skip broken symlink
+          const rk = real.toLowerCase()
+          if (seenReal.has(rk)) continue
+          seenReal.add(rk)
+          out.push(file)
+        }
+      }
+    }
+  }
+
   async function scanModelCandidates() {
     const config = await services.configStore.readConfig()
     const roots = [...new Set([paths.models, paths.comfy, config.modelsDir, config.comfyDir].filter(Boolean))]
-    const cacheKey = roots.join('|').toLowerCase()
+    const hfRoots = resolveHfCacheRoots()
+    const cacheKey = roots.join('|').toLowerCase() + '::hf::' + hfRoots.join('|').toLowerCase()
     if (modelCandidateCache.value && modelCandidateCache.key === cacheKey && Date.now() - modelCandidateCache.at < 30000) {
       return modelCandidateCache.value
     }
@@ -2331,17 +2650,19 @@ export function createModelConfigService(ctx) {
       const out = {}
       for (const role of CANDIDATE_ROLES) out[role] = []
       const seenByRole = new Map()
-      const add = (role, file) => {
+      const add = (role, file, source = '') => {
         if (!classifyCandidate(role, file)) return
         const key = path.resolve(file).toLowerCase()
         if (!seenByRole.has(role)) seenByRole.set(role, new Set())
         if (seenByRole.get(role).has(key)) return
         seenByRole.get(role).add(key)
-        out[role].push({
+        const row = {
           name: path.basename(file),
           path: file,
           bytes: 0,
-        })
+        }
+        if (source) row.source = source
+        out[role].push(row)
       }
           const subdirs = {
             checkpoint: ['diffusion_models'],
@@ -2411,6 +2732,15 @@ export function createModelConfigService(ctx) {
           }
         }
       }
+      // Read-only HuggingFace Hub cache fallback (mirrors Tela v0.6.1 root order).
+      const hfSeenReal = new Set()
+      for (const hfRoot of hfRoots) {
+        const hfFiles = []
+        await walkHfSnapshotFiles(hfRoot, hfFiles, hfSeenReal)
+        for (const file of hfFiles) {
+          for (const role of CANDIDATE_ROLES) add(role, file, 'hf')
+        }
+      }
       for (const role of CANDIDATE_ROLES) {
         for (const row of out[role]) {
           try { row.bytes = (await fsp.stat(row.path)).size } catch { /* keep 0 */ }
@@ -2476,7 +2806,7 @@ export function createModelConfigService(ctx) {
       rankedCandidatesByKind,
       recommendedStacksByKind,
       gpuProfile,
-      scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
+      scanDirs: { tela: paths.models || '', comfy: paths.comfy || '', hf: resolveHfCacheRoots()[0] || '' },
     }
   }
 
@@ -2745,6 +3075,7 @@ export function createModelConfigService(ctx) {
     CANDIDATE_ROLES,
     LATENT_UPSCALER_FOLDER,
     LATENT_DEFAULT_STEPS,
+    resolveHfCacheRoots,
     inspectSafetensors,
     walkSafetensors,
     listSafetensors,

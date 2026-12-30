@@ -12,6 +12,7 @@ import {
   validateUpscaleModifiers,
   buildUpscalerSpec,
 } from './upscale-rules.js'
+import { isRemoteModelUrl } from './model-assets.js'
 
 export function createUpscaleService(ctx) {
   const { runOnce, env, paths, engine, engineBase, state, services } = ctx
@@ -839,6 +840,11 @@ export function createUpscaleService(ctx) {
       throw error
     }
     if (executionMode === 'http') {
+      if (isRemoteModelUrl(info.file) || (info.vae && isRemoteModelUrl(info.vae))) {
+        const error = new Error('HTTP 超分模式不支持远程 URL 权重；请改用 CLI 独占模式或先下载到本地模型目录')
+        error.status = 409
+        throw error
+      }
       if (!engineHasModelRootFor(info.file, 'upscaler') || (info.vae && !engineHasModelRootFor(info.vae, 'upscalerVae'))) {
         const error = new Error('所选超分权重不在当前引擎模型根目录下，HTTP 模式无法按裸文件名解析；请移动权重到模型根目录或改用 CLI 独占模式')
         error.status = 409
@@ -1180,6 +1186,11 @@ export function createUpscaleService(ctx) {
       throw error
     }
     if (executionMode === 'http') {
+      if (isRemoteModelUrl(info.file) || (info.vae && isRemoteModelUrl(info.vae))) {
+        const error = new Error('HTTP 超分模式不支持远程 URL 权重；请改用 CLI 独占模式或先下载到本地模型目录')
+        error.status = 409
+        throw error
+      }
       if (!engineHasModelRootFor(info.file, 'upscaler') || (info.vae && !engineHasModelRootFor(info.vae, 'upscalerVae'))) {
         const error = new Error('所选超分权重不在当前引擎模型根目录下，HTTP 模式无法按裸文件名解析；请移动权重到模型根目录或改用 CLI 独占模式')
         error.status = 409

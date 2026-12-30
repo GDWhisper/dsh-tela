@@ -115,6 +115,21 @@ export function createDynamicRules(translateString) {
     [/^已拆分 (\d+) 段，填进下面的片段提示词框$/, (match) => 'Split into ' + match[1] + ' clips and filled into the clip prompt boxes below'],
     [/^用时 (.+)$/, (match) => 'Elapsed ' + match[1]],
     [/^生成耗时：(.+)$/, (match) => 'Generation time: ' + match[1]],
+    [/^Ideogram 4\.6 不支持以下 H3 专属全局参数：(.+?)（请从引擎设置 extraArgs 中移除）$/, (match) => 'Ideogram 4.6 does not support these H3-only global flags: ' + match[1].replace(/、/g, ', ') + ' (remove them from Engine Settings extraArgs)'],
+    [/^Ideogram 4\.6 仅支持 dit=int8 或 dit=bf16，与当前全局量化 dit=([^ ]+) 冲突$/, (match) => 'Ideogram 4.6 only supports dit=int8 or dit=bf16, conflicting with global dit=' + match[1]],
+    [/^(.+?) 仅支持 INT8 或 BF16 主模型，与当前全局量化 dit=([^ ]+) 冲突$/, (match) => translateString(match[1], false) + ' only supports INT8 or BF16 checkpoints, conflicting with global dit=' + match[2]],
+    [/^窗口化（--window-frames (\d+)）不能与 keyframe-until=([\d.]+) 同时使用（人物\/场景替换默认 0\.9，请移除全局 --window-frames）$/, (match) => 'Windowing (--window-frames ' + match[1] + ') cannot be combined with keyframe-until=' + match[2] + ' (Remake/Scene default to 0.9; remove global --window-frames)'],
+    [/^窗口混合模式 (\S+) 不支持多步采样器 (\S+)（请改用 lcm \/ euler \/ piflow 或将 --window-blend 改为 pin）$/, (match) => 'Window blend mode ' + match[1] + ' does not support multistep sampler ' + match[2] + ' (use lcm / euler / piflow or switch --window-blend to pin)'],
+    [/^全局 extraArgs 与当前模型版本冲突：([\s\S]+)$/, (match) => 'Global extraArgs conflict with this model version: ' + match[1].split(' ‖ ').map((part) => translateString(part, false)).join(' ‖ ')],
+    [/^\[([^·\]]+) · ([^\]]+)\] ([\s\S]+)$/, (match) => '[' + translateString(match[1].trim(), false) + ' · ' + match[2] + '] ' + translateString(match[3], false)],
+    [/^已选择超分模型版本：(.+?)；引擎运行时自动走 HTTP 独立超分（免停机），停止时走 CLI 模式$/, (match) => 'Selected upscale version: ' + match[1] + '; uses HTTP standalone upscale while the engine is running (no stop needed), or CLI mode when stopped'],
+    [/^Ideogram 4\.6 仅支持 INT8 或 BF16 主模型，检测到文件为 ([A-Z0-9]+) 量化格式$/, (match) => 'Ideogram 4.6 only supports INT8 or BF16 checkpoints; file header indicates ' + match[1]],
+    [/^(.+?) 仅支持 INT8 或 BF16 主模型，检测到文件为 ([A-Z0-9]+) 量化格式$/, (match) => translateString(match[1], false) + ' only supports INT8 or BF16 checkpoints; file header indicates ' + match[2]],
+    [/^Ideogram 4\.6 需要 Qwen3-VL-8B 文本编码器（hidden=4096），检测到 (.+)$/, (match) => 'Ideogram 4.6 requires Qwen3-VL-8B (hidden=4096); detected ' + match[1]],
+    [/^(.+?) 不支持 NVFP4 主模型（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + ' does not support NVFP4 checkpoints (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8'],
+    [/^(.+?) 不支持 NVFP4 文本编码器（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + ' does not support NVFP4 text encoders (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8'],
+    [/^text=([^ ]+) 需要预烘焙 W4A8 INT4 编码器，但文件头检测到为 ([A-Z0-9]+)；如需在线压缩请改用 text=w4a16$/, (match) => 'text=' + match[1] + ' requires a pre-baked W4A8 INT4 encoder, but the header indicates ' + match[2] + '; use text=w4a16 for online repacking'],
+    [/^文件头检测到 NVFP4 编码器，与 text=([^ ]+) 不匹配；请设为 auto、nvfp4 或 nvfp4a8$/, (match) => 'Header indicates an NVFP4 encoder, which conflicts with text=' + match[1] + '; set auto, nvfp4, or nvfp4a8'],
   ]
   const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   // Fixed messages also live in EN_DICT (for phrase fallback inside longer

@@ -215,8 +215,11 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 
 ## 超分
 
-- 独立 `tela render -i <源> --upscaler <版本权重绝对路径>:x<倍率>:vae=<版本 VAE 路径> -o <输出>` 进程，不在 `tela serve` 内
-- 提交前要求主引擎停止，已有遗留 render 进程时返回 409
+- 支持 **自动（`auto`）/ HTTP 独立超分（`http`）/ CLI 独占（`cli`）** 三种模式：主引擎运行时默认走 HTTP `/v1/videos` 独立超分（省略 `model`/`prompt`，免停机）；引擎停止时走独立 `tela render` 进程。同时后端支持生成时链式超分（`upscalerVersionId`/`upscalerSpec`，与潜空间二采互斥）
+- 支持指定超分版本（`modelId`）、倍率（`scale`）与量化/高级修饰符（RelayVSR：`detail`/`interval`/`seed`；SeedVR2：`color-fix`/`batch`/`overlap`/`tile`/`tile-overlap`/`noise`/`seed`），由 `src/server/upscale-rules.js` 校验并序列化为 `bare_model_id`；RelayVSR 严格校验 `__metadata__.config.upscale_factor`
+- 潜空间放大支持 5 种模式（`split`、`refine`、`upscale_only`、`same_size`、`refvsr` TaoMate-RefVSR 2K），按 `spatial_residual.*` 张量自动识别；`POST /upscale/clear` 清理已完成记录（保护在途 HTTP 取消记录）
+- 若超分版本权重为远程 `hf://` / `https://` URL，仅支持 CLI 独占模式或先缓存到本地模型目录
+- 仅 `cli` 独占模式要求主引擎停止；遗留 `render` 进程存在时同样返回 409
 - 模型与 VAE 来自「超分」页当前激活版本；校验要求倍率一致（例如 RelayVSR x2 配 Flash VAE x2）。可配置 RelayVSR 或 SeedVR2
 - 提交队列前先校验超分版本；迁移未确认或文件无效时返回预检错误，不会先入队再失败
 - 输出命名：`<源文件名>_upscale<N>x.mp4`，重名加 `_2`；界面源名过长会截断到 28 字符
@@ -242,7 +245,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 |---|---|---|
 | GET | `/state` | 全量快照：引擎、任务、成片（带 probe/meta）、`modelPages`、`promptProfiles`、日志、遥测、`longFilm` |
 | GET | `/events` | SSE 长连接，推送引擎/任务/超分/长视频进度 |
-| GET | `/settings` / POST `/settings` | 读取或保存引擎设置；新界面只展示 `exe`，旧字段仅兼容/迁移使用 |
+| GET | `/settings` / POST `/settings` | 读取或保存引擎设置（含 `previewMode`、量化门禁、`extraArgs` 与跨版本冲突警告 `extraArgsVersionWarnings`） |
 | GET | `/model-config?page=` | 读取功能版本、默认值和校验结果 |
 | GET / POST | `/image-tools` | 读取、切换 DSH 本地生图 / 改图能力开关，或关闭工作台内的提示（`{ dismiss: true }`） |
 | POST | `/model-config/check`、`/model-config/save`、`/model-config/active`、`/model-config/delete`、`/model-config/duplicate` | 保存前检查、保存、切换、删除、复制模型版本 |
@@ -255,7 +258,9 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | POST | `/install-ffmpeg`、`/install-ffmpeg/cancel` | 自动安装 ffmpeg/ffprobe 及取消 |
 | POST | `/resources` | 显存 / GPU 上限 |
 | POST | `/autosave` | 自动保存开关 |
-| POST | `/jobs`、GET `/job`、POST `/save` | 任务提交（核对并安全匹配目标会话）、查询、保存 |
+| POST | `/jobs`、GET `/job`、POST `/save` | 任务提交（核对并安全匹配目标会话；支持 `canvas`/`mask`/`dub`/`extend`/修饰符/ControlNet/RefMod/Dials/`window_*`/`shots`/`preview`）、查询、保存 |
+| POST | `/jobs/remix` | 基于已完成的视频任务提交重混任务（`/v1/videos/{id}/remix`），继承源模型/尺寸/帧数 |
+| GET | `/preview-frame`、GET `/job-events` | 获取运行中任务的实时预览帧 PNG（`X-Tela-Preview-*` 头）与代理 `/v1/videos/{id}/events` SSE 进度流 |
 | POST | `/jobs/cancel` | 即时取消排队或运行中的视频任务（上游 `DELETE` 成功或已 404 时本地收尾为 `cancelled` 并记一次取消历史；已完成任务不取消，保留成片） |
 | POST | `/discard` | 放弃任务记录：非终态（运行中/排队）任务返回 409 `JOB_STILL_ACTIVE`，仅终态任务可移除（上游临时文件清理失败仍移除本地记录并返回 `engineCleaned: false`） |
 | POST | `/jobs/clear` | 隐藏已终态的人物替换结果（`kind: 'remake'`）；正在执行或排队的任务保留 |
@@ -267,12 +272,14 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 | POST | `/extract-frame`、`/extract-last-frame` | 按帧号抽底图、抽最后一帧（续拍用） |
 | POST | `/video-tool` | ffmpeg 工具：`fps \| trim \| transcode \| frames \| normalize` |
 | POST | `/concat` | 合并输出目录内的视频（copy → reencode） |
-| GET | `/upscalers`、POST `/upscale`、`/upscale/cancel` | 旧版超分模型探测兼容接口、提交（使用超分功能当前版本）、取消 |
+| GET | `/upscalers`、POST `/upscale`、POST `/upscale/cancel`、POST `/upscale/clear` | 列出可用超分模型与版本、提交（支持 `modelId`/`scale`/`modifiers`/`mode: auto|http|cli`）、取消、清理已完成记录 |
+| GET | `/refmods`、GET `/dials` | 列出已烘焙/本地扫描的 RefMod（合并 `GET /v1/refmods`）与 Dials |
+| GET | `/refmods/bake/status`、POST `/refmods/bake`、POST `/refmods/bake/cancel` | `tela refmod` 在线异步烘焙状态、启动与取消 |
 | POST | `/prompt` | 提示词扩写/格式化 |
 | POST | `/remake/prompt` | 用当前 DSH 模型做场景规划、按人物替换 skill 写六段式并校验，生成官方 MiniMax-H3 人物替换提示词 |
 | POST | `/long-video/plan` | AI 规划长视频：决定 2–12 段、每段 5–362 帧（`17n+5`）；纯文字或首帧模式；固定 plan skill；最多修复一次 |
 | GET / POST | `/prompt-profiles` / `/prompt-profiles/save` | 读取或保存提示词风格 |
-| POST | `/long-film/start`、`/long-film/cancel` | 开始长视频生成（`{ shots, name }`；动态模式另带 `dynamic` 计划对象；已在运行时返回 409）/ 立即取消当前分段并停止后续分段 |
+| POST | `/long-film/start`、`/long-film/cancel` | 开始长视频生成（支持 `execMode: 'concat' | 'windowed' | 'shots'`；`concat` 带 `shots`/`dynamic`，原生模式带 `nativeSpec`）/ 立即取消当前分段并停止后续分段 |
 | POST | `/check-paths` | 清理浏览器草稿中已不存在的文件引用 |
 | POST | `/diag` | 客户端把错误写进 Host 日志 |
 
@@ -280,9 +287,10 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 
 - tela 0.6.1：`/v1/videos` 不接受本地路径，图片/视频/音频必须上传（无修饰符走 multipart，带参考修饰符走 JSON `data:` URI 对象）；multipart 的 `audio` / `audios` 字段保留给音频素材。**上游缺陷**：`POST /v1/videos` 在 `serve` 模式下携带图片 `job.refs` 会触发 `cannot upgrade shared ledger gate`（见 `AGENT.md`），首尾帧可选图片参考同样受此上游限制
 - 视频取消（按 Tela 0.6.1 更新）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress` 任务（上游立即从队列与任务表移除并返回 200，后续 `GET` 为 404；插件收到 200/404 后将本地与历史记为 `cancelled`，上游返回 409 拒绝时不伪标已取消）；图片 `/v1/images/*` 为同步接口无 `DELETE` 取消端点，不能中途即时取消
-- 尚未接入的能力：HTTP 链式/独立超分（目前超分仍走独立 `tela render`）、TaoMate-RefVSR 2K、ControlNet-Union、RefMod、Dials、视频局部重绘（`canvas`+`mask`）/`dub`/`extend`、原生 `window_*` 窗口化与 `shots` 故事板、`remix` 与实时 `preview`，以及全局 `extraArgs` × 版本 preset 的全量冲突矩阵
+- **已完整落地 `v0.6.1` 基线全部缺口**（详见 `docs/MODEL_ADAPTATION_GAPS.md`）：包括 HTTP 链式/独立超分与修饰符、潜空间 5 模式（含 TaoMate-RefVSR 2K）、ControlNet-Union / RefMod（含烘焙） / Dials、视频局部重绘/`dub`/`forced:START-END` 局部锁音/`extend`、原生 `windowed` 窗口化与 `shots` 故事板、`remix` / 实时 `preview` 预览帧与 SSE、HF Hub 缓存扫描（`HF_HUB_CACHE`/`HF_HOME`）、远程 `hf://`/HuggingFace/Civitai URL 模型槽、泛化 safetensors 文件头变体识别，以及全局 `extraArgs` × 版本 preset 全量交叉冲突矩阵
 - 已移除 `/file`、`/open-presets` 等旧路由
 - 「AI 扩写」是否能读图取决于当前 DSH 模型是否支持图片输入；不支持时会显示「只用了文字」。新的长视频动态规划与逐段写作不做这个检查：首帧或真实尾帧图片会直接发给当前模型，模型不支持时报错，不自动降级
-- 长视频只支持 FL2VA（首尾帧）版本；要使用参考图流程，请手动逐段「续参考图」+ 合并
+- 长视频 `concat`（尾帧拼接）模式仅支持 FL2VA（首尾帧）版本；原生 `windowed` 与 `shots` 模式同时支持 FL2VA 与 Ref2VA
+- 远程 URL 模型槽仅在引擎启动（或 CLI）时下载一次并缓存，HTTP 请求永不下载；配合 `--offline` 时未缓存的远程 URL 会被预检拦截
 - 修改功能版本文件/参数后，如果引擎空闲，会在下次生成或手动启动时自动重启；有任务运行时需等任务结束后再切换当前版本
 - 引擎真正切换模型仍需重启并加载权重（通常约 30 秒），插件不会中断正在运行的任务

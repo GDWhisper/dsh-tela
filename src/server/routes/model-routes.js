@@ -12,7 +12,7 @@ export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
   const { sampleSystem } = services.telemetry
   const { TARGET_PRESET_NAMES } = services.engine
-  const { PAGE_DEFS, presetConfigFor, savePresetFromForm, normaliseVersion, validateVersion, scanModelCandidates, rescanModelCandidates, modelConfigPayload, saveModelVersion, setActiveModelVersion, deleteModelVersion, duplicateModelVersion, hasActiveWork } = services.modelConfig
+  const { PAGE_DEFS, presetConfigFor, savePresetFromForm, normaliseVersion, validateVersion, scanModelCandidates, rescanModelCandidates, resolveHfCacheRoots, modelConfigPayload, saveModelVersion, setActiveModelVersion, deleteModelVersion, duplicateModelVersion, hasActiveWork } = services.modelConfig
   const { listPromptProfiles, savePromptProfiles } = services.promptProfiles
 
   return async function route(req, res, host, url, sub, method) {
@@ -31,7 +31,7 @@ export function createRoutes(ctx) {
     return sendJson(res, 200, {
       candidates,
       gpuProfile: classifyGpuProfile(sys),
-      scanDirs: { tela: paths.models || '', comfy: paths.comfy || '' },
+      scanDirs: { tela: paths.models || '', comfy: paths.comfy || '', hf: resolveHfCacheRoots ? (resolveHfCacheRoots()[0] || '') : '' },
     })
   }
 

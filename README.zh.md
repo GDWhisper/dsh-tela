@@ -6,13 +6,13 @@
 
 ## 功能
 
-- **视频生成** — 首尾帧、参考图/参考视频/参考音频、AI 规划长视频（AI harness 自己决定 2–12 段并逐段按实际首帧自动串行生成与合并）、人物替换（AI 读图生成官方 H3 六段式提示词的 harness）、场景替换；运行中或排队中的视频任务与长视频当前段支持「取消」即时停止
-- **图片生成** — 文生图（单次请求 1–10 张批量、种子自动派生、PNG/JPEG/WebP 格式与画质设置）、参考图改图（最多 16 张参考图）和底图重绘（MiniMax-H3-Image / Ref2VA，另支持 Ideogram 4.6），结果进入图片库；顶部硬件状态行可以打开开关，把 `tela_generate_image` / `tela_edit_image` 暴露给 DSH 对话
-- **超分与资料库** — RelayVSR / SeedVR2 超分；视频库（播放、缩略图、删除、合并、续最后帧）；图片库；以及持久化的生成历史
+- **视频生成** — 首尾帧（可附加参考素材）、参考图/视频/音频（各最多 16 个，支持 `size`/`window`/`prompt_only` 修饰符与 `pins` 钉帧预检）、视频局部重绘（`canvas` + `mask` + `denoise` + `facefix`）、`dub` 无损配音、`forced:START-END` 音频窗口锁定、`extend` 续写、ControlNet-Union v2、RefMod（含在线烘焙）、Dials、长视频（AI/手动尾帧拼接、原生 `windowed` 窗口化流式长片、最多 64 镜头的 `shots` 故事板）、人物替换（AI 读图生成官方六段式或视觉 RefMod）、场景替换；运行中任务支持即时取消、实时预览帧 / SSE 进度与完成后一键 `remix` 重混
+- **图片生成** — 文生图（单次请求 1–10 张批量、种子自动派生、PNG/JPEG/WebP 格式与画质设置）、参考图改图（最多 16 张参考图）和底图重绘（MiniMax-H3-Image、Ref2VA 静帧及 Ideogram 4.6），结果进入图片库；顶部硬件状态行可开启开关，将 `tela_generate_image` / `tela_edit_image` 暴露给 DSH 对话
+- **超分与资料库** — RelayVSR x2/x4 与 SeedVR2 3B/7B Sharp 像素超分（引擎运行时支持 HTTP 独立超分免停机，或 CLI 独占模式；支持链式超分、量化与参数修饰符）、5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K）；视频库、图片库与持久化生成历史
 - **灵感页签** — 浏览 POSE & CHARACTER Atlas 的角色卡、姿势/深度图、服装与人像，可收藏并一键发送到各工作流（需要在 DSH 里配置好 Atlas MCP 服务）。内容安全默认锁定为 SFW 安全模式；显示并调整该设置的开发者模式需已登录本机的 GitHub CLI（`gh`）且已给本项目点 Star，每 10 分钟后的按需操作会复查 Star，DSH 重启后自动重新锁定（复查遇到网络超时等无法确认的情况时保留当前已验证会话）。
 - **AI 提示词工具** — 通过 DSH 里已配置的对话模型做提示词扩写、长视频规划与逐段写作，并可按功能保存可编辑的提示词风格
-- **模型配置** — 一键安装/更新 tela 与 ffmpeg，或指定已有的 `tela.exe`；每个功能保存多个模型版本，版本里明确记录绝对路径、LoRA 和采样参数，并可扫描 Tela 模型目录与可选添加的 ComfyUI 模型目录生成候选。内置 pi-H3 DWD（INT8/BF16、2/4/8 步、pruned 主模型）与 LoRA（0/负强度、H3 音视频单槽 `:ref`、LoHa/DoRA 的 branch 限制）规则、`spectral`/`guidance`/`slg`/`cfg` 交叉预检、非 Ideogram 图生图/重绘必填视频 VAE，以及按显卡算力拦截不支持 `--quant` 项的引擎设置门禁
-- **监控与界面** — 面板内查看引擎日志、显存/内存、运行任务与进度；中英文界面可切换
+- **模型配置** — 一键安装/更新 tela 与 ffmpeg，或指定已有的 `tela.exe`；扫描 Tela、ComfyUI 与本机 HuggingFace Hub 缓存（`HF_HUB_CACHE`/`HF_HOME`）；模型槽支持远程 `hf://` / HuggingFace / Civitai URL（启动时下载一次并缓存，HTTP 请求永不下载）；泛化 safetensors 文件头变体识别（防止改名绕过硬校验）；全局 `extraArgs` × 版本 preset 全量交叉冲突矩阵；内置 FastH3 Omni、AnyFlow 2.0、LightX2V 8 步、pi-H3 DWD / LoRA overlay、Plato Key + 2B/4B/8B 编码器、LoRA 规则、`spectral`/`guidance`/`slg`/`cfg` 交叉预检、非 Ideogram 图生图/重绘必填视频 VAE 与显卡算力 `--quant` 门禁
+- **监控与界面** — 面板内查看引擎日志、显存/内存、实时预览帧、运行任务与进度；中英文界面可切换
 
 ## 截图
 

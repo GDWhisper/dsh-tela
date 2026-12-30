@@ -3631,7 +3631,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     if (activeChanged) await refresh()
     if (tabRef.current === startTab) navigateTab(targetFunction.tab)
     if (targetFunction.id === 'upscale') {
-      flash('已选择超分模型版本：' + targetVersion.name + '；超分不需要启动生成引擎', c.ok)
+      flash('已选择超分模型版本：' + targetVersion.name + '；引擎运行时自动走 HTTP 独立超分（免停机），停止时走 CLI 模式', c.ok)
       return
     }
     flash('已选择 ' + targetFunction.label + ' · ' + targetVersion.name
@@ -4023,7 +4023,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
         }) : null,
         startDisabled: !currentEnginePageId,
         startTitle: tab === 'upscale'
-    ? '超分不需要启动生成引擎；直接选择超分模型版本和源视频或图片即可开始超分'
+          ? '超分默认自动切换：引擎运行时走 HTTP 独立超分（免停机），停止时走 CLI 独占模式'
           : '当前页签没有可启动的模型；请切到首尾帧 / 参考图 / 长视频 / 人物替换 / 场景替换等功能',
         mobileExpanded: mobileEngineOpen,
         onToggleMobileExpanded: () => setMobileEngineOpen((v) => !v),

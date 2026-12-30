@@ -177,6 +177,22 @@ Other Tela-supported upscale weights (see [Tela v0.6.1 CLI docs](https://github.
 | SeedVR2 7B Sharp model | `seedvr2_7b_sharp_fp16.safetensors` | `model\upscale_models\` | Converted to INT8 online by default (optional BF16); pair with the SeedVR2 EMA VAE. |
 | SeedVR2 EMA VAE | `seedvr2_ema_vae_fp16.safetensors` (or `_bf16`) | `model\vae\` | Used with SeedVR2 3B / 7B Sharp. |
 
+> Note: While the main engine is running, upscaling defaults to **HTTP standalone mode** (no engine stop needed; resolves bare filenames from model roots). When stopped, it runs in CLI exclusive mode. Remote `hf://` / `https://` URLs require CLI exclusive mode or local cached files.
+
+### H3 Latent Upscaling (5 Modes and TaoMate-RefVSR 2K)
+
+Place weights in `model\latent_upscale_models\`. Supports official 3D-Conv (`minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors`) and **TaoMate-RefVSR 2K** (auto-detected via `spatial_residual.*` tensor keys; filename does not need `latent_upscaler`). All 5 modes are supported: `split` (`S1+S2`, incompatible with windowing), `refine` (compatible with windowing), `upscale_only` (no second pass, incompatible with DWD), `same_size` (no weight file needed, `none:denoise=...`), and `refvsr` (TaoMate 2K, steps `1` or `2` only, `S1+S2` forbidden).
+
+## H3 Ecosystem Extensions (ControlNet-Union / RefMod / Dials)
+
+| Extension | Folder | Notes and constraints |
+|---|---|---|
+| ControlNet-Union v2.0 | `model\model_patches\` (`minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors`) | Pruned INT8/BF16 H3 audio-video checkpoints only (not H3-Image / Ideogram). **Tela does not run pose/depth/canny preprocessing** — supply preprocessed control media. Incompatible with `step-cache`/`ref-cache`/`window-frames`/`pcrg`/`canvas`/`dub`/`slg`/`spectral`/`:ref`/two-stage latent upscaling. |
+| RefMod (pre-encoded ref packs) | `model\refmods\` | Can be baked inside the plugin via `tela refmod` without loading the main DiT; supports `strength` (0–1) and `copies` (1–10). Visual RefMods can replace reference images in Viggle Swap. |
+| Dials (steering vectors) | `model\dials\` or `model\loras\dials\` | Training-free steering vectors; stackable with `:hold` orthogonalization. H3 audio-video models only (not H3-Image or Ideogram 4.6). |
+
+> Candidate scanning automatically covers `TELA_MODELS`, `COMFYUI_MODELS`, and the local HuggingFace Hub cache (`HF_HUB_CACHE` / `HF_HOME` / `~/.cache/huggingface/hub`; set `off` to disable). Model slots also accept `hf://`, `https://huggingface.co/...`, and `https://civitai.com/...` URLs (downloaded once at engine startup and cached; HTTP requests never download). The plugin inspects safetensors header tensor shapes/dtypes to recognize renamed checkpoints, text encoders, and Flux.2 VAEs so renaming cannot bypass hard validation.
+
 ## Optional: LoRA and DWD adapter
 
 You can skip downloading these for your first successful run.

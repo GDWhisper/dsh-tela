@@ -175,6 +175,22 @@ Ideogram 4.6 dev 是独立的文生图、文字排版、多参考图编辑与蒙
 | SeedVR2 7B Sharp 模型 | `seedvr2_7b_sharp_fp16.safetensors` | `model\upscale_models\` | 默认在线转 INT8，也可按需使用 BF16；需搭配 SeedVR2 EMA VAE。 |
 | SeedVR2 EMA VAE | `seedvr2_ema_vae_fp16.safetensors`（或 `_bf16`） | `model\vae\` | 供 SeedVR2 3B / 7B Sharp 使用。 |
 
+> 说明：主引擎运行时默认走 **HTTP 独立超分**（免停机，按裸文件名从模型根目录解析权重）；引擎停止时自动走 CLI 独占模式。若使用远程 `hf://` / `https://` URL，仅支持 CLI 独占模式或先缓存到本地模型目录。
+
+### H3 潜空间放大（5 模式与 TaoMate-RefVSR 2K）
+
+放在 `model\latent_upscale_models\` 下，支持官方 3D-Conv（`minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors`）与 **TaoMate-RefVSR 2K**（按 `spatial_residual.*` 张量键自动识别，不要求文件名含 `latent_upscaler`）。插件支持 5 种模式：`split`（拆步二采 `S1+S2`，禁窗口化）、`refine`（保留画质二采，可与窗口化共存）、`upscale_only`（纯放大不二采，禁 DWD）、`same_size`（免模型文件 `none:denoise=...`）与 `refvsr`（TaoMate 2K，步数仅 `1` 或 `2`，严禁 `S1+S2`）。
+
+## H3 生态扩展（ControlNet-Union / RefMod / Dials）
+
+| 扩展 | 放置目录 | 要点与约束 |
+|---|---|---|
+| ControlNet-Union v2.0 | `model\model_patches\`（`minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors`） | 仅支持 pruned INT8/BF16 H3 音视频主模型（不支持 H3-Image / Ideogram）；**Tela 不做 pose/depth/canny 预处理**，需提供已预处理的控制图/视频。与 `step-cache`/`ref-cache`/`window-frames`/`pcrg`/`canvas`/`dub`/`slg`/`spectral`/`:ref`/两阶段二采互斥。 |
+| RefMod（预编码参考包） | `model\refmods\` | 可在插件内通过 `tela refmod` 在线烘焙（无需加载主 DiT），支持 `strength`（0–1）与 `copies`（1–10）；Viggle Swap 可用视觉 RefMod 替代参考图。 |
+| Dials（转向向量） | `model\dials\` 或 `model\loras\dials\` | 免训练转向向量，可多选并支持 `:hold` 正交化；仅 H3 音视频模型支持（H3-Image 与 Ideogram 4.6 不支持）。 |
+
+> 候选扫描自动覆盖 `TELA_MODELS`、`COMFYUI_MODELS` 与本机 HuggingFace Hub 缓存（`HF_HUB_CACHE` / `HF_HOME` / `~/.cache/huggingface/hub`；设 `off` 可禁用）。模型槽支持直接填入 `hf://`、`https://huggingface.co/...` 或 `https://civitai.com/...` URL（启动时下载一次并缓存，HTTP 请求永不下载）。插件会基于 safetensors 文件头张量维度与量化键识别改名后的模型、编码器和 Flux.2 VAE，防止改名绕过硬校验。
+
 ## 可选：LoRA 和 DWD 适配器
 
 首次跑通可以先不下载这些。

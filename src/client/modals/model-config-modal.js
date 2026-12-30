@@ -981,6 +981,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   }
   const optionLabel = (row) => {
     const tags = []
+    if (row.source === 'hf') tags.push('HF')
     if (row.badge) tags.push(row.badge)
     const sz = formatBytesShort(row.bytes)
     if (sz) tags.push(sz)
@@ -1199,7 +1200,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         h('input', {
           className: 'tw-file-input',
           value: current,
-          placeholder: isRequired ? '输入完整路径' : '可留空',
+          placeholder: isRequired ? '输入完整路径或 HF / Civitai URL' : '可留空（或填 HF / Civitai URL）',
           title: current,
           disabled: saving,
           onChange: (event) => setFile(role, event.target.value),
@@ -1251,7 +1252,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           h('div', { className: 'tw-lora-row' },
             h('input', {
               className: 'tw-file-input', value: row.path || '',
-              placeholder: 'LoRA 完整路径', title: row.path || '',
+              placeholder: 'LoRA 完整路径或 HF / Civitai URL', title: row.path || '',
               disabled: saving,
               onChange: (event) => {
                 const next = loraList.slice()
@@ -2069,9 +2070,12 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       h('div', { className: 'tw-cfg-section' },
         h('div', { className: 'tw-cfg-section-head' },
       h('div', { className: 'tw-cfg-section-title' }, '模型文件'),
-      h('div', { className: 'tw-cfg-section-hint' }, '直接填写完整路径，或点右侧按钮选择文件'
-        + (pageId === 'fl' || pageId === 'ref'
-          ? '；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA' : ''))),
+      h('div', { className: 'tw-cfg-section-hint' },
+        h('span', null, '直接填写完整路径（或 HF / Civitai URL），或点右侧按钮选择文件'),
+        data.scanDirs && data.scanDirs.hf ? h('span', null, ' · 已自动扫描 HF 缓存') : null,
+        (pageId === 'fl' || pageId === 'ref')
+          ? h('span', null, '；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA')
+          : null)),
         roles.map((item) => {
           const dynamicReq = (draft.kind === 'latent' && item.role === 'latentUpscaler')
             ? latentModeValue !== 'same_size'

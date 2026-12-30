@@ -196,7 +196,6 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
   5. Output is named `<name>` or `长视频-MMDD-HHmm`, with clips named `<name>-01` and so on; merged results are marked `source: 'long-video'` in the index
 - Supports `POST /long-film/cancel`: immediately cancels the current running/queued clip (upstream `DELETE` plus waking sleep timers) and stops remaining clips, keeping completed clips; if the engine does not confirm the current clip stopped, the UI honestly notes the current clip may still be generating (and can be canceled again). Calling it when nothing is running and no segment is unconfirmed returns `{ alreadyStopped: true }`; if the current clip has not yet confirmed stopping, calling again retries cancelling that specific clip and returns `segmentCancelRetried: true` (the notice clears once confirmed); state is in `/state` and the SSE `longFilm` field
 - Section 4 of the long-video page shows the current running status plus the latest completed long video; in dynamic mode it can also show the actual prompts for the run
-- Section 4 of the Long video feature shows only the generating status and the **most recent** finished long video
 
 ## Viggle Remake (Person replacement / Scene replacement)
 
@@ -217,9 +216,10 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 
 ## Upscale
 
-- A separate `tela render -i <source> --upscaler <absolute version weight path>:x<scale>:vae=<version VAE path> -o <output>` process, not inside `tela serve`
-- Submission requires the main engine to be stopped and returns 409 if a leftover render process already exists
-- The model and VAE come from the currently active version of the "Upscale" page; validation requires matching scales (for example, RelayVSR x2 with Flash VAE x2). RelayVSR and SeedVR2 can be configured
+- Supports **Auto (`auto`) / HTTP standalone (`http`) / CLI exclusive (`cli`)** modes: while the main engine is running, `auto` routes directly to HTTP `/v1/videos` standalone upscale (omitting `model`/`prompt`, no engine stop needed); when stopped, it runs a separate `tela render` process. Chained upscaling (`upscalerVersionId`/`upscalerSpec`, incompatible with latent two-stage) is also available on generation APIs
+- Supports per-job version (`modelId`), `scale`, and quantization/advanced modifiers (RelayVSR: `detail`/`interval`/`seed`; SeedVR2: `color-fix`/`batch`/`overlap`/`tile`/`tile-overlap`/`noise`/`seed`), validated and serialized by `src/server/upscale-rules.js` as `bare_model_id`; RelayVSR strictly checks `__metadata__.config.upscale_factor`
+- H3 latent upscaling supports 5 modes (`split`, `refine`, `upscale_only`, `same_size`, `refvsr` TaoMate-RefVSR 2K), auto-detected via `spatial_residual.*` tensor keys; `POST /upscale/clear` cleans finished records while preserving in-flight HTTP cancellations
+- Upscale versions using remote `hf://` / `https://` URLs require CLI exclusive mode or local cached files
 - The upscale version is validated before queueing; if migration is unconfirmed or files are invalid, it returns a preflight error instead of queueing first and failing later
 - Output naming: `<source filename>_upscale<N>x.mp4`, with `_2` added on name collisions; the UI truncates overly long source names to 28 characters
 - Upscale results automatically enter the Video library; start/cancel/failure states are written to `<installation folder>\tela-upscale-run.json`, so leftover processes can be identified after the plugin reloads
@@ -244,7 +244,7 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 |---|---|---|
 | GET | `/state` | Full snapshot: engine, jobs, finished clips (with probe/meta), `modelPages`, `promptProfiles`, logs, telemetry, `longFilm` |
 | GET | `/events` | SSE long connection that pushes engine/job/upscale/long video progress |
-| GET | `/settings` / POST `/settings` | Read or save engine settings; the new UI shows only `exe`, while legacy fields are kept for compatibility/migration only |
+| GET | `/settings` / POST `/settings` | Read or save engine settings (includes `previewMode`, quantization gates, `extraArgs`, and cross-version warnings `extraArgsVersionWarnings`) |
 | GET | `/model-config?page=` | Read feature versions, defaults, and validation results |
 | GET / POST | `/image-tools` | Read or toggle the DSH local image generation / editing switch, or dismiss its notice (`{ dismiss: true }`) |
 | POST | `/model-config/check`, `/model-config/save`, `/model-config/active`, `/model-config/delete`, `/model-config/duplicate` | Pre-save check, save, switch, delete, and duplicate model versions |
@@ -257,7 +257,9 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 | POST | `/install-ffmpeg`, `/install-ffmpeg/cancel` | Automatic ffmpeg/ffprobe installation and cancellation |
 | POST | `/resources` | VRAM / GPU limits |
 | POST | `/autosave` | Auto-save switch |
-| POST | `/jobs`, GET `/job`, POST `/save` | Job submission (verifies and safely matches target session), lookup, and save |
+| POST | `/jobs`, GET `/job`, POST `/save` | Job submission (verifies target session; supports `canvas`/`mask`/`dub`/`extend`/modifiers/ControlNet/RefMod/Dials/`window_*`/`shots`/`preview`), lookup, and save |
+| POST | `/jobs/remix` | Submit a remix job from a completed video task (`/v1/videos/{id}/remix`), inheriting model/size/frames |
+| GET | `/preview-frame`, GET `/job-events` | Fetch live preview PNG frame (`X-Tela-Preview-*` headers) and proxy `/v1/videos/{id}/events` SSE stream |
 | POST | `/jobs/cancel` | Immediately cancel a queued or running video job (when upstream `DELETE` succeeds or is already 404, finalizes locally as `cancelled` and records cancel history once; completed jobs are never canceled and their video is kept) |
 | POST | `/discard` | Discard a job record: non-terminal (running/queued) jobs return 409 `JOB_STILL_ACTIVE`; only terminal jobs are removed (if upstream temp cleanup fails, the local record is still removed and `engineCleaned: false` is returned) |
 | POST | `/jobs/clear` | Hide terminal Person replacement results (`kind: 'remake'`); running or queued jobs stay |
@@ -269,12 +271,14 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 | POST | `/extract-frame`, `/extract-last-frame` | Extract a base image by frame number and extract the last frame (for continuation) |
 | POST | `/video-tool` | ffmpeg tools: `fps \| trim \| transcode \| frames \| normalize` |
 | POST | `/concat` | Merge videos in the output directory (copy → reencode) |
-| GET | `/upscalers`, POST `/upscale`, `/upscale/cancel` | Legacy upscale model discovery compatibility endpoint, submit (using the current Upscale feature version), cancel |
+| GET | `/upscalers`, POST `/upscale`, POST `/upscale/cancel`, POST `/upscale/clear` | List upscale models/versions, submit (supports `modelId`/`scale`/`modifiers`/`mode: auto|http|cli`), cancel, clear finished records |
+| GET | `/refmods`, GET `/dials` | List baked/local RefMods (merged with `GET /v1/refmods`) and Dials |
+| GET | `/refmods/bake/status`, POST `/refmods/bake`, POST `/refmods/bake/cancel` | Status, start, and cancel for async `tela refmod` baking |
 | POST | `/prompt` | Prompt expansion/formatting |
 | POST | `/remake/prompt` | Use the current DSH model to plan, write the six-section prompt from the person-replacement skills, and validate it |
 | POST | `/long-video/plan` | AI long-video planning: chooses 2–12 clips and 5–362 frames each (`17n+5`); text or first-frame mode; fixed plan skill; at most one repair |
 | GET / POST | `/prompt-profiles` / `/prompt-profiles/save` | Read or save prompt styles |
-| POST | `/long-film/start`, `/long-film/cancel` | Start long video generation (`{ shots, name }`; dynamic mode also sends a `dynamic` plan object; returns 409 if already running) / immediately cancel the current clip and stop remaining clips |
+| POST | `/long-film/start`, `/long-film/cancel` | Start long video generation (supports `execMode: 'concat' | 'windowed' | 'shots'`; `concat` carries `shots`/`dynamic`, native modes carry `nativeSpec`) / immediately cancel the current clip and stop remaining clips |
 | POST | `/check-paths` | Clean up references to files that no longer exist from browser drafts |
 | POST | `/diag` | Client writes errors into the Host log |
 
@@ -282,9 +286,10 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 
 - tela 0.6.1: `/v1/videos` does not accept local paths; images/videos/audio must be uploaded (multipart without modifiers; JSON `data:` URI objects when reference modifiers are used); the multipart `audio` / `audios` fields are reserved for audio assets. **Upstream defect**: `POST /v1/videos` in `serve` mode with image `job.refs` triggers `cannot upgrade shared ledger gate` (see `AGENT.md`), affecting optional FL2VA image refs as well
 - Video cancellation (updated per Tela 0.6.1): `DELETE /v1/videos/{id}` supports both `queued` and `in_progress` jobs (upstream immediately removes the job from its queue and table and returns 200, so subsequent `GET` returns 404; on 200/404 the plugin marks local state and history `cancelled`, and when upstream rejects with 409 it never fakes cancellation). The image `/v1/images/*` endpoints are synchronous and have no `DELETE` cancel endpoint, so in-flight image generation cannot be canceled mid-request
-- Not yet implemented: HTTP chained/standalone upscaling (upscaling still runs via standalone `tela render`), TaoMate-RefVSR 2K, ControlNet-Union, RefMod, Dials, video inpainting (`canvas`+`mask`) / `dub` / `extend`, native `window_*` windowing and `shots` storyboards, `remix` and live `preview`, and the full global `extraArgs` × version preset conflict matrix
+- **Full `v0.6.1` adaptation baseline implemented** (see `docs/MODEL_ADAPTATION_GAPS.md`): HTTP chained/standalone upscaling and modifiers, 5 H3 latent modes (incl. TaoMate-RefVSR 2K), ControlNet-Union / RefMod (with baking) / Dials, video inpainting/`dub`/`forced:START-END` audio window lock/`extend`, native `windowed` and `shots` long video, `remix` / live `preview` frames and SSE, HF Hub cache scanning (`HF_HUB_CACHE`/`HF_HOME`), remote `hf://`/HuggingFace/Civitai URL model slots, generalized safetensors header variant detection, and full global `extraArgs` × version preset cross-conflict validation
 - Legacy routes such as `/file` and `/open-presets` have been removed
 - Whether "AI expand" can read images depends on whether the current DSH model supports image input; when it does not, it displays "only text was used". The new long-video planning and segment writing do not perform this check: first-frame or real-last-frame images are sent directly to the current model, and a model that cannot read images returns an error instead of silently downgrading
-- Long video supports only FL2VA (First/Last frame) versions; to use the reference flow, manually use "Continue reference" clip by clip and then merge
+- Long video `concat` (last-frame stitching) mode supports only FL2VA versions; native `windowed` and `shots` modes support both FL2VA and Ref2VA
+- Remote URL model slots download once at engine startup (or CLI) and cache locally; HTTP requests never download. Uncached remote URLs combined with `--offline` are blocked at preflight
 - After modifying a feature version's files/parameters, if the engine is idle, it restarts automatically on the next generation or manual start; while jobs are running, wait for them to finish before switching the current version
 - Actually switching models in the engine still requires a restart and weight loading (usually about 30 seconds); the plugin does not interrupt running jobs

@@ -13,6 +13,8 @@ import {
   parseExtraArgs,
   engineQuantWarnings,
 } from '../../../engine-settings.js'
+import { checkExtraArgsAgainstVersion } from '../extra-args-rules.js'
+import { presetLinesToParams } from '../inference-rules.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
@@ -29,6 +31,31 @@ export function createRoutes(ctx) {
   const { resolveActiveLlmState } = services.llmBridge
   const { telaInstall, ffmpegInstall } = services.installer
   let reloadInFlight = null
+
+  function computeExtraArgsVersionWarnings(config, engineOptions) {
+    const out = []
+    const pageConfigs = (config && config.pageConfigs) || {}
+    for (const [pageId, page] of Object.entries(pageConfigs)) {
+      if (pageId === 'upscale' || !page || !Array.isArray(page.versions)) continue
+      for (const version of page.versions) {
+        if (!version) continue
+        const effectiveParams = presetLinesToParams(services.engine.versionPresetLines(pageId, version))
+        const res = checkExtraArgsAgainstVersion({
+          pageId,
+          version,
+          extraArgs: engineOptions && engineOptions.extraArgs,
+          engineOptions,
+          effectiveParams,
+        })
+        for (const item of res.errors.concat(res.warnings)) {
+          const prefix = `[${(PAGE_DEFS[pageId] && PAGE_DEFS[pageId].label) || pageId} · ${version.name}] `
+          const line = prefix + item.message
+          if (!out.includes(line)) out.push(line)
+        }
+      }
+    }
+    return out
+  }
 
   return async function route(req, res, host, url, sub, method) {
     // One long-lived connection replaces polling: the Host pushes engine status and
@@ -272,6 +299,7 @@ export function createRoutes(ctx) {
       }
       const sys = await sampleSystem().catch(() => null)
       const gpu = sys ? { computeCap: sys.computeCap || '', gpuName: sys.gpuName || '' } : null
+      const extraArgsVersionWarnings = computeExtraArgsVersionWarnings(config, engineOptions)
       return sendJson(res, 200, {
         settings: {
           exe: config.exe || '',
@@ -302,7 +330,8 @@ export function createRoutes(ctx) {
           version: state.detection.version || '',
           modelsDir: state.detection.doctor && state.detection.doctor.models ? state.detection.doctor.models.dir : '',
         },
-        extraArgsWarnings,
+        extraArgsWarnings: extraArgsWarnings.concat(extraArgsVersionWarnings),
+        extraArgsVersionWarnings,
         gpu,
         quantWarnings: engineQuantWarnings(engineOptions, gpu),
       })
@@ -434,6 +463,8 @@ export function createRoutes(ctx) {
         await detectTela()
       }
       const engineRunning = Boolean(engine.child || engine.adopted)
+      const savedConfigAfter = await readConfig().catch(() => ({}))
+      const extraArgsVersionWarnings = computeExtraArgsVersionWarnings(savedConfigAfter, result.nextEngineOptions)
       diag(`settings updated models=${paths.models} comfy=${paths.comfy || '-'} port=${state.PORT}/${state.configuredPort} restart=${result.restartAffecting && engineRunning}`)
       pushState(true)
       return sendJson(res, 200, {
@@ -450,7 +481,8 @@ export function createRoutes(ctx) {
         },
         detected: detectionSummary(),
         engineOptions: result.nextEngineOptions,
-        extraArgsWarnings: result.extraArgsWarnings,
+        extraArgsWarnings: result.extraArgsWarnings.concat(extraArgsVersionWarnings),
+        extraArgsVersionWarnings,
         restartRequired: Boolean(result.restartAffecting && engineRunning),
       })
     }
