@@ -5,6 +5,11 @@
 
 export const KNOWN_TELA_FAMILIES = Object.freeze(['h3', 'ideogram4', 'relayvsr', 'seedvr2'])
 
+export const MODEL_PATH_KEYS = Object.freeze([
+  'checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode',
+  'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'plato-key', 'controlnet', 'refmod',
+])
+
 export const LATENT_DEFAULT_STEPS = 6
 export const TARGET_SWAP_KNOTS = '1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0'
 export const TARGET_EDIT_KNOTS = '1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0'
@@ -89,9 +94,9 @@ export function detectPrecisionTier(file) {
 
 /** Label for pre-quantized checkpoint weights that require :branch LoRA mode. */
 export function detectPrequantizedLabel(file) {
-  const name = baseNameLower(file)
-  if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return 'INT4/W4A8'
-  if (/(?:^|[^a-z0-9])nvfp4(?:[^a-z0-9]|$)/.test(name)) return 'NVFP4'
+  const tier = detectPrecisionTier(file)
+  if (tier === 'int4') return 'INT4/W4A8'
+  if (tier === 'nvfp4') return 'NVFP4'
   return ''
 }
 

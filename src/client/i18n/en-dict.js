@@ -1731,6 +1731,13 @@ export const FIXED_I18N_MESSAGES = [
   [' 首尾帧支持仅首帧、仅尾帧、首尾都给或纯文字，也可展开附加参考素材；参考图支持最多 16 张参考图、16 段参考视频和 16 条额外音频（含 size / window / prompt_only 修饰符与 pins 钉帧预检）。两页均支持 ControlNet-Union v2（需已预处理控制图/视频）、RefMod 预编码参考包（含在线烘焙）、Dials 转向向量，以及视频局部重绘（canvas+mask+denoise+facefix）、dub 无损配音、forced:START-END 音频窗口锁定和 extend 续写。任务运行中可即时取消、查看实时预览帧（需在引擎设置开启 previewMode），完成后支持一键 remix 重混。', ' First/last-frame accepts first frame, last frame, both, or text only (with optional extra refs). Reference accepts up to 16 images, 16 videos, and 16 audio tracks (with size / window / prompt_only modifiers and pins precheck). Both support ControlNet-Union v2 (preprocessed media required), RefMod (with in-app baking), Dials, video inpainting (canvas+mask+denoise+facefix), dub, forced:START-END audio lock, and extend. Active jobs support Cancel, live preview frames (enable previewMode), and one-click remix when completed.'],
   [' 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选（支持用视觉 RefMod 替代参考图）。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。', ' Upload a guide/source video, add reference images or a visual RefMod, and write a prompt (base frame and pins are optional). For person replacement, map 1–4 reference images to target people and click AI image prompt to generate the official H3 six-section prompt (validated with up to one auto-repair).'],
   [' 源文件可来自视频库、图片库，也可拖入或选择视频/图片；支持自动/HTTP/CLI 三种模式——主引擎运行时默认走 HTTP 独立超分（免停机），停止时走 CLI 独占模式。支持 RelayVSR x2/x4、SeedVR2 3B/7B Sharp 及量化/高级修饰符，以及 5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K），在「修改模型配置」里设置。', ' Pick sources from the Video/Image library or drop/browse files. Supports Auto / HTTP / CLI modes: while the engine is running, Auto uses HTTP standalone upscale (no stop needed), and CLI exclusive mode when stopped. Covers RelayVSR x2/x4, SeedVR2 3B/7B Sharp with quantization/modifiers, and 5 H3 latent modes (incl. TaoMate-RefVSR 2K).'],
+  ['导入 Tela 预设', 'Import Tela preset'],
+  ['收起预设', 'Hide presets'],
+  ['读取本机 Tela 安装目录自带的 presets/*.txt 预设并填入当前草稿', 'Load shipped presets/*.txt from the local Tela installation into this draft'],
+  ['非法的 Tela 预设文件名', 'Invalid Tela preset filename'],
+  ['非法的 Tela 预设路径', 'Invalid Tela preset path'],
+  ['尚未检测到 Tela 安装目录', 'Tela installation directory not detected yet'],
+  ['Tela 预设文件不可读取或过大', 'Tela preset file is unreadable or too large'],
 ]
 
 for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en

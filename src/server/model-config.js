@@ -69,6 +69,7 @@ import {
 } from './model-assets.js'
 import { checkExtraArgsAgainstVersion } from './extra-args-rules.js'
 import {
+  MODEL_PATH_KEYS,
   LATENT_DEFAULT_STEPS,
   TARGET_SWAP_KNOTS,
   TARGET_EDIT_KNOTS,
@@ -403,10 +404,6 @@ export function createModelConfigService(ctx) {
     upscaler: '超分模型',
     upscalerVae: '超分 VAE',
   }
-  const MODEL_PATH_KEYS = [
-    'checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode',
-    'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'plato-key', 'controlnet', 'refmod',
-  ]
   const CANDIDATE_ROLES = [
     'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'platoKey', 'controlnet', 'upscaler', 'upscalerVae', 'lora',
   ]
@@ -522,10 +519,12 @@ export function createModelConfigService(ctx) {
     if (source.params && typeof source.params === 'object' && !Array.isArray(source.params)) {
       params = {}
       for (const [key, value] of Object.entries(source.params)) {
-        if (MODEL_PATH_KEYS.includes(key)) continue
+        const cleanKey = String(key || '').trim()
+        if (!cleanKey || /[\r\n=\x00-\x1f\x7f]/.test(cleanKey)) continue
+        if (MODEL_PATH_KEYS.includes(cleanKey.toLowerCase())) continue
         if (value === undefined || value === null) continue
         const text = typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value).trim()
-        if (text) params[key] = text
+        if (text) params[cleanKey] = text
       }
     } else {
       params = defaultParamsFor(pageId, kind)
@@ -2810,6 +2809,13 @@ export function createModelConfigService(ctx) {
       rankedCandidatesByKind,
       recommendedStacksByKind,
       gpuProfile,
+      discovery: (engine.child || engine.adopted)
+        ? {
+            servedModels: (engine.session && Array.isArray(engine.session.servedModels)) ? engine.session.servedModels : [],
+            unknownFamilies: (engine.session && Array.isArray(engine.session.unknownFamilies)) ? engine.session.unknownFamilies : [],
+            servedModelsAt: (engine.session && engine.session.servedModelsAt) || 0,
+          }
+        : { servedModels: [], unknownFamilies: [], servedModelsAt: 0 },
       scanDirs: { tela: paths.models || '', comfy: paths.comfy || '', hf: resolveHfCacheRoots()[0] || '' },
     }
   }

@@ -68,6 +68,7 @@ import {
   isPikaFile,
   detectPrequantizedLabel,
 } from './model-registry.js'
+import { isSafePresetFileName, parseTelaPresetText } from './tela-discovery.js'
 import {
   validateRefItems,
   validatePinsSpec,
@@ -305,6 +306,81 @@ export function createEngineService(ctx) {
   function telaPresetsDir() {
     const exe = state.detection.exe || TELA_EXE
     return exe ? path.join(path.dirname(exe), '..', 'presets') : ''
+  }
+
+  function isPathStrictlyInsideDir(candidateReal, dirReal) {
+    const rootLower = path.resolve(dirReal).toLowerCase()
+    const prefix = rootLower.endsWith(path.sep) ? rootLower : rootLower + path.sep
+    return path.resolve(candidateReal).toLowerCase().startsWith(prefix)
+  }
+
+  function clearSessionDiscovery() {
+    if (!engine.session) return
+    engine.session.served = ''
+    engine.session.servedModels = []
+    engine.session.unknownFamilies = []
+    engine.session.servedModelsAt = 0
+  }
+
+  // Read-only listing of Tela's own shipped presets (non-`dsh-` .txt files) so
+  // users can import upstream recipes into a draft without waiting for a plugin release.
+  async function listTelaShippedPresets() {
+    const dir = telaPresetsDir()
+    if (!dir) return { dir: '', presets: [] }
+    let realDir
+    let names = []
+    try {
+      realDir = await fsp.realpath(dir)
+      names = await fsp.readdir(realDir)
+    } catch { return { dir, presets: [] } }
+    const presets = []
+    for (const name of names) {
+      if (!isSafePresetFileName(name)) continue
+      if (name.toLowerCase().startsWith('dsh-')) continue
+      const candidate = path.join(realDir, name)
+      try {
+        const realFile = await fsp.realpath(candidate)
+        if (!isPathStrictlyInsideDir(realFile, realDir)) continue
+        if (path.basename(realFile).toLowerCase().startsWith('dsh-')) continue
+        const st = await fsp.stat(realFile)
+        if (!st.isFile() || st.size > 256 * 1024) continue
+        const text = await fsp.readFile(realFile, 'utf8')
+        presets.push(parseTelaPresetText(text, { name }))
+      } catch { /* skip unreadable preset */ }
+    }
+    presets.sort((a, b) => a.name.localeCompare(b.name))
+    return { dir, presets }
+  }
+
+  async function readTelaShippedPreset(name) {
+    if (!isSafePresetFileName(name) || name.toLowerCase().startsWith('dsh-')) {
+      throw Object.assign(new Error('非法的 Tela 预设文件名'), { status: 400 })
+    }
+    const dir = telaPresetsDir()
+    if (!dir) throw Object.assign(new Error('尚未检测到 Tela 安装目录'), { status: 400 })
+    let realDir
+    let realFile
+    let st
+    try {
+      realDir = await fsp.realpath(dir)
+      const full = path.join(realDir, name)
+      realFile = await fsp.realpath(full)
+      if (!isPathStrictlyInsideDir(realFile, realDir)) {
+        throw Object.assign(new Error('非法的 Tela 预设路径'), { status: 400 })
+      }
+      if (path.basename(realFile).toLowerCase().startsWith('dsh-')) {
+        throw Object.assign(new Error('非法的 Tela 预设文件名'), { status: 400 })
+      }
+      st = await fsp.stat(realFile)
+    } catch (err) {
+      if (err && err.status === 400) throw err
+      throw Object.assign(new Error('找不到 Tela 预设文件：' + name), { status: 404 })
+    }
+    if (!st.isFile() || st.size > 256 * 1024) {
+      throw Object.assign(new Error('Tela 预设文件不可读取或过大'), { status: 400 })
+    }
+    const text = await fsp.readFile(realFile, 'utf8')
+    return parseTelaPresetText(text, { name })
   }
 
   async function resolveTargets() {
@@ -1081,6 +1157,9 @@ export function createEngineService(ctx) {
       dials: (target.version && Array.isArray(target.version.dials)) ? target.version.dials : [],
       startedAt: Date.now(),
       served: '',
+      servedModels: [],
+      unknownFamilies: [],
+      servedModelsAt: 0,
     }
     engine.session = session
     services.telemetry.pushLog(`[engine] ${exe} ${args.join(' ')}`)
@@ -1110,6 +1189,7 @@ export function createEngineService(ctx) {
       engine.readyAt = 0
       engine.status = 'error'
       engine.error = 'engine failed: ' + message
+      clearSessionDiscovery()
       failUnfinishedJobs('引擎进程错误：' + message)
       services.telemetry.pushState(true)
     })
@@ -1119,6 +1199,7 @@ export function createEngineService(ctx) {
         engine.child = null
         engine.readyAt = 0
         if (engine.status !== 'stopped') engine.status = 'stopped'
+        clearSessionDiscovery()
         failUnfinishedJobs('引擎进程意外退出（退出码 ' + code + '）')
         services.telemetry.pushState(true)
       }
@@ -1182,7 +1263,11 @@ export function createEngineService(ctx) {
         engine.status = orphan.ready ? 'ready' : 'starting'
         engine.readyAt = Date.now()
         engine.parked = false
-        engine.session = { preset: '', checkpoint: '', pipeline: 'unknown', pageId: '', versionId: '', versionName: '', kind: '', fingerprint: '', startedAt: 0, served: '' }
+        engine.session = {
+          preset: '', checkpoint: '', pipeline: 'unknown', pageId: '', versionId: '',
+          versionName: '', kind: '', fingerprint: '', startedAt: 0, served: '',
+          servedModels: [], unknownFamilies: [], servedModelsAt: 0,
+        }
         services.telemetry.diag(`found orphan engine ready=${Boolean(orphan.ready)}; replacing with explicit page version`)
         services.telemetry.pushState(true)
         if (services.modelConfig.hasActiveWork()) {
@@ -1221,6 +1306,7 @@ export function createEngineService(ctx) {
     const child = engine.child
     engine.status = 'stopped'
     engine.readyAt = 0
+    clearSessionDiscovery()
     failUnfinishedJobs('引擎已停止')
     // An adopted engine was not spawned here, so there is no child handle to kill:
     // find whatever owns the port and terminate that.
@@ -2869,6 +2955,8 @@ export function createEngineService(ctx) {
     describePreset,
     listPresets,
     telaPresetsDir,
+    listTelaShippedPresets,
+    readTelaShippedPreset,
     resolveTargets,
     resolvePreset,
     resolveResources,

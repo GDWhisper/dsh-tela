@@ -1786,7 +1786,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["5. 引擎区的「启动当前功能引擎」会启动当前功能选中的模型。点右边的选择框会打开「功能选择」：先选首尾帧 / 参考图 / 文生图 / 图生图 / 重绘 / 长视频 / 人物替换 / 场景替换 / 超分，再选具体模型版本；选版本只会切换当前功能和版本，不会自动启动，需要再点「启动当前功能引擎」。超分也列在这里：引擎运行时默认走 HTTP 独立超分（免停机），引擎停止时走 CLI 独占模式。模型配置未完成时，主按钮会变成「先完成模型配置」。", '5. "Start current feature engine" launches the selected version. Click the selector beside it to switch features and model versions without auto-starting. Upscale is listed here too: when the main engine is running it defaults to HTTP standalone mode (no stop needed), and uses CLI exclusive mode when stopped.'],
     [" 首尾帧支持仅首帧、仅尾帧、首尾都给或纯文字，也可展开附加参考素材；参考图支持最多 16 张参考图、16 段参考视频和 16 条额外音频（含 size / window / prompt_only 修饰符与 pins 钉帧预检）。两页均支持 ControlNet-Union v2（需已预处理控制图/视频）、RefMod 预编码参考包（含在线烘焙）、Dials 转向向量，以及视频局部重绘（canvas+mask+denoise+facefix）、dub 无损配音、forced:START-END 音频窗口锁定和 extend 续写。任务运行中可即时取消、查看实时预览帧（需在引擎设置开启 previewMode），完成后支持一键 remix 重混。", " First/last-frame accepts first frame, last frame, both, or text only (with optional extra refs). Reference accepts up to 16 images, 16 videos, and 16 audio tracks (with size / window / prompt_only modifiers and pins precheck). Both support ControlNet-Union v2 (preprocessed media required), RefMod (with in-app baking), Dials, video inpainting (canvas+mask+denoise+facefix), dub, forced:START-END audio lock, and extend. Active jobs support Cancel, live preview frames (enable previewMode), and one-click remix when completed."],
     [" 上传引导视频或源视频，按步骤添加参考图/目标帧、提示词；人物替换时底图和钉帧都可选（支持用视觉 RefMod 替代参考图）。放 1–4 张参考图，在「目标与参考图映射」里写清每张参考图对应哪个人，再点「AI 读图生成」：模型读取对应 skill 写官方六段式，harness 校验并最多自动修复一次。旁边的 ffmpeg 工具可以改帧率、裁剪、转码。", " Upload a guide/source video, add reference images or a visual RefMod, and write a prompt (base frame and pins are optional). For person replacement, map 1–4 reference images to target people and click AI image prompt to generate the official H3 six-section prompt (validated with up to one auto-repair)."],
-    [" 源文件可来自视频库、图片库，也可拖入或选择视频/图片；支持自动/HTTP/CLI 三种模式——主引擎运行时默认走 HTTP 独立超分（免停机），停止时走 CLI 独占模式。支持 RelayVSR x2/x4、SeedVR2 3B/7B Sharp 及量化/高级修饰符，以及 5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K），在「修改模型配置」里设置。", " Pick sources from the Video/Image library or drop/browse files. Supports Auto / HTTP / CLI modes: while the engine is running, Auto uses HTTP standalone upscale (no stop needed), and CLI exclusive mode when stopped. Covers RelayVSR x2/x4, SeedVR2 3B/7B Sharp with quantization/modifiers, and 5 H3 latent modes (incl. TaoMate-RefVSR 2K)."]
+    [" 源文件可来自视频库、图片库，也可拖入或选择视频/图片；支持自动/HTTP/CLI 三种模式——主引擎运行时默认走 HTTP 独立超分（免停机），停止时走 CLI 独占模式。支持 RelayVSR x2/x4、SeedVR2 3B/7B Sharp 及量化/高级修饰符，以及 5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K），在「修改模型配置」里设置。", " Pick sources from the Video/Image library or drop/browse files. Supports Auto / HTTP / CLI modes: while the engine is running, Auto uses HTTP standalone upscale (no stop needed), and CLI exclusive mode when stopped. Covers RelayVSR x2/x4, SeedVR2 3B/7B Sharp with quantization/modifiers, and 5 H3 latent modes (incl. TaoMate-RefVSR 2K)."],
+    ["导入 Tela 预设", "Import Tela preset"],
+    ["收起预设", "Hide presets"],
+    ["读取本机 Tela 安装目录自带的 presets/*.txt 预设并填入当前草稿", "Load shipped presets/*.txt from the local Tela installation into this draft"],
+    ["非法的 Tela 预设文件名", "Invalid Tela preset filename"],
+    ["非法的 Tela 预设路径", "Invalid Tela preset path"],
+    ["尚未检测到 Tela 安装目录", "Tela installation directory not detected yet"],
+    ["Tela 预设文件不可读取或过大", "Tela preset file is unreadable or too large"]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -1914,7 +1921,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^(.+?) 不支持 NVFP4 主模型（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + " does not support NVFP4 checkpoints (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8"],
       [/^(.+?) 不支持 NVFP4 文本编码器（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + " does not support NVFP4 text encoders (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8"],
       [/^text=([^ ]+) 需要预烘焙 W4A8 INT4 编码器，但文件头检测到为 ([A-Z0-9]+)；如需在线压缩请改用 text=w4a16$/, (match) => "text=" + match[1] + " requires a pre-baked W4A8 INT4 encoder, but the header indicates " + match[2] + "; use text=w4a16 for online repacking"],
-      [/^文件头检测到 NVFP4 编码器，与 text=([^ ]+) 不匹配；请设为 auto、nvfp4 或 nvfp4a8$/, (match) => "Header indicates an NVFP4 encoder, which conflicts with text=" + match[1] + "; set auto, nvfp4, or nvfp4a8"]
+      [/^文件头检测到 NVFP4 编码器，与 text=([^ ]+) 不匹配；请设为 auto、nvfp4 或 nvfp4a8$/, (match) => "Header indicates an NVFP4 encoder, which conflicts with text=" + match[1] + "; set auto, nvfp4, or nvfp4a8"],
+      [/^找不到 Tela 预设文件：(.+)$/, (match) => "Tela preset file not found: " + match[1]]
     ];
     const escapeRegExp = /* @__PURE__ */ __name((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegExp");
     for (const [zh, en] of FIXED_I18N_MESSAGES) {
@@ -12550,6 +12558,21 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/server/model-registry.js
   var KNOWN_TELA_FAMILIES = Object.freeze(["h3", "ideogram4", "relayvsr", "seedvr2"]);
+  var MODEL_PATH_KEYS = Object.freeze([
+    "checkpoint",
+    "lora",
+    "text-encoder",
+    "video-vae",
+    "video-vae-decode",
+    "audio-vae",
+    "image-vae",
+    "vae",
+    "upscaler",
+    "dwd-adapter",
+    "plato-key",
+    "controlnet",
+    "refmod"
+  ]);
   function baseNameLower(file) {
     const text = String(file || "").replace(/\\/g, "/");
     const idx = text.lastIndexOf("/");
@@ -13220,6 +13243,46 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(RemakeRefModRow, "RemakeRefModRow");
 
+  // src/server/tela-discovery.js
+  var PRESET_MODEL_FILE_KEYS = Object.freeze({
+    checkpoint: "checkpoint",
+    "text-encoder": "textEncoder",
+    "video-vae": "videoVae",
+    "video-vae-decode": "videoVae",
+    "audio-vae": "audioVae",
+    "image-vae": "imageVae",
+    vae: "imageVae",
+    "dwd-adapter": "dwdAdapter",
+    "plato-key": "platoKey",
+    controlnet: "controlnet",
+    upscaler: "upscaler"
+  });
+  var CAPABILITY_KEYS = Object.freeze(["image", "video", "audio", "controlnet", "dials", "spectral"]);
+  var MODEL_PATH_KEYS_SET = new Set(MODEL_PATH_KEYS);
+  var KNOWN_STANDARD_PARAM_KEYS = /* @__PURE__ */ new Set([
+    "steps",
+    "knots",
+    "sampler",
+    "cfg",
+    "shift",
+    "spark",
+    "remake",
+    "audio",
+    "megapixels",
+    "keyframe-until",
+    "ref-tokens",
+    "spectral",
+    "guidance",
+    "slg",
+    "prompt-neg",
+    "snapback"
+  ]);
+  function listPassThroughParamKeys(params) {
+    if (!params || typeof params !== "object") return [];
+    return Object.keys(params).filter((key) => key && !MODEL_PATH_KEYS_SET.has(key.toLowerCase()) && !KNOWN_STANDARD_PARAM_KEYS.has(key.toLowerCase())).sort((a, b) => a.localeCompare(b));
+  }
+  __name(listPassThroughParamKeys, "listPassThroughParamKeys");
+
   // src/client/modals/model-config-modal.js
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
     const [pageId, setPageId] = import_react14.default.useState(initialPageId || "fl");
@@ -13238,16 +13301,23 @@ You can let the plugin move the path and save, or continue saving with the curre
     const [pairingNote, setPairingNote] = import_react14.default.useState("");
     const [liveRanked, setLiveRanked] = import_react14.default.useState(null);
     const [confirmDialog, setConfirmDialog] = import_react14.default.useState(null);
+    const [presetOpen, setPresetOpen] = import_react14.default.useState(false);
+    const [presetLoading, setPresetLoading] = import_react14.default.useState(false);
+    const [presetList, setPresetList] = import_react14.default.useState([]);
+    const [presetError, setPresetError] = import_react14.default.useState("");
+    const [presetNote, setPresetNote] = import_react14.default.useState("");
     const initialSelectionRef = import_react14.default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
     const lastSelectionRef = import_react14.default.useRef(initialSelectionRef.current);
     const seqRef = import_react14.default.useRef(0);
     const suggestSeqRef = import_react14.default.useRef(0);
+    const presetSeqRef = import_react14.default.useRef(0);
     const mountedRef = import_react14.default.useRef(true);
     const autoActivateRef = import_react14.default.useRef(Boolean(startNew));
     const autoFilledRef = import_react14.default.useRef(null);
     import_react14.default.useEffect(() => () => {
       mountedRef.current = false;
       suggestSeqRef.current += 1;
+      presetSeqRef.current += 1;
     }, []);
     function runWithDiscard(action) {
       if (!dirty) {
@@ -13268,16 +13338,97 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(runWithDiscard, "runWithDiscard");
     function resetTransient() {
       suggestSeqRef.current += 1;
+      presetSeqRef.current += 1;
       autoFilledRef.current = null;
       setDirty(false);
       setError("");
       setNotice("");
       setPairingNote("");
+      setPresetOpen(false);
+      setPresetLoading(false);
+      setPresetError("");
+      setPresetNote("");
       setLiveRanked(null);
       setConfirmRoles({});
       setConfirmMigration(false);
     }
     __name(resetTransient, "resetTransient");
+    async function toggleTelaPresets() {
+      if (presetOpen) {
+        presetSeqRef.current += 1;
+        setPresetOpen(false);
+        setPresetLoading(false);
+        return;
+      }
+      const reqId = ++presetSeqRef.current;
+      setPresetOpen(true);
+      setPresetLoading(true);
+      setPresetError("");
+      try {
+        const payload = await call("GET", "/models/tela-presets");
+        if (!mountedRef.current || reqId !== presetSeqRef.current) return;
+        setPresetList(Array.isArray(payload && payload.presets) ? payload.presets : []);
+        setPresetLoading(false);
+      } catch (err) {
+        if (!mountedRef.current || reqId !== presetSeqRef.current) return;
+        setPresetError(String(err && err.message || err));
+        setPresetLoading(false);
+      }
+    }
+    __name(toggleTelaPresets, "toggleTelaPresets");
+    async function importTelaPreset(name) {
+      if (!draft || !name) return;
+      const reqId = ++presetSeqRef.current;
+      const reqPage = pageId;
+      setPresetLoading(true);
+      setPresetError("");
+      setPresetNote("");
+      try {
+        const res = await call("POST", "/models/tela-presets/import", { name, page: reqPage });
+        if (!mountedRef.current || reqId !== presetSeqRef.current) return;
+        const patch = res && res.patch || {};
+        const nextKind = patch.kind && (data && data.kinds || []).some((k) => k.id === patch.kind) ? patch.kind : draft.kind;
+        const nextFiles = Object.assign({}, draft.files || {}, patch.files || {});
+        const nextLoras = patch.clearLoras ? [] : Array.isArray(patch.loras) && patch.loras.length ? patch.loras : draft.loras || [];
+        const incomingParams = patch.params && typeof patch.params === "object" ? patch.params : {};
+        const nextParams = Object.assign({}, draft.params || {});
+        if (incomingParams.steps !== void 0) delete nextParams.knots;
+        if (incomingParams.knots !== void 0) delete nextParams.steps;
+        Object.assign(nextParams, incomingParams);
+        if (nextKind === "dwd") delete nextParams.steps;
+        const nextScheduleMode = nextKind === "fasth3" ? incomingParams.knots ? "sigma" : incomingParams.steps ? "steps" : "auto" : nextKind === "standard" && (reqPage === "fl" || reqPage === "ref") ? patch.scheduleMode || draft.scheduleMode : "";
+        const nextDwdSteps = nextKind === "dwd" ? incomingParams.steps && ["2", "4", "8"].includes(String(incomingParams.steps)) ? String(incomingParams.steps) : draft.dwdSteps || "" : "";
+        const nextDraft = Object.assign({}, draft, {
+          kind: nextKind,
+          files: nextFiles,
+          loras: nextLoras,
+          params: nextParams,
+          scheduleMode: nextScheduleMode,
+          dwdSteps: nextDwdSteps
+        });
+        touch(nextDraft);
+        setPresetOpen(false);
+        setPresetLoading(false);
+        const matchedCount = Object.keys(res.matchedFiles || {}).length + (res.matchedLoras && res.matchedLoras.length || 0);
+        const missingNames = (res.missingFiles || []).map((m) => m.file).filter(Boolean);
+        const extraCount = (res.extraKeys || []).length;
+        const parts = [
+          uiLang === "en" ? `Imported ${name} (${matchedCount} local file(s) matched)` : `已导入预设 ${name}（匹配到 ${matchedCount} 个本地文件）`
+        ];
+        if (extraCount > 0) {
+          parts.push(uiLang === "en" ? `${extraCount} extra parameter(s) kept as pass-through` : `保留 ${extraCount} 个透传参数`);
+        }
+        if (missingNames.length > 0) {
+          parts.push(uiLang === "en" ? `missing locally (existing slots kept): ${missingNames.join(", ")}` : `本地未找到（已保留原槽位）：${missingNames.join("、")}`);
+        }
+        setPresetNote(parts.join(uiLang === "en" ? "; " : "；"));
+      } catch (err) {
+        if (!mountedRef.current || reqId !== presetSeqRef.current) return;
+        setPresetError(String(err && err.message || err));
+        setPresetLoading(false);
+      }
+    }
+    __name(importTelaPreset, "importTelaPreset");
     function makeNewDraft(pageData, kind, targetPageId) {
       const defaults = pageData.defaults && pageData.defaults[kind] || {};
       return {
@@ -13388,11 +13539,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     }
     __name(cancelNewVersion, "cancelNewVersion");
     function touch(next) {
+      presetSeqRef.current += 1;
       setDraft(next);
       setDirty(true);
       setValidation(null);
       setConfirmRoles({});
       setConfirmMigration(false);
+      setPresetNote("");
       setError("");
       setNotice("");
     }
@@ -13557,8 +13710,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(setDwdStep, "setDwdStep");
     function changeKind(kind) {
       suggestSeqRef.current += 1;
+      presetSeqRef.current += 1;
       setLiveRanked(null);
       setPairingNote("");
+      setPresetNote("");
       const files = Object.assign({}, draft.files);
       const switchingImageFamily = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind !== kind;
       const switchingVideoKind = (pageId === "fl" || pageId === "ref") && draft.kind !== kind && (["fasth3", "anyflow2", "lightx2v", "dwd", "pih3"].includes(draft.kind) || ["fasth3", "anyflow2", "lightx2v", "dwd", "pih3"].includes(kind));
@@ -13884,6 +14039,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(commitSave, "commitSave");
     async function save() {
       if (!draft || saving) return;
+      presetSeqRef.current += 1;
       const name = String(draft.name || "").trim();
       if (!name) {
         setError("请先填写模型版本名称，例如 Pika H3 或 Pi-H3 1.5（DWD）。");
@@ -15251,6 +15407,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       )
     );
     const actions = [];
+    if (pageId !== "upscale") {
+      actions.push(button(presetOpen ? "收起预设" : "导入 Tela 预设", toggleTelaPresets, {
+        disabled: saving,
+        title: "读取本机 Tela 安装目录自带的 presets/*.txt 预设并填入当前草稿"
+      }));
+    }
     if (!fromHome) {
       if (isNewDraft) {
         actions.push(button("取消新增", cancelNewVersion, {
@@ -15476,6 +15638,166 @@ You can let the plugin move the path and save, or continue saving with the curre
       ),
       h("div", { className: "tw-cfg-note", style: { lineHeight: 1.7, marginTop: 8 } }, latentPlanHint)
     ) : null;
+    const passThroughKeys = draft.kind === "standard" ? listPassThroughParamKeys(draft.params) : [];
+    const unknownFamilies = data.discovery && Array.isArray(data.discovery.unknownFamilies) ? data.discovery.unknownFamilies : [];
+    const unknownFamilyBanner = unknownFamilies.length > 0 ? h(
+      "div",
+      {
+        className: "tw-combo-banner is-warn",
+        style: { marginTop: 10 }
+      },
+      h(
+        "span",
+        null,
+        uiLang === "en" ? "Running Tela engine reports model families not yet profiled by this plugin: " + unknownFamilies.map((f) => {
+          const caps = Object.keys(f.capabilities || {}).filter((k) => f.capabilities[k]);
+          return f.family + (caps.length ? " (" + caps.join(", ") + ")" : "");
+        }).join(", ") + ". You can import a shipped Tela preset or confirm files under the generic mode to try them." : "当前运行中的 Tela 引擎报告了插件尚未内置适配的新模型家族：" + unknownFamilies.map((f) => {
+          const caps = Object.keys(f.capabilities || {}).filter((k) => f.capabilities[k]);
+          return f.family + (caps.length ? "（" + caps.join(" / ") + "）" : "");
+        }).join("、") + "。可在通用模式下导入 Tela 预设或手动确认文件先行试用。"
+      )
+    ) : null;
+    const telaPresetPanel = presetOpen ? h(
+      "div",
+      {
+        className: "tw-cfg-note",
+        style: {
+          padding: "10px 12px",
+          marginTop: 10,
+          borderRadius: 8,
+          border: "1px solid " + c.border,
+          background: c.layer2,
+          display: "grid",
+          gap: 8
+        }
+      },
+      h(
+        "div",
+        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" } },
+        h(
+          "strong",
+          { style: { color: c.text, fontSize: 12.5 } },
+          uiLang === "en" ? "Import shipped Tela preset (fills draft only)" : "导入本机 Tela 自带预设（仅填入草稿）"
+        ),
+        h(
+          "span",
+          { style: { fontSize: 11.5, color: c.text2 } },
+          uiLang === "en" ? "Save & check afterwards" : "导入后请点击「保存并检查」"
+        )
+      ),
+      presetError ? h("div", { className: "tw-cfg-error" }, presetError) : null,
+      presetLoading ? h("div", { style: { fontSize: 12, color: c.text2 } }, uiLang === "en" ? "Loading presets…" : "正在读取预设…") : presetList.length === 0 ? h(
+        "div",
+        { style: { fontSize: 12, color: c.text2 } },
+        uiLang === "en" ? "No shipped presets found in Tela presets/ folder." : "Tela 安装目录的 presets/ 中没有可导入的预设文件。"
+      ) : h(
+        "div",
+        { style: { display: "grid", gap: 6 } },
+        presetList.map((item2) => h(
+          "div",
+          {
+            key: item2.name,
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+              padding: "6px 8px",
+              borderRadius: 6,
+              border: "1px solid " + c.border,
+              background: c.layer1
+            }
+          },
+          h(
+            "div",
+            { style: { minWidth: 0, flex: "1 1 180px" } },
+            h(
+              "div",
+              { style: { color: c.text, fontSize: 12.5, fontWeight: 600, wordBreak: "break-all" } },
+              item2.title && item2.title !== item2.name.replace(/\.txt$/i, "") ? item2.title + " (" + item2.name + ")" : item2.name
+            ),
+            h(
+              "div",
+              { style: { color: c.text2, fontSize: 11.5 } },
+              item2.summary || (uiLang === "en" ? "Custom preset parameters" : "自定义预设参数")
+            )
+          ),
+          button(uiLang === "en" ? "Import" : "导入", () => importTelaPreset(item2.name), {
+            disabled: saving || presetLoading
+          })
+        ))
+      )
+    ) : null;
+    const passThroughSection = passThroughKeys.length > 0 ? h(
+      "div",
+      {
+        className: "tw-cfg-section",
+        style: { marginTop: 10 }
+      },
+      h(
+        "div",
+        { className: "tw-cfg-section-head" },
+        h(
+          "div",
+          { className: "tw-cfg-section-title" },
+          uiLang === "en" ? "Pass-through preset parameters" : "透传预设参数"
+        ),
+        h(
+          "div",
+          { className: "tw-cfg-section-hint" },
+          uiLang === "en" ? "Written as-is to the runtime preset for Tela" : "原样写入运行时预设供 Tela 读取"
+        )
+      ),
+      h(
+        "div",
+        { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
+        passThroughKeys.map((key) => h(
+          "span",
+          {
+            key: "pt-" + key,
+            className: "tw-cfg-pill",
+            style: {
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              maxWidth: "100%",
+              whiteSpace: "normal",
+              wordBreak: "break-all",
+              background: c.layer2,
+              border: "1px solid " + c.border,
+              color: c.text,
+              padding: "3px 8px",
+              borderRadius: 6,
+              lineHeight: 1.4,
+              flex: "0 1 auto"
+            }
+          },
+          h("span", null, key + "=" + String(draft.params[key])),
+          h("button", {
+            type: "button",
+            disabled: saving,
+            "aria-label": (uiLang === "en" ? "Remove " : "移除 ") + key,
+            style: {
+              border: "none",
+              background: "transparent",
+              color: c.text2,
+              cursor: "pointer",
+              padding: "0 2px",
+              fontSize: 13,
+              lineHeight: 1,
+              flexShrink: 0
+            },
+            onClick: /* @__PURE__ */ __name(() => {
+              const nextParams = Object.assign({}, draft.params);
+              delete nextParams[key];
+              touch(Object.assign({}, draft, { params: nextParams }));
+            }, "onClick")
+          }, "×")
+        ))
+      )
+    ) : null;
     const body = [
       ...fromHome ? [] : [pageLevel, versionLevel],
       h(
@@ -15496,6 +15818,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           ),
           h("div", { className: "tw-cfg-actions" }, ...actions)
         ),
+        unknownFamilyBanner,
+        telaPresetPanel,
+        presetNote ? h("div", { className: "tw-combo-banner is-ok", style: { marginTop: 10 } }, presetNote) : null,
         pageId === "repaint" && !isIdeogramDraft ? h(
           "div",
           {
@@ -15618,6 +15943,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         ),
         loraSection,
         paramSection,
+        passThroughSection,
         ideogramScheduleSection,
         sigmaSection,
         specializedScheduleSection,

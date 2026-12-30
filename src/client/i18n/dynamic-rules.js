@@ -130,6 +130,7 @@ export function createDynamicRules(translateString) {
     [/^(.+?) 不支持 NVFP4 文本编码器（按文件头张量识别，仅 Blackwell 可运行）；请改选 INT8 或 INT4\/W4A8$/, (match) => match[1] + ' does not support NVFP4 text encoders (detected via safetensors header; Blackwell only); pick INT8 or INT4/W4A8'],
     [/^text=([^ ]+) 需要预烘焙 W4A8 INT4 编码器，但文件头检测到为 ([A-Z0-9]+)；如需在线压缩请改用 text=w4a16$/, (match) => 'text=' + match[1] + ' requires a pre-baked W4A8 INT4 encoder, but the header indicates ' + match[2] + '; use text=w4a16 for online repacking'],
     [/^文件头检测到 NVFP4 编码器，与 text=([^ ]+) 不匹配；请设为 auto、nvfp4 或 nvfp4a8$/, (match) => 'Header indicates an NVFP4 encoder, which conflicts with text=' + match[1] + '; set auto, nvfp4, or nvfp4a8'],
+    [/^找不到 Tela 预设文件：(.+)$/, (match) => 'Tela preset file not found: ' + match[1]],
   ]
   const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   // Fixed messages also live in EN_DICT (for phrase fallback inside longer

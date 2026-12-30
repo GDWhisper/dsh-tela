@@ -19,6 +19,7 @@ import {
   isUnsupportedComfyImageNvfp4,
   isIdeogramKind,
 } from '../../server/model-registry.js'
+import { listPassThroughParamKeys } from '../../server/tela-discovery.js'
 
 function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
   const [pageId, setPageId] = React.useState(initialPageId || 'fl')
@@ -37,18 +38,25 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   const [pairingNote, setPairingNote] = React.useState('')
   const [liveRanked, setLiveRanked] = React.useState(null)
   const [confirmDialog, setConfirmDialog] = React.useState(null)
+  const [presetOpen, setPresetOpen] = React.useState(false)
+  const [presetLoading, setPresetLoading] = React.useState(false)
+  const [presetList, setPresetList] = React.useState([])
+  const [presetError, setPresetError] = React.useState('')
+  const [presetNote, setPresetNote] = React.useState('')
   const initialSelectionRef = React.useRef(startNew
     ? { mode: 'new', kind: startKind || '' }
     : { mode: 'existing', versionId: initialVersionId || '' })
   const lastSelectionRef = React.useRef(initialSelectionRef.current)
   const seqRef = React.useRef(0)
   const suggestSeqRef = React.useRef(0)
+  const presetSeqRef = React.useRef(0)
   const mountedRef = React.useRef(true)
   const autoActivateRef = React.useRef(Boolean(startNew))
   const autoFilledRef = React.useRef(null)
   React.useEffect(() => () => {
     mountedRef.current = false
     suggestSeqRef.current += 1
+    presetSeqRef.current += 1
   }, [])
 
   function runWithDiscard(action) {
@@ -70,14 +78,111 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   function resetTransient() {
     suggestSeqRef.current += 1
+    presetSeqRef.current += 1
     autoFilledRef.current = null
     setDirty(false)
     setError('')
     setNotice('')
     setPairingNote('')
+    setPresetOpen(false)
+    setPresetLoading(false)
+    setPresetError('')
+    setPresetNote('')
     setLiveRanked(null)
     setConfirmRoles({})
     setConfirmMigration(false)
+  }
+
+  async function toggleTelaPresets() {
+    if (presetOpen) {
+      presetSeqRef.current += 1
+      setPresetOpen(false)
+      setPresetLoading(false)
+      return
+    }
+    const reqId = ++presetSeqRef.current
+    setPresetOpen(true)
+    setPresetLoading(true)
+    setPresetError('')
+    try {
+      const payload = await call('GET', '/models/tela-presets')
+      if (!mountedRef.current || reqId !== presetSeqRef.current) return
+      setPresetList(Array.isArray(payload && payload.presets) ? payload.presets : [])
+      setPresetLoading(false)
+    } catch (err) {
+      if (!mountedRef.current || reqId !== presetSeqRef.current) return
+      setPresetError(String((err && err.message) || err))
+      setPresetLoading(false)
+    }
+  }
+
+  async function importTelaPreset(name) {
+    if (!draft || !name) return
+    const reqId = ++presetSeqRef.current
+    const reqPage = pageId
+    setPresetLoading(true)
+    setPresetError('')
+    setPresetNote('')
+    try {
+      const res = await call('POST', '/models/tela-presets/import', { name, page: reqPage })
+      if (!mountedRef.current || reqId !== presetSeqRef.current) return
+      const patch = (res && res.patch) || {}
+      const nextKind = patch.kind && (data && data.kinds || []).some((k) => k.id === patch.kind)
+        ? patch.kind
+        : draft.kind
+      const nextFiles = Object.assign({}, draft.files || {}, patch.files || {})
+      const nextLoras = patch.clearLoras
+        ? []
+        : (Array.isArray(patch.loras) && patch.loras.length ? patch.loras : (draft.loras || []))
+      const incomingParams = patch.params && typeof patch.params === 'object' ? patch.params : {}
+      const nextParams = Object.assign({}, draft.params || {})
+      if (incomingParams.steps !== undefined) delete nextParams.knots
+      if (incomingParams.knots !== undefined) delete nextParams.steps
+      Object.assign(nextParams, incomingParams)
+      if (nextKind === 'dwd') delete nextParams.steps
+      const nextScheduleMode = nextKind === 'fasth3'
+        ? (incomingParams.knots ? 'sigma' : (incomingParams.steps ? 'steps' : 'auto'))
+        : ((nextKind === 'standard' && (reqPage === 'fl' || reqPage === 'ref'))
+          ? (patch.scheduleMode || draft.scheduleMode)
+          : '')
+      const nextDwdSteps = nextKind === 'dwd'
+        ? (incomingParams.steps && ['2', '4', '8'].includes(String(incomingParams.steps)) ? String(incomingParams.steps) : (draft.dwdSteps || ''))
+        : ''
+      const nextDraft = Object.assign({}, draft, {
+        kind: nextKind,
+        files: nextFiles,
+        loras: nextLoras,
+        params: nextParams,
+        scheduleMode: nextScheduleMode,
+        dwdSteps: nextDwdSteps,
+      })
+      touch(nextDraft)
+      setPresetOpen(false)
+      setPresetLoading(false)
+      const matchedCount = Object.keys(res.matchedFiles || {}).length + ((res.matchedLoras && res.matchedLoras.length) || 0)
+      const missingNames = (res.missingFiles || []).map((m) => m.file).filter(Boolean)
+      const extraCount = (res.extraKeys || []).length
+      const parts = [
+        uiLang === 'en'
+          ? `Imported ${name} (${matchedCount} local file(s) matched)`
+          : `已导入预设 ${name}（匹配到 ${matchedCount} 个本地文件）`,
+      ]
+      if (extraCount > 0) {
+        parts.push(uiLang === 'en'
+          ? `${extraCount} extra parameter(s) kept as pass-through`
+          : `保留 ${extraCount} 个透传参数`)
+      }
+      if (missingNames.length > 0) {
+        parts.push(uiLang === 'en'
+          ? `missing locally (existing slots kept): ${missingNames.join(', ')}`
+          : `本地未找到（已保留原槽位）：${missingNames.join('、')}`)
+      }
+      setPresetNote(parts.join(uiLang === 'en' ? '; ' : '；'))
+    } catch (err) {
+      if (!mountedRef.current || reqId !== presetSeqRef.current) return
+      setPresetError(String((err && err.message) || err))
+      setPresetLoading(false)
+    }
   }
 
   function makeNewDraft(pageData, kind, targetPageId) {
@@ -193,11 +298,13 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   }
 
   function touch(next) {
+    presetSeqRef.current += 1
     setDraft(next)
     setDirty(true)
     setValidation(null)
     setConfirmRoles({})
     setConfirmMigration(false)
+    setPresetNote('')
     setError('')
     setNotice('')
   }
@@ -381,8 +488,10 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   function changeKind(kind) {
     suggestSeqRef.current += 1
+    presetSeqRef.current += 1
     setLiveRanked(null)
     setPairingNote('')
+    setPresetNote('')
     const files = Object.assign({}, draft.files)
     const switchingImageFamily = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint')
       && draft.kind !== kind
@@ -723,6 +832,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   async function save() {
     if (!draft || saving) return
+    presetSeqRef.current += 1
     const name = String(draft.name || '').trim()
     if (!name) {
       setError('请先填写模型版本名称，例如 Pika H3 或 Pi-H3 1.5（DWD）。')
@@ -1794,6 +1904,12 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           }, '＋ 新增模型版本')))
 
   const actions = []
+  if (pageId !== 'upscale') {
+    actions.push(button(presetOpen ? '收起预设' : '导入 Tela 预设', toggleTelaPresets, {
+      disabled: saving,
+      title: '读取本机 Tela 安装目录自带的 presets/*.txt 预设并填入当前草稿',
+    }))
+  }
   if (!fromHome) {
     if (isNewDraft) {
       actions.push(button('取消新增', cancelNewVersion, {
@@ -1965,6 +2081,107 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7, marginTop: 8 } }, latentPlanHint))
     : null
 
+  const passThroughKeys = draft.kind === 'standard' ? listPassThroughParamKeys(draft.params) : []
+  const unknownFamilies = (data.discovery && Array.isArray(data.discovery.unknownFamilies))
+    ? data.discovery.unknownFamilies
+    : []
+  const unknownFamilyBanner = unknownFamilies.length > 0
+    ? h('div', {
+        className: 'tw-combo-banner is-warn',
+        style: { marginTop: 10 },
+      },
+      h('span', null,
+        uiLang === 'en'
+          ? 'Running Tela engine reports model families not yet profiled by this plugin: '
+            + unknownFamilies.map((f) => {
+                const caps = Object.keys(f.capabilities || {}).filter((k) => f.capabilities[k])
+                return f.family + (caps.length ? ' (' + caps.join(', ') + ')' : '')
+              }).join(', ')
+            + '. You can import a shipped Tela preset or confirm files under the generic mode to try them.'
+          : '当前运行中的 Tela 引擎报告了插件尚未内置适配的新模型家族：'
+            + unknownFamilies.map((f) => {
+                const caps = Object.keys(f.capabilities || {}).filter((k) => f.capabilities[k])
+                return f.family + (caps.length ? '（' + caps.join(' / ') + '）' : '')
+              }).join('、')
+            + '。可在通用模式下导入 Tela 预设或手动确认文件先行试用。'))
+    : null
+  const telaPresetPanel = presetOpen
+    ? h('div', {
+        className: 'tw-cfg-note',
+        style: {
+          padding: '10px 12px', marginTop: 10, borderRadius: 8,
+          border: '1px solid ' + c.border, background: c.layer2,
+          display: 'grid', gap: 8,
+        },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+        h('strong', { style: { color: c.text, fontSize: 12.5 } },
+          uiLang === 'en' ? 'Import shipped Tela preset (fills draft only)' : '导入本机 Tela 自带预设（仅填入草稿）'),
+        h('span', { style: { fontSize: 11.5, color: c.text2 } },
+          uiLang === 'en' ? 'Save & check afterwards' : '导入后请点击「保存并检查」')),
+      presetError ? h('div', { className: 'tw-cfg-error' }, presetError) : null,
+      presetLoading
+        ? h('div', { style: { fontSize: 12, color: c.text2 } }, uiLang === 'en' ? 'Loading presets…' : '正在读取预设…')
+        : (presetList.length === 0
+          ? h('div', { style: { fontSize: 12, color: c.text2 } },
+              uiLang === 'en' ? 'No shipped presets found in Tela presets/ folder.' : 'Tela 安装目录的 presets/ 中没有可导入的预设文件。')
+          : h('div', { style: { display: 'grid', gap: 6 } },
+              presetList.map((item) => h('div', {
+                key: item.name,
+                style: {
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  gap: 8, flexWrap: 'wrap', padding: '6px 8px', borderRadius: 6,
+                  border: '1px solid ' + c.border, background: c.layer1,
+                },
+              },
+              h('div', { style: { minWidth: 0, flex: '1 1 180px' } },
+                h('div', { style: { color: c.text, fontSize: 12.5, fontWeight: 600, wordBreak: 'break-all' } },
+                  item.title && item.title !== item.name.replace(/\.txt$/i, '')
+                    ? item.title + ' (' + item.name + ')'
+                    : item.name),
+                h('div', { style: { color: c.text2, fontSize: 11.5 } },
+                  item.summary || (uiLang === 'en' ? 'Custom preset parameters' : '自定义预设参数'))),
+              button(uiLang === 'en' ? 'Import' : '导入', () => importTelaPreset(item.name), {
+                disabled: saving || presetLoading,
+              }))))))
+    : null
+  const passThroughSection = passThroughKeys.length > 0
+    ? h('div', {
+        className: 'tw-cfg-section',
+        style: { marginTop: 10 },
+      },
+      h('div', { className: 'tw-cfg-section-head' },
+        h('div', { className: 'tw-cfg-section-title' },
+          uiLang === 'en' ? 'Pass-through preset parameters' : '透传预设参数'),
+        h('div', { className: 'tw-cfg-section-hint' },
+          uiLang === 'en' ? 'Written as-is to the runtime preset for Tela' : '原样写入运行时预设供 Tela 读取')),
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
+        passThroughKeys.map((key) => h('span', {
+          key: 'pt-' + key,
+          className: 'tw-cfg-pill',
+          style: {
+            display: 'inline-flex', alignItems: 'center', gap: 5,
+            maxWidth: '100%', whiteSpace: 'normal', wordBreak: 'break-all',
+            background: c.layer2, border: '1px solid ' + c.border, color: c.text,
+            padding: '3px 8px', borderRadius: 6, lineHeight: 1.4, flex: '0 1 auto',
+          },
+        },
+        h('span', null, key + '=' + String(draft.params[key])),
+        h('button', {
+          type: 'button',
+          disabled: saving,
+          'aria-label': (uiLang === 'en' ? 'Remove ' : '移除 ') + key,
+          style: {
+            border: 'none', background: 'transparent', color: c.text2,
+            cursor: 'pointer', padding: '0 2px', fontSize: 13, lineHeight: 1, flexShrink: 0,
+          },
+          onClick: () => {
+            const nextParams = Object.assign({}, draft.params)
+            delete nextParams[key]
+            touch(Object.assign({}, draft, { params: nextParams }))
+          },
+        }, '×')))))
+    : null
   const body = [
     ...(fromHome ? [] : [pageLevel, versionLevel]),
     h('div', { className: 'tw-cfg-level' },
@@ -1977,6 +2194,9 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
           draft.id && draft.id === data.activeVersionId ? h('span', { className: 'tw-cfg-pill ok' }, '当前使用') : null,
           pendingMigration ? h('span', { className: 'tw-cfg-pill warn' }, '待确认') : null),
         h('div', { className: 'tw-cfg-actions' }, ...actions)),
+      unknownFamilyBanner,
+      telaPresetPanel,
+      presetNote ? h('div', { className: 'tw-combo-banner is-ok', style: { marginTop: 10 } }, presetNote) : null,
       pageId === 'repaint' && !isIdeogramDraft
         ? h('div', {
             className: 'tw-cfg-note',
@@ -2078,6 +2298,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         })),
       loraSection,
       paramSection,
+      passThroughSection,
       ideogramScheduleSection,
       sigmaSection,
       specializedScheduleSection,

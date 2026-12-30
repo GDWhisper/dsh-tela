@@ -67,6 +67,7 @@ export function createServerContext() {
     session: {
       preset: '', checkpoint: '', pipeline: 'unknown', pageId: '', versionId: '',
       versionName: '', kind: '', fingerprint: '', startedAt: 0, served: '',
+      servedModels: [], unknownFamilies: [], servedModelsAt: 0,
     },
   }
 

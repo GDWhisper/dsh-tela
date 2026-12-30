@@ -15,6 +15,7 @@ import {
 } from '../../../engine-settings.js'
 import { checkExtraArgsAgainstVersion } from '../extra-args-rules.js'
 import { presetLinesToParams } from '../inference-rules.js'
+import { normalizeServedModels, summarizeUnknownFamilies } from '../tela-discovery.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
@@ -31,6 +32,7 @@ export function createRoutes(ctx) {
   const { resolveActiveLlmState } = services.llmBridge
   const { telaInstall, ffmpegInstall } = services.installer
   let reloadInFlight = null
+  let lastModelsProbe = { sessionRef: null, at: 0 }
 
   function computeExtraArgsVersionWarnings(config, engineOptions) {
     const out = []
@@ -93,18 +95,29 @@ export function createRoutes(ctx) {
       const probeStale = Boolean(live && !snapshot && engine.readyAt)
       if (snapshot && snapshot.ready && !engine.readyAt) engine.readyAt = Date.now()
       if (status === 'ready' && engine.status !== 'ready') engine.status = 'ready'
-      // Cross-check the preset's checkpoint against what the engine actually
-      // serves; they can differ when a preset omits `checkpoint=`.
-      if (status === 'ready' && !engine.session.served) {
-        try {
-          const served = await fetch(`${engineBase()}/v1/models`, { signal: AbortSignal.timeout(2000) })
-          if (served.ok) {
-            const payload = await served.json()
-            const list = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.data) ? payload.data : [])
-            const first = list[0]
-            engine.session.served = (first && (first.id || first.name)) || ''
-          }
-        } catch { /* endpoint is optional */ }
+      // Cross-check the preset's checkpoint and discover runtime model families/capabilities
+      // reported by the engine; back off 30s on failure so we never hammer a busy engine.
+      if (status === 'ready' && !engine.session.servedModelsAt) {
+        const probeSession = engine.session
+        const now = Date.now()
+        const backedOff = lastModelsProbe.sessionRef === probeSession && (now - lastModelsProbe.at) < 30000
+        if (!backedOff) {
+          lastModelsProbe = { sessionRef: probeSession, at: now }
+          try {
+            const served = await fetch(`${engineBase()}/v1/models`, { signal: AbortSignal.timeout(2000) })
+            if (served.ok) {
+              const payload = await served.json()
+              // Guard against stop/restart/adoption completing while /v1/models was in flight.
+              if (engine.session === probeSession && Boolean(engine.child || engine.adopted)) {
+                const models = normalizeServedModels(payload)
+                probeSession.servedModels = models
+                probeSession.unknownFamilies = summarizeUnknownFamilies(models)
+                probeSession.servedModelsAt = now
+                probeSession.served = (models[0] && models[0].id) || ''
+              }
+            }
+          } catch { /* endpoint is optional */ }
+        }
       }
 
       // This route is the panel's only feed, so unfinished jobs have to be pulled

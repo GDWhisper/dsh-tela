@@ -7,11 +7,12 @@ import {
   isIdeogramKind,
   IDEOGRAM_TIER_ORDER,
 } from '../../../model-recipes.js'
+import { buildPresetImportDraftPatch } from '../tela-discovery.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
   const { sampleSystem } = services.telemetry
-  const { TARGET_PRESET_NAMES } = services.engine
+  const { TARGET_PRESET_NAMES, listTelaShippedPresets, readTelaShippedPreset } = services.engine
   const { PAGE_DEFS, presetConfigFor, savePresetFromForm, normaliseVersion, validateVersion, scanModelCandidates, rescanModelCandidates, resolveHfCacheRoots, modelConfigPayload, saveModelVersion, setActiveModelVersion, deleteModelVersion, duplicateModelVersion, hasActiveWork } = services.modelConfig
   const { listPromptProfiles, savePromptProfiles } = services.promptProfiles
 
@@ -142,6 +143,36 @@ export function createRoutes(ctx) {
         return sendJson(res, 200, result)
       } catch (error) {
         return sendJson(res, error.status || 400, { error: String((error && error.message) || error) })
+      }
+    }
+
+    if (sub === '/models/tela-presets' && method === 'GET') {
+      const result = await listTelaShippedPresets()
+      return sendJson(res, 200, { ok: true, dir: result.dir, presets: result.presets })
+    }
+
+    if (sub === '/models/tela-presets/import' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const name = String((body && body.name) || '').trim()
+      const pageId = String((body && body.page) || '').trim()
+      if (pageId && !PAGE_DEFS[pageId]) return sendJson(res, 400, { error: '未知功能：' + pageId })
+      try {
+        // Validate and read the preset before scanning model roots on disk.
+        const parsed = await readTelaShippedPreset(name)
+        const candidates = await scanModelCandidates()
+        const targetPage = pageId || parsed.suggestedPage || ''
+        const allowedRoles = targetPage && PAGE_DEFS[targetPage] ? PAGE_DEFS[targetPage].roles : undefined
+        const built = buildPresetImportDraftPatch(parsed, candidates, targetPage, { allowedRoles })
+        // Only advertise a suggested kind that actually exists on the target page.
+        if (built.patch.kind && targetPage && PAGE_DEFS[targetPage]) {
+          const validKinds = PAGE_DEFS[targetPage].kinds.map((k) => k.id)
+          if (!validKinds.includes(built.patch.kind)) built.patch.kind = ''
+        }
+        return sendJson(res, 200, { ok: true, preset: parsed, ...built })
+      } catch (error) {
+        return sendJson(res, (error && (error.status || error.statusCode)) || 400, {
+          error: String((error && error.message) || error),
+        })
       }
     }
 

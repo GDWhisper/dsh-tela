@@ -57,6 +57,8 @@ test('precision tier and prequantized labels', () => {
 
   assert.equal(detectPrequantizedLabel('minimax-h3-fl2va-int4.safetensors'), 'INT4/W4A8')
   assert.equal(detectPrequantizedLabel('minimax-h3-fl2va-nvfp4.safetensors'), 'NVFP4')
+  assert.equal(detectPrequantizedLabel('qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors'), 'NVFP4')
+  assert.equal(detectPrequantizedLabel('minimax-h3-nvfp4a8.safetensors'), 'NVFP4')
   assert.equal(detectPrequantizedLabel('minimax_h3_fl2va_pruned_int8_convrot.safetensors'), '')
 })
 
