@@ -54,6 +54,15 @@ import {
   validateH3ImageSize,
   analyzeSnapback,
 } from './ideogram-rules.js'
+import {
+  isBareAssetSpec,
+  hasSpatialResidualTensorKeys,
+  validateUpscaleModifiers,
+  buildUpscalerSpec,
+  normaliseLatentMode,
+  validateLatentConfig,
+  buildLatentUpscalerSpec,
+} from './upscale-rules.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -347,8 +356,9 @@ export function createEngineService(ctx) {
       'checkpoint=' + String(version.files.checkpoint || '').replace(/\r?\n/g, ' '),
     ]
     const latent = (pageId === 'fl' || pageId === 'ref') && version.kind === 'latent'
-    const latentPlan = latent ? normaliseLatentPlan(version.latentPlan) : ''
-    const latentPlanSteps = latent ? latentPlanTotal(version) : 0
+    const latentMode = latent ? (normaliseLatentMode(version.latentMode) || 'split') : ''
+    const latentPlan = latent && latentMode === 'split' ? normaliseLatentPlan(version.latentPlan) : ''
+    const latentPlanSteps = latent && latentMode === 'split' ? latentPlanTotal(version) : 0
     const latentRecipe = latent ? normaliseLatentRecipe(version.latentRecipe) : ''
     const latentPika = latent && latentRecipe === 'pika'
     const dwd = pageId === 'fl' && version.kind === 'dwd'
@@ -714,28 +724,62 @@ export function createEngineService(ctx) {
     const config = await services.configStore.readConfig()
     const version = services.modelConfig.pageVersionFor(config, session.pageId, session.versionId)
     if (!version || version.kind !== 'latent') return ''
-    const totalSteps = latentStepCount(version)
-    if (!Number.isInteger(totalSteps) || totalSteps < 2) {
-      throw new Error('二采的步数方案无效；请在模型配置的「二采步数方案」里选择 6步、8步或自定义步数')
-    }
+    const lMode = normaliseLatentMode(version.latentMode) || 'split'
     const info = latentUpscalerInfo(version)
-    if (!info || !info.folderOk) {
-      throw new Error('潜空间放大器必须放在 ' + services.modelConfig.LATENT_UPSCALER_FOLDER + ' 目录下')
+    let hasSpatialResidual = false
+    if (info && info.exists) {
+      const stInfo = await services.modelConfig.inspectSafetensors(info.file)
+      if (stInfo && stInfo.ok && hasSpatialResidualTensorKeys(stInfo.tensorKeys)) {
+        hasSpatialResidual = true
+      }
     }
-    if (!info.exists) throw new Error('潜空间放大器文件不存在：' + info.file)
-    const provided = input && input.latentSplit
-    let split = parseLatentSplit(provided)
-    if (!split && provided !== undefined && provided !== null && String(provided).trim() !== '') {
-      throw new Error('二采拆分格式应为“一采步数+二采步数”，例如 6+2')
+    const effectiveMode = hasSpatialResidual && lMode === 'refine' ? 'refvsr' : lMode
+    const totalSteps = effectiveMode === 'split' ? latentStepCount(version) : 2
+    let split = null
+    if (effectiveMode === 'split') {
+      const provided = input && input.latentSplit
+      split = parseLatentSplit(provided)
+      if (!split && provided !== undefined && provided !== null && String(provided).trim() !== '') {
+        throw new Error('二采拆分格式应为“一采步数+二采步数”，例如 6+2')
+      }
+      if (!split) split = latentDefaultSplit(totalSteps)
     }
-    if (!split) split = latentDefaultSplit(totalSteps)
-    if (!split || split.s1 + split.s2 !== totalSteps) {
-      throw new Error('二采拆分 ' + (split ? split.s1 + '+' + split.s2 : String(provided || ''))
-        + ' 与当前模型总步数 ' + totalSteps + ' 不一致，请重新选择拆分')
-    }
-    const scale = latentScaleValue(input && input.latentScale)
-    const high = latentHighSize(size, scale)
-    return info.id + ':' + split.s1 + '+' + split.s2 + (high ? ':size=' + high : ':x' + scale)
+    const scale = effectiveMode === 'same_size' ? null : latentScaleValue(input && input.latentScale)
+    const high = effectiveMode === 'same_size' ? '' : latentHighSize(size, scale)
+    const denoise = version.latentDenoise !== undefined && version.latentDenoise !== '' ? Number(version.latentDenoise) : null
+    const stepsOverride = version.latentStepsOverride !== undefined && version.latentStepsOverride !== '' ? Number(version.latentStepsOverride) : null
+    const splitSigma = version.latentSplitSigma !== undefined && version.latentSplitSigma !== '' ? Number(version.latentSplitSigma) : null
+    const sparkWarmup = version.latentSparkWarmup !== undefined && version.latentSparkWarmup !== '' ? Number(version.latentSparkWarmup) : null
+    const sampler = String(version.latentSampler || '').trim().toLowerCase()
+    const check = validateLatentConfig({
+      mode: lMode,
+      hasSpatialResidual,
+      file: info ? info.file : '',
+      folderOk: info ? info.folderOk : (lMode === 'same_size'),
+      exists: info ? info.exists : (lMode === 'same_size'),
+      split,
+      splitSigma,
+      totalSteps,
+      denoise,
+      steps: stepsOverride,
+      scale,
+      size: high,
+      sampler,
+      sparkWarmup,
+    })
+    if (!check.ok) throw new Error(check.errors.join('；'))
+    return buildLatentUpscalerSpec({
+      mode: effectiveMode,
+      fileId: info ? info.id : '',
+      scale,
+      size: high,
+      split,
+      splitSigma,
+      denoise,
+      steps: stepsOverride,
+      sampler,
+      sparkWarmup,
+    })
   }
 
   function versionFingerprint(pageId, version) {
@@ -770,11 +814,17 @@ export function createEngineService(ctx) {
     // the identity so those switches still restart the engine.
     const latent = version.kind === 'latent'
       ? {
+          mode: normaliseLatentMode(version.latentMode) || 'split',
           recipe: normaliseLatentRecipe(version.latentRecipe),
           plan: normaliseLatentPlan(version.latentPlan),
           customSteps: String(version.latentCustomSteps === undefined || version.latentCustomSteps === null
             ? '' : version.latentCustomSteps).trim(),
           steps: latentStepCount(version),
+          denoise: String(version.latentDenoise || '').trim(),
+          stepsOverride: String(version.latentStepsOverride || '').trim(),
+          splitSigma: String(version.latentSplitSigma || '').trim(),
+          sampler: String(version.latentSampler || '').trim().toLowerCase(),
+          sparkWarmup: String(version.latentSparkWarmup || '').trim(),
           upscaler: String((version.files && version.files.latentUpscaler) || '').toLowerCase(),
         }
       : null
@@ -976,6 +1026,8 @@ export function createEngineService(ctx) {
       fingerprint: target.fingerprint,
       paramsSummary: buildSessionParamsSummary(target.version, target.pageId),
       launchSignature: engineLaunchSignature(resources, engineOptions),
+      latentRoot: target.latentRoot || '',
+      modelRoots: [...new Set([paths.models, target.latentRoot || paths.comfy, MODEL_ROOT].filter(Boolean))],
       startedAt: Date.now(),
       served: '',
     }
@@ -1224,10 +1276,57 @@ export function createEngineService(ctx) {
     return MAP[ext] || 'application/octet-stream'
   }
 
+  async function resolveChainedUpscalerSpec(input, options = {}) {
+    const rawId = String((input && input.upscalerVersionId) || '').trim()
+    const rawSpec = String((input && input.upscalerSpec) || '').trim()
+    if (!rawId && !rawSpec) return { spec: '', label: '' }
+    if (options.latentActive) {
+      throw Object.assign(new Error('像素超分（upscaler）不能与潜空间二采放大同时使用'), { status: 400, statusCode: 400 })
+    }
+    if (rawSpec) {
+      if (!isBareAssetSpec(rawSpec, true)) {
+        throw Object.assign(new Error('HTTP 超分参数只能包含裸文件名与合法修饰符，不能含路径分隔符'), { status: 400, statusCode: 400 })
+      }
+      return { spec: rawSpec, label: rawSpec.split(':')[0] }
+    }
+    const config = await services.configStore.readConfig()
+    const version = services.modelConfig.pageVersionFor(config, 'upscale', rawId)
+    if (!version) {
+      throw Object.assign(new Error('找不到指定的超分模型版本：' + rawId), { status: 400, statusCode: 400 })
+    }
+    const validation = await services.modelConfig.validateVersion('upscale', version)
+    if (!validation.ok) throw services.modelConfig.makeConfigPreflightError('upscale', version, validation)
+    const info = services.upscale.upscaleModelInfo(version)
+    const meta = await services.upscale.readUpscaleMeta(version)
+    const rawScale = input.upscalerScale !== undefined && input.upscalerScale !== null && input.upscalerScale !== ''
+      ? input.upscalerScale : info.scale
+    const rawMods = input.upscalerOptions && typeof input.upscalerOptions === 'object' ? input.upscalerOptions : {}
+    const check = validateUpscaleModifiers(info.family, Object.assign({}, rawMods, { scale: rawScale }), meta)
+    if (!check.ok) {
+      throw Object.assign(new Error(check.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+    if (typeof services.upscale.engineHasModelRootFor === 'function') {
+      if (!services.upscale.engineHasModelRootFor(info.file, 'upscaler')
+        || (info.vae && !services.upscale.engineHasModelRootFor(info.vae, 'upscalerVae'))) {
+        throw Object.assign(new Error('所选超分权重不在当前引擎模型根目录下，HTTP 模式无法按裸文件名解析；请移动权重到模型根目录或改用 CLI 独占模式'), { status: 409, statusCode: 409 })
+      }
+    }
+    const spec = buildUpscalerSpec({
+      file: info.file,
+      vaeFile: info.vae,
+      family: info.family,
+      scale: check.scale,
+      modifiers: check.normalized,
+      bare: true,
+    })
+    return { spec, label: `${info.label} x${check.scale}` }
+  }
+
   async function submitJobInner(input, submitChild, submitSession) {
     engine.parked = false
     const size = String(input.size || '736x1312').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
     const latentSpec = await buildLatentJobSpec(engine.session, size, input)
+    const chainedUpscaler = await resolveChainedUpscalerSpec(input, { latentActive: Boolean(latentSpec) })
     await assertInferenceParamsForJob({
       pageId: (engine.session && engine.session.pageId) || input.page || '',
       kind: (engine.session && engine.session.kind) || '',
@@ -1312,6 +1411,7 @@ export function createEngineService(ctx) {
         options: ['audio=' + audioMode],
       }
       if (latentSpec) jsonBody.latent_upscaler = latentSpec
+      if (chainedUpscaler.spec) jsonBody.upscaler = chainedUpscaler.spec
       if (pinsValue) jsonBody.pins = pinsValue
       for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
         if (!file) continue
@@ -1356,6 +1456,7 @@ export function createEngineService(ctx) {
       form.set('prompt', String(input.prompt || ''))
       form.set('size', size)
       if (latentSpec) form.set('latent_upscaler', latentSpec)
+      if (chainedUpscaler.spec) form.set('upscaler', chainedUpscaler.spec)
       form.set('frames', framesValue)
       form.set('seed', seed)
       for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
@@ -1390,6 +1491,8 @@ export function createEngineService(ctx) {
       pageId: String(input.page || session.pageId || ''),
       audioMode,
       latentSpec: latentSpec || '',
+      upscalerSpec: chainedUpscaler.spec || '',
+      upscalerLabel: chainedUpscaler.label || '',
       hasFirst: Boolean(input.first),
       hasLast: Boolean(input.last),
       refCount: allRefs.length || null,
@@ -1785,6 +1888,8 @@ export function createEngineService(ctx) {
     }
     if (outputCompression !== null) fields.output_compression = outputCompression
     if (size) fields.size = size
+    const chainedUpscaler = await resolveChainedUpscalerSpec(input)
+    if (chainedUpscaler.spec) fields.upscaler = chainedUpscaler.spec
     const isIdeogramSession = Boolean(engine.session && engine.session.kind === 'ideogram4')
     let snapbackOption = ''
     if (mode === 'edit' && isIdeogramSession && input.snapback !== undefined && input.snapback !== null && String(input.snapback).trim() !== '') {
@@ -1915,6 +2020,8 @@ export function createEngineService(ctx) {
       facefix: facefix ? true : null,
       snapback: snapbackOption ? snapbackOption === 'snapback=on' : null,
       snapbackSilentNoop: snapbackInfo && snapbackInfo.silentNoop ? true : null,
+      upscalerSpec: chainedUpscaler.spec || '',
+      upscalerLabel: chainedUpscaler.label || '',
       refCount: mode === 'edit' ? sources.length : (extraRefs.length || null),
     }))
     const startedAt = Date.now()

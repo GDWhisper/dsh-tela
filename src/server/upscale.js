@@ -4,14 +4,23 @@ import { existsSync, promises as fsp } from 'node:fs'
 import path from 'node:path'
 import { buildEngineRenderArgs } from '../../engine-settings.js'
 import { compactObject, roundSeconds } from './history.js'
+import {
+  upscaleFamilyOf as pureUpscaleFamilyOf,
+  upscaleScaleFromNames,
+  parseRelayVsrMetaFactor,
+  isPreQuantInt8Filename,
+  validateUpscaleModifiers,
+  buildUpscalerSpec,
+} from './upscale-rules.js'
 
 export function createUpscaleService(ctx) {
-  const { runOnce, env, paths, engine, state, services } = ctx
+  const { runOnce, env, paths, engine, engineBase, state, services } = ctx
   const { TELA_EXE, MODEL_ROOT } = env
 
   // --- super-resolution ------------------------------------------------------
-  // Upscaling is a different model on the same GPU, so it is a standalone
-  // `tela render -i <clip> --upscaler ...` run, never a `serve` request.
+  // Supports both standalone CLI (`tela render --upscaler ...`, exclusive GPU)
+  // and Tela v0.6.1 HTTP standalone upscaling (`POST /v1/videos` or
+  // `/v1/images/edits` with `model` and `prompt` omitted, `upscaler=<bare>`).
   const upscales = new Map()
   // Survives a plugin reload: without it a running render becomes an untracked
   // orphan and the panel silently forgets it was ever started.
@@ -35,17 +44,83 @@ export function createUpscaleService(ctx) {
   }
 
   function upscaleScaleDetected(...values) {
-    const text = values.filter(Boolean).join(' ').toLowerCase()
-    if (/x4|_4x/.test(text)) return 4
-    if (/x2|_2x/.test(text)) return 2
-    return 0
+    return upscaleScaleFromNames(...values)
   }
 
   function upscaleFamilyOf(...values) {
-    const text = values.filter(Boolean).join(' ').toLowerCase()
-    if (/seedvr/.test(text)) return 'seedvr2'
-    if (/relay/.test(text)) return 'relayvsr'
-    return 'custom'
+    return pureUpscaleFamilyOf(...values)
+  }
+
+  let upscaleStarting = false
+
+  function isPathInExpectedModelSubdir(file, root, subdirs) {
+    if (!file || !root) return false
+    const resolvedFile = path.resolve(file)
+    const resolvedRoot = path.resolve(root)
+    const rel = path.relative(resolvedRoot, resolvedFile)
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false
+    const parts = rel.split(/[\\/]/)
+    if (parts.length !== 2) return false
+    return subdirs.includes(parts[0].toLowerCase())
+  }
+
+  function engineHasModelRootFor(file, role = 'upscaler') {
+    if (!file) return true
+    const subdirs = role === 'upscalerVae'
+      ? ['vae', 'seedvr2', 'upscale_models', 'diffusion_models']
+      : ['upscale_models', 'diffusion_models', 'seedvr2']
+    const sessionRoots = (engine.session && Array.isArray(engine.session.modelRoots))
+      ? engine.session.modelRoots
+      : []
+    const latentRoot = engine.session && engine.session.latentRoot ? [engine.session.latentRoot] : []
+    const roots = [...new Set([...sessionRoots, ...latentRoot, paths.models, paths.comfy, MODEL_ROOT].filter(Boolean))]
+    return roots.some((root) => isPathInExpectedModelSubdir(file, root, subdirs))
+  }
+
+  async function readUpscaleMeta(version) {
+    const modelFile = (version && version.files && version.files.upscaler) || ''
+    const vaeFile = (version && version.files && version.files.upscalerVae) || ''
+    const family = upscaleFamilyOf(version && version.kind, version && version.name, modelFile, vaeFile)
+    const meta = {
+      ditFactor: 0,
+      vaeFactor: 0,
+      isPreQuantInt8: isPreQuantInt8Filename(modelFile),
+    }
+    if (family === 'relayvsr' && services.modelConfig && typeof services.modelConfig.inspectSafetensors === 'function') {
+      if (modelFile && existsSync(modelFile)) {
+        const upInfo = await services.modelConfig.inspectSafetensors(modelFile)
+        if (upInfo && upInfo.ok) meta.ditFactor = parseRelayVsrMetaFactor(upInfo.metadata)
+      }
+      if (vaeFile && existsSync(vaeFile)) {
+        const vaeInfo = await services.modelConfig.inspectSafetensors(vaeFile)
+        if (vaeInfo && vaeInfo.ok) meta.vaeFactor = parseRelayVsrMetaFactor(vaeInfo.metadata)
+      }
+    }
+    return meta
+  }
+
+  async function upscaleVersionsPayload(config) {
+    const upscalePage = services.modelConfig.pageConfigFor(config, 'upscale')
+    const versions = upscalePage && Array.isArray(upscalePage.versions) ? upscalePage.versions : []
+    const items = []
+    for (const version of versions) {
+      const info = upscaleModelInfo(version)
+      const meta = await readUpscaleMeta(version)
+      items.push({
+        id: version.id,
+        name: version.name,
+        kind: version.kind,
+        family: info.family,
+        label: info.label,
+        defaultScale: meta.ditFactor || meta.vaeFactor || info.scale,
+        ditFactor: meta.ditFactor,
+        vaeFactor: meta.vaeFactor,
+        isPreQuantInt8: meta.isPreQuantInt8,
+        active: version.id === (upscalePage && upscalePage.activeVersionId),
+        httpReady: Boolean(info.file && engineHasModelRootFor(info.file, 'upscaler') && (!info.vae || engineHasModelRootFor(info.vae, 'upscalerVae'))),
+      })
+    }
+    return items
   }
 
   function upscaleFamilyLabel(family, fallback, file) {
@@ -72,9 +147,16 @@ export function createUpscaleService(ctx) {
     }
   }
 
-  function upscaleLaunchArgs(file, output, version, factor) {
-    const vae = version && version.files ? version.files.upscalerVae : ''
-    const spec = version.files.upscaler + ':x' + factor + (vae ? ':vae=' + vae : '')
+  function upscaleLaunchArgs(file, output, version, factor, modifiers = {}) {
+    const info = upscaleModelInfo(version)
+    const spec = buildUpscalerSpec({
+      file: info.file,
+      vaeFile: info.vae,
+      family: info.family,
+      scale: factor,
+      modifiers,
+      bare: false,
+    })
     return ['render', '-i', file, '--upscaler', spec, '-o', output]
   }
 
@@ -455,9 +537,279 @@ export function createUpscaleService(ctx) {
     finally { state.upscaleLaunchPending = Math.max(0, state.upscaleLaunchPending - 1) }
   }
 
-  async function startUpscaleUnlocked({ source, modelId, scale, createdAt }) {
-    if (engine.child || engine.adopted) {
-      const error = new Error('引擎正在运行，超分需要独占显存：请先停止引擎')
+  function resolveUpscaleExecutionMode(requestedMode) {
+    const mode = String(requestedMode || 'auto').trim().toLowerCase()
+    const engineRunning = Boolean(engine.child || engine.adopted)
+    if (mode === 'cli') return 'cli'
+    if (mode === 'http') return 'http'
+    return engineRunning ? 'http' : 'cli'
+  }
+
+  function resolveUpscaleVersion(config, modelId) {
+    const upscalePage = services.modelConfig.pageConfigFor(config, 'upscale')
+    const id = String(modelId || '').trim() || (upscalePage && upscalePage.activeVersionId)
+    return services.modelConfig.pageVersionFor(config, 'upscale', id)
+  }
+
+  async function finalizeUpscaleSuccess({ id, record, file, output, kind, model, factor, modifiers, executionMode }) {
+    if (record.terminalHandled) return
+    if (record.cancelled) {
+      await finalizeUpscaleFailure({ id, record, file, output, kind, model, factor, errorMessage: '已取消', executionMode })
+      return
+    }
+    record.terminalHandled = true
+    const completedAt = Date.now()
+    const elapsedMs = Math.max(0, completedAt - record.startedAt)
+    const elapsedS = roundSeconds(elapsedMs)
+    record.elapsed = Math.round(elapsedMs / 1000)
+    record.completedAt = completedAt
+    record.elapsedMs = elapsedMs
+    record.elapsedS = elapsedS
+    record.status = 'done'
+    record.progress = 100
+    let outputBytes = 0
+    let dimensions = null
+    try { outputBytes = (await fsp.stat(output)).size } catch { /* best effort */ }
+    if (kind === 'image') {
+      dimensions = await services.engine.pngFileDimensions(output).catch(() => null)
+    }
+    try {
+      const entry = compactObject({
+        file: path.basename(output),
+        historyId: id,
+        kind,
+        source: path.basename(file),
+        model: model.label,
+        modelKind: model.family,
+        scale: factor,
+        executionMode,
+        bytes: outputBytes || null,
+        startedAt: record.startedAt,
+        completedAt,
+        elapsedMs,
+        elapsedS,
+        at: completedAt,
+        savedAt: completedAt,
+      })
+      if (kind === 'image') {
+        entry.name = path.basename(output, path.extname(output))
+        entry.mode = 'upscale'
+        entry.width = dimensions ? dimensions.width : 0
+        entry.height = dimensions ? dimensions.height : 0
+        entry.size = dimensions ? dimensions.width + 'x' + dimensions.height : ''
+        entry.format = path.extname(output).slice(1).toLowerCase()
+      }
+      await services.engine.writeIndexEntry(entry)
+    } catch { /* index is best effort */ }
+    if (services.history) {
+      services.history.recordHistory({
+        id,
+        kind: 'upscale',
+        pageId: 'upscale',
+        mode: kind,
+        status: 'completed',
+        name: path.basename(output, path.extname(output)),
+        file: path.basename(output),
+        path: output,
+        source: path.basename(file),
+        model: model.label,
+        modelKind: model.family,
+        checkpoint: path.basename(model.path || ''),
+        width: dimensions ? dimensions.width : null,
+        height: dimensions ? dimensions.height : null,
+        size: dimensions ? dimensions.width + 'x' + dimensions.height : '',
+        bytes: outputBytes || null,
+        params: compactObject({ scale: factor, mediaKind: kind, executionMode, ...(modifiers || {}) }),
+        createdAt: record.createdAt || record.startedAt,
+        startedAt: record.startedAt,
+        completedAt,
+        savedAt: completedAt,
+        elapsedMs,
+        elapsedS,
+      }).catch(() => undefined)
+    }
+    services.telemetry.diag(`upscale done id=${id} mode=${executionMode} kind=${kind} out=${path.basename(output)} ${elapsedS}s`)
+  }
+
+  async function finalizeUpscaleFailure({ id, record, file, output, kind, model, factor, errorMessage, executionMode }) {
+    if (record.terminalHandled) return
+    record.terminalHandled = true
+    const completedAt = Date.now()
+    const elapsedMs = Math.max(0, completedAt - record.startedAt)
+    const elapsedS = roundSeconds(elapsedMs)
+    record.elapsed = Math.round(elapsedMs / 1000)
+    record.completedAt = completedAt
+    record.elapsedMs = elapsedMs
+    record.elapsedS = elapsedS
+    record.status = 'failed'
+    record.error = record.cancelled ? '已取消' : String(errorMessage || '超分失败').slice(-300)
+    if (services.history) {
+      services.history.recordHistory({
+        id,
+        kind: 'upscale',
+        pageId: 'upscale',
+        mode: kind,
+        status: record.cancelled ? 'cancelled' : 'failed',
+        name: path.basename(file),
+        source: path.basename(file),
+        model: model.label,
+        modelKind: model.family,
+        checkpoint: path.basename(model.path || ''),
+        params: compactObject({ scale: factor, mediaKind: kind, executionMode }),
+        createdAt: record.createdAt || record.startedAt,
+        startedAt: record.startedAt,
+        completedAt,
+        elapsedMs,
+        elapsedS,
+        error: record.error,
+      }).catch(() => undefined)
+    }
+    services.telemetry.diag(`upscale failed id=${id} mode=${executionMode} err=${record.error}`)
+    await fsp.rm(output, { force: true }).catch(() => undefined)
+  }
+
+  function mediaMimeForUpscale(file) {
+    const ext = path.extname(String(file || '')).toLowerCase()
+    if (ext === '.png') return 'image/png'
+    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg'
+    if (ext === '.webp') return 'image/webp'
+    if (ext === '.mov') return 'video/quicktime'
+    if (ext === '.webm') return 'video/webm'
+    if (ext === '.mkv') return 'video/x-matroska'
+    if (ext === '.avi') return 'video/x-msvideo'
+    return 'video/mp4'
+  }
+
+  function sleepAbortable(ms, signal) {
+    return new Promise((resolve) => {
+      if (signal && signal.aborted) { resolve(); return }
+      const onAbort = () => { clearTimeout(timer); resolve() }
+      const timer = setTimeout(() => {
+        if (signal) signal.removeEventListener('abort', onAbort)
+        resolve()
+      }, ms)
+      if (signal) signal.addEventListener('abort', onAbort, { once: true })
+    })
+  }
+
+  async function runHttpUpscale({ id, record, file, output, kind, model, version, factor, modifiers }) {
+    const bareSpec = buildUpscalerSpec({
+      file: model.path,
+      vaeFile: model.vae,
+      family: model.family,
+      scale: factor,
+      modifiers,
+      bare: true,
+    })
+    const abortController = new AbortController()
+    record.abortController = abortController
+    record.stage = 'HTTP 超分提交中…'
+    const timer = setInterval(() => {
+      record.elapsed = Math.round((Date.now() - record.startedAt) / 1000)
+    }, 1000)
+    timer.unref?.()
+    try {
+      const bytes = await fsp.readFile(file)
+      if (kind === 'image') {
+        const form = new FormData()
+        // Omit both model and prompt so Tela v0.6.1 runs standalone HTTP upscaling
+        // instead of chaining onto startup_checkpoint.
+        form.set('upscaler', bareSpec)
+        form.set('response_format', 'b64_json')
+        const ext = path.extname(output).toLowerCase()
+        form.set('output_format', (ext === '.jpg' || ext === '.jpeg') ? 'jpeg' : (ext === '.webp' ? 'webp' : 'png'))
+        form.append('image', new Blob([bytes], { type: mediaMimeForUpscale(file) }), path.basename(file))
+        record.stage = 'HTTP 图片超分处理中…'
+        services.telemetry.pushState(true)
+        const res = await fetch(`${engineBase()}/v1/images/edits`, {
+          method: 'POST',
+          body: form,
+          signal: abortController.signal,
+        })
+        const payload = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(payload?.error?.message || payload?.error || `HTTP ${res.status}`)
+        const item = Array.isArray(payload.data) ? payload.data[0] : null
+        const b64 = item && (item.b64_json || item.base64)
+        if (!b64) throw new Error('引擎没有返回超分后的图片')
+        await fsp.mkdir(path.dirname(output), { recursive: true })
+        await fsp.writeFile(output, Buffer.from(b64, 'base64'))
+      } else {
+        const form = new FormData()
+        // Omit both model and prompt so Tela v0.6.1 runs standalone HTTP upscaling
+        // instead of chaining onto startup_checkpoint (http.cpp:211-213).
+        form.set('upscaler', bareSpec)
+        form.append('video', new Blob([bytes], { type: mediaMimeForUpscale(file) }), path.basename(file))
+        record.stage = 'HTTP 视频超分处理中…'
+        services.telemetry.pushState(true)
+        const submitRes = await fetch(`${engineBase()}/v1/videos`, {
+          method: 'POST',
+          body: form,
+          signal: abortController.signal,
+        })
+        const submitPayload = await submitRes.json().catch(() => ({}))
+        if (!submitRes.ok) throw new Error(submitPayload?.error?.message || submitPayload?.error || `HTTP ${submitRes.status}`)
+        const remoteId = submitPayload && submitPayload.id
+        if (!remoteId) throw new Error('引擎未返回超分任务 ID')
+        record.remoteJobId = remoteId
+        while (true) {
+          if (record.cancelled) throw new Error('已取消')
+          await sleepAbortable(1500, abortController.signal)
+          if (record.cancelled) throw new Error('已取消')
+          const pollRes = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(remoteId)}`, {
+            signal: abortController.signal,
+          })
+          if (pollRes.status === 404 && record.cancelled) throw new Error('已取消')
+          const pollPayload = await pollRes.json().catch(() => ({}))
+          if (!pollRes.ok) throw new Error(pollPayload?.error?.message || `HTTP ${pollRes.status}`)
+          const status = String(pollPayload.status || '').toLowerCase()
+          if (typeof pollPayload.progress === 'number') {
+            record.progress = Math.max(record.progress, Math.min(99, Math.round(pollPayload.progress)))
+          }
+          if (pollPayload.stage || pollPayload.message) {
+            record.stage = String(pollPayload.stage || pollPayload.message).slice(0, 160)
+          }
+          services.telemetry.pushState(true)
+          if (status === 'completed' || status === 'done') break
+          if (status === 'failed' || status === 'error' || status === 'cancelled') {
+            throw new Error(pollPayload?.error?.message || pollPayload?.error || 'HTTP 超分失败')
+          }
+        }
+        record.stage = '正在下载超分结果…'
+        services.telemetry.pushState(true)
+        const dlRes = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(remoteId)}/content`, {
+          signal: abortController.signal,
+        })
+        if (!dlRes.ok) throw new Error(`下载超分视频失败 HTTP ${dlRes.status}`)
+        const arrayBuf = await dlRes.arrayBuffer()
+        await fsp.mkdir(path.dirname(output), { recursive: true })
+        await fsp.writeFile(output, Buffer.from(arrayBuf))
+      }
+      if (record.cancelled) throw new Error('已取消')
+      await finalizeUpscaleSuccess({ id, record, file, output, kind, model, factor, modifiers, executionMode: 'http' })
+    } catch (error) {
+      await finalizeUpscaleFailure({
+        id, record, file, output, kind, model, factor,
+        errorMessage: record.cancelled ? '已取消' : String((error && error.message) || error),
+        executionMode: 'http',
+      })
+    } finally {
+      clearInterval(timer)
+      record.abortController = null
+      services.telemetry.pushState(true)
+      pumpUpscale()
+    }
+  }
+
+  async function startUpscaleUnlocked({ source, modelId, scale, modifiers, mode, createdAt }) {
+    const executionMode = resolveUpscaleExecutionMode(mode)
+    const engineRunning = Boolean(engine.child || engine.adopted)
+    if (executionMode === 'cli' && engineRunning) {
+      const error = new Error('引擎正在运行，CLI 独占模式需要独占显存：请先停止引擎或切换为 HTTP 模式')
+      error.status = 409
+      throw error
+    }
+    if (executionMode === 'http' && !engineRunning) {
+      const error = new Error('当前没有运行中的引擎，无法使用 HTTP 超分模式（请先启动引擎或改用 CLI 独占模式）')
       error.status = 409
       throw error
     }
@@ -468,8 +820,7 @@ export function createUpscaleService(ctx) {
       throw error
     }
     const config = await services.configStore.readConfig()
-    const upscalePage = services.modelConfig.pageConfigFor(config, 'upscale')
-    const version = services.modelConfig.pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
+    const version = resolveUpscaleVersion(config, modelId)
     if (!version) {
       const error = new Error('超分功能还没有模型版本')
       error.status = 400
@@ -479,9 +830,23 @@ export function createUpscaleService(ctx) {
     if (!validation.ok) throw services.modelConfig.makeConfigPreflightError('upscale', version, validation)
     const kind = upscaleSourceKind(file)
     const info = upscaleModelInfo(version)
-    // The selected version is the source of truth.  Its filename can carry an
-    // explicit x4 marker; otherwise both RelayVSR and SeedVR2 default to x2.
-    const factor = info.scale
+    const meta = await readUpscaleMeta(version)
+    const requestedScale = scale !== undefined && scale !== null && scale !== '' ? scale : info.scale
+    const check = validateUpscaleModifiers(info.family, Object.assign({}, modifiers || {}, { scale: requestedScale }), meta)
+    if (!check.ok) {
+      const error = new Error(check.errors.join('；'))
+      error.status = 400
+      throw error
+    }
+    if (executionMode === 'http') {
+      if (!engineHasModelRootFor(info.file, 'upscaler') || (info.vae && !engineHasModelRootFor(info.vae, 'upscalerVae'))) {
+        const error = new Error('所选超分权重不在当前引擎模型根目录下，HTTP 模式无法按裸文件名解析；请移动权重到模型根目录或改用 CLI 独占模式')
+        error.status = 409
+        throw error
+      }
+    }
+    const factor = check.scale
+    const normalizedMods = check.normalized
     const model = {
       label: info.label,
       path: info.file,
@@ -491,22 +856,31 @@ export function createUpscaleService(ctx) {
     }
     const stem = upscaleStem(path.basename(file, path.extname(file)), factor, kind)
     const output = await uniqueOutput(stem, kind)
-    const args = upscaleLaunchArgs(file, output, version, factor)
-    const resources = await services.engine.resolveResources()
-    const engineOptions = await services.engine.resolveEngineOptions()
-    args.push(...buildEngineRenderArgs(engineOptions, resources))
 
     const id = 'up_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
     const created = Number(createdAt) > 0 ? Number(createdAt) : Date.now()
     const record = {
       id, source: file, output, model: model.label, modelKind: model.family, modelPath: model.path,
-      kind, scale: factor, status: 'running', progress: 0, elapsed: 0, error: null,
+      modelId: version.id, executionMode,
+      kind, scale: factor, modifiers: normalizedMods, status: 'running', progress: 0, elapsed: 0, error: null,
       createdAt: created, startedAt: Date.now(), log: [],
     }
     upscales.set(id, record)
-    services.telemetry.pushLog(`[upscale] ${model.label} x${factor} <- ${path.basename(file)}`)
-    services.telemetry.diag(`upscale start id=${id} kind=${kind} model=${model.label} x${factor} src=${file}`)
+    upscaleStarting = false
+    services.telemetry.pushLog(`[upscale:${executionMode}] ${model.label} x${factor} <- ${path.basename(file)}`)
+    services.telemetry.diag(`upscale start id=${id} mode=${executionMode} kind=${kind} model=${model.label} x${factor} src=${file}`)
     services.telemetry.pushState(true)
+
+    if (executionMode === 'http') {
+      runHttpUpscale({ id, record, file, output, kind, model, version, factor, modifiers: normalizedMods })
+      return { id, output: path.basename(output), model: model.label, scale: factor, kind, executionMode, needMB: 0 }
+    }
+
+    const args = upscaleLaunchArgs(file, output, version, factor, normalizedMods)
+    const resources = await services.engine.resolveResources()
+    const engineOptions = await services.engine.resolveEngineOptions()
+    args.push(...buildEngineRenderArgs(engineOptions, resources))
+
     await rememberUpscaleRun({
       id, pid: null, kind, source: file, output, model: model.label, modelKind: model.family, scale: factor, createdAt: record.createdAt, startedAt: record.startedAt,
     })
@@ -696,7 +1070,9 @@ export function createUpscaleService(ctx) {
   function upscaleSnapshot() {
     const rows = [...upscales.values()].map((record) => ({
       id: record.id, source: path.basename(record.source), output: path.basename(record.output),
-      model: record.model, kind: record.kind || upscaleSourceKind(record.source), scale: record.scale, status: record.status,
+      model: record.model, kind: record.kind || upscaleSourceKind(record.source), scale: record.scale,
+      executionMode: record.executionMode || 'cli',
+      status: record.status,
       path: record.output,
       createdAt: record.createdAt || record.startedAt || 0,
       progress: record.progress,
@@ -713,9 +1089,11 @@ export function createUpscaleService(ctx) {
     upscaleQueue.forEach((item, index) => {
       rows.push({
         // Index keeps two queued copies of the same file from sharing a React key.
-        id: 'q_' + index + '_' + path.basename(item.source),
+        id: item.queueId || ('q_' + index + '_' + path.basename(item.source)),
         source: path.basename(item.source), output: '',
-        model: '', kind: item.kind || upscaleSourceKind(item.source), scale: item.scale, status: 'queued',
+        model: item.modelLabel || '', kind: item.kind || upscaleSourceKind(item.source), scale: item.scale,
+        executionMode: item.mode || 'auto',
+        status: 'queued',
         createdAt: item.createdAt || 0,
         progress: 0, elapsed: 0, error: null, stage: '等待前面的任务',
       })
@@ -729,7 +1107,7 @@ export function createUpscaleService(ctx) {
       if (!record) continue
       // A just-cancelled process can still be alive briefly; keep its row until
       // the close handler releases the child so it can still be seen as active.
-      if (record.status === 'done' || (record.status === 'failed' && !record.child)) {
+      if (record.status === 'done' || (record.status === 'failed' && !record.child && !record.abortController)) {
         upscales.delete(id)
         removed += 1
       }
@@ -757,9 +1135,16 @@ export function createUpscaleService(ctx) {
     finally { state.upscaleLaunchPending = Math.max(0, state.upscaleLaunchPending - 1) }
   }
 
-  async function enqueueUpscalesUnlocked({ sources }) {
-    if (engine.child || engine.adopted) {
-      const error = new Error('引擎正在运行，超分需要独占显存：请先停止引擎')
+  async function enqueueUpscalesUnlocked({ sources, modelId, scale, modifiers, mode }) {
+    const executionMode = resolveUpscaleExecutionMode(mode)
+    const engineRunning = Boolean(engine.child || engine.adopted)
+    if (executionMode === 'cli' && engineRunning) {
+      const error = new Error('引擎正在运行，CLI 独占模式需要独占显存：请先停止引擎或切换为 HTTP 模式')
+      error.status = 409
+      throw error
+    }
+    if (executionMode === 'http' && !engineRunning) {
+      const error = new Error('当前没有运行中的引擎，无法使用 HTTP 超分模式（请先启动引擎或改用 CLI 独占模式）')
       error.status = 409
       throw error
     }
@@ -777,8 +1162,7 @@ export function createUpscaleService(ctx) {
       throw error
     }
     const config = await services.configStore.readConfig()
-    const upscalePage = services.modelConfig.pageConfigFor(config, 'upscale')
-    const version = services.modelConfig.pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
+    const version = resolveUpscaleVersion(config, modelId)
     if (!version) {
       const error = new Error('超分功能还没有模型版本')
       error.status = 400
@@ -786,28 +1170,153 @@ export function createUpscaleService(ctx) {
     }
     const validation = await services.modelConfig.validateVersion('upscale', version)
     if (!validation.ok) throw services.modelConfig.makeConfigPreflightError('upscale', version, validation)
+    const info = upscaleModelInfo(version)
+    const meta = await readUpscaleMeta(version)
+    const requestedScale = scale !== undefined && scale !== null && scale !== '' ? scale : info.scale
+    const check = validateUpscaleModifiers(info.family, Object.assign({}, modifiers || {}, { scale: requestedScale }), meta)
+    if (!check.ok) {
+      const error = new Error(check.errors.join('；'))
+      error.status = 400
+      throw error
+    }
+    if (executionMode === 'http') {
+      if (!engineHasModelRootFor(info.file, 'upscaler') || (info.vae && !engineHasModelRootFor(info.vae, 'upscalerVae'))) {
+        const error = new Error('所选超分权重不在当前引擎模型根目录下，HTTP 模式无法按裸文件名解析；请移动权重到模型根目录或改用 CLI 独占模式')
+        error.status = 409
+        throw error
+      }
+    }
     const queuedAt = Date.now()
-    for (const source of list) {
+    for (let index = 0; index < list.length; index += 1) {
+      const source = list[index]
       const file = path.resolve(String(source))
       if (!existsSync(file)) {
         const error = new Error('找不到源文件：' + path.basename(String(source)))
         error.status = 400
         throw error
       }
-      upscaleQueue.push({ source: file, kind: upscaleSourceKind(file), createdAt: queuedAt })
+      upscaleQueue.push({
+        queueId: 'q_' + queuedAt.toString(36) + '_' + index + '_' + Math.random().toString(36).slice(2, 5),
+        source: file,
+        kind: upscaleSourceKind(file),
+        modelId: version.id,
+        modelLabel: info.label,
+        scale: check.scale,
+        modifiers: check.normalized,
+        mode: executionMode,
+        createdAt: queuedAt,
+      })
     }
     pumpUpscale()
-    return { queued: list.length, running: upscaleQueue.length }
+    return { queued: list.length, running: upscaleQueue.length, mode: executionMode, scale: check.scale }
+  }
+
+  async function cancelUpscale(id) {
+    const targetId = String(id || '')
+    const queuedIdx = upscaleQueue.findIndex((item) => item.queueId === targetId)
+    if (queuedIdx >= 0) {
+      upscaleQueue.splice(queuedIdx, 1)
+      services.telemetry.pushState(true)
+      return { id: targetId, status: 'cancelled' }
+    }
+    const record = upscales.get(targetId)
+    if (!record) return null
+    if (record.status === 'orphan') {
+      const error = new Error('这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe')
+      error.status = 409
+      throw error
+    }
+    if (record.terminalHandled || record.status === 'done' || record.status === 'failed') {
+      const error = new Error('超分任务已结束')
+      error.status = 409
+      throw error
+    }
+    record.cancelled = true
+    if (record.executionMode === 'http') {
+      const remoteJobId = record.remoteJobId
+      const hadAbort = Boolean(record.abortController)
+      // Abort synchronously FIRST so runHttpUpscale's catch/finally owns the
+      // terminal transition & single history write without racing DELETE.
+      if (record.abortController) {
+        try { record.abortController.abort() } catch { /* best effort */ }
+      }
+      if (remoteJobId) {
+        fetch(`${engineBase()}/v1/videos/${encodeURIComponent(remoteJobId)}`, {
+          method: 'DELETE',
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => undefined)
+      }
+      if (!hadAbort && !record.terminalHandled) {
+        record.terminalHandled = true
+        record.status = 'failed'
+        record.error = '已取消'
+        if (services.history) {
+          const now = Date.now()
+          const elapsedMs = Math.max(0, now - (record.startedAt || now))
+          services.history.recordHistory({
+            id: record.id,
+            kind: 'upscale',
+            pageId: 'upscale',
+            mode: record.kind || '',
+            status: 'cancelled',
+            name: path.basename(record.source || ''),
+            source: path.basename(record.source || ''),
+            model: record.model || '',
+            params: { scale: record.scale, mediaKind: record.kind, executionMode: 'http' },
+            createdAt: record.createdAt || record.startedAt || now,
+            startedAt: record.startedAt || now,
+            completedAt: now,
+            elapsedMs,
+            elapsedS: Number((elapsedMs / 1000).toFixed(1)),
+            error: '已取消',
+          }).catch(() => undefined)
+        }
+      }
+    } else {
+      if (record.child) {
+        try { record.child.kill() } catch { /* already gone */ }
+      }
+      record.status = 'failed'
+      record.error = '已取消'
+      if (!record.child && !record.terminalHandled && services.history) {
+        record.terminalHandled = true
+        const now = Date.now()
+        const elapsedMs = Math.max(0, now - (record.startedAt || now))
+        services.history.recordHistory({
+          id: record.id,
+          kind: 'upscale',
+          pageId: 'upscale',
+          mode: record.kind || '',
+          status: 'cancelled',
+          name: path.basename(record.source || ''),
+          source: path.basename(record.source || ''),
+          model: record.model || '',
+          params: { scale: record.scale, mediaKind: record.kind, executionMode: 'cli' },
+          createdAt: record.createdAt || record.startedAt || now,
+          startedAt: record.startedAt || now,
+          completedAt: now,
+          elapsedMs,
+          elapsedS: Number((elapsedMs / 1000).toFixed(1)),
+          error: '已取消',
+        }).catch(() => undefined)
+      }
+    }
+    services.telemetry.pushState(true)
+    return { id: record.id, status: record.cancelled ? 'cancelled' : record.status }
   }
 
   function pumpUpscale() {
-    const running = [...upscales.values()].some((record) => record.status === 'running')
-    if (running || !upscaleQueue.length) return
+    const running = [...upscales.values()].some((record) => record.status === 'running' || record.abortController)
+    if (running || upscaleStarting || !upscaleQueue.length) return
+    upscaleStarting = true
     const next = upscaleQueue.shift()
     startUpscale(next).catch((error) => {
+      upscaleStarting = false
       services.telemetry.diag(`upscale start failed: ${String((error && error.message) || error)}`)
       services.telemetry.pushState(true)
       pumpUpscale()
+    }).finally(() => {
+      upscaleStarting = false
     })
   }
 
@@ -820,6 +1329,9 @@ export function createUpscaleService(ctx) {
     upscaleFamilyOf,
     upscaleFamilyLabel,
     upscaleModelInfo,
+    engineHasModelRootFor,
+    readUpscaleMeta,
+    upscaleVersionsPayload,
     upscaleLaunchArgs,
     upscaleStateFile,
     recoverUpscaleRun,
@@ -829,6 +1341,7 @@ export function createUpscaleService(ctx) {
     findUpscalers,
     uniqueOutput,
     startUpscale,
+    cancelUpscale,
     upscaleSnapshot,
     clearFinishedUpscales,
     enqueueUpscales,

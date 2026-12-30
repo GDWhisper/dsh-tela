@@ -1623,3 +1623,228 @@ test('Batch 2 engine preset lines, serve args (--plato-key, optional --image-vae
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('GAP-P1-1 & GAP-P1-2: RelayVSR metadata factor, HTTP standalone/chained upscale, and all 5 latent modes', async () => {
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  const { createEngineService } = await import('../src/server/engine.js')
+  const { createUpscaleService } = await import('../src/server/upscale.js')
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-b3-up-'))
+  const modelRoot = path.join(tmpDir, 'models')
+  const upDir = path.join(modelRoot, 'upscale_models')
+  const vaeDir = path.join(modelRoot, 'vae')
+  const luDir = path.join(modelRoot, 'latent_upscale_models')
+  const dmDir = path.join(modelRoot, 'diffusion_models')
+  const teDir = path.join(modelRoot, 'text_encoders')
+  await Promise.all([
+    fsp.mkdir(upDir, { recursive: true }),
+    fsp.mkdir(vaeDir, { recursive: true }),
+    fsp.mkdir(luDir, { recursive: true }),
+    fsp.mkdir(dmDir, { recursive: true }),
+    fsp.mkdir(teDir, { recursive: true }),
+  ])
+
+  const writeSt = async (file, headerObj) => {
+    const json = Buffer.from(JSON.stringify(headerObj), 'utf8')
+    const len = Buffer.alloc(8)
+    len.writeBigUInt64LE(BigInt(json.length), 0)
+    await fsp.writeFile(file, Buffer.concat([len, json, Buffer.alloc(16)]))
+  }
+  const relayX2 = path.join(upDir, 'relayvsr_x2_lightx2v_int8_convrot.safetensors')
+  const relayVaeX2 = path.join(vaeDir, 'relayvsr_flash_vae_x2_fp16.safetensors')
+  const relayVaeX4 = path.join(vaeDir, 'relayvsr_flash_vae_x4_fp16.safetensors')
+  const taomate = path.join(luDir, 'upsampler.safetensors')
+  const ckpt = path.join(dmDir, 'minimax_h3_fl2va_pruned_int8_convrot.safetensors')
+  const te = path.join(teDir, 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors')
+  const vv = path.join(vaeDir, 'minimax_h3_video_vae_fp16.safetensors')
+  const av = path.join(vaeDir, 'minimax_h3_audio_vae_fp16.safetensors')
+  const srcVid = path.join(tmpDir, 'src.mp4')
+  const srcImg = path.join(tmpDir, 'src.png')
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await Promise.all([
+    writeSt(relayX2, { __metadata__: { config: '{"upscale_factor": 2}' }, 'w': { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(relayVaeX2, { __metadata__: { config: '{"upscale_factor": 2}' }, 'w': { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(relayVaeX4, { __metadata__: { config: '{"upscale_factor": 4}' }, 'w': { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(taomate, { 'spatial_residual.depthwise.weight': { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(ckpt, { adaln_t_table: { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(te, { w: { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(vv, { w: { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    writeSt(av, { w: { dtype: 'F16', shape: [1], data_offsets: [0, 2] } }),
+    fsp.writeFile(srcVid, Buffer.alloc(64)),
+    fsp.writeFile(srcImg, tinyPng),
+  ])
+
+  const upVBad = { id: 'up-bad', name: 'Relay Bad', kind: 'relayvsr', files: { upscaler: relayX2, upscalerVae: relayVaeX4 } }
+  const upVOk = { id: 'up-ok', name: 'Relay OK', kind: 'relayvsr', files: { upscaler: relayX2, upscalerVae: relayVaeX2 } }
+  const latentBase = {
+    id: 'lat-1', name: 'Latent Test', kind: 'latent', latentRecipe: 'h3', latentPlan: '6',
+    files: { checkpoint: ckpt, textEncoder: te, videoVae: vv, audioVae: av, latentUpscaler: taomate },
+    params: {}, loras: [],
+  }
+  const configState = {
+    schemaVersion: 2,
+    pageConfigs: {
+      upscale: { activeVersionId: 'up-ok', versions: [upVOk, upVBad] },
+      fl: { activeVersionId: 'lat-1', versions: [latentBase] },
+    },
+  }
+  const ctx = {
+    runOnce: async () => ({ stdout: '' }),
+    env: { TELA_EXE: '', MODEL_ROOT: modelRoot, PRESET_FILE: path.join(tmpDir, 'p.txt'), DEFAULT_PORT: 8188 },
+    paths: { models: modelRoot, comfy: '' },
+    engine: { child: null, adopted: false, status: 'stopped', session: null },
+    jobs: new Map(),
+    engineBase: () => 'http://127.0.0.1:8188',
+    state: {
+      detection: { exe: '' },
+      OUTPUT_DIR: tmpDir,
+      VIDEO_DIR: path.join(tmpDir, 'videos'),
+      IMAGE_DIR: path.join(tmpDir, 'images'),
+      DIAG_FILE: '',
+      engineStartPending: 0,
+      upscaleLaunchPending: 0,
+    },
+    services: {
+      configStore: { readConfig: async () => configState, writeConfig: async () => undefined },
+      installer: { telaInstall: { running: false } },
+      telemetry: { pushLog: () => undefined, pushState: () => undefined, diag: () => undefined, sampleSystem: async () => ({}) },
+      mediaFfmpeg: { buildReferenceMap: async () => ({}) },
+    },
+  }
+  ctx.services.upscale = createUpscaleService(ctx)
+  ctx.services.modelConfig = createModelConfigService(ctx)
+  ctx.services.engine = createEngineService(ctx)
+
+  const origFetch = globalThis.fetch
+  try {
+    // 1. RelayVSR metadata factor mismatch blocked
+    const badUp = await ctx.services.modelConfig.validateVersion('upscale', upVBad)
+    assert.equal(badUp.ok, false)
+    assert.ok(badUp.errors.some((e) => /不一致/.test(e.message)))
+    const okUp = await ctx.services.modelConfig.validateVersion('upscale', upVOk)
+    assert.equal(okUp.ok, true)
+
+    // 2. TaoMate-RefVSR recognized without "latent_upscaler" filename, blocked in split mode
+    const scanned = await ctx.services.modelConfig.scanModelCandidates()
+    assert.ok(scanned.latentUpscaler.some((r) => r.path === taomate && r.isRefVsr === true))
+    const splitFail = await ctx.services.modelConfig.validateVersion('fl', Object.assign({}, latentBase, { latentMode: 'split' }))
+    assert.equal(splitFail.ok, false)
+    assert.ok(splitFail.errors.some((e) => /S1\+S2/.test(e.message)))
+    const refvsrOk = await ctx.services.modelConfig.validateVersion('fl', Object.assign({}, latentBase, { latentMode: 'refvsr', latentDenoise: '0.5', latentStepsOverride: '2' }))
+    assert.equal(refvsrOk.ok, true)
+    const refvsrBadSteps = await ctx.services.modelConfig.validateVersion('fl', Object.assign({}, latentBase, { latentMode: 'refvsr', latentDenoise: '0.5', latentStepsOverride: '4' }))
+    assert.equal(refvsrBadSteps.ok, false)
+
+    // 3. same_size mode works without latentUpscaler file
+    const sameSizeV = Object.assign({}, latentBase, {
+      latentMode: 'same_size', latentDenoise: '0.35', latentStepsOverride: '2',
+      files: Object.assign({}, latentBase.files, { latentUpscaler: '' }),
+    })
+    const sameSizeOk = await ctx.services.modelConfig.validateVersion('fl', sameSizeV)
+    assert.equal(sameSizeOk.ok, true)
+    configState.pageConfigs.fl.versions = [sameSizeV]
+    const specSame = await ctx.services.engine.buildLatentJobSpec({ pageId: 'fl', versionId: 'lat-1' }, '736x1312', {})
+    assert.equal(specSame, 'none:denoise=0.35:steps=2')
+
+    // 4. Chained upscaler attached on /v1/videos and /v1/images/generations, rejected when combined with latent
+    const calls = []
+    globalThis.fetch = async (url, init) => {
+      const u = String(url)
+      calls.push({ url: u, init })
+      if (u.endsWith('/v1/videos')) return { ok: true, status: 200, json: async () => ({ id: 'job_up_1' }) }
+      if (u.endsWith('/v1/videos/job_up_1')) return { ok: true, status: 200, json: async () => ({ status: 'completed', progress: 100 }) }
+      if (u.endsWith('/v1/videos/job_up_1/content')) return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('mp4bytes') }
+      if (u.endsWith('/v1/images/edits') || u.endsWith('/v1/images/generations')) {
+        return { ok: true, status: 200, json: async () => ({ data: [{ b64_json: tinyPng.toString('base64') }] }) }
+      }
+      return { ok: true, status: 200, json: async () => ({}) }
+    }
+    ctx.engine.child = {}
+    ctx.engine.session = { pageId: 'fl', kind: 'latent', versionId: 'lat-1' }
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({ page: 'fl', prompt: 'x', size: '736x1312', frames: 73, upscalerVersionId: 'up-ok' }),
+      /潜空间/,
+    )
+    ctx.engine.session = { pageId: 'fl', kind: 'standard', versionId: 'std-1' }
+    await ctx.services.engine.submitJob({ page: 'fl', prompt: 'hi', size: '736x1312', frames: 73, upscalerVersionId: 'up-ok' })
+    assert.ok(calls[0].init.body instanceof FormData)
+    assert.match(calls[0].init.body.get('upscaler'), /^relayvsr_x2_lightx2v_int8_convrot\.safetensors:x2:vae=relayvsr_flash_vae_x2_fp16\.safetensors$/)
+
+    // 5. Standalone HTTP upscale omits model & prompt; CLI mode still blocked while engine running
+    await assert.rejects(
+      () => ctx.services.upscale.enqueueUpscales({ sources: [srcVid], modelId: 'up-ok', mode: 'cli' }),
+      /CLI 独占模式/,
+    )
+    calls.length = 0
+    const queued = await ctx.services.upscale.enqueueUpscales({ sources: [srcImg], modelId: 'up-ok', mode: 'auto', modifiers: { detail: 0.8 } })
+    assert.equal(queued.mode, 'http')
+    await new Promise((r) => setTimeout(r, 80))
+    assert.equal(calls.length, 1)
+    assert.ok(calls[0].url.endsWith('/v1/images/edits'))
+    const form = calls[0].init.body
+    assert.ok(form instanceof FormData)
+    assert.equal(form.get('model'), null)
+    assert.equal(form.get('prompt'), null)
+    assert.equal(form.get('upscaler'), 'relayvsr_x2_lightx2v_int8_convrot.safetensors:x2:vae=relayvsr_flash_vae_x2_fp16.safetensors:detail=0.8')
+
+    // 6. window-frames > 0 blocks split latent mode and marks latentUpscaler invalid
+    const winSplit = await ctx.services.modelConfig.validateVersion('fl', Object.assign({}, latentBase, {
+      latentMode: 'split',
+      params: { 'window-frames': '124' },
+    }))
+    assert.equal(winSplit.ok, false)
+    assert.equal(winSplit.results.latentUpscaler.state, 'invalid')
+    assert.ok(winSplit.errors.some((e) => /窗口化/.test(e.message)))
+    assert.ok(!winSplit.confirmRequired.some((c) => c.role === 'latentUpscaler'))
+
+    // 7. clearFinishedUpscales keeps HTTP record while abortController is still active
+    const mockRec = {
+      id: 'up_http_inflight',
+      source: srcVid,
+      output: path.join(tmpDir, 'out.mp4'),
+      status: 'failed',
+      cancelled: true,
+      child: null,
+      abortController: new AbortController(),
+      executionMode: 'http',
+      startedAt: Date.now(),
+    }
+    ctx.services.upscale.upscales.set(mockRec.id, mockRec)
+    ctx.services.upscale.clearFinishedUpscales()
+    assert.equal(ctx.services.upscale.upscales.has(mockRec.id), true)
+    mockRec.abortController = null
+    assert.equal(ctx.services.upscale.clearFinishedUpscales(), 1)
+    assert.equal(ctx.services.upscale.upscales.has(mockRec.id), false)
+
+    // 8. cancelUpscale aborts synchronously before best-effort DELETE (no status clobber)
+    const historyCalls = []
+    ctx.services.history = { recordHistory: async (rec) => { historyCalls.push(rec) } }
+    let abortFired = false
+    const raceCtrl = new AbortController()
+    raceCtrl.signal.addEventListener('abort', () => { abortFired = true })
+    let sawAbortBeforeDelete = false
+    globalThis.fetch = async (url, init) => {
+      if (init && init.method === 'DELETE') sawAbortBeforeDelete = abortFired
+      return { ok: true, status: 200, json: async () => ({}) }
+    }
+    const raceRec = {
+      id: 'up_http_race',
+      source: srcVid,
+      output: path.join(tmpDir, 'race.mp4'),
+      status: 'running',
+      cancelled: false,
+      child: null,
+      abortController: raceCtrl,
+      remoteJobId: 'remote_1',
+      executionMode: 'http',
+      startedAt: Date.now(),
+    }
+    ctx.services.upscale.upscales.set(raceRec.id, raceRec)
+    const cancelRes = await ctx.services.upscale.cancelUpscale(raceRec.id)
+    assert.equal(cancelRes.status, 'cancelled')
+    assert.equal(sawAbortBeforeDelete, true)
+    assert.equal(historyCalls.length, 0, 'runHttpUpscale catch/finally owns history when abortController was active')
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

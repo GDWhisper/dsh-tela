@@ -464,6 +464,38 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     touch(Object.assign({}, draft, { latentCustomSteps: value }))
   }
 
+  function setLatentMode(mode) {
+    const nextFiles = Object.assign({}, draft.files)
+    const patch = { latentMode: mode }
+    if (mode === 'same_size') nextFiles.latentUpscaler = ''
+    if (mode === 'split' || mode === 'upscale_only') {
+      patch.latentDenoise = ''
+      patch.latentStepsOverride = ''
+    }
+    if (mode === 'upscale_only') {
+      patch.latentSampler = ''
+      patch.latentSparkWarmup = ''
+    }
+    if (mode !== 'split') {
+      patch.latentSplitSigma = ''
+    }
+    if (mode === 'refvsr' && !String(draft.latentDenoise || '').trim()) {
+      patch.latentDenoise = '0.5'
+    }
+    if (mode === 'refine' && !String(draft.latentDenoise || '').trim()) {
+      patch.latentDenoise = '0.4'
+    }
+    if (mode === 'same_size' && !String(draft.latentDenoise || '').trim()) {
+      patch.latentDenoise = '0.35'
+    }
+    patch.files = nextFiles
+    touch(Object.assign({}, draft, patch))
+  }
+
+  function setLatentField(key, value) {
+    touch(Object.assign({}, draft, { [key]: value }))
+  }
+
   function setLatentRecipe(recipe) {
     const params = Object.assign({}, draft.params)
     if (recipe === 'pika') {
@@ -542,6 +574,8 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     if (version.kind === 'latent') {
       version.params = Object.assign({}, version.params)
       delete version.params.steps
+      version.latentMode = String(version.latentMode || 'split').trim().toLowerCase() || 'split'
+      if (version.latentMode === 'same_size') version.files.latentUpscaler = ''
       if (version.latentRecipe === 'pika') {
         version.latentPlan = '6'
         version.latentCustomSteps = ''
@@ -708,7 +742,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         return
       }
     }
-    if (draft.kind === 'latent' && latentRecipe === 'h3') {
+    if (draft.kind === 'latent' && latentRecipe === 'h3' && (String(draft.latentMode || 'split') === 'split')) {
       const plan = String(draft.latentPlan || '')
       if (!['6', '8', 'custom'].includes(plan)) {
         setError('请先选择二采总步数方案：6步二采、8步二采或自定义。')
@@ -1833,7 +1867,80 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       : (latentPlanValue === 'custom'
         ? '输入总步数（≥2）；下方调度可留空，Sigma 留空时 Tela 按总步数自动生成。'
         : '必选：请选择 6步二采、8步二采，或自定义总步数。'))
-  const latentPlanSection = draft.kind === 'latent' && latentRecipeValue === 'h3' ? h('div', { className: 'tw-cfg-section' },
+  const latentModeValue = draft.kind === 'latent' ? (String(draft.latentMode || 'split').trim().toLowerCase() || 'split') : 'split'
+  const latentModeChoice = (value, label) => h('label', {
+    key: 'latent-mode-' + value,
+    style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: c.text, fontSize: 12.5 },
+  },
+  h('input', {
+    type: 'radio', name: 'tw-latent-mode', value,
+    checked: latentModeValue === value, disabled: saving,
+    accentColor: c.brand,
+    onChange: () => setLatentMode(value),
+  }), h('span', null, label))
+  const latentModeSection = draft.kind === 'latent' ? h('div', { className: 'tw-cfg-section' },
+    h('div', { className: 'tw-cfg-section-head' },
+      h('div', { className: 'tw-cfg-section-title' }, '潜空间模式'),
+      h('div', { className: 'tw-cfg-section-hint' }, '匹配官方 3D-Conv 与 TaoMate-RefVSR 2K')),
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' } },
+      latentModeChoice('split', '拆步二采（S1+S2）'),
+      latentModeChoice('refine', '精修二采（refine）'),
+      latentModeChoice('upscale_only', '纯放大（不二采）'),
+      latentModeChoice('same_size', '同尺寸精修（免模型）'),
+      latentModeChoice('refvsr', 'TaoMate-RefVSR 2K')),
+    latentModeValue === 'refine' || latentModeValue === 'same_size' || latentModeValue === 'refvsr'
+      ? h('div', { className: 'tw-cfg-grid-2', style: { marginTop: 10 } },
+          field('去噪强度（denoise）', h('input', {
+            className: 'tw-cfg-input', value: draft.latentDenoise || '',
+            placeholder: latentModeValue === 'refvsr' ? '默认 0.5' : '0 < d <= 1',
+            disabled: saving,
+            onChange: (event) => setLatentField('latentDenoise', event.target.value),
+          })),
+          field(latentModeValue === 'refvsr' ? '二采步数（仅 1 或 2）' : '二采步数（可选）', h('input', {
+            className: 'tw-cfg-input', value: draft.latentStepsOverride || '',
+            inputMode: 'numeric',
+            placeholder: latentModeValue === 'refvsr' ? '默认 2（1/2）' : '默认自动',
+            disabled: saving,
+            onChange: (event) => setLatentField('latentStepsOverride', event.target.value),
+          })),
+          field('二采采样器（可选）', h('input', {
+            className: 'tw-cfg-input', value: draft.latentSampler || '',
+            placeholder: latentModeValue === 'refvsr' ? '默认 euler' : '留空跟随默认',
+            disabled: saving,
+            onChange: (event) => setLatentField('latentSampler', event.target.value),
+          })),
+          field('Spark 预热比例（可选）', h('input', {
+            className: 'tw-cfg-input', value: draft.latentSparkWarmup || '',
+            placeholder: '0..1',
+            disabled: saving,
+            onChange: (event) => setLatentField('latentSparkWarmup', event.target.value),
+          })))
+      : (latentModeValue === 'split'
+          ? h('div', { className: 'tw-cfg-grid-2', style: { marginTop: 10 } },
+              field('自定义分割 sigma（可选）', h('input', {
+                className: 'tw-cfg-input', value: draft.latentSplitSigma || '',
+                placeholder: '0 < sigma < 1',
+                disabled: saving,
+                onChange: (event) => setLatentField('latentSplitSigma', event.target.value),
+              })),
+              field('二采采样器（可选）', h('input', {
+                className: 'tw-cfg-input', value: draft.latentSampler || '',
+                placeholder: '留空跟随默认',
+                disabled: saving,
+                onChange: (event) => setLatentField('latentSampler', event.target.value),
+              })))
+          : h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7, marginTop: 8 } },
+              '纯放大仅执行潜空间放大，不做二采去噪；不可与 DWD 适配器同用，但可与 ControlNet 共存。')),
+    latentModeValue === 'same_size'
+      ? h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7, marginTop: 6 } },
+          '同尺寸精修使用 none:denoise=... 免权重原地精修，支持窗口化长视频；请留空潜空间放大器文件。')
+      : null,
+    latentModeValue === 'refvsr'
+      ? h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7, marginTop: 6 } },
+          'TaoMate-RefVSR 2K 通过 spatial_residual 张量自动识别，不要求文件名包含 latent_upscaler；严禁 S1+S2，步数仅允许 1 或 2。')
+      : null)
+    : null
+  const latentPlanSection = draft.kind === 'latent' && latentRecipeValue === 'h3' && latentModeValue === 'split' ? h('div', { className: 'tw-cfg-section' },
     h('div', { className: 'tw-cfg-section-head' },
       h('div', { className: 'tw-cfg-section-title' }, '二采总步数方案'),
       h('div', { className: 'tw-cfg-section-hint' }, '必填；生成页的一采/二采拆分以此总步数为准')),
@@ -1892,6 +1999,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         ? h('div', { className: 'tw-cfg-warning' }, '当前有任务运行：可以编辑或保存未激活的版本；当前使用中的版本要等任务结束后才能修改；新版本也不会自动设为当前。')
         : null,
       latentRecipeSection,
+      latentModeSection,
       latentPlanSection,
       h('div', { className: 'tw-cfg-section' },
         h('div', { className: 'tw-cfg-section-head' },
@@ -1963,7 +2071,12 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       h('div', { className: 'tw-cfg-section-hint' }, '直接填写完整路径，或点右侧按钮选择文件'
         + (pageId === 'fl' || pageId === 'ref'
           ? '；请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA' : ''))),
-        roles.map((item) => roleField(item))),
+        roles.map((item) => {
+          const dynamicReq = (draft.kind === 'latent' && item.role === 'latentUpscaler')
+            ? latentModeValue !== 'same_size'
+            : item.required
+          return roleField(Object.assign({}, item, { required: dynamicReq }))
+        })),
       loraSection,
       paramSection,
       ideogramScheduleSection,

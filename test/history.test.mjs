@@ -7,6 +7,7 @@ import { Readable } from 'node:stream'
 import { createServerContext, sendJson, readJsonBody } from '../src/server/context.js'
 import { createRoutes as createMediaRoutes } from '../src/server/routes/media-routes.js'
 import { createRoutes as createWorkflowRoutes } from '../src/server/routes/workflow-routes.js'
+import { createUpscaleService } from '../src/server/upscale.js'
 import {
   HISTORY_LIMIT,
   roundSeconds,
@@ -312,18 +313,8 @@ test('media-routes cleans library.json on delete and workflow-routes guards upsc
       probeAudio: async () => null,
       probeClip: async () => null,
     }
-    const upscales = new Map()
-    ctx.services.upscale = {
-      upscales,
-      upscaleQueue: [],
-      findRelayVae: () => '',
-      findUpscalers: async () => [],
-      startUpscale: async () => ({}),
-      upscaleSnapshot: () => [],
-      clearFinishedUpscales: () => 0,
-      enqueueUpscales: async () => ({}),
-      pumpUpscale: () => undefined,
-    }
+    ctx.services.upscale = createUpscaleService(ctx)
+    const upscales = ctx.services.upscale.upscales
     ctx.services.configStore = { readConfig: async () => ({}) }
     ctx.services.modelConfig = { pageConfigFor: () => null, pageVersionFor: () => null, validateVersion: async () => ({ ok: true }) }
     ctx.services.promptProfiles = { resolvePromptProfile: async () => null }

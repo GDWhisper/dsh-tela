@@ -34,6 +34,14 @@ import {
 } from './lora-rules.js'
 import { isTerminalJobStatus } from './job-cancel.js'
 import {
+  parseRelayVsrMetaFactor,
+  hasSpatialResidualTensorKeys,
+  isPreQuantInt8Filename,
+  validateUpscaleModifiers,
+  normaliseLatentMode,
+  validateLatentConfig,
+} from './upscale-rules.js'
+import {
   checkInferenceRules,
   extraArgsInferenceParams,
   presetLinesToParams,
@@ -495,8 +503,34 @@ export function createModelConfigService(ctx) {
     let latentPlan = ''
     let latentCustomSteps = ''
     let latentRecipe = ''
+    let latentMode = ''
+    let latentDenoise = ''
+    let latentStepsOverride = ''
+    let latentSplitSigma = ''
+    let latentSampler = ''
+    let latentSparkWarmup = ''
     let dwdSteps = ''
     if (kind === 'latent') {
+      latentMode = normaliseLatentMode(source.latentMode) || 'split'
+      latentDenoise = source.latentDenoise === undefined || source.latentDenoise === null ? '' : String(source.latentDenoise).trim()
+      latentStepsOverride = source.latentStepsOverride === undefined || source.latentStepsOverride === null ? '' : String(source.latentStepsOverride).trim()
+      latentSplitSigma = source.latentSplitSigma === undefined || source.latentSplitSigma === null ? '' : String(source.latentSplitSigma).trim()
+      latentSampler = source.latentSampler === undefined || source.latentSampler === null ? '' : String(source.latentSampler).trim().toLowerCase()
+      latentSparkWarmup = source.latentSparkWarmup === undefined || source.latentSparkWarmup === null ? '' : String(source.latentSparkWarmup).trim()
+      if (latentMode === 'same_size') {
+        files.latentUpscaler = ''
+      }
+      if (latentMode === 'split' || latentMode === 'upscale_only') {
+        latentDenoise = ''
+        latentStepsOverride = ''
+      }
+      if (latentMode === 'upscale_only') {
+        latentSampler = ''
+        latentSparkWarmup = ''
+      }
+      if (latentMode !== 'split') {
+        latentSplitSigma = ''
+      }
       if (Object.prototype.hasOwnProperty.call(source, 'latentPlan')) {
         latentPlan = services.engine.normaliseLatentPlan(source.latentPlan)
         latentCustomSteps = String(source.latentCustomSteps === undefined
@@ -625,6 +659,12 @@ export function createModelConfigService(ctx) {
       latentPlan,
       latentCustomSteps,
       latentRecipe,
+      latentMode,
+      latentDenoise,
+      latentStepsOverride,
+      latentSplitSigma,
+      latentSampler,
+      latentSparkWarmup,
       dwdSteps,
       scheduleMode,
       confirmations,
@@ -690,7 +730,10 @@ export function createModelConfigService(ctx) {
     } else if (pageId === 'imgedit' || pageId === 'repaint') {
       roles = ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
     } else if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
-      roles = ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+      const lMode = normaliseLatentMode(version.latentMode) || 'split'
+      roles = lMode === 'same_size'
+        ? ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+        : ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
     } else if (pageId === 'fl' && version.kind === 'dwd') {
       roles = ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
     } else {
@@ -1308,6 +1351,15 @@ export function createModelConfigService(ctx) {
         stats: { size: info.size, mtimeMs: info.mtimeMs },
       })
     }
+    if (info.ok && role === 'latentUpscaler' && hasSpatialResidualTensorKeys(info.tensorKeys)) {
+      return Object.assign(base, {
+        state: 'ok',
+        value: path.basename(file),
+        title: file,
+        isRefVsr: true,
+        stats: { size: info.size, mtimeMs: info.mtimeMs },
+      })
+    }
     const recognition = recogniseFileRole(pageId, version, role, file)
     if (recognition.state === 'wrong') {
       return Object.assign(base, {
@@ -1481,7 +1533,10 @@ export function createModelConfigService(ctx) {
         }
       }
     }
+    const globalConfig = await services.configStore.readConfig().catch(() => ({}))
+    const globalExtraArgs = globalConfig && globalConfig.engineOptions ? globalConfig.engineOptions.extraArgs : ''
     if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+      const lMode = normaliseLatentMode(version.latentMode) || 'split'
       const recipe = services.engine.normaliseLatentRecipe(version.latentRecipe)
       const plan = services.engine.normaliseLatentPlan(version.latentPlan)
       const planCustomText = String(version.latentCustomSteps === undefined
@@ -1489,6 +1544,12 @@ export function createModelConfigService(ctx) {
       const planSteps = services.engine.latentPlanTotal(version)
       const knotsText = services.engine.latentKnotsText(version)
       const knotsOk = !knotsText || knotsValid(knotsText)
+      const luPath = version.files && version.files.latentUpscaler ? String(version.files.latentUpscaler).trim() : ''
+      let hasSpatialResidual = false
+      if (luPath && existsSync(luPath)) {
+        const luInfo = await inspectSafetensors(luPath)
+        if (luInfo.ok && hasSpatialResidualTensorKeys(luInfo.tensorKeys)) hasSpatialResidual = true
+      }
       if (!recipe) {
         errors.push({
           role: 'latentRecipe',
@@ -1497,7 +1558,7 @@ export function createModelConfigService(ctx) {
           path: '',
         })
       }
-      if (recipe === 'pika' && plan !== '6') {
+      if (recipe === 'pika' && lMode === 'split' && plan !== '6') {
         errors.push({
           role: 'latentRecipe',
           roleLabel: '二采配方',
@@ -1505,7 +1566,7 @@ export function createModelConfigService(ctx) {
           path: '',
         })
       }
-      if (!plan) {
+      if (lMode === 'split' && !plan) {
         errors.push({
           role: 'latentSteps',
           roleLabel: '二采步数方案',
@@ -1513,7 +1574,7 @@ export function createModelConfigService(ctx) {
           path: '',
         })
       }
-      if (plan === 'custom') {
+      if (lMode === 'split' && plan === 'custom') {
         const customNumber = Number(planCustomText)
         if (!/^\d+$/.test(planCustomText) || !Number.isInteger(customNumber)
           || customNumber < 2 || customNumber > 2147483647) {
@@ -1533,7 +1594,7 @@ export function createModelConfigService(ctx) {
           path: '',
         })
       }
-      if (knotsOk && knotsText && planSteps >= 2) {
+      if (lMode === 'split' && knotsOk && knotsText && planSteps >= 2) {
         const normalized = normalizeKnotText(knotsText)
         const sigmaSteps = normalized ? normalized.split(',').length - 1 : 0
         if (sigmaSteps !== planSteps) {
@@ -1546,7 +1607,7 @@ export function createModelConfigService(ctx) {
           })
         }
       }
-      if (recipe !== 'pika' && plan === '8') {
+      if (lMode === 'split' && recipe !== 'pika' && plan === '8') {
         warnings.push({
           role: 'latentSteps',
           roleLabel: '二采步数方案',
@@ -1555,9 +1616,41 @@ export function createModelConfigService(ctx) {
           path: '',
         })
       }
+      const modeCheck = validateLatentConfig({
+        mode: lMode,
+        hasSpatialResidual,
+        file: luPath,
+        folderOk: !luPath || path.basename(path.dirname(luPath)).toLowerCase() === LATENT_UPSCALER_FOLDER,
+        exists: !luPath || existsSync(luPath),
+        splitSigma: version.latentSplitSigma || null,
+        totalSteps: lMode === 'split' ? planSteps : 2,
+        denoise: version.latentDenoise || null,
+        steps: version.latentStepsOverride || null,
+        sampler: version.latentSampler || '',
+        sparkWarmup: version.latentSparkWarmup || null,
+        hasWindowFrames: Number(
+          (extraArgsInferenceParams(globalExtraArgs)['window-frames'] !== undefined
+            ? extraArgsInferenceParams(globalExtraArgs)['window-frames']
+            : (version.params && version.params['window-frames'])) || 0,
+        ) > 0,
+        hasSpectral: ['on', 'speed'].includes(String((version.params && version.params.spectral) || '').trim().toLowerCase()),
+        hasControlnet: Boolean(version.params && String(version.params.controlnet || '').trim() && String(version.params.controlnet || '').trim().toLowerCase() !== 'none'),
+      })
+      for (const msg of modeCheck.errors) {
+        if (results.latentUpscaler && luPath && (hasSpatialResidual || /潜空间放大器|TaoMate-RefVSR/.test(msg))) {
+          results.latentUpscaler.state = 'invalid'
+          results.latentUpscaler.message = msg
+          const ci = confirmRequired.findIndex((item) => item.role === 'latentUpscaler')
+          if (ci >= 0) confirmRequired.splice(ci, 1)
+        }
+        if (!errors.some((item) => item.message === msg)) {
+          errors.push({ role: 'latentUpscaler', roleLabel: '潜空间放大器', message: msg, path: luPath })
+        }
+      }
+      for (const msg of modeCheck.warnings) {
+        warnings.push({ role: 'latentUpscaler', roleLabel: '潜空间放大器', message: msg, path: luPath })
+      }
     }
-    const globalConfig = await services.configStore.readConfig().catch(() => ({}))
-    const globalExtraArgs = globalConfig && globalConfig.engineOptions ? globalConfig.engineOptions.extraArgs : ''
     if (pageId === 'fl' && (version.kind === 'dwd' || version.kind === 'pih3')) {
       const addDwdError = (role, roleLabel, message, path = '') => {
         errors.push({ role, roleLabel, message, path })
@@ -1687,8 +1780,11 @@ export function createModelConfigService(ctx) {
     // Upscaler and its VAE are a pair; a mismatch would only fail after model
     // loading, so catch it before the engine is allowed to start.
     if (pageId === 'upscale') {
-      const up = results.upscaler && results.upscaler.path ? path.basename(results.upscaler.path).toLowerCase() : ''
-      const vae = results.upscalerVae && results.upscalerVae.path ? path.basename(results.upscalerVae.path).toLowerCase() : ''
+      const upPath = results.upscaler && results.upscaler.path ? results.upscaler.path : ''
+      const vaePath = results.upscalerVae && results.upscalerVae.path ? results.upscalerVae.path : ''
+      const up = upPath ? path.basename(upPath).toLowerCase() : ''
+      const vae = vaePath ? path.basename(vaePath).toLowerCase() : ''
+      const upFamily = services.upscale.upscaleFamilyOf(version.kind, version.name, up, vae)
       if (up && vae) {
         const upScale = services.upscale.upscaleScaleDetected(up)
         const vaeScale = services.upscale.upscaleScaleDetected(vae)
@@ -1699,6 +1795,33 @@ export function createModelConfigService(ctx) {
           results.upscaler.state = 'invalid'
           results.upscaler.message = message
           addMessage(errors, 'upscaler', message)
+        }
+      }
+      if (upFamily === 'relayvsr' && (upPath || vaePath)) {
+        const upInfo = upPath && existsSync(upPath) ? await inspectSafetensors(upPath) : null
+        const vaeInfo = vaePath && existsSync(vaePath) ? await inspectSafetensors(vaePath) : null
+        const ditFactor = upInfo && upInfo.ok ? parseRelayVsrMetaFactor(upInfo.metadata) : 0
+        const vaeFactor = vaeInfo && vaeInfo.ok ? parseRelayVsrMetaFactor(vaeInfo.metadata) : 0
+        if (ditFactor || vaeFactor) {
+          const check = validateUpscaleModifiers('relayvsr', { scale: ditFactor || vaeFactor || 2 }, {
+            ditFactor,
+            vaeFactor,
+            isPreQuantInt8: isPreQuantInt8Filename(upPath),
+          })
+          if (!check.ok) {
+            for (const msg of check.errors) {
+              if (!errors.some((item) => item.message === msg)) {
+                results.upscaler.state = 'invalid'
+                results.upscaler.message = msg
+                for (const targetList of [confirmRequired, warnings]) {
+                  for (let i = targetList.length - 1; i >= 0; i -= 1) {
+                    if (targetList[i].role === 'upscaler') targetList.splice(i, 1)
+                  }
+                }
+                addMessage(errors, 'upscaler', msg)
+              }
+            }
+          }
         }
       }
     }
@@ -2018,6 +2141,7 @@ export function createModelConfigService(ctx) {
           versionName: '',
           kind: '',
           latentSteps: null,
+          latentMode: '',
           fingerprint: '',
           migrationPending: false,
           visibleOk: false,
@@ -2040,6 +2164,7 @@ export function createModelConfigService(ctx) {
           versionName: version.name,
           kind: version.kind,
           latentSteps: version.kind === 'latent' ? services.engine.latentStepCount(version) : null,
+          latentMode: version.kind === 'latent' ? (normaliseLatentMode(version.latentMode) || 'split') : '',
           fingerprint: services.engine.versionFingerprint(pageId, version),
         migrationPending: validation.migrationPending,
         visibleOk: validation.visibleOk,
@@ -2129,6 +2254,26 @@ export function createModelConfigService(ctx) {
               walked.set(walkKey, files)
             }
             for (const file of files) add(role, file)
+          }
+        }
+        // TaoMate-RefVSR weights often omit "latent_upscaler" in their filename
+        // (e.g. upsampler.safetensors) and are identified by spatial_residual tensors.
+        const latentDir = path.join(root, LATENT_UPSCALER_FOLDER)
+        const latentFiles = walked.get(path.resolve(latentDir).toLowerCase()) || []
+        for (const file of latentFiles) {
+          if (classifyCandidate('latentUpscaler', file)) continue
+          const key = path.resolve(file).toLowerCase()
+          if (!seenByRole.has('latentUpscaler')) seenByRole.set('latentUpscaler', new Set())
+          if (seenByRole.get('latentUpscaler').has(key)) continue
+          const info = await inspectSafetensors(file)
+          if (info.ok && hasSpatialResidualTensorKeys(info.tensorKeys)) {
+            seenByRole.get('latentUpscaler').add(key)
+            out.latentUpscaler.push({
+              name: path.basename(file),
+              path: file,
+              bytes: info.size || 0,
+              isRefVsr: true,
+            })
           }
         }
       }
@@ -2449,6 +2594,7 @@ export function createModelConfigService(ctx) {
     CANDIDATE_ROLES,
     LATENT_UPSCALER_FOLDER,
     LATENT_DEFAULT_STEPS,
+    inspectSafetensors,
     walkSafetensors,
     listSafetensors,
     normalizeKnotText,

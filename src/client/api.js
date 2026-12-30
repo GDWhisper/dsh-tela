@@ -424,7 +424,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'textEncoder', required: true },
       { role: 'videoVae', required: true },
       { role: 'audioVae', required: true },
-      { role: 'latentUpscaler', required: true },
+      { role: 'latentUpscaler', required: false },
       { role: 'platoKey', required: false },
     ]
   }

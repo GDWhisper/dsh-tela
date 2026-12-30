@@ -13,7 +13,7 @@ export function createRoutes(ctx) {
     health, submitJob, cancelVideoJob, executeImageWork,
     startEngine, versionFingerprint, resolveResources, resolveEngineOptions,
   } = services.engine
-  const { upscales, upscaleQueue, findRelayVae, findUpscalers, startUpscale, upscaleSnapshot, clearFinishedUpscales, enqueueUpscales, pumpUpscale } = services.upscale
+  const { upscales, upscaleQueue, findRelayVae, findUpscalers, upscaleVersionsPayload, startUpscale, cancelUpscale, upscaleSnapshot, clearFinishedUpscales, enqueueUpscales, pumpUpscale } = services.upscale
   const { longFilm, longFilmSnapshot, startLongFilm, cancelLongFilm } = services.longfilm
   const { pageConfigFor, pageVersionFor, validateVersion, PAGE_DEFS } = services.modelConfig
   const { resolvePromptProfile } = services.promptProfiles
@@ -357,8 +357,12 @@ export function createRoutes(ctx) {
       const upscalePage = pageConfigFor(config, 'upscale')
       const active = pageVersionFor(config, 'upscale', upscalePage && upscalePage.activeVersionId)
       const vaePath = (active && active.files && active.files.upscalerVae) || findRelayVae(2) || ''
+      const versions = typeof upscaleVersionsPayload === 'function'
+        ? await upscaleVersionsPayload(config)
+        : []
       return sendJson(res, 200, {
         items: await findUpscalers(),
+        versions,
         vae: {
           path: vaePath,
           expected: vaePath,
@@ -376,6 +380,10 @@ export function createRoutes(ctx) {
       try {
         const started = await enqueueUpscales({
           sources: body.sources || body.source,
+          modelId: body.modelId || body.versionId || '',
+          scale: body.scale,
+          modifiers: body.modifiers || body.options || null,
+          mode: body.mode || 'auto',
         })
         return sendJson(res, 200, started)
       } catch (error) {
@@ -418,43 +426,13 @@ export function createRoutes(ctx) {
 
     if (sub === '/upscale/cancel' && method === 'POST') {
       const body = await readJsonBody(req)
-      const record = upscales.get(String(body.id || ''))
-      if (!record) return sendJson(res, 404, { error: '没有这条超分任务' })
-      if (record.status === 'orphan') {
-        return sendJson(res, 409, { error: '这是上次会话遗留的进程，面板无法取消：请在任务管理器结束 tela.exe' })
+      try {
+        const result = await cancelUpscale(String(body.id || ''))
+        if (!result) return sendJson(res, 404, { error: '没有这条超分任务' })
+        return sendJson(res, 200, result)
+      } catch (error) {
+        return sendJson(res, error.status || 500, { error: String((error && error.message) || error) })
       }
-      if (record.status === 'done' || record.status === 'failed') {
-        return sendJson(res, 409, { error: '超分任务已结束' })
-      }
-      if (record.child) {
-        try { record.child.kill() } catch { /* already gone */ }
-      }
-      record.cancelled = true
-      record.status = 'failed'
-      record.error = '已取消'
-      if (!record.child && services.history) {
-        const now = Date.now()
-        const elapsedMs = Math.max(0, now - (record.startedAt || now))
-        services.history.recordHistory({
-          id: record.id,
-          kind: 'upscale',
-          pageId: 'upscale',
-          mode: record.kind || '',
-          status: 'cancelled',
-          name: path.basename(record.source || ''),
-          source: path.basename(record.source || ''),
-          model: record.model || '',
-          params: { scale: record.scale, mediaKind: record.kind },
-          createdAt: record.createdAt || record.startedAt || now,
-          startedAt: record.startedAt || now,
-          completedAt: now,
-          elapsedMs,
-          elapsedS: Number((elapsedMs / 1000).toFixed(1)),
-          error: '已取消',
-        }).catch(() => undefined)
-      }
-      pushState(true)
-      return sendJson(res, 200, { id: record.id, status: record.status })
     }
 
     return false
