@@ -66,6 +66,9 @@ import {
   normalizeSize,
   resolveLatentSplit,
   call,
+  PROMPT_REQUEST_TIMEOUT_MS,
+  buildPromptFeedback,
+  formatPromptError,
   uploadWithProgress,
 } from './api.js'
 import {
@@ -101,6 +104,7 @@ import {
   getStreamHealth,
 } from './status-store.js'
 import { PromptManagerModal, ImagePromptTemplateModal } from './modals/prompt-modals.js'
+import { PromptFeedbackBanner } from './components/prompt-feedback.js'
 import { ModelConfigHomeModal } from './modals/model-config-home-modal.js'
 import { ModelConfigModal } from './modals/model-config-modal.js'
 import { TelaImageToolView } from './tool-views/image-tool-view.js'
@@ -524,6 +528,7 @@ return Boolean(
   const [remakePinsOpen, setRemakePinsOpen] = React.useState(false)
   const [remakeActiveRef, setRemakeActiveRef] = React.useState(null)
   const [remakePromptBusy, setRemakePromptBusy] = React.useState(false)
+  const [remakePromptFeedback, setRemakePromptFeedback] = React.useState(null)
   // Output = aspect × megapixels; the concrete WxH is computed from both.
   const [remakeAspect, setRemakeAspect] = React.useState(() => readRemakeDraft().aspect || 'auto')
   const [remakeMP, setRemakeMP] = React.useState(() => readRemakeDraft().mp || '0.38')
@@ -667,6 +672,7 @@ return Boolean(
   const [imageTextPromptSettings, setImageTextPromptSettings] = React.useState(() => readImagePromptSettings().text)
   const [imageEditPromptSettings, setImageEditPromptSettings] = React.useState(() => readImagePromptSettings().edit)
   const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = React.useState(() => readImagePromptSettings().redraw)
+  const [imagePromptFeedback, setImagePromptFeedback] = React.useState({})
   const [imageTemplateManager, setImageTemplateManager] = React.useState(null)
   const [imageResults, setImageResults] = React.useState(() => readImageResults())
   const [longForm, setLongForm] = React.useState(() => {
@@ -706,6 +712,7 @@ return Boolean(
     } catch { return fallback }
   })
   const [longPromptBusy, setLongPromptBusy] = React.useState(false)
+  const [longPromptFeedback, setLongPromptFeedback] = React.useState(null)
   React.useEffect(() => {
     try {
       window.localStorage.setItem(LONG_KEY, JSON.stringify({
@@ -777,6 +784,8 @@ return Boolean(
   const [remakeUpload, setRemakeUpload] = React.useState(null)
   const columnRef = React.useRef(null)
   const [promptBusy, setPromptBusy] = React.useState(null)
+  const [promptFeedbackByShot, setPromptFeedbackByShot] = React.useState({})
+  const liveShotIdsRef = React.useRef(new Set())
   const [undoMap, setUndoMap] = React.useState({})
   const [checkingUpdate, setCheckingUpdate] = React.useState(false)
   const [updateInfo, setUpdateInfo] = React.useState(null)
@@ -824,23 +833,26 @@ return Boolean(
   const [page, setPage] = React.useState(1)
   const [pageInfo, setPageInfo] = React.useState({ page: 1, pages: 1, total: 0 })
 
+  const logClientError = (text) => {
+    fetch(API + '/diag', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'client error: ' + String(text).slice(0, 600) }),
+    }).catch(() => undefined)
+  }
+
   // One transient surface for every message, so nothing shifts the page.
   const flash = (text, tone) => {
     setToast({ text, tone: tone || c.ok })
     // Errors also go to the Host log: the toast is transient and a screenshot
     // is a poor debugging channel.
-    if (tone === c.error) {
-      fetch(API + '/diag', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: 'client error: ' + String(text).slice(0, 600) }),
-      }).catch(() => undefined)
-    }
+    if (tone === c.error) logClientError(text)
   }
 
   React.useEffect(() => {
     if (!toast) return undefined
-    const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6000 : 2600)
+    const delay = toast.tone === c.error ? 10000 : (toast.tone === c.warn ? 6000 : 2600)
+    const timer = setTimeout(() => setToast(null), delay)
     return () => clearTimeout(timer)
   }, [toast])
   const devMode = useDeveloperMode({ flash })
@@ -1179,10 +1191,27 @@ return Boolean(
   const clearDimsKey = (key, expectedFile) => {
     setDims((prev) => clearSlotDims(prev, key, expectedFile))
   }
+  React.useEffect(() => {
+    const ids = new Set()
+    for (const group of ['fl', 'ref']) {
+      const list = drafts && drafts[group] && Array.isArray(drafts[group].shots) ? drafts[group].shots : []
+      for (const s of list) {
+        if (s && s.id) ids.add(s.id)
+      }
+    }
+    liveShotIdsRef.current = ids
+  }, [drafts])
+
   const removeShot = (id) => {
     if (form.shots.length <= 1) return
     if (slot && slot.shotId === id) setSlot(null)
     setDims((prev) => clearShotDims(prev, id))
+    setPromptFeedbackByShot((prev) => {
+      if (!prev || !prev[id]) return prev
+      const next = Object.assign({}, prev)
+      delete next[id]
+      return next
+    })
     setForm((prev) => (prev.shots.length <= 1
       ? prev
       : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) })))
@@ -1324,7 +1353,7 @@ return Boolean(
     }
   }, [refresh])
 
-  const run = async (fn) => {
+  const run = async (fn, opts) => {
     setBusy(true)
     try { await fn() } catch (error) {
       const payload = error && error.payload
@@ -1337,7 +1366,9 @@ return Boolean(
         })
       } else {
         const at = new Date().toLocaleTimeString()
-        flash(at + ' · ' + translateString(String(error.message || error), false), c.error)
+        const text = at + ' · ' + translateString(String(error.message || error), false)
+        if (opts && opts.suppressErrorToast) logClientError(text)
+        else flash(text, c.error)
       }
     } finally {
       setBusy(false)
@@ -2145,6 +2176,10 @@ return Boolean(
     setImageEditPromptUndo('')
     setImageRedrawPromptBusy(false)
     setImageRedrawPromptUndo('')
+    setImagePromptFeedback({})
+    setRemakePromptFeedback(null)
+    setLongPromptFeedback(null)
+    setPromptFeedbackByShot({})
     setImageAspect('1:1')
     setImageMP('4')
     setImageSeed('-1')
@@ -2748,27 +2783,31 @@ return Boolean(
   })
 
   const longWriteSegments = (withFirst) => run(async () => {
+    const en = uiLang === 'en'
     const idea = String(longForm.idea || '').trim()
     if (!withFirst && !idea) {
-      flash(uiLang === 'en'
+      const msg = en
         ? 'Write the overall story idea first.'
-        : '先在「整体想法」里写一句或一段故事', c.warn)
+        : '先在「整体想法」里写一句或一段故事'
+      setLongPromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
       return
     }
     if (withFirst && !String(longForm.first || '').trim()) {
-      flash(uiLang === 'en'
+      const msg = en
         ? 'Upload the first frame for clip 1 first, or use the text-only plan.'
-        : '先上传「第 1 段首帧」，或者改用纯文字规划', c.warn)
+        : '先上传「第 1 段首帧」，或者改用纯文字规划'
+      setLongPromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
       return
     }
+    setLongPromptFeedback(null)
     setLongPromptBusy(true)
     try {
       const out = await call('POST', '/long-video/plan', {
         mode: withFirst ? 'firstframe' : 'text',
         idea,
         first: withFirst ? longForm.first : '',
-        language: uiLang === 'en' ? 'en' : 'zh',
-      })
+        language: en ? 'en' : 'zh',
+      }, { timeoutMs: PROMPT_REQUEST_TIMEOUT_MS })
       const plan = out.plan
       const planSegments = plan && Array.isArray(plan.segments) ? plan.segments : []
       const totalFrames = planSegments.reduce((sum, segment) => sum + (Number(segment.frames) || 0), 0)
@@ -2776,14 +2815,17 @@ return Boolean(
         plan,
         planMode: out.mode === 'firstframe' ? 'firstframe' : 'text',
       }))
-      flash(uiLang === 'en'
+      flash(en
         ? 'AI plan ready: ' + planSegments.length + ' clips · ' + (totalFrames / 24).toFixed(2) + ' s total; review it, then start generation.'
         : 'AI 计划已生成：' + planSegments.length + ' 段 · 总时长约 ' + (totalFrames / 24).toFixed(2) + ' 秒；检查后开始生成',
       c.ok)
+    } catch (error) {
+      setLongPromptFeedback(formatPromptError(error, { lang: uiLang }))
+      throw error
     } finally {
       setLongPromptBusy(false)
     }
-  })
+  }, { suppressErrorToast: true })
 
   const splitLongMaster = () => {
     try {
@@ -3199,16 +3241,33 @@ return Boolean(
   // Two different jobs on the same box: `format` only restructures and
   // translates what is already written; `expand` invents the missing detail.
   const runPrompt = (shot, mode, pipeline) => run(async () => {
+    const en = uiLang === 'en'
+    const setShotFeedback = (next) => {
+      if (next && !liveShotIdsRef.current.has(shot.id)) return
+      setPromptFeedbackByShot((prev) => {
+        if (!next) {
+          if (!prev || !prev[shot.id]) return prev
+          const copy = Object.assign({}, prev)
+          delete copy[shot.id]
+          return copy
+        }
+        return Object.assign({}, prev, { [shot.id]: next })
+      })
+    }
     const idea = shot.prompt.trim()
     if (!idea) {
-      throw new Error(mode === 'format'
-        ? '先把要转换的文字写进提示词框'
-        : '先在提示词框里写一句话，比如「两个人在夕阳下接吻」')
+      const msg = mode === 'format'
+        ? (en ? 'Enter the text to format in the prompt box first.' : '先把要转换的文字写进提示词框')
+        : (en ? 'Write a short idea in the prompt box first.' : '先在提示词框里写一句话，比如「两个人在夕阳下接吻」')
+      setShotFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
+      return
     }
+    setShotFeedback(null)
     setPromptBusy({ shotId: shot.id, mode })
     try {
       const request = {
         idea, seconds: framesFor(shot) / FPS, mode,
+        language: en ? 'en' : 'zh',
         first: shot.first || '', last: shot.last || '',
         // The tab id is 'ref'; the Host wants the pipeline name.
         pipeline: (pipeline === 'ref' || pipeline === 'ref2va') ? 'ref2va' : 'fl2va',
@@ -3234,20 +3293,29 @@ return Boolean(
         const promptGroup = (pipeline === 'ref' || pipeline === 'ref2va') ? 'ref' : 'fl'
         request.promptProfileId = activePromptProfile(promptGroup).id
       }
-      const out = await call('POST', '/prompt', request)
+      const out = await call('POST', '/prompt', request, { timeoutMs: PROMPT_REQUEST_TIMEOUT_MS })
+      if (!out || typeof out.text !== 'string' || !out.text.trim()) {
+        throw new Error(en ? 'The model returned no prompt content.' : '模型没有返回内容')
+      }
       setUndoMap((prev) => Object.assign({}, prev, { [shot.id]: shot.prompt }))
       patchShot(shot.id, { prompt: out.text })
+      const noteText = typeof out.note === 'string' && out.note.trim() ? out.note.trim() : ''
+      if (noteText) {
+        setShotFeedback(buildPromptFeedback({ tone: 'warn', text: noteText }))
+      }
       flash(
         (mode === 'format' ? '已转成 H3 格式 · ' : '已扩写 · ') + (out.model || '模型')
           + (out.profileName ? ' · ' + out.profileName : '')
-          + (out.images ? ' · 读取 ' + out.images + ' 张图/帧' : ' · 未读取任何图片')
-          + (out.note ? ' · ' + out.note : ''),
-        (out.note || !out.images) ? c.warn : c.ok,
+          + (out.images ? ' · 读取 ' + out.images + ' 张图/帧' : ' · 未读取任何图片'),
+        (noteText || !out.images) ? c.warn : c.ok,
       )
+    } catch (error) {
+      setShotFeedback(formatPromptError(error, { lang: uiLang }))
+      throw error
     } finally {
       setPromptBusy(null)
     }
-  })
+  }, { suppressErrorToast: true })
 
   // Read-only: never replaces the binary, just compares versions.
   const checkUpdate = () => run(async () => {
@@ -3725,20 +3793,20 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     imageEditMP, imageEditName, imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings,
     imageEditPromptUndo, imageEditSeed, imageEditSources, imageField, imageMP, imageName,
     imageEditSnapback, imageOutputQuality,
-    imagePageInfo, imageOutcomes, imageProgress, imagePrompt, imagePromptBusy, imagePromptUndo, imageRedrawCount,
+    imagePageInfo, imageOutcomes, imageProgress, imagePrompt, imagePromptBusy, imagePromptFeedback, imagePromptUndo, imageRedrawCount,
     imageRedrawDenoise, imageRedrawDims, imageRedrawFacefix, imageRedrawFocus, imageRedrawMask,
     imageRedrawMaskDims, imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert,
     imageRedrawName, imageRedrawPrompt, imageRedrawPromptBusy, imageRedrawPromptSettings,
     imageRedrawPromptUndo, imageRedrawRefs, imageRedrawSeed, imageRedrawSource, imageResults,
     imageSeed, imageSelected, imageTextPromptSettings, llmModal, loadAllImagesForUpscale,
-    loadLlmModalData, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot,
+    loadLlmModalData, longFilmInfo, longFilmJob, longForm, longPromptBusy, longPromptFeedback, longShotOf, longSlot,
     longWriteSegments, modelPages, moveLongSegment, mpFor, nextLlmRowKey, openImageTemplateManager,
     openPresetForm, openPromptManager, openRedrawMaskEditor, outputs, pageInfo, pageSelected,
-    pager, patchLongSegment, patchShot, presetDrafts, presetForm, presetTextEncoder, promptBusy,
+    pager, patchLongSegment, patchShot, presetDrafts, presetForm, presetTextEncoder, promptBusy, promptFeedbackByShot,
     promptProfilesForGroup, refresh, remakeActiveRef, remakeAspect, remakeBase, remakeBaseAt,
     remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH,
     remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt,
-    remakePromptBusy, remakeRefs, remakeRefmods, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
+    remakePromptBusy, remakePromptFeedback, remakeRefs, remakeRefmods, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
     remakeUpload, removeImageEditSlot, removeImageRedrawRefSlot, removeLongSegment, removeShot,
     renderTaskPanel, replaceImageEditRef, replaceImageRedrawRef, run, runPrompt,
     saveCustomProvider, saveLlmSelection, savePresetForm, saveSettings, sceneActiveRef,
@@ -3748,19 +3816,19 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageMP, setImageName,
     setImageEditSnapback, setImageOutputQuality,
-    setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptFeedback, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
     setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
     setImageRedrawPromptBusy, setImageRedrawPromptSettings, setImageRedrawPromptUndo,
     setImageRedrawSeed, setImageRedrawSource, setImageResults, setImageSeed, setImageSelected,
-    setImageTextPromptSettings, setLlmDeleteConfirm, setLlmModal, setLongForm, setLongSegmentCount,
+    setImageTextPromptSettings, setLlmDeleteConfirm, setLlmModal, setLongForm, setLongPromptFeedback, setLongSegmentCount,
     setLongSlot, setMergeList, setMetaDetail, setPendingImageDelete, setPlaying, setPresetForm,
     historyRefreshTick,
     setPresetTextEncoder, setRemakeActiveRef, setRemakeAspect, setRemakeBase, setRemakeBaseAt,
     setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps, setRemakeGuideFrames, setRemakeGuideH,
     setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea, setRemakeMP, setRemakePinsOpen,
-    setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeRefmods, setRemakeSkillNotes, setRemakeTool,
+    setPromptFeedbackByShot, setRemakePrompt, setRemakePromptBusy, setRemakePromptFeedback, setRemakeRefs, setRemakeRefmods, setRemakeSkillNotes, setRemakeTool,
     setRemakeToolResult, setRemakeUpload, setSceneActiveRef, setSceneAspect, setSceneFps,
     setSceneFrames, setSceneGuide, setSceneMP, setScenePrompt, setScenePxH, setScenePxW,
     setSceneRefs, setSceneSeconds, setSceneUpload, setSelected, setSettingsForm, setTab,
@@ -4289,7 +4357,18 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       style: {
         minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere',
       },
-    }, toast.text)) : null,
+    }, toast.text),
+    toast.tone === c.error || toast.tone === c.warn ? h('button', {
+      type: 'button',
+      onClick: () => setToast(null),
+      'aria-label': uiLang === 'en' ? 'Dismiss message' : '关闭提示',
+      title: uiLang === 'en' ? 'Dismiss' : '关闭',
+      style: {
+        flex: '0 0 auto', width: 22, height: 22, padding: 0, border: 'none', borderRadius: 6,
+        background: 'transparent', color: c.text2, fontSize: 16, lineHeight: '22px',
+        cursor: 'pointer', textAlign: 'center', marginLeft: 2,
+      },
+    }, '×') : null) : null,
     ) : null,
     playing ? h(VideoModal, {
       key: playing.url,

@@ -5,6 +5,7 @@ import { classifyRefMediaExt, validateRefSizeModifier, normalizeRefWindowSpec, v
 import { button, field, input } from '../components/primitives.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
+import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 import { AudioSlot } from '../components/media-slots.js'
 import { EcologyShotBar } from '../components/ecology-controls.js'
 import { VideoEditShotBar } from '../components/video-edit-controls.js'
@@ -13,8 +14,8 @@ export function createShotTabRenderers(ctx) {
   const {
     acceptAudio, activePromptProfile, addShot, audioPanelsOpen, busy, changePromptProfile, engine,
     estimate, form, framesFor, imageField, modelPages, mpFor, openPromptManager, patchShot,
-    promptBusy, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen,
-    setPlaying, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta,
+    promptBusy, promptFeedbackByShot, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen,
+    setPlaying, setPromptFeedbackByShot, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta,
     workInProgress,
   } = ctx
 
@@ -442,6 +443,15 @@ export function createShotTabRenderers(ctx) {
             flex: 1, minHeight: 224, padding: '10px 12px', fontSize: 13,
             fontFamily: mono, resize: 'vertical', boxSizing: 'border-box',
           },
+        }),
+        h(PromptFeedbackBanner, {
+          feedback: promptFeedbackByShot && promptFeedbackByShot[shot.id],
+          onDismiss: () => setPromptFeedbackByShot && setPromptFeedbackByShot((prev) => {
+            if (!prev || !prev[shot.id]) return prev
+            const next = Object.assign({}, prev)
+            delete next[shot.id]
+            return next
+          }),
         })),
     ),
     h('div', {

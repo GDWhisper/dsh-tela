@@ -2,7 +2,8 @@
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { validateIdeogramGeometry, validateH3ImageSize, analyzeSnapback } from '../../server/ideogram-rules.js'
-import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, formatElapsed, formatShortTime, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
+import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, PROMPT_REQUEST_TIMEOUT_MS, buildPromptFeedback, formatPromptError, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, formatElapsed, formatShortTime, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
+import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot, ImageAddTile } from '../components/media-slots.js'
 import { MaskSlot } from '../components/mask-editor.js'
@@ -16,7 +17,7 @@ export function createImageTabRenderers(ctx) {
     imageEditPrompt, imageEditPromptBusy, imageEditPromptSettings, imageEditPromptUndo,
     imageEditSeed, imageEditSnapback, imageEditSources, imageMP, imageName, imageOutcomes, imageOutputQuality,
     imagePageInfo, imageProgress, imagePrompt,
-    imagePromptBusy, imagePromptUndo, imageRedrawCount, imageRedrawDenoise, imageRedrawDims,
+    imagePromptBusy, imagePromptFeedback, imagePromptUndo, imageRedrawCount, imageRedrawDenoise, imageRedrawDims,
     imageRedrawFacefix, imageRedrawFocus, imageRedrawMask, imageRedrawMaskDims,
     imageRedrawMaskFeather, imageRedrawMaskGrow, imageRedrawMaskInvert, imageRedrawName,
     imageRedrawPrompt, imageRedrawPromptBusy, imageRedrawPromptSettings, imageRedrawPromptUndo,
@@ -26,7 +27,7 @@ export function createImageTabRenderers(ctx) {
     setImageAspect, setImageCount, setImageEditActive, setImageEditAspect, setImageEditCount,
     setImageEditDims, setImageEditMP, setImageEditName, setImageEditPrompt, setImageEditPromptBusy,
     setImageEditPromptSettings, setImageEditPromptUndo, setImageEditSeed, setImageEditSnapback, setImageMP, setImageName,
-    setImageOutputQuality, setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptUndo,
+    setImageOutputQuality, setImagePage, setImageOutcomes, setImageProgress, setImagePrompt, setImagePromptBusy, setImagePromptFeedback, setImagePromptUndo,
     setImageRedrawCount, setImageRedrawDenoise, setImageRedrawDims, setImageRedrawFacefix,
     setImageRedrawFocus, setImageRedrawMask, setImageRedrawMaskDims, setImageRedrawMaskFeather,
     setImageRedrawMaskGrow, setImageRedrawMaskInvert, setImageRedrawName, setImageRedrawPrompt,
@@ -336,13 +337,35 @@ export function createImageTabRenderers(ctx) {
       }))
       flash(new Date().toLocaleTimeString() + ' · ' + doneText)
     })
+    const setModePromptFeedback = (next) => {
+      if (!setImagePromptFeedback) return
+      setImagePromptFeedback((prev) => {
+        if (!next) {
+          if (!prev || !prev[mode]) return prev
+          const copy = Object.assign({}, prev)
+          delete copy[mode]
+          return copy
+        }
+        return Object.assign({}, prev, { [mode]: next })
+      })
+    }
+    const modePromptFeedback = imagePromptFeedback && imagePromptFeedback[mode] ? imagePromptFeedback[mode] : null
     const expandImagePrompt = () => run(async () => {
       const idea = modePrompt.trim()
-      if (!idea) throw new Error('先在提示词框里写一句话')
-      if (isEdit && !editFilled.length) throw new Error('请先上传参考图')
+      if (!idea) {
+        const msg = en ? 'Write a short prompt first.' : '先在提示词框里写一句话'
+        setModePromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
+        return
+      }
+      if (isEdit && !editFilled.length) {
+        const msg = en ? 'Upload reference images first.' : '请先上传参考图'
+        setModePromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
+        return
+      }
+      setModePromptFeedback(null)
       setPromptBusy(true)
       try {
-        const promptInput = buildImageExpandInput({
+        const promptInput = Object.assign(buildImageExpandInput({
           mode,
           idea,
           promptLanguage: modePromptSettings.language === 'zh' ? 'zh' : 'en',
@@ -351,20 +374,26 @@ export function createImageTabRenderers(ctx) {
           refs: imageRedrawRefs,
           images: editFilled,
           mask: imageRedrawMask,
-        })
-        const out = await call('POST', '/prompt', promptInput)
+        }), { language: en ? 'en' : 'zh' })
+        const out = await call('POST', '/prompt', promptInput, { timeoutMs: PROMPT_REQUEST_TIMEOUT_MS })
         if (!out || typeof out.text !== 'string' || !out.text.trim()) {
-          throw new Error('模型没有返回扩写结果')
+          throw new Error(en ? 'The model returned no expanded prompt.' : '模型没有返回扩写结果')
         }
         setPromptUndo(modePrompt)
         setModePrompt(out.text)
-        const note = typeof out.note === 'string' && out.note ? '（' + out.note + '）' : ''
-        flash(new Date().toLocaleTimeString() + ' · 已扩写 · ' + (out.model || '模型') + note,
-          out.note ? c.warn : c.ok)
+        const noteText = typeof out.note === 'string' && out.note.trim() ? out.note.trim() : ''
+        if (noteText) {
+          setModePromptFeedback(buildPromptFeedback({ tone: 'warn', text: noteText }))
+        }
+        flash(new Date().toLocaleTimeString() + ' · 已扩写 · ' + (out.model || '模型'),
+          noteText ? c.warn : c.ok)
+      } catch (error) {
+        setModePromptFeedback(formatPromptError(error, { lang: uiLang }))
+        throw error
       } finally {
         setPromptBusy(false)
       }
-    })
+    }, { suppressErrorToast: true })
     const redrawFieldLabel = { fontSize: 11.5, fontWeight: 600, color: c.text2, lineHeight: 1.2 }
     const redrawFieldHint = { fontSize: 11, color: c.text2, lineHeight: 1.5 }
     const aiExpandTitle = isRedraw
@@ -585,9 +614,12 @@ export function createImageTabRenderers(ctx) {
             type: 'button', className: 'tw-btn',
             onClick: expandImagePrompt,
             disabled: imageExpandDisabled,
-            title: aiExpandTitle
-              + (!modePrompt.trim() ? '；先在提示词框里写一句话' : '')
-              + (isEdit && !editFilled.length ? '；先上传参考图' : ''),
+            title: [
+              aiExpandTitle,
+              busy && !promptBusy ? (en ? 'another action is in progress' : '有其他任务正在执行，请稍候') : '',
+              !modePrompt.trim() ? (en ? 'write a short prompt first' : '先在提示词框里写一句话') : '',
+              isEdit && !editFilled.length ? (en ? 'upload reference images first' : '先上传参考图') : '',
+            ].filter(Boolean).join(en ? '; ' : '；'),
             style: imagePromptButton(imageExpandDisabled),
           }, promptBusy ? '扩写中…' : 'AI 扩写'),
           h('span', { style: { fontSize: 11, color: c.text2 } }, '扩写语言'),
@@ -614,6 +646,10 @@ export function createImageTabRenderers(ctx) {
             title: '撤销上一次提示词修改',
             style: PROMPT_BUTTON_STYLE,
           }, '撤销') : null),
+        h(PromptFeedbackBanner, {
+          feedback: modePromptFeedback,
+          onDismiss: () => setModePromptFeedback(null),
+        }),
         h('div', { style: { display: 'grid', gap: 6 } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
             h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '固定底稿'),

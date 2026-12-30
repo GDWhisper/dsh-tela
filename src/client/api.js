@@ -2,6 +2,13 @@
 import React from 'react'
 import { uiLang } from './i18n/runtime.js'
 import { engineMatchState } from './engine-match.js'
+import {
+  PROMPT_REQUEST_TIMEOUT_MS,
+  REMAKE_PROMPT_TIMEOUT_MS,
+  buildPromptFeedback,
+  describeRequestFailure,
+  formatPromptError,
+} from './prompt-feedback.js'
 
 const PROMPT_PREF_KEY = 'tela-workbench.prompt-prefs.v1'
 const PROMPT_GROUP_IDS = ['fl', 'ref', 'long']
@@ -863,17 +870,38 @@ function framesForSeconds(seconds) {
     return snap(Number(match[1]) * factor) + 'x' + snap(Number(match[2]) * factor)
   }
 
-async function call(method, url, body) {
-  const res = await fetch(API + url, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const payload = await res.json().catch(() => ({}))
+async function call(method, url, body, options) {
+  const timeoutMs = options && Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 0
+  const controller = timeoutMs > 0 && typeof AbortController === 'function' ? new AbortController() : null
+  let timer = null
+  if (controller) {
+    timer = setTimeout(() => controller.abort(), timeoutMs)
+  }
+  let res
+  let payload
+  try {
+    res = await fetch(API + url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller ? controller.signal : undefined,
+    })
+    payload = await res.json().catch(() => ({}))
+  } catch (rawError) {
+    const error = new Error(describeRequestFailure(rawError, { lang: uiLang, timeoutMs }))
+    if (rawError && rawError.name === 'AbortError') {
+      error.code = 'REQUEST_TIMEOUT'
+      if (timeoutMs > 0) error.timeoutMs = timeoutMs
+    }
+    throw error
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
   if (!res.ok) {
     const error = new Error(payload.error || ('HTTP ' + res.status))
     error.payload = payload
     error.status = res.status
+    if (Array.isArray(payload.details) && payload.details.length) error.details = payload.details
     throw error
   }
   return payload
@@ -1018,4 +1046,9 @@ export {
   call,
   copyImageToClipboard,
   uploadWithProgress,
+  PROMPT_REQUEST_TIMEOUT_MS,
+  REMAKE_PROMPT_TIMEOUT_MS,
+  buildPromptFeedback,
+  describeRequestFailure,
+  formatPromptError,
 }

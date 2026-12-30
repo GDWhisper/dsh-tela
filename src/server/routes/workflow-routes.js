@@ -227,7 +227,7 @@ export function createRoutes(ctx) {
       }
       try {
         const result = await generateLongVideoPlan({
-          host, llm, selection, attachments, mode, idea, firstFile,
+          host, llm, selection, attachments, mode, idea, firstFile, language,
         })
         const totalFrames = result.plan.segments.reduce((sum, segment) => sum + segment.frames, 0)
         diag(`long-video plan ${selection.provider}${selection.model ? '/' + selection.model : ''} mode=${mode} segments=${result.plan.segments.length} frames=${totalFrames} images=${mode === 'firstframe' ? 1 : 0} repairs=${result.retries}`)

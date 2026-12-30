@@ -52,7 +52,7 @@ var __dshTelaPlugin = (() => {
   __export(entry_exports, {
     default: () => entry_default
   });
-  var import_react25 = __toESM(require_react(), 1);
+  var import_react26 = __toESM(require_react(), 1);
 
   // src/client/i18n/runtime.js
   var import_react = __toESM(require_react(), 1);
@@ -3363,6 +3363,66 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(engineMatchState, "engineMatchState");
 
+  // src/client/prompt-feedback.js
+  var PROMPT_REQUEST_TIMEOUT_MS = 25e4;
+  var REMAKE_PROMPT_TIMEOUT_MS = 37e4;
+  var MAX_FEEDBACK_DETAILS = 8;
+  function formatFeedbackClock(timestamp = Date.now()) {
+    try {
+      return new Date(timestamp).toLocaleTimeString();
+    } catch {
+      return "";
+    }
+  }
+  __name(formatFeedbackClock, "formatFeedbackClock");
+  function normalizeFeedbackDetails(rawDetails, limit = MAX_FEEDBACK_DETAILS) {
+    if (!Array.isArray(rawDetails)) return [];
+    const cleaned = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const item2 of rawDetails) {
+      const text = String(item2 || "").trim();
+      if (!text || seen.has(text)) continue;
+      seen.add(text);
+      cleaned.push(text);
+      if (cleaned.length >= limit) break;
+    }
+    return cleaned;
+  }
+  __name(normalizeFeedbackDetails, "normalizeFeedbackDetails");
+  function buildPromptFeedback({ tone = "error", text = "", details = null, at = Date.now() } = {}) {
+    const cleanText = String(text || "").trim();
+    const cleanDetails = normalizeFeedbackDetails(details);
+    if (!cleanText && !cleanDetails.length) return null;
+    return {
+      tone: tone === "warn" ? "warn" : "error",
+      text: cleanText,
+      details: cleanDetails,
+      at: typeof at === "string" ? at : formatFeedbackClock(at)
+    };
+  }
+  __name(buildPromptFeedback, "buildPromptFeedback");
+  function describeRequestFailure(error, { lang = "zh", timeoutMs = 0 } = {}) {
+    const en = lang === "en";
+    const secs = timeoutMs > 0 ? Math.max(1, Math.round(timeoutMs / 1e3)) : 0;
+    if (error && (error.name === "AbortError" || error.code === "REQUEST_TIMEOUT")) {
+      return en ? `Request timed out${secs ? ` (over ${secs} s)` : ""}. Check the model service or network in LLM Settings.` : `请求超时${secs ? `（超过 ${secs} 秒）` : ""}，请检查「LLM 设置」中的模型服务或网络`;
+    }
+    const message = String(error && error.message || error || "").trim();
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      return en ? "Could not reach the workbench backend. Make sure DSH is still running and try again." : "无法连接到工作台后端，请确认 DSH 仍在运行后重试";
+    }
+    return message || (en ? "Request failed" : "请求失败");
+  }
+  __name(describeRequestFailure, "describeRequestFailure");
+  function formatPromptError(error, { lang = "zh", fallback = "", at = Date.now() } = {}) {
+    const en = lang === "en";
+    const rawDetails = error && Array.isArray(error.details) ? error.details : error && error.payload && Array.isArray(error.payload.details) ? error.payload.details : [];
+    const timeoutMs = error && Number(error.timeoutMs) > 0 ? Number(error.timeoutMs) : 0;
+    const text = describeRequestFailure(error, { lang, timeoutMs }) || fallback || (en ? "AI prompt request failed." : "AI 提示词请求失败");
+    return buildPromptFeedback({ tone: "error", text, details: rawDetails, at });
+  }
+  __name(formatPromptError, "formatPromptError");
+
   // src/client/api.js
   var PROMPT_PREF_KEY = "tela-workbench.prompt-prefs.v1";
   var PROMPT_GROUP_IDS = ["fl", "ref", "long"];
@@ -4294,17 +4354,38 @@ You can let the plugin move the path and save, or continue saving with the curre
     return snap(Number(match[1]) * factor) + "x" + snap(Number(match[2]) * factor);
   }
   __name(latentHighSizeFor, "latentHighSizeFor");
-  async function call(method, url, body) {
-    const res = await fetch(API + url, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : void 0,
-      body: body ? JSON.stringify(body) : void 0
-    });
-    const payload = await res.json().catch(() => ({}));
+  async function call(method, url, body, options) {
+    const timeoutMs = options && Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 0;
+    const controller = timeoutMs > 0 && typeof AbortController === "function" ? new AbortController() : null;
+    let timer = null;
+    if (controller) {
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    let res;
+    let payload;
+    try {
+      res = await fetch(API + url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : void 0,
+        body: body ? JSON.stringify(body) : void 0,
+        signal: controller ? controller.signal : void 0
+      });
+      payload = await res.json().catch(() => ({}));
+    } catch (rawError) {
+      const error = new Error(describeRequestFailure(rawError, { lang: uiLang, timeoutMs }));
+      if (rawError && rawError.name === "AbortError") {
+        error.code = "REQUEST_TIMEOUT";
+        if (timeoutMs > 0) error.timeoutMs = timeoutMs;
+      }
+      throw error;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     if (!res.ok) {
       const error = new Error(payload.error || "HTTP " + res.status);
       error.payload = payload;
       error.status = res.status;
+      if (Array.isArray(payload.details) && payload.details.length) error.details = payload.details;
       throw error;
     }
     return payload;
@@ -11406,8 +11487,145 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(ImagePromptTemplateModal, "ImagePromptTemplateModal");
 
-  // src/client/modals/model-config-home-modal.js
+  // src/client/components/prompt-feedback.js
   var import_react12 = __toESM(require_react(), 1);
+  function PromptFeedbackBanner({ feedback, onDismiss, style }) {
+    const [expanded, setExpanded] = import_react12.default.useState(false);
+    import_react12.default.useEffect(() => {
+      setExpanded(false);
+    }, [feedback]);
+    if (!feedback || !feedback.text && !(Array.isArray(feedback.details) && feedback.details.length)) {
+      return null;
+    }
+    const en = uiLang === "en";
+    const isError = feedback.tone !== "warn";
+    const tone = isError ? c.error : c.warn;
+    const details = Array.isArray(feedback.details) ? feedback.details : [];
+    const label = isError ? en ? "AI prompt error" : "AI 失败" : en ? "AI notice" : "AI 提示";
+    return h(
+      "div",
+      {
+        role: isError ? "alert" : "status",
+        "aria-live": isError ? "assertive" : "polite",
+        style: Object.assign({
+          display: "grid",
+          gap: 6,
+          padding: "8px 10px",
+          borderRadius: 8,
+          fontSize: 12,
+          lineHeight: 1.5,
+          color: c.text,
+          border: "1px solid color-mix(in srgb, " + tone + " 45%, transparent)",
+          background: "color-mix(in srgb, " + tone + " 10%, " + c.layer1 + ")",
+          userSelect: "text",
+          minWidth: 0,
+          boxSizing: "border-box"
+        }, style || null)
+      },
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 8,
+            minWidth: 0
+          }
+        },
+        h("span", {
+          style: {
+            flex: "0 0 auto",
+            marginTop: 1,
+            padding: "1px 6px",
+            borderRadius: 999,
+            fontSize: 10.5,
+            fontWeight: 600,
+            lineHeight: "16px",
+            color: tone,
+            border: "1px solid color-mix(in srgb, " + tone + " 40%, transparent)",
+            background: "color-mix(in srgb, " + tone + " 12%, transparent)",
+            whiteSpace: "nowrap"
+          }
+        }, label),
+        h(
+          "div",
+          {
+            style: {
+              flex: "1 1 auto",
+              minWidth: 0,
+              color: isError ? tone : c.text,
+              whiteSpace: "normal",
+              overflowWrap: "anywhere"
+            }
+          },
+          feedback.at ? h("span", {
+            style: {
+              color: c.text2,
+              fontFamily: mono,
+              fontSize: 11,
+              marginRight: feedback.text ? 6 : 0
+            }
+          }, feedback.text ? feedback.at + " ·" : feedback.at) : null,
+          feedback.text || null
+        ),
+        onDismiss ? h("button", {
+          type: "button",
+          onClick: onDismiss,
+          "aria-label": en ? "Dismiss message" : "关闭提示",
+          title: en ? "Dismiss" : "关闭",
+          style: {
+            flex: "0 0 auto",
+            width: 22,
+            height: 22,
+            padding: 0,
+            border: "none",
+            borderRadius: 6,
+            background: "transparent",
+            color: c.text2,
+            fontSize: 15,
+            lineHeight: "22px",
+            cursor: "pointer",
+            textAlign: "center"
+          }
+        }, "×") : null
+      ),
+      details.length ? h(
+        "div",
+        { style: { display: "grid", gap: 4, minWidth: 0 } },
+        h("button", {
+          type: "button",
+          onClick: /* @__PURE__ */ __name(() => setExpanded((prev) => !prev), "onClick"),
+          style: {
+            justifySelf: "start",
+            padding: 0,
+            border: "none",
+            background: "transparent",
+            color: tone,
+            fontSize: 11,
+            cursor: "pointer",
+            textDecoration: "underline",
+            textUnderlineOffset: 2
+          }
+        }, expanded ? en ? "Hide details" : "收起明细" : en ? "Show details (" + details.length + ")" : "查看明细（" + details.length + " 条）"),
+        expanded ? h("ul", {
+          style: {
+            margin: 0,
+            paddingLeft: 18,
+            display: "grid",
+            gap: 3,
+            fontSize: 11,
+            color: c.text2,
+            fontFamily: mono,
+            overflowWrap: "anywhere"
+          }
+        }, details.map((item2, idx) => h("li", { key: idx }, item2))) : null
+      ) : null
+    );
+  }
+  __name(PromptFeedbackBanner, "PromptFeedbackBanner");
+
+  // src/client/modals/model-config-home-modal.js
+  var import_react13 = __toESM(require_react(), 1);
   var GPU_TIER_LABELS = {
     nvfp4: "推荐 NVFP4",
     int8: "推荐 INT8",
@@ -11433,16 +11651,16 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(formatGpuSummary, "formatGpuSummary");
   function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
-    const [pendingDelete, setPendingDelete] = import_react12.default.useState("");
-    const [scanDirs, setScanDirs] = import_react12.default.useState(null);
-    const [candidateCounts, setCandidateCounts] = import_react12.default.useState(null);
-    const [gpuProfile, setGpuProfile] = import_react12.default.useState(null);
-    const [scanning, setScanning] = import_react12.default.useState(true);
-    const [scanFailed, setScanFailed] = import_react12.default.useState(false);
-    const [scanError, setScanError] = import_react12.default.useState("");
-    const scanReqRef = import_react12.default.useRef(0);
-    const mountedRef = import_react12.default.useRef(true);
-    import_react12.default.useEffect(() => {
+    const [pendingDelete, setPendingDelete] = import_react13.default.useState("");
+    const [scanDirs, setScanDirs] = import_react13.default.useState(null);
+    const [candidateCounts, setCandidateCounts] = import_react13.default.useState(null);
+    const [gpuProfile, setGpuProfile] = import_react13.default.useState(null);
+    const [scanning, setScanning] = import_react13.default.useState(true);
+    const [scanFailed, setScanFailed] = import_react13.default.useState(false);
+    const [scanError, setScanError] = import_react13.default.useState("");
+    const scanReqRef = import_react13.default.useRef(0);
+    const mountedRef = import_react13.default.useRef(true);
+    import_react13.default.useEffect(() => {
       mountedRef.current = true;
       return () => {
         mountedRef.current = false;
@@ -11478,7 +11696,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && scanReqRef.current === reqId) setScanning(false);
       }
     }, "loadScanInfo");
-    import_react12.default.useEffect(() => {
+    import_react13.default.useEffect(() => {
       loadScanInfo(false);
     }, []);
     const addComfyDirectory = /* @__PURE__ */ __name(async () => {
@@ -11722,7 +11940,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ModelConfigHomeModal, "ModelConfigHomeModal");
 
   // src/client/modals/model-config-modal.js
-  var import_react14 = __toESM(require_react(), 1);
+  var import_react15 = __toESM(require_react(), 1);
 
   // engine-settings.js
   var IMAGE_OUTPUT_FORMATS = ["png", "jpeg", "webp"];
@@ -12554,7 +12772,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(analyzeSpectralCompatibility, "analyzeSpectralCompatibility");
 
   // src/client/components/ecology-controls.js
-  var import_react13 = __toESM(require_react(), 1);
+  var import_react14 = __toESM(require_react(), 1);
 
   // src/server/model-registry.js
   var KNOWN_TELA_FAMILIES = Object.freeze(["h3", "ideogram4", "relayvsr", "seedvr2"]);
@@ -12625,17 +12843,17 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(formatSize, "formatSize");
   function useEcologyCatalog(enabled) {
-    const [refmods, setRefmods] = import_react13.default.useState([]);
-    const [dials, setDials] = import_react13.default.useState([]);
-    const [bake, setBake] = import_react13.default.useState(null);
-    const [loading, setLoading] = import_react13.default.useState(false);
-    const seqRef = import_react13.default.useRef(0);
-    const mountedRef = import_react13.default.useRef(true);
-    import_react13.default.useEffect(() => () => {
+    const [refmods, setRefmods] = import_react14.default.useState([]);
+    const [dials, setDials] = import_react14.default.useState([]);
+    const [bake, setBake] = import_react14.default.useState(null);
+    const [loading, setLoading] = import_react14.default.useState(false);
+    const seqRef = import_react14.default.useRef(0);
+    const mountedRef = import_react14.default.useRef(true);
+    import_react14.default.useEffect(() => () => {
       mountedRef.current = false;
       seqRef.current += 1;
     }, []);
-    const refresh = import_react13.default.useCallback(async () => {
+    const refresh = import_react14.default.useCallback(async () => {
       if (!enabled) return;
       const seq = ++seqRef.current;
       setLoading(true);
@@ -12652,7 +12870,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === seqRef.current) setLoading(false);
       }
     }, [enabled]);
-    import_react13.default.useEffect(() => {
+    import_react14.default.useEffect(() => {
       if (enabled) refresh();
       else seqRef.current += 1;
     }, [enabled, refresh]);
@@ -12661,7 +12879,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(useEcologyCatalog, "useEcologyCatalog");
   function RefModEditorList({ value, onChange, catalog, disabled }) {
     const list = Array.isArray(value) ? value : [];
-    const [pickId, setPickId] = import_react13.default.useState("");
+    const [pickId, setPickId] = import_react14.default.useState("");
     const addItem = /* @__PURE__ */ __name(() => {
       const id = String(pickId || "").trim();
       if (!id) return;
@@ -12750,7 +12968,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(RefModEditorList, "RefModEditorList");
   function DialEditorList({ value, onChange, catalog, disabled }) {
     const list = Array.isArray(value) ? value : [];
-    const [pickName, setPickName] = import_react13.default.useState("");
+    const [pickName, setPickName] = import_react14.default.useState("");
     const addItem = /* @__PURE__ */ __name(() => {
       const name = String(pickName || "").trim();
       if (!name) return;
@@ -12831,19 +13049,19 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(DialEditorList, "DialEditorList");
   function RefModBakePanel({ bake, setBake, onDone }) {
-    const [refsText, setRefsText] = import_react13.default.useState("");
-    const [outputName, setOutputName] = import_react13.default.useState("");
-    const [retention, setRetention] = import_react13.default.useState("fully_preserved");
-    const [dtype, setDtype] = import_react13.default.useState("f32");
-    const [msg, setMsg] = import_react13.default.useState("");
-    const [busy, setBusy] = import_react13.default.useState(false);
-    const mountedRef = import_react13.default.useRef(true);
-    const pollSeqRef = import_react13.default.useRef(0);
-    import_react13.default.useEffect(() => () => {
+    const [refsText, setRefsText] = import_react14.default.useState("");
+    const [outputName, setOutputName] = import_react14.default.useState("");
+    const [retention, setRetention] = import_react14.default.useState("fully_preserved");
+    const [dtype, setDtype] = import_react14.default.useState("f32");
+    const [msg, setMsg] = import_react14.default.useState("");
+    const [busy, setBusy] = import_react14.default.useState(false);
+    const mountedRef = import_react14.default.useRef(true);
+    const pollSeqRef = import_react14.default.useRef(0);
+    import_react14.default.useEffect(() => () => {
       mountedRef.current = false;
       pollSeqRef.current += 1;
     }, []);
-    import_react13.default.useEffect(() => {
+    import_react14.default.useEffect(() => {
       if (!bake || bake.status !== "running") return void 0;
       const seq = ++pollSeqRef.current;
       let cancelled = false;
@@ -12995,7 +13213,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   function EcologyModelSection({ pageId, kind, draft, saving, onPatchDraft }) {
     const show = pageId !== "upscale" && kind !== "ideogram4";
     const showControlNet = ["fl", "ref"].includes(pageId);
-    const [open, setOpen] = import_react13.default.useState(false);
+    const [open, setOpen] = import_react14.default.useState(false);
     const catalog = useEcologyCatalog(show && open);
     if (!show) return null;
     const cnCfg = draft.controlnetConfig && typeof draft.controlnetConfig === "object" ? draft.controlnetConfig : { strength: 1, start: 0, end: 1 };
@@ -13094,9 +13312,9 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(EcologyModelSection, "EcologyModelSection");
   function EcologyShotBar({ shot, patchShot, busy }) {
-    const [open, setOpen] = import_react13.default.useState(false);
-    const [uploading, setUploading] = import_react13.default.useState(false);
-    const [err, setErr] = import_react13.default.useState("");
+    const [open, setOpen] = import_react14.default.useState(false);
+    const [uploading, setUploading] = import_react14.default.useState(false);
+    const [err, setErr] = import_react14.default.useState("");
     const catalog = useEcologyCatalog(open);
     const refmodCount = Array.isArray(shot.refmodItems) ? shot.refmodItems.length : 0;
     const dialCount = Array.isArray(shot.dialItems) ? shot.dialItems.length : 0;
@@ -13211,7 +13429,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(EcologyShotBar, "EcologyShotBar");
   function RemakeRefModRow({ value, onChange, disabled }) {
-    const [open, setOpen] = import_react13.default.useState(false);
+    const [open, setOpen] = import_react14.default.useState(false);
     const catalog = useEcologyCatalog(open);
     const count = Array.isArray(value) ? value.length : 0;
     return rawH(
@@ -13285,36 +13503,36 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/modals/model-config-modal.js
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
-    const [pageId, setPageId] = import_react14.default.useState(initialPageId || "fl");
-    const [data, setData] = import_react14.default.useState(null);
-    const [draft, setDraft] = import_react14.default.useState(null);
-    const [validation, setValidation] = import_react14.default.useState(null);
-    const [loading, setLoading] = import_react14.default.useState(true);
-    const [loadError, setLoadError] = import_react14.default.useState("");
-    const [saving, setSaving] = import_react14.default.useState(false);
-    const [error, setError] = import_react14.default.useState("");
-    const [notice, setNotice] = import_react14.default.useState("");
-    const [dirty, setDirty] = import_react14.default.useState(false);
-    const [confirmRoles, setConfirmRoles] = import_react14.default.useState({});
-    const [confirmMigration, setConfirmMigration] = import_react14.default.useState(false);
-    const [picking, setPicking] = import_react14.default.useState("");
-    const [pairingNote, setPairingNote] = import_react14.default.useState("");
-    const [liveRanked, setLiveRanked] = import_react14.default.useState(null);
-    const [confirmDialog, setConfirmDialog] = import_react14.default.useState(null);
-    const [presetOpen, setPresetOpen] = import_react14.default.useState(false);
-    const [presetLoading, setPresetLoading] = import_react14.default.useState(false);
-    const [presetList, setPresetList] = import_react14.default.useState([]);
-    const [presetError, setPresetError] = import_react14.default.useState("");
-    const [presetNote, setPresetNote] = import_react14.default.useState("");
-    const initialSelectionRef = import_react14.default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
-    const lastSelectionRef = import_react14.default.useRef(initialSelectionRef.current);
-    const seqRef = import_react14.default.useRef(0);
-    const suggestSeqRef = import_react14.default.useRef(0);
-    const presetSeqRef = import_react14.default.useRef(0);
-    const mountedRef = import_react14.default.useRef(true);
-    const autoActivateRef = import_react14.default.useRef(Boolean(startNew));
-    const autoFilledRef = import_react14.default.useRef(null);
-    import_react14.default.useEffect(() => () => {
+    const [pageId, setPageId] = import_react15.default.useState(initialPageId || "fl");
+    const [data, setData] = import_react15.default.useState(null);
+    const [draft, setDraft] = import_react15.default.useState(null);
+    const [validation, setValidation] = import_react15.default.useState(null);
+    const [loading, setLoading] = import_react15.default.useState(true);
+    const [loadError, setLoadError] = import_react15.default.useState("");
+    const [saving, setSaving] = import_react15.default.useState(false);
+    const [error, setError] = import_react15.default.useState("");
+    const [notice, setNotice] = import_react15.default.useState("");
+    const [dirty, setDirty] = import_react15.default.useState(false);
+    const [confirmRoles, setConfirmRoles] = import_react15.default.useState({});
+    const [confirmMigration, setConfirmMigration] = import_react15.default.useState(false);
+    const [picking, setPicking] = import_react15.default.useState("");
+    const [pairingNote, setPairingNote] = import_react15.default.useState("");
+    const [liveRanked, setLiveRanked] = import_react15.default.useState(null);
+    const [confirmDialog, setConfirmDialog] = import_react15.default.useState(null);
+    const [presetOpen, setPresetOpen] = import_react15.default.useState(false);
+    const [presetLoading, setPresetLoading] = import_react15.default.useState(false);
+    const [presetList, setPresetList] = import_react15.default.useState([]);
+    const [presetError, setPresetError] = import_react15.default.useState("");
+    const [presetNote, setPresetNote] = import_react15.default.useState("");
+    const initialSelectionRef = import_react15.default.useRef(startNew ? { mode: "new", kind: startKind || "" } : { mode: "existing", versionId: initialVersionId || "" });
+    const lastSelectionRef = import_react15.default.useRef(initialSelectionRef.current);
+    const seqRef = import_react15.default.useRef(0);
+    const suggestSeqRef = import_react15.default.useRef(0);
+    const presetSeqRef = import_react15.default.useRef(0);
+    const mountedRef = import_react15.default.useRef(true);
+    const autoActivateRef = import_react15.default.useRef(Boolean(startNew));
+    const autoFilledRef = import_react15.default.useRef(null);
+    import_react15.default.useEffect(() => () => {
       mountedRef.current = false;
       suggestSeqRef.current += 1;
       presetSeqRef.current += 1;
@@ -14239,7 +14457,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
     }
     __name(shell, "shell");
-    import_react14.default.useEffect(() => {
+    import_react15.default.useEffect(() => {
       fetchPage(initialPageId || "fl", initialSelectionRef.current);
       return () => {
         seqRef.current += 1;
@@ -15979,7 +16197,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(ModelConfigModal, "ModelConfigModal");
 
   // src/client/tool-views/image-tool-view.js
-  var import_react15 = __toESM(require_react(), 1);
+  var import_react16 = __toESM(require_react(), 1);
   function telaToolImageUrl(filePath) {
     return API + "/image?path=" + encodeURIComponent(String(filePath || ""));
   }
@@ -15989,7 +16207,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const fallbackSrc = props && props.fallbackSrc ? props.fallbackSrc : "";
     const loadImage = props && props.loadImage;
     const alt = props && props.alt ? props.alt : "";
-    const [src, setSrc] = import_react15.default.useState(() => {
+    const [src, setSrc] = import_react16.default.useState(() => {
       if (attachment && loadImage && typeof loadImage.peek === "function") {
         try {
           return loadImage.peek(attachment) || "";
@@ -15999,8 +16217,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return "";
     });
-    const [failed, setFailed] = import_react15.default.useState(false);
-    import_react15.default.useEffect(() => {
+    const [failed, setFailed] = import_react16.default.useState(false);
+    import_react16.default.useEffect(() => {
       let alive = true;
       if (src) return () => {
         alive = false;
@@ -16189,6 +16407,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       longFilmJob,
       longForm,
       longPromptBusy,
+      longPromptFeedback,
       longShotOf,
       longSlot,
       longWriteSegments,
@@ -16202,6 +16421,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       run,
       setAllLongSeconds,
       setLongForm,
+      setLongPromptFeedback,
       setLongSegmentCount,
       setLongSlot,
       setMetaDetail,
@@ -16608,7 +16828,11 @@ You can let the plugin move the path and save, or continue saving with the curre
                 { style: { fontSize: 11.5, color: c.text2 } },
                 "台词保留原文语言，不翻译"
               )
-            ) : null
+            ) : null,
+            execMode === "concat" && longMode === "auto" ? h(PromptFeedbackBanner, {
+              feedback: longPromptFeedback,
+              onDismiss: /* @__PURE__ */ __name(() => setLongPromptFeedback && setLongPromptFeedback(null), "onDismiss")
+            }) : null
           )
         )
       ),
@@ -17291,18 +17515,18 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(validatePinsSpec, "validatePinsSpec");
 
   // src/client/components/video-edit-controls.js
-  var import_react16 = __toESM(require_react(), 1);
+  var import_react17 = __toESM(require_react(), 1);
   var vt = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "vt");
   function VideoEditShotBar({ shot, patchShot, busy }) {
-    const [uploading, setUploading] = import_react16.default.useState("");
-    const [err, setErr] = import_react16.default.useState("");
-    const mountedRef = import_react16.default.useRef(true);
-    const shotIdRef = import_react16.default.useRef(shot.id);
-    const uploadSeqRef = import_react16.default.useRef(0);
+    const [uploading, setUploading] = import_react17.default.useState("");
+    const [err, setErr] = import_react17.default.useState("");
+    const mountedRef = import_react17.default.useRef(true);
+    const shotIdRef = import_react17.default.useRef(shot.id);
+    const uploadSeqRef = import_react17.default.useRef(0);
     const extendItems = Array.isArray(shot.extendItems) ? shot.extendItems : [];
-    const extendItemsRef = import_react16.default.useRef(extendItems);
+    const extendItemsRef = import_react17.default.useRef(extendItems);
     extendItemsRef.current = extendItems;
-    import_react16.default.useEffect(() => {
+    import_react17.default.useEffect(() => {
       if (shotIdRef.current !== shot.id) {
         shotIdRef.current = shot.id;
         uploadSeqRef.current += 1;
@@ -17310,7 +17534,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         setErr("");
       }
     }, [shot.id]);
-    import_react16.default.useEffect(() => () => {
+    import_react17.default.useEffect(() => () => {
       mountedRef.current = false;
       uploadSeqRef.current += 1;
     }, []);
@@ -17737,12 +17961,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       openPromptManager,
       patchShot,
       promptBusy,
+      promptFeedbackByShot,
       promptProfilesForGroup,
       removeShot,
       renderTaskPanel,
       runPrompt,
       setAudioPanelsOpen,
       setPlaying,
+      setPromptFeedbackByShot,
       setUndoMap,
       shellRef,
       sizeFor,
@@ -18291,6 +18517,15 @@ You can let the plugin move the path and save, or continue saving with the curre
                 resize: "vertical",
                 boxSizing: "border-box"
               }
+            }),
+            h(PromptFeedbackBanner, {
+              feedback: promptFeedbackByShot && promptFeedbackByShot[shot.id],
+              onDismiss: /* @__PURE__ */ __name(() => setPromptFeedbackByShot && setPromptFeedbackByShot((prev) => {
+                if (!prev || !prev[shot.id]) return prev;
+                const next = Object.assign({}, prev);
+                delete next[shot.id];
+                return next;
+              }), "onDismiss")
             })
           )
         ),
@@ -18482,8 +18717,8 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(createShotTabRenderers, "createShotTabRenderers");
 
   // src/client/tabs/upscale-tab.js
-  var import_react17 = __toESM(require_react(), 1);
-  var { useState, useEffect, useRef } = import_react17.default;
+  var import_react18 = __toESM(require_react(), 1);
+  var { useState, useEffect, useRef } = import_react18.default;
   function UpscaleTabView(ctx) {
     const {
       engine,
@@ -18934,7 +19169,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             "div",
             { className: "tw-grid-2", style: { gap: 10, marginTop: 8 } },
             upscaleIsRelay ? h(
-              import_react17.default.Fragment,
+              import_react18.default.Fragment,
               null,
               miniField("细节强度 detail（0..1）", h("input", {
                 className: "tw-input",
@@ -18949,7 +19184,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 onChange: /* @__PURE__ */ __name((event) => setIntervalVal(event.target.value), "onChange")
               }))
             ) : h(
-              import_react17.default.Fragment,
+              import_react18.default.Fragment,
               null,
               miniField("色彩修正 color-fix", h(
                 "select",
@@ -19284,7 +19519,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderUpscaleTab, "renderUpscaleTab");
 
   // src/client/tabs/image-tab.js
-  var import_react18 = __toESM(require_react(), 1);
+  var import_react19 = __toESM(require_react(), 1);
 
   // src/server/ideogram-rules.js
   var IDEOGRAM_ALIGN = 16;
@@ -19504,6 +19739,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageProgress,
       imagePrompt,
       imagePromptBusy,
+      imagePromptFeedback,
       imagePromptUndo,
       imageRedrawCount,
       imageRedrawDenoise,
@@ -19557,6 +19793,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageProgress,
       setImagePrompt,
       setImagePromptBusy,
+      setImagePromptFeedback,
       setImagePromptUndo,
       setImageRedrawCount,
       setImageRedrawDenoise,
@@ -19880,13 +20117,35 @@ You can let the plugin move the path and save, or continue saving with the curre
         }));
         flash((/* @__PURE__ */ new Date()).toLocaleTimeString() + " · " + doneText);
       }), "submitImage");
+      const setModePromptFeedback = /* @__PURE__ */ __name((next) => {
+        if (!setImagePromptFeedback) return;
+        setImagePromptFeedback((prev) => {
+          if (!next) {
+            if (!prev || !prev[mode]) return prev;
+            const copy = Object.assign({}, prev);
+            delete copy[mode];
+            return copy;
+          }
+          return Object.assign({}, prev, { [mode]: next });
+        });
+      }, "setModePromptFeedback");
+      const modePromptFeedback = imagePromptFeedback && imagePromptFeedback[mode] ? imagePromptFeedback[mode] : null;
       const expandImagePrompt = /* @__PURE__ */ __name(() => run(async () => {
         const idea = modePrompt.trim();
-        if (!idea) throw new Error("先在提示词框里写一句话");
-        if (isEdit && !editFilled.length) throw new Error("请先上传参考图");
+        if (!idea) {
+          const msg = en ? "Write a short prompt first." : "先在提示词框里写一句话";
+          setModePromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
+          return;
+        }
+        if (isEdit && !editFilled.length) {
+          const msg = en ? "Upload reference images first." : "请先上传参考图";
+          setModePromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
+          return;
+        }
+        setModePromptFeedback(null);
         setPromptBusy(true);
         try {
-          const promptInput = buildImageExpandInput({
+          const promptInput = Object.assign(buildImageExpandInput({
             mode,
             idea,
             promptLanguage: modePromptSettings.language === "zh" ? "zh" : "en",
@@ -19895,22 +20154,28 @@ You can let the plugin move the path and save, or continue saving with the curre
             refs: imageRedrawRefs,
             images: editFilled,
             mask: imageRedrawMask
-          });
-          const out = await call("POST", "/prompt", promptInput);
+          }), { language: en ? "en" : "zh" });
+          const out = await call("POST", "/prompt", promptInput, { timeoutMs: PROMPT_REQUEST_TIMEOUT_MS });
           if (!out || typeof out.text !== "string" || !out.text.trim()) {
-            throw new Error("模型没有返回扩写结果");
+            throw new Error(en ? "The model returned no expanded prompt." : "模型没有返回扩写结果");
           }
           setPromptUndo(modePrompt);
           setModePrompt(out.text);
-          const note = typeof out.note === "string" && out.note ? "（" + out.note + "）" : "";
+          const noteText = typeof out.note === "string" && out.note.trim() ? out.note.trim() : "";
+          if (noteText) {
+            setModePromptFeedback(buildPromptFeedback({ tone: "warn", text: noteText }));
+          }
           flash(
-            (/* @__PURE__ */ new Date()).toLocaleTimeString() + " · 已扩写 · " + (out.model || "模型") + note,
-            out.note ? c.warn : c.ok
+            (/* @__PURE__ */ new Date()).toLocaleTimeString() + " · 已扩写 · " + (out.model || "模型"),
+            noteText ? c.warn : c.ok
           );
+        } catch (error) {
+          setModePromptFeedback(formatPromptError(error, { lang: uiLang }));
+          throw error;
         } finally {
           setPromptBusy(false);
         }
-      }), "expandImagePrompt");
+      }, { suppressErrorToast: true }), "expandImagePrompt");
       const redrawFieldLabel = { fontSize: 11.5, fontWeight: 600, color: c.text2, lineHeight: 1.2 };
       const redrawFieldHint = { fontSize: 11, color: c.text2, lineHeight: 1.5 };
       const aiExpandTitle = isRedraw ? "按官方 H3-Image 重绘提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）" : isEdit ? "按官方 H3-Image 参考图编辑提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）" : "按官方 H3-Image 提示词要求做 AI 扩写（使用「LLM 设置」中的对话模型）";
@@ -20164,7 +20429,12 @@ You can let the plugin move the path and save, or continue saving with the curre
                 className: "tw-btn",
                 onClick: expandImagePrompt,
                 disabled: imageExpandDisabled,
-                title: aiExpandTitle + (!modePrompt.trim() ? "；先在提示词框里写一句话" : "") + (isEdit && !editFilled.length ? "；先上传参考图" : ""),
+                title: [
+                  aiExpandTitle,
+                  busy && !promptBusy ? en ? "another action is in progress" : "有其他任务正在执行，请稍候" : "",
+                  !modePrompt.trim() ? en ? "write a short prompt first" : "先在提示词框里写一句话" : "",
+                  isEdit && !editFilled.length ? en ? "upload reference images first" : "先上传参考图" : ""
+                ].filter(Boolean).join(en ? "; " : "；"),
                 style: imagePromptButton(imageExpandDisabled)
               }, promptBusy ? "扩写中…" : "AI 扩写"),
               h("span", { style: { fontSize: 11, color: c.text2 } }, "扩写语言"),
@@ -20193,6 +20463,10 @@ You can let the plugin move the path and save, or continue saving with the curre
                 style: PROMPT_BUTTON_STYLE
               }, "撤销") : null
             ),
+            h(PromptFeedbackBanner, {
+              feedback: modePromptFeedback,
+              onDismiss: /* @__PURE__ */ __name(() => setModePromptFeedback(null), "onDismiss")
+            }),
             h(
               "div",
               { style: { display: "grid", gap: 6 } },
@@ -21133,7 +21407,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(createImageTabRenderers, "createImageTabRenderers");
 
   // src/client/tabs/remake-tab.js
-  var import_react19 = __toESM(require_react(), 1);
+  var import_react20 = __toESM(require_react(), 1);
   function renderRemakeTab(ctx) {
     const {
       engine,
@@ -21156,6 +21430,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       remakePinsOpen,
       remakePrompt,
       remakePromptBusy,
+      remakePromptFeedback,
       remakeRefs,
       remakeRefmods,
       remakeSkillNotes,
@@ -21181,6 +21456,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setRemakePinsOpen,
       setRemakePrompt,
       setRemakePromptBusy,
+      setRemakePromptFeedback,
       setRemakeRefs,
       setRemakeRefmods,
       setRemakeSkillNotes,
@@ -21348,19 +21624,23 @@ You can let the plugin move the path and save, or continue saving with the curre
       const aiRemakePrompt = /* @__PURE__ */ __name(() => {
         const en = uiLang === "en";
         if (!remakeGuide) {
-          flash(en ? "Select a guide video first." : "先选引导视频", c.warn);
+          const msg = en ? "Select a guide video first." : "先选引导视频";
+          if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
           return;
         }
         if (!remakeFilled.length) {
-          flash(en ? "Add at least one reference image for AI prompt reading." : "AI 读图生成提示词需要至少放 1 张参考图。", c.warn);
+          const msg = en ? "Add at least one reference image for AI prompt reading." : "AI 读图生成提示词需要至少放 1 张参考图。";
+          if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
           return;
         }
         const idea = remakeIdea.trim();
         if (!idea) {
-          flash(en ? 'Write the target/reference mapping first (e.g. "picture 1 -> the person on the right"), then click AI image prompt.' : "先在「目标与参考图映射」里写清哪张参考图换谁（如：图1 → 右边的人），再点「AI 读图生成」。", c.warn);
+          const msg = en ? 'Write the target/reference mapping first (e.g. "picture 1 -> the person on the right"), then click AI image prompt.' : "先在「目标与参考图映射」里写清哪张参考图换谁（如：图1 → 右边的人），再点「AI 读图生成」。";
+          if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
           return;
         }
         return run(async () => {
+          if (setRemakePromptFeedback) setRemakePromptFeedback(null);
           setRemakePromptBusy(true);
           try {
             const out = await call("POST", "/remake/prompt", {
@@ -21370,7 +21650,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               language: en ? "en" : "zh",
               seconds: Number(seconds) || 0,
               skillNotes: remakeSkillNotes.trim()
-            });
+            }, { timeoutMs: REMAKE_PROMPT_TIMEOUT_MS });
             if (!out || !out.text) throw new Error(en ? "The model returned no prompt." : "模型没有返回提示词");
             setRemakePrompt(out.text);
             const parts = [en ? "Generated official six-section person-replacement prompt" : "已生成官方六段式人物替换提示词"];
@@ -21386,12 +21666,17 @@ You can let the plugin move the path and save, or continue saving with the curre
             if (Number(out.images) > 0) {
               parts.push((en ? "read " : "读取 ") + out.images + (en ? " images/frames" : " 张图/帧"));
             }
-            if (out.note) parts.push(out.note);
+            if (out.note) {
+              if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: "warn", text: out.note }));
+            }
             flash(parts.join(" · "), out.note || Number(out.retries) > 0 ? c.warn : c.ok);
+          } catch (error) {
+            if (setRemakePromptFeedback) setRemakePromptFeedback(formatPromptError(error, { lang: uiLang }));
+            throw error;
           } finally {
             setRemakePromptBusy(false);
           }
-        });
+        }, { suppressErrorToast: true });
       }, "aiRemakePrompt");
       const submit = /* @__PURE__ */ __name(() => run(async () => {
         if (remakePromptBusy) throw new Error("AI 正在生成提示词，请等它完成后再提交");
@@ -21470,7 +21755,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const filledBefore = remakeRows.slice(0, index).filter((item2) => item2.path).length;
         const pictureNumber = filledBefore + 1;
         const label = row.path ? h(
-          import_react19.default.Fragment,
+          import_react20.default.Fragment,
           null,
           uiLang === "en" ? "Reference" : "参考图",
           h(
@@ -21954,6 +22239,10 @@ You can let the plugin move the path and save, or continue saving with the curre
             resize: "vertical"
           }
         }),
+        h(PromptFeedbackBanner, {
+          feedback: remakePromptFeedback,
+          onDismiss: /* @__PURE__ */ __name(() => setRemakePromptFeedback && setRemakePromptFeedback(null), "onDismiss")
+        }),
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" } },
@@ -21993,7 +22282,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderRemakeTab, "renderRemakeTab");
 
   // src/client/tabs/scene-tab.js
-  var import_react20 = __toESM(require_react(), 1);
+  var import_react21 = __toESM(require_react(), 1);
   function renderSceneTab(ctx) {
     const {
       engine,
@@ -22160,7 +22449,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const row = sceneRows[index];
         const order = sceneOrder.get(index);
         const label = row.path ? h(
-          import_react20.default.Fragment,
+          import_react21.default.Fragment,
           null,
           "目标帧 " + order,
           h(
@@ -22862,10 +23151,10 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderLibraryTab, "renderLibraryTab");
 
   // src/client/tabs/history-tab.js
-  var import_react22 = __toESM(require_react(), 1);
+  var import_react23 = __toESM(require_react(), 1);
 
   // src/client/modals/meta-detail-modal.js
-  var import_react21 = __toESM(require_react(), 1);
+  var import_react22 = __toESM(require_react(), 1);
   var KIND_LABELS = {
     video: { zh: "视频", en: "Video" },
     image: { zh: "图片", en: "Image" },
@@ -22901,17 +23190,17 @@ You can let the plugin move the path and save, or continue saving with the curre
   function MetaDetailModal({ item: item2, onClose, onPlay, onZoom, onReveal, flash }) {
     const en = uiLang === "en";
     const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
-    const [fullRecord, setFullRecord] = import_react21.default.useState(null);
-    const [loading, setLoading] = import_react21.default.useState(false);
-    const seqRef = import_react21.default.useRef(0);
-    const mountedRef = import_react21.default.useRef(true);
-    import_react21.default.useEffect(() => {
+    const [fullRecord, setFullRecord] = import_react22.default.useState(null);
+    const [loading, setLoading] = import_react22.default.useState(false);
+    const seqRef = import_react22.default.useRef(0);
+    const mountedRef = import_react22.default.useRef(true);
+    import_react22.default.useEffect(() => {
       mountedRef.current = true;
       return () => {
         mountedRef.current = false;
       };
     }, []);
-    import_react21.default.useEffect(() => {
+    import_react22.default.useEffect(() => {
       const seq = ++seqRef.current;
       setFullRecord(null);
       if (!item2 || item2.prompt || !item2.historyId) {
@@ -22928,7 +23217,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       });
       return void 0;
     }, [item2 && item2.historyId, item2 && item2.path, item2 && item2.name]);
-    import_react21.default.useEffect(() => {
+    import_react22.default.useEffect(() => {
       if (!item2) return void 0;
       const onKey = /* @__PURE__ */ __name((event) => {
         if (event.key === "Escape") onClose();
@@ -23246,27 +23535,27 @@ You can let the plugin move the path and save, or continue saving with the curre
     const { flash, run, setMetaDetail, setPlaying, setZoom, historyRefreshTick } = ctx;
     const en = uiLang === "en";
     const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
-    const [items, setItems] = import_react22.default.useState(null);
-    const [summary, setSummary] = import_react22.default.useState(null);
-    const [page, setPage] = import_react22.default.useState(1);
-    const [pageInfo, setPageInfo] = import_react22.default.useState({ page: 1, pages: 1, total: 0 });
-    const [kindFilter, setKindFilter] = import_react22.default.useState("all");
-    const [statusFilter, setStatusFilter] = import_react22.default.useState("all");
-    const [queryInput, setQueryInput] = import_react22.default.useState("");
-    const [query, setQuery] = import_react22.default.useState("");
-    const [clearConfirm, setClearConfirm] = import_react22.default.useState(false);
-    const seqRef = import_react22.default.useRef(0);
-    const mountedRef = import_react22.default.useRef(true);
-    const flashRef = import_react22.default.useRef(flash);
+    const [items, setItems] = import_react23.default.useState(null);
+    const [summary, setSummary] = import_react23.default.useState(null);
+    const [page, setPage] = import_react23.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react23.default.useState({ page: 1, pages: 1, total: 0 });
+    const [kindFilter, setKindFilter] = import_react23.default.useState("all");
+    const [statusFilter, setStatusFilter] = import_react23.default.useState("all");
+    const [queryInput, setQueryInput] = import_react23.default.useState("");
+    const [query, setQuery] = import_react23.default.useState("");
+    const [clearConfirm, setClearConfirm] = import_react23.default.useState(false);
+    const seqRef = import_react23.default.useRef(0);
+    const mountedRef = import_react23.default.useRef(true);
+    const flashRef = import_react23.default.useRef(flash);
     flashRef.current = flash;
-    const prevQueryRef = import_react22.default.useRef(queryInput.trim());
-    import_react22.default.useEffect(() => {
+    const prevQueryRef = import_react23.default.useRef(queryInput.trim());
+    import_react23.default.useEffect(() => {
       mountedRef.current = true;
       return () => {
         mountedRef.current = false;
       };
     }, []);
-    import_react22.default.useEffect(() => {
+    import_react23.default.useEffect(() => {
       const trimmed = queryInput.trim();
       if (trimmed === prevQueryRef.current) return void 0;
       const timer = setTimeout(() => {
@@ -23276,10 +23565,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       }, 220);
       return () => clearTimeout(timer);
     }, [queryInput]);
-    import_react22.default.useEffect(() => {
+    import_react23.default.useEffect(() => {
       setClearConfirm(false);
     }, [kindFilter]);
-    const loadHistory = import_react22.default.useCallback((targetPage, nextKind, nextStatus, nextQuery) => {
+    const loadHistory = import_react23.default.useCallback((targetPage, nextKind, nextStatus, nextQuery) => {
       const seq = ++seqRef.current;
       const params = new URLSearchParams({
         page: String(targetPage),
@@ -23300,7 +23589,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (flashRef.current) flashRef.current(String(error && error.message || error), c.error);
       });
     }, []);
-    import_react22.default.useEffect(() => {
+    import_react23.default.useEffect(() => {
       loadHistory(page, kindFilter, statusFilter, query);
     }, [page, kindFilter, statusFilter, query, historyRefreshTick, loadHistory]);
     const deleteOne = /* @__PURE__ */ __name((id) => run(async () => {
@@ -23640,7 +23929,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(renderHistoryTab, "renderHistoryTab");
 
   // src/client/tabs/inspiration-tab.js
-  var import_react24 = __toESM(require_react(), 1);
+  var import_react25 = __toESM(require_react(), 1);
 
   // src/server/inspiration-prompt.js
   function adaptInspirationPrompt(prompt, target, refCount = 0) {
@@ -23691,7 +23980,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(buildInspirationFavoriteItemPayload, "buildInspirationFavoriteItemPayload");
 
   // src/client/modals/developer-mode-modal.js
-  var import_react23 = __toESM(require_react(), 1);
+  var import_react24 = __toESM(require_react(), 1);
   var INSPIRATION_BASKET_KEY = "tela-workbench.inspiration-basket.v1";
   var INSPIRATION_SFW_KEY = "tela-workbench.inspiration-sfw.v1";
   var DEVELOPER_REPO_URL = "https://github.com/GDWhisper/dsh-tela";
@@ -23795,43 +24084,43 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(purgeNsfwFromStorage, "purgeNsfwFromStorage");
   function useDeveloperMode({ flash } = {}) {
-    const [developer, setDeveloper] = import_react23.default.useState({
+    const [developer, setDeveloper] = import_react24.default.useState({
       loaded: false,
       verified: false,
       login: "",
       repoUrl: DEVELOPER_REPO_URL
     });
-    const [devDialogOpen, setDevDialogOpen] = import_react23.default.useState(false);
-    const [devBusy, setDevBusy] = import_react23.default.useState(false);
-    const [devError, setDevError] = import_react23.default.useState(null);
-    const [devNotStarred, setDevNotStarred] = import_react23.default.useState("");
-    const [devRecheckBusy, setDevRecheckBusy] = import_react23.default.useState(false);
-    const [devRecheckWarning, setDevRecheckWarning] = import_react23.default.useState(null);
-    const mountedRef = import_react23.default.useRef(true);
-    const flashRef = import_react23.default.useRef(flash);
+    const [devDialogOpen, setDevDialogOpen] = import_react24.default.useState(false);
+    const [devBusy, setDevBusy] = import_react24.default.useState(false);
+    const [devError, setDevError] = import_react24.default.useState(null);
+    const [devNotStarred, setDevNotStarred] = import_react24.default.useState("");
+    const [devRecheckBusy, setDevRecheckBusy] = import_react24.default.useState(false);
+    const [devRecheckWarning, setDevRecheckWarning] = import_react24.default.useState(null);
+    const mountedRef = import_react24.default.useRef(true);
+    const flashRef = import_react24.default.useRef(flash);
     flashRef.current = flash;
-    const langRef = import_react23.default.useRef(uiLang);
+    const langRef = import_react24.default.useRef(uiLang);
     langRef.current = uiLang;
-    const devStatusSeqRef = import_react23.default.useRef(0);
-    const devVerifiedRef = import_react23.default.useRef(false);
-    const devBusyRef = import_react23.default.useRef(false);
-    const devRevokeRef = import_react23.default.useRef(null);
-    const devRecheckSeqRef = import_react23.default.useRef(0);
-    const inspHandlersRef = import_react23.default.useRef(null);
-    import_react23.default.useEffect(() => {
+    const devStatusSeqRef = import_react24.default.useRef(0);
+    const devVerifiedRef = import_react24.default.useRef(false);
+    const devBusyRef = import_react24.default.useRef(false);
+    const devRevokeRef = import_react24.default.useRef(null);
+    const devRecheckSeqRef = import_react24.default.useRef(0);
+    const inspHandlersRef = import_react24.default.useRef(null);
+    import_react24.default.useEffect(() => {
       mountedRef.current = true;
       return () => {
         mountedRef.current = false;
       };
     }, []);
     const trNow = /* @__PURE__ */ __name((zh, eng) => langRef.current === "en" ? eng : zh, "trNow");
-    const registerInspirationHandlers = import_react23.default.useCallback((handlers) => {
+    const registerInspirationHandlers = import_react24.default.useCallback((handlers) => {
       inspHandlersRef.current = handlers;
       return () => {
         if (inspHandlersRef.current === handlers) inspHandlersRef.current = null;
       };
     }, []);
-    const lockDeveloperLocal = import_react23.default.useCallback((message, opts = {}) => {
+    const lockDeveloperLocal = import_react24.default.useCallback((message, opts = {}) => {
       devVerifiedRef.current = false;
       devBusyRef.current = false;
       devStatusSeqRef.current += 1;
@@ -23854,7 +24143,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       if (message && flashRef.current) flashRef.current(message, c.warn);
     }, []);
-    const refreshDeveloperStatus = import_react23.default.useCallback(async () => {
+    const refreshDeveloperStatus = import_react24.default.useCallback(async () => {
       const seq = ++devStatusSeqRef.current;
       try {
         const data = await call("GET", "/inspiration/developer");
@@ -23910,19 +24199,19 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
     }, [lockDeveloperLocal]);
-    import_react23.default.useEffect(() => {
+    import_react24.default.useEffect(() => {
       refreshDeveloperStatus();
     }, [refreshDeveloperStatus]);
-    const openDeveloperDialog = import_react23.default.useCallback(() => {
+    const openDeveloperDialog = import_react24.default.useCallback(() => {
       setDevError(null);
       setDevNotStarred("");
       setDevDialogOpen(true);
     }, []);
-    const closeDeveloperDialog = import_react23.default.useCallback(() => {
+    const closeDeveloperDialog = import_react24.default.useCallback(() => {
       if (devBusyRef.current) return;
       setDevDialogOpen(false);
     }, []);
-    import_react23.default.useEffect(() => {
+    import_react24.default.useEffect(() => {
       if (!devDialogOpen) return void 0;
       const onKeyDown = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape" && !devBusyRef.current) {
@@ -23933,7 +24222,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       document.addEventListener("keydown", onKeyDown);
       return () => document.removeEventListener("keydown", onKeyDown);
     }, [devDialogOpen]);
-    const verifyDeveloper = import_react23.default.useCallback(async () => {
+    const verifyDeveloper = import_react24.default.useCallback(async () => {
       if (devBusyRef.current) return;
       devBusyRef.current = true;
       const seq = ++devStatusSeqRef.current;
@@ -23995,7 +24284,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         });
       }
     }, []);
-    const exitDeveloperMode = import_react23.default.useCallback(async () => {
+    const exitDeveloperMode = import_react24.default.useCallback(async () => {
       lockDeveloperLocal(trNow(
         "已退出开发者模式，SFW 安全模式已重新锁定",
         "Developer mode exited — SFW safe mode is locked on again"
@@ -24013,7 +24302,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         inspHandlersRef.current.onRefreshLists();
       }
     }, [lockDeveloperLocal]);
-    const handleDeveloperLocked = import_react23.default.useCallback((err) => {
+    const handleDeveloperLocked = import_react24.default.useCallback((err) => {
       if (!(err && err.payload && err.payload.code === "developer_mode_required")) return false;
       lockDeveloperLocal(trNow(
         "开发者模式已失效，已切回 SFW 安全模式",
@@ -24021,7 +24310,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ));
       return true;
     }, [lockDeveloperLocal]);
-    const recheckDeveloper = import_react23.default.useCallback(async () => {
+    const recheckDeveloper = import_react24.default.useCallback(async () => {
       if (!devVerifiedRef.current || !mountedRef.current) return { verified: devVerifiedRef.current };
       const seq = ++devRecheckSeqRef.current;
       setDevRecheckBusy(true);
@@ -24050,7 +24339,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return { verified: true, recheck: "error" };
       }
     }, [handleDeveloperLocked, lockDeveloperLocal]);
-    const clearRecheckWarning = import_react23.default.useCallback(() => {
+    const clearRecheckWarning = import_react24.default.useCallback(() => {
       setDevRecheckWarning(null);
     }, []);
     return {
@@ -24527,14 +24816,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     const { flash, onSendToWorkflow, onZoom, getActiveDraftPaths, usedTick, devMode, onOpenWorkbenchSettings } = ctx;
     const en = uiLang === "en";
     const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
-    const flashRef = import_react24.default.useRef(flash);
+    const flashRef = import_react25.default.useRef(flash);
     flashRef.current = flash;
-    const getActivePathsRef = import_react24.default.useRef(getActiveDraftPaths);
+    const getActivePathsRef = import_react25.default.useRef(getActiveDraftPaths);
     getActivePathsRef.current = getActiveDraftPaths;
     const developer = devMode && devMode.developer || { loaded: false, verified: false, login: "" };
     const devRecheckBusy = Boolean(devMode && devMode.devRecheckBusy);
     const devRecheckWarning = formatRecheckWarning(devMode && devMode.devRecheckWarning, en);
-    const handleDeveloperLocked = import_react24.default.useCallback((err) => devMode && typeof devMode.handleDeveloperLocked === "function" ? devMode.handleDeveloperLocked(err) : false, [devMode && devMode.handleDeveloperLocked]);
+    const handleDeveloperLocked = import_react25.default.useCallback((err) => devMode && typeof devMode.handleDeveloperLocked === "function" ? devMode.handleDeveloperLocked(err) : false, [devMode && devMode.handleDeveloperLocked]);
     const openZoom = /* @__PURE__ */ __name((rawUrl, caption, altText) => {
       if (!rawUrl || !onZoom) return;
       onZoom({ src: proxySrc(rawUrl), caption: caption || "", alt: altText || "", fixed: true, zIndex: 10050 });
@@ -24555,13 +24844,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         }, "onClick")
       }, h(ZoomInIcon, { size: iconSize, strokeWidth: 2 }));
     }, "renderZoomBtn");
-    const [subTab, setSubTab] = import_react24.default.useState("character");
-    const [stats, setStats] = import_react24.default.useState(null);
-    const [statsError, setStatsError] = import_react24.default.useState("");
-    const [sfwOnly, setSfwOnly] = import_react24.default.useState(() => developer.verified ? readSavedSfw() : true);
-    const [sfwMenuOpen, setSfwMenuOpen] = import_react24.default.useState(false);
-    const [queryInput, setQueryInput] = import_react24.default.useState("");
-    const [filters, setFilters] = import_react24.default.useState({
+    const [subTab, setSubTab] = import_react25.default.useState("character");
+    const [stats, setStats] = import_react25.default.useState(null);
+    const [statsError, setStatsError] = import_react25.default.useState("");
+    const [sfwOnly, setSfwOnly] = import_react25.default.useState(() => developer.verified ? readSavedSfw() : true);
+    const [sfwMenuOpen, setSfwMenuOpen] = import_react25.default.useState(false);
+    const [queryInput, setQueryInput] = import_react25.default.useState("");
+    const [filters, setFilters] = import_react25.default.useState({
       category: "",
       style: "",
       gender: "",
@@ -24574,48 +24863,48 @@ You can let the plugin move the path and save, or continue saving with the curre
       hairLength: "",
       popularOnly: false
     });
-    const [searchTerm, setSearchTerm] = import_react24.default.useState("");
-    const [offset, setOffset] = import_react24.default.useState(0);
-    const [randomTick, setRandomTick] = import_react24.default.useState(0);
-    const [searchEpoch, setSearchEpoch] = import_react24.default.useState(0);
-    const [items, setItems] = import_react24.default.useState(null);
-    const [totalMatched, setTotalMatched] = import_react24.default.useState(0);
-    const [loading, setLoading] = import_react24.default.useState(false);
-    const [errorMsg, setErrorMsg] = import_react24.default.useState("");
-    const [basket, setBasket] = import_react24.default.useState(() => readInitialBasket());
-    const [basketOpen, setBasketOpen] = import_react24.default.useState(false);
-    const [recipeBusy, setRecipeBusy] = import_react24.default.useState(false);
-    const [sheetBusy, setSheetBusy] = import_react24.default.useState(false);
-    const [sendBusy, setSendBusy] = import_react24.default.useState("");
-    const [favSaveName, setFavSaveName] = import_react24.default.useState("");
-    const [saveDialogOpen, setSaveDialogOpen] = import_react24.default.useState(false);
-    const [favorites, setFavorites] = import_react24.default.useState([]);
-    const [favFilter, setFavFilter] = import_react24.default.useState("all");
-    const [favLoading, setFavLoading] = import_react24.default.useState(false);
-    const [usedItems, setUsedItems] = import_react24.default.useState([]);
-    const [usedFilter, setUsedFilter] = import_react24.default.useState("all");
-    const [usedLoading, setUsedLoading] = import_react24.default.useState(false);
-    const [clearUsedConfirm, setClearUsedConfirm] = import_react24.default.useState(false);
-    const [cacheInfo, setCacheInfo] = import_react24.default.useState(null);
-    const [cacheBusy, setCacheBusy] = import_react24.default.useState(false);
-    const [detailModal, setDetailModal] = import_react24.default.useState(null);
-    const mountedRef = import_react24.default.useRef(true);
-    const studioRef = import_react24.default.useRef(null);
-    const revealStudioRef = import_react24.default.useRef(false);
-    const searchSeqRef = import_react24.default.useRef(0);
-    const detailSeqRef = import_react24.default.useRef(0);
-    const recipeSeqRef = import_react24.default.useRef(0);
-    const favSeqRef = import_react24.default.useRef(0);
-    const usedSeqRef = import_react24.default.useRef(0);
-    const cacheSeqRef = import_react24.default.useRef(0);
-    const sfwWrapRef = import_react24.default.useRef(null);
-    import_react24.default.useEffect(() => {
+    const [searchTerm, setSearchTerm] = import_react25.default.useState("");
+    const [offset, setOffset] = import_react25.default.useState(0);
+    const [randomTick, setRandomTick] = import_react25.default.useState(0);
+    const [searchEpoch, setSearchEpoch] = import_react25.default.useState(0);
+    const [items, setItems] = import_react25.default.useState(null);
+    const [totalMatched, setTotalMatched] = import_react25.default.useState(0);
+    const [loading, setLoading] = import_react25.default.useState(false);
+    const [errorMsg, setErrorMsg] = import_react25.default.useState("");
+    const [basket, setBasket] = import_react25.default.useState(() => readInitialBasket());
+    const [basketOpen, setBasketOpen] = import_react25.default.useState(false);
+    const [recipeBusy, setRecipeBusy] = import_react25.default.useState(false);
+    const [sheetBusy, setSheetBusy] = import_react25.default.useState(false);
+    const [sendBusy, setSendBusy] = import_react25.default.useState("");
+    const [favSaveName, setFavSaveName] = import_react25.default.useState("");
+    const [saveDialogOpen, setSaveDialogOpen] = import_react25.default.useState(false);
+    const [favorites, setFavorites] = import_react25.default.useState([]);
+    const [favFilter, setFavFilter] = import_react25.default.useState("all");
+    const [favLoading, setFavLoading] = import_react25.default.useState(false);
+    const [usedItems, setUsedItems] = import_react25.default.useState([]);
+    const [usedFilter, setUsedFilter] = import_react25.default.useState("all");
+    const [usedLoading, setUsedLoading] = import_react25.default.useState(false);
+    const [clearUsedConfirm, setClearUsedConfirm] = import_react25.default.useState(false);
+    const [cacheInfo, setCacheInfo] = import_react25.default.useState(null);
+    const [cacheBusy, setCacheBusy] = import_react25.default.useState(false);
+    const [detailModal, setDetailModal] = import_react25.default.useState(null);
+    const mountedRef = import_react25.default.useRef(true);
+    const studioRef = import_react25.default.useRef(null);
+    const revealStudioRef = import_react25.default.useRef(false);
+    const searchSeqRef = import_react25.default.useRef(0);
+    const detailSeqRef = import_react25.default.useRef(0);
+    const recipeSeqRef = import_react25.default.useRef(0);
+    const favSeqRef = import_react25.default.useRef(0);
+    const usedSeqRef = import_react25.default.useRef(0);
+    const cacheSeqRef = import_react25.default.useRef(0);
+    const sfwWrapRef = import_react25.default.useRef(null);
+    import_react25.default.useEffect(() => {
       mountedRef.current = true;
       return () => {
         mountedRef.current = false;
       };
     }, []);
-    const revealStudioIfNeeded = import_react24.default.useCallback(() => {
+    const revealStudioIfNeeded = import_react25.default.useCallback(() => {
       const el = studioRef.current;
       if (!el || typeof el.scrollIntoView !== "function") return;
       const rect = el.getBoundingClientRect();
@@ -24628,7 +24917,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
       }
     }, []);
-    const isStudioHeaderVisible = import_react24.default.useCallback(() => {
+    const isStudioHeaderVisible = import_react25.default.useCallback(() => {
       const el = studioRef.current;
       if (!el || typeof el.getBoundingClientRect !== "function") return true;
       const rect = el.getBoundingClientRect();
@@ -24636,7 +24925,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight || 0 };
       return rect.top >= view.top && rect.top < view.bottom - 80;
     }, []);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       if (!basketOpen || !revealStudioRef.current) return void 0;
       revealStudioRef.current = false;
       if (typeof window.requestAnimationFrame !== "function") {
@@ -24646,7 +24935,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const id = window.requestAnimationFrame(revealStudioIfNeeded);
       return () => window.cancelAnimationFrame(id);
     }, [basketOpen, revealStudioIfNeeded]);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       if (!detailModal && !sfwMenuOpen) return void 0;
       const onKeyDown = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape") {
@@ -24670,20 +24959,20 @@ You can let the plugin move the path and save, or continue saving with the curre
         document.removeEventListener("pointerdown", onPointerDown);
       };
     }, [detailModal, sfwMenuOpen, devMode && devMode.clearRecheckWarning]);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       try {
         window.localStorage.setItem(INSPIRATION_BASKET_KEY, JSON.stringify(basket));
       } catch {
       }
     }, [basket]);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       if (!developer.loaded || !developer.verified) return;
       try {
         window.localStorage.setItem(INSPIRATION_SFW_KEY, sfwOnly ? "1" : "0");
       } catch {
       }
     }, [sfwOnly, developer.loaded, developer.verified]);
-    const refreshFavorites = import_react24.default.useCallback(async () => {
+    const refreshFavorites = import_react25.default.useCallback(async () => {
       const seq = ++favSeqRef.current;
       setFavLoading(true);
       try {
@@ -24696,7 +24985,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === favSeqRef.current) setFavLoading(false);
       }
     }, []);
-    const refreshUsed = import_react24.default.useCallback(async () => {
+    const refreshUsed = import_react25.default.useCallback(async () => {
       const seq = ++usedSeqRef.current;
       setUsedLoading(true);
       try {
@@ -24709,7 +24998,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === usedSeqRef.current) setUsedLoading(false);
       }
     }, []);
-    const purgeNsfwBasket = import_react24.default.useCallback(() => {
+    const purgeNsfwBasket = import_react25.default.useCallback(() => {
       setBasket((prev) => {
         const nextSlots = {};
         let changed = false;
@@ -24723,13 +25012,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         return Object.assign({}, prev, { slots: nextSlots });
       });
     }, []);
-    const clearNsfwClientState = import_react24.default.useCallback(() => {
+    const clearNsfwClientState = import_react25.default.useCallback(() => {
       setItems((prev) => Array.isArray(prev) ? prev.filter((item2) => !item2.is_nsfw && !item2.isNsfw) : prev);
       setFavorites((prev) => prev.filter((item2) => !item2.is_nsfw && !item2.isNsfw));
       setUsedItems((prev) => prev.filter((item2) => !item2.is_nsfw && !item2.isNsfw));
       purgeNsfwBasket();
     }, [purgeNsfwBasket]);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       if (!devMode || typeof devMode.registerInspirationHandlers !== "function") return void 0;
       return devMode.registerInspirationHandlers({
         onLocked: /* @__PURE__ */ __name((opts) => {
@@ -24770,7 +25059,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         }, "onRefreshLists")
       });
     }, [devMode && devMode.registerInspirationHandlers, clearNsfwClientState, refreshFavorites, refreshUsed]);
-    const recheckDeveloper = import_react24.default.useCallback(async () => {
+    const recheckDeveloper = import_react25.default.useCallback(async () => {
       if (!devMode || typeof devMode.recheckDeveloper !== "function") return { verified: Boolean(developer.verified) };
       return devMode.recheckDeveloper();
     }, [devMode && devMode.recheckDeveloper, developer.verified]);
@@ -24786,7 +25075,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setSfwMenuOpen(false);
       if (devMode && typeof devMode.clearRecheckWarning === "function") devMode.clearRecheckWarning();
     }, "closeSfwMenu");
-    const refreshCacheInfo = import_react24.default.useCallback(async () => {
+    const refreshCacheInfo = import_react25.default.useCallback(async () => {
       const seq = ++cacheSeqRef.current;
       try {
         const activePaths = typeof getActivePathsRef.current === "function" ? getActivePathsRef.current() : [];
@@ -24795,7 +25084,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, []);
-    const refreshStats = import_react24.default.useCallback(() => {
+    const refreshStats = import_react25.default.useCallback(() => {
       call("GET", "/inspiration/stats").then((data) => {
         if (mountedRef.current) {
           setStats(data);
@@ -24805,7 +25094,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current) setStatsError(String(err && err.message || err));
       });
     }, []);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       let alive = true;
       const initFavSeq = ++favSeqRef.current;
       const initUsedSeq = ++usedSeqRef.current;
@@ -24832,12 +25121,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, []);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       if (!usedTick) return;
       refreshUsed();
       if (subTab === "used") refreshCacheInfo();
     }, [usedTick, subTab, refreshUsed, refreshCacheInfo]);
-    const fetchSearch = import_react24.default.useCallback((kind, opts = {}) => {
+    const fetchSearch = import_react25.default.useCallback((kind, opts = {}) => {
       if (kind === "favorites" || kind === "used") return;
       const seq = ++searchSeqRef.current;
       setLoading(true);
@@ -24883,7 +25172,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === searchSeqRef.current) setLoading(false);
       });
     }, [searchTerm, offset, sfwOnly, filters, handleDeveloperLocked]);
-    import_react24.default.useEffect(() => {
+    import_react25.default.useEffect(() => {
       if (subTab === "favorites" || subTab === "used") return;
       fetchSearch(subTab, { random: randomTick > 0 });
     }, [subTab, searchTerm, offset, sfwOnly, filters, randomTick, searchEpoch, fetchSearch]);
@@ -24958,17 +25247,17 @@ You can let the plugin move the path and save, or continue saving with the curre
         popularOnly: false
       }));
     }, "resetFilters");
-    const favIdSet = import_react24.default.useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
-    const orderedRefs = import_react24.default.useMemo(
+    const favIdSet = import_react25.default.useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+    const orderedRefs = import_react25.default.useMemo(
       () => orderedRefsFromSlots(basket.slots, basket.useDepth),
       [basket.slots, basket.useDepth]
     );
     const basketCount = Object.values(basket.slots).filter(Boolean).length;
     const basketSig = orderedRefs.map((ref) => ref.type + ":" + ref.id + ":" + (ref.variant || "")).join("|") + "|" + basket.stylePreset + "|" + basket.lang + (basket.useDepth ? "|depth" : "");
-    const [promptStale, setPromptStale] = import_react24.default.useState(false);
-    const promptTrackRef = import_react24.default.useRef({ prompt: basket.prompt, sig: basketSig });
-    const promptFreshRef = import_react24.default.useRef(false);
-    import_react24.default.useEffect(() => {
+    const [promptStale, setPromptStale] = import_react25.default.useState(false);
+    const promptTrackRef = import_react25.default.useRef({ prompt: basket.prompt, sig: basketSig });
+    const promptFreshRef = import_react25.default.useRef(false);
+    import_react25.default.useEffect(() => {
       const prev = promptTrackRef.current;
       const promptChanged = basket.prompt !== prev.prompt;
       const sigChanged = basketSig !== prev.sig;
@@ -24983,11 +25272,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (stale !== promptStale) setPromptStale(stale);
       }
     }, [basket.prompt, basketSig, promptStale]);
-    const favTabCount = import_react24.default.useMemo(
+    const favTabCount = import_react25.default.useMemo(
       () => favorites.filter((fav) => !(sfwOnly && fav.is_nsfw)).length,
       [favorites, sfwOnly]
     );
-    const usedTabCount = import_react24.default.useMemo(
+    const usedTabCount = import_react25.default.useMemo(
       () => usedItems.filter((entry) => !(sfwOnly && entry.is_nsfw)).length,
       [usedItems, sfwOnly]
     );
@@ -25324,7 +25613,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const costumeCategories = stats && Array.isArray(stats.costume_categories_sfw) ? stats.costume_categories_sfw : stats && Array.isArray(stats.costume_categories) ? stats.costume_categories : [];
     const portraitHairstyles = stats && Array.isArray(stats.portrait_hairstyles) ? stats.portrait_hairstyles : [];
     const portraitLengths = stats && Array.isArray(stats.portrait_lengths) ? stats.portrait_lengths : stats && Array.isArray(stats.portrait_hair_lengths) ? stats.portrait_hair_lengths : [];
-    const filteredFavorites = import_react24.default.useMemo(() => {
+    const filteredFavorites = import_react25.default.useMemo(() => {
       return favorites.filter((fav) => {
         if (sfwOnly && fav.is_nsfw) return false;
         if (favFilter === "item" && fav.kind !== "item") return false;
@@ -25332,7 +25621,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return true;
       });
     }, [favorites, sfwOnly, favFilter]);
-    const filteredUsed = import_react24.default.useMemo(() => {
+    const filteredUsed = import_react25.default.useMemo(() => {
       return usedItems.filter((entry) => {
         if (sfwOnly && entry.is_nsfw) return false;
         if (usedFilter === "item" && entry.kind !== "item") return false;
@@ -25613,7 +25902,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             onClick: runCacheCleanup
           }, cacheBusy ? tr("清理中…", "Cleaning…") : tr("清理未使用的下载图", "Clean unused images")),
           usedItems.length > 0 ? clearUsedConfirm ? h(
-            import_react24.default.Fragment,
+            import_react25.default.Fragment,
             null,
             h("button", { type: "button", className: "tw-insp-btn is-small is-danger-solid", onClick: clearAllUsed }, tr("确认清空", "Confirm")),
             h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(false), "onClick") }, tr("取消", "Cancel"))
@@ -26397,7 +26686,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
     } else if (items && items.length) {
       content = h(
-        import_react24.default.Fragment,
+        import_react25.default.Fragment,
         null,
         h("div", { className: "tw-insp-grid", style: { opacity: loading ? 0.6 : 1, transition: "opacity 140ms ease" } }, items.map(renderAssetCard)),
         randomTick === 0 ? h(
@@ -26434,7 +26723,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       );
     }
     return h(
-      import_react24.default.Fragment,
+      import_react25.default.Fragment,
       null,
       h(
         "div",
@@ -28399,7 +28688,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(PanelSafe, "PanelSafe");
   function Panel() {
     useUiLang();
-    const [tab, setTab] = import_react25.default.useState(() => {
+    const [tab, setTab] = import_react26.default.useState(() => {
       try {
         const saved = window.localStorage.getItem(TAB_KEY) || "fl";
         return saved === "jobs" ? "fl" : saved;
@@ -28407,9 +28696,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         return "fl";
       }
     });
-    const panelRootRef = import_react25.default.useRef(null);
-    const panelEngagedRef = import_react25.default.useRef(false);
-    import_react25.default.useEffect(() => {
+    const panelRootRef = import_react26.default.useRef(null);
+    const panelEngagedRef = import_react26.default.useRef(false);
+    import_react26.default.useEffect(() => {
       const mark = /* @__PURE__ */ __name((event) => {
         const root = panelRootRef.current;
         const target = event.target;
@@ -28465,10 +28754,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         target && target.nodeType && root.contains(target) || active && root.contains(active)
       );
     }, "workbenchOwnsPaste");
-    const shellRef = import_react25.default.useRef(null);
-    const [shellMenu, setShellMenu] = import_react25.default.useState(null);
-    const shellMenuRef = import_react25.default.useRef(null);
-    const shellMenuApi = import_react25.default.useMemo(() => ({
+    const shellRef = import_react26.default.useRef(null);
+    const [shellMenu, setShellMenu] = import_react26.default.useState(null);
+    const shellMenuRef = import_react26.default.useRef(null);
+    const shellMenuApi = import_react26.default.useMemo(() => ({
       show(id, node, onClose) {
         const prev = shellMenuRef.current;
         if (prev && prev.id !== id && typeof prev.onClose === "function") {
@@ -28489,40 +28778,40 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
       }
     }), []);
-    const remakeToolRunnerRef = import_react25.default.useRef(null);
-    const navCardRef = import_react25.default.useRef(null);
-    const navScrollRef = import_react25.default.useRef(null);
-    const tabScrollRef = import_react25.default.useRef({});
-    const pendingScrollRef = import_react25.default.useRef(null);
-    const [returnOrigin, setReturnOrigin] = import_react25.default.useState(null);
-    const tabRef = import_react25.default.useRef(tab);
+    const remakeToolRunnerRef = import_react26.default.useRef(null);
+    const navCardRef = import_react26.default.useRef(null);
+    const navScrollRef = import_react26.default.useRef(null);
+    const tabScrollRef = import_react26.default.useRef({});
+    const pendingScrollRef = import_react26.default.useRef(null);
+    const [returnOrigin, setReturnOrigin] = import_react26.default.useState(null);
+    const tabRef = import_react26.default.useRef(tab);
     tabRef.current = tab;
-    const returnOriginRef = import_react25.default.useRef(returnOrigin);
+    const returnOriginRef = import_react26.default.useRef(returnOrigin);
     returnOriginRef.current = returnOrigin;
-    const [navOverflow, setNavOverflow] = import_react25.default.useState({ left: false, right: false });
-    const syncNavOverflow = import_react25.default.useCallback(() => {
+    const [navOverflow, setNavOverflow] = import_react26.default.useState({ left: false, right: false });
+    const syncNavOverflow = import_react26.default.useCallback(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const left = container.scrollLeft > 1;
       const right = container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
       setNavOverflow((prev) => prev.left === left && prev.right === right ? prev : { left, right });
     }, []);
-    const mobileMenuElRef = import_react25.default.useRef(null);
-    const mobileMenuBtnRef = import_react25.default.useRef(null);
-    const mobileMenuIdRef = import_react25.default.useRef("head-menu");
-    const mobileMenuActionsRef = import_react25.default.useRef(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = import_react25.default.useState(false);
-    const [mobileMenuPos, setMobileMenuPos] = import_react25.default.useState(null);
-    const [mobileEngineOpen, setMobileEngineOpen] = import_react25.default.useState(false);
-    const refreshMenuElRef = import_react25.default.useRef(null);
-    const refreshMenuBtnRef = import_react25.default.useRef(null);
-    const refreshMenuIdRef = import_react25.default.useRef("refresh-menu");
-    const [refreshMenuOpen, setRefreshMenuOpen] = import_react25.default.useState(false);
-    const [refreshMenuPos, setRefreshMenuPos] = import_react25.default.useState(null);
-    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react25.default.useState(false);
-    const [reloadingPlugin, setReloadingPlugin] = import_react25.default.useState(false);
-    const reloadingPluginRef = import_react25.default.useRef(false);
-    const toggleRefreshMenu = import_react25.default.useCallback(() => {
+    const mobileMenuElRef = import_react26.default.useRef(null);
+    const mobileMenuBtnRef = import_react26.default.useRef(null);
+    const mobileMenuIdRef = import_react26.default.useRef("head-menu");
+    const mobileMenuActionsRef = import_react26.default.useRef(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = import_react26.default.useState(false);
+    const [mobileMenuPos, setMobileMenuPos] = import_react26.default.useState(null);
+    const [mobileEngineOpen, setMobileEngineOpen] = import_react26.default.useState(false);
+    const refreshMenuElRef = import_react26.default.useRef(null);
+    const refreshMenuBtnRef = import_react26.default.useRef(null);
+    const refreshMenuIdRef = import_react26.default.useRef("refresh-menu");
+    const [refreshMenuOpen, setRefreshMenuOpen] = import_react26.default.useState(false);
+    const [refreshMenuPos, setRefreshMenuPos] = import_react26.default.useState(null);
+    const [reloadConfirmOpen, setReloadConfirmOpen] = import_react26.default.useState(false);
+    const [reloadingPlugin, setReloadingPlugin] = import_react26.default.useState(false);
+    const reloadingPluginRef = import_react26.default.useRef(false);
+    const toggleRefreshMenu = import_react26.default.useCallback(() => {
       if (refreshMenuOpen) {
         setRefreshMenuOpen(false);
         return;
@@ -28553,7 +28842,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setRefreshMenuOpen(true);
     }, [refreshMenuOpen]);
-    const toggleMobileMenu = import_react25.default.useCallback(() => {
+    const toggleMobileMenu = import_react26.default.useCallback(() => {
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
         return;
@@ -28584,7 +28873,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       setMobileMenuOpen(true);
     }, [mobileMenuOpen]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!mobileMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -28624,7 +28913,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [mobileMenuOpen]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!mobileMenuOpen) {
         shellMenuApi.hide(mobileMenuIdRef.current);
         return void 0;
@@ -28673,11 +28962,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       shellMenuApi.show(mobileMenuIdRef.current, node, close);
       return void 0;
     }, [mobileMenuOpen, mobileMenuPos, uiLang, shellMenuApi]);
-    import_react25.default.useEffect(() => () => {
+    import_react26.default.useEffect(() => () => {
       shellMenuApi.hide(mobileMenuIdRef.current);
       shellMenuApi.hide(refreshMenuIdRef.current);
     }, [shellMenuApi]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!refreshMenuOpen) return void 0;
       const onPointerDown = /* @__PURE__ */ __name((event) => {
         const target = event.target;
@@ -28728,7 +29017,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (width > 680) setMobileMenuOpen(false);
       if (width <= 680) setRefreshMenuOpen(false);
     }, "syncPanelVars");
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       syncPanelVars();
       const onResize = /* @__PURE__ */ __name(() => syncPanelVars(), "onResize");
       window.addEventListener("resize", onResize);
@@ -28743,13 +29032,13 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, []);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(TAB_KEY, tab);
       } catch {
       }
     }, [tab]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       const intent = pendingScrollRef.current;
       if (!intent) return void 0;
       pendingScrollRef.current = null;
@@ -28789,7 +29078,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (raf !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
       };
     }, [tab]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return void 0;
       const onWheel = /* @__PURE__ */ __name((event) => {
@@ -28821,54 +29110,55 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (observer) observer.disconnect();
       };
     }, [syncNavOverflow]);
-    const [playing, setPlaying] = import_react25.default.useState(null);
-    const [zoom, setZoom] = import_react25.default.useState(null);
-    const [dims, setDims] = import_react25.default.useState({});
-    const [toast, setToast] = import_react25.default.useState(null);
-    const [upscaleSel, setUpscaleSel] = import_react25.default.useState({});
-    const [upscaleExtra, setUpscaleExtra] = import_react25.default.useState([]);
-    const [upscaleSourceKind, setUpscaleSourceKind] = import_react25.default.useState("video");
-    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react25.default.useState(null);
-    const [remakeGuide, setRemakeGuide] = import_react25.default.useState(() => readRemakeDraft().guide || "");
-    const [remakeGuideFrames, setRemakeGuideFrames] = import_react25.default.useState(() => readRemakeDraft().frames || 0);
-    const [remakeGuideFps, setRemakeGuideFps] = import_react25.default.useState(() => readRemakeDraft().fps || 0);
-    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react25.default.useState(() => readRemakeDraft().seconds || 0);
-    const [remakeGuideW, setRemakeGuideW] = import_react25.default.useState(() => readRemakeDraft().width || 0);
-    const [remakeGuideH, setRemakeGuideH] = import_react25.default.useState(() => readRemakeDraft().height || 0);
-    const [remakeRefs, setRemakeRefs] = import_react25.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
-    const [remakeRefmods, setRemakeRefmods] = import_react25.default.useState([]);
-    const [remakePrompt, setRemakePrompt] = import_react25.default.useState(() => readRemakeDraft().prompt || "");
-    const [remakeIdea, setRemakeIdea] = import_react25.default.useState(() => readRemakeDraft().idea || "");
-    const [remakeSkillNotes, setRemakeSkillNotes] = import_react25.default.useState(() => readRemakeDraft().skillNotes || "");
-    const [remakePinsOpen, setRemakePinsOpen] = import_react25.default.useState(false);
-    const [remakeActiveRef, setRemakeActiveRef] = import_react25.default.useState(null);
-    const [remakePromptBusy, setRemakePromptBusy] = import_react25.default.useState(false);
-    const [remakeAspect, setRemakeAspect] = import_react25.default.useState(() => readRemakeDraft().aspect || "auto");
-    const [remakeMP, setRemakeMP] = import_react25.default.useState(() => readRemakeDraft().mp || "0.38");
-    const [remakeBase, setRemakeBase] = import_react25.default.useState(() => readRemakeDraft().base || "");
-    const [remakeBaseAt, setRemakeBaseAt] = import_react25.default.useState("0");
-    const [remakeBaseFrame, setRemakeBaseFrame] = import_react25.default.useState(() => readRemakeDraft().baseFrame || 0);
-    const [remakeTool, setRemakeTool] = import_react25.default.useState(null);
-    const [presetForm, setPresetForm] = import_react25.default.useState(null);
-    const [presetCloseOpen, setPresetCloseOpen] = import_react25.default.useState(false);
-    const [presetTextEncoder, setPresetTextEncoder] = import_react25.default.useState("");
-    const presetTextEncoderBase = import_react25.default.useRef("");
-    const presetDrafts = import_react25.default.useRef({});
-    const [modelEditor, setModelEditor] = import_react25.default.useState(null);
-    const [modelConfigHome, setModelConfigHome] = import_react25.default.useState(false);
-    const [versionManager, setVersionManager] = import_react25.default.useState(null);
-    const [preflight, setPreflight] = import_react25.default.useState(null);
-    const [settingsForm, setSettingsForm] = import_react25.default.useState(null);
-    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react25.default.useState(false);
-    const [llmModal, setLlmModal] = import_react25.default.useState(null);
-    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react25.default.useState(null);
-    const llmReqSeqRef = import_react25.default.useRef(0);
-    const llmModelInfoSeqRef = import_react25.default.useRef(0);
-    const llmModalSessionRef = import_react25.default.useRef(0);
-    const llmRowSeqRef = import_react25.default.useRef(1);
-    const [comfyDirHint, setComfyDirHint] = import_react25.default.useState(null);
-    const [installingTela, setInstallingTela] = import_react25.default.useState(false);
-    import_react25.default.useEffect(() => {
+    const [playing, setPlaying] = import_react26.default.useState(null);
+    const [zoom, setZoom] = import_react26.default.useState(null);
+    const [dims, setDims] = import_react26.default.useState({});
+    const [toast, setToast] = import_react26.default.useState(null);
+    const [upscaleSel, setUpscaleSel] = import_react26.default.useState({});
+    const [upscaleExtra, setUpscaleExtra] = import_react26.default.useState([]);
+    const [upscaleSourceKind, setUpscaleSourceKind] = import_react26.default.useState("video");
+    const [upscaleLibraryImages, setUpscaleLibraryImages] = import_react26.default.useState(null);
+    const [remakeGuide, setRemakeGuide] = import_react26.default.useState(() => readRemakeDraft().guide || "");
+    const [remakeGuideFrames, setRemakeGuideFrames] = import_react26.default.useState(() => readRemakeDraft().frames || 0);
+    const [remakeGuideFps, setRemakeGuideFps] = import_react26.default.useState(() => readRemakeDraft().fps || 0);
+    const [remakeGuideSeconds, setRemakeGuideSeconds] = import_react26.default.useState(() => readRemakeDraft().seconds || 0);
+    const [remakeGuideW, setRemakeGuideW] = import_react26.default.useState(() => readRemakeDraft().width || 0);
+    const [remakeGuideH, setRemakeGuideH] = import_react26.default.useState(() => readRemakeDraft().height || 0);
+    const [remakeRefs, setRemakeRefs] = import_react26.default.useState(() => normalizeRefSlots(readRemakeDraft().refs, 4));
+    const [remakeRefmods, setRemakeRefmods] = import_react26.default.useState([]);
+    const [remakePrompt, setRemakePrompt] = import_react26.default.useState(() => readRemakeDraft().prompt || "");
+    const [remakeIdea, setRemakeIdea] = import_react26.default.useState(() => readRemakeDraft().idea || "");
+    const [remakeSkillNotes, setRemakeSkillNotes] = import_react26.default.useState(() => readRemakeDraft().skillNotes || "");
+    const [remakePinsOpen, setRemakePinsOpen] = import_react26.default.useState(false);
+    const [remakeActiveRef, setRemakeActiveRef] = import_react26.default.useState(null);
+    const [remakePromptBusy, setRemakePromptBusy] = import_react26.default.useState(false);
+    const [remakePromptFeedback, setRemakePromptFeedback] = import_react26.default.useState(null);
+    const [remakeAspect, setRemakeAspect] = import_react26.default.useState(() => readRemakeDraft().aspect || "auto");
+    const [remakeMP, setRemakeMP] = import_react26.default.useState(() => readRemakeDraft().mp || "0.38");
+    const [remakeBase, setRemakeBase] = import_react26.default.useState(() => readRemakeDraft().base || "");
+    const [remakeBaseAt, setRemakeBaseAt] = import_react26.default.useState("0");
+    const [remakeBaseFrame, setRemakeBaseFrame] = import_react26.default.useState(() => readRemakeDraft().baseFrame || 0);
+    const [remakeTool, setRemakeTool] = import_react26.default.useState(null);
+    const [presetForm, setPresetForm] = import_react26.default.useState(null);
+    const [presetCloseOpen, setPresetCloseOpen] = import_react26.default.useState(false);
+    const [presetTextEncoder, setPresetTextEncoder] = import_react26.default.useState("");
+    const presetTextEncoderBase = import_react26.default.useRef("");
+    const presetDrafts = import_react26.default.useRef({});
+    const [modelEditor, setModelEditor] = import_react26.default.useState(null);
+    const [modelConfigHome, setModelConfigHome] = import_react26.default.useState(false);
+    const [versionManager, setVersionManager] = import_react26.default.useState(null);
+    const [preflight, setPreflight] = import_react26.default.useState(null);
+    const [settingsForm, setSettingsForm] = import_react26.default.useState(null);
+    const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = import_react26.default.useState(false);
+    const [llmModal, setLlmModal] = import_react26.default.useState(null);
+    const [llmDeleteConfirm, setLlmDeleteConfirm] = import_react26.default.useState(null);
+    const llmReqSeqRef = import_react26.default.useRef(0);
+    const llmModelInfoSeqRef = import_react26.default.useRef(0);
+    const llmModalSessionRef = import_react26.default.useRef(0);
+    const llmRowSeqRef = import_react26.default.useRef(1);
+    const [comfyDirHint, setComfyDirHint] = import_react26.default.useState(null);
+    const [installingTela, setInstallingTela] = import_react26.default.useState(false);
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(REMAKE_KEY, JSON.stringify({
           guide: remakeGuide,
@@ -28890,29 +29180,29 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [remakeGuide, remakeGuideFrames, remakeGuideFps, remakeGuideSeconds, remakeGuideW, remakeGuideH, remakeRefs, remakePrompt, remakeIdea, remakeSkillNotes, remakeAspect, remakeMP, remakeBase, remakeBaseFrame]);
-    const [sceneGuide, setSceneGuide] = import_react25.default.useState(() => readSceneDraft().guide || "");
-    const [sceneFrames, setSceneFrames] = import_react25.default.useState(() => readSceneDraft().frames || 0);
-    const [sceneFps, setSceneFps] = import_react25.default.useState(() => readSceneDraft().fps || 0);
-    const [sceneSeconds, setSceneSeconds] = import_react25.default.useState(() => readSceneDraft().seconds || 0);
-    const [scenePxW, setScenePxW] = import_react25.default.useState(() => readSceneDraft().width || 0);
-    const [scenePxH, setScenePxH] = import_react25.default.useState(() => readSceneDraft().height || 0);
-    const [sceneRefs, setSceneRefs] = import_react25.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
-    const [scenePrompt, setScenePrompt] = import_react25.default.useState(() => readSceneDraft().prompt || "");
-    const [sceneActiveRef, setSceneActiveRef] = import_react25.default.useState(null);
-    const [sceneAspect, setSceneAspect] = import_react25.default.useState(() => readSceneDraft().aspect || "auto");
-    const [sceneMP, setSceneMP] = import_react25.default.useState(() => readSceneDraft().mp || "0.38");
-    const [sceneUpload, setSceneUpload] = import_react25.default.useState(null);
-    const [imageName, setImageName] = import_react25.default.useState(() => readImageModeDraft().text.name);
-    const [imageEditName, setImageEditName] = import_react25.default.useState(() => readImageModeDraft().edit.name);
-    const [imageRedrawName, setImageRedrawName] = import_react25.default.useState(() => readImageModeDraft().redraw.name);
-    const [imagePrompt, setImagePrompt] = import_react25.default.useState(() => readImagePromptDraft(tab).text);
-    const [imageEditPrompt, setImageEditPrompt] = import_react25.default.useState(() => readImagePromptDraft(tab).edit);
-    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react25.default.useState(() => readImagePromptDraft(tab).redraw);
-    const [imageAspect, setImageAspect] = import_react25.default.useState(() => readImageModeDraft().text.aspect);
-    const [imageMP, setImageMP] = import_react25.default.useState(() => readImageModeDraft().text.mp);
-    const [imageSeed, setImageSeed] = import_react25.default.useState(() => readImageModeDraft().text.seed);
-    const [imageCount, setImageCount] = import_react25.default.useState(() => readImageModeDraft().text.count);
-    const [imageOutputQuality, setImageOutputQualityState] = import_react25.default.useState(() => {
+    const [sceneGuide, setSceneGuide] = import_react26.default.useState(() => readSceneDraft().guide || "");
+    const [sceneFrames, setSceneFrames] = import_react26.default.useState(() => readSceneDraft().frames || 0);
+    const [sceneFps, setSceneFps] = import_react26.default.useState(() => readSceneDraft().fps || 0);
+    const [sceneSeconds, setSceneSeconds] = import_react26.default.useState(() => readSceneDraft().seconds || 0);
+    const [scenePxW, setScenePxW] = import_react26.default.useState(() => readSceneDraft().width || 0);
+    const [scenePxH, setScenePxH] = import_react26.default.useState(() => readSceneDraft().height || 0);
+    const [sceneRefs, setSceneRefs] = import_react26.default.useState(() => normalizeRefSlots(readSceneDraft().refs, 2));
+    const [scenePrompt, setScenePrompt] = import_react26.default.useState(() => readSceneDraft().prompt || "");
+    const [sceneActiveRef, setSceneActiveRef] = import_react26.default.useState(null);
+    const [sceneAspect, setSceneAspect] = import_react26.default.useState(() => readSceneDraft().aspect || "auto");
+    const [sceneMP, setSceneMP] = import_react26.default.useState(() => readSceneDraft().mp || "0.38");
+    const [sceneUpload, setSceneUpload] = import_react26.default.useState(null);
+    const [imageName, setImageName] = import_react26.default.useState(() => readImageModeDraft().text.name);
+    const [imageEditName, setImageEditName] = import_react26.default.useState(() => readImageModeDraft().edit.name);
+    const [imageRedrawName, setImageRedrawName] = import_react26.default.useState(() => readImageModeDraft().redraw.name);
+    const [imagePrompt, setImagePrompt] = import_react26.default.useState(() => readImagePromptDraft(tab).text);
+    const [imageEditPrompt, setImageEditPrompt] = import_react26.default.useState(() => readImagePromptDraft(tab).edit);
+    const [imageRedrawPrompt, setImageRedrawPrompt] = import_react26.default.useState(() => readImagePromptDraft(tab).redraw);
+    const [imageAspect, setImageAspect] = import_react26.default.useState(() => readImageModeDraft().text.aspect);
+    const [imageMP, setImageMP] = import_react26.default.useState(() => readImageModeDraft().text.mp);
+    const [imageSeed, setImageSeed] = import_react26.default.useState(() => readImageModeDraft().text.seed);
+    const [imageCount, setImageCount] = import_react26.default.useState(() => readImageModeDraft().text.count);
+    const [imageOutputQuality, setImageOutputQualityState] = import_react26.default.useState(() => {
       try {
         return window.localStorage.getItem("tela-workbench.image-quality.v1") || "";
       } catch {
@@ -28927,63 +29217,64 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, "setImageOutputQuality");
-    const [imageEditMP, setImageEditMP] = import_react25.default.useState(() => readImageModeDraft().edit.mp);
-    const [imageEditSeed, setImageEditSeed] = import_react25.default.useState(() => readImageModeDraft().edit.seed);
-    const [imageEditCount, setImageEditCount] = import_react25.default.useState(() => readImageModeDraft().edit.count);
-    const [imageEditSources, setImageEditSources] = import_react25.default.useState(() => {
+    const [imageEditMP, setImageEditMP] = import_react26.default.useState(() => readImageModeDraft().edit.mp);
+    const [imageEditSeed, setImageEditSeed] = import_react26.default.useState(() => readImageModeDraft().edit.seed);
+    const [imageEditCount, setImageEditCount] = import_react26.default.useState(() => readImageModeDraft().edit.count);
+    const [imageEditSources, setImageEditSources] = import_react26.default.useState(() => {
       const draft = readImageDraft();
       const saved = Array.isArray(draft.editSlots) ? draft.editSlots : Array.isArray(draft.editSources) ? draft.editSources : draft.editSource ? [draft.editSource] : [];
       const slots = saved.filter((item2) => typeof item2 === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [imageEditAspect, setImageEditAspect] = import_react25.default.useState(() => readImageModeDraft().edit.aspect);
-    const [imageEditSnapback, setImageEditSnapback] = import_react25.default.useState(() => readImageDraft().editSnapback !== false);
-    const [imageEditDims, setImageEditDims] = import_react25.default.useState({});
-    const [imageEditActive, setImageEditActive] = import_react25.default.useState(null);
-    const [imageRedrawFocus, setImageRedrawFocus] = import_react25.default.useState("");
-    const [imageRedrawSource, setImageRedrawSource] = import_react25.default.useState(() => readImageDraft().redrawSource || "");
-    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react25.default.useState(() => {
+    const [imageEditAspect, setImageEditAspect] = import_react26.default.useState(() => readImageModeDraft().edit.aspect);
+    const [imageEditSnapback, setImageEditSnapback] = import_react26.default.useState(() => readImageDraft().editSnapback !== false);
+    const [imageEditDims, setImageEditDims] = import_react26.default.useState({});
+    const [imageEditActive, setImageEditActive] = import_react26.default.useState(null);
+    const [imageRedrawFocus, setImageRedrawFocus] = import_react26.default.useState("");
+    const [imageRedrawSource, setImageRedrawSource] = import_react26.default.useState(() => readImageDraft().redrawSource || "");
+    const [imageRedrawDenoise, setImageRedrawDenoise] = import_react26.default.useState(() => {
       const saved = readImageDraft().denoise;
       const value = Number(saved);
       return saved === void 0 || saved === null || saved === "" || !Number.isFinite(value) || value <= 0 || value > 1 ? "0.65" : String(value);
     });
-    const [imageRedrawDims, setImageRedrawDims] = import_react25.default.useState(null);
-    const [imageRedrawSeed, setImageRedrawSeed] = import_react25.default.useState(() => readImageModeDraft().redraw.seed);
-    const [imageRedrawCount, setImageRedrawCount] = import_react25.default.useState(() => readImageModeDraft().redraw.count);
-    const [imageRedrawMask, setImageRedrawMask] = import_react25.default.useState(() => readImageDraft().redrawMask || "");
-    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react25.default.useState(null);
-    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react25.default.useState(() => Boolean(readImageDraft().redrawFacefix));
-    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react25.default.useState(
+    const [imageRedrawDims, setImageRedrawDims] = import_react26.default.useState(null);
+    const [imageRedrawSeed, setImageRedrawSeed] = import_react26.default.useState(() => readImageModeDraft().redraw.seed);
+    const [imageRedrawCount, setImageRedrawCount] = import_react26.default.useState(() => readImageModeDraft().redraw.count);
+    const [imageRedrawMask, setImageRedrawMask] = import_react26.default.useState(() => readImageDraft().redrawMask || "");
+    const [imageRedrawMaskDims, setImageRedrawMaskDims] = import_react26.default.useState(null);
+    const [imageRedrawFacefix, setImageRedrawFacefix] = import_react26.default.useState(() => Boolean(readImageDraft().redrawFacefix));
+    const [imageRedrawMaskGrow, setImageRedrawMaskGrow] = import_react26.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskGrow)
     );
-    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react25.default.useState(
+    const [imageRedrawMaskFeather, setImageRedrawMaskFeather] = import_react26.default.useState(
       () => maskPxValue(readImageDraft().redrawMaskFeather)
     );
-    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react25.default.useState(
+    const [imageRedrawMaskInvert, setImageRedrawMaskInvert] = import_react26.default.useState(
       () => Boolean(readImageDraft().redrawMaskInvert)
     );
-    const [imageRedrawRefs, setImageRedrawRefs] = import_react25.default.useState(() => {
+    const [imageRedrawRefs, setImageRedrawRefs] = import_react26.default.useState(() => {
       const saved = readImageDraft().redrawRefs;
       const slots = (Array.isArray(saved) ? saved : []).filter((item2) => typeof item2 === "string").slice(0, IMAGE_EDIT_MAX_REFS);
       while (slots.length < 2) slots.push("");
       return slots;
     });
-    const [redrawMaskOpen, setRedrawMaskOpen] = import_react25.default.useState(false);
-    const [imageProgress, setImageProgress] = import_react25.default.useState(null);
-    const [imageOutcomes, setImageOutcomes] = import_react25.default.useState({});
-    const [imagePromptBusy, setImagePromptBusy] = import_react25.default.useState(false);
-    const [imagePromptUndo, setImagePromptUndo] = import_react25.default.useState("");
-    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react25.default.useState(false);
-    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react25.default.useState("");
-    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react25.default.useState(false);
-    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react25.default.useState("");
-    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react25.default.useState(() => readImagePromptSettings().text);
-    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react25.default.useState(() => readImagePromptSettings().edit);
-    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react25.default.useState(() => readImagePromptSettings().redraw);
-    const [imageTemplateManager, setImageTemplateManager] = import_react25.default.useState(null);
-    const [imageResults, setImageResults] = import_react25.default.useState(() => readImageResults());
-    const [longForm, setLongForm] = import_react25.default.useState(() => {
+    const [redrawMaskOpen, setRedrawMaskOpen] = import_react26.default.useState(false);
+    const [imageProgress, setImageProgress] = import_react26.default.useState(null);
+    const [imageOutcomes, setImageOutcomes] = import_react26.default.useState({});
+    const [imagePromptBusy, setImagePromptBusy] = import_react26.default.useState(false);
+    const [imagePromptUndo, setImagePromptUndo] = import_react26.default.useState("");
+    const [imageEditPromptBusy, setImageEditPromptBusy] = import_react26.default.useState(false);
+    const [imageEditPromptUndo, setImageEditPromptUndo] = import_react26.default.useState("");
+    const [imageRedrawPromptBusy, setImageRedrawPromptBusy] = import_react26.default.useState(false);
+    const [imageRedrawPromptUndo, setImageRedrawPromptUndo] = import_react26.default.useState("");
+    const [imageTextPromptSettings, setImageTextPromptSettings] = import_react26.default.useState(() => readImagePromptSettings().text);
+    const [imageEditPromptSettings, setImageEditPromptSettings] = import_react26.default.useState(() => readImagePromptSettings().edit);
+    const [imageRedrawPromptSettings, setImageRedrawPromptSettings] = import_react26.default.useState(() => readImagePromptSettings().redraw);
+    const [imagePromptFeedback, setImagePromptFeedback] = import_react26.default.useState({});
+    const [imageTemplateManager, setImageTemplateManager] = import_react26.default.useState(null);
+    const [imageResults, setImageResults] = import_react26.default.useState(() => readImageResults());
+    const [longForm, setLongForm] = import_react26.default.useState(() => {
       const fallback = freshLongForm();
       try {
         const raw = window.localStorage.getItem(LONG_KEY);
@@ -29019,8 +29310,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         return fallback;
       }
     });
-    const [longPromptBusy, setLongPromptBusy] = import_react25.default.useState(false);
-    import_react25.default.useEffect(() => {
+    const [longPromptBusy, setLongPromptBusy] = import_react26.default.useState(false);
+    const [longPromptFeedback, setLongPromptFeedback] = import_react26.default.useState(null);
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(LONG_KEY, JSON.stringify({
           name: longForm.name,
@@ -29046,7 +29338,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [longForm]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(SCENE_KEY, JSON.stringify({
           guide: sceneGuide,
@@ -29063,7 +29355,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [sceneGuide, sceneFrames, sceneFps, sceneSeconds, scenePxW, scenePxH, sceneRefs, scenePrompt, sceneAspect, sceneMP]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_KEY, JSON.stringify({
           name: imageName,
@@ -29123,13 +29415,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageRedrawMaskFeather,
       imageRedrawMaskInvert
     ]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.sessionStorage.setItem(IMAGE_RESULTS_KEY, JSON.stringify(imageResults || []));
       } catch {
       }
     }, [imageResults]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(IMAGE_PROMPT_SETTINGS_KEY, JSON.stringify({
           text: imageTextPromptSettings,
@@ -29139,25 +29431,27 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [imageTextPromptSettings, imageEditPromptSettings, imageRedrawPromptSettings]);
-    const [remakeToolResult, setRemakeToolResult] = import_react25.default.useState(null);
-    const [remakeUpload, setRemakeUpload] = import_react25.default.useState(null);
-    const columnRef = import_react25.default.useRef(null);
-    const [promptBusy, setPromptBusy] = import_react25.default.useState(null);
-    const [undoMap, setUndoMap] = import_react25.default.useState({});
-    const [checkingUpdate, setCheckingUpdate] = import_react25.default.useState(false);
-    const [updateInfo, setUpdateInfo] = import_react25.default.useState(null);
-    const [scanning, setScanning] = import_react25.default.useState(false);
-    const [clips, setClips] = import_react25.default.useState(null);
-    const [selected, setSelected] = import_react25.default.useState({});
-    const [pendingDelete, setPendingDelete] = import_react25.default.useState(null);
-    const [imageClips, setImageClips] = import_react25.default.useState(null);
-    const [imagePage, setImagePage] = import_react25.default.useState(1);
-    const [imagePageInfo, setImagePageInfo] = import_react25.default.useState({ page: 1, pages: 1, total: 0 });
-    const [pendingImageDelete, setPendingImageDelete] = import_react25.default.useState(null);
-    const [imageSelected, setImageSelected] = import_react25.default.useState({});
-    const [metaDetail, setMetaDetail] = import_react25.default.useState(null);
-    const [historyRefreshTick, setHistoryRefreshTick] = import_react25.default.useState(0);
-    const [inspUsedTick, setInspUsedTick] = import_react25.default.useState(0);
+    const [remakeToolResult, setRemakeToolResult] = import_react26.default.useState(null);
+    const [remakeUpload, setRemakeUpload] = import_react26.default.useState(null);
+    const columnRef = import_react26.default.useRef(null);
+    const [promptBusy, setPromptBusy] = import_react26.default.useState(null);
+    const [promptFeedbackByShot, setPromptFeedbackByShot] = import_react26.default.useState({});
+    const liveShotIdsRef = import_react26.default.useRef(/* @__PURE__ */ new Set());
+    const [undoMap, setUndoMap] = import_react26.default.useState({});
+    const [checkingUpdate, setCheckingUpdate] = import_react26.default.useState(false);
+    const [updateInfo, setUpdateInfo] = import_react26.default.useState(null);
+    const [scanning, setScanning] = import_react26.default.useState(false);
+    const [clips, setClips] = import_react26.default.useState(null);
+    const [selected, setSelected] = import_react26.default.useState({});
+    const [pendingDelete, setPendingDelete] = import_react26.default.useState(null);
+    const [imageClips, setImageClips] = import_react26.default.useState(null);
+    const [imagePage, setImagePage] = import_react26.default.useState(1);
+    const [imagePageInfo, setImagePageInfo] = import_react26.default.useState({ page: 1, pages: 1, total: 0 });
+    const [pendingImageDelete, setPendingImageDelete] = import_react26.default.useState(null);
+    const [imageSelected, setImageSelected] = import_react26.default.useState({});
+    const [metaDetail, setMetaDetail] = import_react26.default.useState(null);
+    const [historyRefreshTick, setHistoryRefreshTick] = import_react26.default.useState(0);
+    const [inspUsedTick, setInspUsedTick] = import_react26.default.useState(0);
     async function loadImageLibrary(targetPage) {
       const info = await call("GET", "/images?page=" + targetPage + "&size=48");
       setImageClips(info.images || []);
@@ -29184,31 +29478,33 @@ You can let the plugin move the path and save, or continue saving with the curre
       return rows;
     }
     __name(loadAllImagesForUpscale, "loadAllImagesForUpscale");
-    const [clearOpen, setClearOpen] = import_react25.default.useState(false);
-    const [helpModal, setHelpModal] = import_react25.default.useState("");
-    const [mergeList, setMergeList] = import_react25.default.useState(null);
-    const [page, setPage] = import_react25.default.useState(1);
-    const [pageInfo, setPageInfo] = import_react25.default.useState({ page: 1, pages: 1, total: 0 });
+    const [clearOpen, setClearOpen] = import_react26.default.useState(false);
+    const [helpModal, setHelpModal] = import_react26.default.useState("");
+    const [mergeList, setMergeList] = import_react26.default.useState(null);
+    const [page, setPage] = import_react26.default.useState(1);
+    const [pageInfo, setPageInfo] = import_react26.default.useState({ page: 1, pages: 1, total: 0 });
+    const logClientError = /* @__PURE__ */ __name((text) => {
+      fetch(API + "/diag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: "client error: " + String(text).slice(0, 600) })
+      }).catch(() => void 0);
+    }, "logClientError");
     const flash = /* @__PURE__ */ __name((text, tone) => {
       setToast({ text, tone: tone || c.ok });
-      if (tone === c.error) {
-        fetch(API + "/diag", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: "client error: " + String(text).slice(0, 600) })
-        }).catch(() => void 0);
-      }
+      if (tone === c.error) logClientError(text);
     }, "flash");
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!toast) return void 0;
-      const timer = setTimeout(() => setToast(null), toast.tone === c.error ? 6e3 : 2600);
+      const delay = toast.tone === c.error ? 1e4 : toast.tone === c.warn ? 6e3 : 2600;
+      const timer = setTimeout(() => setToast(null), delay);
       return () => clearTimeout(timer);
     }, [toast]);
     const devMode = useDeveloperMode({ flash });
-    const [state, setState] = import_react25.default.useState(null);
-    const [promptPrefs, setPromptPrefs] = import_react25.default.useState(loadPromptPrefs);
-    const [promptManager, setPromptManager] = import_react25.default.useState(null);
-    const promptProfilesView = import_react25.default.useMemo(() => {
+    const [state, setState] = import_react26.default.useState(null);
+    const [promptPrefs, setPromptPrefs] = import_react26.default.useState(loadPromptPrefs);
+    const [promptManager, setPromptManager] = import_react26.default.useState(null);
+    const promptProfilesView = import_react26.default.useMemo(() => {
       const source = state && state.promptProfiles;
       const base = fallbackPromptProfiles();
       if (!source || typeof source !== "object") return base;
@@ -29219,13 +29515,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       return out;
     }, [state && state.promptProfiles]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(PROMPT_PREF_KEY, JSON.stringify(promptPrefs));
       } catch {
       }
     }, [promptPrefs]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       const source = state && state.promptProfiles;
       if (!source) return;
       setPromptPrefs((prev) => {
@@ -29319,8 +29615,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         stamp: Date.now() + Math.random()
       }, options || {}));
     }, "openImageTemplateManager");
-    const [busy, setBusy] = import_react25.default.useState(false);
-    const [drafts, setDrafts] = import_react25.default.useState(() => {
+    const [busy, setBusy] = import_react26.default.useState(false);
+    const [drafts, setDrafts] = import_react26.default.useState(() => {
       const fresh = /* @__PURE__ */ __name((mode) => ({
         version: 2,
         shots: [newShot(mode === "fl" ? "generate" : "auto")]
@@ -29377,22 +29673,22 @@ You can let the plugin move the path and save, or continue saving with the curre
     });
     const bucket = tab === "ref" ? "ref" : "fl";
     const form = drafts[bucket];
-    const setForm = import_react25.default.useCallback((updater) => {
+    const setForm = import_react26.default.useCallback((updater) => {
       setDrafts((prev) => {
         const current = prev[bucket];
         const next = typeof updater === "function" ? updater(current) : updater;
         return Object.assign({}, prev, { [bucket]: next });
       });
     }, [bucket]);
-    const [slot, setSlot] = import_react25.default.useState(null);
-    import_react25.default.useEffect(() => {
+    const [slot, setSlot] = import_react26.default.useState(null);
+    import_react26.default.useEffect(() => {
       setSlot(null);
     }, [tab]);
-    const [longSlot, setLongSlot] = import_react25.default.useState(false);
-    const [videoAudioMeta, setVideoAudioMeta] = import_react25.default.useState({});
-    const [audioPanelsOpen, setAudioPanelsOpen] = import_react25.default.useState({});
+    const [longSlot, setLongSlot] = import_react26.default.useState(false);
+    const [videoAudioMeta, setVideoAudioMeta] = import_react26.default.useState({});
+    const [audioPanelsOpen, setAudioPanelsOpen] = import_react26.default.useState({});
     const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       const paths = Array.from(new Set(referenceVideoKey ? referenceVideoKey.split("|") : []));
       const missing = paths.filter((file) => !Object.prototype.hasOwnProperty.call(videoAudioMeta, file));
       if (!missing.length) return void 0;
@@ -29417,7 +29713,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [referenceVideoKey, videoAudioMeta]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!form || !Array.isArray(form.shots)) return;
       const needsFix = form.shots.some((shot) => {
         if (shot.audio !== "forced") return false;
@@ -29442,7 +29738,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return changed ? Object.assign({}, prev, { shots }) : prev;
       });
     }, [form.shots, videoAudioMeta, setForm]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       const candidates = /* @__PURE__ */ new Set();
       const add = /* @__PURE__ */ __name((value) => {
         if (typeof value === "string" && /^([A-Za-z]:[\\/]|\\\\)/.test(value)) candidates.add(value);
@@ -29551,10 +29847,26 @@ You can let the plugin move the path and save, or continue saving with the curre
     const clearDimsKey = /* @__PURE__ */ __name((key, expectedFile) => {
       setDims((prev) => clearSlotDims(prev, key, expectedFile));
     }, "clearDimsKey");
+    import_react26.default.useEffect(() => {
+      const ids = /* @__PURE__ */ new Set();
+      for (const group of ["fl", "ref"]) {
+        const list = drafts && drafts[group] && Array.isArray(drafts[group].shots) ? drafts[group].shots : [];
+        for (const s of list) {
+          if (s && s.id) ids.add(s.id);
+        }
+      }
+      liveShotIdsRef.current = ids;
+    }, [drafts]);
     const removeShot = /* @__PURE__ */ __name((id) => {
       if (form.shots.length <= 1) return;
       if (slot && slot.shotId === id) setSlot(null);
       setDims((prev) => clearShotDims(prev, id));
+      setPromptFeedbackByShot((prev) => {
+        if (!prev || !prev[id]) return prev;
+        const next = Object.assign({}, prev);
+        delete next[id];
+        return next;
+      });
       setForm((prev) => prev.shots.length <= 1 ? prev : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) }));
     }, "removeShot");
     const framesFor = /* @__PURE__ */ __name((shot) => shot.manual ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds)) : framesForSeconds(shot.seconds), "framesFor");
@@ -29576,13 +29888,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
       return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
     }, "estimate");
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       try {
         window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
       } catch {
       }
     }, [drafts, tab]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (tab !== "feature") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -29605,7 +29917,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       window.addEventListener("paste", onPaste2);
       return () => window.removeEventListener("paste", onPaste2);
     }, [tab]);
-    const refresh = import_react25.default.useCallback(async () => {
+    const refresh = import_react26.default.useCallback(async () => {
       try {
         const next = await call("GET", "/state");
         reportFullState(next);
@@ -29615,7 +29927,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }, []);
     const upscaleDoneCount = state && Array.isArray(state.upscales) ? state.upscales.filter((row) => row && row.status === "done").length : 0;
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (tab !== "upscale") return void 0;
       refresh();
       let alive = true;
@@ -29628,11 +29940,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         alive = false;
       };
     }, [tab, upscaleDoneCount, refresh]);
-    const stateRef = import_react25.default.useRef(null);
-    import_react25.default.useEffect(() => {
+    const stateRef = import_react26.default.useRef(null);
+    import_react26.default.useEffect(() => {
       stateRef.current = state;
     }, [state]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       refresh();
       let fallback = null;
       if (typeof window.EventSource !== "function") {
@@ -29677,7 +29989,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (fallback) clearInterval(fallback);
       };
     }, [refresh]);
-    const run = /* @__PURE__ */ __name(async (fn) => {
+    const run = /* @__PURE__ */ __name(async (fn, opts) => {
       setBusy(true);
       try {
         await fn();
@@ -29692,7 +30004,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           });
         } else {
           const at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
-          flash(at + " · " + translateString(String(error.message || error), false), c.error);
+          const text = at + " · " + translateString(String(error.message || error), false);
+          if (opts && opts.suppressErrorToast) logClientError(text);
+          else flash(text, c.error);
         }
       } finally {
         setBusy(false);
@@ -29771,7 +30085,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       await ensureEngineForPage(pageId);
       flash("引擎已切换到当前模型版本", c.ok);
     }), "switchCurrentEngine");
-    const [switching, setSwitching] = import_react25.default.useState(false);
+    const [switching, setSwitching] = import_react26.default.useState(false);
     const switchPipeline = /* @__PURE__ */ __name((presetPath) => run(async () => {
       setSwitching(true);
       try {
@@ -30124,7 +30438,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const llmModalDshProvider = llmModal ? llmModal.provider || "" : "";
     const llmModalDshModel = llmModal ? llmModal.model || "" : "";
     const llmModalReasoningKey = llmModal ? llmModal.dshModelReasoningKey || "" : "";
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!llmModalSessionId || !llmModalHasSnap || llmModalTab !== "select" || llmModalMode !== "dsh") return;
       if (!llmModalDshProvider || !llmModalDshModel) return;
       const targetKey = llmModalDshProvider + "\0" + llmModalDshModel;
@@ -30429,6 +30743,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageEditPromptUndo("");
       setImageRedrawPromptBusy(false);
       setImageRedrawPromptUndo("");
+      setImagePromptFeedback({});
+      setRemakePromptFeedback(null);
+      setLongPromptFeedback(null);
+      setPromptFeedbackByShot({});
       setImageAspect("1:1");
       setImageMP("4");
       setImageSeed("-1");
@@ -30527,7 +30845,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "requestPluginReload");
     mobileMenuActionsRef.current.softRefresh = softRefresh;
     mobileMenuActionsRef.current.requestPluginReload = requestPluginReload;
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!refreshMenuOpen) {
         shellMenuApi.hide(refreshMenuIdRef.current);
         return void 0;
@@ -31019,23 +31337,27 @@ You can let the plugin move the path and save, or continue saving with the curre
       flash("已上传第 1 段首帧", c.ok);
     }), "uploadLongFirst");
     const longWriteSegments = /* @__PURE__ */ __name((withFirst) => run(async () => {
+      const en = uiLang === "en";
       const idea = String(longForm.idea || "").trim();
       if (!withFirst && !idea) {
-        flash(uiLang === "en" ? "Write the overall story idea first." : "先在「整体想法」里写一句或一段故事", c.warn);
+        const msg = en ? "Write the overall story idea first." : "先在「整体想法」里写一句或一段故事";
+        setLongPromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
         return;
       }
       if (withFirst && !String(longForm.first || "").trim()) {
-        flash(uiLang === "en" ? "Upload the first frame for clip 1 first, or use the text-only plan." : "先上传「第 1 段首帧」，或者改用纯文字规划", c.warn);
+        const msg = en ? "Upload the first frame for clip 1 first, or use the text-only plan." : "先上传「第 1 段首帧」，或者改用纯文字规划";
+        setLongPromptFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
         return;
       }
+      setLongPromptFeedback(null);
       setLongPromptBusy(true);
       try {
         const out = await call("POST", "/long-video/plan", {
           mode: withFirst ? "firstframe" : "text",
           idea,
           first: withFirst ? longForm.first : "",
-          language: uiLang === "en" ? "en" : "zh"
-        });
+          language: en ? "en" : "zh"
+        }, { timeoutMs: PROMPT_REQUEST_TIMEOUT_MS });
         const plan = out.plan;
         const planSegments = plan && Array.isArray(plan.segments) ? plan.segments : [];
         const totalFrames = planSegments.reduce((sum, segment) => sum + (Number(segment.frames) || 0), 0);
@@ -31044,13 +31366,16 @@ You can let the plugin move the path and save, or continue saving with the curre
           planMode: out.mode === "firstframe" ? "firstframe" : "text"
         }));
         flash(
-          uiLang === "en" ? "AI plan ready: " + planSegments.length + " clips · " + (totalFrames / 24).toFixed(2) + " s total; review it, then start generation." : "AI 计划已生成：" + planSegments.length + " 段 · 总时长约 " + (totalFrames / 24).toFixed(2) + " 秒；检查后开始生成",
+          en ? "AI plan ready: " + planSegments.length + " clips · " + (totalFrames / 24).toFixed(2) + " s total; review it, then start generation." : "AI 计划已生成：" + planSegments.length + " 段 · 总时长约 " + (totalFrames / 24).toFixed(2) + " 秒；检查后开始生成",
           c.ok
         );
+      } catch (error) {
+        setLongPromptFeedback(formatPromptError(error, { lang: uiLang }));
+        throw error;
       } finally {
         setLongPromptBusy(false);
       }
-    }), "longWriteSegments");
+    }, { suppressErrorToast: true }), "longWriteSegments");
     const splitLongMaster = /* @__PURE__ */ __name(() => {
       try {
         const parts = parseLongSegments(longForm.master);
@@ -31290,7 +31615,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         return current;
       });
     }, "removeImageRedrawRefSlot");
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (redrawMaskOpen || tab !== "imgedit" && tab !== "redraw") return void 0;
       const onPaste2 = /* @__PURE__ */ __name((event) => {
         if (!workbenchOwnsPaste(event)) return;
@@ -31420,16 +31745,33 @@ You can let the plugin move the path and save, or continue saving with the curre
       });
     }, "imageField");
     const runPrompt = /* @__PURE__ */ __name((shot, mode, pipeline) => run(async () => {
+      const en = uiLang === "en";
+      const setShotFeedback = /* @__PURE__ */ __name((next) => {
+        if (next && !liveShotIdsRef.current.has(shot.id)) return;
+        setPromptFeedbackByShot((prev) => {
+          if (!next) {
+            if (!prev || !prev[shot.id]) return prev;
+            const copy = Object.assign({}, prev);
+            delete copy[shot.id];
+            return copy;
+          }
+          return Object.assign({}, prev, { [shot.id]: next });
+        });
+      }, "setShotFeedback");
       const idea = shot.prompt.trim();
       if (!idea) {
-        throw new Error(mode === "format" ? "先把要转换的文字写进提示词框" : "先在提示词框里写一句话，比如「两个人在夕阳下接吻」");
+        const msg = mode === "format" ? en ? "Enter the text to format in the prompt box first." : "先把要转换的文字写进提示词框" : en ? "Write a short idea in the prompt box first." : "先在提示词框里写一句话，比如「两个人在夕阳下接吻」";
+        setShotFeedback(buildPromptFeedback({ tone: "warn", text: msg }));
+        return;
       }
+      setShotFeedback(null);
       setPromptBusy({ shotId: shot.id, mode });
       try {
         const request = {
           idea,
           seconds: framesFor(shot) / FPS,
           mode,
+          language: en ? "en" : "zh",
           first: shot.first || "",
           last: shot.last || "",
           // The tab id is 'ref'; the Host wants the pipeline name.
@@ -31452,17 +31794,27 @@ You can let the plugin move the path and save, or continue saving with the curre
           const promptGroup = pipeline === "ref" || pipeline === "ref2va" ? "ref" : "fl";
           request.promptProfileId = activePromptProfile(promptGroup).id;
         }
-        const out = await call("POST", "/prompt", request);
+        const out = await call("POST", "/prompt", request, { timeoutMs: PROMPT_REQUEST_TIMEOUT_MS });
+        if (!out || typeof out.text !== "string" || !out.text.trim()) {
+          throw new Error(en ? "The model returned no prompt content." : "模型没有返回内容");
+        }
         setUndoMap((prev) => Object.assign({}, prev, { [shot.id]: shot.prompt }));
         patchShot(shot.id, { prompt: out.text });
+        const noteText = typeof out.note === "string" && out.note.trim() ? out.note.trim() : "";
+        if (noteText) {
+          setShotFeedback(buildPromptFeedback({ tone: "warn", text: noteText }));
+        }
         flash(
-          (mode === "format" ? "已转成 H3 格式 · " : "已扩写 · ") + (out.model || "模型") + (out.profileName ? " · " + out.profileName : "") + (out.images ? " · 读取 " + out.images + " 张图/帧" : " · 未读取任何图片") + (out.note ? " · " + out.note : ""),
-          out.note || !out.images ? c.warn : c.ok
+          (mode === "format" ? "已转成 H3 格式 · " : "已扩写 · ") + (out.model || "模型") + (out.profileName ? " · " + out.profileName : "") + (out.images ? " · 读取 " + out.images + " 张图/帧" : " · 未读取任何图片"),
+          noteText || !out.images ? c.warn : c.ok
         );
+      } catch (error) {
+        setShotFeedback(formatPromptError(error, { lang: uiLang }));
+        throw error;
       } finally {
         setPromptBusy(null);
       }
-    }), "runPrompt");
+    }, { suppressErrorToast: true }), "runPrompt");
     const checkUpdate = /* @__PURE__ */ __name(() => run(async () => {
       setCheckingUpdate(true);
       try {
@@ -31508,7 +31860,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const log = state ? state.log : [];
     const modelPagesState = state && state.modelPages;
     const modelPages = modelPagesState || {};
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       const container = navScrollRef.current;
       if (!container) return;
       const active = container.querySelector(".tw-nav-tab.is-active");
@@ -31546,7 +31898,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
     const longFilmJob = longFilmInfo.currentJobId ? jobs.find((job) => job.id === longFilmInfo.currentJobId) : null;
     const longFilmFinishedAt = longFilmInfo.finishedAt || 0;
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (!longFilmFinishedAt) return void 0;
       refresh();
       return void 0;
@@ -31763,11 +32115,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       else next[target] = true;
       return next;
     }), "toggleSelected");
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       setSelected({});
     }, [page]);
     const savedJobsKey = state && Array.isArray(state.jobs) ? state.jobs.map((job) => String(job.id) + ":" + String(job.savedTo || "")).join("|") : "";
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (tab !== "outputs") return void 0;
       let alive = true;
       const load = /* @__PURE__ */ __name(async () => {
@@ -31787,12 +32139,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         clearInterval(timer);
       };
     }, [tab, page, savedJobsKey]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       if (tab !== "images") return void 0;
       loadImageLibrary(imagePage).catch(() => void 0);
       return void 0;
     }, [tab, imagePage]);
-    import_react25.default.useEffect(() => {
+    import_react26.default.useEffect(() => {
       setImageSelected({});
     }, [tab, imagePage]);
     const currentModelPageId = tab === "feature" ? "fl" : MODEL_PAGE_FOR_TAB[tab] || null;
@@ -31992,6 +32344,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       imageProgress,
       imagePrompt,
       imagePromptBusy,
+      imagePromptFeedback,
       imagePromptUndo,
       imageRedrawCount,
       imageRedrawDenoise,
@@ -32022,6 +32375,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       longFilmJob,
       longForm,
       longPromptBusy,
+      longPromptFeedback,
       longShotOf,
       longSlot,
       longWriteSegments,
@@ -32043,6 +32397,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       presetForm,
       presetTextEncoder,
       promptBusy,
+      promptFeedbackByShot,
       promptProfilesForGroup,
       refresh,
       remakeActiveRef,
@@ -32061,6 +32416,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       remakePinsOpen,
       remakePrompt,
       remakePromptBusy,
+      remakePromptFeedback,
       remakeRefs,
       remakeRefmods,
       remakeSkillNotes,
@@ -32117,6 +32473,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setImageProgress,
       setImagePrompt,
       setImagePromptBusy,
+      setImagePromptFeedback,
       setImagePromptUndo,
       setImageRedrawCount,
       setImageRedrawDenoise,
@@ -32142,6 +32499,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setLlmDeleteConfirm,
       setLlmModal,
       setLongForm,
+      setLongPromptFeedback,
       setLongSegmentCount,
       setLongSlot,
       setMergeList,
@@ -32165,8 +32523,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       setRemakeIdea,
       setRemakeMP,
       setRemakePinsOpen,
+      setPromptFeedbackByShot,
       setRemakePrompt,
       setRemakePromptBusy,
+      setRemakePromptFeedback,
       setRemakeRefs,
       setRemakeRefmods,
       setRemakeSkillNotes,
@@ -32916,7 +33276,28 @@ You can let the plugin move the path and save, or continue saving with the curre
                 whiteSpace: "normal",
                 overflowWrap: "anywhere"
               }
-            }, toast.text)
+            }, toast.text),
+            toast.tone === c.error || toast.tone === c.warn ? h("button", {
+              type: "button",
+              onClick: /* @__PURE__ */ __name(() => setToast(null), "onClick"),
+              "aria-label": uiLang === "en" ? "Dismiss message" : "关闭提示",
+              title: uiLang === "en" ? "Dismiss" : "关闭",
+              style: {
+                flex: "0 0 auto",
+                width: 22,
+                height: 22,
+                padding: 0,
+                border: "none",
+                borderRadius: 6,
+                background: "transparent",
+                color: c.text2,
+                fontSize: 16,
+                lineHeight: "22px",
+                cursor: "pointer",
+                textAlign: "center",
+                marginLeft: 2
+              }
+            }, "×") : null
           ) : null
         ) : null,
         playing ? h(VideoModal, {

@@ -5,13 +5,14 @@ import { field, input, NumberBox } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
+import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 
 export function renderLongVideoTab(ctx) {
   const {
     activePromptProfile, addLongSegment, cancelLongFilm, changePromptProfile, engine, framesFor,
-    imageBusyNow, longFilmInfo, longFilmJob, longForm, longPromptBusy, longShotOf, longSlot,
+    imageBusyNow, longFilmInfo, longFilmJob, longForm, longPromptBusy, longPromptFeedback, longShotOf, longSlot,
     longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment,
-    promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm,
+    promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm, setLongPromptFeedback,
     setLongSegmentCount, setLongSlot, setMetaDetail, setPlaying, setZoom, shellRef, splitLongMaster,
     startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
   } = ctx
@@ -351,6 +352,12 @@ export function renderLongVideoTab(ctx) {
               }),
               h('span', { style: { fontSize: 11.5, color: c.text2 } },
                 '台词保留原文语言，不翻译'))
+            : null,
+          (execMode === 'concat' && longMode === 'auto')
+            ? h(PromptFeedbackBanner, {
+              feedback: longPromptFeedback,
+              onDismiss: () => setLongPromptFeedback && setLongPromptFeedback(null),
+            })
             : null),
         )),
     h('section', { style: longSectionStyle },

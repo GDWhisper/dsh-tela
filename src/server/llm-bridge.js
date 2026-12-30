@@ -29,6 +29,103 @@ import {
 } from './prompt-profiles.js'
 
 export const LONG_VIDEO_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp'])
+export const PROMPT_STREAM_TIMEOUT_MS = 120_000
+
+export function emptyPromptOutputMessage(finishKind, lang = 'zh') {
+  const en = lang === 'en'
+  if (finishKind === 'max-tokens') {
+    return en
+      ? 'The model hit the max-tokens limit before returning prompt text. Try shortening your input or switching models.'
+      : '模型达到最大输出长度限制，未返回有效提示词；请精简输入或切换模型后重试'
+  }
+  if (finishKind === 'content-filter') {
+    return en
+      ? 'The model blocked the response due to content filtering.'
+      : '模型因内容过滤未返回结果，请调整提示词后重试'
+  }
+  return en
+    ? 'The model returned no content. Check LLM Settings or try again.'
+    : '模型没有返回内容，请检查「LLM 设置」中的模型状态后重试'
+}
+
+export async function consumeModelStream(stream, { timeoutMs = PROMPT_STREAM_TIMEOUT_MS, lang = 'zh' } = {}) {
+  const en = lang === 'en'
+  const iterator = stream && typeof stream[Symbol.asyncIterator] === 'function'
+    ? stream[Symbol.asyncIterator]()
+    : null
+  if (!iterator) {
+    throw Object.assign(new Error(en ? 'The model stream is unavailable.' : '模型流不可用'), { status: 502 })
+  }
+  let output = ''
+  let finishReason = null
+  let usage = null
+  const deadline = timeoutMs > 0 ? Date.now() + timeoutMs : 0
+  let timer = null
+  try {
+    while (true) {
+      let step
+      if (deadline > 0) {
+        const remaining = deadline - Date.now()
+        if (remaining <= 0) {
+          const secs = Math.max(1, Math.round(timeoutMs / 1000))
+          throw Object.assign(
+            new Error(en
+              ? `The model timed out (over ${secs} s). Check the model service or network in LLM Settings.`
+              : `模型响应超时（超过 ${secs} 秒），请检查「LLM 设置」中的模型服务或网络`),
+            { status: 504, code: 'MODEL_TIMEOUT' },
+          )
+        }
+        step = await Promise.race([
+          iterator.next(),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              const secs = Math.max(1, Math.round(timeoutMs / 1000))
+              reject(Object.assign(
+                new Error(en
+                  ? `The model timed out (over ${secs} s). Check the model service or network in LLM Settings.`
+                  : `模型响应超时（超过 ${secs} 秒），请检查「LLM 设置」中的模型服务或网络`),
+                { status: 504, code: 'MODEL_TIMEOUT' },
+              ))
+            }, remaining)
+          }),
+        ])
+        if (timer) {
+          clearTimeout(timer)
+          timer = null
+        }
+      } else {
+        step = await iterator.next()
+      }
+      if (!step || step.done) break
+      const chunk = step.value
+      if (!chunk || typeof chunk !== 'object') continue
+      if (chunk.type === 'text-delta' && typeof chunk.text === 'string') output += chunk.text
+      if (chunk.type === 'usage') usage = chunk.usage || usage
+      if (chunk.type === 'finish') {
+        finishReason = chunk.reason || null
+        const finishKind = finishReason && finishReason.kind ? finishReason.kind : ''
+        if (finishKind === 'error' || finishKind === 'aborted') {
+          const failureMsg = (finishReason.failure && finishReason.failure.message)
+            || (en ? 'Model call failed' : '模型调用失败')
+          throw Object.assign(new Error(failureMsg), { status: 502 })
+        }
+        if (typeof iterator.return === 'function') {
+          Promise.resolve().then(() => iterator.return()).catch(() => undefined)
+        }
+        break
+      }
+    }
+  } catch (error) {
+    if (typeof iterator.return === 'function') {
+      Promise.resolve().then(() => iterator.return()).catch(() => undefined)
+    }
+    throw error
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+  const finishKind = finishReason && finishReason.kind ? finishReason.kind : ''
+  return { output, finishKind, finishReason, usage }
+}
 
 export function createLlmBridge({ readConfig, diag }) {
   // The model the panel will hand a prompt to, read fresh each time.
@@ -497,12 +594,9 @@ export function createLlmBridge({ readConfig, diag }) {
     return Object.assign({}, profile, { extra: cleaned })
   }
 
-  async function runLongVideoModel({ host, llm, selection, system, content, maxTokens, temperature }) {
-    let output = ''
-    let finishReason = null
-    let usage = null
+  async function runLongVideoModel({ host, llm, selection, system, content, maxTokens, temperature, language = 'zh' }) {
     try {
-      for await (const chunk of streamActiveModel({
+      const stream = streamActiveModel({
         host,
         llm,
         selection,
@@ -510,25 +604,17 @@ export function createLlmBridge({ readConfig, diag }) {
         content,
         temperature,
         maxTokens,
-      })) {
-        if (chunk.type === 'text-delta') output += chunk.text
-        if (chunk.type === 'usage') usage = chunk.usage || null
-        if (chunk.type === 'finish') {
-          finishReason = chunk.reason || null
-          if (finishReason && (finishReason.kind === 'error' || finishReason.kind === 'aborted')) {
-            throw new Error((finishReason.failure && finishReason.failure.message) || '模型调用失败')
-          }
-        }
-      }
+      })
+      const result = await consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang: language })
+      return { text: result.output, finishReason: result.finishReason, usage: result.usage }
     } catch (error) {
       const failure = new Error(String((error && error.message) || error))
       failure.status = Number(error && error.status) || 502
       throw failure
     }
-    return { text: output, finishReason, usage }
   }
 
-  async function generateLongVideoPlan({ host, llm, selection, attachments, mode, idea, firstFile }) {
+  async function generateLongVideoPlan({ host, llm, selection, attachments, mode, idea, firstFile, language = 'zh' }) {
     const skillText = await readLongVideoSkills('plan', mode)
     const system = longPlanSystem({ mode, skillText })
     const content = []
@@ -553,7 +639,7 @@ export function createLlmBridge({ readConfig, diag }) {
       return Object.assign({}, validateLongVideoPlan(value), { parsedJson: true })
     }
     const first = await runLongVideoModel({
-      host, llm, selection, system, content, maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: 0.2,
+      host, llm, selection, system, content, maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: 0.2, language,
     })
     let output = first.text
     let finishReason = first.finishReason
@@ -581,7 +667,7 @@ export function createLlmBridge({ readConfig, diag }) {
       )
       const repairResult = await runLongVideoModel({
         host, llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
-        maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE,
+        maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE, language,
       })
       output = repairResult.text
       finishReason = repairResult.finishReason
@@ -656,7 +742,7 @@ export function createLlmBridge({ readConfig, diag }) {
       return Object.assign({}, validateLongVideoSegment(value, { plan, index, hasImage }), { parsedJson: true })
     }
     const first = await runLongVideoModel({
-      host, llm, selection, system, content, maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: 0.5,
+      host, llm, selection, system, content, maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: 0.5, language,
     })
     let output = first.text
     let finishReason = first.finishReason
@@ -684,7 +770,7 @@ export function createLlmBridge({ readConfig, diag }) {
       )
       const repairResult = await runLongVideoModel({
         host, llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
-        maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE,
+        maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE, language,
       })
       output = repairResult.text
       finishReason = repairResult.finishReason

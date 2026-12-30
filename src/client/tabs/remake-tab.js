@@ -2,7 +2,8 @@
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { checkRemakeGuideDuration } from '../../server/reference-rules.js'
-import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, FPS, call, uploadWithProgress } from '../api.js'
+import { API, REMAKE_PROMPT_TIMEOUT_MS, buildPromptFeedback, formatPromptError, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, FPS, call, uploadWithProgress } from '../api.js'
+import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
@@ -14,11 +15,11 @@ export function renderRemakeTab(ctx) {
     engine, ensureEngineForPage, flash, modelPages, remakeActiveRef, remakeAspect, remakeBase,
     remakeBaseAt, remakeBaseFrame, remakeGuide, remakeGuideFps, remakeGuideFrames, remakeGuideH,
     remakeGuideSeconds, remakeGuideW, remakeIdea, remakeMP, remakePinsOpen, remakePrompt,
-    remakePromptBusy, remakeRefs, remakeRefmods, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
+    remakePromptBusy, remakePromptFeedback, remakeRefs, remakeRefmods, remakeSkillNotes, remakeToolResult, remakeToolRunnerRef,
     remakeUpload, renderTaskPanel, run, setPlaying, setRemakeActiveRef, setRemakeAspect,
     setRemakeBase, setRemakeBaseAt, setRemakeBaseFrame, setRemakeGuide, setRemakeGuideFps,
     setRemakeGuideFrames, setRemakeGuideH, setRemakeGuideSeconds, setRemakeGuideW, setRemakeIdea,
-    setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakeRefs, setRemakeRefmods,
+    setRemakeMP, setRemakePinsOpen, setRemakePrompt, setRemakePromptBusy, setRemakePromptFeedback, setRemakeRefs, setRemakeRefmods,
     setRemakeSkillNotes, setRemakeTool, setRemakeToolResult, setRemakeUpload, setZoom, state,
     workInProgress,
   } = ctx
@@ -215,23 +216,27 @@ export function renderRemakeTab(ctx) {
     const aiRemakePrompt = () => {
       const en = uiLang === 'en'
       if (!remakeGuide) {
-        flash(en ? 'Select a guide video first.' : '先选引导视频', c.warn)
+        const msg = en ? 'Select a guide video first.' : '先选引导视频'
+        if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
         return
       }
       if (!remakeFilled.length) {
-        flash(en
+        const msg = en
           ? 'Add at least one reference image for AI prompt reading.'
-          : 'AI 读图生成提示词需要至少放 1 张参考图。', c.warn)
+          : 'AI 读图生成提示词需要至少放 1 张参考图。'
+        if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
         return
       }
       const idea = remakeIdea.trim()
       if (!idea) {
-        flash(en
+        const msg = en
           ? 'Write the target/reference mapping first (e.g. "picture 1 -> the person on the right"), then click AI image prompt.'
-          : '先在「目标与参考图映射」里写清哪张参考图换谁（如：图1 → 右边的人），再点「AI 读图生成」。', c.warn)
+          : '先在「目标与参考图映射」里写清哪张参考图换谁（如：图1 → 右边的人），再点「AI 读图生成」。'
+        if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: 'warn', text: msg }))
         return
       }
       return run(async () => {
+        if (setRemakePromptFeedback) setRemakePromptFeedback(null)
         setRemakePromptBusy(true)
         try {
           const out = await call('POST', '/remake/prompt', {
@@ -241,7 +246,7 @@ export function renderRemakeTab(ctx) {
             language: en ? 'en' : 'zh',
             seconds: Number(seconds) || 0,
             skillNotes: remakeSkillNotes.trim(),
-          })
+          }, { timeoutMs: REMAKE_PROMPT_TIMEOUT_MS })
           if (!out || !out.text) throw new Error(en ? 'The model returned no prompt.' : '模型没有返回提示词')
           setRemakePrompt(out.text)
           const parts = [en ? 'Generated official six-section person-replacement prompt' : '已生成官方六段式人物替换提示词']
@@ -257,12 +262,17 @@ export function renderRemakeTab(ctx) {
           if (Number(out.images) > 0) {
             parts.push((en ? 'read ' : '读取 ') + out.images + (en ? ' images/frames' : ' 张图/帧'))
           }
-          if (out.note) parts.push(out.note)
+          if (out.note) {
+            if (setRemakePromptFeedback) setRemakePromptFeedback(buildPromptFeedback({ tone: 'warn', text: out.note }))
+          }
           flash(parts.join(' · '), out.note || Number(out.retries) > 0 ? c.warn : c.ok)
+        } catch (error) {
+          if (setRemakePromptFeedback) setRemakePromptFeedback(formatPromptError(error, { lang: uiLang }))
+          throw error
         } finally {
           setRemakePromptBusy(false)
         }
-      })
+      }, { suppressErrorToast: true })
     }
     const submit = () => run(async () => {
       if (remakePromptBusy) throw new Error('AI 正在生成提示词，请等它完成后再提交')
@@ -670,6 +680,10 @@ export function renderRemakeTab(ctx) {
           background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid ' + c.border,
           fontFamily: mono, boxSizing: 'border-box', resize: 'vertical',
         },
+      }),
+      h(PromptFeedbackBanner, {
+        feedback: remakePromptFeedback,
+        onDismiss: () => setRemakePromptFeedback && setRemakePromptFeedback(null),
       }),
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' } },
         smallBtn('提交人物替换任务', submit, { primary: true, disabled: !ready || remakePromptBusy }),

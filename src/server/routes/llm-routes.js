@@ -32,6 +32,11 @@ import {
   expandPromptSystem,
 } from '../prompt-profiles.js'
 import {
+  PROMPT_STREAM_TIMEOUT_MS,
+  consumeModelStream,
+  emptyPromptOutputMessage,
+} from '../llm-bridge.js'
+import {
   TELA_VIDEO_RE,
   resolveReferenceAudioMode,
   referenceMapPromptText,
@@ -477,14 +482,16 @@ export function createRoutes(ctx) {
 
     if (sub === '/prompt' && method === 'POST') {
       const body = await readJsonBody(req)
+      const lang = body && body.language === 'en' ? 'en' : 'zh'
+      const tr = (zh, en) => trFor(lang, zh, en)
       const idea = String(body.idea || '').trim()
-      if (!idea) return sendJson(res, 400, { error: '先在提示词框里写一句话' })
+      if (!idea) return sendJson(res, 400, { error: tr('先在提示词框里写一句话', 'Write a short prompt idea first.') })
       const seconds = Math.max(0.2, Math.min(60, Number(body.seconds) || 15))
       const kind = body.mode === 'format' ? 'format' : 'expand'
       const llm = host && host.ctx ? host.ctx.get('llm') : undefined
       const selection = await resolveActiveLlm(host)
       if (!selection || !isSelectionBackendAvailable(host, selection)) {
-        return sendJson(res, 503, { error: noModelMessage(selection, body && body.language === 'en' ? 'en' : 'zh') })
+        return sendJson(res, 503, { error: noModelMessage(selection, lang) })
       }
       // Images go to the model as image parts when it can see them, labelled so the
       // prompt describes the actual people instead of guessing. Ref2VA sends the
@@ -496,7 +503,7 @@ export function createRoutes(ctx) {
       const imageEditTask = pipeline === 'image' && body.task === 'edit'
       const promptLanguage = normalizeImagePromptLanguage(body.promptLanguage)
       if (pipeline === 'image' && kind === 'format') {
-        return sendJson(res, 400, { error: '图片模式只支持 AI 扩写' })
+        return sendJson(res, 400, { error: tr('图片模式只支持 AI 扩写', 'Image mode only supports AI expand.') })
       }
       const content = [{ type: 'text', text: idea }]
       const refList = Array.isArray(body.refs) ? body.refs.filter(Boolean) : []
@@ -575,7 +582,7 @@ export function createRoutes(ctx) {
         const editFiles = (Array.isArray(body.images) ? body.images : [])
           .filter((file) => typeof file === 'string' && file && !isClip(file))
           .slice(0, 16)
-        if (!editFiles.length) return sendJson(res, 400, { error: '请先上传参考图' })
+        if (!editFiles.length) return sendJson(res, 400, { error: tr('请先上传参考图', 'Upload reference images first.') })
         editFiles.forEach((file, index) => images.push(['<Picture ' + (index + 1) + '>', file]))
       }
       if (images.length) {
@@ -590,7 +597,7 @@ export function createRoutes(ctx) {
               imagesSent += 1
             }
           } catch (error) {
-            imageNote = '图片没能发给模型：' + String((error && error.message) || error)
+            imageNote = tr('图片没能发给模型：', 'Failed to send images to the model: ') + String((error && error.message) || error)
           }
         } else {
           const attachments = host.ctx.get('attachments')
@@ -602,9 +609,9 @@ export function createRoutes(ctx) {
                 : null)
             const vision = Boolean(info && Array.isArray(info.inputModalities) && info.inputModalities.includes('image'))
             if (!attachments) {
-              imageNote = '没有附件服务，只用了文字'
+              imageNote = tr('没有附件服务，只用了文字', 'Attachment service unavailable; used text only.')
             } else if (!vision) {
-              imageNote = '当前模型不支持读图，只用了文字'
+              imageNote = tr('当前模型不支持读图，只用了文字', 'The selected model does not support image input; used text only.')
             } else {
               for (const [label, file] of images) {
                 const bytes = await fsp.readFile(file)
@@ -617,7 +624,7 @@ export function createRoutes(ctx) {
               }
             }
           } catch (error) {
-            imageNote = '图片没能发给模型：' + String((error && error.message) || error)
+            imageNote = tr('图片没能发给模型：', 'Failed to send images to the model: ') + String((error && error.message) || error)
           }
         }
       }
@@ -654,20 +661,8 @@ export function createRoutes(ctx) {
       }
       if (pipeline === 'image' && imagePromptEffort) options.reasoningEffort = imagePromptEffort
       const streamPrompt = async (streamOptions) => {
-        let output = ''
-        let finishKind = ''
-        let usage = null
-        for await (const chunk of streamActiveModel(streamOptions)) {
-          if (chunk.type === 'text-delta') output += chunk.text
-          if (chunk.type === 'usage') usage = chunk.usage || usage
-          if (chunk.type === 'finish') {
-            finishKind = chunk.reason && chunk.reason.kind ? chunk.reason.kind : ''
-            if (finishKind === 'error' || finishKind === 'aborted') {
-              throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
-            }
-          }
-        }
-        return { output, finishKind, usage }
+        const stream = streamActiveModel(streamOptions)
+        return consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang })
       }
       let text = ''
       let finishKind = ''
@@ -702,7 +697,7 @@ export function createRoutes(ctx) {
       }
       if (!text.trim()) {
         diag(`prompt empty provider=${selection.provider}/${selection.model} images=${imagesSent} raw=${rawLength} finish=${finishKind || 'none'} effort=${usedEffort || 'default'}${imageNote ? ' note=' + imageNote : ''}`)
-        return sendJson(res, 502, { error: '模型没有返回内容' })
+        return sendJson(res, 502, { error: emptyPromptOutputMessage(finishKind, lang) })
       }
       diag(`prompt ${kind} ${selection.provider}/${selection.model} in=${idea.length} out=${text.length} raw=${rawLength} images=${imagesSent} finish=${finishKind || 'none'}${usedEffort ? ' effort=' + usedEffort : ''}${imageNote ? ' note=' + imageNote : ''}`)
       const responseNote = [imageNote].concat(labelIssues).filter(Boolean).join('；') || null
@@ -830,9 +825,8 @@ export function createRoutes(ctx) {
         }
         const withTask = (text) => [{ type: 'text', text }, ...mediaParts]
         const runModel = async (system, content, maxTokens) => {
-          let output = ''
           try {
-            for await (const chunk of streamActiveModel({
+            const stream = streamActiveModel({
               host,
               llm,
               selection,
@@ -840,18 +834,13 @@ export function createRoutes(ctx) {
               content,
               temperature: 0.2,
               maxTokens,
-            })) {
-              if (chunk.type === 'text-delta') output += chunk.text
-              if (chunk.type === 'finish' && chunk.reason && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) {
-                throw new Error((chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败')
-              }
-            }
+            })
+            return await consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang: language })
           } catch (error) {
             const failure = new Error(String((error && error.message) || error))
-            failure.status = 502
+            failure.status = Number(error && error.status) || 502
             throw failure
           }
-          return output
         }
         const referenceList = refLabels.join('、')
         const planPrompt = [
@@ -862,7 +851,12 @@ export function createRoutes(ctx) {
           '可用参考图：' + referenceList + '（按上传顺序；每张图独立，没有预设配对或固定角色）。',
           '只返回规划 JSON，不要写最终提示词。',
         ].join('\n')
-        const planOutput = await runModel(remakePlanSystem(refs.length), withTask(planPrompt), 2200)
+        const planRes = await runModel(remakePlanSystem(refs.length), withTask(planPrompt), 2200)
+        const planOutput = planRes.output
+        if (!planOutput.trim()) {
+          diag('remake plan empty provider=' + selection.provider + '/' + selection.model + ' finish=' + (planRes.finishKind || 'none'))
+          return sendJson(res, 502, { error: emptyPromptOutputMessage(planRes.finishKind, language) })
+        }
         const planObject = parseRemakeJson(planOutput)
         if (!planObject) {
           diag('remake plan invalid JSON provider=' + selection.provider + '/' + selection.model + ' out=' + planOutput.length)
@@ -896,7 +890,12 @@ export function createRoutes(ctx) {
             ? validateRemakeSections(value, plan, refs.length)
             : { ok: false, issues: ['Output is not valid JSON'], sections: null }
         }
-        let writerOutput = await runModel(writerSystem, withTask(writerTask), 6000)
+        let writerRes = await runModel(writerSystem, withTask(writerTask), 6000)
+        let writerOutput = writerRes.output
+        if (!writerOutput.trim()) {
+          diag('remake writer empty provider=' + selection.provider + '/' + selection.model + ' finish=' + (writerRes.finishKind || 'none'))
+          return sendJson(res, 502, { error: emptyPromptOutputMessage(writerRes.finishKind, language) })
+        }
         let checked = parseWriter(writerOutput)
         let retries = 0
         if (!checked.ok) {
@@ -912,7 +911,12 @@ export function createRoutes(ctx) {
             '',
             '请修正后重新输出六段正文 JSON；只返回 JSON。',
           ].join('\n')
-          writerOutput = await runModel(writerSystem, withTask(repairPrompt), 6000)
+          writerRes = await runModel(writerSystem, withTask(repairPrompt), 6000)
+          writerOutput = writerRes.output
+          if (!writerOutput.trim()) {
+            diag('remake writer empty after repair provider=' + selection.provider + '/' + selection.model + ' finish=' + (writerRes.finishKind || 'none'))
+            return sendJson(res, 502, { error: emptyPromptOutputMessage(writerRes.finishKind, language) })
+          }
           checked = parseWriter(writerOutput)
           if (!checked.ok) {
             diag('remake prompt rejected after repair: ' + checked.issues.join(' | '))
