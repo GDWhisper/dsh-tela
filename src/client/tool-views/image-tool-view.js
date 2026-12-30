@@ -148,11 +148,13 @@ function TelaImageToolView(props) {
     : (isError ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)')
   return h('div', {
     role: 'group',
+    className: 'tw-tool-card',
     'aria-label': title,
     style: {
       margin: '10px 0', maxWidth: '820px', overflow: 'hidden',
-      border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px',
+      border: '1px solid var(--tw-border, var(--dsw-alias-border-l1))', borderRadius: '14px',
       background: 'var(--dsw-alias-bg-layer-1)',
+      boxShadow: 'var(--tw-shadow-chip)',
     },
   },
   h('div', {

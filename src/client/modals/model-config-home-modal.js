@@ -112,6 +112,7 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
         padding: '9px 11px', borderRadius: 9,
         border: '1px solid ' + (version.id === activeId ? c.borderStrong : c.border),
         background: c.layer2,
+        boxShadow: version.id === activeId ? 'var(--tw-shadow-sub)' : 'var(--tw-shadow-chip)',
       },
     },
     h('div', { style: { minWidth: 0, flex: '1 1 220px', display: 'grid', gap: 3 } },
