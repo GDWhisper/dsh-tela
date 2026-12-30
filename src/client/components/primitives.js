@@ -397,13 +397,54 @@ function Lightbox({ file, src, caption, alt, fixed, zIndex, onClose }) {
   }, label) : null)
 }
 
-function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onContinue }) {
+function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onContinue, onRemix }) {
   const [cancelling, setCancelling] = React.useState(false)
+  const [remixing, setRemixing] = React.useState(false)
+  const [previewUrl, setPreviewUrl] = React.useState('')
+  const [previewStep, setPreviewStep] = React.useState('')
   const done = job.status === 'completed'
   const failed = job.status === 'failed'
   const cancelled = job.status === 'cancelled'
   const active = !done && !failed && !cancelled
   const tone = done ? c.ok : (failed ? c.error : (cancelled ? c.warn : c.brand))
+  const previewUrlRef = React.useRef('')
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => () => {
+    mountedRef.current = false
+    if (previewUrlRef.current) { URL.revokeObjectURL(previewUrlRef.current); previewUrlRef.current = '' }
+  }, [])
+  React.useEffect(() => {
+    if (!previewUrlRef.current || previewUrlRef.current === previewUrl) return
+    const oldUrl = previewUrlRef.current
+    previewUrlRef.current = previewUrl
+    URL.revokeObjectURL(oldUrl)
+  }, [previewUrl])
+  React.useEffect(() => {
+    if (!active || !job.previewAvailable) {
+      setPreviewUrl('')
+      setPreviewStep('')
+      return undefined
+    }
+    let alive = true
+    const ac = new AbortController()
+    const seq = Number(job.previewSeq || 0)
+    const loadFrame = async () => {
+      try {
+        const res = await fetch(API + '/preview-frame?id=' + encodeURIComponent(job.id) + '&seq=' + seq, { signal: ac.signal })
+        if (!res.ok || !alive) return
+        const step = res.headers.get('x-tela-preview-step') || ''
+        const steps = res.headers.get('x-tela-preview-steps') || ''
+        const blob = await res.blob()
+        if (!alive) return
+        const nextUrl = URL.createObjectURL(blob)
+        if (!previewUrlRef.current) previewUrlRef.current = nextUrl
+        setPreviewUrl(nextUrl)
+        setPreviewStep(step && steps ? (step + '/' + steps) : (step || ''))
+      } catch { /* transient preview fetch miss or abort */ }
+    }
+    loadFrame()
+    return () => { alive = false; ac.abort() }
+  }, [active, job.id, job.previewAvailable, job.previewSeq])
   const clock = (ms) => {
     if (!ms) return '—'
     const d = new Date(ms)
@@ -432,7 +473,16 @@ function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onConti
       if (onCancel) await onCancel(job.id)
       else if (onDiscard) await onDiscard(job.id)
     } finally {
-      setCancelling(false)
+      if (mountedRef.current) setCancelling(false)
+    }
+  }
+  const handleRemix = async () => {
+    if (remixing || !onRemix) return
+    setRemixing(true)
+    try {
+      await onRemix(job)
+    } finally {
+      if (mountedRef.current) setRemixing(false)
     }
   }
   // Two full-width lines: nothing is left floating in an empty middle column.
@@ -454,6 +504,7 @@ function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onConti
     active ? actionButton(cancelling ? '取消中…' : '取消', handleCancel, 'danger', cancelling) : null,
     done && !job.savedTo ? actionButton('预览', () => onPreview(job), 'neutral') : null,
     done && !job.savedTo ? actionButton('保存', () => onSave(job.id), 'primary') : null,
+    done && onRemix ? actionButton(remixing ? '重混中…' : '重混', handleRemix, 'neutral', remixing) : null,
     done && !job.savedTo ? actionButton('放弃', () => onDiscard(job.id), 'danger') : null,
     job.savedTo ? h('span', {
       style: {
@@ -492,6 +543,16 @@ function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onConti
       title: job.error,
       className: 'tw-job-error',
     }, job.error) : null),
+  active && previewUrl ? h('div', {
+    style: { display: 'flex', alignItems: 'center', gap: 10, paddingTop: 4, flexWrap: 'wrap' },
+  },
+    h('img', {
+      src: previewUrl,
+      alt: '预览帧',
+      onError: () => setPreviewUrl(''),
+      style: { maxHeight: 110, maxWidth: 180, borderRadius: 6, border: '1px solid ' + c.border, objectFit: 'contain', background: c.layer2 },
+    }),
+    previewStep ? h('span', { style: { fontSize: 11, color: c.text2, fontFamily: mono } }, '步数 ' + previewStep) : null) : null,
   )
 }
 

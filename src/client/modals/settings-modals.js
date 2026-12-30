@@ -297,7 +297,16 @@ export function renderEngineSettingsModal(ctx) {
             st('只对独立超分渲染（tela render）生效；引擎 serve 不写元数据，修改此项不会重启引擎（生成参数已记录在「生成历史」中）。',
               'Only applies to standalone upscale (tela render); engine serve does not write metadata. Changing this does not restart the engine (job parameters are recorded in Generation History).')),
           sField(st('图片默认输出格式（output_format）', 'Default image format (output_format)'),
-            optSelect('imageOutputFormat', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP']])))),
+            optSelect('imageOutputFormat', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP']])),
+          sField(st('视频实时预览帧（preview，按任务生效）', 'Live video preview frames (per-job, no restart)'),
+            optSelect('previewMode', [
+              ['', st('关闭（默认）', 'Off (default)')],
+              ['off', 'off'],
+              ['on', 'on'],
+              ['auto', 'auto'],
+              ['linear', 'linear'],
+              ['vae', 'vae'],
+            ])))),
 
       // Section 4: Quant overrides (collapsible)
       rawH('details', { className: 'tw-cfg-disclosure', open: liveQuantWarnings.length > 0 },

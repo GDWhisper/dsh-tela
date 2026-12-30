@@ -2401,6 +2401,11 @@ test('GAP-P1-7: submitJob dispatches window_* options and shots JSON (no top-lev
     ctx.services.telemetry = { pushLog: () => {}, pushState: () => {}, diag: () => {}, sampleSystem: async () => ({}) }
     ctx.services.history = { recordHistory: async () => {}, newHistoryId: () => 'h_p17' }
     ctx.services.upscale = { isSeedvrParentDir: () => false, upscaleModelInfo: () => ({}), readUpscaleMeta: async () => ({}), upscales: new Map(), upscaleQueue: [] }
+    ctx.services.longfilm = { longFilm: { running: false }, startLongFilm: async () => ({}), cancelLongFilm: async () => ({}) }
+    ctx.services.installer = { telaInstall: { running: false } }
+    ctx.services.mediaFfmpeg = { buildReferenceMap: async () => ({}) }
+    ctx.services.promptProfiles = { resolvePromptProfile: async () => ({}) }
+    ctx.services.llmBridge = { resolveActiveLlm: async () => null, isSelectionBackendAvailable: () => false, noModelMessage: () => '' }
     ctx.services.modelConfig = createModelConfigService(ctx)
     ctx.services.engine = createEngineService(ctx)
 
@@ -2481,6 +2486,181 @@ test('GAP-P1-7: submitJob dispatches window_* options and shots JSON (no top-lev
     const encShotJson = JSON.parse(lastBody)
     assert.equal(Object.prototype.hasOwnProperty.call(encShotJson, 'first_frame'), false)
     assert.match(encShotJson.shots[0].first_frame, /^data:image\/png;base64,/)
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('GAP-P1-8: top-level preview, live preview-frame proxy, job-events SSE proxy, and remix', async () => {
+  const { createEngineService } = await import('../src/server/engine.js')
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  const { createRoutes: createMediaRoutes } = await import('../src/server/routes/media-routes.js')
+  const { createRoutes: createWorkflowRoutes } = await import('../src/server/routes/workflow-routes.js')
+  const { engineLaunchSignature, validateEngineOptions } = await import('../engine-settings.js')
+
+  const sigOff = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, { previewMode: '' })
+  const sigOn = engineLaunchSignature({ vramBudget: 'auto', gpuLimit: 100 }, { previewMode: 'on' })
+  assert.equal(sigOff, sigOn, 'previewMode is per-request and must not trigger engine restart')
+  assert.equal(validateEngineOptions({ previewMode: 'vae' }).options.previewMode, 'vae')
+  assert.throws(() => validateEngineOptions({ previewMode: 'bogus' }), /实时预览模式/)
+
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-p18-'))
+  const origFetch = globalThis.fetch
+  try {
+    const ctx = {
+      env: { TELA_EXE: '', MODEL_ROOT: tmpDir },
+      paths: { models: tmpDir, comfy: '' },
+      state: { PORT: 18996, detection: { exe: '' }, DIAG_FILE: '', engineStartPending: 0 },
+      jobs: new Map(),
+      engine: { child: { pid: 1 }, adopted: false, session: { modelRoots: [tmpDir], pageId: 'fl', kind: 'standard', checkpoint: '' } },
+      engineBase: () => 'http://127.0.0.1:18996',
+      services: {},
+      sendJson: (res, code, body) => { res.statusCode = code; res.body = body; return res },
+      readJsonBody: async (req) => req.body || {},
+    }
+    ctx.services.configStore = {
+      readConfig: async () => ({ schemaVersion: 2, pageConfigs: { fl: { activeVersionId: '', versions: [] } }, engineOptions: { previewMode: 'on', extraArgs: '' } }),
+      writeConfig: async () => {},
+    }
+    ctx.services.telemetry = { pushLog: () => {}, pushState: () => {}, diag: () => {}, sampleSystem: async () => ({}) }
+    ctx.services.history = { recordHistory: async () => {}, newHistoryId: () => 'h_p18' }
+    ctx.services.upscale = { isSeedvrParentDir: () => false, upscaleModelInfo: () => ({}), readUpscaleMeta: async () => ({}), upscales: new Map(), upscaleQueue: [] }
+    ctx.services.longfilm = { longFilm: { running: false }, startLongFilm: async () => ({}), cancelLongFilm: async () => ({}) }
+    ctx.services.installer = { telaInstall: { running: false } }
+    ctx.services.mediaFfmpeg = { buildReferenceMap: async () => ({}) }
+    ctx.services.promptProfiles = { resolvePromptProfile: async () => ({}) }
+    ctx.services.llmBridge = { resolveActiveLlm: async () => null, isSelectionBackendAvailable: () => false, noModelMessage: () => '' }
+    ctx.services.modelConfig = createModelConfigService(ctx)
+    ctx.services.engine = createEngineService(ctx)
+    ctx.services.engine.health = async () => ({ ready: true })
+    ctx.pollJob = ctx.services.engine.pollJob
+    ctx.saveJob = async () => ({})
+    ctx.pushState = () => {}
+    ctx.diag = () => {}
+    ctx.telaInstall = { running: false }
+    ctx.readConfig = ctx.services.configStore.readConfig
+    ctx.pageConfigFor = () => null
+    ctx.pageVersionFor = () => null
+    ctx.health = async () => ({ ready: true })
+    ctx.longFilm = { running: false }
+
+    // 1. submitJob forwards top-level preview (NOT inside options[])
+    let sentForm = null
+    globalThis.fetch = async (url, init) => {
+      sentForm = init.body
+      return { ok: true, status: 200, json: async () => ({ id: 'job_src_1', status: 'completed', size: '512x512', frames: 73, seconds: 3.0 }) }
+    }
+    await ctx.services.engine.submitJob({ page: 'fl', prompt: 'preview test', size: '512x512', frames: 73 })
+    assert.equal(sentForm.get('preview'), 'on')
+    assert.ok(!JSON.parse(sentForm.get('options')).some((o) => o.startsWith('preview=')))
+
+    // 2. remix rejects non-completed source, missing snapshot.status, and shots conflict, accepts completed source
+    ctx.jobs.set('job_running', { id: 'job_running', snapshot: { status: 'in_progress' } })
+    ctx.jobs.set('job_nostatus', { id: 'job_nostatus' })
+    await assert.rejects(() => ctx.services.engine.remixVideoJob('job_running'), /已完成/)
+    await assert.rejects(() => ctx.services.engine.remixVideoJob('job_nostatus'), /已完成/)
+    await assert.rejects(() => ctx.services.engine.remixVideoJob('job_src_1', { shots: [{ prompt: 'x' }] }), /shots/)
+
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /\/v1\/videos\/job_src_1\/remix$/)
+      return { ok: true, status: 202, json: async () => ({ id: 'job_remix_1', status: 'queued', remixed_from_video_id: 'job_src_1', size: '512x512', frames: 73, seconds: 3.0 }) }
+    }
+    const wfRoute = createWorkflowRoutes(ctx)
+    const remixRes = {}
+    await wfRoute({ body: { id: 'job_src_1' } }, remixRes, '', new URL('http://127.0.0.1/jobs/remix'), '/jobs/remix', 'POST')
+    assert.equal(remixRes.statusCode, 202)
+    assert.equal(remixRes.body.remixedFromVideoId, 'job_src_1')
+    assert.ok(ctx.jobs.has('job_remix_1'))
+
+    // 3. GET /preview-frame forwards PNG + step headers
+    const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /\/v1\/videos\/job_running\/preview$/)
+      return {
+        ok: true,
+        status: 200,
+        headers: new Map([
+          ['content-type', 'image/png'],
+          ['x-tela-preview-step', '3'],
+          ['x-tela-preview-steps', '8'],
+          ['x-tela-preview-seq', '12'],
+        ]),
+        arrayBuffer: async () => pngBytes,
+      }
+    }
+    const mediaRoute = createMediaRoutes(ctx)
+    const pfRes = {
+      headers: null,
+      body: null,
+      writeHead(code, headers) { this.statusCode = code; this.headers = headers },
+      end(buf) { this.body = buf },
+    }
+    await mediaRoute({}, pfRes, '', new URL('http://127.0.0.1/preview-frame?id=job_running'), '/preview-frame', 'GET')
+    assert.equal(pfRes.statusCode, 200)
+    assert.equal(pfRes.headers['x-tela-preview-step'], '3')
+    assert.equal(pfRes.headers['x-tela-preview-steps'], '8')
+    assert.equal(pfRes.headers['x-tela-preview-seq'], '12')
+    assert.equal(pfRes.headers['Cache-Control'], 'no-store')
+    assert.deepEqual(pfRes.body, pngBytes)
+
+    // 4. GET /job-events proxies upstream SSE chunks
+    const chunk = Buffer.from('event: progress\ndata: {"id":"job_running","progress":50}\n\n')
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /\/v1\/videos\/job_running\/events$/)
+      let sent = false
+      return {
+        ok: true,
+        status: 200,
+        body: {
+          getReader: () => ({
+            read: async () => {
+              if (!sent) { sent = true; return { done: false, value: chunk } }
+              return { done: true, value: undefined }
+            },
+          }),
+        },
+      }
+    }
+    const sseChunks = []
+    const sseRes = {
+      headersSent: false,
+      writeHead(code, headers) { this.statusCode = code; this.headers = headers; this.headersSent = true },
+      write(data) { sseChunks.push(data) },
+      end() {},
+    }
+    const mockReq = { on() {}, off() {} }
+    await mediaRoute(mockReq, sseRes, '', new URL('http://127.0.0.1/job-events?id=job_running'), '/job-events', 'GET')
+    assert.equal(sseRes.statusCode, 200)
+    assert.match(sseRes.headers['Content-Type'], /^text\/event-stream/)
+    assert.deepEqual(Buffer.concat(sseChunks), chunk)
+
+    // 5. GET /job-events cancels upstream reader on client disconnect
+    let readerCancelled = false
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      body: {
+        getReader: () => ({
+          read: async () => ({ done: false, value: chunk }),
+          cancel: async () => { readerCancelled = true },
+        }),
+      },
+    })
+    const listeners = {}
+    const dcReq = { on(ev, fn) { listeners[ev] = fn }, off() {} }
+    const dcRes = {
+      headersSent: false,
+      destroyed: false,
+      writableEnded: false,
+      on() {},
+      off() {},
+      writeHead() { this.headersSent = true },
+      write() { this.destroyed = true; return false },
+      end() { this.writableEnded = true },
+    }
+    await mediaRoute(dcReq, dcRes, '', new URL('http://127.0.0.1/job-events?id=job_running'), '/job-events', 'GET')
+    assert.equal(readerCancelled, true)
   } finally {
     globalThis.fetch = origFetch
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)

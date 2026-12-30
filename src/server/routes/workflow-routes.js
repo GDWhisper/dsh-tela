@@ -121,6 +121,36 @@ export function createRoutes(ctx) {
       })
     }
 
+    if (sub === '/jobs/remix' && method === 'POST') {
+      return enqueueJobPost(async () => {
+        const body = await readJsonBody(req)
+        const sourceId = String((body && body.id) || '').trim()
+        if (!sourceId) {
+          return sendJson(res, 400, { error: '缺少源任务 ID', code: 'MISSING_JOB_ID' })
+        }
+        if (telaInstall.running) {
+          return sendJson(res, 409, { error: '正在安装或更新 tela，请完成后再提交任务' })
+        }
+        const live = Boolean(engine.child || engine.adopted)
+        const snapshot = live ? await health() : null
+        if (!snapshot || !snapshot.ready) {
+          return sendJson(res, 409, {
+            error: live ? '引擎还在加载权重，等它就绪' : '引擎没有在运行，先点「启动当前功能引擎」',
+          })
+        }
+        try {
+          const record = await services.engine.remixVideoJob(sourceId, body)
+          return sendJson(res, 202, record)
+        } catch (error) {
+          const status = (error && (error.status || error.statusCode)) || 500
+          return sendJson(res, status, {
+            error: String((error && error.message) || error),
+            code: (error && error.code) || 'REMIX_FAILED',
+          })
+        }
+      })
+    }
+
     if (sub === '/jobs/cancel' && method === 'POST') {
       const body = await readJsonBody(req)
       if (!body || !String(body.id || '').trim()) {

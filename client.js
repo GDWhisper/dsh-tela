@@ -1713,7 +1713,20 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["窗口化长视频（window-frames）不能与 keyframe-until > 0 同用", "Windowed generation (window-frames) cannot be combined with keyframe-until > 0"],
     ["window-overlap 必须小于 window-frames", "window-overlap must be less than window-frames"],
     ['检测到 || 但两侧缺少空格；Tela 要求用 " || " 分隔分窗提示词', 'Found || without surrounding spaces; Tela requires " || " to separate window beats'],
-    ["有效分窗提示词不足 2 段，将对全部窗口使用整段提示词", "Fewer than 2 valid window beats found; using the full prompt for all windows"]
+    ["有效分窗提示词不足 2 段，将对全部窗口使用整段提示词", "Fewer than 2 valid window beats found; using the full prompt for all windows"],
+    ["重混", "Remix"],
+    ["重混中…", "Remixing…"],
+    ["只有已完成的视频任务才能重混（remix）", "Only completed video jobs can be remixed"],
+    ["无法连接引擎获取实时预览帧", "Cannot reach engine for live preview frame"],
+    ["无法连接引擎订阅任务进度", "Cannot reach engine for job event stream"],
+    ["实时预览模式", "Live preview mode"],
+    ["当前暂无可用预览帧", "No preview frame available yet"],
+    ["任务不存在或不支持事件流", "Job not found or does not support event stream"],
+    ["无法连接引擎执行重混：", "Cannot reach engine to remix: "],
+    ["缺少源任务 ID", "Missing source job ID"],
+    ["remix frames 必须是正整数", "remix frames must be a positive integer"],
+    ["引擎未返回有效的重混任务 ID", "Engine did not return a valid remix job ID"],
+    ["预览帧", "Preview frame"]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -1742,6 +1755,8 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^第 (\d+) 个镜头 seconds 必须是大于 0 的数字$/, (match) => "Shot " + match[1] + " seconds must be greater than 0"],
       [/^第 (\d+) 个镜头 cfg 必须是非负数字$/, (match) => "Shot " + match[1] + " cfg must be a non-negative number"],
       [/^第 (\d+) 个镜头不能同时指定 frames 和 seconds$/, (match) => "Shot " + match[1] + " cannot specify both frames and seconds"],
+      [/^实时预览模式不支持：([\s\S]+)$/, (match) => "Unsupported live preview mode: " + match[1]],
+      [/^步数 ([\d/]+)$/, (match) => "step " + match[1]],
       // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
       // messages that contain '；' internally are translated whole via EN_DICT.
       [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => "Unsupported inference parameter combination: " + match[1].split(" ‖ ").map((part) => {
@@ -4832,13 +4847,61 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(Lightbox, "Lightbox");
-  function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onContinue }) {
+  function JobRow({ job, onSave, onPreview, onDiscard, onCancel, onReveal, onContinue, onRemix }) {
     const [cancelling, setCancelling] = import_react3.default.useState(false);
+    const [remixing, setRemixing] = import_react3.default.useState(false);
+    const [previewUrl, setPreviewUrl] = import_react3.default.useState("");
+    const [previewStep, setPreviewStep] = import_react3.default.useState("");
     const done = job.status === "completed";
     const failed = job.status === "failed";
     const cancelled = job.status === "cancelled";
     const active = !done && !failed && !cancelled;
     const tone = done ? c.ok : failed ? c.error : cancelled ? c.warn : c.brand;
+    const previewUrlRef = import_react3.default.useRef("");
+    const mountedRef = import_react3.default.useRef(true);
+    import_react3.default.useEffect(() => () => {
+      mountedRef.current = false;
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = "";
+      }
+    }, []);
+    import_react3.default.useEffect(() => {
+      if (!previewUrlRef.current || previewUrlRef.current === previewUrl) return;
+      const oldUrl = previewUrlRef.current;
+      previewUrlRef.current = previewUrl;
+      URL.revokeObjectURL(oldUrl);
+    }, [previewUrl]);
+    import_react3.default.useEffect(() => {
+      if (!active || !job.previewAvailable) {
+        setPreviewUrl("");
+        setPreviewStep("");
+        return void 0;
+      }
+      let alive = true;
+      const ac = new AbortController();
+      const seq = Number(job.previewSeq || 0);
+      const loadFrame = /* @__PURE__ */ __name(async () => {
+        try {
+          const res = await fetch(API + "/preview-frame?id=" + encodeURIComponent(job.id) + "&seq=" + seq, { signal: ac.signal });
+          if (!res.ok || !alive) return;
+          const step = res.headers.get("x-tela-preview-step") || "";
+          const steps = res.headers.get("x-tela-preview-steps") || "";
+          const blob = await res.blob();
+          if (!alive) return;
+          const nextUrl = URL.createObjectURL(blob);
+          if (!previewUrlRef.current) previewUrlRef.current = nextUrl;
+          setPreviewUrl(nextUrl);
+          setPreviewStep(step && steps ? step + "/" + steps : step || "");
+        } catch {
+        }
+      }, "loadFrame");
+      loadFrame();
+      return () => {
+        alive = false;
+        ac.abort();
+      };
+    }, [active, job.id, job.previewAvailable, job.previewSeq]);
     const clock = /* @__PURE__ */ __name((ms) => {
       if (!ms) return "—";
       const d = new Date(ms);
@@ -4871,9 +4934,18 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (onCancel) await onCancel(job.id);
         else if (onDiscard) await onDiscard(job.id);
       } finally {
-        setCancelling(false);
+        if (mountedRef.current) setCancelling(false);
       }
     }, "handleCancel");
+    const handleRemix = /* @__PURE__ */ __name(async () => {
+      if (remixing || !onRemix) return;
+      setRemixing(true);
+      try {
+        await onRemix(job);
+      } finally {
+        if (mountedRef.current) setRemixing(false);
+      }
+    }, "handleRemix");
     return h(
       "div",
       {
@@ -4902,6 +4974,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         active ? actionButton(cancelling ? "取消中…" : "取消", handleCancel, "danger", cancelling) : null,
         done && !job.savedTo ? actionButton("预览", () => onPreview(job), "neutral") : null,
         done && !job.savedTo ? actionButton("保存", () => onSave(job.id), "primary") : null,
+        done && onRemix ? actionButton(remixing ? "重混中…" : "重混", handleRemix, "neutral", remixing) : null,
         done && !job.savedTo ? actionButton("放弃", () => onDiscard(job.id), "danger") : null,
         job.savedTo ? h("span", {
           style: {
@@ -4956,7 +5029,20 @@ You can let the plugin move the path and save, or continue saving with the curre
           title: job.error,
           className: "tw-job-error"
         }, job.error) : null
-      )
+      ),
+      active && previewUrl ? h(
+        "div",
+        {
+          style: { display: "flex", alignItems: "center", gap: 10, paddingTop: 4, flexWrap: "wrap" }
+        },
+        h("img", {
+          src: previewUrl,
+          alt: "预览帧",
+          onError: /* @__PURE__ */ __name(() => setPreviewUrl(""), "onError"),
+          style: { maxHeight: 110, maxWidth: 180, borderRadius: 6, border: "1px solid " + c.border, objectFit: "contain", background: c.layer2 }
+        }),
+        previewStep ? h("span", { style: { fontSize: 11, color: c.text2, fontFamily: mono } }, "步数 " + previewStep) : null
+      ) : null
     );
   }
   __name(JobRow, "JobRow");
@@ -11564,6 +11650,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   var VIDEO_CODEC_CHOICES = ["", "libx264", "h264_nvenc", "auto"];
   var PIX_FMT_CHOICES = ["", "yuv420p", "yuv444p"];
   var METADATA_CHOICES = ["", "embed", "sidecar", "none"];
+  var PREVIEW_MODE_CHOICES = ["", "off", "on", "auto", "linear", "vae"];
   var FORBIDDEN_EXTRA_FLAGS = /* @__PURE__ */ new Set([
     "--preset",
     "--listen",
@@ -11904,6 +11991,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       videoPreset: safe(() => validateVideoPreset(src.videoPreset), ""),
       metadata: safe(() => checkChoice(src.metadata, METADATA_CHOICES, "元数据"), ""),
       imageOutputFormat: safe(() => checkChoice(src.imageOutputFormat || "png", IMAGE_OUTPUT_FORMATS, "图片默认输出格式"), "png"),
+      previewMode: safe(() => checkChoice(src.previewMode, PREVIEW_MODE_CHOICES, "实时预览模式"), ""),
       extraArgs: typeof src.extraArgs === "string" ? src.extraArgs.trim() : ""
     };
   }
@@ -26688,6 +26776,17 @@ You can let the plugin move the path and save, or continue saving with the curre
                 sField(
                   st("图片默认输出格式（output_format）", "Default image format (output_format)"),
                   optSelect("imageOutputFormat", [["png", "PNG"], ["jpeg", "JPEG"], ["webp", "WebP"]])
+                ),
+                sField(
+                  st("视频实时预览帧（preview，按任务生效）", "Live video preview frames (per-job, no restart)"),
+                  optSelect("previewMode", [
+                    ["", st("关闭（默认）", "Off (default)")],
+                    ["off", "off"],
+                    ["on", "on"],
+                    ["auto", "auto"],
+                    ["linear", "linear"],
+                    ["vae", "vae"]
+                  ])
                 )
               )
             ),
@@ -29366,6 +29465,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       videoPreset: "",
       metadata: "",
       imageOutputFormat: "png",
+      previewMode: "",
       extraArgs: ""
     };
     const openSettings = /* @__PURE__ */ __name(() => run(async () => {
@@ -30286,6 +30386,10 @@ You can let the plugin move the path and save, or continue saving with the curre
             const saved = await call("POST", "/save", { id, name: saveName || "" });
             flash("已保存到 " + saved.path);
           }), "onSave"),
+          onRemix: /* @__PURE__ */ __name((target) => run(async () => {
+            const next = await call("POST", "/jobs/remix", { id: target.id });
+            flash((uiLang === "en" ? "Remix started: " : "已发起重混任务：") + (next && (next.name || next.id) || ""), c.ok);
+          }), "onRemix"),
           onDiscard: /* @__PURE__ */ __name((id) => run(async () => {
             const out = await call("POST", "/discard", { id });
             if (out && out.engineCleaned === false) {

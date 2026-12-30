@@ -88,6 +88,125 @@ export function createRoutes(ctx) {
       return true
     }
 
+    // Proxy Tela v0.6.1 live step preview PNG while a video job is in_progress.
+    // Separate from GET /preview (completed MP4 playback).
+    if (sub === '/preview-frame' && method === 'GET') {
+      const id = url.searchParams.get('id')
+      if (!id) return sendJson(res, 400, { error: 'missing id' })
+      const controller = new AbortController()
+      const timer = setTimeout(() => { try { controller.abort() } catch { /* noop */ } }, 10000)
+      const abort = () => { try { controller.abort() } catch { /* noop */ } }
+      res.on?.('close', abort)
+      let upstream
+      try {
+        upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}/preview`, {
+          signal: controller.signal,
+        })
+      } catch {
+        clearTimeout(timer)
+        res.off?.('close', abort)
+        if (controller.signal.aborted && (res.destroyed || res.writableEnded)) return true
+        return sendJson(res, 502, { error: '无法连接引擎获取实时预览帧' })
+      }
+      clearTimeout(timer)
+      if (!upstream.ok || upstream.status === 204) {
+        res.off?.('close', abort)
+        const body = await upstream.json().catch(() => ({}))
+        const msg = (body && body.error && (body.error.message || body.error)) || '当前暂无可用预览帧'
+        const status = upstream.status === 204 ? 404 : (upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502)
+        return sendJson(res, status, { error: String(msg), code: body?.error?.code || 'preview_unavailable' })
+      }
+      const headers = {
+        'Content-Type': upstream.headers.get('content-type') || 'image/png',
+        'Cache-Control': 'no-store',
+      }
+      for (const hName of ['x-tela-preview-step', 'x-tela-preview-steps', 'x-tela-preview-seq']) {
+        const val = upstream.headers.get(hName)
+        if (val !== null) headers[hName] = val
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer())
+      res.off?.('close', abort)
+      if (res.destroyed || res.writableEnded) return true
+      res.writeHead(200, headers)
+      res.end(buf)
+      return true
+    }
+
+    // Proxy Tela v0.6.1 per-job SSE stream: GET /v1/videos/{id}/events
+    if (sub === '/job-events' && method === 'GET') {
+      const id = url.searchParams.get('id')
+      if (!id) return sendJson(res, 400, { error: 'missing id' })
+      const controller = new AbortController()
+      const abort = () => { try { controller.abort() } catch { /* already closed */ } }
+      req.on?.('close', abort)
+      res.on?.('close', abort)
+      res.on?.('error', abort)
+      let upstream
+      try {
+        upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}/events`, {
+          signal: controller.signal,
+          headers: { Accept: 'text/event-stream' },
+        })
+      } catch {
+        req.off?.('close', abort)
+        res.off?.('close', abort)
+        res.off?.('error', abort)
+        if (res.headersSent || res.destroyed || res.writableEnded || controller.signal.aborted) {
+          try { if (!res.writableEnded) res.end() } catch { /* closed */ }
+          return true
+        }
+        return sendJson(res, 502, { error: '无法连接引擎订阅任务进度' })
+      }
+      if (!upstream.ok || !upstream.body) {
+        req.off?.('close', abort)
+        res.off?.('close', abort)
+        res.off?.('error', abort)
+        if (res.destroyed || res.writableEnded) return true
+        const body = await upstream.json().catch(() => ({}))
+        const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502
+        return sendJson(res, status, { error: (body && body.error && body.error.message) || '任务不存在或不支持事件流' })
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      })
+      const reader = upstream.body.getReader()
+      let streamDone = false
+      try {
+        for (;;) {
+          if (res.destroyed || res.writableEnded || controller.signal.aborted) break
+          const { done, value } = await reader.read()
+          if (done) { streamDone = true; break }
+          if (res.destroyed || res.writableEnded || controller.signal.aborted) break
+          if (value && value.length) {
+            const ok = res.write(value)
+            if (ok === false && res.once) {
+              await new Promise((resolve) => {
+                const onStop = () => resolve()
+                res.once('drain', onStop)
+                res.once('close', onStop)
+                res.once('error', onStop)
+              })
+            }
+          }
+        }
+      } catch {
+        /* client disconnected or upstream aborted */
+      } finally {
+        if (!streamDone && typeof reader.cancel === 'function') {
+          await reader.cancel().catch(() => {})
+        }
+        abort()
+        req.off?.('close', abort)
+        res.off?.('close', abort)
+        res.off?.('error', abort)
+        try { if (!res.writableEnded) res.end() } catch { /* closed */ }
+      }
+      return true
+    }
+
     // Drop the engine-side temp file and forget a terminal job. Active jobs must be
     // cancelled first so /discard can never silently abandon an in-flight render.
     if (sub === '/discard' && method === 'POST') {

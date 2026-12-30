@@ -33,6 +33,7 @@ const QUANT_VAE_DEC_CHOICES = ['', ...QUANT_PART_TYPES['vae-video-dec']]
 const VIDEO_CODEC_CHOICES = ['', 'libx264', 'h264_nvenc', 'auto']
 const PIX_FMT_CHOICES = ['', 'yuv420p', 'yuv444p']
 const METADATA_CHOICES = ['', 'embed', 'sidecar', 'none']
+export const PREVIEW_MODE_CHOICES = ['', 'off', 'on', 'auto', 'linear', 'vae']
 
 export const DEFAULT_ENGINE_OPTIONS = {
   ramBudget: '',
@@ -56,6 +57,7 @@ export const DEFAULT_ENGINE_OPTIONS = {
   videoPreset: '',
   metadata: '',
   imageOutputFormat: 'png',
+  previewMode: '',
   extraArgs: '',
 }
 
@@ -443,6 +445,7 @@ export function normalizeEngineOptions(raw) {
     videoPreset: safe(() => validateVideoPreset(src.videoPreset), ''),
     metadata: safe(() => checkChoice(src.metadata, METADATA_CHOICES, '元数据'), ''),
     imageOutputFormat: safe(() => checkChoice(src.imageOutputFormat || 'png', IMAGE_OUTPUT_FORMATS, '图片默认输出格式'), 'png'),
+    previewMode: safe(() => checkChoice(src.previewMode, PREVIEW_MODE_CHOICES, '实时预览模式'), ''),
     extraArgs: typeof src.extraArgs === 'string' ? src.extraArgs.trim() : '',
   }
 }
@@ -520,6 +523,7 @@ export function validateEngineOptions(raw, current = DEFAULT_ENGINE_OPTIONS, res
     videoPreset: pick('videoPreset', validateVideoPreset),
     metadata: pick('metadata', (v) => checkChoice(v, METADATA_CHOICES, '元数据')),
     imageOutputFormat: pick('imageOutputFormat', (v) => checkChoice(String(v || 'png').toLowerCase(), IMAGE_OUTPUT_FORMATS, '图片默认输出格式')),
+    previewMode: pick('previewMode', (v) => checkChoice(String(v || '').toLowerCase(), PREVIEW_MODE_CHOICES, '实时预览模式')),
     extraArgs,
   }
   const structuredQuantMap = {
@@ -536,12 +540,12 @@ export function validateEngineOptions(raw, current = DEFAULT_ENGINE_OPTIONS, res
   return { options, warnings }
 }
 
-// Launch-affecting signature for `tela serve`. Excludes imageOutputFormat (per-request)
-// and metadata (only applies to standalone `tela render` upscale jobs; serve never
-// writes RenderSpec metadata).
+// Launch-affecting signature for `tela serve`. Excludes imageOutputFormat and
+// previewMode (both per-request), and metadata (only applies to standalone
+// `tela render` upscale jobs; serve never writes RenderSpec metadata).
 export function engineLaunchSignature(resources = {}, options = DEFAULT_ENGINE_OPTIONS) {
   const opts = normalizeEngineOptions(options)
-  const { imageOutputFormat: _ignored, metadata: _metadataOnly, ...launchOpts } = opts
+  const { imageOutputFormat: _ignored, metadata: _metadataOnly, previewMode: _previewOnly, ...launchOpts } = opts
   return JSON.stringify({
     vramBudget: resources.vramBudget || 'auto',
     gpuLimit: Number(resources.gpuLimit) || 100,

@@ -25,6 +25,8 @@ export function createDynamicRules(translateString) {
     [/^第 (\d+) 个镜头 seconds 必须是大于 0 的数字$/, (match) => 'Shot ' + match[1] + ' seconds must be greater than 0'],
     [/^第 (\d+) 个镜头 cfg 必须是非负数字$/, (match) => 'Shot ' + match[1] + ' cfg must be a non-negative number'],
     [/^第 (\d+) 个镜头不能同时指定 frames 和 seconds$/, (match) => 'Shot ' + match[1] + ' cannot specify both frames and seconds'],
+    [/^实时预览模式不支持：([\s\S]+)$/, (match) => 'Unsupported live preview mode: ' + match[1]],
+    [/^步数 ([\d/]+)$/, (match) => 'step ' + match[1]],
     // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
     // messages that contain '；' internally are translated whole via EN_DICT.
     [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '

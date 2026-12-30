@@ -159,6 +159,9 @@ export function createRoutes(ctx) {
           progress: job.snapshot?.progress ?? 0,
           elapsed: job.snapshot?.elapsed_s ?? job.elapsedS ?? 0,
           elapsedMs: job.elapsedMs ?? null,
+          previewAvailable: Boolean(job.snapshot && job.snapshot.preview_available),
+          previewSeq: Number((job.snapshot && job.snapshot.preview_seq) || 0),
+          remixedFromVideoId: job.remixedFromVideoId || '',
           error: job.snapshot?.error || null,
         })),
         outputs: await listOutputsWithProbe(),
@@ -391,10 +394,13 @@ export function createRoutes(ctx) {
             nextEngineOptions = validated.options
             extraArgsWarnings = validated.warnings
             if (JSON.stringify(nextEngineOptions) !== JSON.stringify(currentEngineOptions)) {
-              const nonRestart = nextEngineOptions.imageOutputFormat !== currentEngineOptions.imageOutputFormat
-                && JSON.stringify({ ...nextEngineOptions, imageOutputFormat: 'png' })
-                  === JSON.stringify({ ...currentEngineOptions, imageOutputFormat: 'png' })
-              if (!nonRestart) restartAffecting = true
+              const stripPerReq = (o) => {
+                const { imageOutputFormat: _i, previewMode: _p, metadata: _m, ...rest } = o || {}
+                return JSON.stringify(rest)
+              }
+              if (stripPerReq(nextEngineOptions) !== stripPerReq(currentEngineOptions)) {
+                restartAffecting = true
+              }
             }
             patch.engineOptions = nextEngineOptions
           } else if (nextEngineOptions.extraArgs) {

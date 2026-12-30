@@ -1617,6 +1617,15 @@ export function createEngineService(ctx) {
       throw Object.assign(new Error(windowCheck.errors.join('；')), { status: 400, statusCode: 400 })
     }
 
+    // Top-level HTTP `preview` field (options[] `preview` is HttpPolicy::deny).
+    const rawPreview = input.preview !== undefined ? input.preview : (jobEngineOpts && jobEngineOpts.previewMode)
+    let previewField = ''
+    if (rawPreview === true) previewField = 'on'
+    else if (rawPreview === false) previewField = 'off'
+    else if (rawPreview !== undefined && rawPreview !== null) {
+      const pText = String(rawPreview).trim().toLowerCase()
+      if (['on', 'off', 'auto', 'linear', 'vae'].includes(pText)) previewField = pText
+    }
     const jobOptions = ['audio=' + audioMode]
     if (ve.diffDiffusion) jobOptions.push('diff-diffusion=' + ve.diffDiffusion)
     if (controlnetSpec) jobOptions.push('controlnet=' + controlnetSpec)
@@ -1702,6 +1711,7 @@ export function createEngineService(ctx) {
       }
       if (latentSpec) jsonBody.latent_upscaler = latentSpec
       if (chainedUpscaler.spec) jsonBody.upscaler = chainedUpscaler.spec
+      if (previewField && previewField !== 'off') jsonBody.preview = previewField
       if (pinsValue) jsonBody.pins = pinsValue
       if (ve.denoise !== null) jsonBody.denoise = ve.denoise
       if (ve.facefix) jsonBody.facefix = true
@@ -1769,6 +1779,7 @@ export function createEngineService(ctx) {
       form.set('size', size)
       if (latentSpec) form.set('latent_upscaler', latentSpec)
       if (chainedUpscaler.spec) form.set('upscaler', chainedUpscaler.spec)
+      if (previewField && previewField !== 'off') form.set('preview', previewField)
       form.set('frames', framesValue)
       form.set('seed', seed)
       if (ve.denoise !== null) form.set('denoise', String(ve.denoise))
@@ -1840,6 +1851,7 @@ export function createEngineService(ctx) {
       facefix: ve.facefix || null,
       windowFrames: windowCheck.active ? windowCheck.normalized.windowFrames : null,
       shotsCount: hasShotsInput ? validatedShots.length : null,
+      preview: (previewField && previewField !== 'off') ? previewField : null,
     }))
     const record = {
       id: payload.id,
@@ -2714,6 +2726,106 @@ export function createEngineService(ctx) {
     await fsp.writeFile(state.INDEX_FILE, JSON.stringify(index, null, 2), 'utf8')
   }
 
+  async function remixVideoJob(sourceId, overrides = {}) {
+    const id = String(sourceId || '').trim()
+    if (!id) throw Object.assign(new Error('缺少源任务 ID'), { status: 400, code: 'MISSING_JOB_ID' })
+    if (Array.isArray(overrides.shots) && overrides.shots.length > 0) {
+      throw Object.assign(new Error('shots 故事板不能与 remix 重混同时使用'), { status: 400, code: 'REMIX_SHOTS_CONFLICT' })
+    }
+    const source = jobs.get(id)
+    const srcStatus = (source && source.snapshot && source.snapshot.status) || ''
+    if (source && srcStatus !== 'completed') {
+      throw Object.assign(new Error('只有已完成的视频任务才能重混（remix）'), { status: 400, code: 'REMIX_NOT_COMPLETED' })
+    }
+    const body = {}
+    if (overrides.prompt !== undefined && String(overrides.prompt).trim()) body.prompt = String(overrides.prompt).trim()
+    if (overrides.size !== undefined && String(overrides.size).trim()) body.size = String(overrides.size).trim()
+    if (overrides.frames !== undefined && overrides.frames !== null && String(overrides.frames).trim() !== '') {
+      const f = Number(overrides.frames)
+      if (!Number.isInteger(f) || f < 1) {
+        throw Object.assign(new Error('remix frames 必须是正整数'), { status: 400, code: 'INVALID_FRAMES' })
+      }
+      body.frames = f
+    }
+    if (overrides.seed !== undefined && overrides.seed !== null && String(overrides.seed).trim() !== '') {
+      const s = String(overrides.seed).trim()
+      if (s !== '-1') body.seed = s
+    }
+    const engineOpts = await resolveEngineOptions()
+    const rawPreview = overrides.preview !== undefined ? overrides.preview : (engineOpts && engineOpts.previewMode)
+    if (rawPreview !== undefined && rawPreview !== null && String(rawPreview).trim() !== '') {
+      if (rawPreview === true) body.preview = 'on'
+      else if (rawPreview === false) body.preview = 'off'
+      else {
+        const pText = String(rawPreview).trim().toLowerCase()
+        if (!['on', 'off', 'auto', 'linear', 'vae'].includes(pText)) {
+          throw Object.assign(new Error('实时预览模式不支持：' + pText), { status: 400, code: 'INVALID_PREVIEW' })
+        }
+        if (pText !== 'off') body.preview = pText
+      }
+    }
+    let res
+    try {
+      res = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}/remix`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      })
+    } catch (error) {
+      throw Object.assign(new Error('无法连接引擎执行重混：' + String((error && error.message) || error)), { status: 502, code: 'REMIX_UNREACHABLE' })
+    }
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const msg = (payload && payload.error && (payload.error.message || payload.error)) || `HTTP ${res.status}`
+      const code = (payload && payload.error && payload.error.code) || 'REMIX_FAILED'
+      throw Object.assign(new Error(String(msg)), { status: res.status === 404 ? 404 : (res.status >= 400 && res.status < 500 ? res.status : 502), code })
+    }
+    if (!payload || !payload.id) {
+      throw Object.assign(new Error('引擎未返回有效的重混任务 ID'), { status: 502, code: 'REMIX_INVALID_RESPONSE' })
+    }
+    const session = engine.session || {}
+    const baseParams = Object.assign({}, (source && source.params) || {})
+    delete baseParams.shotsCount
+    delete baseParams.windowFrames
+    if (!body.preview) delete baseParams.preview
+    const record = {
+      id: payload.id,
+      historyId: payload.id,
+      source: (source && source.source) || 'remix',
+      pageId: (source && source.pageId) || session.pageId || 'fl',
+      model: (source && source.model) || String(session.versionName || ''),
+      modelKind: (source && source.modelKind) || String(session.kind || ''),
+      checkpoint: (source && source.checkpoint) || String(session.checkpoint || ''),
+      name: String(overrides.name || '').trim() || (((source && source.name) || id.slice(0, 12)) + ' · remix'),
+      size: payload.size || (source && source.size) || '',
+      frames: payload.frames || (source && source.frames) || 0,
+      seconds: payload.seconds || (source && source.seconds) || 0,
+      seed: body.seed || '',
+      seedRandom: !body.seed,
+      prompt: body.prompt || (source && source.prompt) || '',
+      promptHead: normalizePromptHead(body.prompt || (source && source.prompt) || '', 160),
+      params: compactObject(Object.assign(baseParams, {
+        remixedFromVideoId: id,
+        preview: body.preview || null,
+      })),
+      first: '',
+      last: '',
+      refs: [],
+      remixedFromVideoId: payload.remixed_from_video_id || id,
+      createdAt: Date.now(),
+      completedAt: null,
+      elapsedMs: null,
+      elapsedS: null,
+      historyRecorded: false,
+      snapshot: payload,
+      savedTo: null,
+    }
+    jobs.set(record.id, record)
+    services.telemetry.pushState(true)
+    return record
+  }
+
   return {
     TARGET_PRESET_NAMES,
     TARGET_LABELS,
@@ -2765,6 +2877,7 @@ export function createEngineService(ctx) {
     startEngine,
     stopEngine,
     submitJob,
+    remixVideoJob,
     cancelVideoJob,
     pollJob,
     safeStem,

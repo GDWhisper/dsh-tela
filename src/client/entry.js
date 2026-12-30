@@ -1553,7 +1553,7 @@ return Boolean(
     quantText: 'auto', quantDit: '', quantAttn: '', quantAttnDense: '',
     quantAttnSparse: '', quantVaeVideoEnc: '', quantVaeVideoDec: '',
     videoCodec: '', crf: '', pixFmt: '', videoPreset: '', metadata: '',
-    imageOutputFormat: 'png', extraArgs: '',
+    imageOutputFormat: 'png', previewMode: '', extraArgs: '',
   }
   const openSettings = () => run(async () => {
     const info = await call('GET', '/settings')
@@ -2554,6 +2554,10 @@ return Boolean(
       onSave: (id) => run(async () => {
         const saved = await call('POST', '/save', { id, name: saveName || '' })
         flash('已保存到 ' + saved.path)
+      }),
+      onRemix: (target) => run(async () => {
+        const next = await call('POST', '/jobs/remix', { id: target.id })
+        flash((uiLang === 'en' ? 'Remix started: ' : '已发起重混任务：') + (next && (next.name || next.id) || ''), c.ok)
       }),
       onDiscard: (id) => run(async () => {
         const out = await call('POST', '/discard', { id })

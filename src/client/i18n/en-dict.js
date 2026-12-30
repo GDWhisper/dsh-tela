@@ -1658,6 +1658,19 @@ export const FIXED_I18N_MESSAGES = [
   ['window-overlap 必须小于 window-frames', 'window-overlap must be less than window-frames'],
   ['检测到 || 但两侧缺少空格；Tela 要求用 " || " 分隔分窗提示词', 'Found || without surrounding spaces; Tela requires " || " to separate window beats'],
   ['有效分窗提示词不足 2 段，将对全部窗口使用整段提示词', 'Fewer than 2 valid window beats found; using the full prompt for all windows'],
+  ['重混', 'Remix'],
+  ['重混中…', 'Remixing…'],
+  ['只有已完成的视频任务才能重混（remix）', 'Only completed video jobs can be remixed'],
+  ['无法连接引擎获取实时预览帧', 'Cannot reach engine for live preview frame'],
+  ['无法连接引擎订阅任务进度', 'Cannot reach engine for job event stream'],
+  ['实时预览模式', 'Live preview mode'],
+  ['当前暂无可用预览帧', 'No preview frame available yet'],
+  ['任务不存在或不支持事件流', 'Job not found or does not support event stream'],
+  ['无法连接引擎执行重混：', 'Cannot reach engine to remix: '],
+  ['缺少源任务 ID', 'Missing source job ID'],
+  ['remix frames 必须是正整数', 'remix frames must be a positive integer'],
+  ['引擎未返回有效的重混任务 ID', 'Engine did not return a valid remix job ID'],
+  ['预览帧', 'Preview frame'],
 ]
 
 for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en
