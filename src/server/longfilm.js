@@ -11,7 +11,7 @@ export function createLongFilmService(ctx) {
   // into the next shot's first frame, then merge the saved clips.
   const longFilm = {
     running: false, stage: '', index: 0, total: 0, currentJobId: '', error: '',
-    output: '', outputName: '', clips: [], mode: '', stamp: '',
+    output: '', outputName: '', clips: [], mode: '', execMode: 'concat', stamp: '',
     startedAt: 0, finishedAt: 0, elapsedS: null, cancelRequested: false, cancelled: false,
     cancelledWithActiveSegment: false, cancelUnconfirmedJobId: '',
     dynamic: null, prompts: [], currentPrompt: '',
@@ -31,6 +31,7 @@ export function createLongFilmService(ctx) {
       running: longFilm.running, stage: longFilm.stage, index: longFilm.index, total: longFilm.total,
       currentJobId: longFilm.currentJobId, error: longFilm.error, output: longFilm.output,
       outputName: longFilm.outputName, clips: longFilm.clips.slice(), mode: longFilm.mode,
+      execMode: longFilm.execMode || 'concat',
       startedAt: longFilm.startedAt, finishedAt: longFilm.finishedAt, elapsedS,
       cancelRequested: longFilm.cancelRequested, cancelled: longFilm.cancelled,
       cancelledWithActiveSegment: Boolean(longFilm.cancelledWithActiveSegment),
@@ -173,7 +174,7 @@ export function createLongFilmService(ctx) {
         id: historyId,
         kind: 'long-video',
         pageId: 'feature',
-        mode: dynamic ? 'auto' : 'manual',
+        mode: (dynamic && !dynamic.nativeSpec) ? 'auto' : 'manual',
         status,
         name: base,
         file: extra.file || '',
@@ -192,7 +193,7 @@ export function createLongFilmService(ctx) {
           completedClips: clips.length,
           clips: clips.map((clip) => clip.name),
           concatMode: extra.concatMode || '',
-          dynamic: Boolean(dynamic),
+          dynamic: Boolean(dynamic && !dynamic.nativeSpec),
           audioMode: (shots[0] && shots[0].audio) || '',
         }),
         createdAt: runStartedAt,
@@ -246,6 +247,112 @@ export function createLongFilmService(ctx) {
       }
     })
     try {
+      const execMode = (dynamic && dynamic.execMode) || 'concat'
+      if (execMode === 'windowed' || execMode === 'shots') {
+        const nativeSpec = dynamic.nativeSpec || {}
+        const targetPage = nativeSpec.page === 'ref' ? 'ref' : 'fl'
+        longFilm.index = 0
+        longFilm.total = execMode === 'shots' ? (nativeSpec.shots ? nativeSpec.shots.length : 1) : 1
+        longFilm.stage = execMode === 'shots'
+          ? (en ? 'Rendering storyboard' : '故事板渲染中')
+          : (en ? 'Rendering windowed video' : '原生窗口化渲染中')
+        longFilm.currentPrompt = execMode === 'shots'
+          ? (nativeSpec.shots && nativeSpec.shots[0] ? nativeSpec.shots[0].prompt : '')
+          : String(nativeSpec.prompt || '')
+        services.telemetry.pushState(true)
+        const payload = {
+          source: 'long-video',
+          page: targetPage,
+          name: base,
+          size: nativeSpec.size,
+          seed: nativeSpec.seed || '-1',
+          audio: nativeSpec.audio || 'generate',
+          refs: Array.isArray(nativeSpec.refs) ? nativeSpec.refs : [],
+          audios: Array.isArray(nativeSpec.audios) ? nativeSpec.audios : [],
+        }
+        if (execMode === 'windowed') {
+          payload.frames = nativeSpec.frames
+          payload.first = nativeSpec.first || ''
+          payload.prompt = nativeSpec.prompt
+          payload.windowFrames = nativeSpec.windowFrames
+          payload.windowOverlap = nativeSpec.windowOverlap
+          payload.windowBlend = nativeSpec.windowBlend
+          payload.windowRope = nativeSpec.windowRope
+        } else {
+          payload.prompt = ''
+          payload.shots = nativeSpec.shots
+        }
+        const record = await services.engine.submitJob(payload)
+        if (runToken !== runSeq) return
+        record.autoSaved = true
+        longFilm.currentJobId = record.id
+        services.telemetry.pushState(true)
+        if (longFilm.cancelRequested) {
+          await cancelSegmentJob(record.id)
+          return finishCancelled()
+        }
+        let failures = 0
+        for (;;) {
+          if (longFilm.cancelRequested) {
+            await cancelSegmentJob(record.id)
+            return finishCancelled()
+          }
+          await cancellableSleep(1000)
+          if (runToken !== runSeq) return
+          if (longFilm.cancelRequested) {
+            await cancelSegmentJob(record.id)
+            return finishCancelled()
+          }
+          try {
+            await services.engine.pollJob(record.id)
+            failures = 0
+          } catch (error) {
+            if (runToken !== runSeq) return
+            if (longFilm.cancelRequested) {
+              await cancelSegmentJob(record.id)
+              return finishCancelled()
+            }
+            failures += 1
+            if (failures >= 20) throw new Error((en ? 'Engine connection lost: ' : '引擎连接中断：') + String((error && error.message) || error))
+          }
+          if (runToken !== runSeq) return
+          const current = jobs.get(record.id)
+          const currentStatus = current && current.snapshot && current.snapshot.status
+          if (currentStatus === JOB_CANCELLED_STATUS) return finishCancelled()
+          if (longFilm.cancelRequested && currentStatus !== 'completed') {
+            await cancelSegmentJob(record.id)
+            return finishCancelled()
+          }
+          if (!current) throw new Error(en ? 'The job was removed' : '任务已被移除')
+          if (currentStatus === 'failed') {
+            if (longFilm.cancelRequested) return finishCancelled()
+            throw new Error(current.snapshot.error || (en ? 'Long video failed' : '长视频生成失败'))
+          }
+          if (currentStatus === 'completed') break
+        }
+        const current = jobs.get(record.id)
+        let savedPath = current && current.savedTo
+        if (!savedPath) {
+          const saved = await saveJob(record.id, base)
+          if (runToken !== runSeq) return
+          savedPath = saved.path
+        }
+        if (longFilm.cancelRequested) return finishCancelled()
+        longFilm.currentJobId = ''
+        longFilm.running = false
+        longFilm.cancelRequested = false
+        longFilm.cancelledWithActiveSegment = false
+        longFilm.cancelUnconfirmedJobId = ''
+        longFilm.finishedAt = Date.now()
+        longFilm.elapsedS = roundSeconds(Math.max(0, longFilm.finishedAt - runStartedAt))
+        longFilm.output = savedPath
+        longFilm.outputName = path.basename(savedPath)
+        longFilm.mode = execMode
+        longFilm.stage = en ? 'Completed' : '完成'
+        recordLongHistory('completed', { file: path.basename(savedPath), path: savedPath, concatMode: execMode, completedAt: longFilm.finishedAt })
+        services.telemetry.pushState(true)
+        return
+      }
       for (let i = 0; i < shots.length; i += 1) {
         const shot = shots[i]
         longFilm.index = i
@@ -481,10 +588,11 @@ export function createLongFilmService(ctx) {
       || (en ? `long-video-${stamp}` : `长视频-${stamp}`)
     Object.assign(longFilm, {
       running: true, stage: en ? 'Preparing' : '准备', index: 0, total: shots.length, currentJobId: '',
-      error: '', output: '', outputName: '', clips: [], mode: '', stamp: base,
+      error: '', output: '', outputName: '', clips: [], mode: '',
+      execMode: (dynamic && dynamic.execMode) || 'concat', stamp: base,
       startedAt: Date.now(), finishedAt: 0, elapsedS: 0, cancelRequested: false, cancelled: false,
       cancelledWithActiveSegment: false, cancelUnconfirmedJobId: '',
-      dynamic, prompts: shots.map((shot) => (dynamic ? '' : String(shot.prompt || ''))),
+      dynamic, prompts: shots.map((shot) => (dynamic && !dynamic.nativeSpec ? '' : String(shot.prompt || ''))),
       currentPrompt: '',
     })
     services.telemetry.pushState(true)

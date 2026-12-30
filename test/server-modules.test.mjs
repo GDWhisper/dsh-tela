@@ -2377,3 +2377,112 @@ test('GAP-P1-6: video inpaint (canvas/mask/facefix), dub, audio=forced:START-END
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
+
+test('GAP-P1-7: submitJob dispatches window_* options and shots JSON (no top-level prompt)', async () => {
+  const { createEngineService } = await import('../src/server/engine.js')
+  const { createModelConfigService } = await import('../src/server/model-config.js')
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-p17-'))
+  const origFetch = globalThis.fetch
+
+  try {
+    const ctx = {
+      env: { TELA_EXE: '', MODEL_ROOT: tmpDir },
+      paths: { models: tmpDir, comfy: '' },
+      state: { PORT: 18997, detection: { exe: '' }, DIAG_FILE: '', engineStartPending: 0 },
+      jobs: new Map(),
+      engine: { child: { pid: 1 }, adopted: false, session: { modelRoots: [tmpDir], pageId: 'fl', kind: 'standard', checkpoint: '' } },
+      engineBase: () => 'http://127.0.0.1:18997',
+      services: {},
+    }
+    ctx.services.configStore = {
+      readConfig: async () => ({ schemaVersion: 2, pageConfigs: { fl: { activeVersionId: '', versions: [] } }, engineOptions: { extraArgs: '' } }),
+      writeConfig: async () => {},
+    }
+    ctx.services.telemetry = { pushLog: () => {}, pushState: () => {}, diag: () => {}, sampleSystem: async () => ({}) }
+    ctx.services.history = { recordHistory: async () => {}, newHistoryId: () => 'h_p17' }
+    ctx.services.upscale = { isSeedvrParentDir: () => false, upscaleModelInfo: () => ({}), readUpscaleMeta: async () => ({}), upscales: new Map(), upscaleQueue: [] }
+    ctx.services.modelConfig = createModelConfigService(ctx)
+    ctx.services.engine = createEngineService(ctx)
+
+    // 1. Windowed options sent in options[]
+    let lastBody = null
+    globalThis.fetch = async (url, init) => {
+      lastBody = init.body
+      return { ok: true, status: 200, json: async () => ({ id: 'job_win_1', size: '512x512', frames: 362, seconds: 15.1 }) }
+    }
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: 'beat one || beat two',
+      size: '512x512',
+      frames: 362,
+      windowFrames: 124,
+      windowOverlap: 34,
+      windowBlend: 'warmup:4:5',
+      windowRope: 'global',
+    })
+    assert.ok(lastBody instanceof FormData)
+    const opts = JSON.parse(lastBody.get('options'))
+    assert.ok(opts.includes('window-frames=124'))
+    assert.ok(opts.includes('window-overlap=34'))
+    assert.ok(opts.includes('window-blend=warmup:4:5'))
+    assert.ok(opts.includes('window-rope=global'))
+
+    // 2. Shots JSON omits top-level prompt
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: '',
+      size: '512x512',
+      frames: 146,
+      shots: [
+        { prompt: 'opening shot', frames: 73 },
+        { prompt: 'closing shot', frames: 73, chain: true },
+      ],
+    })
+    const parsed = JSON.parse(lastBody)
+    assert.equal(Object.prototype.hasOwnProperty.call(parsed, 'prompt'), false)
+    assert.equal(parsed.shots.length, 2)
+    assert.equal(parsed.shots[1].chain, true)
+
+    // 3. Reject shots + top-level prompt and empty shots array
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: 'conflict',
+        size: '512x512',
+        frames: 73,
+        shots: [{ prompt: 's1', frames: 73 }],
+      }),
+      /顶层 prompt/,
+    )
+    await assert.rejects(
+      () => ctx.services.engine.submitJob({
+        page: 'fl',
+        prompt: '',
+        size: '512x512',
+        frames: 73,
+        shots: [],
+      }),
+      /非空镜头数组/,
+    )
+
+    // 4. shots[0].first_frame local path is encoded as data URI (no top-level first_frame)
+    const firstPng = path.join(tmpDir, 'first.png')
+    await fsp.writeFile(firstPng, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    lastBody = null
+    await ctx.services.engine.submitJob({
+      page: 'fl',
+      prompt: '',
+      first: firstPng,
+      size: '512x512',
+      frames: 73,
+      shots: [{ prompt: 'opening with img', frames: 73, first_frame: firstPng }],
+    })
+    const encShotJson = JSON.parse(lastBody)
+    assert.equal(Object.prototype.hasOwnProperty.call(encShotJson, 'first_frame'), false)
+    assert.match(encShotJson.shots[0].first_frame, /^data:image\/png;base64,/)
+  } finally {
+    globalThis.fetch = origFetch
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})

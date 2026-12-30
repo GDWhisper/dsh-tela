@@ -52,7 +52,16 @@ export function renderLongVideoTab(ctx) {
   }
   const longPromptMissing = longForm.segments.findIndex((seg) => !String(seg.prompt || '').trim())
   const longProblems = []
-  if (longMode === 'auto') {
+  const execMode = longForm.execMode === 'windowed' || longForm.execMode === 'shots' ? longForm.execMode : 'concat'
+  const nativePage = longForm.nativePage === 'ref' ? 'ref' : 'fl'
+  if (execMode === 'windowed') {
+    if (!String(longForm.idea || '').trim()) {
+      longProblems.push(uiLang === 'en' ? 'Fill in the prompt for native windowed mode' : '请先在「整体想法」填写提示词（可用 " || " 分隔）')
+    }
+  } else if (execMode === 'shots') {
+    if (!longForm.segments.length) longProblems.push(uiLang === 'en' ? 'Add at least 1 shot' : '故事板至少需要 1 个镜头')
+    if (longPromptMissing >= 0) longProblems.push('第 ' + (longPromptMissing + 1) + ' 段还没有提示词')
+  } else if (longMode === 'auto') {
     if (!longPlan) {
       longProblems.push(uiLang === 'en' ? 'Generate the AI plan first' : '先生成 AI 动态计划')
     } else {
@@ -72,8 +81,22 @@ export function renderLongVideoTab(ctx) {
     if (longForm.segments.length < 2) longProblems.push('至少需要 2 个片段')
     if (longPromptMissing >= 0) longProblems.push('第 ' + (longPromptMissing + 1) + ' 段还没有提示词')
   }
-  if ((((modelPages.fl || {}).summary || {}).kind) === 'latent') {
+  if (execMode === 'concat' && ((((modelPages.fl || {}).summary || {}).kind) === 'latent')) {
   longProblems.push('长视频暂不支持二采，请先在首尾帧页切回 Pika H3 或其他 H3')
+  }
+  if (execMode !== 'concat') {
+    const nativeKind = (((modelPages[nativePage] || {}).summary || {}).kind) || ''
+    if (nativeKind === 'dwd') {
+      longProblems.push(uiLang === 'en' ? 'Native windowed/storyboard mode cannot use DWD adapter' : '原生窗口化/故事板模式不能使用 DWD 适配器')
+    }
+    if (execMode === 'windowed' && nativeKind === 'latent') {
+      const lMode = (((modelPages[nativePage] || {}).summary || {}).latentMode) || 'split'
+      if (lMode === 'split') {
+        longProblems.push(uiLang === 'en'
+          ? 'Windowed generation (window-frames) cannot be combined with S1+S2 split mode; use refine or same-size refine'
+          : '窗口化长视频（window-frames）不能与两阶段拆步（S1+S2）同用，请改用 refine 或同尺寸精修')
+      }
+    }
   }
   if (imageBusyNow) longProblems.push('图片生成还在占用引擎，等它完成后再开始长视频')
   if (upscalesActiveNow) longProblems.push('超分还在使用显卡，等它完成后再开始长视频')
@@ -129,21 +152,95 @@ export function renderLongVideoTab(ctx) {
       longSectionTitle(1, '首帧图与整体想法', '第 1 段可以只用文字，也可以用一张图当开头；后面的片段自动接上一段的最后一帧'),
       h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
         h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
-          uiLang === 'en' ? 'Generation mode' : '生成方式'),
+          uiLang === 'en' ? 'Engine mode' : '执行引擎'),
         h('select', {
-          value: longMode,
+          value: execMode,
           disabled: longPromptBusy || longFilmInfo.running,
           onChange: (event) => setLongForm((prev) => Object.assign({}, prev, {
-            mode: event.target.value === 'manual' ? 'manual' : 'auto',
+            execMode: event.target.value,
+            ...(event.target.value !== 'concat' ? { mode: 'manual' } : {}),
           })),
           style: {
-            padding: '6px 10px', borderRadius: 8, fontSize: 12.5, color: c.text,
+            padding: '6px 10px', borderRadius: 8, fontSize: 12.5, color: c.text, maxWidth: '100%',
             background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
           },
         },
-        h('option', { value: 'auto' }, uiLang === 'en' ? 'AI dynamic (default)' : 'AI 动态（默认）'),
-        h('option', { value: 'manual' }, uiLang === 'en' ? 'Manual storyboard' : '手动分镜')),
-        longMode === 'auto'
+        h('option', { value: 'concat' }, uiLang === 'en' ? 'Tail-frame concat (default)' : '尾帧拼接分段（默认）'),
+        h('option', { value: 'windowed' }, uiLang === 'en' ? 'Native windowed (window_*)' : '原生窗口化（window_*）'),
+        h('option', { value: 'shots' }, uiLang === 'en' ? 'Storyboard (shots)' : '原生故事板（shots）')),
+        execMode === 'concat'
+          ? h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+            uiLang === 'en' ? 'Generation mode' : '生成方式')
+          : null,
+        execMode === 'concat'
+          ? h('select', {
+            value: longMode,
+            disabled: longPromptBusy || longFilmInfo.running,
+            onChange: (event) => setLongForm((prev) => Object.assign({}, prev, {
+              mode: event.target.value === 'manual' ? 'manual' : 'auto',
+            })),
+            style: {
+              padding: '6px 10px', borderRadius: 8, fontSize: 12.5, color: c.text, maxWidth: '100%',
+              background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
+            },
+          },
+          h('option', { value: 'auto' }, uiLang === 'en' ? 'AI dynamic (default)' : 'AI 动态（默认）'),
+          h('option', { value: 'manual' }, uiLang === 'en' ? 'Manual storyboard' : '手动分镜'))
+          : null,
+        (execMode !== 'concat')
+          ? h('select', {
+              value: nativePage,
+              disabled: longPromptBusy || longFilmInfo.running,
+              onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { nativePage: event.target.value })),
+              style: {
+                padding: '6px 10px', borderRadius: 8, fontSize: 12.5, color: c.text, maxWidth: '100%',
+                background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
+              },
+            },
+            h('option', { value: 'fl' }, uiLang === 'en' ? 'Model: FL2VA' : '模型：首尾帧（FL2VA）'),
+            h('option', { value: 'ref' }, uiLang === 'en' ? 'Model: Ref2VA' : '模型：参考图（Ref2VA）'))
+          : null,
+        (execMode === 'windowed')
+          ? h('div', { style: { flexBasis: '100%', minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginTop: 4 } },
+              field(uiLang === 'en' ? 'Total seconds' : '总时长（秒）', input({
+                type: 'number', min: '2', max: '180',
+                value: longForm.windowSeconds !== undefined ? longForm.windowSeconds : 30,
+                onChange: (e) => setLongForm((prev) => Object.assign({}, prev, { windowSeconds: e.target.value })),
+              })),
+              field('window-frames', input({
+                type: 'number', min: '0', step: '17',
+                value: longForm.windowFrames !== undefined ? longForm.windowFrames : 124,
+                onChange: (e) => setLongForm((prev) => Object.assign({}, prev, { windowFrames: e.target.value })),
+              })),
+              field('window-overlap', input({
+                type: 'number', min: '0',
+                value: longForm.windowOverlap !== undefined ? longForm.windowOverlap : 0,
+                onChange: (e) => setLongForm((prev) => Object.assign({}, prev, { windowOverlap: e.target.value })),
+              })),
+              field('window-blend', h('select', {
+                className: 'tw-select',
+                value: longForm.windowBlend || 'auto',
+                onChange: (e) => setLongForm((prev) => Object.assign({}, prev, { windowBlend: e.target.value })),
+              }, ['auto', 'average', 'pin', 'warmup:4:5'].map((v) => h('option', { key: v, value: v }, v)))),
+              field('window-rope', h('select', {
+                className: 'tw-select',
+                value: longForm.windowRope || 'local',
+                onChange: (e) => setLongForm((prev) => Object.assign({}, prev, { windowRope: e.target.value })),
+              }, [h('option', { key: 'local', value: 'local' }, 'local'), h('option', { key: 'global', value: 'global' }, 'global')])),
+              h('div', { style: { gridColumn: '1 / -1', fontSize: 11, color: c.text2 } },
+                uiLang === 'en'
+                  ? 'Use " || " (with spaces on both sides) in the idea/prompt field to separate window beats.'
+                  : '在下方「整体想法」填写提示词，用带空格的 " || " 分隔各窗口动作节拍。'))
+          : null,
+        (longForm.execMode === 'shots')
+          ? h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: c.text2, cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox', checked: longForm.shotsChain !== false,
+                onChange: (e) => setLongForm((prev) => Object.assign({}, prev, { shotsChain: e.target.checked })),
+              }),
+              uiLang === 'en' ? 'Chain shots (last frame → next first frame)' : '自动衔接上一镜头尾帧（chain）')
+          : null,
+        longMode === 'auto' && (!longForm.execMode || longForm.execMode === 'concat')
           ? h('span', { style: { fontSize: 11.5, color: c.text2 } },
             uiLang === 'en'
               ? 'The AI chooses clip count and clip frames; prompts are written one by one from the real tail frame during generation.'
@@ -171,18 +268,25 @@ export function renderLongVideoTab(ctx) {
             placeholder: '比如：雨夜街头；留空自动用时间命名',
             onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { name: event.target.value })),
           })),
-          h('div', { style: { display: 'grid', gap: 6 } },
-            h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '整体想法（你写一句或一段故事）'),
-            h('textarea', {
-              value: longForm.idea,
-              placeholder: '比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。',
-              onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { idea: event.target.value })),
-              style: Object.assign({}, longTextArea, { minHeight: 76 }),
-            })),
-          longMode === 'manual'
+          execMode !== 'shots'
+            ? h('div', { style: { display: 'grid', gap: 6 } },
+              h('div', { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+                execMode === 'windowed'
+                  ? (uiLang === 'en' ? 'Windowed prompt (separate beats with " || ")' : '分窗提示词（用 " || " 分隔各窗口）')
+                  : '整体想法（你写一句或一段故事）'),
+              h('textarea', {
+                value: longForm.idea,
+                placeholder: execMode === 'windowed'
+                  ? (uiLang === 'en' ? 'Beat 1 ... || Beat 2 ... || Beat 3 ...' : '窗口1动作 ... || 窗口2动作 ... || 窗口3动作 ...')
+                  : '比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。',
+                onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { idea: event.target.value })),
+                style: Object.assign({}, longTextArea, { minHeight: 76 }),
+              }))
+            : null,
+          (execMode === 'shots' || (execMode === 'concat' && longMode === 'manual'))
             ? h('div', { className: 'tw-grid-2', style: { gap: 10 } },
-              field('片段数量（2–12）', h(NumberBox, {
-                min: 2, max: 12, step: 1, value: longForm.segments.length, onCommit: setLongSegmentCount,
+              field(execMode === 'shots' ? (uiLang === 'en' ? 'Shot count (1–64)' : '镜头数量（1–64）') : '片段数量（2–12）', h(NumberBox, {
+                min: execMode === 'shots' ? 1 : 2, max: execMode === 'shots' ? 64 : 12, step: 1, value: longForm.segments.length, onCommit: setLongSegmentCount,
               })),
               field('每段时长（秒）', h(NumberBox, {
                 min: 0.2, max: 15, step: 0.1, value: longUniformSeconds,
@@ -190,7 +294,7 @@ export function renderLongVideoTab(ctx) {
                 onCommit: setAllLongSeconds,
               })))
             : null,
-          longMode === 'manual'
+          (execMode === 'shots' || (execMode === 'concat' && longMode === 'manual'))
             ? h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
               uiLang === 'en'
                 ? 'Clips: ' + longForm.segments.length + ' · total about ' + longTotalSeconds.toFixed(2)
@@ -198,7 +302,7 @@ export function renderLongVideoTab(ctx) {
                 : '共 ' + longForm.segments.length + ' 段 · 总时长约 ' + longTotalSeconds.toFixed(2)
                   + ' 秒；每段 0.2–15 秒（建议 5–15 秒）；手动模式请直接编辑下方提示词')
             : null,
-          longMode === 'auto'
+          (execMode === 'concat' && longMode === 'auto')
             ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' } },
               h('button', {
                 type: 'button',
@@ -261,7 +365,7 @@ export function renderLongVideoTab(ctx) {
               ? 'Generate an AI plan with the buttons above.'
               : '先用上面的 AI 规划按钮生成计划。'))
         : longSectionTitle(2, '分段长文与画面设置', '先检查或手动修改长文，再设置全片共用的画面参数'),
-      longMode === 'manual'
+      (execMode === 'concat' && longMode === 'manual')
         ? h('div', { style: { display: 'grid', gap: 6 } },
           h('span', { style: { fontSize: 12, fontWeight: 600, color: c.text } }, '分段长文（每段以「片段1：」「片段2：」开头）'),
           h('textarea', {
@@ -309,9 +413,9 @@ export function renderLongVideoTab(ctx) {
             ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length."
             : '画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。')
           : '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。')),
-    longMode === 'manual' ? h('section', { style: longSectionStyle },
+    (execMode === 'shots' || (execMode === 'concat' && longMode === 'manual')) ? h('section', { style: longSectionStyle },
       longSectionTitle(3, '拆分并编辑片段', '把长文拆成片段，检查后一次性生成整条长视频'),
-      h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
+      execMode === 'concat' ? h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
         h('button', {
           type: 'button', disabled: !String(longForm.master || '').trim(), onClick: splitLongMaster,
           style: Object.assign({}, longPrimary, {
@@ -321,7 +425,7 @@ export function renderLongVideoTab(ctx) {
           }),
         }, '拆分长文到片段'),
         h('span', { style: { fontSize: 11.5, color: c.text2 } },
-          '点一下，自动拆成片段并填到下面的提示词框')),
+          '点一下，自动拆成片段并填到下面的提示词框')) : null,
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
         h('div', { style: { fontSize: 12.5, fontWeight: 600, color: c.text } }, '片段列表'),
         h('div', { style: { fontSize: 11.5, color: c.text2, flex: 1 } }, '共 ' + longForm.segments.length + ' 段的 H3 三段式提示词'),
@@ -342,7 +446,10 @@ export function renderLongVideoTab(ctx) {
             index === 0
               ? h('span', { style: { fontSize: 11, color: c.text2 } },
                 longForm.first ? '首帧：已上传' : '首帧：不用（纯文字开头）')
-              : h('span', { style: { fontSize: 11, color: c.text2 } }, '首帧：自动接上一段尾帧'),
+              : h('span', { style: { fontSize: 11, color: c.text2 } },
+                execMode === 'shots' && longForm.shotsChain === false
+                  ? (uiLang === 'en' ? 'First frame: independent (chain off)' : '首帧：独立（未开启自动衔接）')
+                  : '首帧：自动接上一段尾帧'),
             h('div', { style: { flex: 1 } }),
             h('button', {
               type: 'button', disabled: index === 0, onClick: () => moveLongSegment(segment.id, -1),
@@ -391,7 +498,7 @@ export function renderLongVideoTab(ctx) {
         longProblems.length ? h('span', { style: { fontSize: 11.5, color: c.text2 } }, longProblems.join('；')) : null) : null,
       !longFilmInfo.running
         ? h(SubmitEngineHint, {
-            pageId: 'fl', taskLabel: '长视频', pages: modelPages,
+            pageId: execMode === 'concat' ? 'fl' : nativePage, taskLabel: '长视频', pages: modelPages,
             engine, workRunning: workInProgress,
           })
         : null,
@@ -445,8 +552,19 @@ export function renderLongVideoTab(ctx) {
             }, uiLang === 'en' ? 'Retry clip cancel' : '重试取消当前段')) : null,
         longFilmInfo.output ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
           h('span', { style: { fontSize: 12, color: c.text } },
-            '已合并：' + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop())
-              + (longFilmInfo.mode === 'reencode' ? '（参数不一致，已重新编码）' : (longFilmInfo.mode === 'copy' ? '（无损拼接）' : ''))),
+            (longFilmInfo.mode === 'windowed' || longFilmInfo.mode === 'shots'
+              ? (uiLang === 'en' ? 'Completed: ' : '已生成：')
+              : '已合并：')
+              + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop())
+              + (longFilmInfo.mode === 'reencode'
+                ? '（参数不一致，已重新编码）'
+                : (longFilmInfo.mode === 'copy'
+                  ? '（无损拼接）'
+                  : (longFilmInfo.mode === 'windowed'
+                    ? (uiLang === 'en' ? ' (native windowed)' : '（原生窗口化）')
+                    : (longFilmInfo.mode === 'shots'
+                      ? (uiLang === 'en' ? ' (storyboard)' : '（原生故事板）')
+                      : ''))))),
           longElapsedS !== null ? h('span', { style: { fontSize: 11.5, color: c.text2, fontFamily: mono } },
             '· ' + (uiLang === 'en' ? 'Total ' : '总耗时 ') + formatElapsed(longElapsedS, uiLang)) : null,
           h('button', {

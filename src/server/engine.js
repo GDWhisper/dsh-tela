@@ -60,6 +60,10 @@ import {
   validateVideoEditInput,
 } from './video-edit-rules.js'
 import {
+  validateWindowConfig,
+  validateShotsArray,
+} from './longfilm-native.js'
+import {
   validateRefItems,
   validatePinsSpec,
   buildRefJsonItem,
@@ -1579,22 +1583,78 @@ export function createEngineService(ctx) {
     let requestBody
     let requestHeaders
 
+    const rawPrompt = String(input.prompt || '')
+    const hasShotsInput = Array.isArray(input.shots)
+    let validatedShots = []
+    if (hasShotsInput) {
+      const shotsCheck = validateShotsArray(input.shots, {
+        hasTopLevelPrompt: Boolean(rawPrompt.trim()),
+        isRemix: Boolean(input.remixFrom),
+      })
+      if (!shotsCheck.ok) {
+        throw Object.assign(new Error(shotsCheck.errors.join('；')), { status: 400, statusCode: 400 })
+      }
+      validatedShots = shotsCheck.normalized
+    }
+
+    const windowCheck = validateWindowConfig({
+      windowFrames: input.windowFrames !== undefined ? input.windowFrames : jobEffectiveParams['window-frames'],
+      windowOverlap: input.windowOverlap !== undefined ? input.windowOverlap : jobEffectiveParams['window-overlap'],
+      windowBlend: input.windowBlend !== undefined ? input.windowBlend : jobEffectiveParams['window-blend'],
+      windowRope: input.windowRope !== undefined ? input.windowRope : jobEffectiveParams['window-rope'],
+    }, {
+      kind: jobKind,
+      hasControlnet: Boolean(controlnetSpec),
+      spectralOn: parseSpectralSpec(jobEffectiveParams.spectral).active,
+      latentActive: Boolean(latentSpec),
+      latentMode: jobVersion && jobVersion.kind === 'latent' ? (normaliseLatentMode(jobVersion.latentMode) || 'split') : '',
+      cfgScale: jobEffectiveParams.cfg !== undefined ? Number(jobEffectiveParams.cfg) : 1,
+      hasGuidance: Boolean(jobEffectiveParams.guidance && !['off', 'none', 'linear'].includes(String(jobEffectiveParams.guidance).toLowerCase())),
+      hasSlg: Boolean(jobEffectiveParams.slg && !['off', 'none'].includes(String(jobEffectiveParams.slg).toLowerCase())),
+      sampler: jobEffectiveParams.sampler || '',
+    })
+    if (!windowCheck.ok) {
+      throw Object.assign(new Error(windowCheck.errors.join('；')), { status: 400, statusCode: 400 })
+    }
+
     const jobOptions = ['audio=' + audioMode]
     if (ve.diffDiffusion) jobOptions.push('diff-diffusion=' + ve.diffDiffusion)
     if (controlnetSpec) jobOptions.push('controlnet=' + controlnetSpec)
     for (const rm of refmodSpecs) jobOptions.push('refmod=' + rm)
     for (const dl of dialSpecs) jobOptions.push('dial=' + dl)
+    // Only append explicit per-job window options when caller passed them so presets stay canonical.
+    if (input.windowFrames !== undefined || input.windowOverlap !== undefined || input.windowBlend !== undefined || input.windowRope !== undefined) {
+      for (const wo of windowCheck.options) {
+        if (!jobOptions.includes(wo)) jobOptions.push(wo)
+      }
+    }
 
-    if (refCheck.hasModifiers || ve.hasExtendModifiers) {
+    const isSentinelRef = (val) => {
+      const low = String(val || '').trim().toLowerCase()
+      return !low || low === 'prev' || low === 'chain' || low === 'none' || low === 'off' || low.startsWith('data:')
+    }
+    const shotLocalFiles = []
+    if (hasShotsInput) {
+      for (const s of validatedShots) {
+        if (s.first_frame && !isSentinelRef(s.first_frame)) shotLocalFiles.push(s.first_frame)
+        if (s.last_frame && !isSentinelRef(s.last_frame)) shotLocalFiles.push(s.last_frame)
+        if (typeof s.ref === 'string' && !isSentinelRef(s.ref)) shotLocalFiles.push(s.ref)
+        else if (Array.isArray(s.ref)) {
+          for (const r of s.ref) if (typeof r === 'string' && !isSentinelRef(r)) shotLocalFiles.push(r)
+        }
+      }
+    }
+    if (refCheck.hasModifiers || ve.hasExtendModifiers || hasShotsInput) {
       // Pre-check estimated base64 JSON payload size via stat before reading files into memory.
       let rawTotalBytes = 0
       for (const file of [
-        input.first,
+        hasShotsInput && validatedShots[0] && validatedShots[0].first_frame ? '' : input.first,
         input.last,
         controlMediaPath,
         ve.canvas,
         ve.mask,
         ve.dub,
+        ...shotLocalFiles,
         ...ve.extendItems.map((e) => e.path),
         ...refCheck.images.map((i) => i.path),
         ...refCheck.videos.map((v) => v.path),
@@ -1610,11 +1670,35 @@ export function createEngineService(ctx) {
       // Tela forbids appending :size/:w/:prompt after a base64 data URI string;
       // use JSON object entries inside images/videos/audios instead.
       const jsonBody = {
-        prompt: String(input.prompt || ''),
         size,
         frames: framesValue,
         seed,
         options: jobOptions,
+      }
+      if (hasShotsInput) {
+        // Upstream /v1/videos rejects top-level prompt when shots is supplied,
+        // and rejects raw local paths without --allow-local-paths.
+        const encodeIfLocal = async (val) => {
+          if (isSentinelRef(val)) return val
+          const bytes = await fsp.readFile(val)
+          return `data:${refMediaMime(val)};base64,${bytes.toString('base64')}`
+        }
+        const encodedShots = []
+        for (const s of validatedShots) {
+          const copy = Object.assign({}, s)
+          if (copy.first_frame) copy.first_frame = await encodeIfLocal(copy.first_frame)
+          if (copy.last_frame) copy.last_frame = await encodeIfLocal(copy.last_frame)
+          if (typeof copy.ref === 'string') copy.ref = await encodeIfLocal(copy.ref)
+          else if (Array.isArray(copy.ref)) {
+            const nextRefs = []
+            for (const r of copy.ref) nextRefs.push(typeof r === 'string' ? await encodeIfLocal(r) : r)
+            copy.ref = nextRefs
+          }
+          encodedShots.push(copy)
+        }
+        jsonBody.shots = encodedShots
+      } else {
+        jsonBody.prompt = rawPrompt
       }
       if (latentSpec) jsonBody.latent_upscaler = latentSpec
       if (chainedUpscaler.spec) jsonBody.upscaler = chainedUpscaler.spec
@@ -1627,7 +1711,7 @@ export function createEngineService(ctx) {
         if (ve.maskFeather > 0) jsonBody.mask_feather = ve.maskFeather
       }
       for (const [field, file] of [
-        ['first_frame', input.first],
+        ['first_frame', hasShotsInput && validatedShots[0] && validatedShots[0].first_frame ? '' : input.first],
         ['last_frame', input.last],
         ['control', controlnetSpec ? controlMediaPath : ''],
         ['canvas', ve.canvas],
@@ -1695,7 +1779,7 @@ export function createEngineService(ctx) {
         if (ve.maskFeather > 0) form.set('mask_feather', String(ve.maskFeather))
       }
       for (const [field, file] of [
-        ['first_frame', input.first],
+        ['first_frame', hasShotsInput && validatedShots[0] && validatedShots[0].first_frame ? '' : input.first],
         ['last_frame', input.last],
         ['control', controlnetSpec ? controlMediaPath : ''],
         ['canvas', ve.canvas],
@@ -1754,6 +1838,8 @@ export function createEngineService(ctx) {
       denoise: ve.denoise !== null ? ve.denoise : null,
       diffDiffusion: ve.diffDiffusion || null,
       facefix: ve.facefix || null,
+      windowFrames: windowCheck.active ? windowCheck.normalized.windowFrames : null,
+      shotsCount: hasShotsInput ? validatedShots.length : null,
     }))
     const record = {
       id: payload.id,
@@ -1763,14 +1849,14 @@ export function createEngineService(ctx) {
       model: String(session.versionName || ''),
       modelKind: String(session.kind || ''),
       checkpoint: String(session.checkpoint || ''),
-      name: String(input.name || '').trim() || String(input.prompt || '').replace(/\s+/g, ' ').slice(0, 60),
+      name: String(input.name || '').trim() || String(rawPrompt || (validatedShots[0] && validatedShots[0].prompt) || '').replace(/\s+/g, ' ').slice(0, 60),
       size: payload.size,
       frames: payload.frames,
       seconds: payload.seconds,
       seed,
       seedRandom: randomSeed,
-      prompt: String(input.prompt || ''),
-      promptHead: normalizePromptHead(input.prompt || '', 160),
+      prompt: rawPrompt || (validatedShots[0] && validatedShots[0].prompt) || '',
+      promptHead: normalizePromptHead(rawPrompt || (validatedShots[0] && validatedShots[0].prompt) || '', 160),
       params: jobParams,
       first: input.first || '',
       last: input.last || '',

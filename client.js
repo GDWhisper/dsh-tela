@@ -1689,7 +1689,31 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["硬锁定 extend 起始偏移超出目标帧数范围", "Hard-locked extend offset is out of target frame bounds"],
     ["硬锁定 extend 区间超出目标视频总帧数范围", "Hard-locked extend span is out of target frame bounds"],
     ["多段硬锁定 extend 区间存在重叠", "Hard-locked extend spans overlap"],
-    ["硬锁定 extend 覆盖了 100% 的目标视频帧数，没有留出待生成帧", "Hard-locked extend covers 100% of target frames with none left to generate"]
+    ["硬锁定 extend 覆盖了 100% 的目标视频帧数，没有留出待生成帧", "Hard-locked extend covers 100% of target frames with none left to generate"],
+    ["window-blend 仅支持 auto、average、pin[:帧数] 或 warmup[:步数[:帧数]]", "window-blend only supports auto, average, pin[:frames], or warmup[:steps[:frames]]"],
+    ["window-blend pin 最多带 1 个 carry_frames 参数", "window-blend pin accepts at most 1 carry_frames argument"],
+    ["window-blend carry_frames 必须是 >= 5 的整数，或 auto / full", "window-blend carry_frames must be an integer >= 5, auto, or full"],
+    ["window-blend warmup 最多带 2 个参数（steps:carry_frames）", "window-blend warmup accepts at most 2 arguments (steps:carry_frames)"],
+    ["window-blend warmup steps 必须是 >= 1 的整数（0 步请改用 average）", "window-blend warmup steps must be an integer >= 1 (use average for 0 steps)"],
+    ["window-blend carry_frames 必须是 >= 5 的整数，或 auto", "window-blend carry_frames must be an integer >= 5 or auto"],
+    ["window-rope 仅支持 local 或 global", "window-rope only supports local or global"],
+    ["窗口化长视频（window-frames）不能与 DWD 适配器同用", "Windowed generation (window-frames) cannot be combined with DWD adapter"],
+    ["窗口化长视频（window-frames）不能与 ControlNet 同用", "Windowed generation (window-frames) cannot be combined with ControlNet"],
+    ["窗口化长视频（window-frames）不能与 spectral 同用", "Windowed generation (window-frames) cannot be combined with spectral"],
+    ["窗口化长视频（window-frames）不能与两阶段拆步（S1+S2）同用，请改用 refine 或同尺寸精修", "Windowed generation (window-frames) cannot be combined with S1+S2 split mode; use refine or same-size refine"],
+    ["窗口化长视频（window-frames）要求 cfg <= 1.0", "Windowed generation (window-frames) requires cfg <= 1.0"],
+    ["窗口化长视频（window-frames）不能与非线性 guidance 或 slg 同用", "Windowed generation (window-frames) cannot be combined with non-linear guidance or slg"],
+    ["shots 必须是非空镜头数组", "shots must be a non-empty array"],
+    ["shots 故事板不能与顶层 prompt 同时使用（请在各镜头内填写 prompt）", "shots storyboard cannot be combined with top-level prompt"],
+    ["shots 故事板不能与 remix 重混同时使用", "shots storyboard cannot be combined with remix"],
+    ['原生窗口化模式需要填写提示词（可用 " || " 分隔多段）', 'Native windowed mode requires a prompt (use " || " to separate beats)'],
+    ["故事板模式至少需要 1 个镜头", "Storyboard mode requires at least 1 shot"],
+    ["原生窗口化渲染中", "Rendering windowed video"],
+    ["故事板渲染中", "Rendering storyboard"],
+    ["窗口化长视频（window-frames）不能与 keyframe-until > 0 同用", "Windowed generation (window-frames) cannot be combined with keyframe-until > 0"],
+    ["window-overlap 必须小于 window-frames", "window-overlap must be less than window-frames"],
+    ['检测到 || 但两侧缺少空格；Tela 要求用 " || " 分隔分窗提示词', 'Found || without surrounding spaces; Tela requires " || " to separate window beats'],
+    ["有效分窗提示词不足 2 段，将对全部窗口使用整段提示词", "Fewer than 2 valid window beats found; using the full prompt for all windows"]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -1709,6 +1733,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^音频锁定起点（([^）]+)）超出输出视频时长（([^）]+)）$/, (match) => "Audio lock start (" + match[1] + ") is at or past output duration (" + match[2] + ")"],
       [/^extend 修饰符重复：([\s\S]+)$/, (match) => "Duplicate extend modifier: " + match[1]],
       [/^extend 未知修饰符：([\s\S]+)$/, (match) => "Unknown extend modifier: " + match[1]],
+      [/^(window-frames|window-overlap) 必须是非负整数（或 auto \/ off）$/, (match) => match[1] + " must be a non-negative integer (or auto / off)"],
+      [/^多步采样器 ([^ ]+) (?:不能与|与)混合窗口（([^）]+)）(?:同用|不兼容)，请改用 pin 混合或 euler\/lcm\/piflow$/, (match) => "Multistep sampler " + match[1] + " cannot be combined with blended windowing (" + match[2] + "); use pin or euler/lcm/piflow"],
+      [/^shots 最多支持 (\d+) 个镜头，当前为 (\d+) 个$/, (match) => "shots supports at most " + match[1] + " shots (got " + match[2] + ")"],
+      [/^第 (\d+) 个镜头格式无效$/, (match) => "Shot " + match[1] + " has an invalid format"],
+      [/^第 (\d+) 个镜头缺少 prompt 提示词$/, (match) => "Shot " + match[1] + " is missing a prompt"],
+      [/^第 (\d+) 个镜头 frames 必须是正整数$/, (match) => "Shot " + match[1] + " frames must be a positive integer"],
+      [/^第 (\d+) 个镜头 seconds 必须是大于 0 的数字$/, (match) => "Shot " + match[1] + " seconds must be greater than 0"],
+      [/^第 (\d+) 个镜头 cfg 必须是非负数字$/, (match) => "Shot " + match[1] + " cfg must be a non-negative number"],
+      [/^第 (\d+) 个镜头不能同时指定 frames 和 seconds$/, (match) => "Shot " + match[1] + " cannot specify both frames and seconds"],
       // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
       // messages that contain '；' internally are translated whole via EN_DICT.
       [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => "Unsupported inference parameter combination: " + match[1].split(" ‖ ").map((part) => {
@@ -4053,6 +4086,14 @@ You can let the plugin move the path and save, or continue saving with the curre
     ratio: "9:16",
     mp: 1,
     audio: "generate",
+    execMode: "concat",
+    nativePage: "fl",
+    windowFrames: 124,
+    windowOverlap: 0,
+    windowBlend: "auto",
+    windowRope: "local",
+    windowSeconds: 30,
+    shotsChain: true,
     segments: [newLongSegment(5), newLongSegment(5)],
     mode: "auto",
     plan: null,
@@ -15667,7 +15708,16 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "longPlanSummaryText");
     const longPromptMissing = longForm.segments.findIndex((seg) => !String(seg.prompt || "").trim());
     const longProblems = [];
-    if (longMode === "auto") {
+    const execMode = longForm.execMode === "windowed" || longForm.execMode === "shots" ? longForm.execMode : "concat";
+    const nativePage = longForm.nativePage === "ref" ? "ref" : "fl";
+    if (execMode === "windowed") {
+      if (!String(longForm.idea || "").trim()) {
+        longProblems.push(uiLang === "en" ? "Fill in the prompt for native windowed mode" : '请先在「整体想法」填写提示词（可用 " || " 分隔）');
+      }
+    } else if (execMode === "shots") {
+      if (!longForm.segments.length) longProblems.push(uiLang === "en" ? "Add at least 1 shot" : "故事板至少需要 1 个镜头");
+      if (longPromptMissing >= 0) longProblems.push("第 " + (longPromptMissing + 1) + " 段还没有提示词");
+    } else if (longMode === "auto") {
       if (!longPlan) {
         longProblems.push(uiLang === "en" ? "Generate the AI plan first" : "先生成 AI 动态计划");
       } else {
@@ -15685,8 +15735,20 @@ You can let the plugin move the path and save, or continue saving with the curre
       if (longForm.segments.length < 2) longProblems.push("至少需要 2 个片段");
       if (longPromptMissing >= 0) longProblems.push("第 " + (longPromptMissing + 1) + " 段还没有提示词");
     }
-    if (((modelPages.fl || {}).summary || {}).kind === "latent") {
+    if (execMode === "concat" && ((modelPages.fl || {}).summary || {}).kind === "latent") {
       longProblems.push("长视频暂不支持二采，请先在首尾帧页切回 Pika H3 或其他 H3");
+    }
+    if (execMode !== "concat") {
+      const nativeKind = ((modelPages[nativePage] || {}).summary || {}).kind || "";
+      if (nativeKind === "dwd") {
+        longProblems.push(uiLang === "en" ? "Native windowed/storyboard mode cannot use DWD adapter" : "原生窗口化/故事板模式不能使用 DWD 适配器");
+      }
+      if (execMode === "windowed" && nativeKind === "latent") {
+        const lMode = ((modelPages[nativePage] || {}).summary || {}).latentMode || "split";
+        if (lMode === "split") {
+          longProblems.push(uiLang === "en" ? "Windowed generation (window-frames) cannot be combined with S1+S2 split mode; use refine or same-size refine" : "窗口化长视频（window-frames）不能与两阶段拆步（S1+S2）同用，请改用 refine 或同尺寸精修");
+        }
+      }
     }
     if (imageBusyNow) longProblems.push("图片生成还在占用引擎，等它完成后再开始长视频");
     if (upscalesActiveNow) longProblems.push("超分还在使用显卡，等它完成后再开始长视频");
@@ -15773,9 +15835,38 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "span",
             { style: { fontSize: 12, fontWeight: 600, color: c.text } },
-            uiLang === "en" ? "Generation mode" : "生成方式"
+            uiLang === "en" ? "Engine mode" : "执行引擎"
           ),
           h(
+            "select",
+            {
+              value: execMode,
+              disabled: longPromptBusy || longFilmInfo.running,
+              onChange: /* @__PURE__ */ __name((event) => setLongForm((prev) => Object.assign({}, prev, {
+                execMode: event.target.value,
+                ...event.target.value !== "concat" ? { mode: "manual" } : {}
+              })), "onChange"),
+              style: {
+                padding: "6px 10px",
+                borderRadius: 8,
+                fontSize: 12.5,
+                color: c.text,
+                maxWidth: "100%",
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                boxSizing: "border-box"
+              }
+            },
+            h("option", { value: "concat" }, uiLang === "en" ? "Tail-frame concat (default)" : "尾帧拼接分段（默认）"),
+            h("option", { value: "windowed" }, uiLang === "en" ? "Native windowed (window_*)" : "原生窗口化（window_*）"),
+            h("option", { value: "shots" }, uiLang === "en" ? "Storyboard (shots)" : "原生故事板（shots）")
+          ),
+          execMode === "concat" ? h(
+            "span",
+            { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+            uiLang === "en" ? "Generation mode" : "生成方式"
+          ) : null,
+          execMode === "concat" ? h(
             "select",
             {
               value: longMode,
@@ -15788,6 +15879,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 borderRadius: 8,
                 fontSize: 12.5,
                 color: c.text,
+                maxWidth: "100%",
                 background: c.layer1,
                 border: "1px solid " + c.borderStrong,
                 boxSizing: "border-box"
@@ -15795,8 +15887,77 @@ You can let the plugin move the path and save, or continue saving with the curre
             },
             h("option", { value: "auto" }, uiLang === "en" ? "AI dynamic (default)" : "AI 动态（默认）"),
             h("option", { value: "manual" }, uiLang === "en" ? "Manual storyboard" : "手动分镜")
-          ),
-          longMode === "auto" ? h(
+          ) : null,
+          execMode !== "concat" ? h(
+            "select",
+            {
+              value: nativePage,
+              disabled: longPromptBusy || longFilmInfo.running,
+              onChange: /* @__PURE__ */ __name((event) => setLongForm((prev) => Object.assign({}, prev, { nativePage: event.target.value })), "onChange"),
+              style: {
+                padding: "6px 10px",
+                borderRadius: 8,
+                fontSize: 12.5,
+                color: c.text,
+                maxWidth: "100%",
+                background: c.layer1,
+                border: "1px solid " + c.borderStrong,
+                boxSizing: "border-box"
+              }
+            },
+            h("option", { value: "fl" }, uiLang === "en" ? "Model: FL2VA" : "模型：首尾帧（FL2VA）"),
+            h("option", { value: "ref" }, uiLang === "en" ? "Model: Ref2VA" : "模型：参考图（Ref2VA）")
+          ) : null,
+          execMode === "windowed" ? h(
+            "div",
+            { style: { flexBasis: "100%", minWidth: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginTop: 4 } },
+            field(uiLang === "en" ? "Total seconds" : "总时长（秒）", input({
+              type: "number",
+              min: "2",
+              max: "180",
+              value: longForm.windowSeconds !== void 0 ? longForm.windowSeconds : 30,
+              onChange: /* @__PURE__ */ __name((e) => setLongForm((prev) => Object.assign({}, prev, { windowSeconds: e.target.value })), "onChange")
+            })),
+            field("window-frames", input({
+              type: "number",
+              min: "0",
+              step: "17",
+              value: longForm.windowFrames !== void 0 ? longForm.windowFrames : 124,
+              onChange: /* @__PURE__ */ __name((e) => setLongForm((prev) => Object.assign({}, prev, { windowFrames: e.target.value })), "onChange")
+            })),
+            field("window-overlap", input({
+              type: "number",
+              min: "0",
+              value: longForm.windowOverlap !== void 0 ? longForm.windowOverlap : 0,
+              onChange: /* @__PURE__ */ __name((e) => setLongForm((prev) => Object.assign({}, prev, { windowOverlap: e.target.value })), "onChange")
+            })),
+            field("window-blend", h("select", {
+              className: "tw-select",
+              value: longForm.windowBlend || "auto",
+              onChange: /* @__PURE__ */ __name((e) => setLongForm((prev) => Object.assign({}, prev, { windowBlend: e.target.value })), "onChange")
+            }, ["auto", "average", "pin", "warmup:4:5"].map((v) => h("option", { key: v, value: v }, v)))),
+            field("window-rope", h("select", {
+              className: "tw-select",
+              value: longForm.windowRope || "local",
+              onChange: /* @__PURE__ */ __name((e) => setLongForm((prev) => Object.assign({}, prev, { windowRope: e.target.value })), "onChange")
+            }, [h("option", { key: "local", value: "local" }, "local"), h("option", { key: "global", value: "global" }, "global")])),
+            h(
+              "div",
+              { style: { gridColumn: "1 / -1", fontSize: 11, color: c.text2 } },
+              uiLang === "en" ? 'Use " || " (with spaces on both sides) in the idea/prompt field to separate window beats.' : '在下方「整体想法」填写提示词，用带空格的 " || " 分隔各窗口动作节拍。'
+            )
+          ) : null,
+          longForm.execMode === "shots" ? h(
+            "label",
+            { style: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: c.text2, cursor: "pointer" } },
+            h("input", {
+              type: "checkbox",
+              checked: longForm.shotsChain !== false,
+              onChange: /* @__PURE__ */ __name((e) => setLongForm((prev) => Object.assign({}, prev, { shotsChain: e.target.checked })), "onChange")
+            }),
+            uiLang === "en" ? "Chain shots (last frame → next first frame)" : "自动衔接上一镜头尾帧（chain）"
+          ) : null,
+          longMode === "auto" && (!longForm.execMode || longForm.execMode === "concat") ? h(
             "span",
             { style: { fontSize: 11.5, color: c.text2 } },
             uiLang === "en" ? "The AI chooses clip count and clip frames; prompts are written one by one from the real tail frame during generation." : "AI 自行决定段数和每段帧数；生成时按实际尾帧逐段写提示词"
@@ -15834,23 +15995,27 @@ You can let the plugin move the path and save, or continue saving with the curre
               placeholder: "比如：雨夜街头；留空自动用时间命名",
               onChange: /* @__PURE__ */ __name((event) => setLongForm((prev) => Object.assign({}, prev, { name: event.target.value })), "onChange")
             })),
-            h(
+            execMode !== "shots" ? h(
               "div",
               { style: { display: "grid", gap: 6 } },
-              h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, "整体想法（你写一句或一段故事）"),
+              h(
+                "div",
+                { style: { fontSize: 12, fontWeight: 600, color: c.text } },
+                execMode === "windowed" ? uiLang === "en" ? 'Windowed prompt (separate beats with " || ")' : '分窗提示词（用 " || " 分隔各窗口）' : "整体想法（你写一句或一段故事）"
+              ),
               h("textarea", {
                 value: longForm.idea,
-                placeholder: "比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。",
+                placeholder: execMode === "windowed" ? uiLang === "en" ? "Beat 1 ... || Beat 2 ... || Beat 3 ..." : "窗口1动作 ... || 窗口2动作 ... || 窗口3动作 ..." : "比如：一个女生在雨夜街头等人，看到男生走来，两人一起转身离开。",
                 onChange: /* @__PURE__ */ __name((event) => setLongForm((prev) => Object.assign({}, prev, { idea: event.target.value })), "onChange"),
                 style: Object.assign({}, longTextArea, { minHeight: 76 })
               })
-            ),
-            longMode === "manual" ? h(
+            ) : null,
+            execMode === "shots" || execMode === "concat" && longMode === "manual" ? h(
               "div",
               { className: "tw-grid-2", style: { gap: 10 } },
-              field("片段数量（2–12）", h(NumberBox, {
-                min: 2,
-                max: 12,
+              field(execMode === "shots" ? uiLang === "en" ? "Shot count (1–64)" : "镜头数量（1–64）" : "片段数量（2–12）", h(NumberBox, {
+                min: execMode === "shots" ? 1 : 2,
+                max: execMode === "shots" ? 64 : 12,
                 step: 1,
                 value: longForm.segments.length,
                 onCommit: setLongSegmentCount
@@ -15864,12 +16029,12 @@ You can let the plugin move the path and save, or continue saving with the curre
                 onCommit: setAllLongSeconds
               }))
             ) : null,
-            longMode === "manual" ? h(
+            execMode === "shots" || execMode === "concat" && longMode === "manual" ? h(
               "div",
               { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
               uiLang === "en" ? "Clips: " + longForm.segments.length + " · total about " + longTotalSeconds.toFixed(2) + " s; each clip 0.2–15 s (5–15 s recommended); edit the prompts directly in manual mode." : "共 " + longForm.segments.length + " 段 · 总时长约 " + longTotalSeconds.toFixed(2) + " 秒；每段 0.2–15 秒（建议 5–15 秒）；手动模式请直接编辑下方提示词"
             ) : null,
-            longMode === "auto" ? h(
+            execMode === "concat" && longMode === "auto" ? h(
               "div",
               { style: { display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" } },
               h("button", {
@@ -15918,7 +16083,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           uiLang === "en" ? "AI dynamic plan and picture settings" : "AI 动态计划与画面设置",
           longPlan ? uiLang === "en" ? "Review the AI-chosen clip count and lengths; each prompt is written from the real tail frame during generation." : "先检查 AI 决定的段数和时长；生成时每段提示词会按实际尾帧写出。" : uiLang === "en" ? "Generate an AI plan with the buttons above." : "先用上面的 AI 规划按钮生成计划。"
         ) : longSectionTitle(2, "分段长文与画面设置", "先检查或手动修改长文，再设置全片共用的画面参数"),
-        longMode === "manual" ? h(
+        execMode === "concat" && longMode === "manual" ? h(
           "div",
           { style: { display: "grid", gap: 6 } },
           h("span", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, "分段长文（每段以「片段1：」「片段2：」开头）"),
@@ -15987,11 +16152,11 @@ You can let the plugin move the path and save, or continue saving with the curre
           longMode === "auto" ? uiLang === "en" ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length." : "画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。" : "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。"
         )
       ),
-      longMode === "manual" ? h(
+      execMode === "shots" || execMode === "concat" && longMode === "manual" ? h(
         "section",
         { style: longSectionStyle },
         longSectionTitle(3, "拆分并编辑片段", "把长文拆成片段，检查后一次性生成整条长视频"),
-        h(
+        execMode === "concat" ? h(
           "div",
           { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" } },
           h("button", {
@@ -16010,7 +16175,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             { style: { fontSize: 11.5, color: c.text2 } },
             "点一下，自动拆成片段并填到下面的提示词框"
           )
-        ),
+        ) : null,
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
@@ -16045,7 +16210,11 @@ You can let the plugin move the path and save, or continue saving with the curre
                   "span",
                   { style: { fontSize: 11, color: c.text2 } },
                   longForm.first ? "首帧：已上传" : "首帧：不用（纯文字开头）"
-                ) : h("span", { style: { fontSize: 11, color: c.text2 } }, "首帧：自动接上一段尾帧"),
+                ) : h(
+                  "span",
+                  { style: { fontSize: 11, color: c.text2 } },
+                  execMode === "shots" && longForm.shotsChain === false ? uiLang === "en" ? "First frame: independent (chain off)" : "首帧：独立（未开启自动衔接）" : "首帧：自动接上一段尾帧"
+                ),
                 h("div", { style: { flex: 1 } }),
                 h("button", {
                   type: "button",
@@ -16117,7 +16286,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           longProblems.length ? h("span", { style: { fontSize: 11.5, color: c.text2 } }, longProblems.join("；")) : null
         ) : null,
         !longFilmInfo.running ? h(SubmitEngineHint, {
-          pageId: "fl",
+          pageId: execMode === "concat" ? "fl" : nativePage,
           taskLabel: "长视频",
           pages: modelPages,
           engine,
@@ -16205,7 +16374,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { fontSize: 12, color: c.text } },
-              "已合并：" + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop()) + (longFilmInfo.mode === "reencode" ? "（参数不一致，已重新编码）" : longFilmInfo.mode === "copy" ? "（无损拼接）" : "")
+              (longFilmInfo.mode === "windowed" || longFilmInfo.mode === "shots" ? uiLang === "en" ? "Completed: " : "已生成：" : "已合并：") + (longFilmInfo.outputName || String(longFilmInfo.output).split(/[\\/]/).pop()) + (longFilmInfo.mode === "reencode" ? "（参数不一致，已重新编码）" : longFilmInfo.mode === "copy" ? "（无损拼接）" : longFilmInfo.mode === "windowed" ? uiLang === "en" ? " (native windowed)" : "（原生窗口化）" : longFilmInfo.mode === "shots" ? uiLang === "en" ? " (storyboard)" : "（原生故事板）" : "")
             ),
             longElapsedS !== null ? h(
               "span",
@@ -28287,6 +28456,14 @@ You can let the plugin move the path and save, or continue saving with the curre
           audio: ["generate", "none"].includes(saved.audio) ? saved.audio : fallback.audio,
           segments,
           mode: saved.mode === "manual" ? "manual" : "auto",
+          execMode: ["windowed", "shots"].includes(saved.execMode) ? saved.execMode : "concat",
+          nativePage: saved.nativePage === "ref" ? "ref" : "fl",
+          windowFrames: saved.windowFrames !== void 0 && saved.windowFrames !== "" ? saved.windowFrames : fallback.windowFrames,
+          windowOverlap: saved.windowOverlap !== void 0 && saved.windowOverlap !== "" ? saved.windowOverlap : fallback.windowOverlap,
+          windowBlend: saved.windowBlend || fallback.windowBlend,
+          windowRope: saved.windowRope === "global" ? "global" : "local",
+          windowSeconds: saved.windowSeconds !== void 0 && saved.windowSeconds !== "" ? saved.windowSeconds : fallback.windowSeconds,
+          shotsChain: saved.shotsChain !== false,
           plan: saved.plan && Array.isArray(saved.plan.segments) ? saved.plan : null,
           planMode: saved.plan && Array.isArray(saved.plan.segments) ? saved.planMode === "firstframe" ? "firstframe" : "text" : ""
         };
@@ -28308,7 +28485,15 @@ You can let the plugin move the path and save, or continue saving with the curre
           segments: longForm.segments,
           mode: longForm.mode,
           plan: longForm.plan,
-          planMode: longForm.planMode
+          planMode: longForm.planMode,
+          execMode: longForm.execMode || "concat",
+          nativePage: longForm.nativePage === "ref" ? "ref" : "fl",
+          windowFrames: longForm.windowFrames,
+          windowOverlap: longForm.windowOverlap,
+          windowBlend: longForm.windowBlend,
+          windowRope: longForm.windowRope,
+          windowSeconds: longForm.windowSeconds,
+          shotsChain: longForm.shotsChain !== false
         }));
       } catch {
       }
@@ -30140,6 +30325,56 @@ You can let the plugin move the path and save, or continue saving with the curre
       });
     }, "confirmMerge");
     const startLongFilm = /* @__PURE__ */ __name(() => run(async () => {
+      const execMode = longForm.execMode === "windowed" || longForm.execMode === "shots" ? longForm.execMode : "concat";
+      if (execMode === "windowed") {
+        const prompt = String(longForm.idea || "").trim();
+        if (!prompt) throw new Error(uiLang === "en" ? "Fill in the prompt for native windowed mode" : '请先在「整体想法」填写提示词（可用 " || " 分隔）');
+        const targetPage = longForm.nativePage === "ref" ? "ref" : "fl";
+        const settingShot = longShotOf({ seconds: Number(longForm.windowSeconds) || 30 });
+        await ensureEngineForPage(targetPage);
+        await call("POST", "/long-film/start", {
+          execMode: "windowed",
+          page: targetPage,
+          name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
+          lang: uiLang,
+          prompt,
+          first: String(longForm.first || ""),
+          size: sizeFor(settingShot),
+          frames: framesFor(settingShot),
+          audio: longForm.audio || "generate",
+          windowFrames: longForm.windowFrames === "" || longForm.windowFrames === void 0 || longForm.windowFrames === null ? 124 : Number(longForm.windowFrames),
+          windowOverlap: longForm.windowOverlap === "" || longForm.windowOverlap === void 0 || longForm.windowOverlap === null ? 0 : Number(longForm.windowOverlap),
+          windowBlend: String(longForm.windowBlend || "auto"),
+          windowRope: String(longForm.windowRope || "local")
+        });
+        flash(uiLang === "en" ? "Native windowed long video started" : "原生窗口化长视频已启动", c.ok);
+        return;
+      }
+      if (execMode === "shots") {
+        const segments2 = longForm.segments || [];
+        if (!segments2.length) throw new Error(uiLang === "en" ? "Add at least 1 shot" : "故事板至少需要 1 个镜头");
+        const targetPage = longForm.nativePage === "ref" ? "ref" : "fl";
+        const settingShot = longShotOf({ seconds: Number(segments2[0].seconds) || 5 });
+        const shots2 = segments2.map((seg, idx) => ({
+          prompt: String(seg.prompt || "").trim(),
+          seconds: Number(seg.seconds) || 5,
+          chain: idx > 0 ? longForm.shotsChain !== false : void 0,
+          first_frame: idx === 0 && longForm.first ? String(longForm.first) : void 0
+        }));
+        if (shots2.some((s) => !s.prompt)) throw new Error(uiLang === "en" ? "Every shot needs a prompt" : "每个镜头都需要填写提示词");
+        await ensureEngineForPage(targetPage);
+        await call("POST", "/long-film/start", {
+          execMode: "shots",
+          page: targetPage,
+          name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
+          lang: uiLang,
+          size: sizeFor(settingShot),
+          audio: longForm.audio || "generate",
+          shots: shots2
+        });
+        flash(uiLang === "en" ? "Storyboard job started" : "故事板多镜头任务已启动", c.ok);
+        return;
+      }
       if (longForm.mode !== "manual") {
         const plan = longForm.plan;
         if (!plan || !Array.isArray(plan.segments)) {
@@ -30296,7 +30531,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       });
     }), "addLongSegment");
     const setLongSegmentCount = /* @__PURE__ */ __name((value) => {
-      const raw = Math.max(2, Math.min(12, Math.round(Number(value) || longForm.segments.length)));
+      const isShots = longForm.execMode === "shots";
+      const minCount = isShots ? 1 : 2;
+      const maxCount = isShots ? 64 : 12;
+      const raw = Math.max(minCount, Math.min(maxCount, Math.round(Number(value) || longForm.segments.length)));
       const current = longForm.segments;
       if (raw === current.length) return;
       if (raw > current.length) {

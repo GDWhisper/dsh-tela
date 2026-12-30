@@ -756,6 +756,8 @@ const newLongSegment = (seconds) => ({
 })
 const freshLongForm = () => ({
   name: '', idea: '', master: '', first: '', ratio: '9:16', mp: 1, audio: 'generate',
+  execMode: 'concat', nativePage: 'fl', windowFrames: 124, windowOverlap: 0,
+  windowBlend: 'auto', windowRope: 'local', windowSeconds: 30, shotsChain: true,
   segments: [newLongSegment(5), newLongSegment(5)],
   mode: 'auto', plan: null, planMode: '',
 })

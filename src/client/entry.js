@@ -690,6 +690,14 @@ return Boolean(
         audio: ['generate', 'none'].includes(saved.audio) ? saved.audio : fallback.audio,
         segments,
         mode: saved.mode === 'manual' ? 'manual' : 'auto',
+        execMode: ['windowed', 'shots'].includes(saved.execMode) ? saved.execMode : 'concat',
+        nativePage: saved.nativePage === 'ref' ? 'ref' : 'fl',
+        windowFrames: saved.windowFrames !== undefined && saved.windowFrames !== '' ? saved.windowFrames : fallback.windowFrames,
+        windowOverlap: saved.windowOverlap !== undefined && saved.windowOverlap !== '' ? saved.windowOverlap : fallback.windowOverlap,
+        windowBlend: saved.windowBlend || fallback.windowBlend,
+        windowRope: saved.windowRope === 'global' ? 'global' : 'local',
+        windowSeconds: saved.windowSeconds !== undefined && saved.windowSeconds !== '' ? saved.windowSeconds : fallback.windowSeconds,
+        shotsChain: saved.shotsChain !== false,
         plan: saved.plan && Array.isArray(saved.plan.segments) ? saved.plan : null,
         planMode: saved.plan && Array.isArray(saved.plan.segments)
           ? (saved.planMode === 'firstframe' ? 'firstframe' : 'text')
@@ -705,6 +713,14 @@ return Boolean(
         ratio: longForm.ratio, mp: longForm.mp, audio: longForm.audio,
         segments: longForm.segments,
         mode: longForm.mode, plan: longForm.plan, planMode: longForm.planMode,
+        execMode: longForm.execMode || 'concat',
+        nativePage: longForm.nativePage === 'ref' ? 'ref' : 'fl',
+        windowFrames: longForm.windowFrames,
+        windowOverlap: longForm.windowOverlap,
+        windowBlend: longForm.windowBlend,
+        windowRope: longForm.windowRope,
+        windowSeconds: longForm.windowSeconds,
+        shotsChain: longForm.shotsChain !== false,
       }))
     } catch { /* storage blocked */ }
   }, [longForm])
@@ -2580,6 +2596,62 @@ return Boolean(
   }
 
   const startLongFilm = () => run(async () => {
+    const execMode = longForm.execMode === 'windowed' || longForm.execMode === 'shots'
+      ? longForm.execMode
+      : 'concat'
+    if (execMode === 'windowed') {
+      const prompt = String(longForm.idea || '').trim()
+      if (!prompt) throw new Error(uiLang === 'en' ? 'Fill in the prompt for native windowed mode' : '请先在「整体想法」填写提示词（可用 " || " 分隔）')
+      const targetPage = longForm.nativePage === 'ref' ? 'ref' : 'fl'
+      const settingShot = longShotOf({ seconds: Number(longForm.windowSeconds) || 30 })
+      await ensureEngineForPage(targetPage)
+      await call('POST', '/long-film/start', {
+        execMode: 'windowed',
+        page: targetPage,
+        name: longForm.name || (uiLang === 'en' ? defaultNamePrefix('long') + shortStamp() : ''),
+        lang: uiLang,
+        prompt,
+        first: String(longForm.first || ''),
+        size: sizeFor(settingShot),
+        frames: framesFor(settingShot),
+        audio: longForm.audio || 'generate',
+        windowFrames: longForm.windowFrames === '' || longForm.windowFrames === undefined || longForm.windowFrames === null
+          ? 124
+          : Number(longForm.windowFrames),
+        windowOverlap: longForm.windowOverlap === '' || longForm.windowOverlap === undefined || longForm.windowOverlap === null
+          ? 0
+          : Number(longForm.windowOverlap),
+        windowBlend: String(longForm.windowBlend || 'auto'),
+        windowRope: String(longForm.windowRope || 'local'),
+      })
+      flash(uiLang === 'en' ? 'Native windowed long video started' : '原生窗口化长视频已启动', c.ok)
+      return
+    }
+    if (execMode === 'shots') {
+      const segments = longForm.segments || []
+      if (!segments.length) throw new Error(uiLang === 'en' ? 'Add at least 1 shot' : '故事板至少需要 1 个镜头')
+      const targetPage = longForm.nativePage === 'ref' ? 'ref' : 'fl'
+      const settingShot = longShotOf({ seconds: Number(segments[0].seconds) || 5 })
+      const shots = segments.map((seg, idx) => ({
+        prompt: String(seg.prompt || '').trim(),
+        seconds: Number(seg.seconds) || 5,
+        chain: idx > 0 ? (longForm.shotsChain !== false) : undefined,
+        first_frame: idx === 0 && longForm.first ? String(longForm.first) : undefined,
+      }))
+      if (shots.some((s) => !s.prompt)) throw new Error(uiLang === 'en' ? 'Every shot needs a prompt' : '每个镜头都需要填写提示词')
+      await ensureEngineForPage(targetPage)
+      await call('POST', '/long-film/start', {
+        execMode: 'shots',
+        page: targetPage,
+        name: longForm.name || (uiLang === 'en' ? defaultNamePrefix('long') + shortStamp() : ''),
+        lang: uiLang,
+        size: sizeFor(settingShot),
+        audio: longForm.audio || 'generate',
+        shots,
+      })
+      flash(uiLang === 'en' ? 'Storyboard job started' : '故事板多镜头任务已启动', c.ok)
+      return
+    }
     if (longForm.mode !== 'manual') {
       const plan = longForm.plan
       if (!plan || !Array.isArray(plan.segments)) {
@@ -2745,7 +2817,10 @@ return Boolean(
   })
 
   const setLongSegmentCount = (value) => {
-    const raw = Math.max(2, Math.min(12, Math.round(Number(value) || longForm.segments.length)))
+    const isShots = longForm.execMode === 'shots'
+    const minCount = isShots ? 1 : 2
+    const maxCount = isShots ? 64 : 12
+    const raw = Math.max(minCount, Math.min(maxCount, Math.round(Number(value) || longForm.segments.length)))
     const current = longForm.segments
     if (raw === current.length) return
     if (raw > current.length) {

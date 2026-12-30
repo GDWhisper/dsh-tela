@@ -4,6 +4,7 @@ import path from 'node:path'
 import { validateLongVideoPlan, longVideoFramesToSeconds } from '../../../longfilm-harness.js'
 import { engineLaunchSignature } from '../../../engine-settings.js'
 import { isTerminalJobStatus } from '../job-cancel.js'
+import { validateWindowConfig, validateShotsArray } from '../longfilm-native.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
@@ -237,13 +238,76 @@ export function createRoutes(ctx) {
         })
       }
       if (longFilm.running) return sendJson(res, 409, { error: '已经有一条长视频在跑' })
-      const longConfig = await readConfig()
-      const longFl = pageVersionFor(longConfig, 'fl', pageConfigFor(longConfig, 'fl') && pageConfigFor(longConfig, 'fl').activeVersionId)
-      if ((longFl && longFl.kind === 'latent')
-        || (engine.session && engine.session.kind === 'latent')) {
-      return sendJson(res, 400, { error: '长视频暂不支持二采；请先在首尾帧页切换回 Pika H3 或其他 H3。' })
-      }
       const body = await readJsonBody(req)
+      const execMode = ['windowed', 'shots'].includes(String(body.execMode || '').trim().toLowerCase())
+        ? String(body.execMode).trim().toLowerCase()
+        : 'concat'
+      const targetPage = body.page === 'ref' ? 'ref' : 'fl'
+      const longConfig = await readConfig()
+      const longVer = pageVersionFor(longConfig, targetPage, pageConfigFor(longConfig, targetPage) && pageConfigFor(longConfig, targetPage).activeVersionId)
+      if (execMode === 'concat' && ((longVer && longVer.kind === 'latent')
+        || (engine.session && engine.session.kind === 'latent'))) {
+        return sendJson(res, 400, { error: '长视频暂不支持二采；请先在首尾帧页切换回 Pika H3 或其他 H3。' })
+      }
+      if (execMode === 'windowed' || execMode === 'shots') {
+        const rawWinFrames = body.windowFrames !== undefined ? body.windowFrames : 124
+        const rawWinOverlap = body.windowOverlap !== undefined ? body.windowOverlap : 0
+        const nativeSpec = {
+          page: targetPage,
+          size: String(body.size || '736x1312'),
+          seed: body.seed !== undefined ? body.seed : '-1',
+          audio: String(body.audio || 'generate'),
+          first: String(body.first || ''),
+          refs: Array.isArray(body.refs) ? body.refs : [],
+          audios: Array.isArray(body.audios) ? body.audios : [],
+          prompt: String(body.prompt || ''),
+          windowFrames: rawWinFrames,
+          windowOverlap: rawWinOverlap,
+          windowBlend: String(body.windowBlend || 'auto'),
+          windowRope: String(body.windowRope || 'local'),
+          shots: Array.isArray(body.shots) ? body.shots : [],
+        }
+        if (execMode === 'windowed') {
+          nativeSpec.frames = body.frames !== undefined ? Number(body.frames) : 362
+          if (!nativeSpec.prompt.trim()) {
+            return sendJson(res, 400, { error: '原生窗口化模式需要填写提示词（可用 " || " 分隔多段）' })
+          }
+          const winCheck = validateWindowConfig({
+            windowFrames: nativeSpec.windowFrames,
+            windowOverlap: nativeSpec.windowOverlap,
+            windowBlend: nativeSpec.windowBlend,
+            windowRope: nativeSpec.windowRope,
+          }, {
+            kind: (longVer && longVer.kind) || (engine.session && engine.session.kind) || '',
+            latentActive: Boolean((longVer && longVer.kind === 'latent') || (engine.session && engine.session.kind === 'latent')),
+            latentMode: longVer && longVer.kind === 'latent' ? (longVer.latentMode || 'split') : '',
+          })
+          if (!winCheck.ok) {
+            return sendJson(res, 400, { error: winCheck.errors.join('；'), errors: winCheck.errors })
+          }
+        } else {
+          const shotsCheck = validateShotsArray(nativeSpec.shots, {
+            hasTopLevelPrompt: Boolean(String(body.prompt || '').trim()),
+          })
+          if (!shotsCheck.ok) {
+            return sendJson(res, 400, { error: shotsCheck.errors.join('；'), errors: shotsCheck.errors })
+          }
+          nativeSpec.shots = shotsCheck.normalized
+        }
+        try {
+          const fakeShots = execMode === 'shots'
+            ? nativeSpec.shots
+            : [{ prompt: nativeSpec.prompt, size: nativeSpec.size, frames: nativeSpec.frames }]
+          const result = await startLongFilm(fakeShots, String(body.name || '').trim(), body.lang, {
+            execMode,
+            nativeSpec,
+            idea: String(body.idea || nativeSpec.prompt || '').trim(),
+          })
+          return sendJson(res, 200, result)
+        } catch (error) {
+          return sendJson(res, (error && error.status) || 500, { error: String((error && error.message) || error) })
+        }
+      }
       const shots = Array.isArray(body.shots) ? body.shots : []
       const language = body.lang === 'en' ? 'en' : 'zh'
       const tr = (zh, en) => (language === 'en' ? en : zh)

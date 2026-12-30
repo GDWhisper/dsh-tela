@@ -16,6 +16,15 @@ export function createDynamicRules(translateString) {
     [/^音频锁定起点（([^）]+)）超出输出视频时长（([^）]+)）$/, (match) => 'Audio lock start (' + match[1] + ') is at or past output duration (' + match[2] + ')'],
     [/^extend 修饰符重复：([\s\S]+)$/, (match) => 'Duplicate extend modifier: ' + match[1]],
     [/^extend 未知修饰符：([\s\S]+)$/, (match) => 'Unknown extend modifier: ' + match[1]],
+    [/^(window-frames|window-overlap) 必须是非负整数（或 auto \/ off）$/, (match) => match[1] + ' must be a non-negative integer (or auto / off)'],
+    [/^多步采样器 ([^ ]+) (?:不能与|与)混合窗口（([^）]+)）(?:同用|不兼容)，请改用 pin 混合或 euler\/lcm\/piflow$/, (match) => 'Multistep sampler ' + match[1] + ' cannot be combined with blended windowing (' + match[2] + '); use pin or euler/lcm/piflow'],
+    [/^shots 最多支持 (\d+) 个镜头，当前为 (\d+) 个$/, (match) => 'shots supports at most ' + match[1] + ' shots (got ' + match[2] + ')'],
+    [/^第 (\d+) 个镜头格式无效$/, (match) => 'Shot ' + match[1] + ' has an invalid format'],
+    [/^第 (\d+) 个镜头缺少 prompt 提示词$/, (match) => 'Shot ' + match[1] + ' is missing a prompt'],
+    [/^第 (\d+) 个镜头 frames 必须是正整数$/, (match) => 'Shot ' + match[1] + ' frames must be a positive integer'],
+    [/^第 (\d+) 个镜头 seconds 必须是大于 0 的数字$/, (match) => 'Shot ' + match[1] + ' seconds must be greater than 0'],
+    [/^第 (\d+) 个镜头 cfg 必须是非负数字$/, (match) => 'Shot ' + match[1] + ' cfg must be a non-negative number'],
+    [/^第 (\d+) 个镜头不能同时指定 frames 和 seconds$/, (match) => 'Shot ' + match[1] + ' cannot specify both frames and seconds'],
     // Items are joined by ' ‖ ' (never present inside any fixed message/label) so
     // messages that contain '；' internally are translated whole via EN_DICT.
     [/^推理参数组合不被引擎支持：([\s\S]+)$/, (match) => 'Unsupported inference parameter combination: '
