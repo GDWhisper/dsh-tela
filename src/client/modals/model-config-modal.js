@@ -12,7 +12,7 @@ import {
   call,
 } from '../api.js'
 import { button, field, ConfirmDialog } from '../components/primitives.js'
-import { analyzeSpectralCompatibility } from '../../server/inference-rules.js'
+import { analyzeSpectralCompatibility, LIGHTX2V_KNOTS } from '../../server/inference-rules.js'
 
 function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
   const [pageId, setPageId] = React.useState(initialPageId || 'fl')
@@ -81,10 +81,11 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       files: Object.fromEntries(editorFileRoles(targetPageId, kind).map((item) => [item.role, ''])),
       loras: [],
       params: Object.assign({}, defaults.params || {}),
+      quantText: '',
       latentPlan: '',
       latentCustomSteps: '',
       latentRecipe: '',
-      scheduleMode: '',
+      scheduleMode: kind === 'fasth3' ? 'auto' : '',
       confirmations: {},
       migrationPending: false,
     }
@@ -241,38 +242,55 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       if (!suggestion) return
       const changedRoles = (suggestion.changes || []).map((item) => MODEL_ROLE_LABELS[item.role] || item.role)
       const loraAdjusted = Number(suggestion.loraAdjusted) || 0
-      if (!changedRoles.length && !loraAdjusted) return
-      let applied = false
+      const recLora = suggestion.recommendedLora && ['anyflow2', 'lightx2v', 'pih3'].includes(reqKind)
+        ? suggestion.recommendedLora
+        : null
+      if (!changedRoles.length && !loraAdjusted && !recLora) return
+      // Compute what will actually change from nextDraft outside the React updater
+      // so React 18 batching can never skip pairingNote / setValidation(null).
+      const applicableChanges = (suggestion.changes || []).filter(
+        (item) => !String((nextDraft.files && nextDraft.files[item.role]) || '').trim(),
+      )
+      const willAdjustLoras = loraAdjusted > 0 && Array.isArray(nextDraft.loras)
+        && nextDraft.loras.some((row) => row && String(row.apply || 'fold').toLowerCase() === 'fold')
+      const willAddLora = Boolean(recLora && !(Array.isArray(nextDraft.loras) && nextDraft.loras.some((r) => r && r.path)))
+      if (!applicableChanges.length && !willAdjustLoras && !willAddLora) return
       setDraft((prev) => {
         if (!prev || prev.kind !== reqKind) return prev
         const prevCkpt = reqPageId === 'upscale'
           ? String((prev.files && prev.files.upscaler) || '')
           : String((prev.files && prev.files.checkpoint) || '')
         if (prevCkpt !== checkpointPath) return prev
+        let dirty = false
         const mergedFiles = Object.assign({}, prev.files)
         for (const item of suggestion.changes || []) {
           if (!String(mergedFiles[item.role] || '').trim()) {
             mergedFiles[item.role] = item.path
-            applied = true
+            dirty = true
           }
         }
         let mergedLoras = prev.loras
         if (loraAdjusted > 0 && Array.isArray(prev.loras)) {
           mergedLoras = prev.loras.map((row) => (
             row && String(row.apply || 'fold').toLowerCase() === 'fold'
-              ? (applied = true, Object.assign({}, row, { apply: 'branch' }))
+              ? (dirty = true, Object.assign({}, row, { apply: 'branch' }))
               : row
           ))
         }
-        if (!applied) return prev
-        return Object.assign({}, prev, { files: mergedFiles, loras: mergedLoras })
+        if (recLora && !(Array.isArray(mergedLoras) && mergedLoras.some((r) => r && r.path))) {
+          mergedLoras = [{ path: recLora.path, strength: recLora.strength ?? 1, apply: recLora.apply || 'fold' }]
+          dirty = true
+        }
+        return dirty ? Object.assign({}, prev, { files: mergedFiles, loras: mergedLoras }) : prev
       })
       setValidation(null)
       const notes = []
       const listSep = uiLang === 'en' ? ', ' : '、'
-      if (changedRoles.length) notes.push('已按主模型自动补全配套：' + changedRoles.join(listSep))
-      if (loraAdjusted > 0) notes.push('已将 ' + loraAdjusted + ' 个 LoRA 应用方式切换为 branch（INT4/NVFP4 必需）')
-      setPairingNote(notes.join('；') + '。')
+      const appliedRoleLabels = applicableChanges.map((item) => MODEL_ROLE_LABELS[item.role] || item.role)
+      if (appliedRoleLabels.length) notes.push('已按主模型自动补全配套：' + appliedRoleLabels.join(listSep))
+      if (willAdjustLoras) notes.push('已将 ' + loraAdjusted + ' 个 LoRA 应用方式切换为 branch（INT4/NVFP4 必需）')
+      if (willAddLora && recLora) notes.push('已自动填入配套 LoRA：' + (recLora.name || pathName(recLora.path)))
+      if (notes.length) setPairingNote(notes.join('；') + '。')
     } catch { /* non-fatal: manual selection still works */ }
   }
 
@@ -301,14 +319,18 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     }
     let loras = (draft.loras || []).map((row) => {
       if (!row) return row
-      if ((stack.loraApply === 'branch') && String(row.apply || 'fold').toLowerCase() === 'fold') {
+      if (nextKind !== 'pih3' && (stack.loraApply === 'branch') && String(row.apply || 'fold').toLowerCase() === 'fold') {
         return Object.assign({}, row, { apply: 'branch' })
       }
       return Object.assign({}, row)
     })
-    const needsPika = nextKind === 'pika' || (nextKind === 'latent' && draft.latentRecipe === 'pika')
-    if (stack.recommendedLora && (needsPika || pageId === 'repaint') && !loras.some((r) => r && r.path)) {
-      loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.loraApply || 'fold' }]
+    const needsRecommendedLora = nextKind === 'pika'
+      || nextKind === 'anyflow2'
+      || nextKind === 'lightx2v'
+      || nextKind === 'pih3'
+      || (nextKind === 'latent' && draft.latentRecipe === 'pika')
+    if (stack.recommendedLora && (needsRecommendedLora || pageId === 'repaint') && !loras.some((r) => r && r.path)) {
+      loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.recommendedLora.apply || stack.loraApply || 'fold' }]
     }
     let nextName = draft.name
     const currentName = String(draft.name || '').trim()
@@ -321,7 +343,10 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         autoFilledRef.current = { name: suggestedName, tier: String(stack.tier || '').trim() }
       }
     }
-    const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras })
+    const nextQuantText = Object.prototype.hasOwnProperty.call(stack, 'quantText')
+      ? String(stack.quantText || '')
+      : String(draft.quantText || '')
+    const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras, quantText: nextQuantText })
     touch(nextDraft)
     setLiveRanked(null)
     const stackLabel = uiLang === 'en' ? (stack.labelEn || stack.label) : stack.label
@@ -364,10 +389,18 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     setLiveRanked(null)
     setPairingNote('')
     const files = Object.assign({}, draft.files)
-    const switchingFamily = ((pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint')
-      && ((draft.kind === 'ideogram4') !== (kind === 'ideogram4')))
-    if (switchingFamily) {
+    const switchingImageFamily = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint')
+      && draft.kind !== kind
+    const switchingVideoKind = (pageId === 'fl' || pageId === 'ref')
+      && draft.kind !== kind
+      && (['fasth3', 'anyflow2', 'lightx2v', 'dwd', 'pih3'].includes(draft.kind)
+        || ['fasth3', 'anyflow2', 'lightx2v', 'dwd', 'pih3'].includes(kind))
+    const switchingFamily = switchingImageFamily || switchingVideoKind
+    if (switchingImageFamily) {
       for (const key of Object.keys(files)) files[key] = ''
+    } else if (kind === 'ideogram4') {
+      files.platoKey = ''
+      files.videoVae = ''
     }
     for (const item of editorFileRoles(pageId, kind)) {
       if (files[item.role] === undefined) files[item.role] = ''
@@ -380,7 +413,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       }
       for (const [key, value] of Object.entries(defaults)) params[key] = value
     }
-    if (kind === 'dwd') {
+    if (kind === 'dwd' || kind === 'fasth3' || kind === 'anyflow2' || kind === 'lightx2v' || kind === 'pih3') {
       for (const [key, value] of Object.entries(defaults)) if (!params[key]) params[key] = value
     }
     if (kind === 'latent') {
@@ -402,14 +435,20 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         autoFilledRef.current = { name: suggestedName, tier: pageId === 'upscale' ? kind : autoFilled.tier }
       }
     }
+    const nextLoras = switchingImageFamily
+      ? []
+      : (kind === 'pih3'
+        ? (draft.loras || []).map((row) => row ? Object.assign({}, row, { apply: 'fold' }) : row)
+        : (draft.loras || []))
     touch(Object.assign({}, draft, {
       kind, name: nextName, files, params,
       dwdSteps: kind === 'dwd' ? String(draft.dwdSteps || '') : '',
-      ...(switchingFamily ? { loras: [] } : {}),
+      loras: nextLoras,
+      quantText: switchingImageFamily ? '' : (draft.quantText || ''),
       latentPlan: '',
       latentCustomSteps: '',
       latentRecipe: '',
-      scheduleMode: '',
+      scheduleMode: kind === 'fasth3' ? 'auto' : '',
     }))
   }
 
@@ -440,6 +479,12 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   function setScheduleMode(mode) {
     const params = Object.assign({}, draft.params)
+    if (mode === 'auto') {
+      delete params.steps
+      delete params.knots
+      delete params.shift
+      delete params.sampler
+    }
     if (mode === 'sigma') delete params.steps
     if (mode === 'steps') delete params.knots
     touch(Object.assign({}, draft, { scheduleMode: mode, params }))
@@ -503,6 +548,18 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         for (const key of ['knots', 'sampler', 'cfg', 'shift']) delete version.params[key]
       }
     }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'fasth3') {
+      version.params = Object.assign({}, version.params)
+      const mode = String(version.scheduleMode || 'auto').toLowerCase()
+      if (mode === 'auto') {
+        for (const key of ['steps', 'knots', 'shift', 'sampler']) delete version.params[key]
+      } else if (mode === 'sigma') {
+        delete version.params.steps
+      } else if (mode === 'steps') {
+        delete version.params.knots
+      }
+      version.scheduleMode = mode
+    }
     if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'standard') {
       version.params = Object.assign({}, version.params)
       if (version.scheduleMode === 'sigma') {
@@ -518,6 +575,11 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         delete version.params[key]
       }
       version.scheduleMode = ''
+    }
+    if (pageId === 'fl' && version.kind === 'pih3' && Array.isArray(version.loras)) {
+      version.loras = version.loras.map((row) => (
+        row && row.path ? Object.assign({}, row, { apply: 'fold' }) : row
+      ))
     }
     delete version.validation
     delete version.confirmations
@@ -1036,15 +1098,64 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
   const roleField = (item) => {
     const role = item.role
     const isIdeogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && draft.kind === 'ideogram4'
+    const smallEncoderSelected = !isIdeogram && /(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/i.test(pathName((draft.files && draft.files.textEncoder) || ''))
+    const isRequired = role === 'platoKey' ? smallEncoderSelected : Boolean(item.required)
     const label = (isIdeogram && role === 'imageVae') ? 'VAE（Flux.2）' : (MODEL_ROLE_LABELS[role] || role)
     const current = String((draft.files && draft.files[role]) || '')
     const result = roleResults[role]
     const resultMessage = result && (result.message || result.warning)
+    const nvfp4Disabled = gpuProfile && gpuProfile.supportsNvfp4 === false
+    const quantTextOptions = [
+      ['', uiLang === 'en' ? 'Follow global / auto' : '跟随全局 / auto'],
+      ['auto', 'auto'],
+      ['int8', 'int8'],
+      ['w4a16', uiLang === 'en' ? 'w4a16 (online repack from INT8)' : 'w4a16（INT8 在线重打包）'],
+      ['w4a8', uiLang === 'en' ? 'w4a8 (pre-baked INT4 file)' : 'w4a8（预烘焙 INT4 文件）'],
+      ['int4', uiLang === 'en' ? 'int4 (same as W4A8 file)' : 'int4（同预烘焙 W4A8）'],
+      ['nvfp4', nvfp4Disabled ? (uiLang === 'en' ? 'nvfp4 (Blackwell only)' : 'nvfp4（当前显卡不支持）') : 'nvfp4'],
+      ['nvfp4a8', nvfp4Disabled ? (uiLang === 'en' ? 'nvfp4a8 (Blackwell only)' : 'nvfp4a8（当前显卡不支持）') : 'nvfp4a8'],
+      ['bf16', 'bf16'],
+    ]
     return h('div', { key: 'role-' + role, className: 'tw-file-field' },
       h('div', { className: 'tw-file-label' },
         h('span', null, label),
-        h('span', { className: 'tw-cfg-note' }, item.required ? '必需' : '可选')),
+        h('span', { className: 'tw-cfg-note' }, isRequired ? '必需' : '可选')),
       candidateSelect(role, current, (value) => setFile(role, value)),
+      role === 'imageVae' && pageId === 'image' && !isIdeogram
+        ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11, color: c.text2 } },
+            h('span', null, uiLang === 'en' ? 'Optional: leave empty or use auto (falls back to Video VAE).' : '可选：留空或填 auto（找不到 2D 图片 VAE 时回退 Video VAE）。'),
+            h('button', {
+              type: 'button', className: 'tw-file-btn', style: { height: 24, padding: '0 8px', fontSize: 11 },
+              disabled: saving,
+              onClick: () => setFile('imageVae', 'auto'),
+            }, uiLang === 'en' ? 'Use auto' : '设为 auto'),
+            current ? h('button', {
+              type: 'button', className: 'tw-file-btn', style: { height: 24, padding: '0 8px', fontSize: 11 },
+              disabled: saving,
+              onClick: () => setFile('imageVae', ''),
+            }, uiLang === 'en' ? 'Clear' : '清空') : null)
+        : null,
+      role === 'platoKey'
+        ? h('div', { style: { fontSize: 11, color: smallEncoderSelected ? c.warn : c.text2, lineHeight: 1.6 } },
+            smallEncoderSelected
+              ? (uiLang === 'en' ? 'Required for 2B/4B/8B small text encoder (plato_keys/).' : '已选择 2B/4B/8B 小型文本编码器，必须配置对应 Plato Key（plato_keys/ 目录）。')
+              : (uiLang === 'en' ? 'Only required when using a 2B/4B/8B encoder instead of 32B.' : '仅使用 2B/4B/8B 小型编码器时需要；32B 编码器可留空。'))
+        : null,
+      role === 'textEncoder'
+        ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11.5 } },
+            h('span', { style: { color: c.text2 } }, uiLang === 'en' ? 'Encoder quant (text)' : '编码器量化（text）'),
+            h('select', {
+              className: 'tw-cfg-select',
+              value: String(draft.quantText || ''),
+              disabled: saving,
+              style: { maxWidth: 260, height: 28, fontSize: 12 },
+              onChange: (event) => touch(Object.assign({}, draft, { quantText: event.target.value })),
+            }, quantTextOptions.map(([val, text]) => h('option', {
+              key: val || 'default',
+              value: val,
+              disabled: nvfp4Disabled && (val === 'nvfp4' || val === 'nvfp4a8'),
+            }, text))))
+        : null,
       (pageId === 'imgedit' || pageId === 'repaint') && role === 'videoVae'
         ? h('div', { style: { fontSize: 11, color: c.text2, lineHeight: 1.6 } },
             '非 Ideogram 图生图/重绘必填：视频 VAE 用于编码参考素材，保存前会检查。')
@@ -1053,7 +1164,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         h('input', {
           className: 'tw-file-input',
           value: current,
-          placeholder: item.required ? '输入完整路径' : '可留空',
+          placeholder: isRequired ? '输入完整路径' : '可留空',
           title: current,
           disabled: saving,
           onChange: (event) => setFile(role, event.target.value),
@@ -1066,7 +1177,7 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       resultMessage
         ? h('div', { className: messageClass(result) }, resultMessage)
         : null,
-      !isIdeogram && (pageId === 'image' || pageId === 'imgedit') && role === 'checkpoint'
+      !isIdeogram && (pageId === 'image' || pageId === 'imgedit') && draft.kind !== 'ref2va' && role === 'checkpoint'
         ? h('div', { style: { fontSize: 11, color: c.warn, lineHeight: 1.6 } },
             '提醒：NVFP4 H3-Image 主模型只能用 Tela 支持清单里的 Sfumato 版本；普通 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。')
         : null)
@@ -1131,9 +1242,11 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
             }),
             h('span', { className: 'tw-cfg-note' }, '应用'),
             h('select', {
-              className: 'tw-lora-control', value: row.apply || 'fold',
-              title: row.apply === 'ref' ? ':ref 参考行通道（单槽，仅标准 LoRA）' : '应用方式',
-              disabled: saving, style: { width: 92 },
+              className: 'tw-lora-control', value: draft.kind === 'pih3' ? 'fold' : (row.apply || 'fold'),
+              title: draft.kind === 'pih3'
+                ? 'pi-H3 1.5 LoRA overlay 强制使用 fold（需 INT8/BF16 主模型）'
+                : (row.apply === 'ref' ? ':ref 参考行通道（单槽，仅标准 LoRA）' : '应用方式'),
+              disabled: saving || draft.kind === 'pih3', style: { width: 92 },
               onChange: (event) => {
                 const next = loraList.slice()
                 next[index] = Object.assign({}, next[index], { apply: event.target.value })
@@ -1163,8 +1276,12 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
 
   const showParams = pageId === 'fl' || pageId === 'ref'
   const ordinaryH3 = showParams && draft.kind === 'standard'
+  const fastH3Kind = showParams && draft.kind === 'fasth3'
+  const anyflow2Kind = showParams && draft.kind === 'anyflow2'
+  const lightx2vKind = showParams && draft.kind === 'lightx2v'
+  const pih3Kind = showParams && draft.kind === 'pih3'
   const pikaH3 = showParams && draft.kind === 'pika'
-  const scheduleMode = String(draft.scheduleMode || '')
+  const scheduleMode = String(draft.scheduleMode || (fastH3Kind ? 'auto' : ''))
   const standardModeReady = !ordinaryH3 || ['steps', 'sigma'].includes(scheduleMode)
   const dwdUi = (zh, en) => (uiLang === 'en' ? en : zh)
   const dwdAdapterName = pathName(draft.files && draft.files.dwdAdapter).toLowerCase()
@@ -1279,6 +1396,63 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
       '固定调度：Tela 默认 Pika 6步；二采总步数 6；采样方式 lcm；CFG 1.0；shift 12/3。'),
     h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
       '不需要填写步数或 Sigma；潜空间放大器继续使用。'))
+  const fastH3ScheduleBlock = fastH3Kind ? h('div', { style: { display: 'grid', gap: 8 } },
+    field(dwdUi('FastH3 调度模式', 'FastH3 schedule mode'), h('select', {
+      className: 'tw-cfg-select', value: ['steps', 'sigma'].includes(scheduleMode) ? scheduleMode : 'auto', disabled: saving,
+      onChange: (event) => setScheduleMode(event.target.value),
+    }, [
+      h('option', { key: 'auto', value: 'auto' }, dwdUi('自动（使用权重自带 PDD 曲线，推荐）', 'Auto (use checkpoint embedded PDD sigmas, recommended)')),
+      h('option', { key: 'steps', value: 'steps' }, dwdUi('手动步数', 'Manual steps')),
+      h('option', { key: 'sigma', value: 'sigma' }, dwdUi('手动 Sigma', 'Manual Sigma')),
+    ])),
+    scheduleMode === 'auto' || !['steps', 'sigma'].includes(scheduleMode)
+      ? h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+          dwdUi('自动模式仅写入 cfg=1.0 和 spark，不写 steps/knots/shift/sampler，以便 Tela 自动启用权重自带的 8 步 pdd_sigmas。',
+            'Auto mode writes only cfg=1.0 and spark (omits steps/knots/shift/sampler) so Tela activates the checkpoint embedded pdd_sigmas automatically.'))
+      : (scheduleMode === 'steps'
+        ? field(dwdUi('步数', 'Steps'), h('input', {
+            className: 'tw-cfg-input', value: draft.params.steps || '', inputMode: 'numeric', placeholder: '8', disabled: saving,
+            onChange: (event) => setParam('steps', event.target.value),
+          }))
+        : field(dwdUi('Sigma 值', 'Sigma knots'), h('input', {
+            className: 'tw-cfg-input', value: draft.params.knots || '', disabled: saving,
+            onChange: (event) => setParam('knots', event.target.value),
+          })))) : null
+  const anyflow2ScheduleBlock = anyflow2Kind ? h('div', { style: { display: 'grid', gap: 8 } },
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+      h('span', { className: 'tw-cfg-note' }, dwdUi('推荐步数：', 'Recommended steps:')),
+      ...[4, 6, 8].map((n) => h('button', {
+        key: 'af-' + n, type: 'button', className: 'tw-file-btn',
+        style: {
+          height: 28, padding: '0 10px', fontSize: 12,
+          borderColor: String(draft.params.steps || '4') === String(n) ? c.brand : undefined,
+          color: String(draft.params.steps || '4') === String(n) ? c.brand : undefined,
+        },
+        disabled: saving,
+        onClick: () => setParam('steps', String(n)),
+      }, n + (uiLang === 'en' ? ' steps' : ' 步')))),
+    h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+      dwdUi('固定配方：euler · CFG 1.0 · shift 12/3；预设写入 steps 由引擎自动生成 basis 调度（INT4/NVFP4 主模型请使用 branch 模式挂载 AnyFlow2 LoRA，且不可与 Pika/DWD/PDD 头叠用）。',
+        'Fixed recipe: euler · CFG 1.0 · shift 12/3; writes steps so Tela builds the horizon_basis schedule automatically (use :branch on INT4/NVFP4 checkpoints; never stack with Pika/DWD/PDD LoRAs).'))) : null
+  const lightx2vScheduleBlock = lightx2vKind ? h('div', { style: { display: 'grid', gap: 8 } },
+    h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+      dwdUi('固定配方：euler · CFG 1.0 · shift 6/3 · 官方 8 步 Sigma 曲线（' + LIGHTX2V_KNOTS + '）。',
+        'Fixed recipe: euler · CFG 1.0 · shift 6/3 · official 8-step knots (' + LIGHTX2V_KNOTS + ').'))) : null
+  const pih3ScheduleBlock = pih3Kind ? h('div', { style: { display: 'grid', gap: 8 } },
+    field(dwdUi('pi-H3 步数方案', 'pi-H3 step count'), h('div', { style: { display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' } },
+      ...[2, 4, 8].map((n) => h('label', {
+        key: 'pih3-step-' + n,
+        style: { display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: c.text, fontSize: 12.5 },
+      },
+      h('input', {
+        type: 'radio', name: 'tw-pih3-step', value: String(n),
+        checked: String(draft.params.steps || '4') === String(n), disabled: saving,
+        accentColor: c.brand,
+        onChange: () => setParam('steps', String(n)),
+      }), h('span', null, n + (uiLang === 'en' ? ' steps' : ' 步')))))),
+    h('div', { className: 'tw-cfg-note', style: { lineHeight: 1.7 } },
+      dwdUi('固定配方：piflow · CFG 1.0 · shift 12/3；pi-H3 LoRA overlay 强制使用 fold 模式（仅 INT8/BF16 pruned 主模型）并保留 Video VAE。',
+        'Fixed recipe: piflow · CFG 1.0 · shift 12/3; pi-H3 LoRA overlay forces :fold (INT8/BF16 pruned checkpoint only) and keeps the Video VAE.'))) : null
   const paramSection = showParams ? h('div', { className: 'tw-cfg-section' },
     h('div', { className: 'tw-cfg-section-head' },
       h('div', { className: 'tw-cfg-section-title' }, '调度'),
@@ -1286,13 +1460,21 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     scheduleModeSection,
     ordinaryH3
       ? (standardModeReady ? scheduleFieldGrid : null)
-      : (draft.kind === 'dwd'
-        ? dwdStepBlock
-        : (draft.kind === 'pika'
-          ? pikaScheduleBlock
-          : (draft.kind === 'latent'
-            ? (latentPika ? pikaLatentScheduleBlock : (latentH3 ? scheduleFieldGrid : null))
-            : scheduleFieldGrid))),
+      : (fastH3Kind
+        ? fastH3ScheduleBlock
+        : (anyflow2Kind
+          ? anyflow2ScheduleBlock
+          : (lightx2vKind
+            ? lightx2vScheduleBlock
+            : (pih3Kind
+              ? pih3ScheduleBlock
+              : (draft.kind === 'dwd'
+                ? dwdStepBlock
+                : (draft.kind === 'pika'
+                  ? pikaScheduleBlock
+                  : (draft.kind === 'latent'
+                    ? (latentPika ? pikaLatentScheduleBlock : (latentH3 ? scheduleFieldGrid : null))
+                    : scheduleFieldGrid))))))),
     sparkField
   ) : null
   const sigmaInput = h('input', {
@@ -1733,15 +1915,25 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         kinds.length > 1
           ? h('div', { className: 'tw-cfg-note' }, isIdeogramDraft
           ? 'Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。'
+          : ((pageId === 'image' || pageId === 'imgedit') && draft.kind === 'ref2va'
+          ? 'Ref2VA 静帧模式使用 Ref2VA 主模型出单帧（默认 25 步 Euler / shift 3/3，挂载 Pika LoRA 时自动走 6 步曲线），默认 4 MP。'
           : (pageId === 'image' || pageId === 'imgedit'
-          ? 'H3-Image 使用 Qwen3-VL-32B 文本编码器 + H3 2D 图片 VAE（图生图额外需要 H3 视频 VAE）。'
+          ? 'H3-Image 使用 Qwen3-VL-32B（或 2B/4B/8B + Plato Key）文本编码器 + H3 2D 图片 VAE（文生图可留空/auto；图生图额外必填 H3 视频 VAE）。'
           : (pageId === 'repaint'
           ? 'Ref2VA 使用 Qwen3-VL-32B 文本编码器 + H3 图片 VAE + 视频 VAE。'
+          : (draft.kind === 'fasth3'
+          ? 'FastH3 Omni 为 8 步 PDD 原生音视频主模型，自动模式下无需手填 steps/knots。'
+          : (draft.kind === 'anyflow2'
+          ? 'AnyFlow 2.0 为 4 步 basis 头 LoRA（可配 INT8/INT4/NVFP4 主模型；INT4/NVFP4 用 branch）。'
+          : (draft.kind === 'lightx2v'
+          ? 'LightX2V 8步使用官方 FL2VA 8 步加速 LoRA 与固定 Sigma 曲线。'
+          : (draft.kind === 'pih3'
+          ? 'pi-H3 1.5（LoRA overlay）保留 Video VAE，强制 fold 应用模式，仅支持 INT8/BF16 pruned FL2VA。'
           : (draft.kind === 'dwd'
           ? 'Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。'
             : (draft.kind === 'latent'
           ? '二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。'
-          : 'Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。')))))
+          : 'Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。'))))))))))
           : null),
       draft.kind === 'latent' ? h('div', {
         className: 'tw-cfg-note',

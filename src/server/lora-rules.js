@@ -359,6 +359,206 @@ export function checkLoraItemRules({ pageId, kind, apply, prequantized, tensorKe
   return { errors }
 }
 
+// H3 basis-head, DiT overlay, and Plato Key key classification aligned with
+// v0.6.1 lora_policy.cpp, step_head.cpp, config.h, and common/plato_key.cpp.
+const H3_OVERLAY_EXACT_NAMES = new Set(['adaln_t_table', 'rope.inv_freq', 'time_embedder.table'])
+const H3_OVERLAY_PREFIXES = [
+  'blocks.',
+  'token_refiner.',
+  'final_layer.',
+  'video_patch_proj.',
+  'audio_patch_proj.',
+  'condition_proj.',
+  'transformer_blocks.',
+  'norm_out.',
+  'proj_out.',
+  'audio_proj_out.',
+  'proj_in.',
+  'audio_proj_in.',
+  'context_embedder.',
+]
+const H3_BASIS_STEMS = new Set(['proj_out.basis_proj', 'audio_proj_out.basis_proj'])
+
+function isDialTensorName(name) {
+  return name.includes('dials_shift')
+    || name === 'diffusion_model.condition_proj.diff_b'
+    || name === 'condition_proj.diff_b'
+    || name.endsWith('.condition_proj.diff_b')
+}
+
+export function isH3DitOverlayTensorName(rawName) {
+  const name = String(rawName || '')
+  if (!name || name === '__metadata__') return false
+  if (name.startsWith('dwd_') || isDialTensorName(name)) return false
+  if (parseKeyEntry(name)) return false
+  const bare = stripLoraPrefixes(name)
+  if (H3_OVERLAY_EXACT_NAMES.has(bare)) return true
+  return H3_OVERLAY_PREFIXES.some((prefix) => bare.startsWith(prefix))
+}
+
+export function hasH3DitOverlayTensorKeys(keys) {
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (isH3DitOverlayTensorName(key)) return true
+  }
+  return false
+}
+
+export function isH3BasisTensorName(rawName) {
+  const name = String(rawName || '')
+  if (!name || name === '__metadata__') return false
+  const entry = parseKeyEntry(name)
+  if (!entry) return false
+  const bare = stripLoraPrefixes(entry.stem)
+  if (H3_BASIS_STEMS.has(bare)) return true
+  if (entry.role === 'alpha') {
+    const dot = bare.lastIndexOf('.')
+    if (dot > 0 && H3_BASIS_STEMS.has(bare.slice(0, dot))) return true
+  }
+  return false
+}
+
+export function hasH3BasisTensorKeys(keys) {
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (isH3BasisTensorName(key)) return true
+  }
+  return false
+}
+
+export function hasPlatoKeyTensorKeys(keys) {
+  const set = new Set(Array.isArray(keys) ? keys.map((k) => String(k || '')) : [])
+  const hasStd = set.has('weight') && set.has('mu_x') && set.has('mu_y')
+  const hasH3 = set.has('R') && set.has('donor_mean') && set.has('target_mean')
+  return hasStd || hasH3
+}
+
+export function isPikaHeadLoraFile(file) {
+  return /(?:^|[_./-])pika(?:[_./-]|$)/i.test(String(file || ''))
+}
+
+export function isPddHeadLoraFile(file) {
+  return /(?:^|[_./-])pdd(?:[_./-]|$)|fasth3|fast[_-]?h3|omniref/i.test(String(file || ''))
+}
+
+export function isDwdAdapterFile(file) {
+  return /dwd/i.test(String(file || ''))
+}
+
+// Mirrors upstream step_head.cpp check_head_conflicts / pipeline.cpp resolve_adapter_overlay
+// plus the plugin-level guard preventing AnyFlow 2.0 basis LoRAs from stacking with Pika/DWD/PDD LoRAs.
+export function checkHeadCompatibilityRules({
+  loras = [],
+  basisFlags = [],
+  overlayFlags = [],
+  hasDwdAdapter = false,
+  checkpointHasPdd = false,
+  checkpointHasBasis = false,
+  dwdAdapterPath = '',
+} = {}) {
+  const errors = []
+  const items = Array.isArray(loras) ? loras : []
+  const activeBasis = []
+  const overlays = []
+  const normalizePath = (value) => String(value || '').replace(/\\/g, '/').toLowerCase()
+  const baseName = (value) => String(value || '').split(/[\\/]/).pop() || String(value || '')
+  const dwdNorm = normalizePath(dwdAdapterPath)
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]
+    if (!item || !item.path) continue
+    const strength = normalizeLoraStrength(item.strength, 1)
+    const apply = String(item.apply || 'fold').toLowerCase()
+    const isBasis = Boolean(basisFlags[i])
+    const isOverlay = Boolean(overlayFlags[i])
+    const norm = normalizePath(item.path)
+    const fileLabel = baseName(item.path)
+
+    if (isOverlay) {
+      if (apply !== 'fold') {
+        errors.push({
+          role: 'lora',
+          roleLabel: 'LoRA',
+          path: item.path,
+          message: `pi-H3 DiT overlay LoRA 必须使用 fold 应用模式（需搭配 INT8/BF16 主模型）：${fileLabel}`,
+        })
+      }
+      if (!overlays.some((entry) => entry.norm === norm) && !(dwdNorm && norm === dwdNorm)) {
+        overlays.push({ norm, path: item.path, label: fileLabel })
+      }
+    }
+
+    if (isBasis && strength !== 0) {
+      if (!activeBasis.some((entry) => entry.norm === norm)) {
+        activeBasis.push({ norm, path: item.path, label: fileLabel })
+      }
+    }
+  }
+
+  if ((hasDwdAdapter ? 1 : 0) + overlays.length > 1) {
+    const labels = (hasDwdAdapter ? [baseName(dwdAdapterPath) || 'DWD Adapter'] : [])
+      .concat(overlays.map((e) => e.label))
+    errors.push({
+      role: 'lora',
+      roleLabel: 'LoRA',
+      path: overlays[hasDwdAdapter ? 0 : 1].path,
+      message: `同一版本只能挂载 1 个 DiT adapter overlay（当前冲突：${labels.join('、')}）`,
+    })
+  }
+
+  if (activeBasis.length > 1) {
+    errors.push({
+      role: 'lora',
+      roleLabel: 'LoRA',
+      path: activeBasis[1].path,
+      message: `同一版本只能挂载 1 个 AnyFlow 2.0 basis 头 LoRA（当前冲突：${activeBasis.map((e) => e.label).join('、')}）`,
+    })
+  }
+
+  if (activeBasis.length > 0) {
+    const first = activeBasis[0]
+    if (checkpointHasPdd) {
+      errors.push({
+        role: 'lora',
+        roleLabel: 'LoRA',
+        path: first.path,
+        message: `AnyFlow 2.0 basis LoRA 不能与自带 PDD 头的主模型（如 FastH3 Omni）叠用：${first.label}`,
+      })
+    }
+    if (checkpointHasBasis) {
+      errors.push({
+        role: 'lora',
+        roleLabel: 'LoRA',
+        path: first.path,
+        message: `AnyFlow 2.0 basis LoRA 不能与已内嵌 basis 头的主模型叠用：${first.label}`,
+      })
+    }
+    if (hasDwdAdapter || overlays.length > 0) {
+      errors.push({
+        role: 'lora',
+        roleLabel: 'LoRA',
+        path: first.path,
+        message: `AnyFlow 2.0 basis LoRA 不能与 DWD / pi-H3 overlay 叠用：${first.label}`,
+      })
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i]
+      if (!item || !item.path) continue
+      if (normalizeLoraStrength(item.strength, 1) === 0) continue
+      if (basisFlags[i]) continue
+      const label = baseName(item.path)
+      if (isPikaHeadLoraFile(label) || isPddHeadLoraFile(label) || isDwdAdapterFile(label)) {
+        errors.push({
+          role: 'lora',
+          roleLabel: 'LoRA',
+          path: item.path,
+          message: `AnyFlow 2.0 basis LoRA 不能与 Pika / DWD / PDD 头 LoRA 混叠：${label}`,
+        })
+      }
+    }
+  }
+
+  return { errors }
+}
+
 export function checkLoraGroupRules({ pageId, kind, loras, params }) {
   const errors = []
   const items = (Array.isArray(loras) ? loras : []).filter((item) => item && item.path)

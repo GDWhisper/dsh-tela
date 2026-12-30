@@ -332,18 +332,26 @@ test('Ideogram 4.6 stacks, ranking, companion pairing, and compatibility rules',
     lora: SAMPLE_CANDIDATES.lora,
   }
 
-  // Recommended stacks on image/imgedit/repaint ideogram4 have INT8 + BF16 and no videoVae
+  // Recommended stacks on image/imgedit/repaint ideogram4 include INT8, low-VRAM text encoder tiers, and BF16, with no videoVae
   const stacks = buildRecommendedStacks('imgedit', 'ideogram4', ideoCandidates, rtx4090)
-  assert.deepEqual(stacks.map((s) => s.tier), ['int8', 'bf16'])
+  assert.deepEqual(stacks.map((s) => s.id), ['int8', 'int8-w4a16', 'int8-w4a8', 'int8-nvfp4', 'bf16'])
+  assert.equal(stacks[0].tier, 'int8')
   assert.equal(stacks[0].ready, true)
   assert.equal(stacks[0].recommended, true)
   assert.match(stacks[0].files.checkpoint, /ideogram_4\.6_int8_convrot/)
   assert.match(stacks[0].files.textEncoder, /qwen3vl_8b_int8_convrot/)
   assert.match(stacks[0].files.imageVae, /flux2-vae/)
   assert.equal(stacks[0].files.videoVae, undefined)
+  // w4a16 stack reuses INT8 8B encoder file and sets quantText='w4a16'
   assert.equal(stacks[1].ready, true)
-  assert.match(stacks[1].files.checkpoint, /ideogram_4\.6_bf16/)
-  assert.match(stacks[1].files.textEncoder, /qwen3vl_8b_bf16/)
+  assert.equal(stacks[1].quantText, 'w4a16')
+  // nvfp4 stack disabled on RTX 4090 (non-Blackwell)
+  assert.equal(stacks[3].supported, false)
+  // bf16 stack
+  assert.equal(stacks[4].tier, 'bf16')
+  assert.equal(stacks[4].ready, true)
+  assert.match(stacks[4].files.checkpoint, /ideogram_4\.6_bf16/)
+  assert.match(stacks[4].files.textEncoder, /qwen3vl_8b_bf16/)
 
   // Mutual isolation: H3 files are wrong under ideogram4, Ideogram/Flux.2 files are wrong under H3
   assert.equal(scoreCandidateForContext('image', 'ideogram4', 'checkpoint', 'minimax_h3_image_pruned_int8_convrot.safetensors').compatible, 'wrong')
@@ -514,4 +522,94 @@ test('DWD stacks only offer INT8/BF16 tiers, never attach Pika LoRA, and hard-bl
     params: {},
   }, rtx5070)
   assert.equal(cleanCompat.errors.length, 0)
+})
+
+test('Batch 2 recipes: FastH3, AnyFlow2, LightX2V, pi-H3 overlay, Ref2VA still, Plato Key, and quantText', () => {
+  const rtx4090 = classifyGpuProfile({ gpuName: 'RTX 4090', vramTotalMB: 24564, computeCap: '8.9' })
+  const rtx5070 = classifyGpuProfile({ gpuName: 'RTX 5070 Ti', vramTotalMB: 16384, computeCap: '12.0' })
+
+  assert.equal(checkpointMatchesPage('fl', 'fasth3_omniref_8step_pruned_int8_convrot.safetensors', 'fasth3'), 'match')
+  assert.equal(checkpointMatchesPage('ref', 'fasth3_omniref_8step_pruned_int8_convrot.safetensors', 'fasth3'), 'match')
+  assert.equal(checkpointMatchesPage('fl', 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', 'fasth3'), 'wrong')
+  assert.equal(checkpointMatchesPage('ref', 'minimax_h3_ref2va_pruned_int8_convrot.safetensors', 'fasth3'), 'wrong')
+  assert.equal(checkpointMatchesPage('image', 'minimax_h3_ref2va_pruned_int8_convrot.safetensors', 'ref2va'), 'match')
+  assert.equal(checkpointMatchesPage('image', 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', 'ref2va'), 'wrong')
+
+  // Small 2B/4B/8B encoders are now accepted on H3 with Plato Key badge (never Ideogram 2B/4B)
+  const smallEnc = scoreCandidateForContext('fl', 'standard', 'textEncoder', 'qwen3vl_4b_int8.safetensors', { gpu: rtx4090 })
+  assert.equal(smallEnc.compatible, 'ok')
+  assert.equal(smallEnc.badge, '需 Plato Key')
+  assert.equal(scoreCandidateForContext('image', 'ideogram4', 'textEncoder', 'qwen3vl_4b_int8.safetensors', { gpu: rtx4090 }).compatible, 'wrong')
+
+  // Plato Key rejected on Ideogram
+  const ideoPlato = analyzeVersionCompatibility('image', {
+    kind: 'ideogram4',
+    files: { checkpoint: 'D:/m/ideogram_4.6_int8_convrot.safetensors', platoKey: 'D:/m/plato_keys/h3_4b.safetensors' },
+    params: {},
+  }, rtx4090)
+  assert.ok(ideoPlato.errors.some((e) => e.role === 'platoKey'))
+
+  // pi-H3 overlay stacks only offer INT8 / BF16 and force :fold
+  const piCands = {
+    checkpoint: [
+      { name: 'minimax-h3-fl2va-int4.safetensors', path: 'D:/m/diffusion_models/minimax-h3-fl2va-int4.safetensors' },
+      { name: 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', path: 'D:/m/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors' },
+      { name: 'minimax_h3_fl2va_bf16.safetensors', path: 'D:/m/diffusion_models/minimax_h3_fl2va_bf16.safetensors' },
+    ],
+    textEncoder: SAMPLE_CANDIDATES.textEncoder,
+    videoVae: SAMPLE_CANDIDATES.videoVae,
+    audioVae: SAMPLE_CANDIDATES.audioVae,
+    lora: [{ name: 'diffusion_pytorch_model.safetensors', path: 'D:/m/loras/pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors' }],
+  }
+  const piStacks = buildRecommendedStacks('fl', 'pih3', piCands, rtx5070)
+  assert.deepEqual(piStacks.map((s) => s.tier), ['int8', 'bf16'])
+  assert.equal(piStacks[0].loraApply, 'fold')
+  assert.ok(piStacks[0].recommendedLora && piStacks[0].recommendedLora.apply === 'fold')
+  const piInt4Err = analyzeVersionCompatibility('fl', {
+    kind: 'pih3',
+    files: { checkpoint: 'D:/m/minimax-h3-fl2va-int4.safetensors', textEncoder: SAMPLE_CANDIDATES.textEncoder[0].path },
+    params: {},
+  }, rtx5070)
+  assert.ok(piInt4Err.errors.some((e) => e.role === 'checkpoint' && /pi-H3/.test(e.message)))
+
+  // AnyFlow2 stack uses branch on INT4/NVFP4 and fold on INT8
+  const afCands = {
+    ...piCands,
+    lora: [{ name: 'anyflow2_h3_t2va_33b_4step_bf16.safetensors', path: 'D:/m/loras/anyflow2_h3_t2va_33b_4step_bf16.safetensors' }],
+  }
+  const afStacks = buildRecommendedStacks('fl', 'anyflow2', afCands, rtx5070)
+  const afInt8 = afStacks.find((s) => s.tier === 'int8')
+  const afInt4 = afStacks.find((s) => s.tier === 'int4')
+  assert.equal(afInt8.recommendedLora.apply, 'fold')
+  assert.equal(afInt4.recommendedLora.apply, 'branch')
+
+  // FastH3 never attaches Pika/AnyFlow LoRA
+  const fastStacks = buildRecommendedStacks('fl', 'fasth3', afCands, rtx5070)
+  assert.ok(fastStacks.every((s) => s.recommendedLora === null))
+
+  // Companion pairing auto-fills Plato Key for small encoder
+  const pairedPlato = suggestCompanionsForCheckpoint(
+    'fl', 'standard',
+    'D:/m/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors',
+    { checkpoint: 'D:/m/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors', textEncoder: 'D:/m/text_encoders/qwen3vl_4b_int8.safetensors', platoKey: '' },
+    [],
+    { ...piCands, platoKey: [{ name: 'plato_qwen4b_h3.safetensors', path: 'D:/m/plato_keys/plato_qwen4b_h3.safetensors' }] },
+    rtx4090,
+  )
+  assert.equal(pairedPlato.files.platoKey, 'D:/m/plato_keys/plato_qwen4b_h3.safetensors')
+  assert.ok(pairedPlato.changes.some((c) => c.role === 'platoKey'))
+
+  // quantText compatibility checks
+  const w4a8OnInt8 = analyzeVersionCompatibility('fl', {
+    kind: 'standard',
+    quantText: 'w4a8',
+    files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors', textEncoder: 'D:/m/qwen3vl_32b_minimax_h3_int8_convrot.safetensors' },
+  }, rtx4090)
+  assert.ok(w4a8OnInt8.errors.some((e) => e.role === 'textEncoder' && /w4a16/.test(e.message)))
+  const nvfp4TextOnAda = analyzeVersionCompatibility('fl', {
+    kind: 'standard',
+    quantText: 'nvfp4',
+    files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors', textEncoder: 'D:/m/qwen3vl_32b_minimax_h3_int8_convrot.safetensors' },
+  }, rtx4090)
+  assert.ok(nvfp4TextOnAda.errors.some((e) => e.role === 'textEncoder' && /nvfp4/.test(e.message)))
 })

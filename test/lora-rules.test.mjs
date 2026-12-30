@@ -12,6 +12,10 @@ import {
   checkLoraGroupRules,
   collectLoraDownFactors,
   resolveH3BlockInputCols,
+  hasH3BasisTensorKeys,
+  hasH3DitOverlayTensorKeys,
+  hasPlatoKeyTensorKeys,
+  checkHeadCompatibilityRules,
 } from '../src/server/lora-rules.js'
 import { EN_DICT } from '../src/client/i18n/en-dict.js'
 import { createDynamicRules } from '../src/client/i18n/dynamic-rules.js'
@@ -294,4 +298,39 @@ test('checkLoraItemRules checks every distinct factor shape and counts mismatche
   assert.equal(res.errors.length, 1)
   assert.ok(res.errors[0].includes('transformer_blocks.0.attn.to_q 输入为 4096'))
   assert.ok(res.errors[0].includes('共 2 个模块不匹配'))
+})
+
+test('hasH3BasisTensorKeys, hasH3DitOverlayTensorKeys, hasPlatoKeyTensorKeys, and checkHeadCompatibilityRules', () => {
+  assert.equal(hasH3BasisTensorKeys(['diffusion_model.proj_out.basis_proj.lora_down.weight']), true)
+  assert.equal(hasH3BasisTensorKeys(['audio_proj_out.basis_proj.alpha']), true)
+  assert.equal(hasH3BasisTensorKeys(['blocks.0.attn.qkv_proj.lora_A.weight']), false)
+
+  assert.equal(hasH3DitOverlayTensorKeys(['diffusion_model.blocks.0.attn.qkv_proj.weight']), true)
+  assert.equal(hasH3DitOverlayTensorKeys(['adaln_t_table']), true)
+  // Ordinary LoRA and dial/dwd keys are NOT overlay tensors
+  assert.equal(hasH3DitOverlayTensorKeys(['blocks.0.attn.qkv_proj.lora_A.weight']), false)
+  assert.equal(hasH3DitOverlayTensorKeys(['dwd_blocks.0.weight']), false)
+  assert.equal(hasH3DitOverlayTensorKeys(['diffusion_model.condition_proj.diff_b']), false)
+
+  assert.equal(hasPlatoKeyTensorKeys(['weight', 'mu_x', 'mu_y']), true)
+  assert.equal(hasPlatoKeyTensorKeys(['R', 'donor_mean', 'target_mean']), true)
+  assert.equal(hasPlatoKeyTensorKeys(['blocks.0.weight']), false)
+
+  // Duplicate basis rejected unless strength === 0
+  const basisA = { path: '/m/anyflow2_a.safetensors', strength: 1, apply: 'fold' }
+  const basisB = { path: '/m/anyflow2_b.safetensors', strength: 1, apply: 'fold' }
+  assert.ok(checkHeadCompatibilityRules({ loras: [basisA, basisB], basisFlags: [true, true], overlayFlags: [false, false] }).errors.length >= 1)
+  assert.equal(checkHeadCompatibilityRules({ loras: [basisA, { ...basisB, strength: 0 }], basisFlags: [true, true], overlayFlags: [false, false] }).errors.length, 0)
+
+  // Basis cannot stack with Pika, DWD, or PDD checkpoint
+  assert.ok(checkHeadCompatibilityRules({ loras: [basisA, { path: '/m/pika_h3.safetensors', strength: 1, apply: 'fold' }], basisFlags: [true, false], overlayFlags: [false, false] }).errors.length >= 1)
+  assert.ok(checkHeadCompatibilityRules({ loras: [basisA], basisFlags: [true], overlayFlags: [false], checkpointHasPdd: true }).errors.length >= 1)
+  assert.ok(checkHeadCompatibilityRules({ loras: [basisA], basisFlags: [true], overlayFlags: [false], hasDwdAdapter: true }).errors.length >= 1)
+
+  // Overlay requires fold and max 1 distinct file
+  const ovA = { path: '/m/pi_a/diffusion_pytorch_model.safetensors', strength: 1, apply: 'branch' }
+  const ovB = { path: '/m/pi_b/diffusion_pytorch_model.safetensors', strength: 1, apply: 'fold' }
+  const ovErrs = checkHeadCompatibilityRules({ loras: [ovA, ovB], basisFlags: [false, false], overlayFlags: [true, true] }).errors
+  assert.ok(ovErrs.some((e) => /fold/.test(e.message)))
+  assert.ok(ovErrs.some((e) => /只能挂载 1 个 DiT adapter overlay/.test(e.message)))
 })

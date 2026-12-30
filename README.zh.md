@@ -38,7 +38,7 @@
 - **目前仅支持 Windows**（插件使用 PowerShell 和 Windows 命令）
 - DSH `^0.3.0-rc.2 || ^0.4.0-alpha.1`（已在 DSH 0.3.0-rc.5 上测试）
 - 支持 tela 的 NVIDIA 显卡和驱动（见 tela 的硬件要求）
-- tela（测试版本 0.5.26）、ffmpeg/ffprobe 和 MiniMax-H3 / H3-Image 模型文件——均不随仓库分发
+- tela（测试版本 0.6.1）、ffmpeg/ffprobe 和 MiniMax-H3 / H3-Image 模型文件——均不随仓库分发
 - 可选：已登录的 GitHub CLI（`gh`）且已给本项目点 Star——用于开启开发者模式并调整灵感页的内容安全设置
 
 ## 快速开始

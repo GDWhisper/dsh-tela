@@ -29,9 +29,9 @@
   - 缓存目录 `<tela 安装目录>\cache`，spill 在 `<tela 安装目录>\cache\spill`；启动 tela 时传入 `TELA_CACHE` / `TELA_SPILL_DIR`
   - 自动创建 `model\vae`、`model\text_encoders`、`model\upscale_models`
 - **主生成管线**：
-  - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
-  - 参考图（Ref2VA）：最多 9 个参考图/视频 + 4 个额外音频；新镜头音频默认“自动”，只有一个带声音的参考视频且没有额外音频时沿用原声，否则生成音频；参考图、参考视频画面、参考原声、额外音频都显示引用标签；额外音频区默认收起，需要时点“添加额外音频”；参考视频自带的声音和额外音频按 Tela 顺序显示标签并明确提示编号关系
-  - 图片：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；非 Ideogram 图生图必须配置视频 VAE 编码参考素材（Ideogram 4.6 使用 Flux.2 VAE，不需要视频 VAE）；文生图单次请求支持 1–10 张批量、固定种子按 `seed+i` 派生；输出格式（PNG/JPEG/WebP）跟随引擎设置的「图片默认输出格式」（修改立即生效），画质在文生图页按需填写（0–100，留空用引擎默认质量）。非 Ideogram 重绘使用 Ref2VA 主模型 + 图片 VAE + 视频 VAE（必填，编码底图）生成静帧；结果进入图片库
+  - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给，也支持叠加可选参考图/视频/音频（但注意 Tela 0.6.1 `serve` 下带图片 `job.refs` 会触发上游 `cannot upgrade shared ledger gate` 锁缺陷，见 `AGENT.md`）；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
+  - 参考图（Ref2VA）：参考图、参考视频、额外音频上限各放宽至 **16**（前 9 个参考槽与前 4 个音频槽默认可见，其余折叠），超限直接报 400 而不静默截断；支持 per-slot 参考修饰符（`size` / `window` / `prompt_only`），带修饰符时改走 JSON `images` / `videos` / `audios` 字段传输（单次编码上限 240 MB），并内置 `pins` 预检。新镜头音频默认“自动”，只有一个带声音的参考视频且没有额外音频时沿用原声，否则生成音频；参考图、参考视频画面、参考原声、额外音频都显示引用标签
+  - 图片：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；支持 **H3-Image**、**Ideogram 4.6** 与 **Ref2VA 静帧**（`kind=ref2va`，文生图默认 **4MP `2048x2048`**，避免 H3-Image 默认 16MP）。文生图的 `imageVae` 已改为可选/`auto`（留空不传、填 `auto` 传 `--image-vae auto`，缺失时回退视频 VAE）；非 Ideogram 图生图必须配置视频 VAE 编码参考素材（Ideogram 4.6 使用 Flux.2 VAE，不需要视频 VAE）。内置 **Ideogram 4.6 低显存文本编码器套组**（`int8-w4a16` / `int8-w4a8` / 仅 Blackwell 的 `int8-nvfp4`）、几何/参考图 token 预算/snapback 静默失效实时预检（`src/server/ideogram-rules.js`）以及 **H3 32 倍数尺寸预检**。文生图单次请求支持 1–10 张批量、固定种子按 `seed+i` 派生；输出格式（PNG/JPEG/WebP）跟随引擎设置的「图片默认输出格式」（修改立即生效），画质在文生图页按需填写（0–100，留空用引擎默认质量）。非 Ideogram 重绘使用 Ref2VA 主模型 + 图片 VAE + 视频 VAE（必填，编码底图）生成静帧；结果进入图片库
 - **本地生图 / 改图（DSH 工具）**：顶部硬件状态行有「DSH 本地生图 / 改图能力」开关；开启后 DSH 对话按可用情况提供 `tela_generate_image`（使用文生图当前版本）和/或 `tela_edit_image`（使用图生图当前版本）。两个图片模型页独立检查：仅一个通过时也会放行并注册对应工具，另一个未就绪时在工作台内做可关闭的软提醒；两个都未通过才阻止开启。任一图片模型页改动后会重新检查
 - **长视频**：默认「AI 动态」模式：AI 先规划 2–12 段和每段 5–362 帧（`17n+5`），开始生成后由 AI 在每段提交前根据实际首帧/上一段真实末帧写该段提示词，再自动串行生成并合并；纯文字规划与首帧规划分别对应第 1 段无首帧/使用用户首帧。「手动分镜」保留原有编辑片段流程。音频只提供「生成音频 / 无音频」，默认生成音频
 - **人物替换 / 场景替换（Viggle Remake）**：引导视频 + 参考图 + 提示词；人物替换支持「AI 读图生成」：上传 1–4 张参考图（不要求固定分组或脸部特写/三视图配对），先在「目标与参考图映射」中指定每张参考图对应哪个人；harness 用当前 DSH 视觉模型做场景规划，按固定 skill 和可编辑补充经验让模型写官方 MiniMax-H3 六段式，再校验并最多修复一次（模型不调用工具，需要支持图片输入的模型）。钉帧可选；场景替换目标帧建议钉到来源帧（不钉时只作为外观参考、构图由模型决定）。参考图槽和下方任务结果分别复用首尾帧的图片槽与任务列表交互；人物替换最多 4 张参考图、场景替换最多 2 张目标帧；音频固定沿用引导视频原声。带 ffmpeg 小工具（帧率、裁剪、转码、帧数、normalize）
@@ -77,8 +77,9 @@
 
 `pageConfigs` 的键是内部功能 ID：`fl`、`ref`、`image`、`imgedit`、`repaint`、`remake`、`scene`、`upscale`。每个功能有 `activeVersionId` 和 `versions[]`。一个版本包含：
 
-- `id`、`name`、`kind`（`standard` / `dwd` / `relayvsr`）
-- `files`：`checkpoint`、`textEncoder`、`videoVae`、`audioVae`、`imageVae`、`dwdAdapter`、`upscaler`、`upscalerVae`（按功能取用）
+- `id`、`name`、`kind`（`standard` / `dwd` / `pih3` / `fasth3` / `anyflow2` / `lightx2v` / `ref2va` / `ideogram4` / `relayvsr` / `seedvr2` 等，按功能可用）
+- `files`：`checkpoint`、`textEncoder`、`platoKey`（非 Ideogram H3 页配 2B/4B/8B 小编码器用，Ideogram 页禁用）、`videoVae`、`audioVae`、`imageVae`、`dwdAdapter`、`upscaler`、`upscalerVae`（按功能取用）
+- `quantText`：文本编码器量化覆写（`''`/`auto`/`int8`/`w4a16`/`int4`/`w4a8`/`nvfp4`/`nvfp4a8`/`bf16`）；`w4a16` 在线重打包 INT8/BF16 文件，`int4` 与 `w4a8` 均要求预烘焙 W4A8 INT4 编码器文件
 - `loras[]`：`path`、`strength`、`apply`
 - `params`：sampler、steps、cfg、knots、shift、spark 等版本级采样参数
 - `confirmations`：对无法从文件名判断角色的文件的用户确认记录（路径 + 大小 + 修改时间）
@@ -88,10 +89,11 @@
 
 所有模型路径都必须是显式绝对路径。`/model-config` 会校验路径、safetensors 头、角色和文件存在性；无法判断角色的文件需要用户确认，角色明显错误（例如把 VAE 当主模型）不能通过确认绕过。
 
-- `fl`：普通版本需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；`kind=dwd` 的版本跳过 `videoVae`，增加 `dwdAdapter`。LoRA 可选
-- `ref` / `remake` / `scene`：需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；LoRA 仅参考图功能可编辑
-- `image`（文生图）：需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`；LoRA 单独配置
-- `imgedit`（图生图）：非 Ideogram 版本需要 `checkpoint`（H3-Image 主模型）、`textEncoder`、`imageVae`、`videoVae`（必填，编码参考素材），LoRA 单独配置；Ideogram 4.6 版本使用 Ideogram 主模型、8B 文本编码器、Flux.2 VAE，不需要 `videoVae`
+- `fl`：普通版本需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`；`kind=dwd` 跳过 `videoVae` 并增加 `dwdAdapter`；`kind=pih3`（pi-H3 1.5 LoRA overlay）保留 `videoVae`、强制 `:fold`、仅限 INT8/BF16 pruned FL2VA 与 2/4/8 步；`kind=fasth3`（FastH3 Omni）默认 `scheduleMode='auto'`，预设省略 `steps`/`knots`/`shift`/`sampler` 以触发权重自带 `pdd_sigmas`；`kind=anyflow2`（AnyFlow 2.0）写 `euler`/`cfg=1.0`/`shift=12/3`/`steps=4`/`spark=on` 并校验 basis 头互斥；`kind=lightx2v`（LightX2V 8步）固定 `euler`/`cfg=1.0`/`shift=6/3` 与 9 点 knots。LoRA 可选
+- `ref` / `remake` / `scene`：需要 `checkpoint`、`textEncoder`、`videoVae`、`audioVae`（`ref` 另支持 `fasth3`、`anyflow2`）；LoRA 仅参考图功能可编辑。Remake 引导视频不再硬卡精确 24fps 或 `17k+5` 原始帧数（Tela 0.6.1 自动重采样到 24fps 并向上对齐 `17k+5`），UI 改为校验引导视频时长足以覆盖目标帧数（含 0.1s 容差）
+- `image`（文生图）：H3-Image 需要 `checkpoint`、`textEncoder`，`imageVae` 可选/`auto`（留空不传，`auto` 传 `--image-vae auto`，缺失时回退视频 VAE）；`kind=ref2va`（Ref2VA 静帧）需 `videoVae`，默认 4MP `2048x2048`；LoRA 单独配置
+- `imgedit`（图生图）：非 Ideogram 版本（含 H3-Image 与 `ref2va` 静帧）需要 `checkpoint`、`textEncoder`、`videoVae`（必填，编码参考素材），H3-Image 另需 `imageVae`（可选/`auto`），LoRA 单独配置；Ideogram 4.6 版本使用 Ideogram 主模型、8B 文本编码器、Flux.2 VAE，不需要 `videoVae` 或 `platoKey`
+- Plato Key：非 Ideogram 的 H3 页面放开 Qwen3-VL 2B / 4B / 8B 编码器，选中后必须同时填写 `platoKey`（启动传 `--plato-key`，`plato_keys/` 目录）；Ideogram 4.6 固定 8B 且**禁止暴露/传入 `platoKey`**
 - `repaint`（重绘）：非 Ideogram 版本需要 `checkpoint`（Ref2VA 主模型）、`textEncoder`、`imageVae`、`videoVae`（必填，编码底图）；Ideogram 4.6 版本使用 Ideogram 主模型、8B 文本编码器与 Flux.2 VAE
 - `upscale`：需要 `upscaler` 与 `upscalerVae`，两者必须匹配倍率；没有文本编码器、主模型或音频 VAE
 - DWD Adapter 只在 pi-H3 DWD 版本中必需；它显示在配置弹窗和主卡片摘要里（DWD 不显示空视频 VAE 卡），保存、启动引擎、切换引擎和生成前的完整预检都会检查它
@@ -196,7 +198,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 
 ## Viggle Remake（人物替换 / 场景替换）
 
-- 页面：人物替换（`remake`）走 Viggle Remake swap LoRA，固定 4 个参考图槽，实际填 1–4 张；场景替换（`scene`）走 edit LoRA，最多 2 张目标帧。引导视频要求 24 fps、`17n+5` 帧，界面建议 3–12 秒。
+- 页面：人物替换（`remake`）走 Viggle Remake swap LoRA，固定 4 个参考图槽，实际填 1–4 张；场景替换（`scene`）走 edit LoRA，最多 2 张目标帧。Tela 0.6.1 会把引导视频自动重采样到 24 fps 并将输出帧数向上对齐 `17n+5`，UI 已放宽精确 24fps / `17n+5` 硬错误，仅校验引导视频时长能覆盖目标帧数（含 0.1 秒容差），界面仍建议 3–12 秒并提供可选的一键转 24fps / 裁剪工具。
 - 参考图槽与首尾帧共用 `ImageSlot` / `ImageBox` 交互：点击聚焦并设为粘贴目标、拖入替换、上传/更换、悬停放大、清除；人物替换/场景替换根节点接收的图片会进入当前选中槽，否则进入下一个空槽，槽满时进入最后一个槽；引导视频拖放区会阻止冒泡。
 - 参考图按已填槽位的实际顺序编号为 `<Picture 1>`…，空槽不参与编号也不提交；提交时 `refs` 和 `pins` 都只取已填槽位。人物替换和场景替换状态分别固定为 4 / 2 个槽位并读取旧草稿，失效路径会清空对应槽。人物替换要求至少 1 张、最多 4 张参考图，不要求成对或固定角色；AI 读图与提交都检查至少有 1 张。
 - 人物替换的「AI 读图生成」在「目标与参考图映射」中读取用户明确写出的替换关系（不按左/右或上传顺序猜），再调用 `/remake/prompt`（`idea`、`guide`、`refs[]`、`language`、`seconds`、`skillNotes`；`skillNotes` 最多 4000 字）。Harness 先用当前 DSH 视觉模型做场景规划，识别主人物并验证映射；然后加载 `skills/person-swap` 的固定基础 / 场景 skill 和 `skillNotes` 可编辑补充经验，由模型写出官方 MiniMax-H3 六段式正文；随后检查六段字段、标签、参考图使用、目标 / 保留主体和禁止项，失败时最多自动修复一次。不向模型提供工具。生成正文固定为英文（`language` 只影响界面提示/错误消息）；不再提取或注入原目标的 `targetTraits`。没有读图模型时明确报错，仍可手写提示词。场景替换当前仍使用六段式模板。
@@ -276,8 +278,9 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 
 ## 已知限制
 
-- tela 0.5.26：`/v1/videos` 不接受本地路径，图片/视频/音频必须 multipart 上传；multipart 的 `audio` / `audios` 字段保留给音频素材
+- tela 0.6.1：`/v1/videos` 不接受本地路径，图片/视频/音频必须上传（无修饰符走 multipart，带参考修饰符走 JSON `data:` URI 对象）；multipart 的 `audio` / `audios` 字段保留给音频素材。**上游缺陷**：`POST /v1/videos` 在 `serve` 模式下携带图片 `job.refs` 会触发 `cannot upgrade shared ledger gate`（见 `AGENT.md`），首尾帧可选图片参考同样受此上游限制
 - 视频取消（按 Tela 0.6.1 更新）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress` 任务（上游立即从队列与任务表移除并返回 200，后续 `GET` 为 404；插件收到 200/404 后将本地与历史记为 `cancelled`，上游返回 409 拒绝时不伪标已取消）；图片 `/v1/images/*` 为同步接口无 `DELETE` 取消端点，不能中途即时取消
+- 尚未接入的能力：HTTP 链式/独立超分（目前超分仍走独立 `tela render`）、TaoMate-RefVSR 2K、ControlNet-Union、RefMod、Dials、视频局部重绘（`canvas`+`mask`）/`dub`/`extend`、原生 `window_*` 窗口化与 `shots` 故事板、`remix` 与实时 `preview`，以及全局 `extraArgs` × 版本 preset 的全量冲突矩阵
 - 已移除 `/file`、`/open-presets` 等旧路由
 - 「AI 扩写」是否能读图取决于当前 DSH 模型是否支持图片输入；不支持时会显示「只用了文字」。新的长视频动态规划与逐段写作不做这个检查：首帧或真实尾帧图片会直接发给当前模型，模型不支持时报错，不自动降级
 - 长视频只支持 FL2VA（首尾帧）版本；要使用参考图流程，请手动逐段「续参考图」+ 合并

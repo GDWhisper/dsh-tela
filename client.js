@@ -1414,7 +1414,90 @@ You can let the plugin move the path and save, or continue saving with the curre
     ["引擎取消请求失败，任务可能仍在运行，请重试", "Engine cancel request failed; task may still be running — please retry"],
     ["返回模型配置", "Back to model configuration"],
     ["CodecOPSD 参考行 LoRA（:ref）", "CodecOPSD ref-row LoRA (:ref)"],
-    ["选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。", "Use the original V1.0 weights (not v1.5); set apply mode to :ref and ref-tokens=codec."]
+    ["选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。", "Use the original V1.0 weights (not v1.5); set apply mode to :ref and ref-tokens=codec."],
+    ["FastH3 Omni", "FastH3 Omni"],
+    ["AnyFlow 2.0", "AnyFlow 2.0"],
+    ["LightX2V 8步", "LightX2V 8-step"],
+    ["pi-H3 1.5（LoRA）", "pi-H3 1.5 (LoRA)"],
+    ["Ref2VA 静帧", "Ref2VA still"],
+    ["Plato Key", "Plato Key"],
+    ["pi-H3 步数", "pi-H3 steps"],
+    ["需 Plato Key", "Needs Plato Key"],
+    ["待确认", "Needs confirmation"],
+    ["小型 Qwen3-VL 编码器（2B/4B/8B）需要同时配置 Plato Key。", "Small Qwen3-VL encoders (2B/4B/8B) require a matching Plato Key."],
+    ["用于 2B/4B/8B 小编码器投影到 H3 隐空间", "Projects 2B/4B/8B encoder hidden states into H3 space"],
+    ["请确认是否为 Plato Key（.safetensors）", "Confirm this is a Plato Key (.safetensors)"],
+    ["使用 2B/4B/8B 小型文本编码器时必须配置 Plato Key", "A Plato Key is required when using a 2B/4B/8B text encoder"],
+    ["Ideogram 4.6 固定使用 Qwen3-VL-8B 文本编码器，不支持 Plato Key。", "Ideogram 4.6 uses a fixed Qwen3-VL-8B encoder and does not support Plato Key."],
+    ["Ideogram 4.6 不支持 Plato Key", "Ideogram 4.6 does not support Plato Key"],
+    ["这不是 Plato Key 文件", "This is not a Plato Key file"],
+    ["无法从文件名确认这是 Plato Key 文件", "Cannot confirm this is a Plato Key file from its filename"],
+    ["无法确认 Qwen3-VL 编码器规格；若为 2B/4B/8B 小型编码器需要同时配置 Plato Key", "Cannot confirm Qwen3-VL encoder size; small 2B/4B/8B encoders also require a Plato Key"],
+    ["pi-H3 1.5（LoRA overlay）仅支持 INT8 或 BF16 主模型，不能搭配 INT4 / W4A8 / NVFP4 预量化权重。", "pi-H3 1.5 (LoRA overlay) only supports INT8 or BF16 checkpoints, not pre-quantized INT4 / W4A8 / NVFP4 weights."],
+    ["pi-H3 1.5（LoRA overlay）步数仅支持 2、4 或 8 步", "pi-H3 1.5 (LoRA overlay) only supports 2, 4, or 8 steps"],
+    ["pi-H3 1.5（LoRA overlay）要求应用方式为 fold（需 INT8/BF16 主模型）", "pi-H3 1.5 (LoRA overlay) requires apply mode :fold (INT8/BF16 checkpoint)"],
+    ["pi-H3 1.5（LoRA overlay）需要挂载对应的 pi-H3 overlay 权重", "pi-H3 1.5 (LoRA overlay) requires a matching pi-H3 overlay weight file"],
+    ["pi-H3 1.5 LoRA overlay 强制使用 fold（需 INT8/BF16 主模型）", "pi-H3 1.5 LoRA overlay forces :fold (INT8/BF16 checkpoint only)"],
+    ["AnyFlow 2.0 需要挂载对应的 AnyFlow 2.0 LoRA（文件名含 anyflow）", "AnyFlow 2.0 requires a matching AnyFlow 2.0 LoRA (filename containing anyflow)"],
+    ["AnyFlow 2.0 步数必须是 1 到 2147483647 的整数", "AnyFlow 2.0 steps must be an integer between 1 and 2147483647"],
+    ["LightX2V 8步 需要挂载对应的 LightX2V 8步 LoRA（文件名含 lightx2v）", "LightX2V 8-step requires a matching LightX2V 8-step LoRA (filename containing lightx2v)"],
+    ["这不是 FastH3 Omni 主模型", "This is not a FastH3 Omni checkpoint"],
+    ["无法从文件名确认这是 FastH3 Omni 主模型", "Cannot confirm this is a FastH3 Omni checkpoint from its filename"],
+    ["这不是 Ref2VA 主模型", "This is not a Ref2VA checkpoint"],
+    ["这不是 Ref2VA 主模型（静帧模式需要 Ref2VA 系列）", "This is not a Ref2VA checkpoint (still mode requires the Ref2VA family)"],
+    ["无法从文件名确认这是 Ref2VA 主模型", "Cannot confirm this is a Ref2VA checkpoint from its filename"],
+    ["自动查找默认图片 VAE（找不到时回退 Video VAE）", "Auto-find default image VAE (falls back to Video VAE if missing)"],
+    ["AnyFlow 2.0 4 步 basis 头 LoRA", "AnyFlow 2.0 4-step basis-head LoRA"],
+    ["AnyFlow 2.0 变体与当前页面不一致", "AnyFlow 2.0 variant does not match the current page"],
+    ["官方 8 步加速 LoRA", "Official 8-step turbo LoRA"],
+    ["强制使用 fold 应用模式并保留 Video VAE", "Forces :fold and keeps the Video VAE"],
+    ["FastH3 Omni 为 8 步 PDD 原生音视频主模型，自动模式下无需手填 steps/knots。", "FastH3 Omni is an 8-step PDD audio-video checkpoint; auto mode needs no manual steps/knots."],
+    ["AnyFlow 2.0 为 4 步 basis 头 LoRA（可配 INT8/INT4/NVFP4 主模型；INT4/NVFP4 用 branch）。", "AnyFlow 2.0 is a 4-step basis-head LoRA (works with INT8/INT4/NVFP4; use :branch on INT4/NVFP4)."],
+    ["LightX2V 8步使用官方 FL2VA 8 步加速 LoRA 与固定 Sigma 曲线。", "LightX2V 8-step uses the official FL2VA 8-step turbo LoRA and fixed Sigma knots."],
+    ["pi-H3 1.5（LoRA overlay）保留 Video VAE，强制 fold 应用模式，仅支持 INT8/BF16 pruned FL2VA。", "pi-H3 1.5 (LoRA overlay) keeps Video VAE, forces :fold, and requires an INT8/BF16 pruned FL2VA checkpoint."],
+    ["Ref2VA 静帧模式使用 Ref2VA 主模型出单帧（默认 25 步 Euler / shift 3/3，挂载 Pika LoRA 时自动走 6 步曲线），默认 4 MP。", "Ref2VA still mode renders a single frame from a Ref2VA checkpoint (25-step Euler / shift 3/3, or 6-step Pika curve when a Pika LoRA is attached), defaulting to 4 MP."],
+    ["H3-Image 使用 Qwen3-VL-32B（或 2B/4B/8B + Plato Key）文本编码器 + H3 2D 图片 VAE（文生图可留空/auto；图生图额外必填 H3 视频 VAE）。", "H3-Image uses Qwen3-VL-32B (or 2B/4B/8B + Plato Key) + H3 2D image VAE (optional/auto for text-to-image; image-to-image also requires H3 Video VAE)."],
+    ["引擎会自动重采样到 24 fps（可按需先转码）", "Engine resamples to 24 fps automatically (transcode first if desired)"],
+    ["尺寸格式不正确：应为 宽x高（例如 1024x1024）", "Invalid size format: expected WIDTHxHEIGHT (e.g. 1024x1024)"],
+    ["Ideogram 4.6 要求宽高为 16 的倍数", "Ideogram 4.6 requires width and height to be multiples of 16"],
+    ["Ideogram 4.6 要求短边 >= 256 且长边 <= 8192", "Ideogram 4.6 requires short side >= 256 and long side <= 8192"],
+    ["Ideogram 4.6 要求总像素不超过 4096x4096（16.77 MP）", "Ideogram 4.6 requires total pixels <= 4096x4096 (16.77 MP)"],
+    ["Ideogram 4.6 要求宽高比不超过 6:1", "Ideogram 4.6 requires aspect ratio <= 6:1"],
+    ["Ideogram 4.6 参考图总 token 预算超过上限 20480", "Ideogram 4.6 reference token budget exceeds limit of 20480"],
+    ["H3 模型要求输出宽高为 32 的正整数倍", "H3 models require positive width and height multiples of 32"],
+    ["使用底图 canvas 重绘时，snapback 不会生效", "snapback does not take effect during canvas redraw"],
+    ["输出尺寸与第一张参考图原始尺寸不一致，snapback 将静默失效", "Output size does not match reference image 1; snapback will silently do nothing"],
+    ["facefix 不能与 pins 同时使用", "facefix cannot be combined with pins"],
+    ["pins 仅支持视频生成（帧数至少为 5）", "pins only supports video generation (at least 5 frames)"],
+    ["pins 帧号必须大于等于 0，跳过某张参考图请填写 none（不能写 -1）", "pins indices must be >= 0; use none to leave a reference unpinned (not -1)"],
+    ["pins 帧号 0 与首帧（first_frame）冲突", "pins index 0 collides with first_frame"],
+    ["pins 不能全部为 none（如需不钉帧请直接留空）", "pins cannot be all none (leave pins blank instead)"],
+    ["Remake 模式不支持仅文本提示参考图（prompt_only）", "Remake mode does not support prompt_only image references"],
+    ["音频参考不支持尺寸修饰符（size）", "Audio references do not support size modifiers"],
+    ["音频参考不支持窗口范围（window）", "Audio references do not support window scopes"],
+    ["音频参考不支持仅文本提示模式（prompt_only）", "Audio references do not support prompt_only"],
+    ["match 和 max 仅适用于图片参考（视频请使用如 0.5mp）", "match and max only apply to image references (use e.g. 0.5mp for videos)"],
+    ["视频参考仅支持 <小数>mp 尺寸修饰符，不支持 WxH", "Video references only support <float>mp size modifiers, not WxH"],
+    ["携带修饰符的参考素材编码后体积超过 240 MB 上限，请缩小参考文件或去掉修饰符", "Encoded reference payload with modifiers exceeds the 240 MB limit; shrink reference files or remove modifiers"],
+    ["参考修饰符", "Ref modifiers"],
+    ["仅文本参考（:prompt）", "Prompt only (:prompt)"],
+    ["text=bf16 不能用于 INT8 编码器文件；请改选 auto、int8 或 w4a16。", "text=bf16 cannot be used with an INT8 encoder file; choose auto, int8, or w4a16."],
+    ["引导视频过短，至少需要 5 帧（约 0.21 秒）", "Guide video is too short; at least 5 frames (~0.21 s) are required"],
+    ["扩展与低显存", "Extensions & low-VRAM"],
+    ["v0.6.1 其它已适配模型（详见 docs/MODELS.md）", "Other v0.6.1 supported models (see docs/MODELS.md)"],
+    ["参考上游文档", "See upstream docs"],
+    ["FastH3 Omni（8 步 PDD）", "FastH3 Omni (8-step PDD)"],
+    ["AnyFlow 2.0（4 步 basis 头）", "AnyFlow 2.0 (4-step basis head)"],
+    ["LightX2V 8 步 LoRA", "LightX2V 8-step LoRA"],
+    ["pi-H3 1.5 LoRA overlay", "pi-H3 1.5 LoRA overlay"],
+    ["RelayVSR x4 / SeedVR2 3B/7B Sharp", "RelayVSR x4 / SeedVR2 3B/7B Sharp"],
+    ["Plato Key + 2B/4B/8B 编码器", "Plato Key + 2B/4B/8B encoders"],
+    ["自动模式不写 steps/knots，直接启用权重自带 32-bin pdd_sigmas。", "Auto mode omits steps/knots and activates the embedded 32-bin pdd_sigmas."],
+    ["上游 .pt 需先用 scripts/convert_anyflow2.py 转为 .safetensors；INT4/NVFP4 主模型用 :branch。", "Convert upstream .pt via scripts/convert_anyflow2.py to .safetensors; use :branch on INT4/NVFP4 checkpoints."],
+    ["FL2VA 8 步加速，固定 euler / shift 6/3 与官方 9 值 knots。", "FL2VA 8-step turbo with fixed euler / shift 6/3 and official 9-value knots."],
+    ["保留父目录名；强制 :fold 并保留 Video VAE（仅 INT8/BF16 pruned FL2VA）。", "Keep parent folder name; forces :fold and keeps Video VAE (INT8/BF16 pruned FL2VA only)."],
+    ["RelayVSR 权重 upscale_factor 须与倍率严格一致；SeedVR2 配套 EMA VAE。", "RelayVSR upscale_factor must strictly match scale; SeedVR2 pairs with EMA VAE."],
+    ["仅非 Ideogram H3 支持，可用 tools/calibrate_plato_key.py 校准；text=w4a16 在线重打包 INT8，int4/w4a8 需预烘焙 W4A8 文件。", "Non-Ideogram H3 only; calibrate with tools/calibrate_plato_key.py. text=w4a16 repacks INT8 online; int4/w4a8 require pre-baked W4A8 files."]
   ];
   for (const [zh, en] of FIXED_I18N_MESSAGES) EN_DICT[zh] = en;
 
@@ -1469,6 +1552,31 @@ You can let the plugin move the path and save, or continue saving with the curre
       [/^已按主模型自动补全配套：(.+?)；已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => "Auto-filled companions: " + translateString2(match[1], false) + "; switched " + match[2] + " LoRA(s) to branch (required for INT4/NVFP4)."],
       [/^已按主模型自动补全配套：(.+?)。$/, (match) => "Auto-filled companions: " + translateString2(match[1], false) + "."],
       [/^已将 (\d+) 个 LoRA 应用方式切换为 branch（INT4\/NVFP4 必需）。$/, (match) => "Switched " + match[1] + " LoRA(s) to branch (required for INT4/NVFP4)."],
+      [/^已自动填入配套 LoRA：(.+)$/, (match) => "Auto-filled companion LoRA: " + match[1]],
+      [/^AnyFlow 2\.0 推荐 4 步（也常用 6 或 8 步），当前为 (\d+) 步$/, (match) => "AnyFlow 2.0 recommends 4 steps (6 or 8 are also common); currently " + match[1] + " steps"],
+      [/^引擎会自动对齐 17k\+5（可选先裁到 (\d+) 帧）$/, (match) => "Engine aligns to 17k+5 automatically (optionally trim to " + match[1] + " frames first)"],
+      [/^引导视频时长不足：目标 (\d+) 帧需要约 ([\d.]+) 秒，当前仅 ([\d.]+) 秒$/, (match) => "Guide video is too short: " + match[1] + " frames need ~" + match[2] + " s, currently " + match[3] + " s"],
+      [/^pi-H3 DiT overlay LoRA 必须使用 fold 应用模式（需搭配 INT8\/BF16 主模型）：(.+)$/, (match) => "pi-H3 DiT overlay LoRA must use :fold (INT8/BF16 checkpoint required): " + match[1]],
+      [/^同一版本只能挂载 1 个 DiT adapter overlay（当前冲突：(.+)）$/, (match) => "Only 1 DiT adapter overlay is allowed per version (conflict: " + match[1] + ")"],
+      [/^同一版本只能挂载 1 个 AnyFlow 2\.0 basis 头 LoRA（当前冲突：(.+)）$/, (match) => "Only 1 AnyFlow 2.0 basis-head LoRA is allowed per version (conflict: " + match[1] + ")"],
+      [/^AnyFlow 2\.0 basis LoRA 不能与自带 PDD 头的主模型（如 FastH3 Omni）叠用：(.+)$/, (match) => "AnyFlow 2.0 basis LoRA cannot stack with a PDD-head checkpoint (e.g. FastH3 Omni): " + match[1]],
+      [/^AnyFlow 2\.0 basis LoRA 不能与已内嵌 basis 头的主模型叠用：(.+)$/, (match) => "AnyFlow 2.0 basis LoRA cannot stack with a checkpoint that embeds a basis head: " + match[1]],
+      [/^AnyFlow 2\.0 basis LoRA 不能与 DWD \/ pi-H3 overlay 叠用：(.+)$/, (match) => "AnyFlow 2.0 basis LoRA cannot stack with DWD / pi-H3 overlay: " + match[1]],
+      [/^AnyFlow 2\.0 basis LoRA 不能与 Pika \/ DWD \/ PDD 头 LoRA 混叠：(.+)$/, (match) => "AnyFlow 2.0 basis LoRA cannot stack with Pika / DWD / PDD LoRAs: " + match[1]],
+      [/^text=([a-z0-9]+) 需要预烘焙的 W4A8 INT4 编码器文件，不能直接用于 ([A-Z0-9]+) 文件；如需在线压缩请改用 text=w4a16。$/, (match) => "text=" + match[1] + " requires a pre-baked W4A8 INT4 encoder file and cannot be used with a " + match[2] + " file; use text=w4a16 for online packing."],
+      [/^当前文本编码器为 NVFP4 权重文件，与 text=([a-z0-9]+) 不匹配；请将文本量化设为 auto、nvfp4 或 nvfp4a8。$/, (match) => "Current text encoder is an NVFP4 weight file and does not match text=" + match[1] + "; set text quant to auto, nvfp4, or nvfp4a8."],
+      [/^(.+?) 不支持 text=([a-z0-9]+)（仅 RTX 50 系 Blackwell \/ PRO 6000 \/ GB10 可运行）；请改选 auto、int8、w4a16 或 w4a8。$/, (match) => match[1] + " does not support text=" + match[2] + " (Blackwell RTX 50 / PRO 6000 / GB10 only); choose auto, int8, w4a16, or w4a8."],
+      [/^不支持的参考文件格式 ([^（]+)（.+）$/, (match) => "Unsupported reference file extension " + match[1].trim()],
+      [/^不支持的音频参考格式 ([^（]+)（.+）$/, (match) => "Unsupported audio reference extension " + match[1].trim()],
+      [/^参考图数量超过上限 (\d+)（当前 (\d+) 张）$/, (match) => "Too many reference images: " + match[2] + " (max " + match[1] + ")"],
+      [/^参考视频数量超过上限 (\d+)（当前 (\d+) 段）$/, (match) => "Too many reference videos: " + match[2] + " (max " + match[1] + ")"],
+      [/^参考音频数量超过上限 (\d+)（当前 (\d+) 条）$/, (match) => "Too many reference audio tracks: " + match[2] + " (max " + match[1] + ")"],
+      [/^pins 格式不正确：无法识别「([^」]+)」.*$/, (match) => 'Invalid pins token "' + match[1] + '" (use non-negative integers or none)'],
+      [/^pins 数量（(\d+)）必须与参考图数量（(\d+)，含仅文本参考）一致$/, (match) => "pins count (" + match[1] + ") must match image reference count (" + match[2] + ", including prompt_only)"],
+      [/^pins 帧号 (\d+) 超出输出帧数范围 \[0, (\d+)\)$/, (match) => "pins index " + match[1] + " is out of range [0, " + match[2] + ")"],
+      [/^pins 帧号 (\d+) 与尾帧（last_frame）冲突$/, (match) => "pins index " + match[1] + " collides with last_frame"],
+      [/^pins 存在重复帧号 (\d+)$/, (match) => "Duplicate pins index " + match[1]],
+      [/^引导视频时长无效，无法覆盖目标 (\d+) 帧（约 ([\d.]+) 秒）$/, (match) => "Invalid guide video duration; cannot cover " + match[1] + " frames (~" + match[2] + " s)"],
       [/^已一键填入「(.+?)」完整推荐套组，可直接点击「保存并检查」。$/, (match) => 'Filled complete "' + translateString2(match[1], false) + '" stack. Click "Save & check" to apply.'],
       [/^已填入「(.+?)」本地已扫描到的 (\d+) 项；仍缺少：(.+?)（可手动选择或查看模型下载文档）。$/, (match) => "Filled " + match[2] + ' scanned item(s) for "' + translateString2(match[1], false) + '"; still missing: ' + translateString2(match[3], false) + "."],
       [/^已将文本编码器切换为与主模型同档位的：(.+)$/, (match) => "Aligned text encoder to match checkpoint tier: " + match[1]],
@@ -3284,21 +3392,29 @@ You can let the plugin move the path and save, or continue saving with the curre
   var MODEL_VERSION_KINDS = {
     fl: [
       { id: "pika", label: "Pika H3" },
+      { id: "fasth3", label: "FastH3 Omni" },
+      { id: "anyflow2", label: "AnyFlow 2.0" },
+      { id: "lightx2v", label: "LightX2V 8步" },
       { id: "dwd", label: "Pi-H3 1.5（DWD）" },
+      { id: "pih3", label: "pi-H3 1.5（LoRA）" },
       { id: "latent", label: "二采" },
       { id: "standard", label: "其他 H3" }
     ],
     ref: [
       { id: "pika", label: "Pika H3" },
+      { id: "fasth3", label: "FastH3 Omni" },
+      { id: "anyflow2", label: "AnyFlow 2.0" },
       { id: "latent", label: "二采" },
       { id: "standard", label: "其他 H3" }
     ],
     image: [
       { id: "image", label: "H3-Image" },
+      { id: "ref2va", label: "Ref2VA 静帧" },
       { id: "ideogram4", label: "Ideogram 4.6" }
     ],
     imgedit: [
       { id: "image", label: "H3-Image" },
+      { id: "ref2va", label: "Ref2VA 静帧" },
       { id: "ideogram4", label: "Ideogram 4.6" }
     ],
     repaint: [
@@ -3320,6 +3436,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     imageVae: "图片 VAE",
     dwdAdapter: "DWD Adapter",
     latentUpscaler: "潜空间放大器",
+    platoKey: "Plato Key",
     upscaler: "超分模型",
     upscalerVae: "超分 VAE",
     lora: "LoRA"
@@ -3349,7 +3466,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         { role: "checkpoint", required: true },
         { role: "textEncoder", required: true },
         { role: "audioVae", required: true },
-        { role: "dwdAdapter", required: true }
+        { role: "dwdAdapter", required: true },
+        { role: "platoKey", required: false }
       ];
     }
     if ((pageId === "fl" || pageId === "ref") && kind === "latent") {
@@ -3358,14 +3476,39 @@ You can let the plugin move the path and save, or continue saving with the curre
         { role: "textEncoder", required: true },
         { role: "videoVae", required: true },
         { role: "audioVae", required: true },
-        { role: "latentUpscaler", required: true }
+        { role: "latentUpscaler", required: true },
+        { role: "platoKey", required: false }
       ];
     }
-    if (pageId === "image" || (pageId === "imgedit" || pageId === "repaint") && kind === "ideogram4") {
+    if ((pageId === "imgedit" || pageId === "repaint") && kind === "ideogram4") {
       return [
         { role: "checkpoint", required: true },
         { role: "textEncoder", required: true },
         { role: "imageVae", required: true }
+      ];
+    }
+    if (pageId === "image" && kind === "ideogram4") {
+      return [
+        { role: "checkpoint", required: true },
+        { role: "textEncoder", required: true },
+        { role: "imageVae", required: true }
+      ];
+    }
+    if ((pageId === "image" || pageId === "imgedit") && kind === "ref2va") {
+      return [
+        { role: "checkpoint", required: true },
+        { role: "textEncoder", required: true },
+        { role: "videoVae", required: true },
+        { role: "imageVae", required: false },
+        { role: "platoKey", required: false }
+      ];
+    }
+    if (pageId === "image") {
+      return [
+        { role: "checkpoint", required: true },
+        { role: "textEncoder", required: true },
+        { role: "imageVae", required: false },
+        { role: "platoKey", required: false }
       ];
     }
     if (pageId === "imgedit" || pageId === "repaint") {
@@ -3373,14 +3516,16 @@ You can let the plugin move the path and save, or continue saving with the curre
         { role: "checkpoint", required: true },
         { role: "textEncoder", required: true },
         { role: "imageVae", required: true },
-        { role: "videoVae", required: true }
+        { role: "videoVae", required: true },
+        { role: "platoKey", required: false }
       ];
     }
     return [
       { role: "checkpoint", required: true },
       { role: "textEncoder", required: true },
       { role: "videoVae", required: true },
-      { role: "audioVae", required: true }
+      { role: "audioVae", required: true },
+      { role: "platoKey", required: false }
     ];
   }
   __name(editorFileRoles, "editorFileRoles");
@@ -3419,8 +3564,8 @@ You can let the plugin move the path and save, or continue saving with the curre
   var mono = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
   var BOX = 180;
   var isVideoPath = /* @__PURE__ */ __name((value) => /\.(mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts)$/i.test(String(value || "")), "isVideoPath");
-  var REFERENCE_SLOT_KEYS = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"];
-  var AUDIO_SLOT_KEYS = ["audio1", "audio2", "audio3", "audio4"];
+  var REFERENCE_SLOT_KEYS = Array.from({ length: 16 }, (_, i) => "ref" + (i + 1));
+  var AUDIO_SLOT_KEYS = Array.from({ length: 16 }, (_, i) => "audio" + (i + 1));
   function buildTelaReferenceLabels(shot, videoAudioMeta) {
     const audioInfo = videoAudioMeta || {};
     let pictures = 0;
@@ -3626,6 +3771,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(computeShellMenuPos, "computeShellMenuPos");
   var shotCounter = 0;
   var freshShotId = /* @__PURE__ */ __name(() => "s" + ++shotCounter + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), "freshShotId");
+  var emptySlotMap = /* @__PURE__ */ __name((keys) => Object.fromEntries(keys.map((k) => [k, ""])), "emptySlotMap");
   var newShot = /* @__PURE__ */ __name((audio = "auto") => ({
     id: freshShotId(),
     name: "",
@@ -3642,19 +3788,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     framesText: "",
     latentSplit: "4+2",
     latentScale: "2",
-    ref1: "",
-    ref2: "",
-    ref3: "",
-    ref4: "",
-    ref5: "",
-    ref6: "",
-    ref7: "",
-    ref8: "",
-    ref9: "",
-    audio1: "",
-    audio2: "",
-    audio3: "",
-    audio4: ""
+    pins: "",
+    refMods: {},
+    ...emptySlotMap(REFERENCE_SLOT_KEYS),
+    ...emptySlotMap(AUDIO_SLOT_KEYS)
   }), "newShot");
   var newLongSegment = /* @__PURE__ */ __name((seconds) => ({
     id: freshShotId(),
@@ -6627,7 +6764,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("b", { style: { color: c.text } }, "首尾帧："),
         " 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。",
         h("b", { style: { color: c.text } }, "参考图："),
-        " 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。",
+        uiLang === "en" ? " Add up to 16 reference images, 16 reference videos, and 16 standalone audio tracks (with optional size / window / prompt_only modifiers and pins precheck). Video soundtracks are numbered automatically." : " 支持最多 16 张参考图、16 段参考视频和 16 条额外音频（默认展示常用槽位，其余可折叠展开），支持参考修饰符（size / window / prompt_only）与 pins 钉帧预检；参考视频自带的声音会自动编号。",
         h("b", { style: { color: c.text } }, "文生图 / 图生图 / 重绘："),
         " 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。",
         h("b", { style: { color: c.text } }, "长视频："),
@@ -6772,6 +6909,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           { name: "Pi-H3 1.5 DWD 适配器（4 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors" },
           { name: "Pi-H3 1.5 DWD 适配器（2 步）", repo: "Lakonik/pi-H3", path: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors" },
           { name: "CodecOPSD 参考行 LoRA（:ref）", repo: "HikariDawn/CodecOPSD-H3-Ref2VA", path: "codecopsd_minimax_h3_ref2va.safetensors", note: "选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。" }
+        ]
+      },
+      {
+        category: "扩展与低显存",
+        title: "v0.6.1 其它已适配模型（详见 docs/MODELS.md）",
+        folder: "model\\diffusion_models\\ + loras\\ + plato_keys\\ + upscale_models\\",
+        rows: [
+          { name: "FastH3 Omni（8 步 PDD）", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "fasth3_omniref_8step_pruned_int8_convrot.safetensors", note: "自动模式不写 steps/knots，直接启用权重自带 32-bin pdd_sigmas。" },
+          { name: "AnyFlow 2.0（4 步 basis 头）", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "anyflow2_h3_t2va_33b_4step_bf16.safetensors", note: "上游 .pt 需先用 scripts/convert_anyflow2.py 转为 .safetensors；INT4/NVFP4 主模型用 :branch。" },
+          { name: "LightX2V 8 步 LoRA", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", note: "FL2VA 8 步加速，固定 euler / shift 6/3 与官方 9 值 knots。" },
+          { name: "pi-H3 1.5 LoRA overlay", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors", note: "保留父目录名；强制 :fold 并保留 Video VAE（仅 INT8/BF16 pruned FL2VA）。" },
+          { name: "RelayVSR x4 / SeedVR2 3B/7B Sharp", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "seedvr2_ema_vae_fp16.safetensors", note: "RelayVSR 权重 upscale_factor 须与倍率严格一致；SeedVR2 配套 EMA VAE。" },
+          { name: "Plato Key + 2B/4B/8B 编码器", repo: "参考上游文档", docUrl: "https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md", path: "plato_keys/<name>.safetensors", note: "仅非 Ideogram H3 支持，可用 tools/calibrate_plato_key.py 校准；text=w4a16 在线重打包 INT8，int4/w4a8 需预烘焙 W4A8 文件。" }
         ]
       }
     ];
@@ -6999,8 +7149,8 @@ You can let the plugin move the path and save, or continue saving with the curre
                     style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2 }
                   }, item2.note) : null
                 ),
-                h("td", { style: cellStyle }, docLink(mirrorUrl, "下载")),
-                h("td", { style: cellStyle }, docLink(hfUrl, "下载"))
+                item2.docUrl ? h("td", { style: cellStyle, colSpan: 2 }, docLink(item2.docUrl, uiLang === "en" ? "Upstream docs (v0.6.1)" : "上游清单（v0.6.1）")) : h("td", { style: cellStyle }, docLink(mirrorUrl, "下载")),
+                item2.docUrl ? null : h("td", { style: cellStyle }, docLink(hfUrl, "下载"))
               );
             }))
           )
@@ -11511,6 +11661,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   var SPECTRAL_SAMPLERS = Object.freeze(["lcm", "euler", "piflow", "res_multistep", "dpmpp_2m"]);
   var SLG_MAX_BLOCK = 49;
   var SPECTRAL_MIN_START_SIGMA = 0.999;
+  var LIGHTX2V_KNOTS = "1.0,0.976744,0.947368,0.909091,0.857143,0.782609,0.666667,0.461538,0.0";
   var M = {
     spectralFormat: "spectral 格式不正确：仅支持 off、on 或 speed（可带 :delta[:min_scale] 或 :<scale>@<step> 调度表），留空表示不传",
     spectralScheduleEmpty: "spectral 固定调度表格式不正确：不能为空项，每项须写为 <比例>@<步数> 或 <宽>x<高>@<步数>",
@@ -11993,10 +12144,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         files: Object.fromEntries(editorFileRoles(targetPageId, kind).map((item2) => [item2.role, ""])),
         loras: [],
         params: Object.assign({}, defaults.params || {}),
+        quantText: "",
         latentPlan: "",
         latentCustomSteps: "",
         latentRecipe: "",
-        scheduleMode: "",
+        scheduleMode: kind === "fasth3" ? "auto" : "",
         confirmations: {},
         migrationPending: false
       };
@@ -12148,32 +12300,44 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (!suggestion) return;
         const changedRoles = (suggestion.changes || []).map((item2) => MODEL_ROLE_LABELS[item2.role] || item2.role);
         const loraAdjusted = Number(suggestion.loraAdjusted) || 0;
-        if (!changedRoles.length && !loraAdjusted) return;
-        let applied = false;
+        const recLora = suggestion.recommendedLora && ["anyflow2", "lightx2v", "pih3"].includes(reqKind) ? suggestion.recommendedLora : null;
+        if (!changedRoles.length && !loraAdjusted && !recLora) return;
+        const applicableChanges = (suggestion.changes || []).filter(
+          (item2) => !String(nextDraft.files && nextDraft.files[item2.role] || "").trim()
+        );
+        const willAdjustLoras = loraAdjusted > 0 && Array.isArray(nextDraft.loras) && nextDraft.loras.some((row) => row && String(row.apply || "fold").toLowerCase() === "fold");
+        const willAddLora = Boolean(recLora && !(Array.isArray(nextDraft.loras) && nextDraft.loras.some((r) => r && r.path)));
+        if (!applicableChanges.length && !willAdjustLoras && !willAddLora) return;
         setDraft((prev) => {
           if (!prev || prev.kind !== reqKind) return prev;
           const prevCkpt = reqPageId === "upscale" ? String(prev.files && prev.files.upscaler || "") : String(prev.files && prev.files.checkpoint || "");
           if (prevCkpt !== checkpointPath) return prev;
+          let dirty2 = false;
           const mergedFiles = Object.assign({}, prev.files);
           for (const item2 of suggestion.changes || []) {
             if (!String(mergedFiles[item2.role] || "").trim()) {
               mergedFiles[item2.role] = item2.path;
-              applied = true;
+              dirty2 = true;
             }
           }
           let mergedLoras = prev.loras;
           if (loraAdjusted > 0 && Array.isArray(prev.loras)) {
-            mergedLoras = prev.loras.map((row) => row && String(row.apply || "fold").toLowerCase() === "fold" ? (applied = true, Object.assign({}, row, { apply: "branch" })) : row);
+            mergedLoras = prev.loras.map((row) => row && String(row.apply || "fold").toLowerCase() === "fold" ? (dirty2 = true, Object.assign({}, row, { apply: "branch" })) : row);
           }
-          if (!applied) return prev;
-          return Object.assign({}, prev, { files: mergedFiles, loras: mergedLoras });
+          if (recLora && !(Array.isArray(mergedLoras) && mergedLoras.some((r) => r && r.path))) {
+            mergedLoras = [{ path: recLora.path, strength: recLora.strength ?? 1, apply: recLora.apply || "fold" }];
+            dirty2 = true;
+          }
+          return dirty2 ? Object.assign({}, prev, { files: mergedFiles, loras: mergedLoras }) : prev;
         });
         setValidation(null);
         const notes = [];
         const listSep = uiLang === "en" ? ", " : "、";
-        if (changedRoles.length) notes.push("已按主模型自动补全配套：" + changedRoles.join(listSep));
-        if (loraAdjusted > 0) notes.push("已将 " + loraAdjusted + " 个 LoRA 应用方式切换为 branch（INT4/NVFP4 必需）");
-        setPairingNote(notes.join("；") + "。");
+        const appliedRoleLabels = applicableChanges.map((item2) => MODEL_ROLE_LABELS[item2.role] || item2.role);
+        if (appliedRoleLabels.length) notes.push("已按主模型自动补全配套：" + appliedRoleLabels.join(listSep));
+        if (willAdjustLoras) notes.push("已将 " + loraAdjusted + " 个 LoRA 应用方式切换为 branch（INT4/NVFP4 必需）");
+        if (willAddLora && recLora) notes.push("已自动填入配套 LoRA：" + (recLora.name || pathName(recLora.path)));
+        if (notes.length) setPairingNote(notes.join("；") + "。");
       } catch {
       }
     }
@@ -12202,14 +12366,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
       let loras = (draft.loras || []).map((row) => {
         if (!row) return row;
-        if (stack.loraApply === "branch" && String(row.apply || "fold").toLowerCase() === "fold") {
+        if (nextKind !== "pih3" && stack.loraApply === "branch" && String(row.apply || "fold").toLowerCase() === "fold") {
           return Object.assign({}, row, { apply: "branch" });
         }
         return Object.assign({}, row);
       });
-      const needsPika = nextKind === "pika" || nextKind === "latent" && draft.latentRecipe === "pika";
-      if (stack.recommendedLora && (needsPika || pageId === "repaint") && !loras.some((r) => r && r.path)) {
-        loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.loraApply || "fold" }];
+      const needsRecommendedLora = nextKind === "pika" || nextKind === "anyflow2" || nextKind === "lightx2v" || nextKind === "pih3" || nextKind === "latent" && draft.latentRecipe === "pika";
+      if (stack.recommendedLora && (needsRecommendedLora || pageId === "repaint") && !loras.some((r) => r && r.path)) {
+        loras = [{ path: stack.recommendedLora.path, strength: 1, apply: stack.recommendedLora.apply || stack.loraApply || "fold" }];
       }
       let nextName = draft.name;
       const currentName = String(draft.name || "").trim();
@@ -12221,7 +12385,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           autoFilledRef.current = { name: suggestedName, tier: String(stack.tier || "").trim() };
         }
       }
-      const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras });
+      const nextQuantText = Object.prototype.hasOwnProperty.call(stack, "quantText") ? String(stack.quantText || "") : String(draft.quantText || "");
+      const nextDraft = Object.assign({}, draft, { kind: nextKind, name: nextName, files, loras, quantText: nextQuantText });
       touch(nextDraft);
       setLiveRanked(null);
       const stackLabel = uiLang === "en" ? stack.labelEn || stack.label : stack.label;
@@ -12263,9 +12428,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       setLiveRanked(null);
       setPairingNote("");
       const files = Object.assign({}, draft.files);
-      const switchingFamily = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4" !== (kind === "ideogram4");
-      if (switchingFamily) {
+      const switchingImageFamily = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind !== kind;
+      const switchingVideoKind = (pageId === "fl" || pageId === "ref") && draft.kind !== kind && (["fasth3", "anyflow2", "lightx2v", "dwd", "pih3"].includes(draft.kind) || ["fasth3", "anyflow2", "lightx2v", "dwd", "pih3"].includes(kind));
+      const switchingFamily = switchingImageFamily || switchingVideoKind;
+      if (switchingImageFamily) {
         for (const key of Object.keys(files)) files[key] = "";
+      } else if (kind === "ideogram4") {
+        files.platoKey = "";
+        files.videoVae = "";
       }
       for (const item2 of editorFileRoles(pageId, kind)) {
         if (files[item2.role] === void 0) files[item2.role] = "";
@@ -12278,7 +12448,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
         for (const [key, value] of Object.entries(defaults)) params[key] = value;
       }
-      if (kind === "dwd") {
+      if (kind === "dwd" || kind === "fasth3" || kind === "anyflow2" || kind === "lightx2v" || kind === "pih3") {
         for (const [key, value] of Object.entries(defaults)) if (!params[key]) params[key] = value;
       }
       if (kind === "latent") {
@@ -12300,17 +12470,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           autoFilledRef.current = { name: suggestedName, tier: pageId === "upscale" ? kind : autoFilled.tier };
         }
       }
+      const nextLoras = switchingImageFamily ? [] : kind === "pih3" ? (draft.loras || []).map((row) => row ? Object.assign({}, row, { apply: "fold" }) : row) : draft.loras || [];
       touch(Object.assign({}, draft, {
         kind,
         name: nextName,
         files,
         params,
         dwdSteps: kind === "dwd" ? String(draft.dwdSteps || "") : "",
-        ...switchingFamily ? { loras: [] } : {},
+        loras: nextLoras,
+        quantText: switchingImageFamily ? "" : draft.quantText || "",
         latentPlan: "",
         latentCustomSteps: "",
         latentRecipe: "",
-        scheduleMode: ""
+        scheduleMode: kind === "fasth3" ? "auto" : ""
       }));
     }
     __name(changeKind, "changeKind");
@@ -12341,6 +12513,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     __name(setLatentRecipe, "setLatentRecipe");
     function setScheduleMode(mode) {
       const params = Object.assign({}, draft.params);
+      if (mode === "auto") {
+        delete params.steps;
+        delete params.knots;
+        delete params.shift;
+        delete params.sampler;
+      }
       if (mode === "sigma") delete params.steps;
       if (mode === "steps") delete params.knots;
       touch(Object.assign({}, draft, { scheduleMode: mode, params }));
@@ -12398,6 +12576,18 @@ You can let the plugin move the path and save, or continue saving with the curre
           for (const key of ["knots", "sampler", "cfg", "shift"]) delete version.params[key];
         }
       }
+      if ((pageId === "fl" || pageId === "ref") && version.kind === "fasth3") {
+        version.params = Object.assign({}, version.params);
+        const mode = String(version.scheduleMode || "auto").toLowerCase();
+        if (mode === "auto") {
+          for (const key of ["steps", "knots", "shift", "sampler"]) delete version.params[key];
+        } else if (mode === "sigma") {
+          delete version.params.steps;
+        } else if (mode === "steps") {
+          delete version.params.knots;
+        }
+        version.scheduleMode = mode;
+      }
       if ((pageId === "fl" || pageId === "ref") && version.kind === "standard") {
         version.params = Object.assign({}, version.params);
         if (version.scheduleMode === "sigma") {
@@ -12413,6 +12603,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           delete version.params[key];
         }
         version.scheduleMode = "";
+      }
+      if (pageId === "fl" && version.kind === "pih3" && Array.isArray(version.loras)) {
+        version.loras = version.loras.map((row) => row && row.path ? Object.assign({}, row, { apply: "fold" }) : row);
       }
       delete version.validation;
       delete version.confirmations;
@@ -12948,10 +13141,24 @@ You can let the plugin move the path and save, or continue saving with the curre
     const roleField = /* @__PURE__ */ __name((item2) => {
       const role = item2.role;
       const isIdeogram = (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && draft.kind === "ideogram4";
+      const smallEncoderSelected = !isIdeogram && /(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/i.test(pathName(draft.files && draft.files.textEncoder || ""));
+      const isRequired = role === "platoKey" ? smallEncoderSelected : Boolean(item2.required);
       const label = isIdeogram && role === "imageVae" ? "VAE（Flux.2）" : MODEL_ROLE_LABELS[role] || role;
       const current = String(draft.files && draft.files[role] || "");
       const result = roleResults[role];
       const resultMessage = result && (result.message || result.warning);
+      const nvfp4Disabled = gpuProfile && gpuProfile.supportsNvfp4 === false;
+      const quantTextOptions = [
+        ["", uiLang === "en" ? "Follow global / auto" : "跟随全局 / auto"],
+        ["auto", "auto"],
+        ["int8", "int8"],
+        ["w4a16", uiLang === "en" ? "w4a16 (online repack from INT8)" : "w4a16（INT8 在线重打包）"],
+        ["w4a8", uiLang === "en" ? "w4a8 (pre-baked INT4 file)" : "w4a8（预烘焙 INT4 文件）"],
+        ["int4", uiLang === "en" ? "int4 (same as W4A8 file)" : "int4（同预烘焙 W4A8）"],
+        ["nvfp4", nvfp4Disabled ? uiLang === "en" ? "nvfp4 (Blackwell only)" : "nvfp4（当前显卡不支持）" : "nvfp4"],
+        ["nvfp4a8", nvfp4Disabled ? uiLang === "en" ? "nvfp4a8 (Blackwell only)" : "nvfp4a8（当前显卡不支持）" : "nvfp4a8"],
+        ["bf16", "bf16"]
+      ];
       return h(
         "div",
         { key: "role-" + role, className: "tw-file-field" },
@@ -12959,9 +13166,49 @@ You can let the plugin move the path and save, or continue saving with the curre
           "div",
           { className: "tw-file-label" },
           h("span", null, label),
-          h("span", { className: "tw-cfg-note" }, item2.required ? "必需" : "可选")
+          h("span", { className: "tw-cfg-note" }, isRequired ? "必需" : "可选")
         ),
         candidateSelect(role, current, (value) => setFile(role, value)),
+        role === "imageVae" && pageId === "image" && !isIdeogram ? h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11, color: c.text2 } },
+          h("span", null, uiLang === "en" ? "Optional: leave empty or use auto (falls back to Video VAE)." : "可选：留空或填 auto（找不到 2D 图片 VAE 时回退 Video VAE）。"),
+          h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            style: { height: 24, padding: "0 8px", fontSize: 11 },
+            disabled: saving,
+            onClick: /* @__PURE__ */ __name(() => setFile("imageVae", "auto"), "onClick")
+          }, uiLang === "en" ? "Use auto" : "设为 auto"),
+          current ? h("button", {
+            type: "button",
+            className: "tw-file-btn",
+            style: { height: 24, padding: "0 8px", fontSize: 11 },
+            disabled: saving,
+            onClick: /* @__PURE__ */ __name(() => setFile("imageVae", ""), "onClick")
+          }, uiLang === "en" ? "Clear" : "清空") : null
+        ) : null,
+        role === "platoKey" ? h(
+          "div",
+          { style: { fontSize: 11, color: smallEncoderSelected ? c.warn : c.text2, lineHeight: 1.6 } },
+          smallEncoderSelected ? uiLang === "en" ? "Required for 2B/4B/8B small text encoder (plato_keys/)." : "已选择 2B/4B/8B 小型文本编码器，必须配置对应 Plato Key（plato_keys/ 目录）。" : uiLang === "en" ? "Only required when using a 2B/4B/8B encoder instead of 32B." : "仅使用 2B/4B/8B 小型编码器时需要；32B 编码器可留空。"
+        ) : null,
+        role === "textEncoder" ? h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11.5 } },
+          h("span", { style: { color: c.text2 } }, uiLang === "en" ? "Encoder quant (text)" : "编码器量化（text）"),
+          h("select", {
+            className: "tw-cfg-select",
+            value: String(draft.quantText || ""),
+            disabled: saving,
+            style: { maxWidth: 260, height: 28, fontSize: 12 },
+            onChange: /* @__PURE__ */ __name((event) => touch(Object.assign({}, draft, { quantText: event.target.value })), "onChange")
+          }, quantTextOptions.map(([val, text]) => h("option", {
+            key: val || "default",
+            value: val,
+            disabled: nvfp4Disabled && (val === "nvfp4" || val === "nvfp4a8")
+          }, text)))
+        ) : null,
         (pageId === "imgedit" || pageId === "repaint") && role === "videoVae" ? h(
           "div",
           { style: { fontSize: 11, color: c.text2, lineHeight: 1.6 } },
@@ -12973,7 +13220,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("input", {
             className: "tw-file-input",
             value: current,
-            placeholder: item2.required ? "输入完整路径" : "可留空",
+            placeholder: isRequired ? "输入完整路径" : "可留空",
             title: current,
             disabled: saving,
             onChange: /* @__PURE__ */ __name((event) => setFile(role, event.target.value), "onChange")
@@ -12986,7 +13233,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           }, picking === role + ":" ? "选择中…" : "选择文件")
         ),
         resultMessage ? h("div", { className: messageClass(result) }, resultMessage) : null,
-        !isIdeogram && (pageId === "image" || pageId === "imgedit") && role === "checkpoint" ? h(
+        !isIdeogram && (pageId === "image" || pageId === "imgedit") && draft.kind !== "ref2va" && role === "checkpoint" ? h(
           "div",
           { style: { fontSize: 11, color: c.warn, lineHeight: 1.6 } },
           "提醒：NVFP4 H3-Image 主模型只能用 Tela 支持清单里的 Sfumato 版本；普通 ComfyUI / Comfy-Org NVFP4 H3-Image 主模型不能用于 Tela。"
@@ -13066,9 +13313,9 @@ You can let the plugin move the path and save, or continue saving with the curre
             h("span", { className: "tw-cfg-note" }, "应用"),
             h("select", {
               className: "tw-lora-control",
-              value: row.apply || "fold",
-              title: row.apply === "ref" ? ":ref 参考行通道（单槽，仅标准 LoRA）" : "应用方式",
-              disabled: saving,
+              value: draft.kind === "pih3" ? "fold" : row.apply || "fold",
+              title: draft.kind === "pih3" ? "pi-H3 1.5 LoRA overlay 强制使用 fold（需 INT8/BF16 主模型）" : row.apply === "ref" ? ":ref 参考行通道（单槽，仅标准 LoRA）" : "应用方式",
+              disabled: saving || draft.kind === "pih3",
               style: { width: 92 },
               onChange: /* @__PURE__ */ __name((event) => {
                 const next = loraList.slice();
@@ -13101,8 +13348,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
     const showParams = pageId === "fl" || pageId === "ref";
     const ordinaryH3 = showParams && draft.kind === "standard";
+    const fastH3Kind = showParams && draft.kind === "fasth3";
+    const anyflow2Kind = showParams && draft.kind === "anyflow2";
+    const lightx2vKind = showParams && draft.kind === "lightx2v";
+    const pih3Kind = showParams && draft.kind === "pih3";
     const pikaH3 = showParams && draft.kind === "pika";
-    const scheduleMode = String(draft.scheduleMode || "");
+    const scheduleMode = String(draft.scheduleMode || (fastH3Kind ? "auto" : ""));
     const standardModeReady = !ordinaryH3 || ["steps", "sigma"].includes(scheduleMode);
     const dwdUi = /* @__PURE__ */ __name((zh, en) => uiLang === "en" ? en : zh, "dwdUi");
     const dwdAdapterName = pathName(draft.files && draft.files.dwdAdapter).toLowerCase();
@@ -13256,6 +13507,116 @@ You can let the plugin move the path and save, or continue saving with the curre
         "不需要填写步数或 Sigma；潜空间放大器继续使用。"
       )
     );
+    const fastH3ScheduleBlock = fastH3Kind ? h(
+      "div",
+      { style: { display: "grid", gap: 8 } },
+      field(dwdUi("FastH3 调度模式", "FastH3 schedule mode"), h("select", {
+        className: "tw-cfg-select",
+        value: ["steps", "sigma"].includes(scheduleMode) ? scheduleMode : "auto",
+        disabled: saving,
+        onChange: /* @__PURE__ */ __name((event) => setScheduleMode(event.target.value), "onChange")
+      }, [
+        h("option", { key: "auto", value: "auto" }, dwdUi("自动（使用权重自带 PDD 曲线，推荐）", "Auto (use checkpoint embedded PDD sigmas, recommended)")),
+        h("option", { key: "steps", value: "steps" }, dwdUi("手动步数", "Manual steps")),
+        h("option", { key: "sigma", value: "sigma" }, dwdUi("手动 Sigma", "Manual Sigma"))
+      ])),
+      scheduleMode === "auto" || !["steps", "sigma"].includes(scheduleMode) ? h(
+        "div",
+        { className: "tw-cfg-note", style: { lineHeight: 1.7 } },
+        dwdUi(
+          "自动模式仅写入 cfg=1.0 和 spark，不写 steps/knots/shift/sampler，以便 Tela 自动启用权重自带的 8 步 pdd_sigmas。",
+          "Auto mode writes only cfg=1.0 and spark (omits steps/knots/shift/sampler) so Tela activates the checkpoint embedded pdd_sigmas automatically."
+        )
+      ) : scheduleMode === "steps" ? field(dwdUi("步数", "Steps"), h("input", {
+        className: "tw-cfg-input",
+        value: draft.params.steps || "",
+        inputMode: "numeric",
+        placeholder: "8",
+        disabled: saving,
+        onChange: /* @__PURE__ */ __name((event) => setParam("steps", event.target.value), "onChange")
+      })) : field(dwdUi("Sigma 值", "Sigma knots"), h("input", {
+        className: "tw-cfg-input",
+        value: draft.params.knots || "",
+        disabled: saving,
+        onChange: /* @__PURE__ */ __name((event) => setParam("knots", event.target.value), "onChange")
+      }))
+    ) : null;
+    const anyflow2ScheduleBlock = anyflow2Kind ? h(
+      "div",
+      { style: { display: "grid", gap: 8 } },
+      h(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+        h("span", { className: "tw-cfg-note" }, dwdUi("推荐步数：", "Recommended steps:")),
+        ...[4, 6, 8].map((n) => h("button", {
+          key: "af-" + n,
+          type: "button",
+          className: "tw-file-btn",
+          style: {
+            height: 28,
+            padding: "0 10px",
+            fontSize: 12,
+            borderColor: String(draft.params.steps || "4") === String(n) ? c.brand : void 0,
+            color: String(draft.params.steps || "4") === String(n) ? c.brand : void 0
+          },
+          disabled: saving,
+          onClick: /* @__PURE__ */ __name(() => setParam("steps", String(n)), "onClick")
+        }, n + (uiLang === "en" ? " steps" : " 步")))
+      ),
+      h(
+        "div",
+        { className: "tw-cfg-note", style: { lineHeight: 1.7 } },
+        dwdUi(
+          "固定配方：euler · CFG 1.0 · shift 12/3；预设写入 steps 由引擎自动生成 basis 调度（INT4/NVFP4 主模型请使用 branch 模式挂载 AnyFlow2 LoRA，且不可与 Pika/DWD/PDD 头叠用）。",
+          "Fixed recipe: euler · CFG 1.0 · shift 12/3; writes steps so Tela builds the horizon_basis schedule automatically (use :branch on INT4/NVFP4 checkpoints; never stack with Pika/DWD/PDD LoRAs)."
+        )
+      )
+    ) : null;
+    const lightx2vScheduleBlock = lightx2vKind ? h(
+      "div",
+      { style: { display: "grid", gap: 8 } },
+      h(
+        "div",
+        { className: "tw-cfg-note", style: { lineHeight: 1.7 } },
+        dwdUi(
+          "固定配方：euler · CFG 1.0 · shift 6/3 · 官方 8 步 Sigma 曲线（" + LIGHTX2V_KNOTS + "）。",
+          "Fixed recipe: euler · CFG 1.0 · shift 6/3 · official 8-step knots (" + LIGHTX2V_KNOTS + ")."
+        )
+      )
+    ) : null;
+    const pih3ScheduleBlock = pih3Kind ? h(
+      "div",
+      { style: { display: "grid", gap: 8 } },
+      field(dwdUi("pi-H3 步数方案", "pi-H3 step count"), h(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" } },
+        ...[2, 4, 8].map((n) => h(
+          "label",
+          {
+            key: "pih3-step-" + n,
+            style: { display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", color: c.text, fontSize: 12.5 }
+          },
+          h("input", {
+            type: "radio",
+            name: "tw-pih3-step",
+            value: String(n),
+            checked: String(draft.params.steps || "4") === String(n),
+            disabled: saving,
+            accentColor: c.brand,
+            onChange: /* @__PURE__ */ __name(() => setParam("steps", String(n)), "onChange")
+          }),
+          h("span", null, n + (uiLang === "en" ? " steps" : " 步"))
+        ))
+      )),
+      h(
+        "div",
+        { className: "tw-cfg-note", style: { lineHeight: 1.7 } },
+        dwdUi(
+          "固定配方：piflow · CFG 1.0 · shift 12/3；pi-H3 LoRA overlay 强制使用 fold 模式（仅 INT8/BF16 pruned 主模型）并保留 Video VAE。",
+          "Fixed recipe: piflow · CFG 1.0 · shift 12/3; pi-H3 LoRA overlay forces :fold (INT8/BF16 pruned checkpoint only) and keeps the Video VAE."
+        )
+      )
+    ) : null;
     const paramSection = showParams ? h(
       "div",
       { className: "tw-cfg-section" },
@@ -13266,7 +13627,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("div", { className: "tw-cfg-section-hint" }, stepHint)
       ),
       scheduleModeSection,
-      ordinaryH3 ? standardModeReady ? scheduleFieldGrid : null : draft.kind === "dwd" ? dwdStepBlock : draft.kind === "pika" ? pikaScheduleBlock : draft.kind === "latent" ? latentPika ? pikaLatentScheduleBlock : latentH3 ? scheduleFieldGrid : null : scheduleFieldGrid,
+      ordinaryH3 ? standardModeReady ? scheduleFieldGrid : null : fastH3Kind ? fastH3ScheduleBlock : anyflow2Kind ? anyflow2ScheduleBlock : lightx2vKind ? lightx2vScheduleBlock : pih3Kind ? pih3ScheduleBlock : draft.kind === "dwd" ? dwdStepBlock : draft.kind === "pika" ? pikaScheduleBlock : draft.kind === "latent" ? latentPika ? pikaLatentScheduleBlock : latentH3 ? scheduleFieldGrid : null : scheduleFieldGrid,
       sparkField
     ) : null;
     const sigmaInput = h("input", {
@@ -13921,7 +14282,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               onChange: /* @__PURE__ */ __name((event) => changeKind(event.target.value), "onChange")
             }, kinds.map((kind) => h("option", { key: kind.id, value: kind.id }, kind.label)))) : null
           ),
-          kinds.length > 1 ? h("div", { className: "tw-cfg-note" }, isIdeogramDraft ? "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。" : pageId === "image" || pageId === "imgedit" ? "H3-Image 使用 Qwen3-VL-32B 文本编码器 + H3 2D 图片 VAE（图生图额外需要 H3 视频 VAE）。" : pageId === "repaint" ? "Ref2VA 使用 Qwen3-VL-32B 文本编码器 + H3 图片 VAE + 视频 VAE。" : draft.kind === "dwd" ? "Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。" : draft.kind === "latent" ? "二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。" : "Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。") : null
+          kinds.length > 1 ? h("div", { className: "tw-cfg-note" }, isIdeogramDraft ? "Ideogram 4.6 使用 Qwen3-VL-8B 文本编码器 + Flux.2 VAE，不需要 H3 视频 VAE。" : (pageId === "image" || pageId === "imgedit") && draft.kind === "ref2va" ? "Ref2VA 静帧模式使用 Ref2VA 主模型出单帧（默认 25 步 Euler / shift 3/3，挂载 Pika LoRA 时自动走 6 步曲线），默认 4 MP。" : pageId === "image" || pageId === "imgedit" ? "H3-Image 使用 Qwen3-VL-32B（或 2B/4B/8B + Plato Key）文本编码器 + H3 2D 图片 VAE（文生图可留空/auto；图生图额外必填 H3 视频 VAE）。" : pageId === "repaint" ? "Ref2VA 使用 Qwen3-VL-32B 文本编码器 + H3 图片 VAE + 视频 VAE。" : draft.kind === "fasth3" ? "FastH3 Omni 为 8 步 PDD 原生音视频主模型，自动模式下无需手填 steps/knots。" : draft.kind === "anyflow2" ? "AnyFlow 2.0 为 4 步 basis 头 LoRA（可配 INT8/INT4/NVFP4 主模型；INT4/NVFP4 用 branch）。" : draft.kind === "lightx2v" ? "LightX2V 8步使用官方 FL2VA 8 步加速 LoRA 与固定 Sigma 曲线。" : draft.kind === "pih3" ? "pi-H3 1.5（LoRA overlay）保留 Video VAE，强制 fold 应用模式，仅支持 INT8/BF16 pruned FL2VA。" : draft.kind === "dwd" ? "Pi-H3 1.5（DWD）版本使用 DWD Adapter，不使用视频 VAE。" : draft.kind === "latent" ? "二采版本使用 Pika H3 / 其他 H3 的视频模型，并额外需要潜空间放大器；不使用 DWD Adapter。" : "Pika H3 / 其他 H3 使用视频 VAE 和音频 VAE。") : null
         ),
         draft.kind === "latent" ? h(
           "div",
@@ -14965,6 +15326,229 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(renderLongVideoTab, "renderLongVideoTab");
 
+  // src/server/reference-rules.js
+  var ALLOWED_IMAGE_EXTS = Object.freeze([".png", ".jpg", ".jpeg", ".webp", ".bmp"]);
+  var ALLOWED_VIDEO_EXTS = Object.freeze([".mp4", ".mov", ".mkv", ".webm", ".avi"]);
+  var ALLOWED_AUDIO_EXTS = Object.freeze([".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac"]);
+  var WINDOW_SCOPE_MAX_INDEX = 63;
+  var REMAKE_DURATION_TOLERANCE_SEC = 0;
+  function fileExt(filePath) {
+    const raw = String(filePath || "").trim();
+    const base = raw.split(/[\\/]/).pop() || "";
+    const dot = base.lastIndexOf(".");
+    if (dot <= 0) return "";
+    return base.slice(dot).toLowerCase();
+  }
+  __name(fileExt, "fileExt");
+  function classifyRefMediaExt(filePath) {
+    const ext = fileExt(filePath);
+    if (!ext) return "";
+    if (ALLOWED_IMAGE_EXTS.includes(ext)) return "image";
+    if (ALLOWED_VIDEO_EXTS.includes(ext)) return "video";
+    if (ALLOWED_AUDIO_EXTS.includes(ext)) return "audio";
+    return "";
+  }
+  __name(classifyRefMediaExt, "classifyRefMediaExt");
+  function roundUpH3Frames(rawFrames) {
+    const n = Number(rawFrames);
+    if (!Number.isFinite(n) || n <= 1) return 1;
+    const frames = Math.floor(n);
+    return frames + (5 - frames % 17 + 17) % 17;
+  }
+  __name(roundUpH3Frames, "roundUpH3Frames");
+  function checkRemakeGuideDuration({ targetFrames, guideDurationSec, toleranceSec = REMAKE_DURATION_TOLERANCE_SEC } = {}) {
+    const frames = Number(targetFrames);
+    const duration = Number(guideDurationSec);
+    const requiredFrames = frames > 1 ? roundUpH3Frames(frames) : 5;
+    const requiredSec = requiredFrames / 24;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return { ok: false, requiredFrames, requiredSec, error: `引导视频时长无效，无法覆盖目标 ${requiredFrames} 帧（约 ${requiredSec.toFixed(2)} 秒）` };
+    }
+    const ok = duration + toleranceSec >= requiredSec;
+    return {
+      ok,
+      requiredFrames,
+      requiredSec,
+      error: ok ? "" : `引导视频时长不足：目标 ${requiredFrames} 帧需要约 ${requiredSec.toFixed(2)} 秒，当前仅 ${duration.toFixed(2)} 秒`
+    };
+  }
+  __name(checkRemakeGuideDuration, "checkRemakeGuideDuration");
+  function hasForbiddenModifierChar(text) {
+    for (let i = 0; i < text.length; i += 1) {
+      const code = text.charCodeAt(i);
+      if (code < 32 || code === 127 || text[i] === ":" || text[i] === "/" || text[i] === "\\") return true;
+    }
+    return false;
+  }
+  __name(hasForbiddenModifierChar, "hasForbiddenModifierChar");
+  function normalizeRefWindowSpec(raw) {
+    let text = String(raw === void 0 || raw === null ? "" : raw).trim();
+    if (!text) return { normalized: "", error: "" };
+    if (hasForbiddenModifierChar(text)) {
+      return { normalized: "", error: "参考窗口范围包含非法字符（不能包含 : / \\）" };
+    }
+    if (text.startsWith("w") || text.startsWith("W")) text = text.slice(1);
+    text = text.replace(/\.\./g, "-");
+    if (!text || !/^[0-9,-]+$/.test(text)) {
+      return { normalized: "", error: "参考窗口范围格式不正确：示例 0-2 或 0,2,4" };
+    }
+    let hasAny = false;
+    for (const part of text.split(",")) {
+      const seg = part.trim();
+      if (!seg) return { normalized: "", error: "参考窗口范围格式不正确：不能有空项" };
+      if (seg.includes("-")) {
+        const bounds = seg.split("-");
+        if (bounds.length !== 2 || !/^\d+$/.test(bounds[0]) || !/^\d+$/.test(bounds[1])) {
+          return { normalized: "", error: "参考窗口范围格式不正确：区间应写为 起-止（如 0-2）" };
+        }
+        const start = Number(bounds[0]);
+        const end = Number(bounds[1]);
+        if (start > end || start < 0 || end > WINDOW_SCOPE_MAX_INDEX) {
+          return { normalized: "", error: `参考窗口索引必须满足 0 <= 起 <= 止 <= ${WINDOW_SCOPE_MAX_INDEX}` };
+        }
+        hasAny = true;
+      } else {
+        const idx = Number(seg);
+        if (!/^\d+$/.test(seg) || idx < 0 || idx > WINDOW_SCOPE_MAX_INDEX) {
+          return { normalized: "", error: `参考窗口索引必须在 0 到 ${WINDOW_SCOPE_MAX_INDEX} 之间` };
+        }
+        hasAny = true;
+      }
+    }
+    if (!hasAny) return { normalized: "", error: "参考窗口范围不能为空" };
+    return { normalized: text, error: "" };
+  }
+  __name(normalizeRefWindowSpec, "normalizeRefWindowSpec");
+  function validateRefSizeModifier(raw, mediaKind) {
+    const text = String(raw === void 0 || raw === null ? "" : raw).trim();
+    if (!text) return { normalized: "", error: "" };
+    if (mediaKind === "audio") {
+      return { normalized: "", error: "音频参考不支持尺寸修饰符（size）" };
+    }
+    if (hasForbiddenModifierChar(text)) {
+      return { normalized: "", error: "参考尺寸修饰符包含非法字符（不能包含 : / \\）" };
+    }
+    const low = text.toLowerCase();
+    if (low === "match" || low === "max") {
+      if (mediaKind !== "image") {
+        return { normalized: "", error: "match 和 max 仅适用于图片参考（视频请使用如 0.5mp）" };
+      }
+      return { normalized: low, error: "" };
+    }
+    const mpMatch = /^((?:\d+(?:\.\d*)?|\.\d+))mp$/i.exec(text);
+    if (mpMatch) {
+      const mp = Number(mpMatch[1]);
+      if (!Number.isFinite(mp) || !(mp > 0)) {
+        return { normalized: "", error: "参考尺寸 mp 值必须为正数（如 0.5mp）" };
+      }
+      return { normalized: text.toLowerCase(), error: "" };
+    }
+    const whMatch = /^(\d{1,6})x(\d{1,6})$/i.exec(text);
+    if (whMatch) {
+      if (mediaKind === "video") {
+        return { normalized: "", error: "视频参考仅支持 <小数>mp 尺寸修饰符，不支持 WxH" };
+      }
+      const w = Number(whMatch[1]);
+      const h2 = Number(whMatch[2]);
+      if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h2) || w <= 0 || h2 <= 0) {
+        return { normalized: "", error: "参考尺寸 WxH 必须为正整数" };
+      }
+      return { normalized: `${w}x${h2}`, error: "" };
+    }
+    return {
+      normalized: "",
+      error: mediaKind === "video" ? "视频参考尺寸格式不正确：示例 0.5mp" : "图片参考尺寸格式不正确：支持 0.5mp、512x512、match 或 max"
+    };
+  }
+  __name(validateRefSizeModifier, "validateRefSizeModifier");
+  function parsePinsSpec(raw) {
+    const text = String(raw === void 0 || raw === null ? "" : raw).trim();
+    if (!text) return { values: [], normalized: "", error: "" };
+    const low = text.toLowerCase();
+    if (low === "none" || low === "off") return { values: [], normalized: "", error: "" };
+    const tokens = low.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+    const values = [];
+    for (const tok of tokens) {
+      if (tok === "none" || tok === "off" || tok === "-" || tok === "x") {
+        values.push(-1);
+        continue;
+      }
+      if (!/^[+-]?\d+$/.test(tok)) {
+        return { values: [], normalized: "", error: `pins 格式不正确：无法识别「${tok}」（请输入 >= 0 的帧号或 none）` };
+      }
+      const idx = Number(tok);
+      if (!Number.isSafeInteger(idx) || idx < 0) {
+        return { values: [], normalized: "", error: "pins 帧号必须大于等于 0，跳过某张参考图请填写 none（不能写 -1）" };
+      }
+      values.push(idx);
+    }
+    const normalized = values.map((v) => v < 0 ? "none" : String(v)).join(",");
+    return { values, normalized, error: "" };
+  }
+  __name(parsePinsSpec, "parsePinsSpec");
+  function validatePinsSpec({
+    rawPins,
+    imageRefs = [],
+    frames = 362,
+    hasFirst = false,
+    hasLast = false,
+    facefix = false,
+    remake = false
+  } = {}) {
+    const parsed = parsePinsSpec(rawPins);
+    if (parsed.error) return { ok: false, normalized: "", values: [], error: parsed.error };
+    if (!parsed.values.length) return { ok: true, normalized: "", values: [], error: "" };
+    if (facefix) {
+      return { ok: false, normalized: "", values: [], error: "facefix 不能与 pins 同时使用" };
+    }
+    const numFrames = Number(frames);
+    const gFrames = numFrames === 1 ? 1 : numFrames > 1 ? roundUpH3Frames(numFrames) : 73;
+    if (gFrames < 5) {
+      return { ok: false, normalized: "", values: [], error: "pins 仅支持视频生成（帧数至少为 5）" };
+    }
+    const pics = Array.isArray(imageRefs) ? imageRefs : [];
+    if (parsed.values.length !== pics.length) {
+      return {
+        ok: false,
+        normalized: "",
+        values: [],
+        error: `pins 数量（${parsed.values.length}）必须与参考图数量（${pics.length}，含仅文本参考）一致`
+      };
+    }
+    const seen = /* @__PURE__ */ new Set();
+    let pinnedCount = 0;
+    for (let i = 0; i < parsed.values.length; i += 1) {
+      const pin = parsed.values[i];
+      const pic = pics[i];
+      if (pin >= gFrames) {
+        return { ok: false, normalized: "", values: [], error: `pins 帧号 ${pin} 超出输出帧数范围 [0, ${gFrames})` };
+      }
+      if (pic && pic.promptOnly && pin >= 0) {
+        return { ok: false, normalized: "", values: [], error: `第 ${i + 1} 张参考图已设为仅文本提示（prompt_only），对应的 pins 必须填写 none` };
+      }
+      if (pic && pic.promptOnly && remake) {
+        return { ok: false, normalized: "", values: [], error: "Remake 模式不支持仅文本提示参考图（prompt_only）" };
+      }
+      if (pin < 0) continue;
+      if (hasFirst && pin === 0) {
+        return { ok: false, normalized: "", values: [], error: "pins 帧号 0 与首帧（first_frame）冲突" };
+      }
+      if (hasLast && pin === gFrames - 1) {
+        return { ok: false, normalized: "", values: [], error: `pins 帧号 ${pin} 与尾帧（last_frame）冲突` };
+      }
+      if (seen.has(pin)) {
+        return { ok: false, normalized: "", values: [], error: `pins 存在重复帧号 ${pin}` };
+      }
+      seen.add(pin);
+      pinnedCount += 1;
+    }
+    if (pinnedCount === 0) {
+      return { ok: false, normalized: "", values: [], error: "pins 不能全部为 none（如需不钉帧请直接留空）" };
+    }
+    return { ok: true, normalized: parsed.normalized, values: parsed.values, error: "" };
+  }
+  __name(validatePinsSpec, "validatePinsSpec");
+
   // src/client/tabs/shot-tab.js
   function createShotTabRenderers(ctx) {
     const {
@@ -15007,10 +15591,34 @@ You can let the plugin move the path and save, or continue saving with the curre
       const busyMode = promptBusy && promptBusy.shotId === shot.id ? promptBusy.mode : null;
       const stored = undoMap[shot.id];
       const canUndo = typeof stored === "string";
-      const refKeys = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"];
-      const audioKeys = ["audio1", "audio2", "audio3", "audio4"];
+      const refKeys = REFERENCE_SLOT_KEYS;
+      const baseRefKeys = refKeys.slice(0, 9);
+      const extraRefKeys = refKeys.slice(9);
+      const audioKeys = AUDIO_SLOT_KEYS;
+      const baseAudioKeys = audioKeys.slice(0, 4);
+      const extraAudioKeys = audioKeys.slice(4);
       const refUsed = refKeys.filter((key) => shot[key]).length;
+      const extraRefUsed = extraRefKeys.filter((key) => shot[key]).length;
       const audioUsed = audioKeys.filter((key) => shot[key]).length;
+      const extraAudioUsed = extraAudioKeys.filter((key) => shot[key]).length;
+      const refMods = shot.refMods && typeof shot.refMods === "object" ? shot.refMods : {};
+      const updateRefMod = /* @__PURE__ */ __name((key, patch) => {
+        const prev = refMods[key] && typeof refMods[key] === "object" ? refMods[key] : {};
+        patchShot(shot.id, { refMods: Object.assign({}, refMods, { [key]: Object.assign({}, prev, patch) }) });
+      }, "updateRefMod");
+      const imageRefItems = refKeys.map((key) => {
+        const filePath = shot[key];
+        if (!filePath || isVideoPath(filePath)) return null;
+        const mod = refMods[key] || {};
+        return { path: filePath, promptOnly: Boolean(mod.promptOnly) };
+      }).filter(Boolean);
+      const pinsCheck = String(shot.pins || "").trim() ? validatePinsSpec({
+        rawPins: shot.pins,
+        imageRefs: imageRefItems,
+        frames,
+        hasFirst: Boolean(shot.first),
+        hasLast: Boolean(shot.last)
+      }) : { ok: true, error: "" };
       const promptGroup = mode === "ref" ? "ref" : "fl";
       const promptProfile = activePromptProfile(promptGroup);
       const promptProfiles = promptProfilesForGroup(promptGroup);
@@ -15086,11 +15694,93 @@ You can let the plugin move the path and save, or continue saving with the curre
         value,
         disabled: value === "forced" && !referenceMap.forcedAllowed
       }, label)));
-      const refFields = refKeys.map((key) => h(
+      const renderRefField = /* @__PURE__ */ __name((key) => {
+        const file = shot[key];
+        const mod = refMods[key] || {};
+        const mediaKind = file ? classifyRefMediaExt(file) : "";
+        const szErr = file && mod.size ? validateRefSizeModifier(mod.size, mediaKind || "image").error : "";
+        const winErr = file && mod.window ? normalizeRefWindowSpec(mod.window).error : "";
+        return h(
+          "div",
+          { key, style: { minWidth: 0, display: "grid", gap: 4 } },
+          imageField(shot, key, refLabels[key], { fill: true }),
+          file ? h(
+            "details",
+            {
+              open: Boolean(mod.size || mod.window || mod.promptOnly || szErr || winErr),
+              style: { fontSize: 10.5, color: c.text2 }
+            },
+            h(
+              "summary",
+              { style: { cursor: "pointer", userSelect: "none" } },
+              uiLang === "en" ? "Ref modifiers" : "参考修饰符"
+            ),
+            h(
+              "div",
+              { style: { display: "grid", gap: 4, marginTop: 4, padding: 6, borderRadius: 6, background: c.layer1, border: "1px solid " + c.border } },
+              h("input", {
+                value: mod.size || "",
+                placeholder: mediaKind === "video" ? "size: 0.5mp" : "size: 0.5mp / match / max",
+                onChange: /* @__PURE__ */ __name((e) => updateRefMod(key, { size: e.target.value }), "onChange"),
+                style: { width: "100%", boxSizing: "border-box", padding: "3px 6px", borderRadius: 5, fontSize: 10.5, border: "1px solid " + c.borderStrong, background: c.layer2, color: c.text }
+              }),
+              h("input", {
+                value: mod.window || "",
+                placeholder: uiLang === "en" ? "window: e.g. 0-2" : "窗口 window：如 0-2",
+                onChange: /* @__PURE__ */ __name((e) => updateRefMod(key, { window: e.target.value }), "onChange"),
+                style: { width: "100%", boxSizing: "border-box", padding: "3px 6px", borderRadius: 5, fontSize: 10.5, border: "1px solid " + c.borderStrong, background: c.layer2, color: c.text }
+              }),
+              h(
+                "label",
+                { style: { display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer" } },
+                h("input", {
+                  type: "checkbox",
+                  checked: Boolean(mod.promptOnly),
+                  onChange: /* @__PURE__ */ __name((e) => updateRefMod(key, { promptOnly: e.target.checked }), "onChange"),
+                  style: { margin: 0, accentColor: c.brand }
+                }),
+                h("span", null, uiLang === "en" ? "Prompt only (:prompt)" : "仅文本参考（:prompt）")
+              ),
+              szErr || winErr ? h("div", { style: { color: c.error, lineHeight: 1.4 } }, szErr || winErr) : null
+            )
+          ) : null
+        );
+      }, "renderRefField");
+      const refFields = baseRefKeys.map(renderRefField);
+      const extraRefFields = extraRefKeys.map(renderRefField);
+      const pinsBar = mode === "ref" || refUsed > 0 ? h(
         "div",
-        { key, style: { minWidth: 0 } },
-        imageField(shot, key, refLabels[key], { fill: true })
-      ));
+        {
+          style: { display: "grid", gap: 4, marginTop: 4 }
+        },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11 } },
+          h("span", { style: { color: c.text2 } }, "pins"),
+          h("input", {
+            value: shot.pins || "",
+            placeholder: uiLang === "en" ? "e.g. 0,none (1 per image ref)" : "钉帧，如 0,none（数量须与参考图一致）",
+            onChange: /* @__PURE__ */ __name((e) => patchShot(shot.id, { pins: e.target.value }), "onChange"),
+            style: { flex: "1 1 160px", minWidth: 0, padding: "4px 8px", borderRadius: 6, fontSize: 11, border: "1px solid " + (pinsCheck.ok ? c.borderStrong : c.error), background: c.layer1, color: c.text }
+          })
+        ),
+        pinsCheck.ok ? null : h("div", { style: { fontSize: 10.5, color: c.error, lineHeight: 1.5 } }, pinsCheck.error)
+      ) : null;
+      const renderAudioSlot = /* @__PURE__ */ __name((key) => h(AudioSlot, {
+        key,
+        file: shot[key],
+        label: audioLabels[key].label,
+        tag: audioLabels[key].tag,
+        onFile: /* @__PURE__ */ __name((picked) => acceptAudio(picked, { shotId: shot.id, field: key }), "onFile"),
+        onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [key]: "" }), "onClear"),
+        onPlay: /* @__PURE__ */ __name(() => setPlaying({
+          name: pathName(shot[key]),
+          url: API + "/clip?path=" + encodeURIComponent(shot[key]),
+          audio: true,
+          saved: true,
+          path: shot[key]
+        }), "onPlay")
+      }), "renderAudioSlot");
       const accent = mode === "fl" ? "#4f8cff" : "#a855f7";
       const generationSummary = (modelPages[mode] || {}).summary || {};
       const latentActive = generationSummary.kind === "latent";
@@ -15199,7 +15889,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 { style: { fontSize: 12, color: accent, fontWeight: 600 } },
                 "参考图（Ref2VA） · 已放 " + refUsed + " 张"
               ),
-              // Nine references read as a 3×3 block; one long row looked wrong.
+              // Nine references read as a 3×3 block; slots 10..16 expand cleanly below.
               h(
                 "div",
                 {
@@ -15207,6 +15897,50 @@ You can let the plugin move the path and save, or continue saving with the curre
                 },
                 mode === "fl" ? [imageField(shot, "first", "首帧（可选）", { fill: true }), imageField(shot, "last", "尾帧（可选）", { fill: true })] : refFields
               ),
+              mode === "ref" ? h(
+                "details",
+                {
+                  open: extraRefUsed > 0,
+                  style: { fontSize: 11, color: c.text2 }
+                },
+                h(
+                  "summary",
+                  { style: { cursor: "pointer", userSelect: "none" } },
+                  uiLang === "en" ? "More reference slots (10–16, " + extraRefUsed + " used)" : "更多参考槽（10–16，已放 " + extraRefUsed + " 个）"
+                ),
+                h("div", { className: "tw-ref-grid", style: { marginTop: 8 } }, extraRefFields)
+              ) : null,
+              mode === "fl" ? h(
+                "details",
+                {
+                  open: refUsed > 0 || audioUsed > 0,
+                  style: { fontSize: 11, color: c.text2, marginTop: 4 }
+                },
+                h(
+                  "summary",
+                  { style: { cursor: "pointer", userSelect: "none" } },
+                  uiLang === "en" ? "Optional refs & audio (FL2VA, " + (refUsed + audioUsed) + " used)" : "附加参考素材 / 音频（FL2VA 可选，已放 " + (refUsed + audioUsed) + " 项）"
+                ),
+                h(
+                  "div",
+                  { style: { display: "grid", gap: 8, marginTop: 8 } },
+                  h("div", {
+                    style: {
+                      fontSize: 10.5,
+                      lineHeight: 1.55,
+                      color: c.warn,
+                      padding: "6px 8px",
+                      borderRadius: 6,
+                      background: "color-mix(in srgb, " + c.warn + " 10%, transparent)",
+                      border: "1px solid color-mix(in srgb, " + c.warn + " 30%, transparent)"
+                    }
+                  }, uiLang === "en" ? "Known Tela 0.6.1 serve limit: HTTP image refs (job.refs) may hit a shared/exclusive ledger lock conflict. first_frame / last_frame are unaffected." : "已知上游边界：Tela 0.6.1 serve 模式携带图片参考（job.refs）可能触发共享账本锁升级冲突；首尾帧 first_frame / last_frame 不受影响。"),
+                  h("div", { className: "tw-ref-grid" }, refFields),
+                  extraRefUsed > 0 ? h("div", { className: "tw-ref-grid" }, extraRefFields) : null,
+                  h("div", { className: "tw-audio-grid" }, baseAudioKeys.map(renderAudioSlot))
+                )
+              ) : null,
+              pinsBar,
               mode === "ref" && !showAudioPanel ? h(
                 "div",
                 {
@@ -15276,24 +16010,19 @@ You can let the plugin move the path and save, or continue saving with the curre
                   padding: "6px 8px"
                 }
               }, audioNumberingNote) : null,
+              h("div", { className: "tw-audio-grid" }, baseAudioKeys.map(renderAudioSlot)),
               h(
-                "div",
-                { className: "tw-audio-grid" },
-                audioKeys.map((key) => h(AudioSlot, {
-                  key,
-                  file: shot[key],
-                  label: audioLabels[key].label,
-                  tag: audioLabels[key].tag,
-                  onFile: /* @__PURE__ */ __name((picked) => acceptAudio(picked, { shotId: shot.id, field: key }), "onFile"),
-                  onClear: /* @__PURE__ */ __name(() => patchShot(shot.id, { [key]: "" }), "onClear"),
-                  onPlay: /* @__PURE__ */ __name(() => setPlaying({
-                    name: pathName(shot[key]),
-                    url: API + "/clip?path=" + encodeURIComponent(shot[key]),
-                    audio: true,
-                    saved: true,
-                    path: shot[key]
-                  }), "onPlay")
-                }))
+                "details",
+                {
+                  open: extraAudioUsed > 0,
+                  style: { fontSize: 11, color: c.text2 }
+                },
+                h(
+                  "summary",
+                  { style: { cursor: "pointer", userSelect: "none" } },
+                  uiLang === "en" ? "More audio slots (5–16, " + extraAudioUsed + " used)" : "更多音频槽（5–16，已放 " + extraAudioUsed + " 个）"
+                ),
+                h("div", { className: "tw-audio-grid", style: { marginTop: 8 } }, extraAudioKeys.map(renderAudioSlot))
               ),
               h(
                 "div",
@@ -16192,6 +16921,190 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/tabs/image-tab.js
   var import_react15 = __toESM(require_react(), 1);
+
+  // src/server/ideogram-rules.js
+  var IDEOGRAM_ALIGN = 16;
+  var IDEOGRAM_MIN_SIDE = 256;
+  var IDEOGRAM_MAX_SIDE = 8192;
+  var IDEOGRAM_MAX_AREA = 4096 * 4096;
+  var IDEOGRAM_MAX_ASPECT = 6;
+  var IDEOGRAM_REF_MAX_TOKENS = 20480;
+  var H3_SIZE_ALIGN = 32;
+  var IDEOGRAM_MESSAGES = Object.freeze({
+    badSizeFormat: "尺寸格式不正确：应为 宽x高（例如 1024x1024）",
+    notMultiple16: "Ideogram 4.6 要求宽高为 16 的倍数",
+    outOfRangeSide: "Ideogram 4.6 要求短边 >= 256 且长边 <= 8192",
+    maxArea: "Ideogram 4.6 要求总像素不超过 4096x4096（16.77 MP）",
+    maxAspect: "Ideogram 4.6 要求宽高比不超过 6:1",
+    refTokensExceeded: "Ideogram 4.6 参考图总 token 预算超过上限 20480",
+    h3NotMultiple32: "H3 模型要求输出宽高为 32 的正整数倍",
+    snapbackNoRefs: "未添加参考图，snapback 不会生效",
+    snapbackCanvas: "使用底图 canvas 重绘时，snapback 不会生效",
+    snapbackMismatch: "输出尺寸与第一张参考图原始尺寸不一致，snapback 将静默失效"
+  });
+  function parseSizePair(raw) {
+    const text = String(raw === void 0 || raw === null ? "" : raw).trim().replace(/[×✕✖＊*]/g, "x");
+    if (!text) return null;
+    const m = /^(\d{1,6})x(\d{1,6})$/i.exec(text);
+    if (!m) return null;
+    const width = Number(m[1]);
+    const height = Number(m[2]);
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) return null;
+    return { width, height };
+  }
+  __name(parseSizePair, "parseSizePair");
+  function snapIdeogramRefDims(width, height) {
+    const w = Number(width);
+    const h2 = Number(height);
+    if (!Number.isFinite(w) || !Number.isFinite(h2) || w <= 0 || h2 <= 0) return null;
+    const area = w * h2;
+    const scale = Math.min(1, Math.sqrt(IDEOGRAM_MAX_AREA / area));
+    const nw = Math.max(32, Math.floor(Math.floor(w * scale) / 32) * 32);
+    const nh = Math.max(32, Math.floor(Math.floor(h2 * scale) / 32) * 32);
+    return { width: nw, height: nh };
+  }
+  __name(snapIdeogramRefDims, "snapIdeogramRefDims");
+  function ideogramRefTokens(refDims) {
+    let total = 0;
+    const perRef = [];
+    for (const dim of Array.isArray(refDims) ? refDims : []) {
+      if (!dim || !(Number(dim.width) > 0) || !(Number(dim.height) > 0)) continue;
+      const snapped = snapIdeogramRefDims(dim.width, dim.height);
+      if (!snapped) continue;
+      const tokens = snapped.width / 32 * (snapped.height / 32);
+      perRef.push({ width: snapped.width, height: snapped.height, tokens });
+      total += tokens;
+    }
+    return { total, perRef };
+  }
+  __name(ideogramRefTokens, "ideogramRefTokens");
+  function suggestIdeogramSize(width, height) {
+    const w = Number(width);
+    const h2 = Number(height);
+    if (!Number.isFinite(w) || !Number.isFinite(h2) || w <= 0 || h2 <= 0) return null;
+    let rw = w;
+    let rh = h2;
+    const maxDim = Math.max(rw, rh);
+    const minDim = Math.min(rw, rh);
+    if (minDim > 0 && maxDim / minDim > IDEOGRAM_MAX_ASPECT) {
+      if (rw >= rh) rw = rh * IDEOGRAM_MAX_ASPECT;
+      else rh = rw * IDEOGRAM_MAX_ASPECT;
+    }
+    if (Math.max(rw, rh) > IDEOGRAM_MAX_SIDE) {
+      const s = IDEOGRAM_MAX_SIDE / Math.max(rw, rh);
+      rw *= s;
+      rh *= s;
+    }
+    if (rw * rh > IDEOGRAM_MAX_AREA) {
+      const s = Math.sqrt(IDEOGRAM_MAX_AREA / (rw * rh));
+      rw *= s;
+      rh *= s;
+    }
+    if (Math.min(rw, rh) < IDEOGRAM_MIN_SIDE) {
+      const s = IDEOGRAM_MIN_SIDE / Math.min(rw, rh);
+      rw *= s;
+      rh *= s;
+    }
+    let sw = Math.max(IDEOGRAM_MIN_SIDE, Math.min(IDEOGRAM_MAX_SIDE, Math.round(rw / IDEOGRAM_ALIGN) * IDEOGRAM_ALIGN));
+    let sh = Math.max(IDEOGRAM_MIN_SIDE, Math.min(IDEOGRAM_MAX_SIDE, Math.round(rh / IDEOGRAM_ALIGN) * IDEOGRAM_ALIGN));
+    while (sw * sh > IDEOGRAM_MAX_AREA && Math.max(sw, sh) > IDEOGRAM_MIN_SIDE) {
+      if (sw >= sh) sw -= IDEOGRAM_ALIGN;
+      else sh -= IDEOGRAM_ALIGN;
+    }
+    return { width: sw, height: sh, text: `${sw}x${sh}` };
+  }
+  __name(suggestIdeogramSize, "suggestIdeogramSize");
+  function validateIdeogramGeometry({ width, height, refDims = [], checkSize = true } = {}) {
+    const errors = [];
+    let suggestedSize = null;
+    if (checkSize) {
+      const w = Number(width);
+      const h2 = Number(height);
+      if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h2) || w <= 0 || h2 <= 0) {
+        errors.push(IDEOGRAM_MESSAGES.badSizeFormat);
+      } else {
+        const minSide = Math.min(w, h2);
+        const maxSide = Math.max(w, h2);
+        if (w % IDEOGRAM_ALIGN !== 0 || h2 % IDEOGRAM_ALIGN !== 0) {
+          errors.push(`${IDEOGRAM_MESSAGES.notMultiple16}（当前 ${w}x${h2}）`);
+        }
+        if (minSide < IDEOGRAM_MIN_SIDE || maxSide > IDEOGRAM_MAX_SIDE) {
+          errors.push(`${IDEOGRAM_MESSAGES.outOfRangeSide}（当前 ${w}x${h2}）`);
+        }
+        if (w * h2 > IDEOGRAM_MAX_AREA) {
+          errors.push(`${IDEOGRAM_MESSAGES.maxArea}（当前 ${w}x${h2}，${(w * h2 / 1e6).toFixed(2)} MP）`);
+        }
+        if (minSide > 0 && maxSide > IDEOGRAM_MAX_ASPECT * minSide) {
+          errors.push(`${IDEOGRAM_MESSAGES.maxAspect}（当前 ${(maxSide / minSide).toFixed(2)}:1）`);
+        }
+        if (errors.length) suggestedSize = suggestIdeogramSize(w, h2);
+      }
+    }
+    const { total: tokenCount, perRef } = ideogramRefTokens(refDims);
+    if (tokenCount > IDEOGRAM_REF_MAX_TOKENS) {
+      errors.push(`${IDEOGRAM_MESSAGES.refTokensExceeded}（当前约 ${tokenCount}，请减少参考图或降低分辨率）`);
+    }
+    return {
+      ok: errors.length === 0,
+      errors,
+      tokenCount,
+      maxTokens: IDEOGRAM_REF_MAX_TOKENS,
+      perRef,
+      suggestedSize
+    };
+  }
+  __name(validateIdeogramGeometry, "validateIdeogramGeometry");
+  function validateH3ImageSize(rawSize) {
+    const text = String(rawSize === void 0 || rawSize === null ? "" : rawSize).trim();
+    if (!text) return { ok: true, error: "", width: 0, height: 0, suggestedSize: null };
+    const pair = parseSizePair(text);
+    if (!pair) return { ok: false, error: IDEOGRAM_MESSAGES.badSizeFormat, width: 0, height: 0, suggestedSize: null };
+    if (pair.width % H3_SIZE_ALIGN !== 0 || pair.height % H3_SIZE_ALIGN !== 0) {
+      const sw = Math.max(H3_SIZE_ALIGN, Math.round(pair.width / H3_SIZE_ALIGN) * H3_SIZE_ALIGN);
+      const sh = Math.max(H3_SIZE_ALIGN, Math.round(pair.height / H3_SIZE_ALIGN) * H3_SIZE_ALIGN);
+      return {
+        ok: false,
+        error: `${IDEOGRAM_MESSAGES.h3NotMultiple32}（当前 ${pair.width}x${pair.height}，建议 ${sw}x${sh}）`,
+        width: pair.width,
+        height: pair.height,
+        suggestedSize: { width: sw, height: sh, text: `${sw}x${sh}` }
+      };
+    }
+    return { ok: true, error: "", width: pair.width, height: pair.height, suggestedSize: null };
+  }
+  __name(validateH3ImageSize, "validateH3ImageSize");
+  function analyzeSnapback({ enabled = true, hasCanvas = false, firstRefDims = null, targetWidth = 0, targetHeight = 0 } = {}) {
+    const isOn = Boolean(enabled);
+    if (!isOn) {
+      return { active: false, silentNoop: false, reason: "", targetSize: "" };
+    }
+    if (hasCanvas) {
+      return { active: false, silentNoop: true, reason: IDEOGRAM_MESSAGES.snapbackCanvas, targetSize: "" };
+    }
+    const rw = firstRefDims ? Number(firstRefDims.width) : 0;
+    const rh = firstRefDims ? Number(firstRefDims.height) : 0;
+    if (!(rw > 0) || !(rh > 0)) {
+      return { active: false, silentNoop: false, reason: "", targetSize: "" };
+    }
+    const targetSize = `${rw}x${rh}`;
+    const tw = Number(targetWidth);
+    const th = Number(targetHeight);
+    if (!(tw > 0) || !(th > 0)) {
+      return { active: true, silentNoop: false, reason: "", targetSize };
+    }
+    if (tw === rw && th === rh) {
+      return { active: true, silentNoop: false, reason: "", targetSize };
+    }
+    return {
+      active: false,
+      silentNoop: true,
+      reason: `${IDEOGRAM_MESSAGES.snapbackMismatch}（当前 ${tw}x${th}，首图 ${rw}x${rh}）`,
+      targetSize
+    };
+  }
+  __name(analyzeSnapback, "analyzeSnapback");
+
+  // src/client/tabs/image-tab.js
   function createImageTabRenderers(ctx) {
     const {
       acceptRedrawBase,
@@ -16464,6 +17377,21 @@ You can let the plugin move the path and save, or continue saving with the curre
       const editRatio = isEdit ? modeAspect === "auto" ? firstEditDims ? [firstEditDims.w, firstEditDims.h] : null : RATIO_MAP[modeAspect] || RATIO_MAP["1:1"] : null;
       const solved = isRedraw ? null : solveSize(isEdit ? editRatio || RATIO_MAP["1:1"] : RATIO_MAP[modeAspect] || RATIOS[2][1], modeMP);
       const sizeValue = solved ? solved.w + "x" + solved.h : "";
+      const editRefDims = isEdit ? editFilled.map((p) => {
+        const d = imageEditDims[p];
+        return d && d.w > 0 && d.h > 0 ? { width: d.w, height: d.h } : null;
+      }).filter(Boolean) : [];
+      const liveGeo = !isRedraw && solved ? isIdeogramActive ? validateIdeogramGeometry({ width: solved.w, height: solved.h, refDims: editRefDims, checkSize: true }) : (() => {
+        const h3 = validateH3ImageSize(sizeValue);
+        return { ok: h3.ok, errors: h3.ok ? [] : [h3.error], tokenCount: 0, maxTokens: 0, suggestedSize: h3.suggestedSize };
+      })() : null;
+      const liveSnapback = isEdit && isIdeogramActive ? analyzeSnapback({
+        enabled: Boolean(imageEditSnapback),
+        hasCanvas: false,
+        firstRefDims: firstEditDims ? { width: firstEditDims.w, height: firstEditDims.h } : null,
+        targetWidth: solved ? solved.w : 0,
+        targetHeight: solved ? solved.h : 0
+      }) : null;
       const imageSizePending = isEdit && modeAspect === "auto" && editFilled.length > 0 && !firstEditDims;
       const sourceReady = isText ? true : isEdit ? editFilled.length > 0 && !imageSizePending : Boolean(imageSource);
       const actionLabel = isText ? "生成图片" : isEdit ? "开始改图" : "开始重绘";
@@ -16652,7 +17580,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "div",
               { style: { fontSize: 11.5, color: c.text2 } },
-              isText ? (isIdeogramActive ? "Ideogram 4.6" : "MiniMax-H3-Image") + " · 结果自动保存到输出目录的 image 文件夹" : isEdit ? (isIdeogramActive ? "Ideogram 4.6" : "MiniMax-H3-Image") + " · 参考图改图 · 结果自动保存到输出目录的 image 文件夹" : (isIdeogramActive ? "Ideogram 4.6" : "Ref2VA") + " · 底图重绘 · 结果自动保存到输出目录的 image 文件夹"
+              isText ? (isIdeogramActive ? "Ideogram 4.6" : activeImageKind === "ref2va" ? "Ref2VA" : "MiniMax-H3-Image") + " · 结果自动保存到输出目录的 image 文件夹" : isEdit ? (isIdeogramActive ? "Ideogram 4.6" : activeImageKind === "ref2va" ? "Ref2VA" : "MiniMax-H3-Image") + " · 参考图改图 · 结果自动保存到输出目录的 image 文件夹" : (isIdeogramActive ? "Ideogram 4.6" : "Ref2VA") + " · 底图重绘 · 结果自动保存到输出目录的 image 文件夹"
             ),
             h("div", { style: { flex: 1 } }),
             h("button", {
@@ -17098,6 +18026,61 @@ You can let the plugin move the path and save, or continue saving with the curre
               h("span", null, "背景锁定（Snapback）")
             ) : null
           ),
+          !isRedraw && liveGeo && !liveGeo.ok ? h(
+            "div",
+            {
+              style: {
+                fontSize: 11.5,
+                color: c.error,
+                padding: "6px 10px",
+                borderRadius: 8,
+                background: "color-mix(in srgb, " + c.error + " 10%, transparent)",
+                border: "1px solid color-mix(in srgb, " + c.error + " 30%, transparent)",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap"
+              }
+            },
+            h(
+              "span",
+              { style: { flex: "1 1 200px" } },
+              liveGeo.errors.join(uiLang === "en" ? "; " : "；") + (liveGeo.suggestedSize ? uiLang === "en" ? " (suggested " + liveGeo.suggestedSize.text + ")" : "（建议 " + liveGeo.suggestedSize.text + "）" : "")
+            ),
+            liveGeo.suggestedSize ? button(uiLang === "en" ? "Use suggested MP" : "改用建议像素", () => {
+              const mp = (liveGeo.suggestedSize.width * liveGeo.suggestedSize.height / (1024 * 1024)).toFixed(4).replace(/\.?0+$/, "");
+              setModeMP(mp);
+            }, { style: { height: 24, padding: "0 8px", fontSize: 11 } }) : null
+          ) : null,
+          liveSnapback && liveSnapback.silentNoop && firstEditDims ? h(
+            "div",
+            {
+              style: {
+                fontSize: 11.5,
+                color: c.warn,
+                padding: "6px 10px",
+                borderRadius: 8,
+                background: "color-mix(in srgb, " + c.warn + " 10%, transparent)",
+                border: "1px solid color-mix(in srgb, " + c.warn + " 30%, transparent)",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap"
+              }
+            },
+            h(
+              "span",
+              { style: { flex: "1 1 200px" } },
+              uiLang === "en" ? "Snapback will not take effect because output size differs from reference 1 (" + firstEditDims.w + "x" + firstEditDims.h + ")." : liveSnapback.reason
+            ),
+            button(uiLang === "en" ? "Match ref 1 size" : "匹配首图尺寸", () => {
+              setModeAspect("auto");
+              setModeMP((firstEditDims.w * firstEditDims.h / (1024 * 1024)).toFixed(4).replace(/\.?0+$/, ""));
+            }, { style: { height: 24, padding: "0 8px", fontSize: 11 } })
+          ) : null,
+          isEdit && isIdeogramActive && liveGeo && liveGeo.ok && editRefDims.length ? h("div", {
+            style: { fontSize: 11, color: c.text2 }
+          }, uiLang === "en" ? "Ref token budget: " + liveGeo.tokenCount + " / " + liveGeo.maxTokens : "参考图 token 预算：" + liveGeo.tokenCount + " / " + liveGeo.maxTokens) : null,
           h(
             "div",
             {
@@ -17112,7 +18095,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             },
             button(activeActionLabel, submitImage, {
               primary: true,
-              disabled: busy || !imageConfigured || !promptReady || !sourceReady
+              disabled: busy || !imageConfigured || !promptReady || !sourceReady || Boolean(liveGeo && !liveGeo.ok)
             }),
             h(
               "div",
@@ -17890,8 +18873,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       const promptDone = Boolean(remakePrompt.trim());
       const legalFrames = /* @__PURE__ */ __name((value) => value >= 5 ? 5 + 17 * Math.floor((value - 5) / 17) : 0, "legalFrames");
       const framesLegal = Boolean(guideFrames && legalFrames(guideFrames) === guideFrames);
-      const ready = Boolean(remakeGuide && fpsOk && framesLegal && refsDone && promptDone);
-      const blockReason = ready ? uiLang === "en" ? "Ready to submit" : "可以提交了" : !remakeGuide ? uiLang === "en" ? "Start with step ①" : "先做第 ① 步" : !fpsOk ? uiLang === "en" ? "The guide video must be 24 fps; convert it in step ②" : "引导视频必须是 24 fps，去第 ② 步转成 24fps" : !framesLegal ? uiLang === "en" ? "The frame count must be 17n+5; crop it in step ②" : "帧数必须是 17n+5，去第 ② 步裁一下" : !refsDone ? uiLang === "en" ? "Add at least one reference image" : "至少放 1 张参考图" : uiLang === "en" ? "Write or generate the prompt in step ④" : "先做第 ④ 步的提示词";
+      const resampledFrames = guideSeconds > 0 ? Math.floor(guideSeconds * 24) : fpsOk ? guideFrames : 0;
+      const targetOutputFrames = legalFrames(resampledFrames);
+      const durationCover = remakeGuide && targetOutputFrames >= 5 ? checkRemakeGuideDuration({ targetFrames: targetOutputFrames, guideDurationSec: guideSeconds > 0 ? guideSeconds : targetOutputFrames / 24, toleranceSec: 0 }) : { ok: false, requiredFrames: 5, requiredSec: 5 / 24, error: "引导视频过短，至少需要 5 帧（约 0.21 秒）" };
+      const ready = Boolean(remakeGuide && durationCover.ok && refsDone && promptDone);
+      const blockReason = ready ? uiLang === "en" ? "Ready to submit" : "可以提交了" : !remakeGuide ? uiLang === "en" ? "Start with step ①" : "先做第 ① 步" : !durationCover.ok ? uiLang === "en" ? "Guide video is too short for the target frame count" : durationCover.error || "引导视频时长不足以覆盖目标帧数" : !refsDone ? uiLang === "en" ? "Add at least one reference image" : "至少放 1 张参考图" : uiLang === "en" ? "Write or generate the prompt in step ④" : "先做第 ④ 步的提示词";
       const submitHint = remakePromptBusy ? uiLang === "en" ? "AI is reading and writing the prompt; wait for it to finish" : "AI 正在读图写提示词，请等它完成" : blockReason;
       const upload = /* @__PURE__ */ __name((file, done) => run(async () => {
         if (!file) throw new Error("没有读到文件");
@@ -18043,15 +19029,25 @@ You can let the plugin move the path and save, or continue saving with the curre
       const submit = /* @__PURE__ */ __name(() => run(async () => {
         if (remakePromptBusy) throw new Error("AI 正在生成提示词，请等它完成后再提交");
         if (!remakeGuide) throw new Error("先选引导视频");
-        if (!fpsOk) throw new Error("引导视频必须是 24 fps，请先在第 ② 步点「转成 24fps」");
         if (!refsDone) throw new Error("至少放 1 张参考图");
         if (!remakePrompt.trim()) throw new Error("提示词是空的");
-        if (!guideFrames) throw new Error("读不到引导视频的帧数");
+        if (!guideSeconds && !guideFrames) throw new Error("读不到引导视频的时长或帧数");
         let exact = guideFrames;
-        try {
-          const info = await call("GET", "/frame-count?path=" + encodeURIComponent(remakeGuide));
-          if (info && info.frames) exact = info.frames;
-        } catch {
+        if (fpsOk && exact) {
+          try {
+            const info = await call("GET", "/frame-count?path=" + encodeURIComponent(remakeGuide));
+            if (info && info.frames) exact = info.frames;
+          } catch {
+          }
+        }
+        const resampledCount = fpsOk && exact ? exact : guideSeconds > 0 ? Math.floor(guideSeconds * 24) : exact;
+        const submitFrames = legalFrames(resampledCount);
+        if (submitFrames < 5) {
+          throw new Error("引导视频过短，至少需要 5 帧（约 0.21 秒）");
+        }
+        if (guideSeconds > 0) {
+          const cov = checkRemakeGuideDuration({ targetFrames: submitFrames, guideDurationSec: guideSeconds, toleranceSec: 0 });
+          if (!cov.ok) throw new Error(cov.error);
         }
         const rawPins = remakeFilled.map((item2) => String(item2.row.pin || "").trim());
         const pinned = rawPins.filter(Boolean).length > 0;
@@ -18059,7 +19055,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (!raw) return "none";
           const frame = Number(raw);
           if (!Number.isInteger(frame) || frame < 0) throw new Error("钉帧必须是整数帧号：" + raw);
-          if (frame >= exact) throw new Error("钉帧 " + frame + " 超出范围（总帧数 " + exact + "）");
+          if (frame >= submitFrames) throw new Error("钉帧 " + frame + " 超出范围（目标帧数 " + submitFrames + "）");
           return String(frame);
         }).join(",") : "";
         const post = /* @__PURE__ */ __name((frames) => call("POST", "/jobs", {
@@ -18072,13 +19068,10 @@ You can let the plugin move the path and save, or continue saving with the curre
           pins: pins || void 0,
           refs: remakeFilled.map((item2) => item2.row.path).concat([remakeGuide])
         }), "post");
-        if (legalFrames(exact) !== exact) {
-          throw new Error("引导视频 " + exact + " 帧，Viggle 只接受 17n+5（如 " + legalFrames(exact) + " 帧），请在第 ② 步点「裁到 " + legalFrames(exact) + " 帧」");
-        }
         await ensureEngineForPage("remake");
-        await post(exact);
-        setRemakeGuideFrames(exact);
-        flash("已提交人物替换任务：" + exact + " 帧");
+        await post(submitFrames);
+        if (exact) setRemakeGuideFrames(exact);
+        flash("已提交人物替换任务：" + submitFrames + " 帧");
       }), "submit");
       const stepHead = /* @__PURE__ */ __name((number, title, done, hint) => h(
         "div",
@@ -18284,9 +19277,9 @@ You can let the plugin move the path and save, or continue saving with the curre
               guideFps ? guideFps.toFixed(2) + " fps" : "未选择视频"
             ),
             fpsOk ? h("span", { style: { color: c.ok } }, "✔") : null,
-            fpsOk || !remakeGuide ? null : h("span", { style: { color: c.warn } }, "需要转成 24 fps"),
+            fpsOk || !remakeGuide ? null : h("span", { style: { color: c.text2 } }, "引擎会自动重采样到 24 fps（可按需先转码）"),
             h("div", { style: { flex: 1 } }),
-            remakeGuide && !fpsOk ? smallBtn("转成 24fps", () => runTool({ action: "fps", fps: 24 }), { primary: true }) : null
+            remakeGuide && !fpsOk ? smallBtn("转成 24fps", () => runTool({ action: "fps", fps: 24 })) : null
           ),
           h(
             "div",
@@ -18320,14 +19313,13 @@ You can let the plugin move the path and save, or continue saving with the curre
             framesLegal ? h("span", { style: { color: c.ok } }, "✔ 17n+5") : null,
             guideFrames && !framesLegal ? h(
               "span",
-              { style: { color: c.warn } },
-              "必须是 17n+5（最接近 " + legalFrames(guideFrames) + "）"
+              { style: { color: c.text2 } },
+              "引擎会自动对齐 17k+5（可选先裁到 " + legalFrames(guideFrames) + " 帧）"
             ) : null,
             h("div", { style: { flex: 1 } }),
             remakeGuide && !framesLegal ? smallBtn(
               "裁到 " + legalFrames(guideFrames) + " 帧",
-              () => runTool({ action: "frames", frames: legalFrames(guideFrames) }),
-              { primary: true }
+              () => runTool({ action: "frames", frames: legalFrames(guideFrames) })
             ) : null
           )
         ),
@@ -26058,8 +27050,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         for (const shot of drafts[bucketName] && drafts[bucketName].shots || []) {
           add(shot.first);
           add(shot.last);
-          for (let n = 1; n <= 9; n += 1) add(shot["ref" + n]);
-          for (let n = 1; n <= 4; n += 1) add(shot["audio" + n]);
+          for (const key of REFERENCE_SLOT_KEYS) add(shot[key]);
+          for (const key of AUDIO_SLOT_KEYS) add(shot[key]);
         }
       }
       const list = [...candidates];
@@ -26107,15 +27099,13 @@ You can let the plugin move the path and save, or continue saving with the curre
                   bucketChanged = true;
                 }
               }
-              for (let n = 1; n <= 9; n += 1) {
-                const key = "ref" + n;
+              for (const key of REFERENCE_SLOT_KEYS) {
                 if (copy[key] && !ok(copy[key])) {
                   copy[key] = "";
                   bucketChanged = true;
                 }
               }
-              for (let n = 1; n <= 4; n += 1) {
-                const key = "audio" + n;
+              for (const key of AUDIO_SLOT_KEYS) {
                 if (copy[key] && !ok(copy[key])) {
                   copy[key] = "";
                   bucketChanged = true;
@@ -27229,8 +28219,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         for (const shot of drafts[bucketName] && drafts[bucketName].shots || []) {
           add(shot.first);
           add(shot.last);
-          for (let n = 1; n <= 9; n += 1) add(shot["ref" + n]);
-          for (let n = 1; n <= 4; n += 1) add(shot["audio" + n]);
+          for (const key of REFERENCE_SLOT_KEYS) add(shot[key]);
+          for (const key of AUDIO_SLOT_KEYS) add(shot[key]);
         }
       }
       return [...out];
@@ -27877,10 +28867,10 @@ You can let the plugin move the path and save, or continue saving with the curre
       return () => window.removeEventListener("paste", onPaste2);
     }, [tab, imageEditActive, imageEditSources, imageRedrawFocus, imageRedrawRefs, redrawMaskOpen]);
     const emptyRefField = /* @__PURE__ */ __name((shot) => {
-      for (let index = 1; index <= 9; index += 1) {
+      for (let index = 1; index <= REFERENCE_SLOT_KEYS.length; index += 1) {
         if (!shot["ref" + index]) return "ref" + index;
       }
-      return "ref9";
+      return "ref" + REFERENCE_SLOT_KEYS.length;
     }, "emptyRefField");
     const validSlot = /* @__PURE__ */ __name(() => slot && form.shots.some((shot) => shot.id === slot.shotId) ? slot : null, "validSlot");
     const pasteSlot = /* @__PURE__ */ __name(() => {
@@ -27980,8 +28970,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           last: shot.last || "",
           // The tab id is 'ref'; the Host wants the pipeline name.
           pipeline: pipeline === "ref" || pipeline === "ref2va" ? "ref2va" : "fl2va",
-          refs: pipeline === "ref" || pipeline === "ref2va" ? ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"].map((key) => shot[key]).filter(Boolean) : [],
-          audios: pipeline === "ref" || pipeline === "ref2va" ? ["audio1", "audio2", "audio3", "audio4"].map((key) => shot[key]).filter(Boolean) : [],
+          refs: pipeline === "ref" || pipeline === "ref2va" ? REFERENCE_SLOT_KEYS.map((key) => shot[key]).filter(Boolean) : [],
+          audios: pipeline === "ref" || pipeline === "ref2va" ? AUDIO_SLOT_KEYS.map((key) => shot[key]).filter(Boolean) : [],
           refItems: pipeline === "ref" || pipeline === "ref2va" ? REFERENCE_SLOT_KEYS.map((key, index) => ({
             slot: key,
             slotIndex: index + 1,
@@ -28119,8 +29109,23 @@ You can let the plugin move the path and save, or continue saving with the curre
           throw new Error("当前二采版本的步数方案无效，请先在模型配置的「二采总步数方案」里重新选择");
         }
       }
-      const refs = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "ref8", "ref9"].map((key) => shot[key]).filter(Boolean);
-      const audios = ["audio1", "audio2", "audio3", "audio4"].map((key) => shot[key]).filter(Boolean);
+      const refMods = shot.refMods && typeof shot.refMods === "object" ? shot.refMods : {};
+      const refs = REFERENCE_SLOT_KEYS.map((key) => {
+        const filePath = shot[key];
+        if (!filePath) return null;
+        const mod = refMods[key];
+        if (mod && (mod.size || mod.window || mod.promptOnly)) {
+          return {
+            path: filePath,
+            size: mod.size || void 0,
+            window: mod.window || void 0,
+            promptOnly: Boolean(mod.promptOnly) || void 0
+          };
+        }
+        return filePath;
+      }).filter(Boolean);
+      const audios = AUDIO_SLOT_KEYS.map((key) => shot[key]).filter(Boolean);
+      const pins = String(shot.pins || "").trim();
       await ensureEngineForPage(pageId);
       await call("POST", "/jobs", {
         name: shot.name || defaultNamePrefix(tab === "ref" ? "ref" : "fl") + shortStamp(),
@@ -28135,6 +29140,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         audio: shot.audio,
         latentSplit,
         latentScale: shot.latentScale || "2",
+        pins: pins || void 0,
         refs,
         audios
       });

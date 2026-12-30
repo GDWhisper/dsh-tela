@@ -1,6 +1,7 @@
 // Person-replacement (Viggle Remake) tab: guide video, reference frames, AI prompt, and tasks.
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
+import { checkRemakeGuideDuration } from '../../server/reference-rules.js'
 import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, FPS, call, uploadWithProgress } from '../api.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
@@ -81,23 +82,31 @@ export function renderRemakeTab(ctx) {
     const refsDone = remakeFilled.length > 0
     const pinnedRefs = remakeFilled.filter((item) => String(item.row.pin || '').trim()).length
     const promptDone = Boolean(remakePrompt.trim())
-    // Viggle only accepts 17n+5 frame counts and wants the guide to match exactly.
+    // Tela v0.6.1 resamples any guide fps to 24 fps and rounds output frames up
+    // to 17k+5; compute the largest safe 17k+5 output count from resampled duration.
     const legalFrames = (value) => (value >= 5 ? 5 + 17 * Math.floor((value - 5) / 17) : 0)
     const framesLegal = Boolean(guideFrames && legalFrames(guideFrames) === guideFrames)
-    const ready = Boolean(remakeGuide && fpsOk && framesLegal && refsDone && promptDone)
+    const resampledFrames = guideSeconds > 0
+      ? Math.floor(guideSeconds * 24)
+      : (fpsOk ? guideFrames : 0)
+    const targetOutputFrames = legalFrames(resampledFrames)
+    const durationCover = remakeGuide && targetOutputFrames >= 5
+      ? checkRemakeGuideDuration({ targetFrames: targetOutputFrames, guideDurationSec: guideSeconds > 0 ? guideSeconds : (targetOutputFrames / 24), toleranceSec: 0 })
+      : { ok: false, requiredFrames: 5, requiredSec: 5 / 24, error: '引导视频过短，至少需要 5 帧（约 0.21 秒）' }
+    const ready = Boolean(remakeGuide && durationCover.ok && refsDone && promptDone)
     const blockReason = ready
       ? (uiLang === 'en' ? 'Ready to submit' : '可以提交了')
       : (!remakeGuide
         ? (uiLang === 'en' ? 'Start with step ①' : '先做第 ① 步')
-        : (!fpsOk
-          ? (uiLang === 'en' ? 'The guide video must be 24 fps; convert it in step ②' : '引导视频必须是 24 fps，去第 ② 步转成 24fps')
-          : (!framesLegal
-            ? (uiLang === 'en' ? 'The frame count must be 17n+5; crop it in step ②' : '帧数必须是 17n+5，去第 ② 步裁一下')
-            : (!refsDone
-              ? (uiLang === 'en'
-                ? 'Add at least one reference image'
-                : '至少放 1 张参考图')
-              : (uiLang === 'en' ? 'Write or generate the prompt in step ④' : '先做第 ④ 步的提示词')))))
+        : (!durationCover.ok
+          ? (uiLang === 'en'
+            ? 'Guide video is too short for the target frame count'
+            : durationCover.error || '引导视频时长不足以覆盖目标帧数')
+          : (!refsDone
+            ? (uiLang === 'en'
+              ? 'Add at least one reference image'
+              : '至少放 1 张参考图')
+            : (uiLang === 'en' ? 'Write or generate the prompt in step ④' : '先做第 ④ 步的提示词'))))
     const submitHint = remakePromptBusy
       ? (uiLang === 'en' ? 'AI is reading and writing the prompt; wait for it to finish' : 'AI 正在读图写提示词，请等它完成')
       : blockReason
@@ -256,17 +265,29 @@ export function renderRemakeTab(ctx) {
     const submit = () => run(async () => {
       if (remakePromptBusy) throw new Error('AI 正在生成提示词，请等它完成后再提交')
       if (!remakeGuide) throw new Error('先选引导视频')
-      if (!fpsOk) throw new Error('引导视频必须是 24 fps，请先在第 ② 步点「转成 24fps」')
       if (!refsDone) throw new Error('至少放 1 张参考图')
       if (!remakePrompt.trim()) throw new Error('提示词是空的')
-      if (!guideFrames) throw new Error('读不到引导视频的帧数')
-      // Re-read the decoded frame count right before submitting: the engine
-      // rejects the job when this number does not match the clip exactly.
+      if (!guideSeconds && !guideFrames) throw new Error('读不到引导视频的时长或帧数')
+      // Target frames align to 17k+5 from resampled 24 fps duration (no +0.1 inflation
+      // so Tela never rejects "guide has N frames, M needed").
       let exact = guideFrames
-      try {
-        const info = await call('GET', '/frame-count?path=' + encodeURIComponent(remakeGuide))
-        if (info && info.frames) exact = info.frames
-      } catch { /* fall back to the probed count */ }
+      if (fpsOk && exact) {
+        try {
+          const info = await call('GET', '/frame-count?path=' + encodeURIComponent(remakeGuide))
+          if (info && info.frames) exact = info.frames
+        } catch { /* fall back to the probed count */ }
+      }
+      const resampledCount = (fpsOk && exact)
+        ? exact
+        : (guideSeconds > 0 ? Math.floor(guideSeconds * 24) : exact)
+      const submitFrames = legalFrames(resampledCount)
+      if (submitFrames < 5) {
+        throw new Error('引导视频过短，至少需要 5 帧（约 0.21 秒）')
+      }
+      if (guideSeconds > 0) {
+        const cov = checkRemakeGuideDuration({ targetFrames: submitFrames, guideDurationSec: guideSeconds, toleranceSec: 0 })
+        if (!cov.ok) throw new Error(cov.error)
+      }
       // All-blank means "no pins at all": tela rejects `--pins none,none...`,
       // the option has to be omitted instead.
       const rawPins = remakeFilled.map((item) => String(item.row.pin || '').trim())
@@ -276,7 +297,7 @@ export function renderRemakeTab(ctx) {
             if (!raw) return 'none'
             const frame = Number(raw)
             if (!Number.isInteger(frame) || frame < 0) throw new Error('钉帧必须是整数帧号：' + raw)
-            if (frame >= exact) throw new Error('钉帧 ' + frame + ' 超出范围（总帧数 ' + exact + '）')
+            if (frame >= submitFrames) throw new Error('钉帧 ' + frame + ' 超出范围（目标帧数 ' + submitFrames + '）')
             return String(frame)
           }).join(',')
         : ''
@@ -290,14 +311,10 @@ export function renderRemakeTab(ctx) {
         pins: pins || undefined,
         refs: remakeFilled.map((item) => item.row.path).concat([remakeGuide]),
       })
-      if (legalFrames(exact) !== exact) {
-        throw new Error('引导视频 ' + exact + ' 帧，Viggle 只接受 17n+5（如 '
-          + legalFrames(exact) + ' 帧），请在第 ② 步点「裁到 ' + legalFrames(exact) + ' 帧」')
-      }
       await ensureEngineForPage('remake')
-      await post(exact)
-      setRemakeGuideFrames(exact)
-      flash('已提交人物替换任务：' + exact + ' 帧')
+      await post(submitFrames)
+      if (exact) setRemakeGuideFrames(exact)
+      flash('已提交人物替换任务：' + submitFrames + ' 帧')
     })
     // Numbered step header: the flow is linear, so say where you are.
     const stepHead = (number, title, done, hint) => h('div', {
@@ -435,9 +452,9 @@ export function renderRemakeTab(ctx) {
           h('span', { style: { fontFamily: mono, color: guideFps ? (fpsOk ? c.ok : c.warn) : c.text2 } },
             guideFps ? guideFps.toFixed(2) + ' fps' : '未选择视频'),
           fpsOk ? h('span', { style: { color: c.ok } }, '✔') : null,
-          fpsOk || !remakeGuide ? null : h('span', { style: { color: c.warn } }, '需要转成 24 fps'),
+          fpsOk || !remakeGuide ? null : h('span', { style: { color: c.text2 } }, '引擎会自动重采样到 24 fps（可按需先转码）'),
           h('div', { style: { flex: 1 } }),
-          remakeGuide && !fpsOk ? smallBtn('转成 24fps', () => runTool({ action: 'fps', fps: 24 }), { primary: true }) : null),
+          remakeGuide && !fpsOk ? smallBtn('转成 24fps', () => runTool({ action: 'fps', fps: 24 })) : null),
         h('div', { className: 'tw-spec-row' },
           h('span', { style: { minWidth: 52, flex: '0 0 auto', color: c.text2 } }, '时长'),
           h('span', { style: { fontFamily: mono, color: guideSeconds ? (durationOk ? c.ok : c.warn) : c.text2 } },
@@ -458,13 +475,13 @@ export function renderRemakeTab(ctx) {
           }, guideFrames ? guideFrames + ' 帧' : '未选择视频'),
           framesLegal ? h('span', { style: { color: c.ok } }, '✔ 17n+5') : null,
           guideFrames && !framesLegal
-            ? h('span', { style: { color: c.warn } },
-                '必须是 17n+5（最接近 ' + legalFrames(guideFrames) + '）')
+            ? h('span', { style: { color: c.text2 } },
+                '引擎会自动对齐 17k+5（可选先裁到 ' + legalFrames(guideFrames) + ' 帧）')
             : null,
           h('div', { style: { flex: 1 } }),
           remakeGuide && !framesLegal
             ? smallBtn('裁到 ' + legalFrames(guideFrames) + ' 帧',
-                () => runTool({ action: 'frames', frames: legalFrames(guideFrames) }), { primary: true })
+                () => runTool({ action: 'frames', frames: legalFrames(guideFrames) }))
             : null)),
       // Tool output stays visible: where it is, and a way to open the folder.
       remakeToolResult

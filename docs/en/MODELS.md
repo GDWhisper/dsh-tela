@@ -49,7 +49,20 @@ Put these models in `model\text_encoders\` (or select an existing path directly 
 | Text encoder · INT4 (low memory) | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors` (14.73 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) |
 | Text encoder · NVFP4-AWQ (Blackwell only) | `Comfy-Org/MiniMax-H3` → `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (15.69 GB) | `model\text_encoders\` | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) |
 
-> First/Last frame, Reference, Redraw, Person replacement, Scene replacement, and Text to image/Image edit all need a Qwen3-VL 32B text encoder; smaller encoders also need a Plato Key, which the plugin does not currently substitute.
+> First/Last frame, Reference, Redraw, Person replacement, Scene replacement, and Text to image/Image edit default to the Qwen3-VL 32B text encoder; non-Ideogram H3 features also support small **Qwen3-VL 2B / 4B / 8B** encoders when paired with a **Plato Key** (Ideogram 4.6 is fixed to 8B and does not support Plato Key).
+
+### Small text encoders (2B / 4B / 8B) and Plato Key
+
+| Purpose | Convention / Folder | Notes |
+|---|---|---|
+| Small text encoder · Qwen3-VL 2B / 4B / 8B | `model\text_encoders\` | Non-Ideogram H3 features only; requires a matching Plato Key (missing Key is blocked before save and engine launch). |
+| Plato Key projection file | `model\plato_keys\` | Calibrated with upstream Tela's `tools/calibrate_plato_key.py` for the target encoder + DiT (see [Tela v0.6.1 CLI docs](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)). `plato-key` is startup-only and unsupported on Ideogram 4.6. |
+
+### `quantText` quantization semantics
+
+- **`w4a16`**: reuses an INT8 / BF16 text encoder file and **repacks it online** to W4A16 at load time (lower VRAM, slightly slower load).
+- **`int4` and `w4a8`**: both expect **pre-baked W4A8 INT4 encoder files** (such as `qwen3vl_32b_minimax_h3_int4.safetensors`), not INT8/BF16 files; if you only have an INT8/BF16 encoder and want lower VRAM, pick `w4a16`.
+- **`nvfp4` / `nvfp4a8`**: Blackwell only (`sm_120`/`sm_121`); preflight blocks them on non-Blackwell GPUs.
 
 ## Shared models: VAE
 
@@ -75,6 +88,14 @@ Put these models in `model\diffusion_models\`. This is the FL2VA series.
 | INT8 · `Comfy-Org/MiniMax-H3` | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` (21 GB) | [Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) |
 | INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-fl2va-int4.safetensors` (11.78 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) |
 | NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4` (Blackwell only) | `minimax-h3-fl2va-nvfp4.safetensors` (12.83 GB) | [Mirror](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) | [Hugging Face](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) |
+
+### FastH3 Omni (8-step embedded PDD, First/Last frame / Reference)
+
+| Tier / Description | File | Folder |
+|---|---|---|
+| INT8 · 8-step PDD native audio-video checkpoint | `fasth3_omniref_8step_pruned_int8_convrot.safetensors` | `model\diffusion_models\` |
+
+The checkpoint carries embedded 32-bin `pdd_sigmas`. When you choose **FastH3 Omni** on First/Last frame or Reference (default `scheduleMode='auto'`), the plugin omits `steps`/`knots`/`shift`/`sampler` so Tela automatically loads the embedded `pdd_sigmas` with `euler`; do not stack Pika / AnyFlow LoRAs on top. See the [Tela v0.6.1 CLI docs](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md) for current distribution details.
 
 Optional LoRA (in `model\loras\`): `pika_h3_flex_fl2va_v1_bf16.safetensors`. You can run without LoRA. When using a LoRA with an INT4/NVFP4 main model, use the corresponding application method described by Tela; if you are not familiar with it, run without LoRA first.
 
@@ -137,14 +158,24 @@ Ideogram 4.6 dev is a standalone text-to-image, typography, multi-reference edit
 - In the model version configuration for Text to image, Image edit, or Redraw, choose **Ideogram 4.6** as the model type to use one-click recommended stacks and companion auto-pairing.
 - When an Ideogram 4.6 version is active on the Image edit page, a **Lock background (Snapback)** toggle appears: On (default) locks untouched pixels when output dimensions match the first reference image; turn Off for global relights, background swaps, or multi-ref scene fusions.
 
-## Upscale: RelayVSR 2x (optional)
+## Upscale: RelayVSR x2 / x4 and SeedVR2 (optional)
 
-Put models in `model\upscale_models\` and the VAE in `model\vae\`. The model version in the Upscale feature needs both a model and a matching VAE (2x with 2x).
+Put models in `model\upscale_models\` and the VAE in `model\vae\`. The model version in the Upscale feature needs both a model and a matching VAE.
 
 | Purpose | Source → file | Mirror (HF mirror) | Hugging Face |
 |---|---|---|---|
-| Upscale model | `Comfy-Org/RelayVSR` → `diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors` | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) |
-| Upscale VAE | `Comfy-Org/RelayVSR` → `vae/relayvsr_flash_vae_x2_fp32.safetensors` | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) |
+| RelayVSR x2 model | `Comfy-Org/RelayVSR` → `diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors` | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) |
+| RelayVSR x2 Flash VAE | `Comfy-Org/RelayVSR` → `vae/relayvsr_flash_vae_x2_fp32.safetensors` | [Mirror](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) | [Hugging Face](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) |
+
+Other Tela-supported upscale weights (see [Tela v0.6.1 CLI docs](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)):
+
+| Purpose | Expected filename | Folder | Matching and notes |
+|---|---|---|---|
+| RelayVSR x4 model | `relayvsr_x4_lightx2v_int8_convrot.safetensors` | `model\upscale_models\` | **`__metadata__.config.upscale_factor` must strictly match the requested scale factor** (x4 with x4; x2 weights cannot be run at x4). |
+| RelayVSR x4 Flash VAE | `relayvsr_flash_vae_x4_fp32.safetensors` (or `bf16`/`fp16`) | `model\vae\` | Paired with RelayVSR x4. |
+| SeedVR2 3B model | `seedvr2_3b_int8_convrot.safetensors` | `model\upscale_models\` | Pair with the SeedVR2 EMA VAE; cannot be mixed with RelayVSR. |
+| SeedVR2 7B Sharp model | `seedvr2_7b_sharp_fp16.safetensors` | `model\upscale_models\` | Converted to INT8 online by default (optional BF16); pair with the SeedVR2 EMA VAE. |
+| SeedVR2 EMA VAE | `seedvr2_ema_vae_fp16.safetensors` (or `_bf16`) | `model\vae\` | Used with SeedVR2 3B / 7B Sharp. |
 
 ## Optional: LoRA and DWD adapter
 
@@ -162,6 +193,12 @@ Downloads:
 - Reference 6-step LoRA: `Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_ref2va_v1_bf16.safetensors` ([Mirror](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) / [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors))
 - Pi-H3 1.5 DWD adapter (needed when the First/Last frame configuration selects the DWD type): `Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` or `pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors` ([4-step Mirror](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) / [4-step Hugging Face](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors); [2-step Mirror](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors) / [2-step Hugging Face](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors))
 - CodecOPSD ref-row LoRA (dedicated to `:ref`): `HikariDawn/CodecOPSD-H3-Ref2VA` → `codecopsd_minimax_h3_ref2va.safetensors` (~2.44 GiB; **choose the original V1.0 file** `codecopsd_minimax_h3_ref2va.safetensors`, not v1.5 in the same repo — v1.5 requires a loader supporting `lora_rows=all`, whereas Tela's `:ref` uses the original reference-row loader) ([Mirror](https://hf-mirror.com/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors) / [Hugging Face](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors)). Place it in `model\loras\` (or ComfyUI `models\loras\`), set the version's LoRA apply mode to `:ref`, and set `ref-tokens=codec` in parameters.
+- **AnyFlow 2.0 4-step basis-head LoRA** (in `model\loras\`, keep variants separated; see [Tela v0.6.1 CLI docs](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)):
+  - T2VA / FL2VA variant: `anyflow2_h3_t2va_33b_4step_bf16.safetensors` (pair with FL2VA main model)
+  - Ref2VA variant: `anyflow2_h3_ref2va_33b_4step_bf16.safetensors` (pair with Ref2VA main model)
+  - Upstream `.pt` checkpoints **must be converted to `.safetensors` with Tela's `scripts/convert_anyflow2.py`** before configuring. Only one basis LoRA is allowed; it cannot be stacked with Pika / DWD / PDD heads or another basis LoRA. INT4/NVFP4 main models require `:branch`.
+- **LightX2V 8-step Turbo LoRA** (in `model\loras\`, First/Last frame `lightx2v` kind): `minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors` (uses fixed official `euler`, `shift=6/3`, and 9-point knots; INT4/NVFP4 main models require `:branch`).
+- **pi-H3 1.5 LoRA overlay** (in `model\loras\`, First/Last frame `pih3` kind): `pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors` (**keep the parent folder name** for recognition; unlike the DWD adapter, when overlay tensors are detected Tela **forces `:fold`** and **keeps the Video VAE**; still requires an INT8 / BF16 pruned FL2VA main model and 2 / 4 / 8 steps).
 
 ## Quick usage reference
 
@@ -169,4 +206,4 @@ Downloads:
 2. Put the files in the suggested directories above; they can also stay in their original ComfyUI directories. **Do not rename the files.**
 3. Select the files one by one in the model version configuration beside the feature tab. **Do not select an H3-Image main model as Ref2VA, or a Ref2VA model as H3-Image.**
 4. If downloads are slow, use the "Mirror" links in the tables; when using the `hf` command, you can also set `$env:HF_ENDPOINT = "https://hf-mirror.com"` first.
-5. When using tela's native commands, see the [Tela CLI documentation](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md) for the model list source.
+5. When using tela's native commands, see the [Tela v0.6.1 CLI documentation](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md) for the model list source.

@@ -51,7 +51,7 @@
 | 服务端口 | `127.0.0.1:8765`（`TELA_WORKBENCH_PORT` 覆盖） |
 | 面板 API 前缀 | `/api/tela-workbench` |
 
-子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（Windows 上的 tela 通过 PATH 找 ffmpeg/ffprobe；当前按 0.5.26 测试）。
+子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（Windows 上的 tela 通过 PATH 找 ffmpeg/ffprobe；当前按 0.6.1 测试）。
 
 没有 tela 时工作目录回退到 profile 下的 `tela-workbench`；检测到 tela 后自动切到安装目录。
 
@@ -72,7 +72,7 @@
 - 文件必须是绝对路径、存在且可读取 safetensors 头
 - 角色明显错误不能通过确认；无法识别角色的文件可勾选确认
 - 迁移出来的版本还带 `migrationPending`，需要用户勾选确认
-- 当前按 tela 0.5.26 测试；低于 0.5.20 → 参数可能对不上，先升级
+- 当前按 tela 0.6.1 测试；低于 0.5.20 → 参数可能对不上，先升级
 
 ### 3.3 验证服务
 
@@ -127,7 +127,7 @@
 | INT4 主模型 | `qwen3vl_32b_minimax_h3_int4.safetensors` | 14.73 GB | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/` |
 | NVFP4 主模型（仅 Blackwell） | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | 15.69 GB | `Comfy-Org/MiniMax-H3` → `text_encoders/` |
 
-每个功能版本单独保存文本编码器路径。H3 视频功能需要 Qwen3-VL 32B；小型编码器需要 Plato Key，当前插件未支持，应在版本检查中报错。
+每个功能版本单独保存文本编码器路径。H3 功能默认使用 Qwen3-VL 32B；非 Ideogram 的 H3 页面也支持 **Qwen3-VL 2B / 4B / 8B**，但必须同时配置配套 `platoKey`（放 `plato_keys/`，启动参数传 `--plato-key`，Ideogram 4.6 固定 8B 且禁用 `platoKey`）。`quantText` 语义：`w4a16` 在线重打包 INT8/BF16 文件，`int4` 与 `w4a8` 均要求预烘焙 W4A8 INT4 编码器文件。
 
 ### VAE
 
@@ -195,7 +195,9 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 - `POST /model-config/save`：保存版本；非 `dryRun` 仅在 `validation.ok` 时写盘，未通过返回 400 `MODEL_CONFIG_INVALID`（`dryRun: true` 只返回校验结果不写盘）。`confirmMigration`、`confirmRoles`、`activate` 为可选控制
 - 保存与提交前统一预检（`validateVersion` 与 `submitJob`/`generateImage` 双路执行）：
   - LoRA：强度保留 `0` 与负数，恒序列化为三段 `file:strength:apply`；`:ref` 仅 H3 音视频页、单槽、标准 LoRA（Ideogram 与 H3-Image 不支持），`ref-tokens=codec` 要求存在 `:ref` 且强度 `>0`；LoHa/DoRA/`.diff` 禁 `branch`（LoKr 允许），预量化 INT4/W4A8/W4A4/NVFP4 主模型禁 `fold`
-  - 角色与套组：非 Ideogram `imgedit`/`repaint` 的 `videoVae` 必填（Ideogram 使用 Flux.2 VAE 不需要）；DWD 仅支持 INT8/BF16、含 `adaln_t_table` 与音频分支的 pruned FL2VA，步数限 2/4/8（顶层 `dwdSteps` 优先，只控制 `piflow` 曲线，不改适配器文件名），禁 `window-frames` 与 `cfg>1`
+  - 角色与套组：非 Ideogram `imgedit`/`repaint` 的 `videoVae` 必填（Ideogram 使用 Flux.2 VAE 不需要）；`image` 的 `imageVae` 可选/`auto`（留空不传、`auto` 传 `--image-vae auto`）；非 Ideogram H3 支持 `platoKey` + 2B/4B/8B 小编码器（Ideogram 排除 `platoKey`）；新 kind 包括 `fasth3`（auto PDD，省略 `steps`/`knots`/`shift`/`sampler`）、`anyflow2`（basis 头互斥校验）、`lightx2v`（8 步固定 knots）、`pih3`（LoRA overlay：强制 `:fold`、保留 Video VAE、INT8/BF16 pruned FL2VA、2/4/8 步）及 `image`/`imgedit` 的 `ref2va` 静帧（文生图默认 4MP `2048x2048`）
+  - 几何与参考规则：Ideogram 4.6 预检（16 倍数、256..8192、<=16.77MP、<=6:1、参考 token<=20480、snapback 静默失效检测）与 H3 32 倍数尺寸预检（`src/server/ideogram-rules.js`）；参考上限放宽为 16/16/16（图/视频/音频，超限报 400 不截断），支持 JSON 修饰符（`images`/`videos`/`audios` 对象：`size`/`window`/`prompt_only`，编码上限 240 MB）与 `pins` 预检（`src/server/reference-rules.js`）
+  - DWD 仅支持 INT8/BF16、含 `adaln_t_table` 与音频分支的 pruned FL2VA，步数限 2/4/8（顶层 `dwdSteps` 优先，只控制 `piflow` 曲线，不改适配器文件名），禁 `window-frames` 与 `cfg>1`
   - 推理交叉规则（`src/server/inference-rules.js`）：`spectral` 互斥矩阵、`guidance`/`slg` 格式与前置、`cfg>1` 需非空 `prompt-neg`、`window-frames>0` 禁 `cfg>1`/非默认 guidance/slg、`remake`/`scene`/`repaint` 的 `knotsValid`（`[0,1]` 严格递减以 `0` 结尾）
 - `POST /model-config/active`、`/model-config/delete`、`/model-config/duplicate`：版本管理；有任务运行时 active/delete 返回 409
 - `/engine/start` 或 `/engine/ensure`：`{ page, versionId? }`；会使用该功能的激活版本；模型配置错误返回 `MODEL_CONFIG_INVALID` 和结构化详情
@@ -210,7 +212,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 ### 文生图 / 图生图拆分与本地生图工具
 
 - 旧配置只有一个合并的 `image` 页面；首次加载时自动一次性拆分。原 `image` 页面保留给文生图；`imgedit`（图生图）得到当前版本副本，保留名称和类型，复制 `checkpoint`、`textEncoder`、`imageVae`、旧版本已选的 `videoVae`、参数、`migrationPending` 和对应确认，清空 `loras`，生成新版本 id。标记为顶层 `imageEditSplitDone: true`；`imgedit` 已有版本或旧 image 为空时不复制，但仍写标记。没有「从文生图复制」按钮
-- `image`（文生图）不再有 `videoVae` 字段；`imgedit`（图生图）和 `repaint` 的 `videoVae` 仍是编码参考图/底图时的可选字段
+- `image`（文生图）的 `imageVae` 已改为可选/`auto`（`ref2va` 静帧版本需 `videoVae`，默认 4MP `2048x2048`）；非 Ideogram `imgedit`（图生图）与 `repaint`（重绘）的 `videoVae` 必填（Ideogram 4.6 使用 Flux.2 VAE 不需要 `videoVae` 或 `platoKey`）
 - DSH 本地生图 / 改图开关对应顶层配置 `imageToolsEnabled` 和接口 `GET/POST /image-tools`。开启时 `checkImageToolsConfig` 分别检查 `image` 与 `imgedit` 当前版本：全部通过时注册 `tela_generate_image`（文生图）和 `tela_edit_image`（图生图）；仅一个通过时放行并只注册对应工具，同时在工作台内显示可关闭的软提醒（`pageId` 指向未就绪页面）；两个都未通过才阻止开启。任一页面配置改动后会重新检查
 
 ### 提示词风格（AI 扩写）
@@ -232,9 +234,9 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 |---|---|
 | `prompt` | 提示词。H3 用三段式 / 六段式；人物替换的 AI 读图由 harness 和模型读取 skill 写出官方 H3 六段式，也可手写 |
 | `first` / `last` | 首帧 / 尾帧图片的本地绝对路径（插件 multipart 上传） |
-| `refs` | 参考素材数组，最多 9 个；图片或视频，逐个 multipart `ref` 上传 |
-| `pins` | 可选，逗号分隔的帧号（与已填参考图顺序对应），全部留空则整个字段省略；人物替换通常不钉，场景替换建议钉帧（见 7.1） |
-| `audios` | 参考音频数组（wav/mp3/flac/ogg/m4a）；不再无条件改成 `generate`，由下面的参考页音频规则解析 |
+| `refs` | 参考素材数组，图片/视频上限各 16 个（超出报 400 不截断）；无修饰符时逐个 multipart `ref` 上传，带 `size`/`window`/`prompt_only` 修饰符时走 JSON `images`/`videos`/`audios` 对象（上限 240 MB）。`fl` 页也支持可选参考，但 Tela 0.6.1 `serve` 下带图片 `job.refs` 会触发上游锁缺陷 |
+| `pins` | 可选，逗号分隔的帧号（与全部参考图顺序一致，含 `prompt_only`；`none` 表示跳过，禁写 `-1`），全部留空则整个字段省略；由 `reference-rules.js` 预检 |
+| `audios` | 参考音频数组（wav/mp3/flac/ogg/m4a/aac），上限 16 个（超出报 400 不截断）；音频规则按下面的参考页规则解析 |
 | `size` | 宽x高，或面板算出的 `WxH` / `0.92mp` |
 | `frames` | 必须是 `17n+5`：5、22、39、…、124≈5s、362≈15s（24 fps） |
 | `audio` | `auto` / `generate` / `forced` / `none`；`auto` 在 Host 解析后提交引擎 |
@@ -343,10 +345,10 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 ---
 
-## 12. 已知限制（0.5.26 实测；取消规则按 0.6.1 更新）
+## 12. 已知限制（0.6.1 基线）
 
-- `tela serve` 不提供放大能力，超分必须走独立 render
-- `/v1/videos` 不接受本地路径，素材必须 multipart 上传
+- `tela serve` 尚未接入插件侧 HTTP 超分，超分仍须走独立 `tela render`；TaoMate-RefVSR、ControlNet-Union、RefMod、Dials、视频局部重绘/`dub`/`extend`、原生 `window_*`/`shots`、`remix`/`preview` 与全量 `extraArgs` × preset 冲突矩阵均未实现
+- `/v1/videos` 不接受本地路径，素材必须上传（multipart 或带修饰符的 JSON `data:` URI 对象）；**上游缺陷**：`POST /v1/videos` 在 `serve` 模式下带图片 `job.refs` 会触发 `cannot upgrade shared ledger gate`（影响 Ref2VA 与 FL2VA 可选图片参考）
 - 视频取消（按 0.6.1 规则）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress`（返回 200 后上游 `GET` 为 404，插件本地与历史记为 `cancelled`）；上游返回 409 时不伪标已取消；同步图片 `/v1/images/*` 无 `DELETE` 取消端点，不能中途即时取消
 - serve 模式成片在引擎临时目录，有 `expires_at`（约 70 分钟），不会自动落盘
 - 参考图与首尾帧功能各自使用自己的当前版本；旧“按预设名称判断管线”的提示条已移除，功能摘要会显示引擎当前是否使用同一配置

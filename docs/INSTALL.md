@@ -32,7 +32,7 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 >
 > 安装器优先尝试第三方镜像 `gh-proxy.com`、`ghproxy.net`，GitHub 官方包作为回退；无论哪个来源，安装包都必须通过 GitHub API 返回的 SHA-256 校验，校验不通过不会解压。在下载 tela 或自动安装 ffmpeg 的阶段都可以点击「取消安装」中止。
 >
-> 当前按 tela 0.5.26 测试。
+> 当前按 tela 0.6.1 测试。
 >
 > 显卡要求：NVIDIA RTX 30 / 40 / 50 系（20 系及更老不支持）。
 >
@@ -63,19 +63,20 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 - INT4 主模型 + `qwen3vl_32b_minimax_h3_int4.safetensors`
 - NVFP4 主模型 + `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`（仅 Blackwell）
 - 视频/音频 VAE 和图片 VAE 三套通用；LoRA 可选。
+- 小型文本编码器（Qwen3-VL 2B / 4B / 8B）可用于非 Ideogram 的 H3 功能，但必须同时配置配套的 **Plato Key**（`model\plato_keys\`）；`quantText` 选项中 `w4a16` 会在加载时把 INT8/BF16 编码器在线重打包为 W4A16，`int4` 与 `w4a8` 都要求预烘焙的 W4A8 INT4 编码器文件。
 
 ### 每个功能要哪些模型
 
 | 功能 | 主模型 | 还需要的文件 |
 |---|---|---|
-| 首尾帧 / 长视频 | FL2VA | Qwen3-VL 32B 文本编码器、视频 VAE、音频 VAE；可选 FL2VA LoRA |
-| 参考图 | Ref2VA | 文本编码器、视频 VAE、音频 VAE；可选 Ref2VA LoRA |
+| 首尾帧 / 长视频 | FL2VA（或 FastH3 Omni / AnyFlow 2.0 / LightX2V 8步 / pi-H3 1.5 LoRA overlay） | Qwen3-VL 32B 文本编码器（或 2B/4B/8B + Plato Key）、视频 VAE、音频 VAE；可选 FL2VA / 加速 LoRA |
+| 参考图 | Ref2VA（或 FastH3 Omni / AnyFlow 2.0） | 文本编码器（32B，或 2B/4B/8B + Plato Key）、视频 VAE、音频 VAE；可选 Ref2VA / 加速 LoRA |
 | 重绘 | Ref2VA | 文本编码器、图片 VAE（2D）、视频 VAE（编码底图） |
-| 文生图 | H3-Image | 文本编码器、图片 VAE（2D） |
-| 图生图 | H3-Image（或 Ideogram 4.6） | 非 Ideogram：文本编码器、图片 VAE（2D）、视频 VAE（必填，编码参考素材）；Ideogram 4.6：8B 文本编码器、Flux.2 VAE（不需要视频 VAE） |
+| 文生图 | H3-Image（或 Ideogram 4.6 / Ref2VA 静帧） | H3-Image：文本编码器、图片 VAE（可留空或填 `auto`，默认回退视频 VAE）；Ref2VA 静帧：文本编码器、视频 VAE（图片 VAE 可选）；Ideogram 4.6：8B 文本编码器、Flux.2 VAE |
+| 图生图 | H3-Image（或 Ideogram 4.6 / Ref2VA 静帧） | 非 Ideogram：文本编码器、图片 VAE（2D）、视频 VAE（必填，编码参考素材）；Ideogram 4.6：8B 文本编码器、Flux.2 VAE（不需要视频 VAE） |
 | 人物替换 | Viggle Remake Swap | 文本编码器、视频 VAE、音频 VAE |
 | 场景替换 | Viggle Remake Edit | 文本编码器、视频 VAE、音频 VAE |
-| 超分 | RelayVSR 2x / SeedVR2 | 与所选超分模型匹配的 VAE（RelayVSR 2x 或 SeedVR2） |
+| 超分 | RelayVSR 2x/4x 或 SeedVR2 3B/7B Sharp | 与所选超分模型匹配的 VAE（RelayVSR 倍率须与权重一致，SeedVR2 使用 EMA VAE） |
 
 ### ⚠ 生图（H3-Image）特别说明
 
@@ -97,11 +98,12 @@ Tela 工作台把本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 
 
 | 类型 | 建议位置 |
 |---|---|
-| 主模型（FL2VA / Ref2VA / H3-Image / Viggle） | `model\diffusion_models\` |
+| 主模型（FL2VA / Ref2VA / FastH3 Omni / H3-Image / Viggle） | `model\diffusion_models\` |
 | 文本编码器 | `model\text_encoders\` |
-| 视频 / 音频 / 图片 VAE | `model\vae\` |
-| 可选 LoRA、DWD 适配器 | `model\loras\` |
-| 超分模型 | `model\upscale_models\` |
+| Plato Key（配 H3 的 2B/4B/8B 小编码器） | `model\plato_keys\` |
+| 视频 / 音频 / 图片 / 超分 VAE | `model\vae\` |
+| 可选 LoRA、AnyFlow 2.0、LightX2V 8步、pi-H3 overlay、DWD 适配器 | `model\loras\` |
+| 超分模型（RelayVSR / SeedVR2） | `model\upscale_models\` |
 
 **文件名不要改**。插件和 Tela 都会用文件名判断模型角色和量化类型。
 
@@ -265,7 +267,7 @@ hf download ostris/ostris_h3_image_vae `
 |---|---|
 | 找不到 tela / 按钮灰 | 先一键安装，或在「引擎设置」里选 `tela.exe` |
 | 缺 ffmpeg / 播放没时长 | 引擎区点自动安装 ffmpeg，或从 https://www.gyan.dev/ffmpeg/builds/ 手动下载后放到 `<安装目录>\bin` |
-| 缺文本编码器 | 在对应功能版本里点「修改配置」，选择文本编码器文件（需要 Qwen3-VL 32B；小型编码器需要 Plato Key，当前不替代） |
+| 缺文本编码器 | 在对应功能版本里点「修改配置」，选择文本编码器文件（默认 Qwen3-VL 32B；非 Ideogram 的 H3 功能使用 2B/4B/8B 时必须同时配置配套 Plato Key） |
 | 缺 VAE | 在对应功能版本里点「修改配置」，直接选择 VAE 文件；不需要平铺复制 |
 | 生图报错 / 模型加载失败 | 如果是普通 ComfyUI NVFP4 H3-Image 主模型，Tela 不支持；改用 [MODELS.md](MODELS.md) 列出的 Tela 支持版本（INT8 / INT4 / NVFP4） |
 | NVFP4 无法启动 | NVFP4 只支持 Blackwell（RTX 50 系 / RTX PRO 6000 / GB10）；RTX 30/40 请用 INT8 或 INT4，并确认主模型和文本编码器配套 |

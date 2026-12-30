@@ -1066,8 +1066,8 @@ return Boolean(
       for (const shot of (drafts[bucketName] && drafts[bucketName].shots) || []) {
         add(shot.first)
         add(shot.last)
-        for (let n = 1; n <= 9; n += 1) add(shot['ref' + n])
-        for (let n = 1; n <= 4; n += 1) add(shot['audio' + n])
+        for (const key of REFERENCE_SLOT_KEYS) add(shot[key])
+        for (const key of AUDIO_SLOT_KEYS) add(shot[key])
       }
     }
     const list = [...candidates]
@@ -1116,12 +1116,10 @@ return Boolean(
             for (const key of ['first', 'last']) {
               if (copy[key] && !ok(copy[key])) { copy[key] = ''; bucketChanged = true }
             }
-            for (let n = 1; n <= 9; n += 1) {
-              const key = 'ref' + n
+            for (const key of REFERENCE_SLOT_KEYS) {
               if (copy[key] && !ok(copy[key])) { copy[key] = ''; bucketChanged = true }
             }
-            for (let n = 1; n <= 4; n += 1) {
-              const key = 'audio' + n
+            for (const key of AUDIO_SLOT_KEYS) {
               if (copy[key] && !ok(copy[key])) { copy[key] = ''; bucketChanged = true }
             }
             return copy
@@ -2315,8 +2313,8 @@ return Boolean(
       for (const shot of (drafts[bucketName] && drafts[bucketName].shots) || []) {
         add(shot.first)
         add(shot.last)
-        for (let n = 1; n <= 9; n += 1) add(shot['ref' + n])
-        for (let n = 1; n <= 4; n += 1) add(shot['audio' + n])
+        for (const key of REFERENCE_SLOT_KEYS) add(shot[key])
+        for (const key of AUDIO_SLOT_KEYS) add(shot[key])
       }
     }
     return [...out]
@@ -3018,10 +3016,10 @@ return Boolean(
   }, [tab, imageEditActive, imageEditSources, imageRedrawFocus, imageRedrawRefs, redrawMaskOpen])
 
   const emptyRefField = (shot) => {
-    for (let index = 1; index <= 9; index += 1) {
+    for (let index = 1; index <= REFERENCE_SLOT_KEYS.length; index += 1) {
       if (!shot['ref' + index]) return 'ref' + index
     }
-    return 'ref9'
+    return 'ref' + REFERENCE_SLOT_KEYS.length
   }
   const validSlot = () => (slot && form.shots.some((shot) => shot.id === slot.shotId) ? slot : null)
   const pasteSlot = () => {
@@ -3129,10 +3127,10 @@ return Boolean(
         // The tab id is 'ref'; the Host wants the pipeline name.
         pipeline: (pipeline === 'ref' || pipeline === 'ref2va') ? 'ref2va' : 'fl2va',
         refs: (pipeline === 'ref' || pipeline === 'ref2va')
-          ? ['ref1', 'ref2', 'ref3', 'ref4', 'ref5', 'ref6', 'ref7', 'ref8', 'ref9'].map((key) => shot[key]).filter(Boolean)
+          ? REFERENCE_SLOT_KEYS.map((key) => shot[key]).filter(Boolean)
           : [],
         audios: (pipeline === 'ref' || pipeline === 'ref2va')
-          ? ['audio1', 'audio2', 'audio3', 'audio4'].map((key) => shot[key]).filter(Boolean)
+          ? AUDIO_SLOT_KEYS.map((key) => shot[key]).filter(Boolean)
           : [],
         refItems: (pipeline === 'ref' || pipeline === 'ref2va')
           ? REFERENCE_SLOT_KEYS.map((key, index) => ({
@@ -3279,8 +3277,23 @@ return Boolean(
     throw new Error('当前二采版本的步数方案无效，请先在模型配置的「二采总步数方案」里重新选择')
       }
     }
-    const refs = ['ref1', 'ref2', 'ref3', 'ref4', 'ref5', 'ref6', 'ref7', 'ref8', 'ref9'].map((key) => shot[key]).filter(Boolean)
-    const audios = ['audio1', 'audio2', 'audio3', 'audio4'].map((key) => shot[key]).filter(Boolean)
+    const refMods = shot.refMods && typeof shot.refMods === 'object' ? shot.refMods : {}
+    const refs = REFERENCE_SLOT_KEYS.map((key) => {
+      const filePath = shot[key]
+      if (!filePath) return null
+      const mod = refMods[key]
+      if (mod && (mod.size || mod.window || mod.promptOnly)) {
+        return {
+          path: filePath,
+          size: mod.size || undefined,
+          window: mod.window || undefined,
+          promptOnly: Boolean(mod.promptOnly) || undefined,
+        }
+      }
+      return filePath
+    }).filter(Boolean)
+    const audios = AUDIO_SLOT_KEYS.map((key) => shot[key]).filter(Boolean)
+    const pins = String(shot.pins || '').trim()
     await ensureEngineForPage(pageId)
   await call('POST', '/jobs', {
 name: shot.name || (defaultNamePrefix(tab === 'ref' ? 'ref' : 'fl') + shortStamp()),
@@ -3289,6 +3302,7 @@ page: pageId,
 first: shot.first, last: shot.last, prompt: shot.prompt,
       size: sizeFor(shot), frames: framesFor(shot), seed: shot.seed, audio: shot.audio,
       latentSplit, latentScale: shot.latentScale || '2',
+      pins: pins || undefined,
       refs, audios,
     })
     flash(new Date().toLocaleTimeString() + ' · 已提交「' + (shot.name || ('片段 ' + (form.shots.indexOf(shot) + 1))) + '」')

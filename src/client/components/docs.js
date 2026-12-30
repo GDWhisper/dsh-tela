@@ -158,7 +158,9 @@ function GuideDoc({ onModels }) {
     h('b', { style: { color: c.text } }, '首尾帧：'),
     ' 填提示词，可以只给首帧、只给尾帧、首尾都给或纯文字；点「规范提示词」可整理提示词；提交后自动保存，可在视频库播放。',
     h('b', { style: { color: c.text } }, '参考图：'),
-    ' 放参考图（最多 9 张）和参考视频；参考视频自带的声音会自动成为参考原声。需要另外上传声音时点“添加额外音频”。写完提示词后可以点“规范提示词”，把口语化的素材引用改成正确标签。',
+    uiLang === 'en'
+      ? ' Add up to 16 reference images, 16 reference videos, and 16 standalone audio tracks (with optional size / window / prompt_only modifiers and pins precheck). Video soundtracks are numbered automatically.'
+      : ' 支持最多 16 张参考图、16 段参考视频和 16 条额外音频（默认展示常用槽位，其余可折叠展开），支持参考修饰符（size / window / prompt_only）与 pins 钉帧预检；参考视频自带的声音会自动编号。',
     h('b', { style: { color: c.text } }, '文生图 / 图生图 / 重绘：'),
     ' 文生图和图生图现在各有独立的模型版本。两者都使用 H3-Image 主模型 + 文本编码器 + 图片 VAE；非 Ideogram 图生图版本必须配置视频 VAE（用来编码参考素材），Ideogram 4.6 使用 Flux.2 VAE 不需要视频 VAE，LoRA 也可按两个页面分别配置。重绘使用 Ref2VA 主模型 + 文本编码器 + 图片 VAE + 视频 VAE。生图 H3-Image 必须使用 Tela 支持的模型，普通的 ComfyUI / Comfy-Org NVFP4 生图主模型不能用，详见顶栏「模型下载」。',
     h('b', { style: { color: c.text } }, '长视频：'),
@@ -301,6 +303,19 @@ function ModelDownloadDoc() {
         { name: 'CodecOPSD 参考行 LoRA（:ref）', repo: 'HikariDawn/CodecOPSD-H3-Ref2VA', path: 'codecopsd_minimax_h3_ref2va.safetensors', note: '选 V1.0 原版权重（非 v1.5）；应用方式选 :ref，并设置 ref-tokens=codec。' },
       ],
     },
+    {
+      category: '扩展与低显存',
+      title: 'v0.6.1 其它已适配模型（详见 docs/MODELS.md）',
+      folder: 'model\\diffusion_models\\ + loras\\ + plato_keys\\ + upscale_models\\',
+      rows: [
+        { name: 'FastH3 Omni（8 步 PDD）', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'fasth3_omniref_8step_pruned_int8_convrot.safetensors', note: '自动模式不写 steps/knots，直接启用权重自带 32-bin pdd_sigmas。' },
+        { name: 'AnyFlow 2.0（4 步 basis 头）', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'anyflow2_h3_t2va_33b_4step_bf16.safetensors', note: '上游 .pt 需先用 scripts/convert_anyflow2.py 转为 .safetensors；INT4/NVFP4 主模型用 :branch。' },
+        { name: 'LightX2V 8 步 LoRA', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', note: 'FL2VA 8 步加速，固定 euler / shift 6/3 与官方 9 值 knots。' },
+        { name: 'pi-H3 1.5 LoRA overlay', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors', note: '保留父目录名；强制 :fold 并保留 Video VAE（仅 INT8/BF16 pruned FL2VA）。' },
+        { name: 'RelayVSR x4 / SeedVR2 3B/7B Sharp', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'seedvr2_ema_vae_fp16.safetensors', note: 'RelayVSR 权重 upscale_factor 须与倍率严格一致；SeedVR2 配套 EMA VAE。' },
+        { name: 'Plato Key + 2B/4B/8B 编码器', repo: '参考上游文档', docUrl: 'https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md', path: 'plato_keys/<name>.safetensors', note: '仅非 Ideogram H3 支持，可用 tools/calibrate_plato_key.py 校准；text=w4a16 在线重打包 INT8，int4/w4a8 需预烘焙 W4A8 文件。' },
+      ],
+    },
   ]
   const warningStyle = {
     padding: '8px 10px', borderRadius: 8,
@@ -440,8 +455,10 @@ function ModelDownloadDoc() {
       item.note ? h('div', {
         style: { marginTop: 2, fontSize: 10.5, lineHeight: 1.45, color: c.text2 },
       }, item.note) : null),
-    h('td', { style: cellStyle }, docLink(mirrorUrl, '下载')),
-    h('td', { style: cellStyle }, docLink(hfUrl, '下载')))
+    item.docUrl
+      ? h('td', { style: cellStyle, colSpan: 2 }, docLink(item.docUrl, uiLang === 'en' ? 'Upstream docs (v0.6.1)' : '上游清单（v0.6.1）'))
+      : h('td', { style: cellStyle }, docLink(mirrorUrl, '下载')),
+    item.docUrl ? null : h('td', { style: cellStyle }, docLink(hfUrl, '下载')))
   })))))),
   docLine('更详细的模型说明见项目里的 docs/MODELS.md；Tela 官方支持清单：',
     docLink('https://github.com/sfumato-ai/tela/blob/main/docs/cli.md', 'tela CLI 文档')))

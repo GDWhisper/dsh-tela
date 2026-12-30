@@ -10,7 +10,14 @@ import {
   rankCandidatesForPage,
   isIdeogramKind,
   isFlux2SmallVae,
+  isSmallQwenEncoder,
+  isFastH3File,
+  isAnyFlow2File,
+  isLightX2VFile,
+  isPiH3OverlayFile,
+  isPlatoKeyFile,
   DWD_ALLOWED_STEPS,
+  PIH3_ALLOWED_STEPS,
 } from '../../model-recipes.js'
 import {
   LORA_APPLY_MODES,
@@ -19,7 +26,11 @@ import {
   isCodecOpsdFile,
   checkLoraItemRules,
   checkLoraGroupRules,
+  checkHeadCompatibilityRules,
   collectLoraDownFactors,
+  hasH3BasisTensorKeys,
+  hasH3DitOverlayTensorKeys,
+  hasPlatoKeyTensorKeys,
 } from './lora-rules.js'
 import { isTerminalJobStatus } from './job-cancel.js'
 import {
@@ -28,6 +39,8 @@ import {
   presetLinesToParams,
   normalizeKnotText,
   knotsValid,
+  PIKA_KNOTS,
+  LIGHTX2V_KNOTS,
 } from './inference-rules.js'
 
 export function createModelConfigService(ctx) {
@@ -40,7 +53,8 @@ export function createModelConfigService(ctx) {
   const SETTINGS_KEYS = ['exe', 'modelsDir', 'comfyDir', 'textEncoder', 'upscaleModel']
     const TARGET_SWAP_KNOTS = '1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0'
     const TARGET_EDIT_KNOTS = '1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0'
-    const TARGET_REFINE_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0'
+    const TARGET_REFINE_KNOTS = PIKA_KNOTS
+  const QUANT_TEXT_ALLOWED = ['', 'auto', 'int8', 'int4', 'w4a8', 'w4a16', 'nvfp4', 'nvfp4a8', 'bf16']
   const PREFERRED_PIPELINE = { fl: 'FL2VA', ref: 'Ref2VA', remake: '', scene: '' }
 
   function presetDirNow() {
@@ -265,39 +279,47 @@ export function createModelConfigService(ctx) {
       pipeline: 'fl2va',
       kinds: [
         { id: 'pika', label: 'Pika H3' },
+        { id: 'fasth3', label: 'FastH3 Omni' },
+        { id: 'anyflow2', label: 'AnyFlow 2.0' },
+        { id: 'lightx2v', label: 'LightX2V 8步' },
         { id: 'dwd', label: 'Pi-H3 1.5（DWD）' },
+        { id: 'pih3', label: 'pi-H3 1.5（LoRA）' },
         { id: 'latent', label: '二采' },
         { id: 'standard', label: '其他 H3' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'dwdAdapter', 'latentUpscaler'],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'dwdAdapter', 'latentUpscaler', 'platoKey'],
     },
     ref: {
       label: '参考图',
       pipeline: 'ref2va',
       kinds: [
         { id: 'pika', label: 'Pika H3' },
+        { id: 'fasth3', label: 'FastH3 Omni' },
+        { id: 'anyflow2', label: 'AnyFlow 2.0' },
         { id: 'latent', label: '二采' },
         { id: 'standard', label: '其他 H3' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler'],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler', 'platoKey'],
     },
     image: {
       label: '文生图',
       pipeline: 'image',
       kinds: [
         { id: 'image', label: 'H3-Image' },
+        { id: 'ref2va', label: 'Ref2VA 静帧' },
         { id: 'ideogram4', label: 'Ideogram 4.6' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'imageVae'],
+      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae', 'platoKey'],
     },
     imgedit: {
       label: '图生图',
       pipeline: 'image',
       kinds: [
         { id: 'image', label: 'H3-Image' },
+        { id: 'ref2va', label: 'Ref2VA 静帧' },
         { id: 'ideogram4', label: 'Ideogram 4.6' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
+      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae', 'platoKey'],
     },
     repaint: {
       label: '重绘',
@@ -306,19 +328,19 @@ export function createModelConfigService(ctx) {
         { id: 'ref2va', label: 'Ref2VA' },
         { id: 'ideogram4', label: 'Ideogram 4.6' },
       ],
-      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae'],
+      roles: ['checkpoint', 'textEncoder', 'imageVae', 'videoVae', 'platoKey'],
     },
     remake: {
       label: '人物替换',
       pipeline: 'remake',
       kinds: [{ id: 'standard', label: 'Viggle' }],
-      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'platoKey'],
     },
     scene: {
       label: '场景替换',
       pipeline: 'scene',
       kinds: [{ id: 'standard', label: 'Viggle' }],
-      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae'],
+      roles: ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'platoKey'],
     },
     upscale: {
       label: '超分',
@@ -338,15 +360,16 @@ export function createModelConfigService(ctx) {
     imageVae: '图片 VAE',
     dwdAdapter: 'DWD Adapter',
     latentUpscaler: '潜空间放大器',
+    platoKey: 'Plato Key',
     upscaler: '超分模型',
     upscalerVae: '超分 VAE',
   }
   const MODEL_PATH_KEYS = [
     'checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode',
-    'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'controlnet', 'refmod',
+    'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'plato-key', 'controlnet', 'refmod',
   ]
   const CANDIDATE_ROLES = [
-    'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'upscaler', 'upscalerVae', 'lora',
+    'checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'imageVae', 'dwdAdapter', 'latentUpscaler', 'platoKey', 'upscaler', 'upscalerVae', 'lora',
   ]
   const LATENT_UPSCALER_FOLDER = 'latent_upscale_models'
   const LATENT_DEFAULT_STEPS = 6
@@ -361,6 +384,9 @@ export function createModelConfigService(ctx) {
   function defaultParamsFor(pageId, kind) {
     if (pageId === 'upscale') return {}
     if (isIdeogramKind(pageId, kind)) return { steps: '12', sampler: 'euler' }
+    if ((pageId === 'image' || pageId === 'imgedit') && kind === 'ref2va') {
+      return { steps: '25', sampler: 'euler', cfg: '1.0', shift: '3/3', spark: 'on' }
+    }
     if (pageId === 'image' || pageId === 'imgedit') return {}
     if (pageId === 'repaint') {
       return { sampler: 'lcm', knots: TARGET_REFINE_KNOTS, cfg: '1.0', spark: 'on' }
@@ -377,6 +403,18 @@ export function createModelConfigService(ctx) {
         audio: 'forced', megapixels: '0.38', 'keyframe-until': '0.9', spark: 'on',
       }
     }
+    if ((pageId === 'fl' || pageId === 'ref') && kind === 'fasth3') {
+      return { cfg: '1.0', spark: 'on' }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && kind === 'anyflow2') {
+      return { steps: '4', sampler: 'euler', cfg: '1.0', shift: '12/3', spark: 'on' }
+    }
+    if (pageId === 'fl' && kind === 'lightx2v') {
+      return { sampler: 'euler', cfg: '1.0', shift: '6/3', knots: LIGHTX2V_KNOTS, spark: 'on' }
+    }
+    if (pageId === 'fl' && kind === 'pih3') {
+      return { steps: '4', sampler: 'piflow', cfg: '1.0', shift: '12/3', spark: 'on' }
+    }
     if (pageId === 'fl' && kind === 'dwd') {
       return { sampler: 'piflow', shift: '12/3', spark: 'on' }
     }
@@ -389,14 +427,21 @@ export function createModelConfigService(ctx) {
   function defaultVersionName(pageId, kind) {
     if (pageId === 'fl') {
       if (kind === 'pika') return 'Pika H3'
+      if (kind === 'fasth3') return 'FastH3 Omni'
+      if (kind === 'anyflow2') return 'AnyFlow 2.0'
+      if (kind === 'lightx2v') return 'LightX2V 8步'
       if (kind === 'dwd') return 'Pi-H3 1.5（DWD）'
+      if (kind === 'pih3') return 'pi-H3 1.5（LoRA）'
       return kind === 'latent' ? '二采' : '其他 H3'
     }
     if (pageId === 'ref') {
       if (kind === 'pika') return 'Pika H3'
+      if (kind === 'fasth3') return 'FastH3 Omni'
+      if (kind === 'anyflow2') return 'AnyFlow 2.0'
       return kind === 'latent' ? '二采' : '其他 H3'
     }
     if (isIdeogramKind(pageId, kind)) return 'Ideogram 4.6'
+    if ((pageId === 'image' || pageId === 'imgedit') && kind === 'ref2va') return 'Ref2VA 静帧'
     if (pageId === 'image' || pageId === 'imgedit') return 'H3-Image'
     if (pageId === 'repaint') return 'Ref2VA 官方重绘'
     if (pageId === 'remake') return '默认人物替换'
@@ -498,19 +543,65 @@ export function createModelConfigService(ctx) {
         ? services.engine.normaliseScheduleMode(source.scheduleMode)
         : services.engine.scheduleModeFromLegacy(params)
     }
+    if ((pageId === 'fl' || pageId === 'ref') && kind === 'fasth3') {
+      const rawMode = String(source.scheduleMode || '').trim().toLowerCase()
+      scheduleMode = (rawMode === 'steps' || rawMode === 'sigma') ? rawMode : 'auto'
+      params.cfg = '1.0'
+      if (!params.spark) params.spark = 'on'
+      if (scheduleMode === 'auto') {
+        for (const key of ['steps', 'knots', 'shift', 'sampler']) delete params[key]
+      } else if (scheduleMode === 'steps') {
+        delete params.knots
+      } else if (scheduleMode === 'sigma') {
+        delete params.steps
+      }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && kind === 'anyflow2') {
+      delete params.knots
+      if (!params.steps) params.steps = '4'
+      params.sampler = 'euler'
+      params.cfg = '1.0'
+      if (!params.shift) params.shift = '12/3'
+      if (!params.spark) params.spark = 'on'
+      scheduleMode = ''
+    }
+    if (pageId === 'fl' && kind === 'lightx2v') {
+      delete params.steps
+      params.sampler = 'euler'
+      params.cfg = '1.0'
+      params.shift = '6/3'
+      params.knots = LIGHTX2V_KNOTS
+      if (!params.spark) params.spark = 'on'
+      scheduleMode = ''
+    }
+    if (pageId === 'fl' && kind === 'pih3') {
+      delete params.knots
+      if (!params.steps) params.steps = '4'
+      params.sampler = 'piflow'
+      params.cfg = '1.0'
+      params.shift = '12/3'
+      if (!params.spark) params.spark = 'on'
+      scheduleMode = ''
+    }
     if (kind === 'pika') {
       // Pika H3 is fixed to Tela's Pika six-step default. Keep only parameters
       // that are independent of that sampling recipe (for example spark).
       for (const key of ['steps', 'knots', 'sampler', 'cfg', 'shift']) delete params[key]
       scheduleMode = ''
     }
+    if (pageId === 'image' && kind !== 'ref2va') {
+      files.videoVae = ''
+    }
     if (isIdeogramKind(pageId, kind)) {
-      // Ideogram 4.6 is CFG-free Euler only; clear H3-only scheduling fields.
+      // Ideogram 4.6 is CFG-free Euler only; clear H3-only scheduling fields and Plato Key.
       for (const key of ['knots', 'shift', 'spark', 'prompt-neg']) delete params[key]
       if (!params.sampler) params.sampler = 'euler'
       if (!params.steps) params.steps = '12'
       files.videoVae = ''
+      files.platoKey = ''
     }
+    const rawQuantText = String(source.quantText === undefined || source.quantText === null ? '' : source.quantText).trim().toLowerCase()
+    const quantText = QUANT_TEXT_ALLOWED.includes(rawQuantText) ? rawQuantText : ''
     const confirmations = {}
     if (source.confirmations && typeof source.confirmations === 'object') {
       for (const [role, record] of Object.entries(source.confirmations)) {
@@ -530,6 +621,7 @@ export function createModelConfigService(ctx) {
       files,
       loras,
       params,
+      quantText,
       latentPlan,
       latentCustomSteps,
       latentRecipe,
@@ -586,31 +678,44 @@ export function createModelConfigService(ctx) {
   function requiredRolesFor(pageId, version) {
     if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
     if (isIdeogramKind(pageId, version && version.kind)) return ['checkpoint', 'textEncoder', 'imageVae']
-    if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
-    if (pageId === 'imgedit' || pageId === 'repaint') {
-      return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+    const needsPlato = Boolean(
+      version && version.files && version.files.textEncoder && isSmallQwenEncoder(version.files.textEncoder),
+    )
+    let roles
+    if ((pageId === 'image' || pageId === 'imgedit') && version && version.kind === 'ref2va') {
+      roles = ['checkpoint', 'textEncoder', 'videoVae']
+    } else if (pageId === 'image') {
+      // H3-Image imageVae supports 'auto' or empty (engine falls back to Video VAE).
+      roles = ['checkpoint', 'textEncoder']
+    } else if (pageId === 'imgedit' || pageId === 'repaint') {
+      roles = ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+    } else if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
+      roles = ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+    } else if (pageId === 'fl' && version.kind === 'dwd') {
+      roles = ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
+    } else {
+      roles = ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
     }
-    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
-      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
-    }
-    if (pageId === 'fl' && version.kind === 'dwd') {
-      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
-    }
-    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+    return needsPlato ? [...roles, 'platoKey'] : roles
   }
 
   function visibleRolesFor(pageId, version) {
     if (pageId === 'upscale') return ['upscaler', 'upscalerVae']
     if (isIdeogramKind(pageId, version && version.kind)) return ['checkpoint', 'textEncoder', 'imageVae']
-    if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae']
-    if (pageId === 'imgedit' || pageId === 'repaint') return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+    if ((pageId === 'image' || pageId === 'imgedit') && version && version.kind === 'ref2va') {
+      return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae', 'platoKey']
+    }
+    if (pageId === 'image') return ['checkpoint', 'textEncoder', 'imageVae', 'platoKey']
+    if (pageId === 'imgedit' || pageId === 'repaint') {
+      return ['checkpoint', 'textEncoder', 'imageVae', 'videoVae', 'platoKey']
+    }
     if (pageId === 'fl' && version && version.kind === 'dwd') {
-      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter']
+      return ['checkpoint', 'textEncoder', 'audioVae', 'dwdAdapter', 'platoKey']
     }
-    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'latent') {
-      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler']
+    if ((pageId === 'fl' || pageId === 'ref') && version && version.kind === 'latent') {
+      return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'latentUpscaler', 'platoKey']
     }
-    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae']
+    return ['checkpoint', 'textEncoder', 'videoVae', 'audioVae', 'platoKey']
   }
 
   function pageUsesLoras(pageId) {
@@ -946,6 +1051,7 @@ export function createModelConfigService(ctx) {
         ok: true, size: stats.size, mtimeMs: stats.mtimeMs, tensorCount,
         headerKeys: Object.keys(header).slice(0, 12),
         // Internal only (never spread into public role/LoRA result objects).
+        metadata: header.__metadata__ && typeof header.__metadata__ === 'object' ? header.__metadata__ : null,
         tensorKeys: Object.keys(header).filter((key) => key !== '__metadata__'),
         loraDownFactors: collectLoraDownFactors(header),
       }
@@ -974,12 +1080,22 @@ export function createModelConfigService(ctx) {
         return { state: 'unknown', message: '无法从文件名确认这是 Ideogram 4.6 主模型' }
       }
       if (pageId === 'fl') {
-        if (isH3Fl) return { state: 'ok' }
+        if (version && version.kind === 'fasth3') {
+          if (isFastH3File(name)) return { state: 'ok' }
+          if (isH3Ref || isIdeogram || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FastH3 Omni 主模型' }
+          return { state: 'unknown', message: '无法从文件名确认这是 FastH3 Omni 主模型' }
+        }
+        if (isH3Fl || isFastH3File(name)) return { state: 'ok' }
         if (isH3Ref || isIdeogram || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FL2VA 主模型（功能需要 FL2VA 系列）' }
         return { state: 'unknown', message: '无法从文件名确认这是 FL2VA 主模型' }
       }
       if (pageId === 'ref') {
-        if (isH3Ref) return { state: 'ok' }
+        if (version && version.kind === 'fasth3') {
+          if (isFastH3File(name)) return { state: 'ok' }
+          if (isH3Fl || isIdeogram || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 FastH3 Omni 主模型' }
+          return { state: 'unknown', message: '无法从文件名确认这是 FastH3 Omni 主模型' }
+        }
+        if (isH3Ref || isFastH3File(name)) return { state: 'ok' }
         if (isH3Fl || isIdeogram || /h3[_-]?image|viggle/.test(name)) return { state: 'wrong', message: '这不是 Ref2VA 主模型（功能需要 Ref2VA 系列）' }
         return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
       }
@@ -996,6 +1112,16 @@ export function createModelConfigService(ctx) {
         return { state: 'unknown', message: '无法从文件名确认这是 Viggle Remake Edit 模型' }
       }
       if (pageId === 'image' || pageId === 'imgedit') {
+        if (version && version.kind === 'ref2va') {
+          if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
+            return { state: 'wrong', message: '这不是 Ref2VA 主模型' }
+          }
+          if (isH3Ref) return { state: 'ok' }
+          if (isH3Fl || isIdeogram || /h3[_-]?image|image[_-]?h3|viggle/.test(name)) {
+            return { state: 'wrong', message: '这不是 Ref2VA 主模型（静帧模式需要 Ref2VA 系列）' }
+          }
+          return { state: 'unknown', message: '无法从文件名确认这是 Ref2VA 主模型' }
+        }
         if (/vae|audio|text[_-]?encoder|qwen3/i.test(name)) {
           return { state: 'wrong', message: '这不是 MiniMax-H3-Image 主模型' }
         }
@@ -1034,11 +1160,8 @@ export function createModelConfigService(ctx) {
         return { state: 'unknown', message: '无法从文件名确认这是 Qwen3-VL-8B 文本编码器' }
       }
       if (/qwen3[_-]?vl/.test(name)) {
-        if (/32b/.test(name)) return { state: 'ok' }
-        if (/(?:^|[_-])(?:2|4|8)b(?:[_.-]|$)/.test(name)) {
-          return { state: 'wrong', message: '这个功能需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，插件暂未支持' }
-        }
-        return { state: 'unknown', message: '这不是常见的 Qwen3-VL 32B 文本编码器；小型编码器可能还需要 Plato Key' }
+        if (/32b/.test(name) || isSmallQwenEncoder(name)) return { state: 'ok' }
+        return { state: 'unknown', message: '无法确认 Qwen3-VL 编码器规格；若为 2B/4B/8B 小型编码器需要同时配置 Plato Key' }
       }
       if (/vae|fl2va|ref2va|viggle|relayvsr|seedvr|dwd/.test(name)) {
         return { state: 'wrong', message: '这不是 Qwen3-VL 文本编码器' }
@@ -1106,6 +1229,14 @@ export function createModelConfigService(ctx) {
       }
       return { state: 'unknown', message: '无法从文件名确认这是 Minimax H3 潜空间放大器' }
     }
+    if (role === 'platoKey') {
+      if (ideogram) return { state: 'wrong', message: 'Ideogram 4.6 不支持 Plato Key' }
+      if (isPlatoKeyFile(file)) return { state: 'ok' }
+      if (/vae|fl2va|ref2va|viggle|qwen3[_-]?vl|relayvsr|seedvr|dwd/.test(name)) {
+        return { state: 'wrong', message: '这不是 Plato Key 文件' }
+      }
+      return { state: 'unknown', message: '无法从文件名确认这是 Plato Key 文件' }
+    }
     return { state: 'unknown', message: '无法确认这个文件的角色' }
   }
 
@@ -1132,8 +1263,17 @@ export function createModelConfigService(ctx) {
   async function validateRole(pageId, version, role, file, required) {
     const base = roleResultBase(role, file, required)
     if (!file) {
-      if (required) base.message = '还没有配置这个文件'
+      if (required) base.message = role === 'platoKey'
+        ? '使用 2B/4B/8B 小型文本编码器时必须配置 Plato Key'
+        : '还没有配置这个文件'
       return base
+    }
+    if (role === 'imageVae' && !isIdeogramKind(pageId, version && version.kind) && String(file).trim().toLowerCase() === 'auto') {
+      return Object.assign(base, {
+        state: 'ok',
+        value: 'auto',
+        title: '自动查找默认图片 VAE（找不到时回退 Video VAE）',
+      })
     }
     if (!assertAbsoluteModelFile(file)) {
       return Object.assign(base, {
@@ -1158,6 +1298,14 @@ export function createModelConfigService(ctx) {
         value: path.basename(file) || file,
         title: file,
         message: info.message || '文件无法读取',
+      })
+    }
+    if (info.ok && role === 'platoKey' && !isIdeogramKind(pageId, version && version.kind) && hasPlatoKeyTensorKeys(info.tensorKeys)) {
+      return Object.assign(base, {
+        state: 'ok',
+        value: path.basename(file),
+        title: file,
+        stats: { size: info.size, mtimeMs: info.mtimeMs },
       })
     }
     const recognition = recogniseFileRole(pageId, version, role, file)
@@ -1223,6 +1371,48 @@ export function createModelConfigService(ctx) {
         addMessage(confirmRequired, role, result.message || '需要确认文件')
       } else if (result.state === 'ok' && result.warning) {
         addMessage(warnings, role, result.warning)
+      }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'fasth3') {
+      const rawMode = String(version.scheduleMode || 'auto').trim().toLowerCase()
+      const mode = (rawMode === 'steps' || rawMode === 'sigma') ? rawMode : 'auto'
+      const stepsText = String(version.params && version.params.steps !== undefined
+        && version.params.steps !== null ? version.params.steps : '').trim()
+      const knotsText = String(version.params && version.params.knots !== undefined
+        && version.params.knots !== null ? version.params.knots : '').trim()
+      if (mode === 'steps') {
+        const stepsNumber = Number(stepsText)
+        if (!stepsText) {
+          errors.push({ role: 'scheduleMode', roleLabel: '调度方案', message: '按步数调度需要填写步数', path: '' })
+        } else if (!/^\d+$/.test(stepsText) || !Number.isInteger(stepsNumber) || stepsNumber < 1 || stepsNumber > 2147483647) {
+          errors.push({ role: 'scheduleMode', roleLabel: '调度方案', message: '步数必须是 1 到 2147483647 的整数', path: '' })
+        }
+      } else if (mode === 'sigma') {
+        if (!knotsText) {
+          errors.push({ role: 'scheduleMode', roleLabel: '调度方案', message: '手动 Sigma 需要填写 Sigma 值列表', path: '' })
+        } else if (!knotsValid(knotsText)) {
+          errors.push({ role: 'scheduleMode', roleLabel: '调度方案', message: 'Sigma 值格式不对：必须是严格递减、最后一个为 0 的列表（至少 2 项）', path: '' })
+        }
+      }
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'anyflow2') {
+      const stepsText = String(version.params && version.params.steps !== undefined
+        && version.params.steps !== null ? version.params.steps : '').trim()
+      if (stepsText) {
+        const n = Number(stepsText)
+        if (!/^\d+$/.test(stepsText) || !Number.isInteger(n) || n < 1 || n > 2147483647) {
+          errors.push({ role: 'steps', roleLabel: '步数', message: 'AnyFlow 2.0 步数必须是 1 到 2147483647 的整数', path: '' })
+        } else if (![4, 6, 8].includes(n)) {
+          warnings.push({ role: 'steps', roleLabel: '步数', message: 'AnyFlow 2.0 推荐 4 步（也常用 6 或 8 步），当前为 ' + n + ' 步', path: '' })
+        }
+      }
+    }
+    if (pageId === 'fl' && version.kind === 'pih3') {
+      const stepsText = String(version.params && version.params.steps !== undefined
+        && version.params.steps !== null ? version.params.steps : '4').trim()
+      const n = Number(stepsText)
+      if (!/^\d+$/.test(stepsText) || !PIH3_ALLOWED_STEPS.includes(n)) {
+        errors.push({ role: 'steps', roleLabel: 'pi-H3 步数', message: 'pi-H3 1.5（LoRA overlay）步数仅支持 2、4 或 8 步', path: '' })
       }
     }
     if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'standard') {
@@ -1368,22 +1558,24 @@ export function createModelConfigService(ctx) {
     }
     const globalConfig = await services.configStore.readConfig().catch(() => ({}))
     const globalExtraArgs = globalConfig && globalConfig.engineOptions ? globalConfig.engineOptions.extraArgs : ''
-    if (pageId === 'fl' && version.kind === 'dwd') {
+    if (pageId === 'fl' && (version.kind === 'dwd' || version.kind === 'pih3')) {
       const addDwdError = (role, roleLabel, message, path = '') => {
         errors.push({ role, roleLabel, message, path })
       }
-      const explicitSteps = String(version.dwdSteps || '').trim()
-      if (explicitSteps) {
-        const n = Number(explicitSteps)
-        if (!/^\d+$/.test(explicitSteps) || !DWD_ALLOWED_STEPS.includes(n)) {
-          addDwdError('steps', 'DWD 步数', 'DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步')
-        }
-      } else {
-        const inferred = services.engine.dwdAdapterStepCount(version)
-        if (!inferred) {
-          addDwdError('steps', 'DWD 步数', '无法从 DWD 适配器文件名识别步数，请显式选择 2、4 或 8 步')
-        } else if (!DWD_ALLOWED_STEPS.includes(inferred)) {
-          addDwdError('steps', 'DWD 步数', 'DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步')
+      if (version.kind === 'dwd') {
+        const explicitSteps = String(version.dwdSteps || '').trim()
+        if (explicitSteps) {
+          const n = Number(explicitSteps)
+          if (!/^\d+$/.test(explicitSteps) || !DWD_ALLOWED_STEPS.includes(n)) {
+            addDwdError('steps', 'DWD 步数', 'DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步')
+          }
+        } else {
+          const inferred = services.engine.dwdAdapterStepCount(version)
+          if (!inferred) {
+            addDwdError('steps', 'DWD 步数', '无法从 DWD 适配器文件名识别步数，请显式选择 2、4 或 8 步')
+          } else if (!DWD_ALLOWED_STEPS.includes(inferred)) {
+            addDwdError('steps', 'DWD 步数', 'DWD（pi-H3 1.5）步数仅支持 2、4 或 8 步')
+          }
         }
       }
 
@@ -1410,10 +1602,11 @@ export function createModelConfigService(ctx) {
             }
             addDwdError('checkpoint', ROLE_LABELS.checkpoint, message, ckptPath)
           }
+          const modeLabel = version.kind === 'pih3' ? 'pi-H3 1.5（LoRA overlay）' : 'DWD'
           if (!hasAdaLnTable) {
-            failCheckpoint('DWD 需要剪枝（pruned）H3 主模型：文件缺少 adaln_t_table 张量，非剪枝主模型不能搭配 DWD')
+            failCheckpoint(`${modeLabel} 需要剪枝（pruned）H3 主模型：文件缺少 adaln_t_table 张量，非剪枝主模型不能搭配 ${modeLabel}`)
           } else if (!hasAudioBranch) {
-            failCheckpoint('该主模型不含音频分支（不是 H3 音视频主模型），DWD 仅支持 FL2VA 音视频主模型')
+            failCheckpoint(`该主模型不含音频分支（不是 H3 音视频主模型），${modeLabel} 仅支持 FL2VA 音视频主模型`)
           }
         }
       }
@@ -1421,12 +1614,14 @@ export function createModelConfigService(ctx) {
       // Windowed rendering and DWD are incompatible upstream. Global extraArgs
       // come after --preset in argv, so extraArgs --window-frames overrides the
       // version param (e.g. --window-frames 0 explicitly disables windowing).
-      const extraWin = extraArgsInferenceParams(globalExtraArgs)['window-frames']
-      const effWinText = extraWin !== undefined
-        ? String(extraWin).trim()
-        : String((version.params || {})['window-frames'] || '').trim()
-      if (effWinText && Number.isFinite(Number(effWinText)) && Number(effWinText) > 0) {
-        addDwdError('window-frames', '窗口化 (window-frames)', 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）')
+      if (version.kind === 'dwd') {
+        const extraWin = extraArgsInferenceParams(globalExtraArgs)['window-frames']
+        const effWinText = extraWin !== undefined
+          ? String(extraWin).trim()
+          : String((version.params || {})['window-frames'] || '').trim()
+        if (effWinText && Number.isFinite(Number(effWinText)) && Number(effWinText) > 0) {
+          addDwdError('window-frames', '窗口化 (window-frames)', 'DWD（pi-H3 1.5）只支持单段渲染，不能与窗口化参数 window-frames 同时使用（请关闭 window-frames 或改用非 DWD 版本）')
+        }
       }
     }
     if (pageId === 'remake' || pageId === 'scene' || pageId === 'repaint') {
@@ -1511,16 +1706,41 @@ export function createModelConfigService(ctx) {
     let loraGroupInvalid = false
     if (pageUsesLoras(pageId)) {
       const prequantized = services.engine.prequantizedCheckpointLabel(version.files && version.files.checkpoint)
-      const refLoraCount = (version.loras || [])
-        .filter((item) => item && item.path && String(item.apply || '').toLowerCase() === 'ref').length
-      for (const item of version.loras || []) {
-        if (!item || !item.path) continue
+      const activeLoras = (version.loras || []).filter((item) => item && item.path)
+      const refLoraCount = activeLoras
+        .filter((item) => String(item.apply || '').toLowerCase() === 'ref').length
+      const basisFlags = []
+      const overlayFlags = []
+      let ckptHasPdd = false
+      let ckptHasBasis = false
+      const ckptPathForHead = version.files && version.files.checkpoint
+      if (ckptPathForHead && !isIdeogramKind(pageId, version.kind)) {
+        if (isFastH3File(ckptPathForHead)) ckptHasPdd = true
+        const ckHeadInfo = await inspectSafetensors(ckptPathForHead)
+        if (ckHeadInfo.ok) {
+          if (hasH3BasisTensorKeys(ckHeadInfo.tensorKeys)) ckptHasBasis = true
+          if (!ckptHasPdd && ckHeadInfo.metadata && typeof ckHeadInfo.metadata.config === 'string') {
+            try {
+              const rawCfg = JSON.parse(ckHeadInfo.metadata.config)
+              const cfgNode = rawCfg && typeof rawCfg.transformer === 'object' && rawCfg.transformer
+                ? rawCfg.transformer
+                : rawCfg
+              if (Number(cfgNode.pdd_steps) > 1 || (Array.isArray(cfgNode.pdd_sigmas) && cfgNode.pdd_sigmas.length >= 3)) {
+                ckptHasPdd = true
+              }
+            } catch { /* ignore non-JSON metadata config */ }
+          }
+        }
+      }
+      for (const item of activeLoras) {
         const file = item.path
         const result = {
           role: 'lora', path: file, name: path.basename(file),
           strength: item.strength, apply: item.apply,
         }
         let itemErrors = []
+        let isBasis = false
+        let isOverlay = false
         if (!assertAbsoluteModelFile(file)) {
           result.state = 'invalid'; result.message = 'LoRA 必须使用绝对路径：' + file
         } else {
@@ -1533,6 +1753,8 @@ export function createModelConfigService(ctx) {
               result.warning = '这个文件看起来像 DWD Adapter，不要把它当普通 LoRA 使用'
               addMessage(warnings, 'lora', result.warning + '：' + path.basename(file))
             }
+            isBasis = hasH3BasisTensorKeys(info.tensorKeys)
+            isOverlay = hasH3DitOverlayTensorKeys(info.tensorKeys)
             itemErrors = checkLoraItemRules({
               pageId,
               kind: version.kind,
@@ -1545,6 +1767,11 @@ export function createModelConfigService(ctx) {
             }).errors
           }
         }
+        if (pageId === 'fl' && version.kind === 'pih3' && String(item.apply || 'fold').toLowerCase() !== 'fold' && !isOverlay) {
+          itemErrors.push('pi-H3 1.5（LoRA overlay）要求应用方式为 fold（需 INT8/BF16 主模型）')
+        }
+        basisFlags.push(isBasis)
+        overlayFlags.push(isOverlay)
         if (itemErrors.length) {
           result.state = 'invalid'
           result.messages = itemErrors
@@ -1561,13 +1788,30 @@ export function createModelConfigService(ctx) {
       const groupRules = checkLoraGroupRules({
         pageId,
         kind: version.kind,
-        loras: version.loras || [],
+        loras: activeLoras,
         params: version.params || {},
       })
       for (const item of groupRules.errors) {
         if (!errors.some((existing) => existing.role === item.role && existing.message === item.message)) {
           errors.push(item)
         }
+      }
+      if (!isIdeogramKind(pageId, version.kind)) {
+        const headRules = checkHeadCompatibilityRules({
+          loras: activeLoras,
+          basisFlags,
+          overlayFlags,
+          hasDwdAdapter: Boolean(pageId === 'fl' && version.kind === 'dwd' && version.files && version.files.dwdAdapter),
+          checkpointHasPdd: ckptHasPdd,
+          checkpointHasBasis: ckptHasBasis,
+          dwdAdapterPath: (version.files && version.files.dwdAdapter) || '',
+        })
+        for (const item of headRules.errors) {
+          if (!errors.some((existing) => existing.role === item.role && existing.message === item.message)) {
+            errors.push(item)
+          }
+        }
+        if (headRules.errors.length) loraGroupInvalid = true
       }
       if (groupRules.errors.length) loraGroupInvalid = true
     }
@@ -1582,6 +1826,36 @@ export function createModelConfigService(ctx) {
         roleLabel: 'Pika LoRA',
         message: (version.kind === 'pika' ? 'Pika H3' : 'Pika 二采')
           + ' 需要至少一个 Pika LoRA（文件名需要包含 Pika）',
+        path: '',
+      })
+    }
+    if ((pageId === 'fl' || pageId === 'ref') && version.kind === 'anyflow2'
+      && !(version.loras || []).some((item) => item && item.path && isAnyFlow2File(item.path))) {
+      loraOk = false
+      errors.push({
+        role: 'lora',
+        roleLabel: 'LoRA',
+        message: 'AnyFlow 2.0 需要挂载对应的 AnyFlow 2.0 LoRA（文件名含 anyflow）',
+        path: '',
+      })
+    }
+    if (pageId === 'fl' && version.kind === 'lightx2v'
+      && !(version.loras || []).some((item) => item && item.path && isLightX2VFile(item.path))) {
+      loraOk = false
+      errors.push({
+        role: 'lora',
+        roleLabel: 'LoRA',
+        message: 'LightX2V 8步 需要挂载对应的 LightX2V 8步 LoRA（文件名含 lightx2v）',
+        path: '',
+      })
+    }
+    if (pageId === 'fl' && version.kind === 'pih3'
+      && !(version.loras || []).some((item) => item && item.path)) {
+      loraOk = false
+      errors.push({
+        role: 'lora',
+        roleLabel: 'LoRA',
+        message: 'pi-H3 1.5（LoRA overlay）需要挂载对应的 pi-H3 overlay 权重',
         path: '',
       })
     }
@@ -1609,6 +1883,13 @@ export function createModelConfigService(ctx) {
         results[item.role].warning = item.message
       }
       warnings.push(item)
+    }
+    // Never leave contradictory confirmRequired entries for roles that became invalid.
+    for (let i = confirmRequired.length - 1; i >= 0; i -= 1) {
+      const role = confirmRequired[i].role
+      if ((results[role] && results[role].state === 'invalid') || errors.some((e) => e.role === role)) {
+        confirmRequired.splice(i, 1)
+      }
     }
     const visibleRoleResults = visible.map((role) => results[role] || roleResultBase(role, '', required.has(role)))
     const visibleOk = visibleRoleResults.every((item) => item.state === 'ok' || item.state === 'empty') && loraOk
@@ -1669,9 +1950,12 @@ export function createModelConfigService(ctx) {
     }
     if (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') {
       const ideogram = isIdeogramKind(pageId, version.kind)
-      const summaryRoles = !ideogram && (pageId === 'imgedit' || pageId === 'repaint')
-        ? ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
-        : ['checkpoint', 'textEncoder', 'imageVae']
+      const isRef2vaStill = (pageId === 'image' || pageId === 'imgedit') && version.kind === 'ref2va'
+      const summaryRoles = isRef2vaStill
+        ? ['checkpoint', 'textEncoder', 'videoVae']
+        : (!ideogram && (pageId === 'imgedit' || pageId === 'repaint')
+          ? ['checkpoint', 'textEncoder', 'imageVae', 'videoVae']
+          : ['checkpoint', 'textEncoder', 'imageVae'])
       for (const role of summaryRoles) {
         const result = validation.results[role] || { state: 'empty', value: '无', title: '' }
         fields.push({
@@ -1790,7 +2074,8 @@ export function createModelConfigService(ctx) {
       return /^ema[_-]?vae/i.test(name) && services.upscale.isSeedvrParentDir(file)
     }
     if (role === 'upscaler') return /relayvsr|relay[_-]?vsr|seedvr|upscal|esrgan/i.test(name) && !/vae|latent[_-]?upscaler/i.test(name)
-    if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name)
+    if (role === 'platoKey') return isPlatoKeyFile(file) && /\.safetensors$/i.test(name)
+    if (role === 'lora') return /\.safetensors$/i.test(name) && !/dwd/i.test(name) && !/plato/i.test(name)
     return false
   }
 
@@ -1826,6 +2111,7 @@ export function createModelConfigService(ctx) {
             imageVae: ['vae'],
         dwdAdapter: ['loras', 'model_patches'],
         latentUpscaler: ['latent_upscale_models'],
+        platoKey: ['plato_keys'],
         upscalerVae: ['vae', 'SEEDVR2', 'upscale_models', 'diffusion_models'],
         upscaler: ['upscale_models', 'SEEDVR2', 'diffusion_models'],
         lora: ['loras'],

@@ -15,6 +15,8 @@ import { parseExtraArgs } from '../../engine-settings.js'
 export const SPECTRAL_SAMPLERS = Object.freeze(['lcm', 'euler', 'piflow', 'res_multistep', 'dpmpp_2m'])
 export const SLG_MAX_BLOCK = 49 // model::block_count === 50 (indices 0..49)
 export const SPECTRAL_MIN_START_SIGMA = 0.999
+export const PIKA_KNOTS = '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0'
+export const LIGHTX2V_KNOTS = '1.0,0.976744,0.947368,0.909091,0.857143,0.782609,0.666667,0.461538,0.0'
 
 const M = {
   spectralFormat: 'spectral 格式不正确：仅支持 off、on 或 speed（可带 :delta[:min_scale] 或 :<scale>@<step> 调度表），留空表示不传',

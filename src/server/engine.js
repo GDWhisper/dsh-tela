@@ -40,7 +40,20 @@ import {
   extraArgsInferenceParams,
   presetLinesToParams,
   normalizeKnotText,
+  PIKA_KNOTS,
+  LIGHTX2V_KNOTS,
 } from './inference-rules.js'
+import {
+  validateRefItems,
+  validatePinsSpec,
+  buildRefJsonItem,
+} from './reference-rules.js'
+import {
+  parseSizePair,
+  validateIdeogramGeometry,
+  validateH3ImageSize,
+  analyzeSnapback,
+} from './ideogram-rules.js'
 
 export function createEngineService(ctx) {
   const { runOnce, env, paths, engine, jobs, engineBase, state, services } = ctx
@@ -340,9 +353,20 @@ export function createEngineService(ctx) {
     const latentPika = latent && latentRecipe === 'pika'
     const dwd = pageId === 'fl' && version.kind === 'dwd'
     const pikaH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'pika'
+    const fasth3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'fasth3'
+    const anyflow2 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'anyflow2'
+    const lightx2v = pageId === 'fl' && version.kind === 'lightx2v'
+    const pih3Overlay = pageId === 'fl' && version.kind === 'pih3'
+    const ref2vaStill = (pageId === 'image' || pageId === 'imgedit') && version.kind === 'ref2va'
+    const fixedRecipe = fasth3 || anyflow2 || lightx2v || pih3Overlay || ref2vaStill
     const ordinaryH3 = (pageId === 'fl' || pageId === 'ref') && version.kind === 'standard'
     const ideogram = (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && version.kind === 'ideogram4'
     const ordinaryScheduleMode = ordinaryH3 ? normaliseScheduleMode(version.scheduleMode) : ''
+    const fastH3ScheduleMode = fasth3
+      ? ((['steps', 'sigma'].includes(String(version.scheduleMode || '').trim().toLowerCase()))
+        ? String(version.scheduleMode || '').trim().toLowerCase()
+        : 'auto')
+      : ''
     let hasStepSetting = false
     const modelPathKeys = (services.modelConfig && services.modelConfig.MODEL_PATH_KEYS) || []
     for (const [key, value] of Object.entries(version.params || {})) {
@@ -361,6 +385,9 @@ export function createEngineService(ctx) {
           // Pika H3 deliberately uses Tela's built-in Pika default. Ignore any
           // sampling parameters left over from an old ordinary-H3 version.
           if (pikaH3 && (key === 'steps' || key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
+          // Fixed-recipe kinds emit their canonical schedule keys below so stale
+          // steps/knots never collide inside Tela's apply_h3_pair parser.
+          if (fixedRecipe && (key === 'steps' || key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift' || key === 'spark')) continue
           // Pika 二采 uses the same fixed Tela Pika default. Ignore stale
           // sampling parameters from old generic two-stage versions.
           if (latentPika && (key === 'knots' || key === 'sampler' || key === 'cfg' || key === 'shift')) continue
@@ -373,6 +400,62 @@ export function createEngineService(ctx) {
           }
           lines.push(key + '=' + text)
         if (key === 'steps' || key === 'knots') hasStepSetting = true
+      }
+    }
+    if (fasth3) {
+      // Auto mode intentionally omits steps/knots/shift/sampler so Tela loads
+      // the checkpoint's embedded pdd_sigmas with Euler automatically.
+      lines.push('cfg=1.0')
+      lines.push('spark=' + (String((version.params || {}).spark || 'on').trim() || 'on'))
+      if (fastH3ScheduleMode === 'steps') {
+        const s = String((version.params || {}).steps || '8').trim() || '8'
+        lines.push('sampler=' + (String((version.params || {}).sampler || 'euler').trim() || 'euler'))
+        lines.push('steps=' + s)
+        const sh = String((version.params || {}).shift || '').trim()
+        if (sh) lines.push('shift=' + sh)
+      } else if (fastH3ScheduleMode === 'sigma') {
+        const k = normalizeKnotText((version.params || {}).knots)
+        lines.push('sampler=' + (String((version.params || {}).sampler || 'euler').trim() || 'euler'))
+        if (k) lines.push('knots=' + k)
+      }
+    }
+    if (anyflow2) {
+      // Matches official native/presets/anyflow2-*.txt: steps=4 clears pack.knots
+      // so apply_head_defaults derives the horizon_basis schedule automatically.
+      lines.push('sampler=euler')
+      lines.push('cfg=1.0')
+      lines.push('shift=' + (String((version.params || {}).shift || '12/3').trim() || '12/3'))
+      lines.push('steps=' + (String((version.params || {}).steps || '4').trim() || '4'))
+      lines.push('spark=' + (String((version.params || {}).spark || 'on').trim() || 'on'))
+    }
+    if (lightx2v) {
+      lines.push('sampler=euler')
+      lines.push('cfg=1.0')
+      lines.push('shift=6/3')
+      lines.push('knots=' + LIGHTX2V_KNOTS)
+      lines.push('spark=' + (String((version.params || {}).spark || 'on').trim() || 'on'))
+    }
+    if (pih3Overlay) {
+      const steps = String((version.params || {}).steps || '4').trim() || '4'
+      lines.push('sampler=piflow')
+      lines.push('cfg=1.0')
+      lines.push('shift=12/3')
+      lines.push('steps=' + steps)
+      lines.push('spark=' + (String((version.params || {}).spark || 'on').trim() || 'on'))
+    }
+    if (ref2vaStill) {
+      if (versionHasPikaLora(version)) {
+        lines.push('sampler=lcm')
+        lines.push('knots=' + PIKA_KNOTS)
+        lines.push('cfg=1.0')
+        lines.push('shift=12/3')
+        lines.push('spark=on')
+      } else {
+        lines.push('steps=25')
+        lines.push('sampler=euler')
+        lines.push('cfg=1.0')
+        lines.push('shift=3/3')
+        lines.push('spark=on')
       }
     }
     if (latent && !latentPika && !hasStepSetting && latentPlanSteps >= 2) {
@@ -438,7 +521,7 @@ export function createEngineService(ctx) {
       'attn-dense': opts.quantAttnDense || '',
       'attn-sparse': opts.quantAttnSparse || '',
       'vae-video-enc': opts.quantVaeVideoEnc || '',
-      text: opts.quantText || 'auto',
+      text: (version && version.quantText) || opts.quantText || 'auto',
     }
     if (!imagePage && version && version.kind !== 'dwd') {
       map['vae-video-dec'] = opts.quantVaeVideoDec || videoDecodeQuant(version)
@@ -700,21 +783,24 @@ export function createEngineService(ctx) {
 
   function buildServeArgs(pageId, version, runtimePreset, resources, engineOptions = DEFAULT_ENGINE_OPTIONS) {
     const opts = normalizeEngineOptions(engineOptions)
+    const textQuant = (version && version.quantText) || opts.quantText || 'auto'
     const args = [
       'serve',
       '--preset', runtimePreset,
-      '--quant', 'text=' + (opts.quantText || 'auto'),
+      '--quant', 'text=' + textQuant,
     ]
     const imagePage = services.modelConfig.PAGE_DEFS[pageId] && services.modelConfig.PAGE_DEFS[pageId].pipeline === 'image'
+    const ideogram = imagePage && version.kind === 'ideogram4'
     if (imagePage) {
-      if (version.kind === 'ideogram4') {
+      if (ideogram) {
         // Ideogram 4.6 uses Flux.2 32-ch VAE via --vae (no H3 image/video VAE).
         args.push('--vae', version.files.imageVae)
       } else {
-        // H3-Image uses the 2D image VAE instead of the video/audio pair.
-        args.push('--image-vae', version.files.imageVae)
-        // Reference images (image-to-image / redraw) are still encoded through the
-        // H3 video VAE encoder. Pass it explicitly so nested ComfyUI folders work.
+        // H3-Image imageVae supports 'auto' or empty (upstream defaults to auto
+        // and falls back to Video VAE when no 2D image VAE is present).
+        if (version.files.imageVae) args.push('--image-vae', version.files.imageVae)
+        // Reference images (image-to-image / redraw) and Ref2VA stills use the
+        // H3 video VAE encoder/decoder. Pass it explicitly when configured.
         if (version.files.videoVae) args.push('--video-vae', version.files.videoVae)
       }
     } else {
@@ -729,6 +815,9 @@ export function createEngineService(ctx) {
       args.push('--audio-vae', version.files.audioVae)
     }
     args.push('--text-encoder', version.files.textEncoder)
+    if (!ideogram && version.files.platoKey) {
+      args.push('--plato-key', version.files.platoKey)
+    }
     args.push('--listen', `127.0.0.1:${state.PORT}`)
     if (version.kind === 'dwd') args.push('--dwd-adapter', version.files.dwdAdapter)
     for (const lora of version.loras || []) {
@@ -1112,43 +1201,61 @@ export function createEngineService(ctx) {
     }
   }
 
+  function refMediaMime(filePath) {
+    const ext = path.extname(String(filePath || '')).toLowerCase()
+    const MAP = {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.bmp': 'image/bmp',
+      '.mp4': 'video/mp4',
+      '.mov': 'video/quicktime',
+      '.mkv': 'video/x-matroska',
+      '.webm': 'video/webm',
+      '.avi': 'video/x-msvideo',
+      '.wav': 'audio/wav',
+      '.mp3': 'audio/mpeg',
+      '.flac': 'audio/flac',
+      '.ogg': 'audio/ogg',
+      '.m4a': 'audio/mp4',
+      '.aac': 'audio/aac',
+    }
+    return MAP[ext] || 'application/octet-stream'
+  }
+
   async function submitJobInner(input, submitChild, submitSession) {
     engine.parked = false
-    const form = new FormData()
-    form.set('prompt', String(input.prompt || ''))
-    // Accept the multiplication sign people actually type: tela only parses "x".
     const size = String(input.size || '736x1312').replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
-    form.set('size', size)
     const latentSpec = await buildLatentJobSpec(engine.session, size, input)
     await assertInferenceParamsForJob({
       pageId: (engine.session && engine.session.pageId) || input.page || '',
       kind: (engine.session && engine.session.kind) || '',
       latentUpscalerActive: latentSpec ? true : undefined,
     })
-    if (latentSpec) form.set('latent_upscaler', latentSpec)
-    form.set('frames', String(input.frames || 362))
+    const framesValue = String(input.frames || 362)
     // Empty or -1 means "surprise me": draw one concrete seed here, send that, and
     // keep it, so the clip can be reproduced later. Any other value is literal.
     const rawSeed = input.seed === undefined || input.seed === null ? '' : String(input.seed).trim()
     const randomSeed = rawSeed === '' || rawSeed === '-1'
     const seed = randomSeed ? String(Math.floor(Math.random() * 2147483646) + 1) : rawSeed
-    form.set('seed', seed)
-    for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
-      if (!file) continue
-      const bytes = await fsp.readFile(file)
-      form.append(field, new Blob([bytes]), path.basename(file))
+
+    // Validate references against Tela v0.6.1 limits (16 images / 16 videos / 16 audios),
+    // extension whitelist, and modifier syntax (no silent truncation).
+    const refCheck = validateRefItems(input.refs, input.audios)
+    if (!refCheck.ok) {
+      throw Object.assign(new Error(refCheck.errors.join('；')), { status: 400, statusCode: 400 })
     }
-    // Reference images (Ref2VA). The engine refuses local paths over HTTP, so each
-    // one is uploaded as a repeatable `ref` part.
-    const refs = Array.isArray(input.refs) ? input.refs.filter(Boolean).slice(0, 9) : []
-    // Reference audio is a `ref` too, but it is a voice guide: without audio
-    // generation it would be treated as a soundtrack to copy.
-    const audios = Array.isArray(input.audios) ? input.audios.filter(Boolean).slice(0, 4) : []
+    const allRefs = [...refCheck.images, ...refCheck.videos]
+    const allAudios = refCheck.audios
+    const refPaths = allRefs.map((item) => item.path)
+    const audioPaths = allAudios.map((item) => item.path)
+
     let audioMode = String(input.audio || 'generate').trim().toLowerCase()
     if (String(input.page || '') === 'ref') {
       // Auto/forced are only resolved for the Ref2VA page. Other callers keep
       // their historical explicit audio values.
-      const referenceMap = await services.mediaFfmpeg.buildReferenceMap(refs, audios)
+      const referenceMap = await services.mediaFfmpeg.buildReferenceMap(refPaths, audioPaths)
       try {
         audioMode = resolveReferenceAudioMode(audioMode, referenceMap)
       } catch (error) {
@@ -1157,40 +1264,125 @@ export function createEngineService(ctx) {
       }
     } else {
       if (audioMode === 'auto') audioMode = 'generate'
-      if (audios.length) audioMode = 'generate'
+      if (audioPaths.length) audioMode = 'generate'
     }
     if (!['forced', 'generate', 'none'].includes(audioMode)) audioMode = 'generate'
-    // Tela's multipart parser treats a form field named "audio" as an audio ref
-    // file, not as the audio mode. Pass the mode through its options list instead.
-    form.set('options', JSON.stringify(['audio=' + audioMode]))
-    // `pins` pins each reference image to an output frame; one entry per image,
-    // `none` leaves that image unpinned (tela rejects a mismatch).
-    const pinsValue = String(input.pins || '').trim()
-    if (pinsValue) form.set('pins', pinsValue)
+
+    const facefixOn = input.facefix === true || input.facefix === 'on'
+      || (input.params && ['on', '1', 'true'].includes(String(input.params.facefix || '').toLowerCase()))
+    const remakeOn = String(input.page || '') === 'remake' || String(input.page || '') === 'scene'
+    if (remakeOn && ([...refCheck.images, ...refCheck.videos].some((item) => item.promptOnly))) {
+      throw Object.assign(new Error('Remake 模式不支持仅文本提示参考图（prompt_only）'), { status: 400, statusCode: 400 })
+    }
+    const pinsCheck = validatePinsSpec({
+      rawPins: input.pins,
+      imageRefs: refCheck.images,
+      frames: Number(framesValue),
+      hasFirst: Boolean(input.first),
+      hasLast: Boolean(input.last),
+      facefix: facefixOn,
+      remake: remakeOn,
+    })
+    if (!pinsCheck.ok) {
+      throw Object.assign(new Error(pinsCheck.error), { status: 400, statusCode: 400 })
+    }
+    const pinsValue = pinsCheck.normalized
     const uploadedRefs = []
-    for (const file of refs.concat(audios)) {
-      const ext = path.extname(file).toLowerCase()
-      const isVideo = ['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v', '.wmv', '.flv', '.ts'].includes(ext)
-      const isAudio = ['.wav', '.mp3', '.flac', '.ogg', '.m4a'].includes(ext)
-      if (!isVideo && !isAudio && !['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
-        throw new Error('参考素材只支持图片 / 视频 / 音频（wav、mp3、flac、ogg、m4a）：' + path.basename(file))
+    let requestBody
+    let requestHeaders
+
+    if (refCheck.hasModifiers) {
+      // Pre-check estimated base64 JSON payload size via stat before reading files into memory.
+      let rawTotalBytes = 0
+      for (const file of [input.first, input.last, ...refCheck.images.map((i) => i.path), ...refCheck.videos.map((v) => v.path), ...allAudios.map((a) => a.path)]) {
+        if (!file) continue
+        const st = await fsp.stat(file)
+        rawTotalBytes += st.size
       }
-      const bytes = await fsp.readFile(file)
-      const AUDIO_TYPES = {
-        '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.flac': 'audio/flac',
-        '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
+      if (Math.ceil((rawTotalBytes * 4) / 3) > 240 * 1024 * 1024) {
+        throw Object.assign(new Error('携带修饰符的参考素材编码后体积超过 240 MB 上限，请缩小参考文件或去掉修饰符'), { status: 400, statusCode: 400 })
       }
-      const type = AUDIO_TYPES[ext]
-        || (isVideo
-          ? (ext === '.webm' ? 'video/webm' : 'video/mp4')
-          : (ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg')))
-      form.append('ref', new Blob([bytes], { type }), path.basename(file))
-      uploadedRefs.push(path.basename(file))
+      // Tela forbids appending :size/:w/:prompt after a base64 data URI string;
+      // use JSON object entries inside images/videos/audios instead.
+      const jsonBody = {
+        prompt: String(input.prompt || ''),
+        size,
+        frames: framesValue,
+        seed,
+        options: ['audio=' + audioMode],
+      }
+      if (latentSpec) jsonBody.latent_upscaler = latentSpec
+      if (pinsValue) jsonBody.pins = pinsValue
+      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
+        if (!file) continue
+        const bytes = await fsp.readFile(file)
+        jsonBody[field] = `data:${refMediaMime(file)};base64,${bytes.toString('base64')}`
+      }
+      if (refCheck.images.length) {
+        jsonBody.images = []
+        for (const item of refCheck.images) {
+          const bytes = await fsp.readFile(item.path)
+          const uri = `data:${refMediaMime(item.path)};base64,${bytes.toString('base64')}`
+          jsonBody.images.push(buildRefJsonItem(uri, item))
+          uploadedRefs.push(path.basename(item.path))
+        }
+      }
+      if (refCheck.videos.length) {
+        jsonBody.videos = []
+        for (const item of refCheck.videos) {
+          const bytes = await fsp.readFile(item.path)
+          const uri = `data:${refMediaMime(item.path)};base64,${bytes.toString('base64')}`
+          jsonBody.videos.push(buildRefJsonItem(uri, item))
+          uploadedRefs.push(path.basename(item.path))
+        }
+      }
+      if (allAudios.length) {
+        jsonBody.audios = []
+        for (const item of allAudios) {
+          const bytes = await fsp.readFile(item.path)
+          const uri = `data:${refMediaMime(item.path)};base64,${bytes.toString('base64')}`
+          jsonBody.audios.push(uri)
+          uploadedRefs.push(path.basename(item.path))
+        }
+      }
+      const jsonText = JSON.stringify(jsonBody)
+      if (Buffer.byteLength(jsonText, 'utf8') > 240 * 1024 * 1024) {
+        throw Object.assign(new Error('携带修饰符的参考素材编码后体积超过 240 MB 上限，请缩小参考文件或去掉修饰符'), { status: 400, statusCode: 400 })
+      }
+      requestBody = jsonText
+      requestHeaders = { 'Content-Type': 'application/json' }
+    } else {
+      const form = new FormData()
+      form.set('prompt', String(input.prompt || ''))
+      form.set('size', size)
+      if (latentSpec) form.set('latent_upscaler', latentSpec)
+      form.set('frames', framesValue)
+      form.set('seed', seed)
+      for (const [field, file] of [['first_frame', input.first], ['last_frame', input.last]]) {
+        if (!file) continue
+        const bytes = await fsp.readFile(file)
+        form.append(field, new Blob([bytes]), path.basename(file))
+      }
+      // Tela's multipart parser treats a form field named "audio" as an audio ref
+      // file, not as the audio mode. Pass the mode through its options list instead.
+      form.set('options', JSON.stringify(['audio=' + audioMode]))
+      if (pinsValue) form.set('pins', pinsValue)
+      for (const item of [...refCheck.images, ...refCheck.videos, ...allAudios]) {
+        const bytes = await fsp.readFile(item.path)
+        form.append('ref', new Blob([bytes], { type: refMediaMime(item.path) }), path.basename(item.path))
+        uploadedRefs.push(path.basename(item.path))
+      }
+      requestBody = form
+      requestHeaders = undefined
     }
     if (state.engineStartPending > 0 || engine.child !== submitChild || engine.session !== submitSession) {
       throw Object.assign(new Error('提交准备期间引擎会话发生了变化，任务未提交，请重新提交'), { status: 409, statusCode: 409 })
     }
-    const res = await fetch(`${engineBase()}/v1/videos`, { method: 'POST', body: form })
+    const res = await fetch(`${engineBase()}/v1/videos`, {
+      method: 'POST',
+      headers: requestHeaders,
+      body: requestBody,
+    })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(payload?.error?.message || `HTTP ${res.status}`)
     const session = engine.session || {}
@@ -1200,8 +1392,8 @@ export function createEngineService(ctx) {
       latentSpec: latentSpec || '',
       hasFirst: Boolean(input.first),
       hasLast: Boolean(input.last),
-      refCount: refs.length || null,
-      audioRefCount: audios.length || null,
+      refCount: allRefs.length || null,
+      audioRefCount: allAudios.length || null,
       pins: pinsValue || '',
     }))
     const record = {
@@ -1565,8 +1757,11 @@ export function createEngineService(ctx) {
     // (or re-randomizes internally when seed=0). Always send one concrete base
     // seed so per-image derived seeds stay known and reproducible.
     const batchCount = parseImageBatchCount(input.n)
+    const sessionKind = String((engine.session && engine.session.kind) || '')
     const rawSize = String(input.size || '').trim().replace(/[×✕✖＊*]/g, 'x').replace(/\s+/g, '')
-    const size = mode === 'redraw' ? '' : (rawSize || (mode === 'text' ? '1024x1024' : ''))
+    // Ref2VA stills default to 4 MP (2048x2048) instead of H3-Image's 16 MP default.
+    const defaultTextSize = sessionKind === 'ref2va' ? '2048x2048' : '1024x1024'
+    const size = mode === 'redraw' ? '' : (rawSize || (mode === 'text' ? defaultTextSize : ''))
     if (size && !/^\d{2,5}x\d{2,5}$/i.test(size)) {
       throw Object.assign(new Error('图片尺寸格式不对，应为 宽x高'), { status: 400 })
     }
@@ -1659,6 +1854,47 @@ export function createEngineService(ctx) {
         for (const file of refPaths) extraRefs.push(await readSourceImage(file, '参考图'))
       }
     }
+    // Geometry & token-budget preflight before submitting to Tela.
+    const sizePair = size ? parseSizePair(size) : null
+    const refDimsForCheck = mode === 'edit'
+      ? sources.map((s) => encodedImageDimensions(s.bytes)).filter(Boolean)
+      : (mode === 'redraw'
+        ? extraRefs.map((s) => encodedImageDimensions(s.bytes)).filter(Boolean)
+        : [])
+    if (isIdeogramSession) {
+      const geo = validateIdeogramGeometry({
+        width: sizePair ? sizePair.width : 0,
+        height: sizePair ? sizePair.height : 0,
+        refDims: refDimsForCheck,
+        checkSize: mode !== 'redraw' && Boolean(size),
+      })
+      if (!geo.ok) {
+        const hint = geo.suggestedSize ? `（建议尺寸 ${geo.suggestedSize.text}）` : ''
+        throw Object.assign(new Error(geo.errors.join('；') + hint), {
+          status: 400,
+          statusCode: 400,
+          code: 'IMAGE_GEOMETRY_INVALID',
+        })
+      }
+    } else if (size) {
+      const h3Geo = validateH3ImageSize(size)
+      if (!h3Geo.ok) {
+        throw Object.assign(new Error(h3Geo.error), {
+          status: 400,
+          statusCode: 400,
+          code: 'IMAGE_GEOMETRY_INVALID',
+        })
+      }
+    }
+    const snapbackInfo = (mode === 'edit' && isIdeogramSession)
+      ? analyzeSnapback({
+        enabled: snapbackOption ? snapbackOption === 'snapback=on' : true,
+        hasCanvas: false,
+        firstRefDims: refDimsForCheck[0] || null,
+        targetWidth: sizePair ? sizePair.width : 0,
+        targetHeight: sizePair ? sizePair.height : 0,
+      })
+      : null
     await assertInferenceParamsForJob({
       pageId: imagePageIdForMode(mode),
       kind: (engine.session && engine.session.kind) || '',
@@ -1678,6 +1914,7 @@ export function createEngineService(ctx) {
       maskInvert: mask && maskInvert ? true : null,
       facefix: facefix ? true : null,
       snapback: snapbackOption ? snapbackOption === 'snapback=on' : null,
+      snapbackSilentNoop: snapbackInfo && snapbackInfo.silentNoop ? true : null,
       refCount: mode === 'edit' ? sources.length : (extraRefs.length || null),
     }))
     const startedAt = Date.now()

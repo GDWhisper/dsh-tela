@@ -311,7 +311,7 @@ test('generateImage forwards snapback option on ideogram4 edits and omits it on 
   ctx.state.OUTPUT_DIR = tmpDir
   ctx.state.INDEX_FILE = path.join(tmpDir, 'library.json')
   ctx.services.configStore = { readConfig: async () => ({}) }
-  ctx.services.telemetry = { diag: () => undefined }
+  ctx.services.telemetry = { diag: () => undefined, pushState: () => undefined }
   const engineSvc = createEngineService(ctx)
   const origFetch = globalThis.fetch
   const captured = []
@@ -348,7 +348,7 @@ test('generateImage sends one n=count request, derives distinct per-image seeds,
   ctx.state.OUTPUT_DIR = tmpDir
   ctx.state.INDEX_FILE = path.join(tmpDir, 'library.json')
   ctx.services.configStore = { readConfig: async () => ({ engineOptions: { imageOutputFormat: 'jpeg' } }) }
-  ctx.services.telemetry = { diag: () => undefined }
+  ctx.services.telemetry = { diag: () => undefined, pushState: () => undefined }
   const historyRows = []
   ctx.services.history = {
     newHistoryId: () => 'img_batch_test',
@@ -371,7 +371,7 @@ test('generateImage sends one n=count request, derives distinct per-image seeds,
   try {
     ctx.engine.session = { pageId: 'image', kind: 'image', versionName: 'H3-Image' }
     const first = await engineSvc.generateImage({
-      mode: 'text', prompt: 'a cat', n: 3, seed: '100', outputFormat: 'jpeg', outputCompression: 80, size: '320x180',
+      mode: 'text', prompt: 'a cat', n: 3, seed: '100', outputFormat: 'jpeg', outputCompression: 80, size: '320x192',
     })
     assert.equal(calls.length, 1, 'one HTTP call for the whole batch')
     const jsonBody = JSON.parse(calls[0].body)
@@ -541,7 +541,7 @@ test('model-config API exposes ideogram4 kind on image, imgedit, and repaint pag
       assert.equal(res.statusCode, 200)
       assert.ok(res.json.kinds.some((k) => k.id === 'ideogram4' && k.label === 'Ideogram 4.6'))
       assert.ok(Array.isArray(res.json.recommendedStacksByKind.ideogram4))
-      assert.deepEqual(res.json.recommendedStacksByKind.ideogram4.map((s) => s.tier), ['int8', 'bf16'])
+      assert.deepEqual(res.json.recommendedStacksByKind.ideogram4.map((s) => s.id), ['int8', 'int8-w4a16', 'int8-w4a8', 'int8-nvfp4', 'bf16'])
     }
   } finally {
     if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
@@ -1474,6 +1474,152 @@ test('model-config check and save reject non-H3 LoRA input dimensions from real 
   } finally {
     if (prevProfile === undefined) delete process.env.DSH_PROFILE_DIR
     else process.env.DSH_PROFILE_DIR = prevProfile
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('Batch 2 engine preset lines, serve args (--plato-key, optional --image-vae), and submitJob JSON modifiers/limits', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'tela-b2-engine-'))
+  const imgA = path.join(tmpDir, 'a.png')
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  await fsp.writeFile(imgA, tinyPng)
+  const ctx = createServerContext()
+  ctx.state.OUTPUT_DIR = tmpDir
+  ctx.state.INDEX_FILE = path.join(tmpDir, 'library.json')
+  ctx.state.PORT = 19888
+  ctx.services.configStore = { readConfig: async () => ({ engineOptions: {} }) }
+  ctx.services.telemetry = { diag: () => undefined, pushState: () => undefined }
+  ctx.services.history = { newHistoryId: () => 'vid_b2', recordHistory: async () => undefined }
+  ctx.services.modelConfig = {
+    MODEL_PATH_KEYS: ['checkpoint', 'lora', 'text-encoder', 'video-vae', 'video-vae-decode', 'audio-vae', 'image-vae', 'vae', 'upscaler', 'dwd-adapter', 'plato-key'],
+    pageVersionFor: () => null,
+    PAGE_DEFS: {
+      fl: { pipeline: 'fl2va' },
+      ref: { pipeline: 'ref2va' },
+      image: { pipeline: 'image' },
+      imgedit: { pipeline: 'image' },
+    },
+  }
+  const engineSvc = createEngineService(ctx)
+
+  // FastH3 auto mode omits steps/knots/shift/sampler so embedded pdd_sigmas run
+  const fastLines = engineSvc.versionPresetLines('fl', {
+    kind: 'fasth3',
+    scheduleMode: 'auto',
+    files: { checkpoint: 'D:/m/fasth3_omniref_8step_pruned_int8_convrot.safetensors' },
+    params: { steps: '99', knots: '1,0.5,0', sampler: 'lcm', shift: '6/3', cfg: '4.0', spark: 'on' },
+  })
+  assert.ok(fastLines.includes('cfg=1.0'))
+  assert.ok(!fastLines.some((l) => l.startsWith('steps=') || l.startsWith('knots=') || l.startsWith('sampler=') || l.startsWith('shift=')))
+
+  // AnyFlow2 writes steps=4 without knots (matches official anyflow2-*.txt)
+  const afLines = engineSvc.versionPresetLines('fl', {
+    kind: 'anyflow2',
+    files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors' },
+    params: { steps: '4', knots: '1,0.5,0' },
+  })
+  assert.ok(afLines.includes('steps=4') && afLines.includes('sampler=euler') && afLines.includes('shift=12/3'))
+  assert.ok(!afLines.some((l) => l.startsWith('knots=')))
+
+  // LightX2V writes official 8-step knots without steps
+  const lxLines = engineSvc.versionPresetLines('fl', {
+    kind: 'lightx2v',
+    files: { checkpoint: 'D:/m/minimax_h3_fl2va_pruned_int8_convrot.safetensors' },
+    params: { steps: '25' },
+  })
+  assert.ok(lxLines.includes('sampler=euler') && lxLines.includes('shift=6/3') && lxLines.some((l) => l.startsWith('knots=')))
+  assert.ok(!lxLines.some((l) => l.startsWith('steps=')))
+
+  // Ref2VA still defaults to 25-step Euler shift 3/3 (or Pika curve when Pika LoRA attached)
+  const refStillBase = engineSvc.versionPresetLines('image', {
+    kind: 'ref2va',
+    files: { checkpoint: 'D:/m/minimax_h3_ref2va_pruned_int8_convrot.safetensors' },
+    loras: [],
+    params: {},
+  })
+  assert.ok(refStillBase.includes('steps=25') && refStillBase.includes('shift=3/3'))
+  const refStillPika = engineSvc.versionPresetLines('image', {
+    kind: 'ref2va',
+    files: { checkpoint: 'D:/m/minimax_h3_ref2va_pruned_int8_convrot.safetensors' },
+    loras: [{ path: 'D:/m/pika_ref2va.safetensors', strength: 1, apply: 'fold' }],
+    params: {},
+  })
+  assert.ok(refStillPika.includes('sampler=lcm') && refStillPika.some((l) => l.startsWith('knots=')))
+
+  // buildServeArgs: --plato-key passed on H3 (never Ideogram), empty imageVae omitted on image
+  const h3Args = engineSvc.buildServeArgs('fl', {
+    kind: 'standard',
+    quantText: 'w4a16',
+    files: { checkpoint: 'D:/m/fl.safetensors', textEncoder: 'D:/m/qwen4b.safetensors', videoVae: 'D:/m/v.safetensors', audioVae: 'D:/m/a.safetensors', platoKey: 'D:/m/plato_keys/k.safetensors' },
+    loras: [],
+  }, 'D:/tmp/p.txt', { vramBudget: 'auto', gpuLimit: 100 }, {})
+  assert.ok(h3Args.includes('text=w4a16'))
+  assert.ok(h3Args.includes('--plato-key') && h3Args.includes('D:/m/plato_keys/k.safetensors'))
+
+  const imgArgs = engineSvc.buildServeArgs('image', {
+    kind: 'image',
+    files: { checkpoint: 'D:/m/h3img.safetensors', textEncoder: 'D:/m/32b.safetensors', imageVae: '' },
+    loras: [],
+  }, 'D:/tmp/p.txt', { vramBudget: 'auto', gpuLimit: 100 }, {})
+  assert.ok(!imgArgs.includes('--image-vae'))
+
+  const ideoArgs = engineSvc.buildServeArgs('image', {
+    kind: 'ideogram4',
+    files: { checkpoint: 'D:/m/ideo.safetensors', textEncoder: 'D:/m/8b.safetensors', imageVae: 'D:/m/flux2-vae.safetensors', platoKey: 'D:/m/should_ignore.safetensors' },
+    loras: [],
+  }, 'D:/tmp/p.txt', { vramBudget: 'auto', gpuLimit: 100 }, {})
+  assert.ok(!ideoArgs.includes('--plato-key'))
+
+  // submitJob: rejects >16 refs, bad ext, bad pins; sends JSON object entries for modifiers
+  const origFetch = globalThis.fetch
+  const captured = []
+  globalThis.fetch = async (url, init) => {
+    captured.push({ url: String(url), headers: init && init.headers, body: init && init.body })
+    return { ok: true, status: 200, json: async () => ({ id: 'j_b2', size: '736x1312', frames: 73, seconds: 3.04 }) }
+  }
+  try {
+    ctx.engine.child = {}
+    ctx.engine.session = { pageId: 'fl', kind: 'standard', versionName: 'test' }
+    await assert.rejects(() => engineSvc.submitJob({
+      page: 'fl', prompt: 'x', size: '736x1312', frames: 73,
+      refs: Array.from({ length: 17 }, () => imgA),
+    }), /上限 16/)
+    await assert.rejects(() => engineSvc.submitJob({
+      page: 'fl', prompt: 'x', size: '736x1312', frames: 73,
+      refs: [path.join(tmpDir, 'bad.wmv')],
+    }), /不支持的参考文件格式/)
+    await assert.rejects(() => engineSvc.submitJob({
+      page: 'fl', prompt: 'x', size: '736x1312', frames: 73,
+      refs: [imgA], pins: '0,10',
+    }), /一致/)
+
+    await engineSvc.submitJob({
+      page: 'fl', prompt: 'with mod', size: '736x1312', frames: 73,
+      refs: [{ path: imgA, size: '0.5mp', window: '0-2', promptOnly: true }],
+    })
+    assert.equal(captured.length, 1)
+    assert.equal(captured[0].headers['Content-Type'], 'application/json')
+    const json = JSON.parse(captured[0].body)
+    assert.equal(json.images.length, 1)
+    assert.equal(json.images[0].size, '0.5mp')
+    assert.equal(json.images[0].window, '0-2')
+    assert.equal(json.images[0].prompt_only, true)
+    assert.ok(json.images[0].data.startsWith('data:image/png;base64,'))
+
+    // Ref2VA still defaults to 2048x2048 (4MP) and Ideogram enforces 16-multiple geometry
+    captured.length = 0
+    ctx.engine.session = { pageId: 'image', kind: 'ref2va', versionName: 'Ref2VA still' }
+    globalThis.fetch = async (url, init) => {
+      captured.push({ url: String(url), body: JSON.parse(init.body) })
+      return { ok: true, status: 200, json: async () => ({ data: [{ b64_json: tinyPng.toString('base64') }] }) }
+    }
+    await engineSvc.generateImage({ mode: 'text', prompt: 'portrait' })
+    assert.equal(captured[0].body.size, '2048x2048')
+
+    ctx.engine.session = { pageId: 'image', kind: 'ideogram4', versionName: 'Ideogram 4.6' }
+    await assert.rejects(() => engineSvc.generateImage({ mode: 'text', prompt: 'x', size: '1000x1000' }), /16 的倍数/)
+  } finally {
+    globalThis.fetch = origFetch
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })

@@ -34,7 +34,7 @@ The plugin will:
 >
 > The installer tries the third-party mirrors `gh-proxy.com` and `ghproxy.net` first and falls back to the official GitHub asset; every archive must still pass the SHA-256 verification returned by the GitHub API before extraction. You can cancel during both the tela download and the automatic ffmpeg install.
 >
-> Currently tested with tela 0.5.26.
+> Currently tested with tela 0.6.1.
 >
 > GPU requirement: NVIDIA RTX 30 / 40 / 50 series (20 series and older are not supported).
 >
@@ -65,19 +65,20 @@ Within a set, the main model and text encoder must match:
 - INT4 main model + `qwen3vl_32b_minimax_h3_int4.safetensors`
 - NVFP4 main model + `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (Blackwell only)
 - The Video/Audio VAE and Image VAE are shared across all three sets; LoRA is optional.
+- Small text encoders (Qwen3-VL 2B / 4B / 8B) can be used on non-Ideogram H3 features when paired with a matching **Plato Key** (`model\plato_keys\`). In `quantText`, `w4a16` repacks an INT8/BF16 encoder online at load time, while both `int4` and `w4a8` expect pre-baked W4A8 INT4 encoder files.
 
 ### Models needed for each feature
 
 | Feature | Main model | Other required files |
 |---|---|---|
-| First/Last frame / Long video | FL2VA | Qwen3-VL 32B text encoder, Video VAE, Audio VAE; optional FL2VA LoRA |
-| Reference | Ref2VA | Text encoder, Video VAE, Audio VAE; optional Ref2VA LoRA |
+| First/Last frame / Long video | FL2VA (or FastH3 Omni / AnyFlow 2.0 / LightX2V 8-step / pi-H3 1.5 LoRA overlay) | Qwen3-VL 32B text encoder (or 2B/4B/8B + Plato Key), Video VAE, Audio VAE; optional FL2VA / acceleration LoRA |
+| Reference | Ref2VA (or FastH3 Omni / AnyFlow 2.0) | Text encoder (32B, or 2B/4B/8B + Plato Key), Video VAE, Audio VAE; optional Ref2VA / acceleration LoRA |
 | Redraw | Ref2VA | Text encoder, Image VAE (2D), Video VAE (to encode the base image) |
-| Text to image | H3-Image | Text encoder, Image VAE (2D) |
-| Image edit | H3-Image (or Ideogram 4.6) | Non-Ideogram: text encoder, Image VAE (2D), Video VAE (required, encodes reference media); Ideogram 4.6: 8B text encoder, Flux.2 VAE (no Video VAE needed) |
+| Text to image | H3-Image (or Ideogram 4.6 / Ref2VA still) | H3-Image: text encoder, Image VAE (optional / `auto`, falls back to Video VAE); Ref2VA still: text encoder, Video VAE (Image VAE optional); Ideogram 4.6: 8B text encoder, Flux.2 VAE |
+| Image edit | H3-Image (or Ideogram 4.6 / Ref2VA still) | Non-Ideogram: text encoder, Image VAE (2D), Video VAE (required, encodes reference media); Ideogram 4.6: 8B text encoder, Flux.2 VAE (no Video VAE needed) |
 | Person replacement | Viggle Remake Swap | Text encoder, Video VAE, Audio VAE |
 | Scene replacement | Viggle Remake Edit | Text encoder, Video VAE, Audio VAE |
-| Upscale | RelayVSR 2x / SeedVR2 | VAE matching the selected upscaler (RelayVSR 2x or SeedVR2) |
+| Upscale | RelayVSR 2x/4x or SeedVR2 3B/7B Sharp | VAE matching the selected upscaler (RelayVSR scale must match the weight metadata; SeedVR2 uses the EMA VAE) |
 
 ### ⚠ Special notes on image generation (H3-Image)
 
@@ -99,11 +100,12 @@ The default model directory is **`<tela installation folder>\model`** (for examp
 
 | Type | Suggested location |
 |---|---|
-| Main model (FL2VA / Ref2VA / H3-Image / Viggle) | `model\diffusion_models\` |
+| Main model (FL2VA / Ref2VA / FastH3 Omni / H3-Image / Viggle) | `model\diffusion_models\` |
 | Text encoder | `model\text_encoders\` |
-| Video / Audio / Image VAE | `model\vae\` |
-| Optional LoRA, DWD adapter | `model\loras\` |
-| Upscale model | `model\upscale_models\` |
+| Plato Key (for H3 2B/4B/8B small encoders) | `model\plato_keys\` |
+| Video / Audio / Image / Upscale VAE | `model\vae\` |
+| Optional LoRA, AnyFlow 2.0, LightX2V 8-step, pi-H3 overlay, DWD adapter | `model\loras\` |
+| Upscale model (RelayVSR / SeedVR2) | `model\upscale_models\` |
 
 **Do not rename the files.** Both the plugin and Tela determine the model role and quantization type from the file names.
 
@@ -267,7 +269,7 @@ If the `hf` command is not installed: `pip install -U "huggingface_hub[cli]"`. T
 |---|---|
 | Cannot find tela / buttons are grayed out | Run the one-click install first, or select `tela.exe` in "Engine settings" |
 | Missing ffmpeg / playback shows no duration | Click the automatic ffmpeg install in the engine area, or download it manually from https://www.gyan.dev/ffmpeg/builds/ and place it in `<installation folder>\bin` |
-| Missing text encoder | In the corresponding feature version, click "Modify configuration" and select the text encoder file (a Qwen3-VL 32B encoder is required; smaller encoders need a Plato Key, which the plugin does not currently substitute) |
+| Missing text encoder | In the corresponding feature version, click "Modify configuration" and select the text encoder file (default Qwen3-VL 32B; non-Ideogram H3 features using 2B/4B/8B encoders require a matching Plato Key) |
 | Missing VAE | In the corresponding feature version, click "Modify configuration" and select the VAE file directly; no flat copying is needed |
 | Image generation error / model fails to load | If you are using an ordinary ComfyUI NVFP4 H3-Image main model, Tela does not support it; switch to a Tela-supported version listed in [MODELS.md](MODELS.md) (INT8 / INT4 / NVFP4) |
 | NVFP4 fails to start | NVFP4 is supported only on Blackwell (RTX 50 series / RTX PRO 6000 / GB10); on RTX 30/40, use INT8 or INT4 and make sure the main model and text encoder match |

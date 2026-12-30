@@ -1,6 +1,7 @@
 // First/last-frame (fl) and reference-image (ref) shot cards and queue helpers.
-import { h } from '../i18n/runtime.js'
-import { API, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, isVideoPath, buildTelaReferenceLabels, pathName, FPS, RATIOS, latentSplitOptionsFor, resolveLatentSplit, latentSplitLabel, latentHighSizeFor } from '../api.js'
+import { h, uiLang } from '../i18n/runtime.js'
+import { API, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, isVideoPath, buildTelaReferenceLabels, pathName, FPS, RATIOS, REFERENCE_SLOT_KEYS, AUDIO_SLOT_KEYS, latentSplitOptionsFor, resolveLatentSplit, latentSplitLabel, latentHighSizeFor } from '../api.js'
+import { classifyRefMediaExt, validateRefSizeModifier, normalizeRefWindowSpec, validatePinsSpec } from '../../server/reference-rules.js'
 import { button, field, input } from '../components/primitives.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
@@ -26,10 +27,38 @@ export function createShotTabRenderers(ctx) {
     const busyMode = promptBusy && promptBusy.shotId === shot.id ? promptBusy.mode : null
     const stored = undoMap[shot.id]
     const canUndo = typeof stored === 'string'
-    const refKeys = ['ref1', 'ref2', 'ref3', 'ref4', 'ref5', 'ref6', 'ref7', 'ref8', 'ref9']
-    const audioKeys = ['audio1', 'audio2', 'audio3', 'audio4']
+    const refKeys = REFERENCE_SLOT_KEYS
+    const baseRefKeys = refKeys.slice(0, 9)
+    const extraRefKeys = refKeys.slice(9)
+    const audioKeys = AUDIO_SLOT_KEYS
+    const baseAudioKeys = audioKeys.slice(0, 4)
+    const extraAudioKeys = audioKeys.slice(4)
     const refUsed = refKeys.filter((key) => shot[key]).length
+    const extraRefUsed = extraRefKeys.filter((key) => shot[key]).length
     const audioUsed = audioKeys.filter((key) => shot[key]).length
+    const extraAudioUsed = extraAudioKeys.filter((key) => shot[key]).length
+    const refMods = shot.refMods && typeof shot.refMods === 'object' ? shot.refMods : {}
+    const updateRefMod = (key, patch) => {
+      const prev = refMods[key] && typeof refMods[key] === 'object' ? refMods[key] : {}
+      patchShot(shot.id, { refMods: Object.assign({}, refMods, { [key]: Object.assign({}, prev, patch) }) })
+    }
+    const imageRefItems = refKeys
+      .map((key) => {
+        const filePath = shot[key]
+        if (!filePath || isVideoPath(filePath)) return null
+        const mod = refMods[key] || {}
+        return { path: filePath, promptOnly: Boolean(mod.promptOnly) }
+      })
+      .filter(Boolean)
+    const pinsCheck = String(shot.pins || '').trim()
+      ? validatePinsSpec({
+          rawPins: shot.pins,
+          imageRefs: imageRefItems,
+          frames,
+          hasFirst: Boolean(shot.first),
+          hasLast: Boolean(shot.last),
+        })
+      : { ok: true, error: '' }
     const promptGroup = mode === 'ref' ? 'ref' : 'fl'
     const promptProfile = activePromptProfile(promptGroup)
     const promptProfiles = promptProfilesForGroup(promptGroup)
@@ -118,10 +147,74 @@ export function createShotTabRenderers(ctx) {
       key: value, value,
       disabled: value === 'forced' && !referenceMap.forcedAllowed,
     }, label)))
-    // All nine slots are always on screen: what you can see is what the
-    // panel can do, and nothing appears or disappears while filling them.
-    const refFields = refKeys.map((key) => h('div', { key, style: { minWidth: 0 } },
-      imageField(shot, key, refLabels[key], { fill: true })))
+    // First 9 reference slots stay visible in a 3x3 block; slots 10..16 live in
+    // a clean collapsible disclosure so the default card stays compact.
+    const renderRefField = (key) => {
+      const file = shot[key]
+      const mod = refMods[key] || {}
+      const mediaKind = file ? classifyRefMediaExt(file) : ''
+      const szErr = file && mod.size ? validateRefSizeModifier(mod.size, mediaKind || 'image').error : ''
+      const winErr = file && mod.window ? normalizeRefWindowSpec(mod.window).error : ''
+      return h('div', { key, style: { minWidth: 0, display: 'grid', gap: 4 } },
+        imageField(shot, key, refLabels[key], { fill: true }),
+        file ? h('details', {
+          open: Boolean(mod.size || mod.window || mod.promptOnly || szErr || winErr),
+          style: { fontSize: 10.5, color: c.text2 },
+        },
+          h('summary', { style: { cursor: 'pointer', userSelect: 'none' } },
+            uiLang === 'en' ? 'Ref modifiers' : '参考修饰符'),
+          h('div', { style: { display: 'grid', gap: 4, marginTop: 4, padding: 6, borderRadius: 6, background: c.layer1, border: '1px solid ' + c.border } },
+            h('input', {
+              value: mod.size || '',
+              placeholder: mediaKind === 'video' ? 'size: 0.5mp' : 'size: 0.5mp / match / max',
+              onChange: (e) => updateRefMod(key, { size: e.target.value }),
+              style: { width: '100%', boxSizing: 'border-box', padding: '3px 6px', borderRadius: 5, fontSize: 10.5, border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
+            }),
+            h('input', {
+              value: mod.window || '',
+              placeholder: uiLang === 'en' ? 'window: e.g. 0-2' : '窗口 window：如 0-2',
+              onChange: (e) => updateRefMod(key, { window: e.target.value }),
+              style: { width: '100%', boxSizing: 'border-box', padding: '3px 6px', borderRadius: 5, fontSize: 10.5, border: '1px solid ' + c.borderStrong, background: c.layer2, color: c.text },
+            }),
+            h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox',
+                checked: Boolean(mod.promptOnly),
+                onChange: (e) => updateRefMod(key, { promptOnly: e.target.checked }),
+                style: { margin: 0, accentColor: c.brand },
+              }),
+              h('span', null, uiLang === 'en' ? 'Prompt only (:prompt)' : '仅文本参考（:prompt）')),
+            (szErr || winErr) ? h('div', { style: { color: c.error, lineHeight: 1.4 } }, szErr || winErr) : null)) : null)
+    }
+    const refFields = baseRefKeys.map(renderRefField)
+    const extraRefFields = extraRefKeys.map(renderRefField)
+    const pinsBar = (mode === 'ref' || refUsed > 0) ? h('div', {
+      style: { display: 'grid', gap: 4, marginTop: 4 },
+    },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11 } },
+        h('span', { style: { color: c.text2 } }, 'pins'),
+        h('input', {
+          value: shot.pins || '',
+          placeholder: uiLang === 'en' ? 'e.g. 0,none (1 per image ref)' : '钉帧，如 0,none（数量须与参考图一致）',
+          onChange: (e) => patchShot(shot.id, { pins: e.target.value }),
+          style: { flex: '1 1 160px', minWidth: 0, padding: '4px 8px', borderRadius: 6, fontSize: 11, border: '1px solid ' + (pinsCheck.ok ? c.borderStrong : c.error), background: c.layer1, color: c.text },
+        })),
+      pinsCheck.ok ? null : h('div', { style: { fontSize: 10.5, color: c.error, lineHeight: 1.5 } }, pinsCheck.error)) : null
+    const renderAudioSlot = (key) => h(AudioSlot, {
+      key,
+      file: shot[key],
+      label: audioLabels[key].label,
+      tag: audioLabels[key].tag,
+      onFile: (picked) => acceptAudio(picked, { shotId: shot.id, field: key }),
+      onClear: () => patchShot(shot.id, { [key]: '' }),
+      onPlay: () => setPlaying({
+        name: pathName(shot[key]),
+        url: API + '/clip?path=' + encodeURIComponent(shot[key]),
+        audio: true,
+        saved: true,
+        path: shot[key],
+      }),
+    })
     const accent = mode === 'fl' ? '#4f8cff' : '#a855f7'
     const generationSummary = (modelPages[mode] || {}).summary || {}
     const latentActive = generationSummary.kind === 'latent'
@@ -192,13 +285,44 @@ export function createShotTabRenderers(ctx) {
           ? h('div', { style: { fontSize: 12, color: accent, fontWeight: 600 } }, '首尾帧（FL2VA）')
           : h('div', { style: { fontSize: 12, color: accent, fontWeight: 600 } },
               '参考图（Ref2VA） · 已放 ' + refUsed + ' 张'),
-        // Nine references read as a 3×3 block; one long row looked wrong.
+        // Nine references read as a 3×3 block; slots 10..16 expand cleanly below.
         h('div', {
           className: mode === 'ref' ? 'tw-ref-grid' : 'tw-fl-slots',
         },
           mode === 'fl'
             ? [imageField(shot, 'first', '首帧（可选）', { fill: true }), imageField(shot, 'last', '尾帧（可选）', { fill: true })]
             : refFields),
+        mode === 'ref' ? h('details', {
+          open: extraRefUsed > 0,
+          style: { fontSize: 11, color: c.text2 },
+        },
+          h('summary', { style: { cursor: 'pointer', userSelect: 'none' } },
+            uiLang === 'en'
+              ? 'More reference slots (10–16, ' + extraRefUsed + ' used)'
+              : '更多参考槽（10–16，已放 ' + extraRefUsed + ' 个）'),
+          h('div', { className: 'tw-ref-grid', style: { marginTop: 8 } }, extraRefFields)) : null,
+        mode === 'fl' ? h('details', {
+          open: refUsed > 0 || audioUsed > 0,
+          style: { fontSize: 11, color: c.text2, marginTop: 4 },
+        },
+          h('summary', { style: { cursor: 'pointer', userSelect: 'none' } },
+            uiLang === 'en'
+              ? 'Optional refs & audio (FL2VA, ' + (refUsed + audioUsed) + ' used)'
+              : '附加参考素材 / 音频（FL2VA 可选，已放 ' + (refUsed + audioUsed) + ' 项）'),
+          h('div', { style: { display: 'grid', gap: 8, marginTop: 8 } },
+            h('div', {
+              style: {
+                fontSize: 10.5, lineHeight: 1.55, color: c.warn, padding: '6px 8px', borderRadius: 6,
+                background: 'color-mix(in srgb, ' + c.warn + ' 10%, transparent)',
+                border: '1px solid color-mix(in srgb, ' + c.warn + ' 30%, transparent)',
+              },
+            }, uiLang === 'en'
+              ? 'Known Tela 0.6.1 serve limit: HTTP image refs (job.refs) may hit a shared/exclusive ledger lock conflict. first_frame / last_frame are unaffected.'
+              : '已知上游边界：Tela 0.6.1 serve 模式携带图片参考（job.refs）可能触发共享账本锁升级冲突；首尾帧 first_frame / last_frame 不受影响。'),
+            h('div', { className: 'tw-ref-grid' }, refFields),
+            extraRefUsed > 0 ? h('div', { className: 'tw-ref-grid' }, extraRefFields) : null,
+            h('div', { className: 'tw-audio-grid' }, baseAudioKeys.map(renderAudioSlot)))) : null,
+        pinsBar,
         mode === 'ref' && !showAudioPanel ? h('div', {
           style: { display: 'grid', gap: 5 },
         },
@@ -238,22 +362,16 @@ export function createShotTabRenderers(ctx) {
             borderRadius: 8, padding: '6px 8px',
           },
         }, audioNumberingNote) : null,
-        h('div', { className: 'tw-audio-grid' },
-          audioKeys.map((key) => h(AudioSlot, {
-            key,
-            file: shot[key],
-            label: audioLabels[key].label,
-            tag: audioLabels[key].tag,
-            onFile: (picked) => acceptAudio(picked, { shotId: shot.id, field: key }),
-            onClear: () => patchShot(shot.id, { [key]: '' }),
-            onPlay: () => setPlaying({
-              name: pathName(shot[key]),
-              url: API + '/clip?path=' + encodeURIComponent(shot[key]),
-              audio: true,
-              saved: true,
-              path: shot[key],
-            }),
-          }))),
+        h('div', { className: 'tw-audio-grid' }, baseAudioKeys.map(renderAudioSlot)),
+        h('details', {
+          open: extraAudioUsed > 0,
+          style: { fontSize: 11, color: c.text2 },
+        },
+          h('summary', { style: { cursor: 'pointer', userSelect: 'none' } },
+            uiLang === 'en'
+              ? 'More audio slots (5–16, ' + extraAudioUsed + ' used)'
+              : '更多音频槽（5–16，已放 ' + extraAudioUsed + ' 个）'),
+          h('div', { className: 'tw-audio-grid', style: { marginTop: 8 } }, extraAudioKeys.map(renderAudioSlot))),
         h('div', { style: { fontSize: 10.5, color: c.text2, lineHeight: 1.65 } },
           '每个已填参考槽会显示引用标签；AI 扩写会收到同一份清单。'
           + '最终提示词不要使用“参考视频5 / 槽5”这类界面编号，直接使用引用标签。')) : null),

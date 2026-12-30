@@ -53,7 +53,7 @@ Based on the user-selected **`<tela installation folder>`** (default example `D:
 | Service port | `127.0.0.1:8765` (`TELA_WORKBENCH_PORT` overrides) |
 | Panel API prefix | `/api/tela-workbench` |
 
-The plugin injects the child process environment: `TELA_MODELS=<model directory>`, `COMFYUI_MODELS=<comfyDir>` when a ComfyUI directory is set, `TELA_CACHE=<cache directory>`, and `TELA_SPILL_DIR=<spill directory>`, and prepends `<installation folder>\bin` to `PATH` (tela on Windows finds ffmpeg/ffprobe through PATH; currently tested against 0.5.26).
+The plugin injects the child process environment: `TELA_MODELS=<model directory>`, `COMFYUI_MODELS=<comfyDir>` when a ComfyUI directory is set, `TELA_CACHE=<cache directory>`, and `TELA_SPILL_DIR=<spill directory>`, and prepends `<installation folder>\bin` to `PATH` (tela on Windows finds ffmpeg/ffprobe through PATH; currently tested against 0.6.1).
 
 Without tela, the working directory falls back to `tela-workbench` under the profile; once tela is detected, it automatically switches to the installation folder.
 
@@ -74,7 +74,7 @@ Environment detection is only responsible for finding tela / ffmpeg and reading 
 - Files must use absolute paths, exist, and have readable safetensors headers
 - Clearly wrong roles cannot be bypassed through confirmation; files with unrecognizable roles can be confirmed with a checkbox
 - Migrated versions also carry `migrationPending` and require the user to check a confirmation
-- Currently tested against tela 0.5.26; below 0.5.20 → parameters may not match, so upgrade first
+- Currently tested against tela 0.6.1; below 0.5.20 → parameters may not match, so upgrade first
 
 ### 3.3 Verify the service
 
@@ -129,7 +129,7 @@ For complete domestic (`hf-mirror.com`) / international (`huggingface.co`) direc
 | INT4 main model | `qwen3vl_32b_minimax_h3_int4.safetensors` | 14.73 GB | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/` |
 | NVFP4 main model (Blackwell only) | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | 15.69 GB | `Comfy-Org/MiniMax-H3` → `text_encoders/` |
 
-Each feature version stores its text encoder path separately. H3 video features need Qwen3-VL 32B; smaller encoders need a Plato Key, which the plugin currently does not support; such encoders should be reported as an error during version validation.
+Each feature version stores its text encoder path separately. H3 features default to Qwen3-VL 32B; non-Ideogram H3 pages also support **Qwen3-VL 2B / 4B / 8B** when paired with a matching `platoKey` (`plato_keys/`, passed at startup via `--plato-key`; Ideogram 4.6 is fixed to 8B and excludes `platoKey`). `quantText` semantics: `w4a16` repacks INT8/BF16 files online, while both `int4` and `w4a8` expect pre-baked W4A8 INT4 encoder files.
 
 ### VAE
 
@@ -197,7 +197,9 @@ Related APIs:
 - `POST /model-config/save`: saves the version; non-`dryRun` saves only write to disk when `validation.ok` is true, otherwise return 400 `MODEL_CONFIG_INVALID` (`dryRun: true` returns validation results without writing). `confirmMigration`, `confirmRoles`, and `activate` are optional controls
 - Unified pre-save and pre-submit checks (enforced by both `validateVersion` and `submitJob`/`generateImage`):
   - LoRA: strengths preserve `0` and negative values and always serialize as `file:strength:apply`; `:ref` is limited to H3 audio-video pages, one slot, standard LoRA only (not Ideogram or H3-Image), and `ref-tokens=codec` requires a `:ref` LoRA with strength `>0`; LoHa/DoRA/`.diff` cannot use `branch` (LoKr allowed), and pre-quantized INT4/W4A8/W4A4/NVFP4 checkpoints forbid `fold`
-  - Roles & stacks: non-Ideogram `imgedit`/`repaint` require `videoVae` (Ideogram uses Flux.2 VAE and does not need it); DWD only supports INT8/BF16 pruned FL2VA checkpoints with `adaln_t_table` and audio branch, steps limited to 2/4/8 (top-level `dwdSteps` wins and only controls the `piflow` schedule, never renames the adapter file), forbids `window-frames` and `cfg>1`
+  - Roles & stacks: non-Ideogram `imgedit`/`repaint` require `videoVae` (Ideogram uses Flux.2 VAE and does not need it); `image` `imageVae` is optional/`auto` (empty omits `--image-vae`; `auto` passes `--image-vae auto`); non-Ideogram H3 supports `platoKey` + 2B/4B/8B small encoders (excluded on Ideogram); new kinds cover `fasth3` (auto PDD, omitting `steps`/`knots`/`shift`/`sampler`), `anyflow2` (basis-head conflict checks), `lightx2v` (fixed 8-step knots), `pih3` (LoRA overlay: forces `:fold`, keeps Video VAE, INT8/BF16 pruned FL2VA, 2/4/8 steps), and `ref2va` stills on `image`/`imgedit` (defaulting to 4 MP `2048x2048`)
+  - Geometry & reference rules: Ideogram 4.6 precheck (multiple of 16, 256..8192, <=16.77 MP, <=6:1, ref tokens <=20480, snapback silent-noop detection) and H3 32-multiple size precheck (`src/server/ideogram-rules.js`); ref limits raised to 16/16/16 (image/video/audio, 400 instead of truncating), JSON modifiers (`images`/`videos`/`audios` objects: `size`/`window`/`prompt_only`, 240 MB encoded cap) and `pins` precheck (`src/server/reference-rules.js`)
+  - DWD only supports INT8/BF16 pruned FL2VA checkpoints with `adaln_t_table` and audio branch, steps limited to 2/4/8 (top-level `dwdSteps` wins and only controls the `piflow` schedule, never renames the adapter file), forbids `window-frames` and `cfg>1`
   - Inference cross-rules (`src/server/inference-rules.js`): `spectral` conflict matrix, `guidance`/`slg` format and preconditions, `cfg>1` requiring non-empty `prompt-neg`, `window-frames>0` forbidding `cfg>1`/non-default guidance or slg, and `knotsValid` (`[0,1]`, strictly decreasing, ending in `0`) for `remake`/`scene`/`repaint`
 - `POST /model-config/active`, `/model-config/delete`, `/model-config/duplicate`: version management; active/delete return 409 while jobs are running
 - `/engine/start` or `/engine/ensure`: `{ page, versionId? }`; uses the feature's active version; model configuration errors return `MODEL_CONFIG_INVALID` and structured details
@@ -212,7 +214,7 @@ A fresh installation writes an empty configuration directly (`schemaVersion: 2`,
 ### Text to image / Image edit split and local image tools
 
 - Legacy configurations have only one combined `image` page; on first load it is split automatically once. The original `image` page remains for Text to image; `imgedit` (Image edit) gets a copy of the current version, preserving the name and type and copying `checkpoint`, `textEncoder`, `imageVae`, the `videoVae` selected by the old version, parameters, `migrationPending`, and the corresponding confirmations, while clearing `loras` and generating a new version id. It is marked at the top level as `imageEditSplitDone: true`; if `imgedit` already has versions or the old image page is empty, nothing is copied, but the marker is still written. There is no "Copy from Text to image" button
-- `image` (Text to image) no longer has a `videoVae` field; `videoVae` on `imgedit` (Image edit) and `repaint` remains an optional field for encoding reference images/base images
+- `image` (Text to image) `imageVae` is now optional/`auto` (`ref2va` still versions require `videoVae` and default to 4 MP `2048x2048`); non-Ideogram `imgedit` (Image edit) and `repaint` (Redraw) require `videoVae` (Ideogram 4.6 uses the Flux.2 VAE and needs neither `videoVae` nor `platoKey`)
 - The DSH local image generation / editing switch corresponds to the top-level configuration `imageToolsEnabled` and the `GET/POST /image-tools` endpoints. When enabling, `checkImageToolsConfig` checks the current versions of `image` and `imgedit` independently: when both pass, both `tela_generate_image` (Text to image) and `tela_edit_image` (Image edit) are registered; when only one passes, it proceeds and registers only that tool while showing a dismissible soft notice in the workbench (`pageId` points to the unready page); enabling is blocked only when neither passes. Changing configuration on either page triggers a recheck
 
 ### Prompt styles (AI expand)
@@ -234,9 +236,9 @@ A fresh installation writes an empty configuration directly (`schemaVersion: 2`,
 |---|---|
 | `prompt` | Prompt. H3 uses the three-part / six-part format; the Person replacement AI image prompt has the harness and model read a skill and write the official H3 six-section format, while manual writing is also allowed |
 | `first` / `last` | Local absolute paths to first-frame / last-frame images (uploaded by the plugin as multipart) |
-| `refs` | Array of reference assets, up to 9; images or videos, each uploaded as multipart `ref` |
-| `pins` | Optional, comma-separated frame numbers (corresponding to the order of filled reference images); if all are left blank, the entire field is omitted; Person replacement usually doesn't pin frames, while Scene replacement is recommended to pin frames (see 7.1) |
-| `audios` | Array of reference audio files (wav/mp3/flac/ogg/m4a); no longer unconditionally changed to `generate`, but resolved by the Reference page audio rules below |
+| `refs` | Array of reference assets, up to 16 images and 16 videos (400 if exceeded, never truncated); uploaded as multipart `ref` without modifiers, or JSON `images`/`videos`/`audios` objects when `size`/`window`/`prompt_only` modifiers are used (240 MB encoded cap). `fl` also supports optional refs, though Tela 0.6.1 `serve` hits an upstream ledger-gate defect with image `job.refs` |
+| `pins` | Optional, comma-separated frame numbers aligned with all image refs including `prompt_only` (`none` skips an image; `-1` rejected); omitted when blank; validated by `reference-rules.js` |
+| `audios` | Array of reference audio files (wav/mp3/flac/ogg/m4a/aac), up to 16 (400 if exceeded, never truncated); resolved by the Reference page audio rules below |
 | `size` | Width x height, or `WxH` / `0.92mp` calculated by the panel |
 | `frames` | Must be `17n+5`: 5, 22, 39, …, 124≈5s, 362≈15s (24 fps) |
 | `audio` | `auto` / `generate` / `forced` / `none`; `auto` is resolved by the Host before being submitted to the engine |
@@ -346,10 +348,10 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 
 ---
 
-## 12. Known limitations (tested on 0.5.26; cancellation rules updated for 0.6.1)
+## 12. Known limitations (0.6.1 baseline)
 
-- `tela serve` does not provide upscaling; Upscale must use a separate render
-- `/v1/videos` does not accept local paths; assets must be uploaded as multipart
+- Plugin-side HTTP upscaling is not yet implemented; Upscale still runs via standalone `tela render`. TaoMate-RefVSR, ControlNet-Union, RefMod, Dials, video inpainting/`dub`/`extend`, native `window_*`/`shots`, `remix`/`preview`, and the full `extraArgs` × preset conflict matrix are not yet implemented
+- `/v1/videos` does not accept local paths; assets must be uploaded (multipart or JSON `data:` URI objects with modifiers); **upstream defect**: `POST /v1/videos` in `serve` mode with image `job.refs` triggers `cannot upgrade shared ledger gate` (affects both Ref2VA and optional FL2VA image refs)
 - Video cancellation (0.6.1 rules): `DELETE /v1/videos/{id}` supports `queued` and `in_progress` (after 200, upstream `GET` returns 404 and the plugin records `cancelled`); upstream 409 rejection is never faked as canceled; synchronous `/v1/images/*` has no `DELETE` cancel endpoint so image generation cannot be canceled mid-request
 - In serve mode, finished clips are in the engine temporary directory with an `expires_at` (about 70 minutes) and are not automatically written to disk
 - The Reference and First/Last frame features each use their own current version; the old notice that determined the pipeline by preset name has been removed, and the feature summary shows whether the engine is currently using the same configuration

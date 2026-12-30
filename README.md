@@ -38,7 +38,7 @@ English | [中文](README.zh.md)
 - **Windows only** (the plugin uses PowerShell and Windows commands)
 - DSH `^0.3.0-rc.2 || ^0.4.0-alpha.1` (tested with DSH 0.3.0-rc.5)
 - A supported NVIDIA GPU and driver (see tela's hardware requirements)
-- tela (tested with 0.5.26), ffmpeg/ffprobe, and MiniMax-H3 / H3-Image model files — none are bundled
+- tela (tested with 0.6.1), ffmpeg/ffprobe, and MiniMax-H3 / H3-Image model files — none are bundled
 - Optional: GitHub CLI (`gh`, signed in) and a star on this repository — required to unlock developer mode and adjust the Inspiration SFW setting
 
 ## Quick start

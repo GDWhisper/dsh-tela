@@ -47,7 +47,20 @@
 | 文本编码器 · INT4（低内存） | `sfumato-ai/MiniMax-H3-INT4` → `text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors`（14.73 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors) |
 | 文本编码器 · NVFP4-AWQ（仅 Blackwell） | `Comfy-Org/MiniMax-H3` → `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`（15.69 GB） | `model\text_encoders\` | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors) |
 
-> 首尾帧、参考图、重绘、人物替换、场景替换、文生图/图生图都需要 Qwen3-VL 32B 文本编码器；小型编码器还需要 Plato Key，当前插件不替代。
+> 首尾帧、参考图、重绘、人物替换、场景替换、文生图/图生图默认使用 Qwen3-VL 32B 文本编码器；非 Ideogram 的 H3 功能也支持搭配 **Plato Key** 使用小型 **Qwen3-VL 2B / 4B / 8B** 编码器（Ideogram 4.6 固定 8B 且不支持 Plato Key）。
+
+### 小型文本编码器（2B / 4B / 8B）与 Plato Key
+
+| 用途 | 约定文件 / 目录 | 说明 |
+|---|---|---|
+| 小型文本编码器 · Qwen3-VL 2B / 4B / 8B | 放 `model\text_encoders\` | 仅用于非 Ideogram 的 H3 功能；配置后必须同时指定匹配的 Plato Key（缺 Key 会在保存与启动前被拦截）。 |
+| Plato Key 投影文件 | 放 `model\plato_keys\` | 使用 Tela 上游脚本 `tools/calibrate_plato_key.py` 针对对应编码器与 DiT 校准生成（参见 [Tela v0.6.1 CLI 文档](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)）。`plato-key` 仅支持启动参数传入，Ideogram 4.6 不支持。 |
+
+### `quantText` 量化语义说明
+
+- **`w4a16`**：复用 INT8 / BF16 文本编码器文件，在加载时**在线重打包**为 W4A16（更省显存，启动略慢）。
+- **`int4` 与 `w4a8`**：两者都要求**预烘焙的 W4A8 INT4 编码器文件**（如 `qwen3vl_32b_minimax_h3_int4.safetensors`），不能直接配在 INT8/BF16 文件上；如果只有 INT8/BF16 文件又想省显存，请改选 `w4a16`。
+- **`nvfp4` / `nvfp4a8`**：仅限 Blackwell（`sm_120`/`sm_121`），非 Blackwell 显卡会被预检拦截。
 
 ## 公共模型：VAE
 
@@ -73,6 +86,14 @@
 | INT8 · `Comfy-Org/MiniMax-H3` | `minimax_h3_fl2va_pruned_int8_convrot.safetensors`（21 GB） | [国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors) |
 | INT4/W4A8 · `sfumato-ai/MiniMax-H3-INT4` | `minimax-h3-fl2va-int4.safetensors`（11.78 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4/resolve/main/dit/minimax-h3-fl2va-int4.safetensors) |
 | NVFP4 · `sfumato-ai/MiniMax-H3-NVFP4`（仅 Blackwell） | `minimax-h3-fl2va-nvfp4.safetensors`（12.83 GB） | [国内](https://hf-mirror.com/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) | [国外](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4/resolve/main/dit/minimax-h3-fl2va-nvfp4.safetensors) |
+
+### FastH3 Omni（8 步原生 PDD，首尾帧 / 参考图可用）
+
+| 档位 / 说明 | 文件 | 放置目录 |
+|---|---|---|
+| INT8 · 8 步 PDD 原生音视频主模型 | `fasth3_omniref_8step_pruned_int8_convrot.safetensors` | `model\diffusion_models\` |
+
+权重自带 32-bin `pdd_sigmas`。在首尾帧或参考图功能将模型类型选为 **FastH3 Omni**（默认 `scheduleMode='auto'`）时，插件不写 `steps`/`knots`/`shift`/`sampler`，以触发引擎自动加载内置 `pdd_sigmas` 与 `euler`；不需要额外叠加 Pika / AnyFlow LoRA。下载来源与最新说明见 [Tela v0.6.1 CLI 文档](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)。
 
 可选 LoRA（放 `model\loras\`）：`pika_h3_flex_fl2va_v1_bf16.safetensors`。不加 LoRA 也能运行。INT4/NVFP4 主模型配 LoRA 时需要按 Tela 的说明使用对应应用方式；不熟悉时先不加 LoRA。
 
@@ -135,14 +156,24 @@ Ideogram 4.6 dev 是独立的文生图、文字排版、多参考图编辑与蒙
 - 在「文生图」「图生图」「重绘」的模型版本配置里，将「模型类型」选为 **Ideogram 4.6** 即可配置，支持一键推荐套组和自动配对。
 - 图生图页选中 Ideogram 4.6 版本时会显示 **背景锁定（Snapback）** 开关：开启（默认）会在输出尺寸与第一张参考图一致时锁死未改动区域像素；全局换光、换背景或多图合成时可关闭。
 
-## 超分：RelayVSR 2x（可选）
+## 超分：RelayVSR x2 / x4 与 SeedVR2（可选）
 
-模型放 `model\upscale_models\`，VAE 放 `model\vae\`。超分功能的模型版本需要同时选择模型和匹配的 VAE（2x 配 2x）。
+模型放 `model\upscale_models\`，VAE 放 `model\vae\`。超分功能的模型版本需要同时选择模型和匹配的 VAE。
 
 | 用途 | 来源 → 文件 | 国内（HF 镜像） | 国外（Hugging Face） |
 |---|---|---|---|
-| 超分模型 | `Comfy-Org/RelayVSR` → `diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors` | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) |
-| 超分 VAE | `Comfy-Org/RelayVSR` → `vae/relayvsr_flash_vae_x2_fp32.safetensors` | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) | [国外](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) |
+| RelayVSR x2 模型 | `Comfy-Org/RelayVSR` → `diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors` | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) | [国外](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors) |
+| RelayVSR x2 Flash VAE | `Comfy-Org/RelayVSR` → `vae/relayvsr_flash_vae_x2_fp32.safetensors` | [国内](https://hf-mirror.com/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) | [国外](https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors) |
+
+其他 Tela 支持的超分权重（详见 [Tela v0.6.1 CLI 文档](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)）：
+
+| 用途 | 约定文件名 | 放置目录 | 匹配与注意事项 |
+|---|---|---|---|
+| RelayVSR x4 模型 | `relayvsr_x4_lightx2v_int8_convrot.safetensors` | `model\upscale_models\` | **权重的 `__metadata__.config.upscale_factor` 必须与请求倍率严格一致**（x4 配 x4，x2 权重不可传 x4）。 |
+| RelayVSR x4 Flash VAE | `relayvsr_flash_vae_x4_fp32.safetensors`（或 `bf16`/`fp16`） | `model\vae\` | 与 RelayVSR x4 模型配套。 |
+| SeedVR2 3B 模型 | `seedvr2_3b_int8_convrot.safetensors` | `model\upscale_models\` | 需搭配 SeedVR2 EMA VAE，不能与 RelayVSR 混配。 |
+| SeedVR2 7B Sharp 模型 | `seedvr2_7b_sharp_fp16.safetensors` | `model\upscale_models\` | 默认在线转 INT8，也可按需使用 BF16；需搭配 SeedVR2 EMA VAE。 |
+| SeedVR2 EMA VAE | `seedvr2_ema_vae_fp16.safetensors`（或 `_bf16`） | `model\vae\` | 供 SeedVR2 3B / 7B Sharp 使用。 |
 
 ## 可选：LoRA 和 DWD 适配器
 
@@ -160,6 +191,12 @@ Ideogram 4.6 dev 是独立的文生图、文字排版、多参考图编辑与蒙
 - 参考图 6 步 LoRA：`Comfy-Org/MiniMax-H3` → `loras/pika_h3_flex_ref2va_v1_bf16.safetensors`（[国内](https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors) / [国外](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors)）
 - Pi-H3 1.5 DWD 适配器（首尾帧配置选 DWD 类型时需要）：`Lakonik/pi-H3` → `pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` 或 `pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors`（[4 步国内](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors) / [4 步国外](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors)；[2 步国内](https://hf-mirror.com/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors) / [2 步国外](https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors)）
 - CodecOPSD 参考行 LoRA（`:ref` 专用）：`HikariDawn/CodecOPSD-H3-Ref2VA` → `codecopsd_minimax_h3_ref2va.safetensors`（约 2.44 GiB；**选 V1.0 原版** `codecopsd_minimax_h3_ref2va.safetensors`，不要选仓库里的 v1.5——v1.5 要求支持 `lora_rows=all` 的新加载器，而 Tela 的 `:ref` 使用原始参考行加载器）（[国内](https://hf-mirror.com/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors) / [国外](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/resolve/main/codecopsd_minimax_h3_ref2va.safetensors)）。放入 `model\loras\`（或 ComfyUI `models\loras\`）后，版本应用方式选 `:ref`，并在参数中设置 `ref-tokens=codec`。
+- **AnyFlow 2.0 4 步 basis-head LoRA**（放 `model\loras\`，区分变体，详见 [Tela v0.6.1 CLI 文档](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)）：
+  - T2VA / FL2VA 变体：`anyflow2_h3_t2va_33b_4step_bf16.safetensors`（配 FL2VA 主模型）
+  - Ref2VA 变体：`anyflow2_h3_ref2va_33b_4step_bf16.safetensors`（配 Ref2VA 主模型）
+  - 上游原始 `.pt` 权重**必须先使用 Tela 的 `scripts/convert_anyflow2.py` 转换为 `.safetensors`** 后再配置。basis LoRA 仅允许 1 个，不能与 Pika / DWD / PDD 头或另一份 basis LoRA 叠加；INT4/NVFP4 主模型使用 `:branch`。
+- **LightX2V 8 步 Turbo LoRA**（放 `model\loras\`，首尾帧 `lightx2v` 类型专用）：`minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors`（使用官方固定 `euler`、`shift=6/3` 与 9 点 knots；INT4/NVFP4 主模型使用 `:branch`）。
+- **pi-H3 1.5 LoRA overlay**（放 `model\loras\`，首尾帧 `pih3` 类型专用）：`pi_h3_1_5_4step_adapter/diffusion_pytorch_model.safetensors`（**保留父目录名**以助识别；与 DWD 适配器不同，此形态检测到 overlay 张量后引擎**强制 `:fold`**、**保留 Video VAE**，仍要求 INT8 / BF16 剪枝 FL2VA 主模型，步数限 2 / 4 / 8）。
 
 ## 用法速查
 
@@ -167,4 +204,4 @@ Ideogram 4.6 dev 是独立的文生图、文字排版、多参考图编辑与蒙
 2. 把文件放到上面的建议目录；也可以保留在 ComfyUI 原目录。**不要改文件名**。
 3. 在功能页签旁的模型版本配置里逐个选择文件。**不要把 H3-Image 主模型选成 Ref2VA，也不要把 Ref2VA 选成 H3-Image。**
 4. 如果下载慢，使用表格里的“国内”链接；用 `hf` 命令时也可以先设 `$env:HF_ENDPOINT = "https://hf-mirror.com"`。
-5. 用 Tela 原生命令时，模型清单来源见 [Tela CLI 文档](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md)。
+5. 用 Tela 原生命令时，模型清单来源见 [Tela v0.6.1 CLI 文档](https://github.com/sfumato-ai/tela/blob/v0.6.1/docs/cli.md)。

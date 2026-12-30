@@ -1,6 +1,7 @@
 // H3-Image workflows (text-to-image, image-edit, redraw) and image library tab.
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
+import { validateIdeogramGeometry, validateH3ImageSize, analyzeSnapback } from '../../server/ideogram-rules.js'
 import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, formatElapsed, formatShortTime, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
 import { button } from '../components/primitives.js'
 import { ImageSlot, ImageAddTile } from '../components/media-slots.js'
@@ -180,6 +181,29 @@ export function createImageTabRenderers(ctx) {
       ? null
       : solveSize(isEdit ? (editRatio || RATIO_MAP['1:1']) : (RATIO_MAP[modeAspect] || RATIOS[2][1]), modeMP)
     const sizeValue = solved ? (solved.w + 'x' + solved.h) : ''
+    const editRefDims = isEdit
+      ? editFilled.map((p) => {
+          const d = imageEditDims[p]
+          return d && d.w > 0 && d.h > 0 ? { width: d.w, height: d.h } : null
+        }).filter(Boolean)
+      : []
+    const liveGeo = !isRedraw && solved
+      ? (isIdeogramActive
+        ? validateIdeogramGeometry({ width: solved.w, height: solved.h, refDims: editRefDims, checkSize: true })
+        : (() => {
+            const h3 = validateH3ImageSize(sizeValue)
+            return { ok: h3.ok, errors: h3.ok ? [] : [h3.error], tokenCount: 0, maxTokens: 0, suggestedSize: h3.suggestedSize }
+          })())
+      : null
+    const liveSnapback = (isEdit && isIdeogramActive)
+      ? analyzeSnapback({
+          enabled: Boolean(imageEditSnapback),
+          hasCanvas: false,
+          firstRefDims: firstEditDims ? { width: firstEditDims.w, height: firstEditDims.h } : null,
+          targetWidth: solved ? solved.w : 0,
+          targetHeight: solved ? solved.h : 0,
+        })
+      : null
     const imageSizePending = isEdit && modeAspect === 'auto'
       && editFilled.length > 0 && !firstEditDims
     const sourceReady = isText
@@ -379,9 +403,9 @@ export function createImageTabRenderers(ctx) {
         h('div', { style: { fontSize: 15, fontWeight: 600, color: c.text } }, modeLabel),
         h('div', { style: { fontSize: 11.5, color: c.text2 } },
           isText
-            ? ((isIdeogramActive ? 'Ideogram 4.6' : 'MiniMax-H3-Image') + ' · 结果自动保存到输出目录的 image 文件夹')
+            ? ((isIdeogramActive ? 'Ideogram 4.6' : (activeImageKind === 'ref2va' ? 'Ref2VA' : 'MiniMax-H3-Image')) + ' · 结果自动保存到输出目录的 image 文件夹')
             : (isEdit
-              ? ((isIdeogramActive ? 'Ideogram 4.6' : 'MiniMax-H3-Image') + ' · 参考图改图 · 结果自动保存到输出目录的 image 文件夹')
+              ? ((isIdeogramActive ? 'Ideogram 4.6' : (activeImageKind === 'ref2va' ? 'Ref2VA' : 'MiniMax-H3-Image')) + ' · 参考图改图 · 结果自动保存到输出目录的 image 文件夹')
               : ((isIdeogramActive ? 'Ideogram 4.6' : 'Ref2VA') + ' · 底图重绘 · 结果自动保存到输出目录的 image 文件夹'))),
         h('div', { style: { flex: 1 } }),
         h('button', {
@@ -717,6 +741,42 @@ export function createImageTabRenderers(ctx) {
               style: { margin: 0, accentColor: c.brand },
             }),
             h('span', null, '背景锁定（Snapback）')) : null),
+      !isRedraw && liveGeo && !liveGeo.ok ? h('div', {
+        style: {
+          fontSize: 11.5, color: c.error, padding: '6px 10px', borderRadius: 8,
+          background: 'color-mix(in srgb, ' + c.error + ' 10%, transparent)',
+          border: '1px solid color-mix(in srgb, ' + c.error + ' 30%, transparent)',
+          display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+        },
+      },
+        h('span', { style: { flex: '1 1 200px' } },
+          liveGeo.errors.join(uiLang === 'en' ? '; ' : '；')
+          + (liveGeo.suggestedSize ? (uiLang === 'en' ? ' (suggested ' + liveGeo.suggestedSize.text + ')' : '（建议 ' + liveGeo.suggestedSize.text + '）') : '')),
+        liveGeo.suggestedSize ? button(uiLang === 'en' ? 'Use suggested MP' : '改用建议像素', () => {
+          const mp = ((liveGeo.suggestedSize.width * liveGeo.suggestedSize.height) / (1024 * 1024)).toFixed(4).replace(/\.?0+$/, '')
+          setModeMP(mp)
+        }, { style: { height: 24, padding: '0 8px', fontSize: 11 } }) : null) : null,
+      liveSnapback && liveSnapback.silentNoop && firstEditDims ? h('div', {
+        style: {
+          fontSize: 11.5, color: c.warn, padding: '6px 10px', borderRadius: 8,
+          background: 'color-mix(in srgb, ' + c.warn + ' 10%, transparent)',
+          border: '1px solid color-mix(in srgb, ' + c.warn + ' 30%, transparent)',
+          display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+        },
+      },
+        h('span', { style: { flex: '1 1 200px' } },
+          uiLang === 'en'
+            ? 'Snapback will not take effect because output size differs from reference 1 (' + firstEditDims.w + 'x' + firstEditDims.h + ').'
+            : liveSnapback.reason),
+        button(uiLang === 'en' ? 'Match ref 1 size' : '匹配首图尺寸', () => {
+          setModeAspect('auto')
+          setModeMP(((firstEditDims.w * firstEditDims.h) / (1024 * 1024)).toFixed(4).replace(/\.?0+$/, ''))
+        }, { style: { height: 24, padding: '0 8px', fontSize: 11 } })) : null,
+      isEdit && isIdeogramActive && liveGeo && liveGeo.ok && editRefDims.length ? h('div', {
+        style: { fontSize: 11, color: c.text2 },
+      }, uiLang === 'en'
+        ? 'Ref token budget: ' + liveGeo.tokenCount + ' / ' + liveGeo.maxTokens
+        : '参考图 token 预算：' + liveGeo.tokenCount + ' / ' + liveGeo.maxTokens) : null,
       h('div', {
         style: {
           display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
@@ -725,7 +785,7 @@ export function createImageTabRenderers(ctx) {
       },
         button(activeActionLabel, submitImage, {
           primary: true,
-          disabled: busy || !imageConfigured || !promptReady || !sourceReady,
+          disabled: busy || !imageConfigured || !promptReady || !sourceReady || Boolean(liveGeo && !liveGeo.ok),
         }),
         h('div', {
           title: '一次请求生成 1–10 张；固定种子按 seed、seed+1… 依次派生',

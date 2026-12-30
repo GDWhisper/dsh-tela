@@ -349,21 +349,29 @@ function pageModelNeedsConfig(page) {
 const MODEL_VERSION_KINDS = {
   fl: [
     { id: 'pika', label: 'Pika H3' },
+    { id: 'fasth3', label: 'FastH3 Omni' },
+    { id: 'anyflow2', label: 'AnyFlow 2.0' },
+    { id: 'lightx2v', label: 'LightX2V 8步' },
     { id: 'dwd', label: 'Pi-H3 1.5（DWD）' },
+    { id: 'pih3', label: 'pi-H3 1.5（LoRA）' },
     { id: 'latent', label: '二采' },
     { id: 'standard', label: '其他 H3' },
   ],
   ref: [
     { id: 'pika', label: 'Pika H3' },
+    { id: 'fasth3', label: 'FastH3 Omni' },
+    { id: 'anyflow2', label: 'AnyFlow 2.0' },
     { id: 'latent', label: '二采' },
     { id: 'standard', label: '其他 H3' },
   ],
   image: [
     { id: 'image', label: 'H3-Image' },
+    { id: 'ref2va', label: 'Ref2VA 静帧' },
     { id: 'ideogram4', label: 'Ideogram 4.6' },
   ],
   imgedit: [
     { id: 'image', label: 'H3-Image' },
+    { id: 'ref2va', label: 'Ref2VA 静帧' },
     { id: 'ideogram4', label: 'Ideogram 4.6' },
   ],
   repaint: [
@@ -385,6 +393,7 @@ const MODEL_ROLE_LABELS = {
   imageVae: '图片 VAE',
   dwdAdapter: 'DWD Adapter',
   latentUpscaler: '潜空间放大器',
+  platoKey: 'Plato Key',
   upscaler: '超分模型',
   upscalerVae: '超分 VAE',
   lora: 'LoRA',
@@ -406,6 +415,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'textEncoder', required: true },
       { role: 'audioVae', required: true },
       { role: 'dwdAdapter', required: true },
+      { role: 'platoKey', required: false },
     ]
   }
   if ((pageId === 'fl' || pageId === 'ref') && kind === 'latent') {
@@ -415,13 +425,38 @@ function editorFileRoles(pageId, kind) {
       { role: 'videoVae', required: true },
       { role: 'audioVae', required: true },
       { role: 'latentUpscaler', required: true },
+      { role: 'platoKey', required: false },
     ]
   }
-  if (pageId === 'image' || ((pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4')) {
+  if ((pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4') {
     return [
       { role: 'checkpoint', required: true },
       { role: 'textEncoder', required: true },
       { role: 'imageVae', required: true },
+    ]
+  }
+  if (pageId === 'image' && kind === 'ideogram4') {
+    return [
+      { role: 'checkpoint', required: true },
+      { role: 'textEncoder', required: true },
+      { role: 'imageVae', required: true },
+    ]
+  }
+  if ((pageId === 'image' || pageId === 'imgedit') && kind === 'ref2va') {
+    return [
+      { role: 'checkpoint', required: true },
+      { role: 'textEncoder', required: true },
+      { role: 'videoVae', required: true },
+      { role: 'imageVae', required: false },
+      { role: 'platoKey', required: false },
+    ]
+  }
+  if (pageId === 'image') {
+    return [
+      { role: 'checkpoint', required: true },
+      { role: 'textEncoder', required: true },
+      { role: 'imageVae', required: false },
+      { role: 'platoKey', required: false },
     ]
   }
   if (pageId === 'imgedit' || pageId === 'repaint') {
@@ -430,6 +465,7 @@ function editorFileRoles(pageId, kind) {
       { role: 'textEncoder', required: true },
       { role: 'imageVae', required: true },
       { role: 'videoVae', required: true },
+      { role: 'platoKey', required: false },
     ]
   }
   return [
@@ -437,6 +473,7 @@ function editorFileRoles(pageId, kind) {
     { role: 'textEncoder', required: true },
     { role: 'videoVae', required: true },
     { role: 'audioVae', required: true },
+    { role: 'platoKey', required: false },
   ]
 }
 
@@ -474,8 +511,8 @@ const PROMPT_BUTTON_STYLE = {
 const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 const BOX = 180
 const isVideoPath = (value) => /\.(mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts)$/i.test(String(value || ''))
-const REFERENCE_SLOT_KEYS = ['ref1', 'ref2', 'ref3', 'ref4', 'ref5', 'ref6', 'ref7', 'ref8', 'ref9']
-const AUDIO_SLOT_KEYS = ['audio1', 'audio2', 'audio3', 'audio4']
+const REFERENCE_SLOT_KEYS = Array.from({ length: 16 }, (_, i) => 'ref' + (i + 1))
+const AUDIO_SLOT_KEYS = Array.from({ length: 16 }, (_, i) => 'audio' + (i + 1))
 
 // Keep the same numbering as Tela's reference presentation: pictures and
 // videos are counted independently, video soundtracks take the first Audio
@@ -674,19 +711,22 @@ let shotCounter = 0
 // Stable across reloads: the id is persisted with the draft and sent to the
 // Host, so a clip keeps its task list after a refresh.
 const freshShotId = () => 's' + (++shotCounter) + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+  const emptySlotMap = (keys) => Object.fromEntries(keys.map((k) => [k, '']))
   const newShot = (audio = 'auto') => ({
   id: freshShotId(), name: '', first: '', last: '', prompt: '', seconds: 15, seed: '-1',
   ratio: '9:16', mp: 1, audio, manual: false, sizeText: '', framesText: '',
-  latentSplit: '4+2', latentScale: '2',
-  ref1: '', ref2: '', ref3: '', ref4: '', ref5: '', ref6: '', ref7: '', ref8: '', ref9: '',
-  audio1: '', audio2: '', audio3: '', audio4: '',
+  latentSplit: '4+2', latentScale: '2', pins: '', refMods: {},
+  ...emptySlotMap(REFERENCE_SLOT_KEYS),
+  ...emptySlotMap(AUDIO_SLOT_KEYS),
   })
 // A restored draft keeps its contents but never its ids: those must stay unique
 // against the shots added after the reload.
 const reviveShot = (shot) => Object.assign(
   {
-ref1: '', ref2: '', ref3: '', ref4: '', ref5: '', ref6: '', ref7: '', ref8: '', ref9: '',
-audio1: '', audio2: '', audio3: '', audio4: '',
+    pins: '',
+    refMods: {},
+    ...emptySlotMap(REFERENCE_SLOT_KEYS),
+    ...emptySlotMap(AUDIO_SLOT_KEYS),
   },
   shot,
   { id: shot && shot.id ? shot.id : freshShotId() },
