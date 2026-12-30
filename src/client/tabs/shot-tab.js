@@ -319,8 +319,8 @@ export function createShotTabRenderers(ctx) {
                 border: '1px solid color-mix(in srgb, ' + c.warn + ' 30%, transparent)',
               },
             }, uiLang === 'en'
-              ? 'Known Tela 0.6.1 serve limit: HTTP image refs (job.refs) may hit a shared/exclusive ledger lock conflict. first_frame / last_frame are unaffected.'
-              : '已知上游边界：Tela 0.6.1 serve 模式携带图片参考（job.refs）可能触发共享账本锁升级冲突；首尾帧 first_frame / last_frame 不受影响。'),
+              ? 'Tela 0.6.1 serve limit: HTTP image refs (job.refs) trigger an upstream ledger lock conflict (fixed in 0.6.2+). On 0.6.1, first_frame / last_frame are unaffected.'
+              : 'Tela 0.6.1 serve 已知边界：携带图片参考（job.refs）会触发上游账本锁冲突（0.6.2+ 已修复）；0.6.1 下首尾帧 first_frame / last_frame 不受影响。'),
             h('div', { className: 'tw-ref-grid' }, refFields),
             extraRefUsed > 0 ? h('div', { className: 'tw-ref-grid' }, extraRefFields) : null,
             h('div', { className: 'tw-audio-grid' }, baseAudioKeys.map(renderAudioSlot)))) : null,

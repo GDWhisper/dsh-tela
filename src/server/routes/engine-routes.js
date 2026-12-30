@@ -153,12 +153,14 @@ export function createRoutes(ctx) {
           detected: detectionSummary(),
           install: {
             running: telaInstall.running, stage: telaInstall.stage, percent: telaInstall.percent,
-            received: telaInstall.received, total: telaInstall.total, asset: telaInstall.asset,
+            received: telaInstall.received, total: telaInstall.total, speedBps: telaInstall.speedBps || 0,
+            asset: telaInstall.asset,
             version: telaInstall.version, error: telaInstall.error, finishedAt: telaInstall.finishedAt,
           },
           ffmpegInstall: {
             running: ffmpegInstall.running, stage: ffmpegInstall.stage, percent: ffmpegInstall.percent,
-            received: ffmpegInstall.received, total: ffmpegInstall.total, error: ffmpegInstall.error,
+            received: ffmpegInstall.received, total: ffmpegInstall.total, speedBps: ffmpegInstall.speedBps || 0,
+            error: ffmpegInstall.error,
             finishedAt: ffmpegInstall.finishedAt,
           },
         },

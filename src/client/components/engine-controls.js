@@ -18,6 +18,7 @@ import {
   call,
 } from '../api.js'
 import { chip, button, bar } from './primitives.js'
+import { formatDownloadSpeed } from '../../server/download-speed.js'
 
 function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning, mobileExpanded, onToggleMobileExpanded, mobileSysSummary, mobileModelLabel, mobileAlert, mobileNeedsConfig, onMobileConfigure }) {
   const [installDir, setInstallDir] = React.useState('')
@@ -55,6 +56,12 @@ function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, 
   const installRunning = Boolean(installState && installState.running)
   const installStage = installState ? String(installState.stage || '') : ''
   const installDownloading = /^下载中/.test(installStage)
+  const ffmpegDownloadState = engine.ffmpegInstall && engine.ffmpegInstall.stage === '下载 ffmpeg'
+    ? engine.ffmpegInstall
+    : null
+  const activeDownloadState = installDownloading
+    ? installState
+    : (installStage === '下载并安装 ffmpeg' ? ffmpegDownloadState : null)
   const installCancelBlocked = installStage === '覆盖文件' || installStage === '验证中'
   const installStageLabel = uiLang === 'en'
     ? (installStage === '准备中' ? 'Preparing'
@@ -88,12 +95,12 @@ function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, 
       h('div', { style: { display: 'flex', gap: '4px 10px', alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: c.text2 } },
         h('span', { style: { color: c.text } }, installStageLabel + '…'),
         h('div', { style: { flex: 1 } }),
-        h('span', { style: { fontFamily: mono, color: c.text } },
-          installDownloading
-            ? ((installState.percent || 0) + '% · ' + Math.round((installState.received || 0) / 1048576) + ' / ' + Math.round((installState.total || 0) / 1048576) + ' MB')
+        h('span', { style: { fontFamily: mono, color: c.text, whiteSpace: 'nowrap' } },
+          activeDownloadState
+            ? ((activeDownloadState.percent || 0) + '% · ' + Math.round((activeDownloadState.received || 0) / 1048576) + ' / ' + Math.round((activeDownloadState.total || 0) / 1048576) + ' MB · ' + formatDownloadSpeed(activeDownloadState.speedBps))
             : '')),
       h('div', { style: { height: 6, borderRadius: 999, overflow: 'hidden', background: c.layer2 } },
-        h('div', { style: { width: (installDownloading ? (installState.percent || 0) : 100) + '%', height: '100%', background: c.brand, transition: 'width .3s ease' } })),
+        h('div', { style: { width: (activeDownloadState ? (activeDownloadState.percent || 0) : 100) + '%', height: '100%', background: c.brand, transition: 'width .3s ease' } })),
       h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
         h('span', { style: { fontSize: 11, color: c.text2 } }, hint),
         h('div', { style: { flex: 1 } }),
@@ -522,13 +529,13 @@ function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, 
       h('div', null, 'tela 读取视频、抽帧、转码需要 ffmpeg 和 ffprobe。'),
       engine.ffmpegInstall && engine.ffmpegInstall.running
         ? h('div', { style: { display: 'grid', gap: 6 } },
-            h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: c.text2 } },
+            h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: c.text2 } },
               h('span', { style: { color: c.text } }, (engine.ffmpegInstall.stage || '安装中') + '…'),
               h('div', { style: { flex: 1 } }),
-              h('span', { style: { fontFamily: mono, color: c.text } },
+              h('span', { style: { fontFamily: mono, color: c.text, whiteSpace: 'nowrap' } },
                 engine.ffmpegInstall.stage === '下载 ffmpeg'
                   ? ((engine.ffmpegInstall.percent || 0) + '% · ' + Math.round((engine.ffmpegInstall.received || 0) / 1048576)
-                    + ' / ' + Math.round((engine.ffmpegInstall.total || 0) / 1048576) + ' MB')
+                    + ' / ' + Math.round((engine.ffmpegInstall.total || 0) / 1048576) + ' MB · ' + formatDownloadSpeed(engine.ffmpegInstall.speedBps))
                   : '')),
             h('div', { style: { height: 6, borderRadius: 999, overflow: 'hidden', background: c.layer2 } },
               h('div', { style: { width: (engine.ffmpegInstall.stage === '下载 ffmpeg' ? (engine.ffmpegInstall.percent || 0) : 100) + '%', height: '100%', background: c.brand, transition: 'width .3s ease' } })),

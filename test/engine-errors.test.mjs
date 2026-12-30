@@ -4,14 +4,19 @@ import { ENGINE_ERROR_RULES, localizeEngineErrorText } from '../src/client/i18n/
 
 test('localizes the shared ledger gate error in both languages, keeping the raw phrase', () => {
   const zh = localizeEngineErrorText('cannot upgrade shared ledger gate', 'zh')
-  assert.ok(zh.includes('显存账本'))
+  assert.ok(zh.includes('账本锁冲突'))
   assert.ok(zh.includes('cannot upgrade shared ledger gate'))
-  assert.ok(zh.includes('first_frame'), 'zh guidance points to first_frame workaround rather than futile VRAM retry')
+  assert.ok(zh.includes('图生图'), 'zh guidance covers image edits, not only video refs')
+  assert.ok(zh.includes('0.6.2') && zh.includes('0.6.3'), 'zh guidance points to fixed upstream releases')
+  assert.ok(zh.includes('first_frame'), 'zh guidance keeps first_frame as video-only bypass')
+  assert.ok(zh.includes('图生图没有 first_frame 等价参数'), 'zh guidance must not suggest first_frame for image edits')
   assert.ok(!zh.includes('释放显存后重试'))
   const en = localizeEngineErrorText('cannot upgrade shared ledger gate', 'en')
-  assert.ok(en.includes('VRAM ledger'))
+  assert.ok(en.includes('ledger lock conflict'))
   assert.ok(en.includes('cannot upgrade shared ledger gate'))
-  assert.ok(en.includes('first_frame'), 'en guidance points to first_frame workaround')
+  assert.ok(en.includes('image edit'), 'en guidance covers image edits, not only video refs')
+  assert.ok(en.includes('0.6.2') && en.includes('0.6.3'), 'en guidance points to fixed upstream releases')
+  assert.ok(en.includes('image edit has no first_frame equivalent'), 'en guidance must not suggest first_frame for image edits')
   assert.ok(!en.includes('free VRAM, then retry'))
   assert.notEqual(zh, en)
 })
@@ -19,7 +24,7 @@ test('localizes the shared ledger gate error in both languages, keeping the raw 
 test('replaces an engine phrase embedded in a longer sentence inline', () => {
   const zh = localizeEngineErrorText('image generation failed: cannot upgrade shared ledger gate', 'zh')
   assert.ok(zh.startsWith('image generation failed: '))
-  assert.ok(zh.includes('显存账本'))
+  assert.ok(zh.includes('账本锁冲突'))
   assert.ok(!zh.includes('（image generation failed'))
 })
 

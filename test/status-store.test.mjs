@@ -195,6 +195,8 @@ test('telemetry quickState includes job name and source for closed-panel notific
   })
   const frame = telemetry.quickState()
   assert.equal(frame.jobs.length, 1)
+  assert.equal(frame.engine.install.speedBps, 0, 'quickState defaults installer speedBps to 0 for older stubs')
+  assert.equal(frame.engine.ffmpegInstall.speedBps, 0)
   assert.equal(frame.jobs[0].name, 'shot-03')
   assert.equal(frame.jobs[0].source, 'fl')
   assert.equal('session' in frame.engine, false, 'absent engine.session must be omitted so SSE merge cannot wipe it')

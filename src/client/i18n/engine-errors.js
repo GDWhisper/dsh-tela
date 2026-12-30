@@ -14,8 +14,8 @@ const ENGINE_ERROR_RULES = [
   {
     code: 'shared-ledger-gate',
     pattern: /cannot upgrade shared ledger gate/i,
-    zh: '引擎显存账本在同一任务内发生共享锁与独占锁冲突：Tela 0.6.1 serve 对带图片参考 refs 的视频请求存在上游锁升级缺陷，释放显存或重启重试无效；可改用首帧 first_frame 提交，或等待上游修复',
-    en: "The engine's VRAM ledger hit a shared-to-exclusive lock upgrade conflict: in Tela 0.6.1 serve, video requests with image refs trigger an upstream lock-upgrade defect where freeing VRAM or restarting and retrying does not help; submit via first_frame instead or wait for an upstream fix",
+    zh: '引擎账本锁冲突（Tela 0.6.1 serve 上游缺陷，0.6.2 起已修复）：HTTP 请求携带参考素材（视频 refs 或图生图/图片编辑的参考图 image/refs）即触发，释放显存或重启重试无效；请升级 Tela 到 0.6.2 及以上（推荐 0.6.3）。0.6.1 下视频可改用首帧 first_frame 绕过；图生图没有 first_frame 等价参数，需升级引擎或暂改用无参考文生图',
+    en: "Engine ledger lock conflict (Tela 0.6.1 serve upstream bug, fixed in 0.6.2+): triggered whenever an HTTP request carries reference media (video refs, or reference images sent as image/refs on image edits); freeing VRAM or restarting will not help. Upgrade Tela to 0.6.2 or newer (0.6.3 recommended). On 0.6.1, video can bypass via first_frame, but image edit has no first_frame equivalent—upgrade the engine or temporarily use text-to-image without reference images",
   },
   {
     code: 'memory-admission-denied',

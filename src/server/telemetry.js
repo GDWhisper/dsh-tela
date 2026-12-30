@@ -78,12 +78,14 @@ export function createTelemetry(ctx) {
         // has to be in here.
         install: {
           running: services.installer.telaInstall.running, stage: services.installer.telaInstall.stage, percent: services.installer.telaInstall.percent,
-          received: services.installer.telaInstall.received, total: services.installer.telaInstall.total, asset: services.installer.telaInstall.asset,
+          received: services.installer.telaInstall.received, total: services.installer.telaInstall.total, speedBps: services.installer.telaInstall.speedBps || 0,
+          asset: services.installer.telaInstall.asset,
           version: services.installer.telaInstall.version, error: services.installer.telaInstall.error, finishedAt: services.installer.telaInstall.finishedAt,
         },
         ffmpegInstall: {
           running: services.installer.ffmpegInstall.running, stage: services.installer.ffmpegInstall.stage, percent: services.installer.ffmpegInstall.percent,
-          received: services.installer.ffmpegInstall.received, total: services.installer.ffmpegInstall.total, error: services.installer.ffmpegInstall.error,
+          received: services.installer.ffmpegInstall.received, total: services.installer.ffmpegInstall.total, speedBps: services.installer.ffmpegInstall.speedBps || 0,
+          error: services.installer.ffmpegInstall.error,
           finishedAt: services.installer.ffmpegInstall.finishedAt,
         },
         detected: services.configStore.detectionSummary(),

@@ -1941,8 +1941,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     {
       code: "shared-ledger-gate",
       pattern: /cannot upgrade shared ledger gate/i,
-      zh: "引擎显存账本在同一任务内发生共享锁与独占锁冲突：Tela 0.6.1 serve 对带图片参考 refs 的视频请求存在上游锁升级缺陷，释放显存或重启重试无效；可改用首帧 first_frame 提交，或等待上游修复",
-      en: "The engine's VRAM ledger hit a shared-to-exclusive lock upgrade conflict: in Tela 0.6.1 serve, video requests with image refs trigger an upstream lock-upgrade defect where freeing VRAM or restarting and retrying does not help; submit via first_frame instead or wait for an upstream fix"
+      zh: "引擎账本锁冲突（Tela 0.6.1 serve 上游缺陷，0.6.2 起已修复）：HTTP 请求携带参考素材（视频 refs 或图生图/图片编辑的参考图 image/refs）即触发，释放显存或重启重试无效；请升级 Tela 到 0.6.2 及以上（推荐 0.6.3）。0.6.1 下视频可改用首帧 first_frame 绕过；图生图没有 first_frame 等价参数，需升级引擎或暂改用无参考文生图",
+      en: "Engine ledger lock conflict (Tela 0.6.1 serve upstream bug, fixed in 0.6.2+): triggered whenever an HTTP request carries reference media (video refs, or reference images sent as image/refs on image edits); freeing VRAM or restarting will not help. Upgrade Tela to 0.6.2 or newer (0.6.3 recommended). On 0.6.1, video can bypass via first_frame, but image edit has no first_frame equivalent—upgrade the engine or temporarily use text-to-image without reference images"
     },
     {
       code: "memory-admission-denied",
@@ -7652,6 +7652,17 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/components/engine-controls.js
   var import_react7 = __toESM(require_react(), 1);
+
+  // src/server/download-speed.js
+  var BYTES_PER_MB = 1048576;
+  function formatDownloadSpeed(speedBps) {
+    const value = Number(speedBps);
+    const mbPerSec = Number.isFinite(value) && value > 0 ? value / BYTES_PER_MB : 0;
+    return mbPerSec.toFixed(1) + " MB/s";
+  }
+  __name(formatDownloadSpeed, "formatDownloadSpeed");
+
+  // src/client/components/engine-controls.js
   function EngineCard({ engine, onStart, onStop, onCheck, checking, busy, onScan, scanning, onPreset, onFree, resources, onResources, vramTotalMB, onSettings, onPresetConfig, onInstallTela, installingTela, onPickTela, onCancelInstall, onInstallFfmpeg, onCancelFfmpeg, modelStatus, startControl, startDisabled, startTitle, utilityTabs, activeTab, onSetTab, updateInfo, onDismissUpdate, workRunning, mobileExpanded, onToggleMobileExpanded, mobileSysSummary, mobileModelLabel, mobileAlert, mobileNeedsConfig, onMobileConfigure }) {
     const [installDir, setInstallDir] = import_react7.default.useState("");
     const [dismissedInstallErrorKey, setDismissedInstallErrorKey] = import_react7.default.useState("");
@@ -7685,6 +7696,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const installRunning = Boolean(installState && installState.running);
     const installStage = installState ? String(installState.stage || "") : "";
     const installDownloading = /^下载中/.test(installStage);
+    const ffmpegDownloadState = engine.ffmpegInstall && engine.ffmpegInstall.stage === "下载 ffmpeg" ? engine.ffmpegInstall : null;
+    const activeDownloadState = installDownloading ? installState : installStage === "下载并安装 ffmpeg" ? ffmpegDownloadState : null;
     const installCancelBlocked = installStage === "覆盖文件" || installStage === "验证中";
     const installStageLabel = uiLang === "en" ? installStage === "准备中" ? "Preparing" : installStage === "下载中" ? "Downloading" : installStage === "下载中（备用镜像）" ? "Downloading (mirror)" : installStage === "解压中" ? "Extracting" : installStage === "停止引擎中" ? "Stopping engine" : installStage === "覆盖文件" ? "Replacing files" : installStage === "验证中" ? "Verifying" : installStage === "下载并安装 ffmpeg" ? "Installing ffmpeg" : installStage || "Installing" : installStage || "安装中";
     const installErrorKey = installState && !installState.running && installState.error ? String(installState.finishedAt || "") + ":" + String(installState.error) : "";
@@ -7702,14 +7715,14 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("div", { style: { flex: 1 } }),
           h(
             "span",
-            { style: { fontFamily: mono, color: c.text } },
-            installDownloading ? (installState.percent || 0) + "% · " + Math.round((installState.received || 0) / 1048576) + " / " + Math.round((installState.total || 0) / 1048576) + " MB" : ""
+            { style: { fontFamily: mono, color: c.text, whiteSpace: "nowrap" } },
+            activeDownloadState ? (activeDownloadState.percent || 0) + "% · " + Math.round((activeDownloadState.received || 0) / 1048576) + " / " + Math.round((activeDownloadState.total || 0) / 1048576) + " MB · " + formatDownloadSpeed(activeDownloadState.speedBps) : ""
           )
         ),
         h(
           "div",
           { style: { height: 6, borderRadius: 999, overflow: "hidden", background: c.layer2 } },
-          h("div", { style: { width: (installDownloading ? installState.percent || 0 : 100) + "%", height: "100%", background: c.brand, transition: "width .3s ease" } })
+          h("div", { style: { width: (activeDownloadState ? activeDownloadState.percent || 0 : 100) + "%", height: "100%", background: c.brand, transition: "width .3s ease" } })
         ),
         h(
           "div",
@@ -8276,13 +8289,13 @@ You can let the plugin move the path and save, or continue saving with the curre
           { style: { display: "grid", gap: 6 } },
           h(
             "div",
-            { style: { display: "flex", gap: 10, alignItems: "center", fontSize: 12, color: c.text2 } },
+            { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: c.text2 } },
             h("span", { style: { color: c.text } }, (engine.ffmpegInstall.stage || "安装中") + "…"),
             h("div", { style: { flex: 1 } }),
             h(
               "span",
-              { style: { fontFamily: mono, color: c.text } },
-              engine.ffmpegInstall.stage === "下载 ffmpeg" ? (engine.ffmpegInstall.percent || 0) + "% · " + Math.round((engine.ffmpegInstall.received || 0) / 1048576) + " / " + Math.round((engine.ffmpegInstall.total || 0) / 1048576) + " MB" : ""
+              { style: { fontFamily: mono, color: c.text, whiteSpace: "nowrap" } },
+              engine.ffmpegInstall.stage === "下载 ffmpeg" ? (engine.ffmpegInstall.percent || 0) + "% · " + Math.round((engine.ffmpegInstall.received || 0) / 1048576) + " / " + Math.round((engine.ffmpegInstall.total || 0) / 1048576) + " MB · " + formatDownloadSpeed(engine.ffmpegInstall.speedBps) : ""
             )
           ),
           h(
@@ -17741,7 +17754,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                       background: "color-mix(in srgb, " + c.warn + " 10%, transparent)",
                       border: "1px solid color-mix(in srgb, " + c.warn + " 30%, transparent)"
                     }
-                  }, uiLang === "en" ? "Known Tela 0.6.1 serve limit: HTTP image refs (job.refs) may hit a shared/exclusive ledger lock conflict. first_frame / last_frame are unaffected." : "已知上游边界：Tela 0.6.1 serve 模式携带图片参考（job.refs）可能触发共享账本锁升级冲突；首尾帧 first_frame / last_frame 不受影响。"),
+                  }, uiLang === "en" ? "Tela 0.6.1 serve limit: HTTP image refs (job.refs) trigger an upstream ledger lock conflict (fixed in 0.6.2+). On 0.6.1, first_frame / last_frame are unaffected." : "Tela 0.6.1 serve 已知边界：携带图片参考（job.refs）会触发上游账本锁冲突（0.6.2+ 已修复）；0.6.1 下首尾帧 first_frame / last_frame 不受影响。"),
                   h("div", { className: "tw-ref-grid" }, refFields),
                   extraRefUsed > 0 ? h("div", { className: "tw-ref-grid" }, extraRefFields) : null,
                   h("div", { className: "tw-audio-grid" }, baseAudioKeys.map(renderAudioSlot))

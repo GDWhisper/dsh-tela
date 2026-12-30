@@ -234,7 +234,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 |---|---|
 | `prompt` | 提示词。H3 用三段式 / 六段式；人物替换的 AI 读图由 harness 和模型读取 skill 写出官方 H3 六段式，也可手写 |
 | `first` / `last` | 首帧 / 尾帧图片的本地绝对路径（插件 multipart 上传） |
-| `refs` | 参考素材数组，图片/视频上限各 16 个（超出报 400 不截断）；无修饰符时逐个 multipart `ref` 上传，带 `size`/`window`/`prompt_only` 修饰符时走 JSON `images`/`videos`/`audios` 对象（上限 240 MB）。`fl` 页也支持可选参考，但 Tela 0.6.1 `serve` 下带图片 `job.refs` 会触发上游锁缺陷 |
+| `refs` | 参考素材数组，图片/视频上限各 16 个（超出报 400 不截断）；无修饰符时逐个 multipart `ref` 上传，带 `size`/`window`/`prompt_only` 修饰符时走 JSON `images`/`videos`/`audios` 对象（上限 240 MB）。`fl` 页也支持可选参考，但 Tela 0.6.1 `serve` 下带图片 `job.refs` 会触发上游锁缺陷（0.6.2+ 已修复） |
 | `pins` | 可选，逗号分隔的帧号（与全部参考图顺序一致，含 `prompt_only`；`none` 表示跳过，禁写 `-1`），全部留空则整个字段省略；由 `reference-rules.js` 预检 |
 | `audios` | 参考音频数组（wav/mp3/flac/ogg/m4a/aac），上限 16 个（超出报 400 不截断）；音频规则按下面的参考页规则解析 |
 | `size` | 宽x高，或面板算出的 `WxH` / `0.92mp` |
@@ -341,14 +341,14 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 | `local file paths are not allowed over HTTP for 'audio'` | Tela 0.5.22+ 把 multipart `audio` 字段当成音频素材 | 使用已修复的插件版本；视频任务应通过 `options` 传音频模式，不要传 `audio` 表单字段 |
 | `video VAE decoder not found: ...\minimax_h3_video_vae_int8_convrot.safetensors` | 引擎没收到显式 `--video-vae-decode`，退回 Tela 自己的平铺模型目录 | 更新插件；视频版本需要有效的 `videoVae`，插件会把它同时传给编码器和解码器 |
 | 图生图报 `video VAE encoder not found` | `imgedit` 版本没选视频 VAE（旧配置迁移遗留） | 非 Ideogram 图生图/重绘现已将 `videoVae` 设为必填，保存与提交前插件直接预检拦截提示；在对应模型版本里选 H3 视频 VAE（图片 VAE 不能替代）；Ideogram 4.6 不需要视频 VAE |
-| 视频带图片参考报 `cannot upgrade shared ledger gate` | Tela 0.6.1 `serve` 上游缺陷：`POST /v1/videos` 带 `job.refs` 图片时在 `ref_grant.back` 共享门内读图并触发 `require_host_memory` 独占门 | 已在 v0.6.1 源码与实机复现确认，与 LoRA/强度/插件参数无关，释放显存或重启重试无效；插件会显示准确原因并把任务如实记为 `failed`（不误标已取消）。改用 `first`（`first_frame`）首帧参数不经过 `job.refs` 可正常出片；官方 `tela render` CLI 也不触发该分支 |
+| 视频带参考或图生图/图片编辑带参考图报 `cannot upgrade shared ledger gate` | Tela 0.6.1 `serve` 上游缺陷：`POST /v1/videos` 带 `job.refs` 或 `POST /v1/images/edits` 带参考图（multipart `image`、JSON `image`/`images`/`refs` 也会进入 `refs`）时，在 `ref_grant.back` 共享门内读参考素材并触发 `require_host_memory`（`Ledger::refresh`）独占门 | 已在 v0.6.1 源码与实机复现确认，与 LoRA/强度/插件参数无关，释放显存或重启重试无效；插件会显示准确原因并把任务如实记为 `failed`（不误标已取消）。**上游 PR #595 已在 v0.6.2 / v0.6.3 修复，升级 Tela 到 0.6.2+ 即可根治**。仅在停留在 0.6.1 时：视频可改用 `first`（`first_frame`）首帧参数或用官方 `tela render` CLI 绕过（均不进 `job.refs`）；图生图的参考图在 0.6.1 `serve` HTTP 下无等价绕过参数（`first_frame` 不适用），只能升级引擎，或临时改用无参考文生图 / 仅 `canvas` 的底图重绘 |
 
 ---
 
 ## 12. 已知限制（0.6.1 基线）
 
 - 插件已完整落地 `v0.6.1` 基线适配清单（详见 `docs/MODEL_ADAPTATION_GAPS.md`）：含 HTTP 链式/独立超分与修饰符、潜空间 5 模式（含 TaoMate-RefVSR 2K）、ControlNet-Union / RefMod（含在线烘焙） / Dials、视频局部重绘 / `dub` / `forced:START-END` / `extend`、原生 `windowed` / `shots` 长视频、`remix` / 实时预览帧 / SSE、HF 缓存扫描、远程 URL 模型槽、泛化文件头变体识别，以及全局 `extraArgs` × 版本 preset 全量冲突矩阵
-- `/v1/videos` 不接受本地路径，素材必须上传（multipart 或带修饰符的 JSON `data:` URI 对象）；**上游缺陷**：`POST /v1/videos` 在 `serve` 模式下带图片 `job.refs` 会触发 `cannot upgrade shared ledger gate`（影响 Ref2VA 与 FL2VA 可选图片参考）
+- `/v1/videos` 不接受本地路径，素材必须上传（multipart 或带修饰符的 JSON `data:` URI 对象）；**0.6.1 上游缺陷（0.6.2+ 已修复，见 PR #595）**：`POST /v1/videos` 携带图片 `job.refs` 或 `POST /v1/images/edits` 携带参考图（含 multipart `image`）会触发 `cannot upgrade shared ledger gate`（影响 Ref2VA、FL2VA 可选图片参考与图生图/图片编辑参考图；首帧 `first_frame` 与仅 `canvas` 重绘不受影响）
 - 视频取消（按 0.6.1 规则）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress`（返回 200 后上游 `GET` 为 404，插件本地与历史记为 `cancelled`）；上游返回 409 时不伪标已取消；同步图片 `/v1/images/*` 无 `DELETE` 取消端点，不能中途即时取消
 - serve 模式成片在引擎临时目录，有 `expires_at`（约 70 分钟），不会自动落盘
 - 参考图与首尾帧功能各自使用自己的当前版本；旧“按预设名称判断管线”的提示条已移除，功能摘要会显示引擎当前是否使用同一配置

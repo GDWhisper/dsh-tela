@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync, promises as fsp } from 'node:fs'
 import path from 'node:path'
+import { createDownloadSpeedTracker } from './download-speed.js'
 
 export function parseSemverParts(input) {
   const clean = String(input || '').trim().replace(/^v/i, '')
@@ -153,9 +154,10 @@ export function createInstaller({
   }
 
   const telaInstall = {
-    running: false, stage: '', percent: 0, received: 0, total: 0,
+    running: false, stage: '', percent: 0, received: 0, total: 0, speedBps: 0,
     asset: '', version: '', error: '', cancel: false, finishedAt: 0,
   }
+  const telaSpeedTracker = createDownloadSpeedTracker()
 
   const FFMPEG_SOURCES = [
     { url: 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.7z', kind: '7z' },
@@ -164,9 +166,10 @@ export function createInstaller({
   ]
 
   const ffmpegInstall = {
-    running: false, stage: '', percent: 0, received: 0, total: 0,
+    running: false, stage: '', percent: 0, received: 0, total: 0, speedBps: 0,
     error: '', cancel: false, finishedAt: 0,
   }
+  const ffmpegSpeedTracker = createDownloadSpeedTracker()
 
   async function archiveSize(url) {
     try {
@@ -377,6 +380,8 @@ export function createInstaller({
     ffmpegInstall.percent = 0
     ffmpegInstall.received = 0
     ffmpegInstall.total = 0
+    ffmpegInstall.speedBps = 0
+    ffmpegSpeedTracker.reset()
     ffmpegInstall.error = ''
     ffmpegInstall.cancel = false
     ffmpegInstall.finishedAt = 0
@@ -393,11 +398,14 @@ export function createInstaller({
           ffmpegInstall.stage = '下载 ffmpeg'
           ffmpegInstall.percent = 0
           ffmpegInstall.received = 0
+          ffmpegInstall.speedBps = 0
+          ffmpegSpeedTracker.reset()
           pushState(true)
           const total = await archiveSize(source.url)
           const onProgress = (percent, received, totalSize) => {
             ffmpegInstall.percent = percent
             ffmpegInstall.received = received
+            ffmpegInstall.speedBps = ffmpegSpeedTracker.sample(received)
             if (totalSize) ffmpegInstall.total = totalSize
             pushState()
           }
@@ -416,6 +424,7 @@ export function createInstaller({
           if (ffmpegInstall.cancel) throw new Error('已取消')
           pushLog('[ffmpeg] downloaded -> ' + archivePath)
           ffmpegInstall.stage = '解压 ffmpeg'
+          ffmpegInstall.speedBps = 0
           ffmpegInstall.percent = 100
           pushState(true)
           await fsp.rm(extractDir, { recursive: true, force: true }).catch(() => undefined)
@@ -474,6 +483,7 @@ export function createInstaller({
       throw error
     } finally {
       ffmpegInstall.running = false
+      ffmpegInstall.speedBps = 0
       pushState(true)
     }
   }
@@ -578,6 +588,8 @@ export function createInstaller({
     telaInstall.percent = 0
     telaInstall.received = 0
     telaInstall.total = 0
+    telaInstall.speedBps = 0
+    telaSpeedTracker.reset()
     telaInstall.asset = ''
     telaInstall.version = ''
     telaInstall.error = ''
@@ -638,16 +650,19 @@ export function createInstaller({
       const onProgress = (percent, received) => {
         telaInstall.percent = percent
         telaInstall.received = received
+        telaInstall.speedBps = telaSpeedTracker.sample(received)
         const now = Date.now()
         if (now - lastPush > 800) { lastPush = now; pushState() }
       }
       for (let attempt = 0; !downloaded && attempt < sources.length; attempt++) {
         const source = sources[attempt]
         telaInstall.stage = attempt > 0 ? '下载中（备用镜像）' : '下载中'
-        pushState(true)
         pushLog('[tela] source: ' + source.label + ' ' + source.url)
         telaInstall.received = 0
         telaInstall.percent = 0
+        telaInstall.speedBps = 0
+        telaSpeedTracker.reset()
+        pushState(true)
         try {
           await downloadChunks(
             source.url, zipPath, asset.size || 0, () => telaInstall.cancel,
@@ -676,6 +691,7 @@ export function createInstaller({
       }
       if (!downloaded) throw new Error('下载 tela 安装包失败')
       telaInstall.stage = '解压中'
+      telaInstall.speedBps = 0
       telaInstall.percent = 100
       pushState(true)
       await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
@@ -788,6 +804,7 @@ export function createInstaller({
     } finally {
       if (stageDir) await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
       telaInstall.running = false
+      telaInstall.speedBps = 0
       pushState(true)
     }
   }

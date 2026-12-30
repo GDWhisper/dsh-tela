@@ -29,7 +29,7 @@
   - 缓存目录 `<tela 安装目录>\cache`，spill 在 `<tela 安装目录>\cache\spill`；启动 tela 时传入 `TELA_CACHE` / `TELA_SPILL_DIR`
   - 自动创建 `model\vae`、`model\text_encoders`、`model\upscale_models`
 - **主生成管线**：
-  - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给，也支持叠加可选参考图/视频/音频（但注意 Tela 0.6.1 `serve` 下带图片 `job.refs` 会触发上游 `cannot upgrade shared ledger gate` 锁缺陷，见 `AGENT.md`）；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
+  - 首尾帧（FL2VA）：纯文字 / 仅首帧 / 仅尾帧 / 首尾都给，也支持叠加可选参考图/视频/音频（但注意 Tela 0.6.1 `serve` 下带图片 `job.refs` 会触发上游 `cannot upgrade shared ledger gate` 锁缺陷，0.6.2+ 已修复，见 `AGENT.md`）；音频只有“生成音频 / 无音频”，默认生成音频，不再提供“自动”选项
   - 参考图（Ref2VA）：参考图、参考视频、额外音频上限各放宽至 **16**（前 9 个参考槽与前 4 个音频槽默认可见，其余折叠），超限直接报 400 而不静默截断；支持 per-slot 参考修饰符（`size` / `window` / `prompt_only`），带修饰符时改走 JSON `images` / `videos` / `audios` 字段传输（单次编码上限 240 MB），并内置 `pins` 预检。新镜头音频默认“自动”，只有一个带声音的参考视频且没有额外音频时沿用原声，否则生成音频；参考图、参考视频画面、参考原声、额外音频都显示引用标签
   - 图片：文生图、图生图（参考图改图）各有独立的模型版本页，LoRA 分开配置；支持 **H3-Image**、**Ideogram 4.6** 与 **Ref2VA 静帧**（`kind=ref2va`，文生图默认 **4MP `2048x2048`**，避免 H3-Image 默认 16MP）。文生图的 `imageVae` 已改为可选/`auto`（留空不传、填 `auto` 传 `--image-vae auto`，缺失时回退视频 VAE）；非 Ideogram 图生图必须配置视频 VAE 编码参考素材（Ideogram 4.6 使用 Flux.2 VAE，不需要视频 VAE）。内置 **Ideogram 4.6 低显存文本编码器套组**（`int8-w4a16` / `int8-w4a8` / 仅 Blackwell 的 `int8-nvfp4`）、几何/参考图 token 预算/snapback 静默失效实时预检（`src/server/ideogram-rules.js`）以及 **H3 32 倍数尺寸预检**。文生图单次请求支持 1–10 张批量、固定种子按 `seed+i` 派生；输出格式（PNG/JPEG/WebP）跟随引擎设置的「图片默认输出格式」（修改立即生效），画质在文生图页按需填写（0–100，留空用引擎默认质量）。非 Ideogram 重绘使用 Ref2VA 主模型 + 图片 VAE + 视频 VAE（必填，编码底图）生成静帧；结果进入图片库
 - **本地生图 / 改图（DSH 工具）**：顶部硬件状态行有「DSH 本地生图 / 改图能力」开关；开启后 DSH 对话按可用情况提供 `tela_generate_image`（使用文生图当前版本）和/或 `tela_edit_image`（使用图生图当前版本）。两个图片模型页独立检查：仅一个通过时也会放行并注册对应工具，另一个未就绪时在工作台内做可关闭的软提醒；两个都未通过才阻止开启。任一图片模型页改动后会重新检查
@@ -285,7 +285,7 @@ Tela 0.5.22 起，`/v1/videos` 的 multipart 表单字段 `audio` / `audios` 会
 
 ## 已知限制
 
-- tela 0.6.1：`/v1/videos` 不接受本地路径，图片/视频/音频必须上传（无修饰符走 multipart，带参考修饰符走 JSON `data:` URI 对象）；multipart 的 `audio` / `audios` 字段保留给音频素材。**上游缺陷**：`POST /v1/videos` 在 `serve` 模式下携带图片 `job.refs` 会触发 `cannot upgrade shared ledger gate`（见 `AGENT.md`），首尾帧可选图片参考同样受此上游限制
+- tela 0.6.1：`/v1/videos` 不接受本地路径，图片/视频/音频必须上传（无修饰符走 multipart，带参考修饰符走 JSON `data:` URI 对象）；multipart 的 `audio` / `audios` 字段保留给音频素材。**0.6.1 上游缺陷（0.6.2+ 已修复）**：`POST /v1/videos` 携带图片 `job.refs` 或 `POST /v1/images/edits` 携带参考图（含 multipart `image`）会触发 `cannot upgrade shared ledger gate`（见 `AGENT.md`）；首尾帧 `first_frame` / `last_frame` 与仅 `canvas` 重绘不受影响，图生图参考图无等价绕过参数，升级到 0.6.2+ 即可正常使用
 - 视频取消（按 Tela 0.6.1 更新）：`DELETE /v1/videos/{id}` 支持 `queued` 和 `in_progress` 任务（上游立即从队列与任务表移除并返回 200，后续 `GET` 为 404；插件收到 200/404 后将本地与历史记为 `cancelled`，上游返回 409 拒绝时不伪标已取消）；图片 `/v1/images/*` 为同步接口无 `DELETE` 取消端点，不能中途即时取消
 - **已完整落地 `v0.6.1` 基线全部缺口**（详见 `docs/MODEL_ADAPTATION_GAPS.md`）：包括 HTTP 链式/独立超分与修饰符、潜空间 5 模式（含 TaoMate-RefVSR 2K）、ControlNet-Union / RefMod（含烘焙） / Dials、视频局部重绘/`dub`/`forced:START-END` 局部锁音/`extend`、原生 `windowed` 窗口化与 `shots` 故事板、`remix` / 实时 `preview` 预览帧与 SSE、HF Hub 缓存扫描（`HF_HUB_CACHE`/`HF_HOME`）、远程 `hf://`/HuggingFace/Civitai URL 模型槽、泛化 safetensors 文件头变体识别，以及全局 `extraArgs` × 版本 preset 全量交叉冲突矩阵
 - 已移除 `/file`、`/open-presets` 等旧路由
