@@ -1,5 +1,6 @@
 // Media probing (ffprobe/ffmpeg), frame extraction, lossless/re-encoded concatenation,
 // Ref2VA reference-tag mapping, and HTTP Range video/image streaming.
+import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -448,6 +449,52 @@ export function createMediaFfmpeg({
     }
   }
 
+  const thumbInflight = new Map()
+
+  // Poster frame for the video library. Cache by path + mtime + size in the temp
+  // folder and dedupe concurrent requests so one row never spawns ffmpeg twice.
+  async function videoThumbnail(source) {
+    if (!source || !existsSync(source)) return null
+    if (!isMediaToolAvailable(getFfmpeg())) return null
+    let stats = null
+    try { stats = await fsp.stat(source) } catch { return null }
+    const cacheDir = path.join(os.tmpdir(), 'tela-video-thumbs')
+    const key = createHash('sha1')
+      .update(path.resolve(source) + '|' + stats.mtimeMs + '|' + stats.size)
+      .digest('hex').slice(0, 24)
+    const target = path.join(cacheDir, key + '.jpg')
+    if (existsSync(target)) return target
+    const pending = thumbInflight.get(key)
+    if (pending) return pending
+    const job = (async () => {
+      await fsp.mkdir(cacheDir, { recursive: true })
+      const args = (extra) => [
+        '-y', ...extra, '-i', source, '-frames:v', '1',
+        '-vf', "scale='min(320,iw)':-2", '-q:v', '5', target,
+      ]
+      try {
+        // Seek a little past a possible black fade-in frame; very short clips
+        // reject the seek, so fall back to the very first frame.
+        try {
+          await runOnce(getFfmpeg(), args(['-ss', '0.4']), { timeout: 30000 })
+          if (!existsSync(target)) throw new Error('thumbnail not created')
+        } catch {
+          await runOnce(getFfmpeg(), args([]), { timeout: 30000 })
+          if (!existsSync(target)) throw new Error('thumbnail not created')
+        }
+        return target
+      } catch (error) {
+        try { await fsp.rm(target, { force: true }) } catch { /* ignore */ }
+        diag(`video thumb failed ${path.basename(source)}: ${String((error && error.message) || error)}`)
+        return null
+      } finally {
+        thumbInflight.delete(key)
+      }
+    })()
+    thumbInflight.set(key, job)
+    return job
+  }
+
   // Sample three frames from a reference clip so the prompt model can see what the
   // video actually contains. Temporary PNGs are removed by the caller.
   async function extractFrames(file) {
@@ -489,5 +536,6 @@ export function createMediaFfmpeg({
     probeClip,
     buildReferenceMap,
     extractFrames,
+    videoThumbnail,
   }
 }

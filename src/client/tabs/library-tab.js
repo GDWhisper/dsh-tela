@@ -1,6 +1,29 @@
 // Video output library tab: listing, multi-select merge/delete, playback, and continue-from-frame.
+import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { API, c, mono, call, formatElapsed } from '../api.js'
+
+// Clickable poster frame; falls back to a play glyph when ffmpeg cannot make one.
+function LibraryThumb({ file, label, onPlay }) {
+  const [failed, setFailed] = React.useState(false)
+  return h('button', {
+    type: 'button',
+    className: 'tw-lib-thumb',
+    title: label,
+    'aria-label': label + ' ' + file.name,
+    onClick: onPlay,
+  },
+  !failed
+    ? h('img', {
+        src: API + '/video-thumb?path=' + encodeURIComponent(file.path),
+        alt: '',
+        loading: 'lazy',
+        decoding: 'async',
+        draggable: false,
+        onError: () => setFailed(true),
+      })
+    : h('span', { className: 'tw-lib-thumb-fallback', 'aria-hidden': 'true' }, '▶'))
+}
 
 export function renderLibraryTab(ctx) {
   const {
@@ -8,6 +31,12 @@ export function renderLibraryTab(ctx) {
     setMergeList, setMetaDetail, setPlaying, setSelected, state, toggleSelected, returnOrigin, returnFromLibrary,
   } = ctx
   const en = uiLang === 'en'
+  const playFile = (file) => setPlaying({
+    name: file.name,
+    url: API + '/clip?path=' + encodeURIComponent(file.path),
+    saved: true,
+    path: file.path,
+  })
 
   return h('section', {
         style: {
@@ -96,6 +125,7 @@ export function renderLibraryTab(ctx) {
                     setSelected(next)
                   },
                 })),
+              h('span', { className: 'tw-lib-thumb-head' }, en ? 'Preview' : '预览'),
               h('span', null, '文件名'),
               h('span', { className: 'tw-lib-stat' }, '时长'),
               h('span', { className: 'tw-lib-stat' }, en ? 'Elapsed' : '耗时'),
@@ -124,6 +154,11 @@ export function renderLibraryTab(ctx) {
                   checked: Boolean(selected[file.path]),
                   onChange: () => toggleSelected(file.path),
                 })),
+              h(LibraryThumb, {
+                file,
+                label: en ? 'Play' : '播放',
+                onPlay: () => playFile(file),
+              }),
               h('span', {
                 title: nameTip,
                 className: 'tw-lib-name',
@@ -152,12 +187,7 @@ export function renderLibraryTab(ctx) {
               h('div', { className: 'tw-lib-actions' },
                 h('button', {
                   type: 'button',
-                  onClick: () => setPlaying({
-                    name: file.name,
-                    url: API + '/clip?path=' + encodeURIComponent(file.path),
-                    saved: true,
-                    path: file.path,
-                  }),
+                  onClick: () => playFile(file),
                   style: {
                     padding: '6px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
                     border: '1px solid ' + c.borderStrong, background: c.layer1, color: c.text,

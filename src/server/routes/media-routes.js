@@ -12,7 +12,7 @@ export function createRoutes(ctx) {
   const { pushState, diag } = services.telemetry
   const { pollJob, safeStem, cleanStem, uniqueFile, videoOutputDir, imageOutputDir, listImagesPage, writeIndexEntry } = services.engine
   const { saveJob, listOutputsPage } = services.longfilm
-  const { probeCache, realFrameCache, extractLastFrameFile, concatVideos, probeRealFrames, probeAudio, probeClip } = services.mediaFfmpeg
+  const { probeCache, realFrameCache, extractLastFrameFile, concatVideos, probeRealFrames, probeAudio, probeClip, videoThumbnail } = services.mediaFfmpeg
 
   return async function route(req, res, host, url, sub, method) {
     if (sub === '/upload' && method === 'POST') {
@@ -548,6 +548,30 @@ export function createRoutes(ctx) {
       const target = url.searchParams.get('path') || ''
       if (!target || !existsSync(target)) return sendJson(res, 404, { error: '音频不存在' })
       return sendJson(res, 200, (await probeAudio(target)) || { duration: 0 })
+    }
+
+    // Cached poster frame for the video library rows.
+    if (sub === '/video-thumb' && method === 'GET') {
+      const target = url.searchParams.get('path') || ''
+      const ext = path.extname(target).toLowerCase()
+      if (!['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v'].includes(ext)) {
+        return sendJson(res, 400, { error: '不是支持的视频格式' })
+      }
+      const thumb = await videoThumbnail(target)
+      if (!thumb) return sendJson(res, 404, { error: '无法生成预览图' })
+      try {
+        const info = await fsp.stat(thumb)
+        res.writeHead(200, {
+          'Content-Type': 'image/jpeg',
+          'Content-Length': String(info.size),
+          'Cache-Control': 'no-store',
+        })
+        createReadStream(thumb).pipe(res)
+      } catch (error) {
+        diag(`video thumb miss path=${JSON.stringify(target)} ${String((error && error.message) || error)}`)
+        sendJson(res, 404, { error: '读不到预览图' })
+      }
+      return true
     }
 
     if (sub === '/clip' && method === 'GET') {
