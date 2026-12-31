@@ -73,25 +73,26 @@ function gcd(a, b) {
   return a
 }
 
-// Human-readable X:Y ratio for a pixel size. The exact reduced ratio comes
-// first; when it is within 1.5% of a common preset the familiar ratio is
-// appended so users can recognize the frame shape at a glance.
+// Human-readable ratio for a pixel size. Uses the nearest familiar preset
+// (16:9, 4:3, ...) instead of awkward reduced ratios like 37:28 or 43:24;
+// exact matches omit 约, close matches read 约4:3 / ≈ 4:3, and only truly
+// unusual shapes fall back to the reduced ratio.
 export function formatAspectRatio(width, height, lang = 'zh') {
   const w = Math.round(Number(width))
   const h = Math.round(Number(height))
   if (!(w > 0 && h > 0)) return ''
-  const divisor = gcd(w, h)
-  const exact = (w / divisor) + ':' + (h / divisor)
   const value = w / h
   let nearest = null
   for (const [cw, ch] of COMMON_RATIO_PRESETS) {
     const diff = Math.abs(Math.log(value / (cw / ch)))
     if (!nearest || diff < nearest.diff) nearest = { diff, label: cw + ':' + ch }
   }
-  if (!nearest || nearest.diff > 0.015 || nearest.label === exact) return exact
-  return lang === 'en'
-    ? exact + ' (≈ ' + nearest.label + ')'
-    : exact + '（≈ ' + nearest.label + '）'
+  if (nearest && nearest.diff <= 0.001) return nearest.label
+  if (nearest && nearest.diff <= 0.025) {
+    return lang === 'en' ? '≈ ' + nearest.label : '约' + nearest.label
+  }
+  const divisor = gcd(w, h)
+  return (w / divisor) + ':' + (h / divisor)
 }
 
 // Preset ratios always win. "auto" uses the detected source dimensions when

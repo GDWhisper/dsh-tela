@@ -72,13 +72,14 @@ test('aspectPreviewRect fits the frame inside the box and preserves shape', () =
   assert.equal(aspectPreviewRect(1376, 768, 0), null)
 })
 
-test('formatAspectRatio reduces dimensions and adds a familiar approximation', () => {
-  assert.equal(formatAspectRatio(1184, 896), '37:28（≈ 4:3）')
-  assert.equal(formatAspectRatio(1184, 896, 'en'), '37:28 (≈ 4:3)')
-  assert.equal(formatAspectRatio(1376, 768), '43:24（≈ 16:9）')
+test('formatAspectRatio uses familiar ratio labels instead of awkward reductions', () => {
+  assert.equal(formatAspectRatio(1184, 896), '约4:3')
+  assert.equal(formatAspectRatio(1184, 896, 'en'), '≈ 4:3')
+  assert.equal(formatAspectRatio(1376, 768), '约16:9')
   assert.equal(formatAspectRatio(1920, 1080), '16:9')
   assert.equal(formatAspectRatio(1024, 1024), '1:1')
-  assert.equal(formatAspectRatio(768, 1376), '24:43（≈ 9:16）')
+  assert.equal(formatAspectRatio(768, 1376), '约9:16')
+  assert.equal(formatAspectRatio(1000, 400), '5:2')
   assert.equal(formatAspectRatio(0, 1080), '')
   assert.equal(formatAspectRatio(1920, ''), '')
 })

@@ -3423,16 +3423,18 @@ You can let the plugin move the path and save, or continue saving with the curre
     const w = Math.round(Number(width));
     const h2 = Math.round(Number(height));
     if (!(w > 0 && h2 > 0)) return "";
-    const divisor = gcd(w, h2);
-    const exact = w / divisor + ":" + h2 / divisor;
     const value = w / h2;
     let nearest = null;
     for (const [cw, ch] of COMMON_RATIO_PRESETS) {
       const diff = Math.abs(Math.log(value / (cw / ch)));
       if (!nearest || diff < nearest.diff) nearest = { diff, label: cw + ":" + ch };
     }
-    if (!nearest || nearest.diff > 0.015 || nearest.label === exact) return exact;
-    return lang === "en" ? exact + " (≈ " + nearest.label + ")" : exact + "（≈ " + nearest.label + "）";
+    if (nearest && nearest.diff <= 1e-3) return nearest.label;
+    if (nearest && nearest.diff <= 0.025) {
+      return lang === "en" ? "≈ " + nearest.label : "约" + nearest.label;
+    }
+    const divisor = gcd(w, h2);
+    return w / divisor + ":" + h2 / divisor;
   }
   __name(formatAspectRatio, "formatAspectRatio");
   function resolveAspectParts(ratio, autoSource, fallback) {
