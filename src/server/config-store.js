@@ -2,6 +2,7 @@
 import { existsSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { resolveMediaTool } from './ffmpeg-path.js'
 
 export function createConfigStore(ctx) {
   const { runOnce, RELEASE_API, env, paths, engine, state, services } = ctx
@@ -50,6 +51,7 @@ export function createConfigStore(ctx) {
   }
   async function refreshPaths() {
     applyProfileDirs()
+    syncToolPaths()
     try { await fsp.mkdir(path.dirname(state.DIAG_FILE), { recursive: true }) } catch { /* best effort */ }
     // Create the working folders up front: the first thing a fresh panel does is
     // "open output folder", and that must work before the first render.
@@ -309,6 +311,7 @@ export function createConfigStore(ctx) {
         exe: '', version: '', source: '', doctor: null, candidates: [], checkedAt: Date.now(),
         error: '没有找到 tela.exe',
       }
+      syncToolPaths()
       services.telemetry.diag('detect tela: not found')
       return state.detection
     }
@@ -418,19 +421,22 @@ export function createConfigStore(ctx) {
     }
   }
 
-  // ffmpeg/ffprobe ship inside the tela bundle, so follow the chosen tela.exe
-  // instead of assuming a fixed drive.
+  // Tela release archives do not always ship ffmpeg/ffprobe. Prefer binaries next
+  // to the chosen tela.exe (or its install root's bin folder), then system PATH
+  // (WinGet, Chocolatey, manual installs). Also runs when tela itself is missing.
   function syncToolPaths() {
     const dir = state.detection.exe ? path.dirname(state.detection.exe) : ''
-    if (!dir) return
-    if (!process.env.TELA_FFMPEG) {
-      const found = firstExisting([path.join(dir, 'ffmpeg.exe'), path.join(dir, '..', 'bin', 'ffmpeg.exe')])
-      if (found) state.FFMPEG = found
-    }
-    if (!process.env.TELA_FFPROBE) {
-      const found = firstExisting([path.join(dir, 'ffprobe.exe'), path.join(dir, '..', 'bin', 'ffprobe.exe')])
-      if (found) state.FFPROBE = found
-    }
+    const localDirs = dir
+      ? [dir, path.join(dir, 'bin'), path.join(dir, '..', 'bin')]
+      : []
+    state.FFMPEG = resolveMediaTool('ffmpeg', {
+      explicit: process.env.TELA_FFMPEG,
+      localDirs,
+    })
+    state.FFPROBE = resolveMediaTool('ffprobe', {
+      explicit: process.env.TELA_FFPROBE,
+      localDirs,
+    })
   }
 
   return {

@@ -66,7 +66,7 @@
 | 成片索引 | `<tela 安装目录>\library.json` | `TELA_WORKBENCH_INDEX` |
 | 诊断日志 | `<tela 安装目录>\tela-workbench.log` | `TELA_WORKBENCH_LOG` |
 | 闲置策略 | 10 分钟 free / 60 分钟停止 | `TELA_WORKBENCH_IDLE_FREE_MIN` / `_STOP_MIN` |
-| ffmpeg / ffprobe | `<tela 安装目录>\bin\x` | `TELA_FFMPEG` / `TELA_FFPROBE` |
+| ffmpeg / ffprobe | tela 同级 `bin` 目录，找不到时回退到系统 `PATH` | `TELA_FFMPEG` / `TELA_FFPROBE` |
 
 未检测到 tela 时，工作目录暂存在 DSH profile 下的 `tela-workbench`，模型目录显示「未设置」，不会在 C 盘创建 `~/.tela/models`。
 

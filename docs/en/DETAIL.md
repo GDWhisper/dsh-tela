@@ -67,7 +67,7 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 | Finished-clip index | `<tela installation folder>\library.json` | `TELA_WORKBENCH_INDEX` |
 | Diagnostic log | `<tela installation folder>\tela-workbench.log` | `TELA_WORKBENCH_LOG` |
 | Idle policy | free after 10 minutes / stop after 60 minutes | `TELA_WORKBENCH_IDLE_FREE_MIN` / `_STOP_MIN` |
-| ffmpeg / ffprobe | `<tela installation folder>\bin\x` | `TELA_FFMPEG` / `TELA_FFPROBE` |
+| ffmpeg / ffprobe | `bin` next to tela, falling back to system `PATH` | `TELA_FFMPEG` / `TELA_FFPROBE` |
 
 When tela is not detected, the working directory temporarily resides in `tela-workbench` under the DSH profile, the model directory displays "Not set", and it does not create `~/.tela/models` on the C: drive.
 

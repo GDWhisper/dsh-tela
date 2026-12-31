@@ -4,6 +4,7 @@ import { createReadStream, existsSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { streamFileWithRange } from '../media-ffmpeg.js'
+import { isMediaToolAvailable } from '../ffmpeg-path.js'
 import { isTerminalJobStatus, JOB_CANCEL_MESSAGES } from '../job-cancel.js'
 
 export function createRoutes(ctx) {
@@ -414,7 +415,7 @@ export function createRoutes(ctx) {
       const source = String(body.path || '')
       const action = String(body.action || '')
       if (!source || !existsSync(source)) return sendJson(res, 400, { error: '找不到视频文件' })
-      if (!existsSync(state.FFMPEG)) return sendJson(res, 400, { error: '没有找到 ffmpeg：' + state.FFMPEG })
+      if (!isMediaToolAvailable(state.FFMPEG)) return sendJson(res, 400, { error: '没有找到 ffmpeg：' + state.FFMPEG })
       await fsp.mkdir(state.INPUT_DIR, { recursive: true })
       const stem = cleanStem(source)
       const args = []
@@ -478,7 +479,7 @@ export function createRoutes(ctx) {
       const body = await readJsonBody(req)
       const source = String(body.path || '')
       if (!source || !existsSync(source)) return sendJson(res, 400, { error: '找不到视频文件' })
-      if (!existsSync(state.FFMPEG)) return sendJson(res, 400, { error: '没有找到 ffmpeg：' + state.FFMPEG })
+      if (!isMediaToolAvailable(state.FFMPEG)) return sendJson(res, 400, { error: '没有找到 ffmpeg：' + state.FFMPEG })
       const at = Math.max(0, Number(body.at) || 0)
       // Frame index is what `pins` needs; seconds is what ffmpeg needs. Keep both.
       const frame = Number.isFinite(Number(body.frame))

@@ -443,7 +443,8 @@ export function createInstaller({
     if (ffmpegInstall.running) throw Object.assign(new Error('正在安装 ffmpeg，请稍等'), { status: 409 })
     const exe = getDetection().exe || TELA_EXE
     if (!exe) throw Object.assign(new Error('请先安装 tela'), { status: 400 })
-    const installBase = path.dirname(path.dirname(exe))
+    const exeDir = path.dirname(exe)
+    const installBase = path.basename(exeDir).toLowerCase() === 'bin' ? path.dirname(exeDir) : exeDir
     const binDir = path.join(installBase, 'bin')
     const cacheDir = path.join(path.dirname(installBase), 'tela-install')
     const extractDir = path.join(cacheDir, 'ffmpeg-extract')

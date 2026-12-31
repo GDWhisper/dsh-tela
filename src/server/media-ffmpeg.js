@@ -3,6 +3,7 @@
 import { createReadStream, existsSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { isMediaToolAvailable } from './ffmpeg-path.js'
 
 export const TELA_VIDEO_RE = /\.(mp4|mov|webm|mkv|avi|m4v|wmv|flv|ts)$/i
 export const TELA_AUDIO_RE = /\.(wav|mp3|flac|ogg|m4a)$/i
@@ -168,7 +169,7 @@ export function createMediaFfmpeg({
   // of the final 0.12 s) so it can be fed back as the next clip's first frame.
   async function extractLastFrameFile(source, lang) {
     if (!source || !existsSync(source)) throw new Error('找不到视频文件')
-    if (!existsSync(getFfmpeg())) throw new Error('没有找到 ffmpeg：' + getFfmpeg())
+    if (!isMediaToolAvailable(getFfmpeg())) throw new Error('没有找到 ffmpeg：' + getFfmpeg())
     await fsp.mkdir(getInputDir(), { recursive: true })
     const now = new Date()
     const pad = (value) => String(value).padStart(2, '0')
@@ -203,7 +204,7 @@ export function createMediaFfmpeg({
   // Merge clips in the order given. Stream copy first; if codecs/resolutions/audio
   // differ, fall back to a regular H.264/AAC encode.
   async function concatVideos(files, stem, source, meta = null) {
-    if (!existsSync(getFfmpeg())) throw new Error('没有找到 ffmpeg：' + getFfmpeg())
+    if (!isMediaToolAvailable(getFfmpeg())) throw new Error('没有找到 ffmpeg：' + getFfmpeg())
     if (!Array.isArray(files) || files.length < 2) throw new Error('至少需要 2 个视频')
     const target = await uniqueOutput(stem)
     const listFile = path.join(os.tmpdir(), `tela_concat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.txt`)
