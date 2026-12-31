@@ -4,7 +4,7 @@ import { h, uiLang } from '../i18n/runtime.js'
 import { validateIdeogramGeometry, validateH3ImageSize, analyzeSnapback } from '../../server/ideogram-rules.js'
 import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, PROMPT_REQUEST_TIMEOUT_MS, buildPromptFeedback, formatPromptError, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, formatElapsed, formatShortTime, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
 import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
-import { button } from '../components/primitives.js'
+import { button, AspectPreview } from '../components/primitives.js'
 import { ImageSlot, ImageAddTile } from '../components/media-slots.js'
 import { MaskSlot } from '../components/mask-editor.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
@@ -759,6 +759,11 @@ export function createImageTabRenderers(ctx) {
           h('span', { style: { color: c.text2 } }, 'MP'),
           h('span', { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', minWidth: '10ch' } },
             imageSizePending ? '读取参考图尺寸…' : sizeValue),
+          h(AspectPreview, {
+            width: imageSizePending || !solved ? 0 : solved.w,
+            height: imageSizePending || !solved ? 0 : solved.h,
+            size: 34,
+          }),
           h('span', { style: { color: c.text2 } },
             '种子（留空 / 0 / -1 = 随机；多张按 seed+i 派生）'),
           h('input', {

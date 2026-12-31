@@ -2,7 +2,8 @@
 import React from 'react'
 import { h } from '../i18n/runtime.js'
 import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, call, uploadWithProgress } from '../api.js'
-import { button } from '../components/primitives.js'
+import { parseDimsText } from '../media-aspect.js'
+import { AspectPreview, button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 
@@ -45,6 +46,7 @@ export function renderSceneTab(ctx) {
       const align = (value) => Math.max(32, Math.round(value / 32) * 32)
       return align(Math.sqrt(area * aspectRatio)) + 'x' + align(Math.sqrt(area / aspectRatio))
     })()
+    const sizeDims = parseDimsText(sizeValue)
     const sceneRows = normalizeRefSlots(sceneRefs, 2)
     const sceneFilled = sceneRows
       .map((row, index) => ({ row, index }))
@@ -346,6 +348,11 @@ export function renderSceneTab(ctx) {
         }),
         h('span', { style: { color: c.text2 } }, 'MP'),
         h('span', { style: { fontFamily: mono } }, sizeValue),
+        h(AspectPreview, {
+          width: sizeDims ? sizeDims.w : 0,
+          height: sizeDims ? sizeDims.h : 0,
+          size: 34,
+        }),
         h('div', { style: { flex: 1 } }),
         tiny('生成模板', template)),
       h('textarea', {

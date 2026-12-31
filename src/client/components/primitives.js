@@ -2,6 +2,7 @@
 import React from 'react'
 import { h } from '../i18n/runtime.js'
 import { API, c, mono } from '../api.js'
+import { aspectPreviewRect } from '../media-aspect.js'
 
   function Icon(owner) {
   const size = (owner && owner.size) || 18
@@ -63,6 +64,30 @@ const button = (label, onClick, opts) => h('button', {
     ...((opts && opts.style) || {}),
   },
 }, label)
+
+// Live aspect-ratio preview: the inner frame keeps the computed W×H shape so
+// the output format is visible before submitting, not only after generation.
+function AspectPreview({ width, height, size = 40, style }) {
+  const box = Math.max(20, Number(size) || 40)
+  const rect = aspectPreviewRect(width, height, box)
+  if (!rect) return null
+  const label = Math.round(Number(width)) + '×' + Math.round(Number(height))
+  return h('div', {
+    title: label,
+    'aria-label': label,
+    style: Object.assign({
+      width: box, height: box, flex: '0 0 auto', display: 'grid', placeItems: 'center',
+      borderRadius: 8, background: c.layer1, border: '1px solid ' + c.border,
+      boxSizing: 'border-box',
+    }, style || null),
+  }, h('div', {
+    style: {
+      width: rect.w, height: rect.h, borderRadius: 3, boxSizing: 'border-box',
+      border: '1.5px solid ' + c.brand,
+      background: 'color-mix(in srgb, ' + c.brand + ' 16%, transparent)',
+    },
+  }))
+}
 
 const field = (label, input, opts) => h('label', {
   title: opts && opts.title,
@@ -562,6 +587,7 @@ export {
   LockIcon,
   chip,
   button,
+  AspectPreview,
   field,
   input,
   NumberBox,

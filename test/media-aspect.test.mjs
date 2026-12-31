@@ -6,6 +6,7 @@ import {
   parseDimsText,
   firstAutoAspectSource,
   resolveAspectParts,
+  aspectPreviewRect,
 } from '../src/client/media-aspect.js'
 
 test('parseRatioPreset accepts valid W:H presets and rejects auto/invalid values', () => {
@@ -59,4 +60,13 @@ test('resolveAspectParts prefers presets, then auto source dims, then fallback',
   assert.deepEqual(resolveAspectParts(AUTO_ASPECT, { w: 0, h: 0 }, [9, 16]), [9, 16])
   assert.deepEqual(resolveAspectParts(AUTO_ASPECT, null, [16, 9]), [16, 9])
   assert.deepEqual(resolveAspectParts(AUTO_ASPECT, null, undefined), [9, 16])
+})
+
+test('aspectPreviewRect fits the frame inside the box and preserves shape', () => {
+  assert.deepEqual(aspectPreviewRect(1376, 768, 40), { w: 40, h: 22 })
+  assert.deepEqual(aspectPreviewRect(768, 1376, 40), { w: 22, h: 40 })
+  assert.deepEqual(aspectPreviewRect(1024, 1024, 40), { w: 40, h: 40 })
+  assert.deepEqual(aspectPreviewRect(4000, 100, 40), { w: 40, h: 4 })
+  assert.equal(aspectPreviewRect(0, 768, 40), null)
+  assert.equal(aspectPreviewRect(1376, 768, 0), null)
 })

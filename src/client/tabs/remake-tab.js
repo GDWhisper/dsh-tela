@@ -2,9 +2,10 @@
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { checkRemakeGuideDuration } from '../../server/reference-rules.js'
+import { parseDimsText } from '../media-aspect.js'
 import { API, REMAKE_PROMPT_TIMEOUT_MS, buildPromptFeedback, formatPromptError, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, FPS, call, uploadWithProgress } from '../api.js'
 import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
-import { button } from '../components/primitives.js'
+import { AspectPreview, button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { isTerminalJobStatus } from '../../server/job-cancel.js'
@@ -71,6 +72,7 @@ export function renderRemakeTab(ctx) {
       const height = align(Math.sqrt(area / aspectRatio))
       return width + 'x' + height
     })()
+    const sizeDims = parseDimsText(sizeValue)
     const fpsOk = guideFps > 0 && Math.abs(guideFps - 24) < 0.02
     const durationOk = guideSeconds > 0 && guideSeconds >= 3 && guideSeconds <= 12
     const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : [])
@@ -651,6 +653,11 @@ export function renderRemakeTab(ctx) {
         }),
         h('span', { style: { color: c.text2 } }, 'MP'),
         h('span', { style: { color: c.text2, fontFamily: mono } }, sizeValue),
+        h(AspectPreview, {
+          width: sizeDims ? sizeDims.w : 0,
+          height: sizeDims ? sizeDims.h : 0,
+          size: 34,
+        }),
         h('span', { style: { color: c.text2, fontFamily: mono } },
           guideFrames ? guideFrames + ' 帧 · ' + seconds + ' 秒（跟随引导视频）' : '帧数跟随引导视频'),
         h('div', { style: { flex: 1 } }),

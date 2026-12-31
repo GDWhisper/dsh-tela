@@ -2,7 +2,8 @@
 import { h, uiLang } from '../i18n/runtime.js'
 import { API, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, isVideoPath, buildTelaReferenceLabels, pathName, FPS, RATIOS, REFERENCE_SLOT_KEYS, AUDIO_SLOT_KEYS, latentSplitOptionsFor, resolveLatentSplit, latentSplitLabel, latentHighSizeFor } from '../api.js'
 import { classifyRefMediaExt, validateRefSizeModifier, normalizeRefWindowSpec, validatePinsSpec } from '../../server/reference-rules.js'
-import { button, field, input } from '../components/primitives.js'
+import { parseDimsText } from '../media-aspect.js'
+import { AspectPreview, button, field, input } from '../components/primitives.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
 import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
@@ -253,6 +254,7 @@ export function createShotTabRenderers(ctx) {
     const latentSplitChoices = latentActive ? latentSplitOptionsFor(latentStepTotal) : []
     const latentSplitValue = latentActive ? resolveLatentSplit(latentStepTotal, shot.latentSplit) : ''
     const lowSize = sizeFor(shot, mode)
+    const actualDims = parseDimsText(lowSize)
     const latentHigh = latentActive ? latentHighSizeFor(lowSize, shot.latentScale) : ''
     const highMp = latentHigh
       ? (latentHigh.split('x').map(Number).reduce((a, b) => a * b, 1) / 1048576).toFixed(2)
@@ -558,6 +560,11 @@ export function createShotTabRenderers(ctx) {
     h('div', {
       className: 'tw-shot-actual',
     },
+      h(AspectPreview, {
+        width: actualDims ? actualDims.w : 0,
+        height: actualDims ? actualDims.h : 0,
+        size: 38,
+      }),
       h('span', null, '实际：'),
       h('b', { style: { color: c.text, fontFamily: mono } },
         latentActive && latentHigh

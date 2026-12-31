@@ -3382,6 +3382,18 @@ You can let the plugin move the path and save, or continue saving with the curre
     return null;
   }
   __name(firstAutoAspectSource, "firstAutoAspectSource");
+  function aspectPreviewRect(width, height, boxSize) {
+    const w = Number(width);
+    const h2 = Number(height);
+    const box = Number(boxSize);
+    if (!(w > 0 && h2 > 0 && box > 0)) return null;
+    const scale = Math.min(box / w, box / h2);
+    return {
+      w: Math.max(4, Math.round(w * scale)),
+      h: Math.max(4, Math.round(h2 * scale))
+    };
+  }
+  __name(aspectPreviewRect, "aspectPreviewRect");
   function resolveAspectParts(ratio, autoSource, fallback) {
     const preset = parseRatioPreset(ratio);
     if (preset) return preset;
@@ -4594,6 +4606,37 @@ You can let the plugin move the path and save, or continue saving with the curre
       ...opts && opts.style || {}
     }
   }, label), "button");
+  function AspectPreview({ width, height, size = 40, style }) {
+    const box = Math.max(20, Number(size) || 40);
+    const rect = aspectPreviewRect(width, height, box);
+    if (!rect) return null;
+    const label = Math.round(Number(width)) + "×" + Math.round(Number(height));
+    return h("div", {
+      title: label,
+      "aria-label": label,
+      style: Object.assign({
+        width: box,
+        height: box,
+        flex: "0 0 auto",
+        display: "grid",
+        placeItems: "center",
+        borderRadius: 8,
+        background: c.layer1,
+        border: "1px solid " + c.border,
+        boxSizing: "border-box"
+      }, style || null)
+    }, h("div", {
+      style: {
+        width: rect.w,
+        height: rect.h,
+        borderRadius: 3,
+        boxSizing: "border-box",
+        border: "1.5px solid " + c.brand,
+        background: "color-mix(in srgb, " + c.brand + " 16%, transparent)"
+      }
+    }));
+  }
+  __name(AspectPreview, "AspectPreview");
   var field = /* @__PURE__ */ __name((label, input2, opts) => h("label", {
     title: opts && opts.title,
     style: { display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5, lineHeight: 1.35, color: c.text2, minWidth: 0, wordBreak: "break-word" }
@@ -16497,6 +16540,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       setPlaying,
       setZoom,
       shellRef,
+      sizeFor,
       splitLongMaster,
       startLongFilm,
       uploadLongFirst,
@@ -16507,6 +16551,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null;
     const longAutoSource = longForm.ratio === "auto" && autoAspectFor ? autoAspectFor(null, "long") : null;
     const longAutoHint = longForm.ratio !== "auto" ? "" : !longAutoSource ? uiLang === "en" ? "Auto ratio: no first frame yet, using 9:16" : "自动比例：还没放首帧，先按 9:16" : longAutoSource.w > 0 ? uiLang === "en" ? "Auto ratio: follows first frame " + longAutoSource.w + "×" + longAutoSource.h : "自动比例：跟随首帧 " + longAutoSource.w + "×" + longAutoSource.h : uiLang === "en" ? "Auto ratio: follows first frame, reading dimensions…" : "自动比例：跟随首帧，正在读取尺寸…";
+    const longSize = sizeFor ? sizeFor(longShotOf({}), "long") : "";
+    const longDims = parseDimsText(longSize);
     const longPlanSummaryText = /* @__PURE__ */ __name(() => {
       if (!longPlan) return "";
       const en = uiLang === "en";
@@ -16988,8 +17034,20 @@ You can let the plugin move the path and save, or continue saving with the curre
         ),
         h(
           "div",
-          { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-          (longMode === "auto" ? uiLang === "en" ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length." : "画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。" : uiLang === "en" ? "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below." : "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。") + (longAutoHint ? " · " + longAutoHint : "")
+          { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
+          h(AspectPreview, {
+            width: longDims ? longDims.w : 0,
+            height: longDims ? longDims.h : 0,
+            size: 36
+          }),
+          longDims ? h("span", {
+            style: { fontFamily: mono, color: c.text, fontVariantNumeric: "tabular-nums" }
+          }, longSize.replace("x", "×")) : null,
+          h(
+            "span",
+            { style: { flex: "1 1 240px", minWidth: 0 } },
+            (longMode === "auto" ? uiLang === "en" ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length." : "画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。" : uiLang === "en" ? "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below." : "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。") + (longAutoHint ? " · " + longAutoHint : "")
+          )
         )
       ),
       execMode === "shots" || execMode === "concat" && longMode === "manual" ? h(
@@ -18282,6 +18340,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const latentSplitChoices = latentActive ? latentSplitOptionsFor(latentStepTotal) : [];
       const latentSplitValue = latentActive ? resolveLatentSplit(latentStepTotal, shot.latentSplit) : "";
       const lowSize = sizeFor(shot, mode);
+      const actualDims = parseDimsText(lowSize);
       const latentHigh = latentActive ? latentHighSizeFor(lowSize, shot.latentScale) : "";
       const highMp = latentHigh ? (latentHigh.split("x").map(Number).reduce((a, b) => a * b, 1) / 1048576).toFixed(2) : "";
       return h(
@@ -18741,6 +18800,11 @@ You can let the plugin move the path and save, or continue saving with the curre
           {
             className: "tw-shot-actual"
           },
+          h(AspectPreview, {
+            width: actualDims ? actualDims.w : 0,
+            height: actualDims ? actualDims.h : 0,
+            size: 38
+          }),
           h("span", null, "实际："),
           h(
             "b",
@@ -20752,6 +20816,11 @@ You can let the plugin move the path and save, or continue saving with the curre
               { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", minWidth: "10ch" } },
               imageSizePending ? "读取参考图尺寸…" : sizeValue
             ),
+            h(AspectPreview, {
+              width: imageSizePending || !solved ? 0 : solved.w,
+              height: imageSizePending || !solved ? 0 : solved.h,
+              size: 34
+            }),
             h(
               "span",
               { style: { color: c.text2 } },
@@ -21618,6 +21687,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const height = align(Math.sqrt(area / aspectRatio));
         return width + "x" + height;
       })();
+      const sizeDims = parseDimsText(sizeValue);
       const fpsOk = guideFps > 0 && Math.abs(guideFps - 24) < 0.02;
       const durationOk = guideSeconds > 0 && guideSeconds >= 3 && guideSeconds <= 12;
       const remakeJobs = (state && Array.isArray(state.jobs) ? state.jobs : []).filter((job) => /^(?:人物替换|换人|person-replacement-|person-swap-)/i.test(job.name || ""));
@@ -22311,6 +22381,11 @@ You can let the plugin move the path and save, or continue saving with the curre
           }),
           h("span", { style: { color: c.text2 } }, "MP"),
           h("span", { style: { color: c.text2, fontFamily: mono } }, sizeValue),
+          h(AspectPreview, {
+            width: sizeDims ? sizeDims.w : 0,
+            height: sizeDims ? sizeDims.h : 0,
+            size: 34
+          }),
           h(
             "span",
             { style: { color: c.text2, fontFamily: mono } },
@@ -22466,6 +22541,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         const align = /* @__PURE__ */ __name((value) => Math.max(32, Math.round(value / 32) * 32), "align");
         return align(Math.sqrt(area * aspectRatio)) + "x" + align(Math.sqrt(area / aspectRatio));
       })();
+      const sizeDims = parseDimsText(sizeValue);
       const sceneRows = normalizeRefSlots(sceneRefs, 2);
       const sceneFilled = sceneRows.map((row, index) => ({ row, index })).filter((item2) => item2.row.path);
       const sceneOrder = new Map(sceneFilled.map((item2, order) => [item2.index, order + 1]));
@@ -22849,6 +22925,11 @@ You can let the plugin move the path and save, or continue saving with the curre
           }),
           h("span", { style: { color: c.text2 } }, "MP"),
           h("span", { style: { fontFamily: mono } }, sizeValue),
+          h(AspectPreview, {
+            width: sizeDims ? sizeDims.w : 0,
+            height: sizeDims ? sizeDims.h : 0,
+            size: 34
+          }),
           h("div", { style: { flex: 1 } }),
           tiny("生成模板", template)
         ),

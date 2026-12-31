@@ -1,7 +1,8 @@
 // Long-video workflow tab: multi-segment serial generation and AI-assisted script planning.
 import { h, uiLang } from '../i18n/runtime.js'
 import { API, c, mono, RATIOS, call, formatElapsed, formatShortTime } from '../api.js'
-import { field, input, NumberBox } from '../components/primitives.js'
+import { parseDimsText } from '../media-aspect.js'
+import { AspectPreview, field, input, NumberBox } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
@@ -14,7 +15,7 @@ export function renderLongVideoTab(ctx) {
     longPromptFeedback, longShotOf, longSlot, longWriteSegments, modelPages, moveLongSegment, onLongFirstMeta,
     openPromptManager, outputs, patchLongSegment, promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds,
     setLongForm, setLongPromptFeedback, setLongSegmentCount, setLongSlot, setMetaDetail, setPlaying, setZoom,
-    shellRef, splitLongMaster, startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
+    shellRef, sizeFor, splitLongMaster, startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
   } = ctx
   const longMode = longForm.mode === 'manual' ? 'manual' : 'auto'
   const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null
@@ -32,6 +33,8 @@ export function renderLongVideoTab(ctx) {
         : (uiLang === 'en'
           ? 'Auto ratio: follows first frame, reading dimensions…'
           : '自动比例：跟随首帧，正在读取尺寸…')))
+  const longSize = sizeFor ? sizeFor(longShotOf({}), 'long') : ''
+  const longDims = parseDimsText(longSize)
   const longPlanSummaryText = () => {
     if (!longPlan) return ''
     const en = uiLang === 'en'
@@ -436,15 +439,24 @@ export function renderLongVideoTab(ctx) {
             background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
           },
         }, [['generate', '生成音频'], ['none', '无音频']].map(([value, label]) => h('option', { key: value, value }, label))))),
-      h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-        (longMode === 'auto'
-          ? (uiLang === 'en'
-            ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length."
-            : '画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。')
-          : (uiLang === 'en'
-            ? 'Aspect ratio / resolution / audio are shared across the whole video; each segment\'s duration is set separately in the segment cards below.'
-            : '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。'))
-        + (longAutoHint ? ' · ' + longAutoHint : ''))),
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
+        h(AspectPreview, {
+          width: longDims ? longDims.w : 0,
+          height: longDims ? longDims.h : 0,
+          size: 36,
+        }),
+        longDims ? h('span', {
+          style: { fontFamily: mono, color: c.text, fontVariantNumeric: 'tabular-nums' },
+        }, longSize.replace('x', '×')) : null,
+        h('span', { style: { flex: '1 1 240px', minWidth: 0 } },
+          (longMode === 'auto'
+            ? (uiLang === 'en'
+              ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length."
+              : '画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。')
+            : (uiLang === 'en'
+              ? 'Aspect ratio / resolution / audio are shared across the whole video; each segment\'s duration is set separately in the segment cards below.'
+              : '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。'))
+          + (longAutoHint ? ' · ' + longAutoHint : '')))),
     (execMode === 'shots' || (execMode === 'concat' && longMode === 'manual')) ? h('section', { style: longSectionStyle },
       longSectionTitle(3, '拆分并编辑片段', '把长文拆成片段，检查后一次性生成整条长视频'),
       execMode === 'concat' ? h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },

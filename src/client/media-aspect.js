@@ -43,6 +43,20 @@ export function firstAutoAspectSource(shot, fields, resolveDims) {
   return null
 }
 
+// Fit a W×H frame inside a square preview box while preserving its aspect
+// ratio. Keeps the preview readable even for extreme panoramas.
+export function aspectPreviewRect(width, height, boxSize) {
+  const w = Number(width)
+  const h = Number(height)
+  const box = Number(boxSize)
+  if (!(w > 0 && h > 0 && box > 0)) return null
+  const scale = Math.min(box / w, box / h)
+  return {
+    w: Math.max(4, Math.round(w * scale)),
+    h: Math.max(4, Math.round(h * scale)),
+  }
+}
+
 // Preset ratios always win. "auto" uses the detected source dimensions when
 // available; otherwise the pipeline default keeps the page usable until the
 // image/video probe finishes.
