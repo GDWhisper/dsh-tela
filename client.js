@@ -28129,7 +28129,6 @@ You can let the plugin move the path and save, or continue saving with the curre
     const selectedNtrModelObj = llmModal.ntrModel ? selectedNtrModels.find((m) => m.id === llmModal.ntrModel) || null : null;
     const selectedNtrReasoning = llmModal.ntrModel ? selectedNtrModelObj && selectedNtrModelObj.reasoning ? selectedNtrModelObj.reasoning : null : selectedNtrAgentObj && selectedNtrAgentObj.reasoning ? selectedNtrAgentObj.reasoning : null;
     const selectedNtrEfforts = selectedNtrReasoning && Array.isArray(selectedNtrReasoning.efforts) ? selectedNtrReasoning.efforts : [];
-    const selectedNtrDefaultEffortObj = selectedNtrReasoning && selectedNtrReasoning.defaultEffort ? selectedNtrEfforts.find((e) => e.id === selectedNtrReasoning.defaultEffort) || null : null;
     const showNtrOption = Boolean(caps.hasNtrLlm || llmModal.mode === "ntr" || snap && snap.active && snap.active.source === "ntr");
     const customProviders = snap && Array.isArray(snap.customProviders) ? snap.customProviders : [];
     const selectedProviderObj = providers.find((p) => p.id === llmModal.provider) || null;
@@ -28138,7 +28137,6 @@ You can let the plugin move the path and save, or continue saving with the curre
     const selectedDshReasoningKey = llmModal.provider && llmModal.model ? llmModal.provider + "\0" + llmModal.model : "";
     const selectedDshReasoning = llmModal.dshModelReasoningKey === selectedDshReasoningKey ? llmModal.dshModelReasoning : selectedModelObj && selectedModelObj.reasoning ? selectedModelObj.reasoning : null;
     const selectedDshEfforts = selectedDshReasoning && Array.isArray(selectedDshReasoning.efforts) ? selectedDshReasoning.efforts : [];
-    const selectedDshDefaultEffortObj = selectedDshReasoning && selectedDshReasoning.defaultEffort ? selectedDshEfforts.find((e) => e.id === selectedDshReasoning.defaultEffort) || null : null;
     const dshEffortLoading = Boolean(llmModal.dshModelReasoningLoading && llmModal.dshModelReasoningKey === selectedDshReasoningKey);
     const protocols = snap && Array.isArray(snap.protocols) && snap.protocols.length ? snap.protocols : ["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"];
     const protocolLabelMap = {
@@ -28430,7 +28428,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 }, selectedDshEfforts.length ? [h(
                   "option",
                   { key: "_default", value: "" },
-                  selectedDshDefaultEffortObj ? lt("跟随模型默认（" + selectedDshDefaultEffortObj.name + "）", "Follow model default (" + selectedDshDefaultEffortObj.name + ")") : lt("跟随模型默认", "Follow model default")
+                  lt("跟随模型默认", "Follow model default")
                 )].concat(
                   selectedDshEfforts.map((e) => h(
                     "option",
@@ -28588,7 +28586,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                 }, selectedNtrEfforts.length ? [h(
                   "option",
                   { key: "_default", value: "" },
-                  selectedNtrDefaultEffortObj ? lt("跟随智能体默认（" + selectedNtrDefaultEffortObj.name + "）", "Follow agent default (" + selectedNtrDefaultEffortObj.name + ")") : lt("跟随智能体默认", "Follow agent default")
+                  lt("跟随智能体默认", "Follow agent default")
                 )].concat(
                   selectedNtrEfforts.map((e) => h(
                     "option",

@@ -18,9 +18,6 @@ export function renderLlmModal(ctx) {
         ? (selectedNtrModelObj && selectedNtrModelObj.reasoning ? selectedNtrModelObj.reasoning : null)
         : (selectedNtrAgentObj && selectedNtrAgentObj.reasoning ? selectedNtrAgentObj.reasoning : null)
       const selectedNtrEfforts = selectedNtrReasoning && Array.isArray(selectedNtrReasoning.efforts) ? selectedNtrReasoning.efforts : []
-      const selectedNtrDefaultEffortObj = selectedNtrReasoning && selectedNtrReasoning.defaultEffort
-        ? selectedNtrEfforts.find((e) => e.id === selectedNtrReasoning.defaultEffort) || null
-        : null
       const showNtrOption = Boolean(caps.hasNtrLlm || llmModal.mode === 'ntr' || (snap && snap.active && snap.active.source === 'ntr'))
       const customProviders = snap && Array.isArray(snap.customProviders) ? snap.customProviders : []
       const selectedProviderObj = providers.find((p) => p.id === llmModal.provider) || null
@@ -31,9 +28,6 @@ export function renderLlmModal(ctx) {
         ? llmModal.dshModelReasoning
         : (selectedModelObj && selectedModelObj.reasoning ? selectedModelObj.reasoning : null)
       const selectedDshEfforts = selectedDshReasoning && Array.isArray(selectedDshReasoning.efforts) ? selectedDshReasoning.efforts : []
-      const selectedDshDefaultEffortObj = selectedDshReasoning && selectedDshReasoning.defaultEffort
-        ? selectedDshEfforts.find((e) => e.id === selectedDshReasoning.defaultEffort) || null
-        : null
       const dshEffortLoading = Boolean(llmModal.dshModelReasoningLoading && llmModal.dshModelReasoningKey === selectedDshReasoningKey)
       const protocols = snap && Array.isArray(snap.protocols) && snap.protocols.length
         ? snap.protocols
@@ -245,9 +239,7 @@ export function renderLlmModal(ctx) {
               style: inputStyle,
             }, selectedDshEfforts.length
               ? [h('option', { key: '_default', value: '' },
-                selectedDshDefaultEffortObj
-                  ? lt('跟随模型默认（' + selectedDshDefaultEffortObj.name + '）', 'Follow model default (' + selectedDshDefaultEffortObj.name + ')')
-                  : lt('跟随模型默认', 'Follow model default'))].concat(
+                lt('跟随模型默认', 'Follow model default'))].concat(
                 selectedDshEfforts.map((e) => h('option', { key: e.id, value: e.id },
                   e.name && e.name !== e.id ? (e.name + ' (' + e.id + ')') : e.id)),
                 llmModal.dshEffort && !selectedDshEfforts.some((e) => e.id === llmModal.dshEffort)
@@ -347,9 +339,7 @@ export function renderLlmModal(ctx) {
               style: inputStyle,
             }, selectedNtrEfforts.length
               ? [h('option', { key: '_default', value: '' },
-                selectedNtrDefaultEffortObj
-                  ? lt('跟随智能体默认（' + selectedNtrDefaultEffortObj.name + '）', 'Follow agent default (' + selectedNtrDefaultEffortObj.name + ')')
-                  : lt('跟随智能体默认', 'Follow agent default'))].concat(
+                lt('跟随智能体默认', 'Follow agent default'))].concat(
                 selectedNtrEfforts.map((e) => h('option', { key: e.id, value: e.id },
                   e.name && e.name !== e.id ? (e.name + ' (' + e.id + ')') : e.id)),
                 llmModal.ntrEffort && !selectedNtrEfforts.some((e) => e.id === llmModal.ntrEffort)
