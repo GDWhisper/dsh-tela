@@ -190,7 +190,7 @@ export function createDeveloperModeService(options = {}) {
       if (gen !== generation) return lockedResult()
       if (!result.starred) {
         markLocked()
-        diag('developer mode denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName)
+        diag('developer mode denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName, 'warn')
         return Object.assign(snapshot(), { starred: false, login: result.login })
       }
       markVerified(result.login)
@@ -201,7 +201,7 @@ export function createDeveloperModeService(options = {}) {
       // A failure while a recheck is running is inconclusive and must not
       // revoke an already verified session (same rule as recheck()).
       if (!state.verified) markLocked()
-      diag('developer mode verification failed: ' + String((error && error.code) || 'error'))
+      diag('developer mode verification failed: ' + String((error && error.code) || 'error'), 'warn')
       throw error
     })
   }
@@ -226,7 +226,7 @@ export function createDeveloperModeService(options = {}) {
       if (gen !== generation) return Object.assign(lockedResult(), { recheck: 'locked' })
       if (!result.starred) {
         markLocked()
-        diag('developer mode recheck denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName)
+        diag('developer mode recheck denied: @' + result.login + ' has not starred ' + DEVELOPER_MODE_REPO.fullName, 'warn')
         return Object.assign(snapshot(), { recheck: 'unstarred', starred: false, login: result.login })
       }
       diag('developer mode recheck verified for @' + result.login)
@@ -236,7 +236,7 @@ export function createDeveloperModeService(options = {}) {
       if (gen !== generation) return Object.assign(lockedResult(), { recheck: 'locked' })
       lastFailureAt = nowFn()
       lastFailureCode = String((error && error.code) || 'gh_failed')
-      diag('developer mode recheck inconclusive (session kept): ' + lastFailureCode)
+      diag('developer mode recheck inconclusive (session kept): ' + lastFailureCode, 'warn')
       return Object.assign(snapshot(), { recheck: 'error', recheckError: lastFailureCode })
     }
   }

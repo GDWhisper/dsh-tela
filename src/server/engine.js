@@ -1075,7 +1075,7 @@ export function createEngineService(ctx) {
       elapsedMs,
       elapsedS,
       error: errorMsg || snap.error || null,
-    }).catch((err) => services.telemetry.diag(`video history write failed: ${String((err && err.message) || err)}`))
+    }).catch((err) => services.telemetry.diag(`video history write failed: ${String((err && err.message) || err)}`, 'warn'))
   }
 
   function failUnfinishedJobs(message) {
@@ -1182,8 +1182,8 @@ export function createEngineService(ctx) {
     child.stderr.on('data', services.telemetry.pushLog)
     child.on('error', (error) => {
       const message = String((error && error.message) || error || 'unknown error')
-      services.telemetry.pushLog(`[engine] error: ${message}`)
-      services.telemetry.diag(`engine error: ${message}`)
+      services.telemetry.pushLog(`[engine] error: ${message}`, 'error')
+      services.telemetry.diag(`engine error: ${message}`, 'error')
       if (engine.child !== child) return
       engine.child = null
       engine.readyAt = 0
@@ -1194,7 +1194,7 @@ export function createEngineService(ctx) {
       services.telemetry.pushState(true)
     })
     child.on('exit', (code) => {
-      services.telemetry.pushLog(`[engine] exited with code ${code}`)
+      services.telemetry.pushLog(`[engine] exited with code ${code}`, code === 0 || code === null ? 'info' : 'warn')
       if (engine.child === child) {
         engine.child = null
         engine.readyAt = 0
@@ -2680,7 +2680,7 @@ export function createEngineService(ctx) {
           mode,
         })
         if (denoise !== null) indexEntry.denoise = denoise
-        await writeIndexEntry(indexEntry).catch((error) => services.telemetry.diag(`image index write failed: ${String((error && error.message) || error)}`))
+        await writeIndexEntry(indexEntry).catch((error) => services.telemetry.diag(`image index write failed: ${String((error && error.message) || error)}`, 'warn'))
         if (services.history) {
           await services.history.recordHistory({
             id: historyId,
@@ -2711,7 +2711,7 @@ export function createEngineService(ctx) {
             savedAt: completedAt,
             elapsedMs,
             elapsedS,
-          }).catch((error) => services.telemetry.diag(`image history write failed: ${String((error && error.message) || error)}`))
+          }).catch((error) => services.telemetry.diag(`image history write failed: ${String((error && error.message) || error)}`, 'warn'))
         }
         const resultRow = compactObject({
           name: fileName,

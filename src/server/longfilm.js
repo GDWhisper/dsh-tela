@@ -98,7 +98,7 @@ export function createLongFilmService(ctx) {
       elapsedMs,
       elapsedS,
       savedAt,
-    })).catch((error) => services.telemetry.diag(`index write failed: ${String((error && error.message) || error)}`))
+    })).catch((error) => services.telemetry.diag(`index write failed: ${String((error && error.message) || error)}`, 'warn'))
     if (services.history) {
       const patched = await services.history.patchHistory(historyId, {
         file: fileName,
@@ -203,7 +203,7 @@ export function createLongFilmService(ctx) {
         elapsedMs,
         elapsedS,
         error: extra.error || null,
-      }).catch((err) => services.telemetry.diag(`long-film history write failed: ${String((err && err.message) || err)}`))
+      }).catch((err) => services.telemetry.diag(`long-film history write failed: ${String((err && err.message) || err)}`, 'warn'))
     }
     let segmentStillActive = false
     let segmentStillActiveJobId = ''
@@ -525,7 +525,7 @@ export function createLongFilmService(ctx) {
       longFilm.error = String((error && error.message) || error)
       longFilm.stage = en ? 'Failed' : '失败'
       recordLongHistory('failed', { completedAt: longFilm.finishedAt, error: longFilm.error })
-      services.telemetry.diag(`long-film failed: ${longFilm.error}`)
+      services.telemetry.diag(`long-film failed: ${longFilm.error}`, 'error')
       services.telemetry.pushState(true)
     } finally {
       if (runToken === undefined || runToken === runSeq) wakeRunCancel = null
@@ -604,7 +604,7 @@ export function createLongFilmService(ctx) {
       longFilm.cancelRequested = false
       longFilm.stage = en ? 'Failed' : '失败'
       longFilm.error = String((error && error.message) || error)
-      services.telemetry.diag(`long-film crashed: ${longFilm.error}`)
+      services.telemetry.diag(`long-film crashed: ${longFilm.error}`, 'error')
       services.telemetry.pushState(true)
     })
     return longFilmSnapshot()

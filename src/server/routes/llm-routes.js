@@ -47,6 +47,23 @@ export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
   const { readConfig, writeConfig } = services.configStore
   const { diag } = services.telemetry
+  const recordLlm = (entry) => {
+    try {
+      if (services.runtimeLog && typeof services.runtimeLog.llm === 'function') services.runtimeLog.llm(entry)
+    } catch { /* logging never breaks a model call */ }
+  }
+  const contentPartsOf = (parts) => {
+    if (typeof parts === 'string') return { text: parts, images: 0 }
+    if (!Array.isArray(parts)) return { text: '', images: 0 }
+    const texts = []
+    let images = 0
+    for (const part of parts) {
+      if (!part || typeof part !== 'object') continue
+      if (part.type === 'text' && typeof part.text === 'string') texts.push(part.text)
+      else if (part.type === 'image') images += 1
+    }
+    return { text: texts.join('\n\n'), images }
+  }
   const { resolvePromptProfile } = services.promptProfiles
   const { readLlmSelection, readNtrLlm, normalizeReasoningInfo, resolveNtrModelReasoning, listNtrLlmAgents, isSelectionBackendAvailable, streamActiveModel, resolveActiveLlmState, resolveActiveLlm, trFor, noModelMessage, noVisionMessage, inspectPiAiHost, buildLlmConfigSnapshot } = services.llmBridge
   const { buildReferenceMap, extractFrames } = services.mediaFfmpeg
@@ -159,7 +176,9 @@ export function createRoutes(ctx) {
         }
       }
       await writeConfig({ llm: next })
-      diag(`llm-config updated mode=${next.mode}${next.mode !== 'default' ? ` ${next.provider}/${next.model || '(default)'}${next.reasoningEffort ? ` effort=${next.reasoningEffort}` : ''}` : ''}`)
+      const llmConfigMessage = `llm-config updated mode=${next.mode}${next.mode !== 'default' ? ` ${next.provider}/${next.model || '(default)'}${next.reasoningEffort ? ` effort=${next.reasoningEffort}` : ''}` : ''}`
+      diag(llmConfigMessage)
+      recordLlm({ task: 'llm-config', level: 'info', summary: llmConfigMessage })
       return sendJson(res, 200, await buildLlmConfigSnapshot(host))
     }
 
@@ -399,7 +418,9 @@ export function createRoutes(ctx) {
           activated = true
         }
       }
-      diag(`llm-config provider ${editing ? 'updated' : 'created'} route=${validated.route} api=${validated.profile.api} models=${validated.profile.models.length} activated=${activated}`)
+      const llmProviderMessage = `llm-config provider ${editing ? 'updated' : 'created'} route=${validated.route} api=${validated.profile.api} models=${validated.profile.models.length} activated=${activated}`
+      diag(llmProviderMessage)
+      recordLlm({ task: 'llm-config', level: 'info', summary: llmProviderMessage })
       return sendJson(res, 200, {
         route: validated.route,
         apiKeyEnv: validated.apiKeyEnv,
@@ -472,7 +493,9 @@ export function createRoutes(ctx) {
         await writeConfig({ llm: { mode: 'default', provider: '', model: '' } })
         resetSelection = true
       }
-      diag(`llm-config provider deleted route=${route} resetSelection=${resetSelection}`)
+      const llmDeleteMessage = `llm-config provider deleted route=${route} resetSelection=${resetSelection}`
+      diag(llmDeleteMessage)
+      recordLlm({ task: 'llm-config', level: 'info', summary: llmDeleteMessage })
       return sendJson(res, 200, {
         deleted: route,
         resetSelection,
@@ -660,9 +683,46 @@ export function createRoutes(ctx) {
         maxTokens: pipeline === 'image' ? 4096 : 1500,
       }
       if (pipeline === 'image' && imagePromptEffort) options.reasoningEffort = imagePromptEffort
+      const promptTask = pipeline === 'image'
+        ? (redrawPrompt ? 'image:redraw' : (imageEditTask ? 'image:edit' : 'image:generate'))
+        : ('prompt:' + pipeline + ':' + kind)
       const streamPrompt = async (streamOptions) => {
-        const stream = streamActiveModel(streamOptions)
-        return consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang })
+        const startedAt = Date.now()
+        const parts = contentPartsOf(streamOptions.content)
+        const base = {
+          task: promptTask,
+          provider: selection.provider,
+          model: selection.model,
+          source: selection.source,
+          effort: streamOptions.reasoningEffort || '',
+          maxTokens: streamOptions.maxTokens,
+          inputChars: idea.length,
+          images: imagesSent,
+          system: streamOptions.system,
+          prompt: parts.text,
+        }
+        try {
+          const stream = streamActiveModel(streamOptions)
+          const result = await consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang })
+          recordLlm(Object.assign({}, base, {
+            level: result.output.trim() ? 'info' : 'warn',
+            durationMs: Date.now() - startedAt,
+            finish: result.finishKind || '',
+            usage: result.usage || null,
+            outputChars: result.output.length,
+            ok: true,
+            output: result.output,
+          }))
+          return result
+        } catch (error) {
+          recordLlm(Object.assign({}, base, {
+            level: 'error',
+            durationMs: Date.now() - startedAt,
+            ok: false,
+            error: String((error && error.message) || error),
+          }))
+          throw error
+        }
       }
       let text = ''
       let finishKind = ''
@@ -684,7 +744,7 @@ export function createRoutes(ctx) {
         text = cleaned
       } catch (error) {
         const message = String((error && error.message) || error)
-        diag(`prompt expansion failed: ${message}`)
+        diag(`prompt expansion failed: ${message}`, 'error')
         return sendJson(res, Number(error && error.status) || 502, { error: message })
       } finally {
         // Sampled frames were only needed for this call.
@@ -696,7 +756,7 @@ export function createRoutes(ctx) {
         labelIssues = validatePromptReferenceTags(text, referenceMap, referenceAudioMode)
       }
       if (!text.trim()) {
-        diag(`prompt empty provider=${selection.provider}/${selection.model} images=${imagesSent} raw=${rawLength} finish=${finishKind || 'none'} effort=${usedEffort || 'default'}${imageNote ? ' note=' + imageNote : ''}`)
+        diag(`prompt empty provider=${selection.provider}/${selection.model} images=${imagesSent} raw=${rawLength} finish=${finishKind || 'none'} effort=${usedEffort || 'default'}${imageNote ? ' note=' + imageNote : ''}`, 'warn')
         return sendJson(res, 502, { error: emptyPromptOutputMessage(finishKind, lang) })
       }
       diag(`prompt ${kind} ${selection.provider}/${selection.model} in=${idea.length} out=${text.length} raw=${rawLength} images=${imagesSent} finish=${finishKind || 'none'}${usedEffort ? ' effort=' + usedEffort : ''}${imageNote ? ' note=' + imageNote : ''}`)
@@ -824,7 +884,20 @@ export function createRoutes(ctx) {
           imagesSent += 1
         }
         const withTask = (text) => [{ type: 'text', text }, ...mediaParts]
-        const runModel = async (system, content, maxTokens) => {
+        const runModel = async (system, content, maxTokens, task = 'remake') => {
+          const startedAt = Date.now()
+          const parts = contentPartsOf(content)
+          const base = {
+            task,
+            provider: selection.provider,
+            model: selection.model,
+            source: selection.source,
+            maxTokens,
+            inputChars: parts.text.length,
+            images: imagesSent,
+            system,
+            prompt: parts.text,
+          }
           try {
             const stream = streamActiveModel({
               host,
@@ -835,8 +908,24 @@ export function createRoutes(ctx) {
               temperature: 0.2,
               maxTokens,
             })
-            return await consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang: language })
+            const result = await consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang: language })
+            recordLlm(Object.assign({}, base, {
+              level: result.output.trim() ? 'info' : 'warn',
+              durationMs: Date.now() - startedAt,
+              finish: result.finishKind || '',
+              usage: result.usage || null,
+              outputChars: result.output.length,
+              ok: true,
+              output: result.output,
+            }))
+            return result
           } catch (error) {
+            recordLlm(Object.assign({}, base, {
+              level: 'error',
+              durationMs: Date.now() - startedAt,
+              ok: false,
+              error: String((error && error.message) || error),
+            }))
             const failure = new Error(String((error && error.message) || error))
             failure.status = Number(error && error.status) || 502
             throw failure
@@ -851,15 +940,15 @@ export function createRoutes(ctx) {
           '可用参考图：' + referenceList + '（按上传顺序；每张图独立，没有预设配对或固定角色）。',
           '只返回规划 JSON，不要写最终提示词。',
         ].join('\n')
-        const planRes = await runModel(remakePlanSystem(refs.length), withTask(planPrompt), 2200)
+        const planRes = await runModel(remakePlanSystem(refs.length), withTask(planPrompt), 2200, 'remake:plan')
         const planOutput = planRes.output
         if (!planOutput.trim()) {
-          diag('remake plan empty provider=' + selection.provider + '/' + selection.model + ' finish=' + (planRes.finishKind || 'none'))
+          diag('remake plan empty provider=' + selection.provider + '/' + selection.model + ' finish=' + (planRes.finishKind || 'none'), 'warn')
           return sendJson(res, 502, { error: emptyPromptOutputMessage(planRes.finishKind, language) })
         }
         const planObject = parseRemakeJson(planOutput)
         if (!planObject) {
-          diag('remake plan invalid JSON provider=' + selection.provider + '/' + selection.model + ' out=' + planOutput.length)
+          diag('remake plan invalid JSON provider=' + selection.provider + '/' + selection.model + ' out=' + planOutput.length, 'warn')
           return sendJson(res, 502, { error: tr(
             '模型返回的规划不是有效 JSON，请重试',
             'The model returned invalid planning JSON; please try again.',
@@ -867,7 +956,7 @@ export function createRoutes(ctx) {
         }
         const planResult = validateRemakePlan(planObject, refs.length)
         if (!planResult.ok) {
-          diag('remake plan rejected: ' + planResult.issues.join(' | '))
+          diag('remake plan rejected: ' + planResult.issues.join(' | '), 'warn')
           const mappingIssue = planResult.reason === 'mapping'
           return sendJson(res, 400, {
             error: mappingIssue ? tr(
@@ -890,10 +979,10 @@ export function createRoutes(ctx) {
             ? validateRemakeSections(value, plan, refs.length)
             : { ok: false, issues: ['Output is not valid JSON'], sections: null }
         }
-        let writerRes = await runModel(writerSystem, withTask(writerTask), 6000)
+        let writerRes = await runModel(writerSystem, withTask(writerTask), 6000, 'remake:writer')
         let writerOutput = writerRes.output
         if (!writerOutput.trim()) {
-          diag('remake writer empty provider=' + selection.provider + '/' + selection.model + ' finish=' + (writerRes.finishKind || 'none'))
+          diag('remake writer empty provider=' + selection.provider + '/' + selection.model + ' finish=' + (writerRes.finishKind || 'none'), 'warn')
           return sendJson(res, 502, { error: emptyPromptOutputMessage(writerRes.finishKind, language) })
         }
         let checked = parseWriter(writerOutput)
@@ -911,15 +1000,15 @@ export function createRoutes(ctx) {
             '',
             '请修正后重新输出六段正文 JSON；只返回 JSON。',
           ].join('\n')
-          writerRes = await runModel(writerSystem, withTask(repairPrompt), 6000)
+          writerRes = await runModel(writerSystem, withTask(repairPrompt), 6000, 'remake:writer-repair')
           writerOutput = writerRes.output
           if (!writerOutput.trim()) {
-            diag('remake writer empty after repair provider=' + selection.provider + '/' + selection.model + ' finish=' + (writerRes.finishKind || 'none'))
+            diag('remake writer empty after repair provider=' + selection.provider + '/' + selection.model + ' finish=' + (writerRes.finishKind || 'none'), 'warn')
             return sendJson(res, 502, { error: emptyPromptOutputMessage(writerRes.finishKind, language) })
           }
           checked = parseWriter(writerOutput)
           if (!checked.ok) {
-            diag('remake prompt rejected after repair: ' + checked.issues.join(' | '))
+            diag('remake prompt rejected after repair: ' + checked.issues.join(' | '), 'warn')
             return sendJson(res, 502, {
               error: tr(
                 'AI 生成的提示词没有通过校验，请重试或检查目标对应关系',
@@ -946,7 +1035,7 @@ export function createRoutes(ctx) {
         })
       } catch (error) {
         const message = String((error && error.message) || error)
-        diag('remake prompt failed: ' + message)
+        diag('remake prompt failed: ' + message, 'error')
         return sendJson(res, error && error.status ? error.status : 500, { error: tr(
           '生成提示词失败：' + message,
           'Failed to generate the prompt: ' + message,

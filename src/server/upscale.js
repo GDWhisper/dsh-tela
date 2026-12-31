@@ -665,7 +665,7 @@ export function createUpscaleService(ctx) {
         error: record.error,
       }).catch(() => undefined)
     }
-    services.telemetry.diag(`upscale failed id=${id} mode=${executionMode} err=${record.error}`)
+    services.telemetry.diag(`upscale failed id=${id} mode=${executionMode} err=${record.error}`, 'error')
     await fsp.rm(output, { force: true }).catch(() => undefined)
   }
 
@@ -1021,7 +1021,7 @@ export function createUpscaleService(ctx) {
             error: record.error,
           }).catch(() => undefined)
         }
-        services.telemetry.diag(`upscale failed id=${id} code=${code}`)
+        services.telemetry.diag(`upscale failed id=${id} code=${code}`, 'error')
         // A killed or crashed render leaves a truncated file behind; drop it so the
         // library never shows an unplayable clip or image.
         await fsp.rm(output, { force: true }).catch(() => undefined)
@@ -1323,7 +1323,7 @@ export function createUpscaleService(ctx) {
     const next = upscaleQueue.shift()
     startUpscale(next).catch((error) => {
       upscaleStarting = false
-      services.telemetry.diag(`upscale start failed: ${String((error && error.message) || error)}`)
+      services.telemetry.diag(`upscale start failed: ${String((error && error.message) || error)}`, 'error')
       services.telemetry.pushState(true)
       pumpUpscale()
     }).finally(() => {

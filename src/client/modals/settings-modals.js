@@ -488,6 +488,19 @@ export function renderWorkbenchSettingsModal(ctx) {
               },
             }, wt('验证开启', 'Verify')))
       })() : null,
+      rawH('div', { className: 'tw-entry-setting' },
+        rawH('div', { className: 'tw-entry-setting-text' },
+          rawH('div', { className: 'tw-entry-setting-title' }, wt('运行日志', 'Runtime logs')),
+          rawH('div', { className: 'tw-entry-setting-desc' },
+            wt('查看工作台、引擎与 LLM 的运行日志，支持搜索、按级别筛选和自动刷新；历史文件超过大小上限后自动轮转清理。',
+              'Inspect workbench, engine, and LLM logs with search, level filters, and auto-refresh; old files rotate automatically to stay bounded.'))),
+        button(wt('查看', 'View'), () => ctx.setLogViewerOpen(true), {
+          style: {
+            flex: '0 0 auto', height: 32, padding: '0 12px', borderRadius: 8, fontSize: 12,
+            border: '1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent)',
+            background: c.layer2, color: c.text,
+          },
+        })),
       rawH('div', { style: { display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid ' + c.border, paddingTop: 12 } },
         button(wt('完成', 'Done'), () => setWorkbenchSettingsOpen(false), { primary: true }))))
   }

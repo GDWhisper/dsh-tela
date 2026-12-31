@@ -523,8 +523,8 @@ export function createRoutes(ctx) {
             state.installedVersionCache = null
             await detectTela()
           }
-          await rescanModelCandidates().catch((err) => diag(`reload rescan failed: ${String((err && err.message) || err)}`))
-          await recheckImageToolsAfterConfigChange('').catch((err) => diag(`reload imageTools failed: ${String((err && err.message) || err)}`))
+          await rescanModelCandidates().catch((err) => diag(`reload rescan failed: ${String((err && err.message) || err)}`, 'warn'))
+          await recheckImageToolsAfterConfigChange('').catch((err) => diag(`reload imageTools failed: ${String((err && err.message) || err)}`, 'warn'))
           diag(`plugin reloaded exe=${state.detection.exe || '-'} models=${paths.models || '-'} skippedDetect=${busyInstallOrStart}`)
           pushState(true)
           return {

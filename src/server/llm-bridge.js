@@ -127,7 +127,25 @@ export async function consumeModelStream(stream, { timeoutMs = PROMPT_STREAM_TIM
   return { output, finishKind, finishReason, usage }
 }
 
-export function createLlmBridge({ readConfig, diag }) {
+export function createLlmBridge({ readConfig, diag, llmLog }) {
+  function recordLlm(entry) {
+    try {
+      if (typeof llmLog === 'function') llmLog(entry)
+    } catch { /* logging never breaks a model call */ }
+  }
+
+  function contentParts(content) {
+    if (typeof content === 'string') return { text: content, images: 0 }
+    if (!Array.isArray(content)) return { text: '', images: 0 }
+    const texts = []
+    let images = 0
+    for (const part of content) {
+      if (!part || typeof part !== 'object') continue
+      if (part.type === 'text' && typeof part.text === 'string') texts.push(part.text)
+      else if (part.type === 'image') images += 1
+    }
+    return { text: texts.join('\n\n'), images }
+  }
   // The model the panel will hand a prompt to, read fresh each time.
   function currentModel(host) {
     try {
@@ -594,7 +612,9 @@ export function createLlmBridge({ readConfig, diag }) {
     return Object.assign({}, profile, { extra: cleaned })
   }
 
-  async function runLongVideoModel({ host, llm, selection, system, content, maxTokens, temperature, language = 'zh' }) {
+  async function runLongVideoModel({ host, llm, selection, system, content, maxTokens, temperature, language = 'zh', task = 'longfilm' }) {
+    const startedAt = Date.now()
+    const parts = contentParts(content)
     try {
       const stream = streamActiveModel({
         host,
@@ -606,8 +626,41 @@ export function createLlmBridge({ readConfig, diag }) {
         maxTokens,
       })
       const result = await consumeModelStream(stream, { timeoutMs: PROMPT_STREAM_TIMEOUT_MS, lang: language })
+      recordLlm({
+        level: result.output.trim() ? 'info' : 'warn',
+        task,
+        provider: selection && selection.provider,
+        model: selection && selection.model,
+        source: selection && selection.source,
+        durationMs: Date.now() - startedAt,
+        finish: result.finishReason && result.finishReason.kind ? result.finishReason.kind : (result.finishKind || ''),
+        usage: result.usage || null,
+        maxTokens,
+        inputChars: parts.text.length,
+        outputChars: result.output.length,
+        images: parts.images,
+        ok: true,
+        system,
+        prompt: parts.text,
+        output: result.output,
+      })
       return { text: result.output, finishReason: result.finishReason, usage: result.usage }
     } catch (error) {
+      recordLlm({
+        level: 'error',
+        task,
+        provider: selection && selection.provider,
+        model: selection && selection.model,
+        source: selection && selection.source,
+        durationMs: Date.now() - startedAt,
+        maxTokens,
+        inputChars: parts.text.length,
+        images: parts.images,
+        ok: false,
+        error: String((error && error.message) || error),
+        system,
+        prompt: parts.text,
+      })
       const failure = new Error(String((error && error.message) || error))
       failure.status = Number(error && error.status) || 502
       throw failure
@@ -640,6 +693,7 @@ export function createLlmBridge({ readConfig, diag }) {
     }
     const first = await runLongVideoModel({
       host, llm, selection, system, content, maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: 0.2, language,
+      task: 'longfilm:plan',
     })
     let output = first.text
     let finishReason = first.finishReason
@@ -668,6 +722,7 @@ export function createLlmBridge({ readConfig, diag }) {
       const repairResult = await runLongVideoModel({
         host, llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
         maxTokens: LONG_VIDEO_PLAN_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE, language,
+        task: 'longfilm:plan-repair',
       })
       output = repairResult.text
       finishReason = repairResult.finishReason
@@ -743,6 +798,7 @@ export function createLlmBridge({ readConfig, diag }) {
     }
     const first = await runLongVideoModel({
       host, llm, selection, system, content, maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: 0.5, language,
+      task: 'longfilm:segment',
     })
     let output = first.text
     let finishReason = first.finishReason
@@ -771,6 +827,7 @@ export function createLlmBridge({ readConfig, diag }) {
       const repairResult = await runLongVideoModel({
         host, llm, selection, system, content: content.concat([{ type: 'text', text: repairLines.join('\n') }]),
         maxTokens: LONG_VIDEO_SEGMENT_MAX_TOKENS, temperature: LONG_VIDEO_REPAIR_TEMPERATURE, language,
+        task: 'longfilm:segment-repair',
       })
       output = repairResult.text
       finishReason = repairResult.finishReason

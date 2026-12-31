@@ -232,7 +232,7 @@ export function createRoutes(ctx) {
         if (!engineCleaned) diag(`discard engine refused ${body.id}: HTTP ${upstream.status}`)
       } catch (error) {
         // Engine stopped or offline: terminal local rows must still be cleanable.
-        diag(`discard engine call failed ${body.id}: ${String((error && error.message) || error)}`)
+        diag(`discard engine call failed ${body.id}: ${String((error && error.message) || error)}`, 'warn')
       }
       jobs.delete(body.id)
       pushState(true)

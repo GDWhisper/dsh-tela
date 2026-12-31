@@ -90,7 +90,7 @@ export function createRoutes(ctx) {
         try {
           await startEngine(targetPage, targetVersion.id)
         } catch (error) {
-          diag(`jobs auto-switch rejected: ${String((error && error.message) || error)}`)
+          diag(`jobs auto-switch rejected: ${String((error && error.message) || error)}`, 'warn')
           return sendJson(res, (error && (error.status || error.statusCode)) || 500, {
             error: String((error && error.message) || error),
             code: (error && error.code) || null,
@@ -111,7 +111,7 @@ export function createRoutes(ctx) {
         diag(`jobs accepted id=${record.id}`)
         return sendJson(res, 200, record)
       } catch (error) {
-        diag(`jobs failed: ${String(error && error.message || error)}`)
+        diag(`jobs failed: ${String(error && error.message || error)}`, 'error')
         const status = (error && (error.status || error.statusCode)) || 500
         return sendJson(res, status === 400 ? 400 : status, {
           error: String(error.message || error),
@@ -162,7 +162,7 @@ export function createRoutes(ctx) {
         return sendJson(res, 200, result)
       } catch (error) {
         const status = (error && (error.status || error.statusCode)) || 500
-        diag(`jobs cancel failed ${String(body.id)}: ${String((error && error.message) || error)}`)
+        diag(`jobs cancel failed ${String(body.id)}: ${String((error && error.message) || error)}`, 'warn')
         return sendJson(res, status, {
           error: String((error && error.message) || error),
           code: (error && error.code) || 'CANCEL_FAILED',
@@ -183,7 +183,7 @@ export function createRoutes(ctx) {
         return sendJson(res, 200, result)
       } catch (error) {
         const message = String(error && error.message || error)
-        diag(`image generation failed: ${message}`)
+        diag(`image generation failed: ${message}`, 'error')
         const videoVaeHint = imageRoute !== 'text' && /video VAE encoder not found/i.test(message)
           ? '。图生图/改图需要视频 VAE：请在对应的图片模型版本里选择「视频 VAE」'
           : ''
@@ -246,7 +246,7 @@ export function createRoutes(ctx) {
         const message = issues.length
           ? tr('AI 长视频计划未通过校验：' + issues.join('；'), 'The AI long-video plan failed validation: ' + issues.join('; '))
           : tr('生成 AI 长视频计划失败：' + String((error && error.message) || error), 'Failed to generate the AI long-video plan: ' + String((error && error.message) || error))
-        diag(`long-video plan failed: ${message}`)
+        diag(`long-video plan failed: ${message}`, 'warn')
         return sendJson(res, Number(error && error.status) || 502, {
           error: message,
           details: issues.length ? issues : null,

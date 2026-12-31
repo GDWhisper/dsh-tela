@@ -143,7 +143,7 @@ export function createTelemetry(ctx) {
         pushState(true)
         diag(`idle ${state.IDLE_FREE_MIN}m: freed VRAM (process kept)`)
       } catch (error) {
-        diag(`idle free failed: ${String((error && error.message) || error)}`)
+        diag(`idle free failed: ${String((error && error.message) || error)}`, 'warn')
       }
     }
     if (state.IDLE_STOP_MIN > 0 && idleMinutes >= state.IDLE_STOP_MIN) {
@@ -154,16 +154,26 @@ export function createTelemetry(ctx) {
 
 
   // Written next to the engine, so a failure survives the page that produced it.
-  function diag(line) {
+  // services.runtimeLog owns elevation + size rotation; the appendFile fallback
+  // keeps unit stubs that only provide state.DIAG_FILE working.
+  function diag(line, level = 'info') {
+    const runtimeLog = services && services.runtimeLog
+    if (runtimeLog && typeof runtimeLog.diag === 'function') {
+      runtimeLog.diag(line, level)
+      return
+    }
     if (!state.DIAG_FILE) return
     try {
       appendFile(state.DIAG_FILE, `${new Date().toISOString()} ${line}\n`, () => undefined)
     } catch { /* diagnostics never break the request */ }
   }
 
-  function pushLog(text) {
+  function pushLog(text, level = 'info') {
+    const runtimeLog = services && services.runtimeLog
     for (const line of String(text).split(/\r?\n/)) {
-      if (line.trim()) engine.log.push(line)
+      if (!line.trim()) continue
+      engine.log.push(line)
+      if (runtimeLog && typeof runtimeLog.engine === 'function') runtimeLog.engine(line, level)
     }
     if (engine.log.length > LOG_LIMIT) engine.log.splice(0, engine.log.length - LOG_LIMIT)
   }

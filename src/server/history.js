@@ -251,7 +251,7 @@ export function createHistoryService(ctx) {
       const backup = `${filePath}.corrupt.${Date.now()}`
       await fsp.copyFile(filePath, backup).catch(() => undefined)
       if (ctx.services && ctx.services.telemetry && typeof ctx.services.telemetry.diag === 'function') {
-        ctx.services.telemetry.diag(`corrupt json backed up ${path.basename(filePath)} -> ${path.basename(backup)}: ${String((err && err.message) || err)}`)
+        ctx.services.telemetry.diag(`corrupt json backed up ${path.basename(filePath)} -> ${path.basename(backup)}: ${String((err && err.message) || err)}`, 'warn')
       }
       return fallback
     }

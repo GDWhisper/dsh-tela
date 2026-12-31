@@ -10,6 +10,7 @@
  */
 import { createServerContext, PLUGIN_NAME } from './src/server/context.js'
 import { createConfigStore } from './src/server/config-store.js'
+import { createRuntimeLog } from './src/server/runtime-log.js'
 import { createTelemetry } from './src/server/telemetry.js'
 import { createEngineService } from './src/server/engine.js'
 import { createHistoryService } from './src/server/history.js'
@@ -33,6 +34,7 @@ import { createRoutes as createMediaRoutes } from './src/server/routes/media-rou
 import { isTerminalJobStatus } from './src/server/job-cancel.js'
 import { createRoutes as createInspirationRoutes } from './src/server/routes/inspiration-routes.js'
 import { createRoutes as createEcologyRoutes } from './src/server/routes/ecology-routes.js'
+import { createRoutes as createLogRoutes } from './src/server/routes/log-routes.js'
 
 export const name = PLUGIN_NAME
 
@@ -54,6 +56,7 @@ const {
 } = serverCtx
 
 services.configStore = createConfigStore(serverCtx)
+services.runtimeLog = createRuntimeLog({ getWorkbenchFile: () => state.DIAG_FILE })
 services.telemetry = createTelemetry(serverCtx)
 services.history = createHistoryService(serverCtx)
 services.engine = createEngineService(serverCtx)
@@ -68,6 +71,7 @@ services.promptProfiles = createPromptProfileStore({
 })
 
 services.llmBridge = createLlmBridge({
+  llmLog: services.runtimeLog.llm,
   readConfig: services.configStore.readConfig,
   diag: services.telemetry.diag,
 })
@@ -130,6 +134,7 @@ const routeHandlers = [
   createMediaRoutes(serverCtx),
   createInspirationRoutes(serverCtx),
   createEcologyRoutes(serverCtx),
+  createLogRoutes(serverCtx),
 ]
 
 async function handle(req, res, host) {
@@ -173,7 +178,7 @@ export function apply(ctx) {
     // A render left over from the previous Host is adopted (never killed): run
     // after applyProfileDirs()/detectTela() so state.DIAG_FILE points to the real base.
     await recoverUpscaleRun()
-  }).catch((error) => diag(`detect failed: ${String((error && error.message) || error)}`))
+  }).catch((error) => diag(`detect failed: ${String((error && error.message) || error)}`, 'warn'))
 
   // Stop the engine when the plugin unloads: an orphaned `tela serve` keeps
   // ~14 GB of weights resident and the next start fights it for VRAM.
@@ -201,7 +206,7 @@ export function apply(ctx) {
           state.orphanCheckBusy = true
           state.lastOrphanCheckAt = Date.now()
           refreshOrphanUpscales()
-            .catch((error) => diag(`orphan upscale refresh failed: ${String((error && error.message) || error)}`))
+            .catch((error) => diag(`orphan upscale refresh failed: ${String((error && error.message) || error)}`, 'warn'))
             .finally(() => { state.orphanCheckBusy = false })
         }
       }
@@ -227,7 +232,7 @@ export function apply(ctx) {
             diag(`auto-saved ${job.id}`)
           } catch (error) {
             job.autoSaved = false
-            diag(`auto-save failed ${job.id}: ${String((error && error.message) || error)}`)
+            diag(`auto-save failed ${job.id}: ${String((error && error.message) || error)}`, 'warn')
           }
         }
       }
@@ -235,7 +240,7 @@ export function apply(ctx) {
       if (sseClients.size) await sampleSystem().catch(() => undefined)
       pushState()
     } catch (error) {
-      diag(`pump error: ${String((error && error.message) || error)}`)
+      diag(`pump error: ${String((error && error.message) || error)}`, 'error')
     }
   }, 2000)
   const ping = setInterval(() => {
@@ -261,12 +266,14 @@ export function apply(ctx) {
           res.on('finish', () => {
             const took = Date.now() - started
             if (heartbeat && res.statusCode === 200 && took < 1000) return
-            diag(`${req.method} ${req.url} -> ${res.statusCode} ${took}ms`)
+            // Viewer polling must not feed itself: /logs GETs never grow the log.
+            if (req.method === 'GET' && /\/logs(\?|$)/.test(String(req.url || ''))) return
+            diag(`${req.method} ${req.url} -> ${res.statusCode} ${took}ms`, res.statusCode >= 500 ? 'error' : (res.statusCode >= 400 ? 'warn' : 'info'))
           })
           try {
             await handle(req, res, { ctx })
           } catch (error) {
-            diag(`handler error on ${req.method} ${req.url}: ${String(error && error.stack || error)}`)
+            diag(`handler error on ${req.method} ${req.url}: ${String(error && error.stack || error)}`, 'error')
             if (!res.headersSent) sendJson(res, 500, { error: String(error?.message || error) })
             else res.end()
           }

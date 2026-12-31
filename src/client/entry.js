@@ -122,6 +122,7 @@ import { renderPresetModal } from './modals/preset-modal.js'
 import { renderEngineSettingsModal, renderWorkbenchSettingsModal } from './modals/settings-modals.js'
 import { renderDeveloperModeModal, useDeveloperMode } from './modals/developer-mode-modal.js'
 import { renderLlmModal } from './modals/llm-modal.js'
+import { LogViewerModal } from './modals/log-viewer-modal.js'
 
 
 function PanelSafe() {
@@ -551,6 +552,7 @@ return Boolean(
   const [preflight, setPreflight] = React.useState(null)
   const [settingsForm, setSettingsForm] = React.useState(null)
   const [workbenchSettingsOpen, setWorkbenchSettingsOpen] = React.useState(false)
+  const [logViewerOpen, setLogViewerOpen] = React.useState(false)
   const [llmModal, setLlmModal] = React.useState(null)
   const [llmDeleteConfirm, setLlmDeleteConfirm] = React.useState(null)
   const llmReqSeqRef = React.useRef(0)
@@ -3716,7 +3718,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     || mergeList || presetCloseOpen || modelConfigHome || modelEditor
     || promptManager || imageTemplateManager || preflight || clearOpen
     || reloadConfirmOpen || pendingDelete || pendingImageDelete
-    || workbenchSettingsOpen || devMode.devDialogOpen,
+    || workbenchSettingsOpen || logViewerOpen || devMode.devDialogOpen,
   )
   const remakeToolOverlay = tab === 'remake' && remakeTool
     ? h('div', {
@@ -3834,7 +3836,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     setSceneRefs, setSceneSeconds, setSceneUpload, setSelected, setSettingsForm, setTab,
     navigateTab, returnOrigin, returnFromLibrary,
     setUndoMap, setUpscaleExtra, setUpscaleLibraryImages, setUpscaleSel, setUpscaleSourceKind,
-    setWorkbenchSettingsOpen, setZoom, settingsForm, shellRef, sizeFor, splitLongMaster,
+    setWorkbenchSettingsOpen, setLogViewerOpen, logViewerOpen, setZoom, settingsForm, shellRef, sizeFor, splitLongMaster,
     startLongFilm, state, submitShot, suggestLlmRoute, toggleImageSelected, toggleImageTools,
     toggleSelected, undoMap, updateProviderDraft, uploadLongFirst, upscaleExtra,
     upscaleLibraryImages, upscaleSel, upscaleSourceKind, upscalesActiveNow, videoAudioMeta,
@@ -4388,6 +4390,7 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     renderPresetModal(panelViewCtx),
     renderEngineSettingsModal(panelViewCtx),
     renderWorkbenchSettingsModal(panelViewCtx),
+    logViewerOpen ? h(LogViewerModal, { key: 'log-viewer-modal', onClose: () => setLogViewerOpen(false) }) : null,
     renderDeveloperModeModal(devMode),
     renderLlmModal(panelViewCtx),
     llmDeleteConfirm ? h(ConfirmDialog, {
