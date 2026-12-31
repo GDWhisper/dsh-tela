@@ -3394,6 +3394,47 @@ You can let the plugin move the path and save, or continue saving with the curre
     };
   }
   __name(aspectPreviewRect, "aspectPreviewRect");
+  var COMMON_RATIO_PRESETS = [
+    [9, 16],
+    [16, 9],
+    [1, 1],
+    [4, 3],
+    [3, 4],
+    [21, 9],
+    [3, 2],
+    [2, 3],
+    [5, 4],
+    [4, 5],
+    [16, 10],
+    [10, 16],
+    [2, 1],
+    [1, 2]
+  ];
+  function gcd(a, b) {
+    while (b) {
+      const next = a % b;
+      a = b;
+      b = next;
+    }
+    return a;
+  }
+  __name(gcd, "gcd");
+  function formatAspectRatio(width, height, lang = "zh") {
+    const w = Math.round(Number(width));
+    const h2 = Math.round(Number(height));
+    if (!(w > 0 && h2 > 0)) return "";
+    const divisor = gcd(w, h2);
+    const exact = w / divisor + ":" + h2 / divisor;
+    const value = w / h2;
+    let nearest = null;
+    for (const [cw, ch] of COMMON_RATIO_PRESETS) {
+      const diff = Math.abs(Math.log(value / (cw / ch)));
+      if (!nearest || diff < nearest.diff) nearest = { diff, label: cw + ":" + ch };
+    }
+    if (!nearest || nearest.diff > 0.015 || nearest.label === exact) return exact;
+    return lang === "en" ? exact + " (≈ " + nearest.label + ")" : exact + "（≈ " + nearest.label + "）";
+  }
+  __name(formatAspectRatio, "formatAspectRatio");
   function resolveAspectParts(ratio, autoSource, fallback) {
     const preset = parseRatioPreset(ratio);
     if (preset) return preset;
@@ -16550,7 +16591,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     const longMode = longForm.mode === "manual" ? "manual" : "auto";
     const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null;
     const longAutoSource = longForm.ratio === "auto" && autoAspectFor ? autoAspectFor(null, "long") : null;
-    const longAutoHint = longForm.ratio !== "auto" ? "" : !longAutoSource ? uiLang === "en" ? "Auto ratio: no first frame yet, using 9:16" : "自动比例：还没放首帧，先按 9:16" : longAutoSource.w > 0 ? uiLang === "en" ? "Auto ratio: follows first frame " + longAutoSource.w + "×" + longAutoSource.h : "自动比例：跟随首帧 " + longAutoSource.w + "×" + longAutoSource.h : uiLang === "en" ? "Auto ratio: follows first frame, reading dimensions…" : "自动比例：跟随首帧，正在读取尺寸…";
+    const longAutoHint = longForm.ratio !== "auto" ? "" : !longAutoSource ? uiLang === "en" ? "Auto ratio: no first frame yet, using 9:16" : "自动比例：还没放首帧，先按 9:16" : longAutoSource.w > 0 ? uiLang === "en" ? "Auto ratio: follows first frame " + longAutoSource.w + "×" + longAutoSource.h + " · " + formatAspectRatio(longAutoSource.w, longAutoSource.h, uiLang) : "自动比例：跟随首帧 " + longAutoSource.w + "×" + longAutoSource.h + " · " + formatAspectRatio(longAutoSource.w, longAutoSource.h, uiLang) : uiLang === "en" ? "Auto ratio: follows first frame, reading dimensions…" : "自动比例：跟随首帧，正在读取尺寸…";
     const longSize = sizeFor ? sizeFor(longShotOf({}), "long") : "";
     const longDims = parseDimsText(longSize);
     const longPlanSummaryText = /* @__PURE__ */ __name(() => {
@@ -18328,7 +18369,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (!source) {
           autoRatioHint = uiLang === "en" ? "Auto ratio: no media yet, using 9:16" : "自动比例：还没放素材，先按 9:16";
         } else if (source.w > 0) {
-          autoRatioHint = (uiLang === "en" ? "Auto ratio: follows " : "自动比例：跟随") + sourceLabel(source) + " " + source.w + "×" + source.h;
+          autoRatioHint = (uiLang === "en" ? "Auto ratio: follows " : "自动比例：跟随") + sourceLabel(source) + " " + source.w + "×" + source.h + " · " + formatAspectRatio(source.w, source.h, uiLang);
         } else {
           autoRatioHint = (uiLang === "en" ? "Auto ratio: follows " : "自动比例：跟随") + sourceLabel(source) + (uiLang === "en" ? ", reading dimensions…" : "，正在读取尺寸…");
         }
@@ -20814,7 +20855,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: "tabular-nums", minWidth: "10ch" } },
-              imageSizePending ? "读取参考图尺寸…" : sizeValue
+              imageSizePending ? "读取参考图尺寸…" : sizeValue + (modeAspect === "auto" && firstEditDims ? " · " + formatAspectRatio(firstEditDims.w, firstEditDims.h, uiLang) : "")
             ),
             h(AspectPreview, {
               width: imageSizePending || !solved ? 0 : solved.w,
@@ -22380,7 +22421,11 @@ You can let the plugin move the path and save, or continue saving with the curre
             style: Object.assign({}, inputStyle, { width: 66, height: 34 })
           }),
           h("span", { style: { color: c.text2 } }, "MP"),
-          h("span", { style: { color: c.text2, fontFamily: mono } }, sizeValue),
+          h(
+            "span",
+            { style: { color: c.text2, fontFamily: mono } },
+            sizeValue + (remakeAspect === "auto" && remakeGuideW > 0 && remakeGuideH > 0 ? " · " + formatAspectRatio(remakeGuideW, remakeGuideH, uiLang) : "")
+          ),
           h(AspectPreview, {
             width: sizeDims ? sizeDims.w : 0,
             height: sizeDims ? sizeDims.h : 0,
@@ -22924,7 +22969,11 @@ You can let the plugin move the path and save, or continue saving with the curre
             style: Object.assign({}, inputStyle, { width: 66, height: 34 })
           }),
           h("span", { style: { color: c.text2 } }, "MP"),
-          h("span", { style: { fontFamily: mono } }, sizeValue),
+          h(
+            "span",
+            { style: { fontFamily: mono } },
+            sizeValue + (sceneAspect === "auto" && scenePxW > 0 && scenePxH > 0 ? " · " + formatAspectRatio(scenePxW, scenePxH, uiLang) : "")
+          ),
           h(AspectPreview, {
             width: sizeDims ? sizeDims.w : 0,
             height: sizeDims ? sizeDims.h : 0,

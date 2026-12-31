@@ -2,7 +2,7 @@
 import { h, uiLang } from '../i18n/runtime.js'
 import { API, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, isVideoPath, buildTelaReferenceLabels, pathName, FPS, RATIOS, REFERENCE_SLOT_KEYS, AUDIO_SLOT_KEYS, latentSplitOptionsFor, resolveLatentSplit, latentSplitLabel, latentHighSizeFor } from '../api.js'
 import { classifyRefMediaExt, validateRefSizeModifier, normalizeRefWindowSpec, validatePinsSpec } from '../../server/reference-rules.js'
-import { parseDimsText } from '../media-aspect.js'
+import { formatAspectRatio, parseDimsText } from '../media-aspect.js'
 import { AspectPreview, button, field, input } from '../components/primitives.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
 import { PromptProfileMenuButton } from '../modals/prompt-modals.js'
@@ -242,6 +242,7 @@ export function createShotTabRenderers(ctx) {
       } else if (source.w > 0) {
         autoRatioHint = (uiLang === 'en' ? 'Auto ratio: follows ' : '自动比例：跟随')
           + sourceLabel(source) + ' ' + source.w + '×' + source.h
+          + ' · ' + formatAspectRatio(source.w, source.h, uiLang)
       } else {
         autoRatioHint = (uiLang === 'en' ? 'Auto ratio: follows ' : '自动比例：跟随')
           + sourceLabel(source) + (uiLang === 'en' ? ', reading dimensions…' : '，正在读取尺寸…')

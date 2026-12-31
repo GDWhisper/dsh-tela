@@ -1,7 +1,7 @@
 // Long-video workflow tab: multi-segment serial generation and AI-assisted script planning.
 import { h, uiLang } from '../i18n/runtime.js'
 import { API, c, mono, RATIOS, call, formatElapsed, formatShortTime } from '../api.js'
-import { parseDimsText } from '../media-aspect.js'
+import { formatAspectRatio, parseDimsText } from '../media-aspect.js'
 import { AspectPreview, field, input, NumberBox } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
@@ -29,7 +29,9 @@ export function renderLongVideoTab(ctx) {
       : (longAutoSource.w > 0
         ? (uiLang === 'en'
           ? 'Auto ratio: follows first frame ' + longAutoSource.w + '×' + longAutoSource.h
-          : '自动比例：跟随首帧 ' + longAutoSource.w + '×' + longAutoSource.h)
+            + ' · ' + formatAspectRatio(longAutoSource.w, longAutoSource.h, uiLang)
+          : '自动比例：跟随首帧 ' + longAutoSource.w + '×' + longAutoSource.h
+            + ' · ' + formatAspectRatio(longAutoSource.w, longAutoSource.h, uiLang))
         : (uiLang === 'en'
           ? 'Auto ratio: follows first frame, reading dimensions…'
           : '自动比例：跟随首帧，正在读取尺寸…')))

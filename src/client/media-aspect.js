@@ -57,6 +57,43 @@ export function aspectPreviewRect(width, height, boxSize) {
   }
 }
 
+// Common display ratios used to add a familiar approximation when the exact
+// reduced ratio is awkward (e.g. 1184×896 -> 37:28 ≈ 4:3).
+const COMMON_RATIO_PRESETS = [
+  [9, 16], [16, 9], [1, 1], [4, 3], [3, 4], [21, 9], [3, 2], [2, 3],
+  [5, 4], [4, 5], [16, 10], [10, 16], [2, 1], [1, 2],
+]
+
+function gcd(a, b) {
+  while (b) {
+    const next = a % b
+    a = b
+    b = next
+  }
+  return a
+}
+
+// Human-readable X:Y ratio for a pixel size. The exact reduced ratio comes
+// first; when it is within 1.5% of a common preset the familiar ratio is
+// appended so users can recognize the frame shape at a glance.
+export function formatAspectRatio(width, height, lang = 'zh') {
+  const w = Math.round(Number(width))
+  const h = Math.round(Number(height))
+  if (!(w > 0 && h > 0)) return ''
+  const divisor = gcd(w, h)
+  const exact = (w / divisor) + ':' + (h / divisor)
+  const value = w / h
+  let nearest = null
+  for (const [cw, ch] of COMMON_RATIO_PRESETS) {
+    const diff = Math.abs(Math.log(value / (cw / ch)))
+    if (!nearest || diff < nearest.diff) nearest = { diff, label: cw + ':' + ch }
+  }
+  if (!nearest || nearest.diff > 0.015 || nearest.label === exact) return exact
+  return lang === 'en'
+    ? exact + ' (≈ ' + nearest.label + ')'
+    : exact + '（≈ ' + nearest.label + '）'
+}
+
 // Preset ratios always win. "auto" uses the detected source dimensions when
 // available; otherwise the pipeline default keeps the page usable until the
 // image/video probe finishes.

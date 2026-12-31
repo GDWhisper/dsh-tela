@@ -1,8 +1,8 @@
 // Scene/background replacement (Viggle Edit) tab.
 import React from 'react'
-import { h } from '../i18n/runtime.js'
+import { h, uiLang } from '../i18n/runtime.js'
 import { API, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, call, uploadWithProgress } from '../api.js'
-import { parseDimsText } from '../media-aspect.js'
+import { formatAspectRatio, parseDimsText } from '../media-aspect.js'
 import { AspectPreview, button } from '../components/primitives.js'
 import { ImageSlot } from '../components/media-slots.js'
 import { SubmitEngineHint } from '../components/engine-controls.js'
@@ -347,7 +347,10 @@ export function renderSceneTab(ctx) {
           style: Object.assign({}, inputStyle, { width: 66, height: 34 }),
         }),
         h('span', { style: { color: c.text2 } }, 'MP'),
-        h('span', { style: { fontFamily: mono } }, sizeValue),
+        h('span', { style: { fontFamily: mono } },
+          sizeValue + (sceneAspect === 'auto' && scenePxW > 0 && scenePxH > 0
+            ? ' · ' + formatAspectRatio(scenePxW, scenePxH, uiLang)
+            : '')),
         h(AspectPreview, {
           width: sizeDims ? sizeDims.w : 0,
           height: sizeDims ? sizeDims.h : 0,

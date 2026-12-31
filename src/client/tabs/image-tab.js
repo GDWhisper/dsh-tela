@@ -2,6 +2,7 @@
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { validateIdeogramGeometry, validateH3ImageSize, analyzeSnapback } from '../../server/ideogram-rules.js'
+import { formatAspectRatio } from '../media-aspect.js'
 import { API, IMAGE_RESULTS_KEY, IMAGE_EDIT_MAX_REFS, PROMPT_REQUEST_TIMEOUT_MS, buildPromptFeedback, formatPromptError, readImageResults, normalizeImageResults, normalizeImageCount, buildImageExpandInput, pageEngineMatch, pageModelNeedsConfig, c, SLOT_BUTTON_BORDER, PROMPT_BUTTON_STYLE, mono, shortStamp, formatElapsed, formatShortTime, defaultNamePrefix, RATIOS, RATIO_MAP, solveSize, call, copyImageToClipboard } from '../api.js'
 import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 import { button, AspectPreview } from '../components/primitives.js'
@@ -758,7 +759,11 @@ export function createImageTabRenderers(ctx) {
           }),
           h('span', { style: { color: c.text2 } }, 'MP'),
           h('span', { style: { color: c.text2, fontFamily: mono, fontVariantNumeric: 'tabular-nums', minWidth: '10ch' } },
-            imageSizePending ? '读取参考图尺寸…' : sizeValue),
+            imageSizePending
+              ? '读取参考图尺寸…'
+              : sizeValue + (modeAspect === 'auto' && firstEditDims
+                ? ' · ' + formatAspectRatio(firstEditDims.w, firstEditDims.h, uiLang)
+                : '')),
           h(AspectPreview, {
             width: imageSizePending || !solved ? 0 : solved.w,
             height: imageSizePending || !solved ? 0 : solved.h,

@@ -2,7 +2,7 @@
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
 import { checkRemakeGuideDuration } from '../../server/reference-rules.js'
-import { parseDimsText } from '../media-aspect.js'
+import { formatAspectRatio, parseDimsText } from '../media-aspect.js'
 import { API, REMAKE_PROMPT_TIMEOUT_MS, buildPromptFeedback, formatPromptError, normalizeRefSlots, c, mono, pathName, shortStamp, defaultNamePrefix, FPS, call, uploadWithProgress } from '../api.js'
 import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 import { AspectPreview, button } from '../components/primitives.js'
@@ -652,7 +652,10 @@ export function renderRemakeTab(ctx) {
           style: Object.assign({}, inputStyle, { width: 66, height: 34 }),
         }),
         h('span', { style: { color: c.text2 } }, 'MP'),
-        h('span', { style: { color: c.text2, fontFamily: mono } }, sizeValue),
+        h('span', { style: { color: c.text2, fontFamily: mono } },
+          sizeValue + (remakeAspect === 'auto' && remakeGuideW > 0 && remakeGuideH > 0
+            ? ' · ' + formatAspectRatio(remakeGuideW, remakeGuideH, uiLang)
+            : '')),
         h(AspectPreview, {
           width: sizeDims ? sizeDims.w : 0,
           height: sizeDims ? sizeDims.h : 0,
