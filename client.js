@@ -1301,7 +1301,10 @@ You can let the plugin move the path and save, or continue saving with the curre
     "查看全部工作流的生成记录、耗时、模型参数、提示词与失败原因。": "Browse generation records, elapsed times, model settings, prompts, and failures across all workflows.",
     "请改用 fold（需 INT8/BF16 主模型）或先用 tela quantize --lora 烘焙": "Use fold instead (requires an INT8/BF16 checkpoint) or bake first with tela quantize --lora",
     "预量化主模型也不能用 fold，请先用 tela quantize --lora 烘焙后再用 branch": "fold is also unavailable on pre-quantized checkpoints; bake with tela quantize --lora first, then use branch",
-    "请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。": " Match the file variant to this page: FL2VA for first/last frame, Ref2VA for reference (variant mismatch is not blocked automatically)."
+    "请确认文件变体与当前页面匹配：首尾帧用 FL2VA，参考图用 Ref2VA（LoRA 变体不会自动拦截）。": " Match the file variant to this page: FL2VA for first/last frame, Ref2VA for reference (variant mismatch is not blocked automatically).",
+    "自动（跟随首尾帧）": "Auto (first/last frame)",
+    "自动（跟随参考图/视频）": "Auto (reference image/video)",
+    "自动（跟随首帧）": "Auto (first frame)"
   });
   var FIXED_I18N_MESSAGES = [
     ["当前页面不支持 :ref LoRA（仅 H3 音视频模型支持；Ideogram 与 H3-Image 不支持）", "The current page does not support :ref LoRA (H3 audio-video models only; not Ideogram or H3-Image)"],
@@ -3345,6 +3348,51 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(clearShotDims, "clearShotDims");
 
+  // src/client/media-aspect.js
+  var AUTO_ASPECT = "auto";
+  function parseRatioPreset(value) {
+    const parts = String(value || "").split(":").map(Number);
+    if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+    if (parts[0] <= 0 || parts[1] <= 0) return null;
+    return parts;
+  }
+  __name(parseRatioPreset, "parseRatioPreset");
+  function parseDimsText(text) {
+    const match = /^(\d+)\s*[×xX]\s*(\d+)$/.exec(String(text || "").trim());
+    if (!match) return null;
+    const w = Number(match[1]);
+    const h2 = Number(match[2]);
+    return w > 0 && h2 > 0 ? { w, h: h2 } : null;
+  }
+  __name(parseDimsText, "parseDimsText");
+  function firstAutoAspectSource(shot, fields, resolveDims) {
+    if (!shot || !Array.isArray(fields)) return null;
+    for (const field2 of fields) {
+      const path = shot[field2];
+      if (!path) continue;
+      const dims = typeof resolveDims === "function" ? resolveDims(field2, path) : null;
+      const known = dims && Number(dims.w) > 0 && Number(dims.h) > 0;
+      return {
+        field: field2,
+        path,
+        w: known ? Number(dims.w) : 0,
+        h: known ? Number(dims.h) : 0
+      };
+    }
+    return null;
+  }
+  __name(firstAutoAspectSource, "firstAutoAspectSource");
+  function resolveAspectParts(ratio, autoSource, fallback) {
+    const preset = parseRatioPreset(ratio);
+    if (preset) return preset;
+    if (autoSource && Number(autoSource.w) > 0 && Number(autoSource.h) > 0) {
+      return [Number(autoSource.w), Number(autoSource.h)];
+    }
+    const fallbackParts = parseRatioPreset(Array.isArray(fallback) ? fallback.join(":") : fallback);
+    return fallbackParts || [9, 16];
+  }
+  __name(resolveAspectParts, "resolveAspectParts");
+
   // src/server/video-edit-rules.js
   function extOf(value) {
     const text = String(value || "").trim().toLowerCase();
@@ -4216,7 +4264,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     prompt: "",
     seconds: 15,
     seed: "-1",
-    ratio: "9:16",
+    ratio: AUTO_ASPECT,
     mp: 1,
     audio,
     manual: false,
@@ -4257,7 +4305,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     idea: "",
     master: "",
     first: "",
-    ratio: "9:16",
+    ratio: AUTO_ASPECT,
     mp: 1,
     audio: "generate",
     execMode: "concat",
@@ -5369,7 +5417,9 @@ You can let the plugin move the path and save, or continue saving with the curre
     );
   }
   __name(ImageBox, "ImageBox");
-  function VideoSlot({ label, file, reserveDims, onPlay, onClear, fill }) {
+  function VideoSlot({ label, file, dims, reserveDims, onPlay, onClear, fill }) {
+    const visibleDims = file && dims ? dims : "";
+    const showDimsSlot = Boolean(reserveDims || visibleDims);
     return h(
       "div",
       { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6, width: fill ? "100%" : BOX, maxWidth: "100%", minWidth: 0, fontSize: 12 } },
@@ -5379,7 +5429,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           className: "tw-slot-label"
         },
         h("span", { className: "tw-slot-label-text" }, label),
-        reserveDims ? h("span", { className: "tw-slot-dims", "aria-hidden": true }, "") : null
+        showDimsSlot ? h("span", { className: "tw-slot-dims" }, visibleDims) : null
       ),
       h(
         "div",
@@ -16413,13 +16463,16 @@ You can let the plugin move the path and save, or continue saving with the curre
     const {
       activePromptProfile,
       addLongSegment,
+      autoAspectFor,
       cancelLongFilm,
       changePromptProfile,
+      clearLongFirstDims,
       engine,
       framesFor,
       imageBusyNow,
       longFilmInfo,
       longFilmJob,
+      longFirstDims,
       longForm,
       longPromptBusy,
       longPromptFeedback,
@@ -16428,6 +16481,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       longWriteSegments,
       modelPages,
       moveLongSegment,
+      onLongFirstMeta,
       openPromptManager,
       outputs,
       patchLongSegment,
@@ -16451,6 +16505,8 @@ You can let the plugin move the path and save, or continue saving with the curre
     } = ctx;
     const longMode = longForm.mode === "manual" ? "manual" : "auto";
     const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null;
+    const longAutoSource = longForm.ratio === "auto" && autoAspectFor ? autoAspectFor(null, "long") : null;
+    const longAutoHint = longForm.ratio !== "auto" ? "" : !longAutoSource ? uiLang === "en" ? "Auto ratio: no first frame yet, using 9:16" : "自动比例：还没放首帧，先按 9:16" : longAutoSource.w > 0 ? uiLang === "en" ? "Auto ratio: follows first frame " + longAutoSource.w + "×" + longAutoSource.h : "自动比例：跟随首帧 " + longAutoSource.w + "×" + longAutoSource.h : uiLang === "en" ? "Auto ratio: follows first frame, reading dimensions…" : "自动比例：跟随首帧，正在读取尺寸…";
     const longPlanSummaryText = /* @__PURE__ */ __name(() => {
       if (!longPlan) return "";
       const en = uiLang === "en";
@@ -16744,14 +16800,19 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(ImageSlot, {
               label: "第 1 段首帧（可选）",
               file: longForm.first,
+              dims: longFirstDims,
+              reserveDims: true,
               active: longSlot,
               onSelect: /* @__PURE__ */ __name(() => setLongSlot(true), "onSelect"),
               onFile: uploadLongFirst,
               onOpen: /* @__PURE__ */ __name(() => {
                 if (longForm.first) setZoom({ path: longForm.first });
               }, "onOpen"),
-              onMeta: /* @__PURE__ */ __name(() => void 0, "onMeta"),
-              onClear: /* @__PURE__ */ __name(() => setLongForm((prev) => Object.assign({}, prev, { first: "" })), "onClear")
+              onMeta: onLongFirstMeta,
+              onClear: /* @__PURE__ */ __name(() => {
+                if (clearLongFirstDims) clearLongFirstDims();
+                setLongForm((prev) => Object.assign({}, prev, { first: "" }));
+              }, "onClear")
             }),
             h(
               "div",
@@ -16899,7 +16960,10 @@ You can let the plugin move the path and save, or continue saving with the curre
               border: "1px solid " + c.borderStrong,
               boxSizing: "border-box"
             }
-          }, RATIOS.map(([label]) => h("option", { key: label, value: label }, label)))),
+          }, [
+            h("option", { key: "auto", value: "auto" }, "自动（跟随首帧）"),
+            ...RATIOS.map(([label]) => h("option", { key: label, value: label }, label))
+          ])),
           field("清晰度（MP）", input({
             type: "number",
             step: "0.1",
@@ -16925,7 +16989,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-          longMode === "auto" ? uiLang === "en" ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length." : "画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。" : "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。"
+          (longMode === "auto" ? uiLang === "en" ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length." : "画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。" : uiLang === "en" ? "Aspect ratio / resolution / audio are shared across the whole video; each segment's duration is set separately in the segment cards below." : "画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。") + (longAutoHint ? " · " + longAutoHint : "")
         )
       ),
       execMode === "shots" || execMode === "concat" && longMode === "manual" ? h(
@@ -17964,6 +18028,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       activePromptProfile,
       addShot,
       audioPanelsOpen,
+      autoAspectFor,
       busy,
       changePromptProfile,
       engine,
@@ -18191,13 +18256,32 @@ You can let the plugin move the path and save, or continue saving with the curre
           path: shot[key]
         }), "onPlay")
       }), "renderAudioSlot");
+      let autoRatioHint = "";
+      if (shot.ratio === "auto") {
+        const source = autoAspectFor ? autoAspectFor(shot, mode) : null;
+        const sourceLabel = /* @__PURE__ */ __name((item2) => {
+          if (!item2) return "";
+          if (item2.field === "first") return uiLang === "en" ? "first frame" : "首帧";
+          if (item2.field === "last") return uiLang === "en" ? "last frame" : "尾帧";
+          const slot = String(item2.field).replace(/^ref/, "") || "1";
+          const video = isVideoPath(item2.path);
+          return uiLang === "en" ? (video ? "reference video " : "reference image ") + slot : (video ? "参考视频 " : "参考图 ") + slot;
+        }, "sourceLabel");
+        if (!source) {
+          autoRatioHint = uiLang === "en" ? "Auto ratio: no media yet, using 9:16" : "自动比例：还没放素材，先按 9:16";
+        } else if (source.w > 0) {
+          autoRatioHint = (uiLang === "en" ? "Auto ratio: follows " : "自动比例：跟随") + sourceLabel(source) + " " + source.w + "×" + source.h;
+        } else {
+          autoRatioHint = (uiLang === "en" ? "Auto ratio: follows " : "自动比例：跟随") + sourceLabel(source) + (uiLang === "en" ? ", reading dimensions…" : "，正在读取尺寸…");
+        }
+      }
       const accent = mode === "fl" ? "#4f8cff" : "#a855f7";
       const generationSummary = (modelPages[mode] || {}).summary || {};
       const latentActive = generationSummary.kind === "latent";
       const latentStepTotal = Number(generationSummary.latentSteps);
       const latentSplitChoices = latentActive ? latentSplitOptionsFor(latentStepTotal) : [];
       const latentSplitValue = latentActive ? resolveLatentSplit(latentStepTotal, shot.latentSplit) : "";
-      const lowSize = sizeFor(shot);
+      const lowSize = sizeFor(shot, mode);
       const latentHigh = latentActive ? latentHighSizeFor(lowSize, shot.latentScale) : "";
       const highMp = latentHigh ? (latentHigh.split("x").map(Number).reduce((a, b) => a * b, 1) / 1048576).toFixed(2) : "";
       return h(
@@ -18553,7 +18637,14 @@ You can let the plugin move the path and save, or continue saving with the curre
             className: "tw-select",
             value: shot.ratio,
             onChange: /* @__PURE__ */ __name((e) => patchShot(shot.id, { ratio: e.target.value }), "onChange")
-          }, RATIOS.map(([label]) => h("option", { key: label, value: label }, label)))),
+          }, [
+            h(
+              "option",
+              { key: "auto", value: "auto" },
+              mode === "ref" ? "自动（跟随参考图/视频）" : "自动（跟随首尾帧）"
+            ),
+            ...RATIOS.map(([label]) => h("option", { key: label, value: label }, label))
+          ])),
           field(latentActive ? "一采像素量（MP）" : "像素量（MP）", input({
             type: "number",
             step: "0.1",
@@ -18576,6 +18667,15 @@ You can let the plugin move the path and save, or continue saving with the curre
           }), { title: "留空或 -1 = 每次随机；填数字 = 固定可复现" }),
           field("音频", audioModeSelect)
         ),
+        autoRatioHint ? h("div", {
+          style: {
+            fontSize: 11,
+            lineHeight: 1.55,
+            color: c.text2,
+            marginTop: -4,
+            overflowWrap: "anywhere"
+          }
+        }, autoRatioHint) : null,
         mode === "ref" ? h(
           "div",
           {
@@ -18645,9 +18745,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "b",
             { style: { color: c.text, fontFamily: mono } },
-            latentActive && latentHigh ? lowSize.replace("x", "×") + " → " + latentHigh.replace("x", "×") + " · 一采 " + mpFor(shot) + " MP → 二采 " + highMp + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒" : sizeFor(shot).replace("x", "×") + " · " + mpFor(shot) + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒"
+            latentActive && latentHigh ? lowSize.replace("x", "×") + " → " + latentHigh.replace("x", "×") + " · 一采 " + mpFor(shot, mode) + " MP → 二采 " + highMp + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒" : sizeFor(shot, mode).replace("x", "×") + " · " + mpFor(shot, mode) + " MP · " + frames + " 帧 · " + (frames / FPS).toFixed(1) + " 秒"
           ),
-          h("span", { style: { color: c.brand, fontFamily: mono } }, "≈ " + estimate(shot)),
+          h("span", { style: { color: c.brand, fontFamily: mono } }, "≈ " + estimate(shot, mode)),
           h("span", null, "（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）"),
           h("div", { style: { flex: 1 } }),
           h(
@@ -18666,7 +18766,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           { className: "tw-grid-2" },
           field("尺寸（写成 宽x高，只能是字母 x）", input({
             value: shot.sizeText,
-            placeholder: sizeFor(shot),
+            placeholder: sizeFor(shot, mode),
             onChange: /* @__PURE__ */ __name((e) => patchShot(shot.id, { sizeText: e.target.value }), "onChange")
           })),
           field("帧数（17n+5）", input({
@@ -30104,7 +30204,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           idea: String(saved.idea || ""),
           master: String(saved.master || ""),
           first: String(saved.first || ""),
-          ratio: saved.ratio || fallback.ratio,
+          // Version < 4 had no "auto" option, so its old default 9:16 becomes
+          // "follow the first frame" once instead of silently staying fixed.
+          ratio: saved.version !== 4 && (!saved.ratio || saved.ratio === "9:16") ? AUTO_ASPECT : saved.ratio || fallback.ratio,
           mp: saved.mp === void 0 || saved.mp === "" ? fallback.mp : saved.mp,
           audio: ["generate", "none"].includes(saved.audio) ? saved.audio : fallback.audio,
           segments,
@@ -30129,6 +30231,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     import_react28.default.useEffect(() => {
       try {
         window.localStorage.setItem(LONG_KEY, JSON.stringify({
+          version: 4,
           name: longForm.name,
           idea: longForm.idea,
           master: longForm.master,
@@ -30152,6 +30255,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       } catch {
       }
     }, [longForm]);
+    const longFirstDims = getSlotDims(dims, "long:first", longForm.first);
+    const onLongFirstMeta = /* @__PURE__ */ __name((width, height) => {
+      setDims((prev) => setSlotDims(prev, "long:first", longForm.first, width, height));
+    }, "onLongFirstMeta");
+    const clearLongFirstDims = /* @__PURE__ */ __name(() => {
+      setDims((prev) => clearSlotDims(prev, "long:first"));
+    }, "clearLongFirstDims");
     import_react28.default.useEffect(() => {
       try {
         window.localStorage.setItem(SCENE_KEY, JSON.stringify({
@@ -30440,8 +30550,9 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (!raw) return { fl: fresh("fl"), ref: fresh("ref") };
         const saved = JSON.parse(raw);
         const migrating = saved.version !== 2;
+        const ratioAutoMigration = saved.version !== 4;
         const carried = {
-          ratio: saved.ratio || "9:16",
+          ratio: saved.ratio || AUTO_ASPECT,
           mp: saved.mp === void 0 || saved.mp === "" ? 1 : saved.mp,
           audio: saved.audio || "generate",
           manual: Boolean(saved.manual),
@@ -30452,6 +30563,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           const merged = Object.assign(newShot(mode === "fl" ? "generate" : "auto"), carried, shot);
           merged.id = shot && shot.id ? shot.id : freshShotId();
           if (migrating && !merged.seed) merged.seed = "-1";
+          if (ratioAutoMigration && merged.ratio === "9:16") merged.ratio = AUTO_ASPECT;
           if (mode === "fl" && merged.audio === "auto") merged.audio = "generate";
           return merged;
         }, "reviveWith");
@@ -30474,7 +30586,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           }
           return null;
         }, "reviveForm");
-        if (saved.version === 3 && saved.tabs) {
+        if (saved.version >= 3 && saved.tabs) {
           return {
             fl: reviveForm(saved.tabs.fl, "fl") || fresh("fl"),
             ref: reviveForm(saved.tabs.ref, "ref") || fresh("ref")
@@ -30500,6 +30612,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, [tab]);
     const [longSlot, setLongSlot] = import_react28.default.useState(false);
     const [videoAudioMeta, setVideoAudioMeta] = import_react28.default.useState({});
+    const [videoDims, setVideoDims] = import_react28.default.useState({});
     const [audioPanelsOpen, setAudioPanelsOpen] = import_react28.default.useState({});
     const referenceVideoKey = (form && form.shots || []).flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key])).filter((file) => file && isVideoPath(file)).join("|");
     import_react28.default.useEffect(() => {
@@ -30511,15 +30624,21 @@ You can let the plugin move the path and save, or continue saving with the curre
         try {
           const response = await fetch(API + "/clip-meta?path=" + encodeURIComponent(file));
           const info = response.ok ? await response.json() : null;
-          return [file, info && typeof info.hasAudio === "boolean" ? info.hasAudio : null];
+          const dims2 = info && Number(info.width) > 0 && Number(info.height) > 0 ? { w: Number(info.width), h: Number(info.height) } : null;
+          return [file, info && typeof info.hasAudio === "boolean" ? info.hasAudio : null, dims2];
         } catch {
-          return [file, null];
+          return [file, null, null];
         }
       })).then((pairs) => {
         if (!alive) return;
         setVideoAudioMeta((prev) => {
           const next = Object.assign({}, prev);
           for (const [file, hasAudio] of pairs) next[file] = hasAudio;
+          return next;
+        });
+        setVideoDims((prev) => {
+          const next = Object.assign({}, prev);
+          for (const [file, , dims2] of pairs) next[file] = dims2;
           return next;
         });
       });
@@ -30652,7 +30771,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         shots: prev.shots.concat([Object.assign(newShot(defaultAudio), {
           seconds: last ? last.seconds : 15,
           seed: last ? last.seed : "",
-          ratio: last ? last.ratio : "9:16",
+          ratio: last ? last.ratio : AUTO_ASPECT,
           mp: last ? last.mp : 1,
           audio: last ? bucket === "fl" && last.audio === "auto" ? "generate" : last.audio : defaultAudio
         })])
@@ -30684,27 +30803,43 @@ You can let the plugin move the path and save, or continue saving with the curre
       setForm((prev) => prev.shots.length <= 1 ? prev : Object.assign({}, prev, { shots: prev.shots.filter((shot) => shot.id !== id) }));
     }, "removeShot");
     const framesFor = /* @__PURE__ */ __name((shot) => shot.manual ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds)) : framesForSeconds(shot.seconds), "framesFor");
-    const sizeFor = /* @__PURE__ */ __name((shot) => {
+    const autoAspectFor = /* @__PURE__ */ __name((shot, mode) => {
+      if (mode === "long") {
+        const path = longForm.first;
+        if (!path) return null;
+        const parsed = parseDimsText(getSlotDims(dims, "long:first", path));
+        return {
+          field: "first",
+          path,
+          w: parsed ? parsed.w : 0,
+          h: parsed ? parsed.h : 0
+        };
+      }
+      const fields = mode === "ref" ? REFERENCE_SLOT_KEYS : ["first", "last"].concat(REFERENCE_SLOT_KEYS);
+      return firstAutoAspectSource(shot, fields, (field2, file) => isVideoPath(file) ? videoDims[file] || null : parseDimsText(getSlotDims(dims, shot.id + ":" + field2, file)));
+    }, "autoAspectFor");
+    const sizeFor = /* @__PURE__ */ __name((shot, mode) => {
       if (shot.manual) {
         const manual = normalizeSize(shot.sizeText);
         if (manual) return manual;
       }
-      const solved = solveSize(RATIO_MAP[shot.ratio] || RATIOS[0][1], shot.mp);
+      const autoSource = shot.ratio === AUTO_ASPECT ? autoAspectFor(shot, mode) : null;
+      const solved = solveSize(resolveAspectParts(shot.ratio, autoSource, [9, 16]), shot.mp);
       return solved.w + "x" + solved.h;
     }, "sizeFor");
-    const mpFor = /* @__PURE__ */ __name((shot) => {
-      const [w, hh] = sizeFor(shot).split("x").map(Number);
+    const mpFor = /* @__PURE__ */ __name((shot, mode) => {
+      const [w, hh] = sizeFor(shot, mode).split("x").map(Number);
       return (w * hh / 1048576).toFixed(2);
     }, "mpFor");
-    const estimate = /* @__PURE__ */ __name((shot) => {
-      const [w, hh] = sizeFor(shot).split("x").map(Number);
+    const estimate = /* @__PURE__ */ __name((shot, mode) => {
+      const [w, hh] = sizeFor(shot, mode).split("x").map(Number);
       const mp = w * hh / 1048576;
       const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)));
       return seconds < 120 ? seconds + " 秒" : (Math.round(seconds / 30) / 2).toFixed(1) + " 分钟";
     }, "estimate");
     import_react28.default.useEffect(() => {
       try {
-        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }));
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 4, tab, tabs: drafts }));
       } catch {
       }
     }, [drafts, tab]);
@@ -32024,7 +32159,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           lang: uiLang,
           prompt,
           first: String(longForm.first || ""),
-          size: sizeFor(settingShot),
+          size: sizeFor(settingShot, "long"),
           frames: framesFor(settingShot),
           audio: longForm.audio || "generate",
           windowFrames: longForm.windowFrames === "" || longForm.windowFrames === void 0 || longForm.windowFrames === null ? 124 : Number(longForm.windowFrames),
@@ -32053,7 +32188,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           page: targetPage,
           name: longForm.name || (uiLang === "en" ? defaultNamePrefix("long") + shortStamp() : ""),
           lang: uiLang,
-          size: sizeFor(settingShot),
+          size: sizeFor(settingShot, "long"),
           audio: longForm.audio || "generate",
           shots: shots2
         });
@@ -32077,7 +32212,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             prompt: "",
             first: index === 0 && longForm.planMode === "firstframe" ? String(longForm.first || "") : "",
             last: "",
-            size: sizeFor(settingShot),
+            size: sizeFor(settingShot, "long"),
             frames: segment.frames,
             seed: "-1",
             audio: longForm.audio || "generate"
@@ -32119,7 +32254,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           prompt: shot.prompt,
           first: index === 0 ? String(longForm.first || "") : "",
           last: "",
-          size: sizeFor(shot),
+          size: sizeFor(shot, "long"),
           frames: framesFor(shot),
           seed: "-1",
           audio: longForm.audio || "generate"
@@ -32527,9 +32662,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         patchShot(shot.id, { [field2]: "" });
       }, "clearField");
       if (allowVideo && isVideoPath(currentFile)) {
+        const videoInfo = videoDims[currentFile];
         return h(VideoSlot, {
           label,
           file: currentFile,
+          dims: videoInfo && videoInfo.w > 0 ? videoInfo.w + "×" + videoInfo.h : "",
           fill,
           reserveDims: true,
           onPlay: /* @__PURE__ */ __name(() => setPlaying({
@@ -32779,7 +32916,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         first: shot.first,
         last: shot.last,
         prompt: shot.prompt,
-        size: sizeFor(shot),
+        size: sizeFor(shot, pageId),
         frames: framesFor(shot),
         seed: shot.seed,
         audio: audioValue,
@@ -33115,11 +33252,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       appendImageRedrawRefSlot,
       askDelete,
       audioPanelsOpen,
+      autoAspectFor,
       busy,
       cancelLongFilm,
       changePromptProfile,
       clearImageEditRef,
       clearImageRedrawRef,
+      clearLongFirstDims,
       clips,
       closeLlmModal,
       closePresetForm,
@@ -33187,11 +33326,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       loadLlmModalData,
       longFilmInfo,
       longFilmJob,
+      longFirstDims,
       longForm,
       longPromptBusy,
       longPromptFeedback,
       longShotOf,
       longSlot,
+      onLongFirstMeta,
       longWriteSegments,
       modelPages,
       moveLongSegment,

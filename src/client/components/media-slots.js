@@ -106,13 +106,15 @@ boxShadow: active ? 'inset 0 0 0 1px ' + c.brand : 'none',
 // so selecting a paste target never has to open the file dialog.
 // A reference slot can hold a clip as well as a still, so it needs its own
 // tile instead of an <img> that would just fail to load.
-function VideoSlot({ label, file, reserveDims, onPlay, onClear, fill }) {
+function VideoSlot({ label, file, dims, reserveDims, onPlay, onClear, fill }) {
+  const visibleDims = file && dims ? dims : ''
+  const showDimsSlot = Boolean(reserveDims || visibleDims)
   return h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: fill ? '100%' : BOX, maxWidth: '100%', minWidth: 0, fontSize: 12 } },
     h('div', {
       className: 'tw-slot-label',
     },
       h('span', { className: 'tw-slot-label-text' }, label),
-      reserveDims ? h('span', { className: 'tw-slot-dims', 'aria-hidden': true }, '') : null),
+      showDimsSlot ? h('span', { className: 'tw-slot-dims' }, visibleDims) : null),
     h('div', {
       style: {
         width: fill ? '100%' : BOX, height: fill ? undefined : BOX, aspectRatio: fill ? '1' : undefined,

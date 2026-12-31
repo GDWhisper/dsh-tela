@@ -12,7 +12,7 @@ import { VideoEditShotBar } from '../components/video-edit-controls.js'
 
 export function createShotTabRenderers(ctx) {
   const {
-    acceptAudio, activePromptProfile, addShot, audioPanelsOpen, busy, changePromptProfile, engine,
+    acceptAudio, activePromptProfile, addShot, audioPanelsOpen, autoAspectFor, busy, changePromptProfile, engine,
     estimate, form, framesFor, imageField, modelPages, mpFor, openPromptManager, patchShot,
     promptBusy, promptFeedbackByShot, promptProfilesForGroup, removeShot, renderTaskPanel, runPrompt, setAudioPanelsOpen,
     setPlaying, setPromptFeedbackByShot, setUndoMap, shellRef, sizeFor, state, submitShot, undoMap, videoAudioMeta,
@@ -218,13 +218,41 @@ export function createShotTabRenderers(ctx) {
         path: shot[key],
       }),
     })
+    // "Auto" follows the first available source: keyframes, then optional
+    // refs for FL2VA; reference slots in order for Ref2VA. The hint names the
+    // source so it is clear which picture/video defines the ratio.
+    let autoRatioHint = ''
+    if (shot.ratio === 'auto') {
+      const source = autoAspectFor ? autoAspectFor(shot, mode) : null
+      const sourceLabel = (item) => {
+        if (!item) return ''
+        if (item.field === 'first') return uiLang === 'en' ? 'first frame' : '首帧'
+        if (item.field === 'last') return uiLang === 'en' ? 'last frame' : '尾帧'
+        const slot = String(item.field).replace(/^ref/, '') || '1'
+        const video = isVideoPath(item.path)
+        return uiLang === 'en'
+          ? (video ? 'reference video ' : 'reference image ') + slot
+          : (video ? '参考视频 ' : '参考图 ') + slot
+      }
+      if (!source) {
+        autoRatioHint = uiLang === 'en'
+          ? 'Auto ratio: no media yet, using 9:16'
+          : '自动比例：还没放素材，先按 9:16'
+      } else if (source.w > 0) {
+        autoRatioHint = (uiLang === 'en' ? 'Auto ratio: follows ' : '自动比例：跟随')
+          + sourceLabel(source) + ' ' + source.w + '×' + source.h
+      } else {
+        autoRatioHint = (uiLang === 'en' ? 'Auto ratio: follows ' : '自动比例：跟随')
+          + sourceLabel(source) + (uiLang === 'en' ? ', reading dimensions…' : '，正在读取尺寸…')
+      }
+    }
     const accent = mode === 'fl' ? '#4f8cff' : '#a855f7'
     const generationSummary = (modelPages[mode] || {}).summary || {}
     const latentActive = generationSummary.kind === 'latent'
     const latentStepTotal = Number(generationSummary.latentSteps)
     const latentSplitChoices = latentActive ? latentSplitOptionsFor(latentStepTotal) : []
     const latentSplitValue = latentActive ? resolveLatentSplit(latentStepTotal, shot.latentSplit) : ''
-    const lowSize = sizeFor(shot)
+    const lowSize = sizeFor(shot, mode)
     const latentHigh = latentActive ? latentHighSizeFor(lowSize, shot.latentScale) : ''
     const highMp = latentHigh
       ? (latentHigh.split('x').map(Number).reduce((a, b) => a * b, 1) / 1048576).toFixed(2)
@@ -461,7 +489,11 @@ export function createShotTabRenderers(ctx) {
         className: 'tw-select',
         value: shot.ratio,
         onChange: (e) => patchShot(shot.id, { ratio: e.target.value }),
-      }, RATIOS.map(([label]) => h('option', { key: label, value: label }, label)))),
+      }, [
+        h('option', { key: 'auto', value: 'auto' },
+          mode === 'ref' ? '自动（跟随参考图/视频）' : '自动（跟随首尾帧）'),
+        ...RATIOS.map(([label]) => h('option', { key: label, value: label }, label)),
+      ])),
       field(latentActive ? '一采像素量（MP）' : '像素量（MP）', input({
         type: 'number', step: '0.1', min: '0.1', value: shot.mp,
         onChange: (e) => patchShot(shot.id, { mp: e.target.value }),
@@ -478,6 +510,12 @@ export function createShotTabRenderers(ctx) {
       }), { title: '留空或 -1 = 每次随机；填数字 = 固定可复现' }),
       field('音频', audioModeSelect),
     ),
+    autoRatioHint ? h('div', {
+      style: {
+        fontSize: 11, lineHeight: 1.55, color: c.text2, marginTop: -4,
+        overflowWrap: 'anywhere',
+      },
+    }, autoRatioHint) : null,
     mode === 'ref' ? h('div', {
       style: {
         fontSize: 11, lineHeight: 1.55, color: audioModeWarn ? c.warn : c.text2,
@@ -524,11 +562,11 @@ export function createShotTabRenderers(ctx) {
       h('b', { style: { color: c.text, fontFamily: mono } },
         latentActive && latentHigh
           ? lowSize.replace('x', '×') + ' → ' + latentHigh.replace('x', '×')
-            + ' · 一采 ' + mpFor(shot) + ' MP → 二采 ' + highMp + ' MP · '
+            + ' · 一采 ' + mpFor(shot, mode) + ' MP → 二采 ' + highMp + ' MP · '
             + frames + ' 帧 · ' + (frames / FPS).toFixed(1) + ' 秒'
-          : sizeFor(shot).replace('x', '×') + ' · ' + mpFor(shot) + ' MP · '
+          : sizeFor(shot, mode).replace('x', '×') + ' · ' + mpFor(shot, mode) + ' MP · '
             + frames + ' 帧 · ' + (frames / FPS).toFixed(1) + ' 秒'),
-      h('span', { style: { color: c.brand, fontFamily: mono } }, '≈ ' + estimate(shot)),
+      h('span', { style: { color: c.brand, fontFamily: mono } }, '≈ ' + estimate(shot, mode)),
       h('span', null, '（宽高取最近 32 倍数，同 ComfyUI；帧数取 17n+5，H3 模型要求）'),
       h('div', { style: { flex: 1 } }),
       h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' } },
@@ -540,7 +578,7 @@ export function createShotTabRenderers(ctx) {
     ),
     shot.manual ? h('div', { className: 'tw-grid-2' },
       field('尺寸（写成 宽x高，只能是字母 x）', input({
-        value: shot.sizeText, placeholder: sizeFor(shot),
+        value: shot.sizeText, placeholder: sizeFor(shot, mode),
         onChange: (e) => patchShot(shot.id, { sizeText: e.target.value }),
       })),
       field('帧数（17n+5）', input({

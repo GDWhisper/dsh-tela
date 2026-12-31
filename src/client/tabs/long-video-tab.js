@@ -9,15 +9,29 @@ import { PromptFeedbackBanner } from '../components/prompt-feedback.js'
 
 export function renderLongVideoTab(ctx) {
   const {
-    activePromptProfile, addLongSegment, cancelLongFilm, changePromptProfile, engine, framesFor,
-    imageBusyNow, longFilmInfo, longFilmJob, longForm, longPromptBusy, longPromptFeedback, longShotOf, longSlot,
-    longWriteSegments, modelPages, moveLongSegment, openPromptManager, outputs, patchLongSegment,
-    promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds, setLongForm, setLongPromptFeedback,
-    setLongSegmentCount, setLongSlot, setMetaDetail, setPlaying, setZoom, shellRef, splitLongMaster,
-    startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
+    activePromptProfile, addLongSegment, autoAspectFor, cancelLongFilm, changePromptProfile, clearLongFirstDims,
+    engine, framesFor, imageBusyNow, longFilmInfo, longFilmJob, longFirstDims, longForm, longPromptBusy,
+    longPromptFeedback, longShotOf, longSlot, longWriteSegments, modelPages, moveLongSegment, onLongFirstMeta,
+    openPromptManager, outputs, patchLongSegment, promptProfilesForGroup, removeLongSegment, run, setAllLongSeconds,
+    setLongForm, setLongPromptFeedback, setLongSegmentCount, setLongSlot, setMetaDetail, setPlaying, setZoom,
+    shellRef, splitLongMaster, startLongFilm, uploadLongFirst, upscalesActiveNow, workInProgress,
   } = ctx
   const longMode = longForm.mode === 'manual' ? 'manual' : 'auto'
   const longPlan = longForm.plan && Array.isArray(longForm.plan.segments) ? longForm.plan : null
+  // Auto ratio for long video follows the optional clip-1 first frame; with
+  // no frame yet it falls back to the old 9:16 default.
+  const longAutoSource = longForm.ratio === 'auto' && autoAspectFor ? autoAspectFor(null, 'long') : null
+  const longAutoHint = longForm.ratio !== 'auto'
+    ? ''
+    : (!longAutoSource
+      ? (uiLang === 'en' ? 'Auto ratio: no first frame yet, using 9:16' : '自动比例：还没放首帧，先按 9:16')
+      : (longAutoSource.w > 0
+        ? (uiLang === 'en'
+          ? 'Auto ratio: follows first frame ' + longAutoSource.w + '×' + longAutoSource.h
+          : '自动比例：跟随首帧 ' + longAutoSource.w + '×' + longAutoSource.h)
+        : (uiLang === 'en'
+          ? 'Auto ratio: follows first frame, reading dimensions…'
+          : '自动比例：跟随首帧，正在读取尺寸…')))
   const longPlanSummaryText = () => {
     if (!longPlan) return ''
     const en = uiLang === 'en'
@@ -252,12 +266,17 @@ export function renderLongVideoTab(ctx) {
           h(ImageSlot, {
           label: '第 1 段首帧（可选）',
           file: longForm.first,
+          dims: longFirstDims,
+          reserveDims: true,
           active: longSlot,
           onSelect: () => setLongSlot(true),
             onFile: uploadLongFirst,
             onOpen: () => { if (longForm.first) setZoom({ path: longForm.first }) },
-            onMeta: () => undefined,
-            onClear: () => setLongForm((prev) => Object.assign({}, prev, { first: '' })),
+            onMeta: onLongFirstMeta,
+            onClear: () => {
+              if (clearLongFirstDims) clearLongFirstDims()
+              setLongForm((prev) => Object.assign({}, prev, { first: '' }))
+            },
           }),
           h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7, maxWidth: 190 } },
             uiLang === 'en'
@@ -401,7 +420,10 @@ export function renderLongVideoTab(ctx) {
             width: '100%', padding: '7px 10px', borderRadius: 8, fontSize: 13, color: c.text,
             background: c.layer1, border: '1px solid ' + c.borderStrong, boxSizing: 'border-box',
           },
-        }, RATIOS.map(([label]) => h('option', { key: label, value: label }, label)))),
+        }, [
+          h('option', { key: 'auto', value: 'auto' }, '自动（跟随首帧）'),
+          ...RATIOS.map(([label]) => h('option', { key: label, value: label }, label)),
+        ])),
         field('清晰度（MP）', input({
           type: 'number', step: '0.1', min: '0.1', value: longForm.mp,
           onChange: (event) => setLongForm((prev) => Object.assign({}, prev, { mp: event.target.value })),
@@ -415,11 +437,14 @@ export function renderLongVideoTab(ctx) {
           },
         }, [['generate', '生成音频'], ['none', '无音频']].map(([value, label]) => h('option', { key: value, value }, label))))),
       h('div', { style: { fontSize: 11.5, color: c.text2, lineHeight: 1.7 } },
-        longMode === 'auto'
+        (longMode === 'auto'
           ? (uiLang === 'en'
             ? "Picture ratio / resolution / audio are shared by the whole video; the AI plan sets each clip's length."
             : '画面比例 / 清晰度 / 音频是全片共用的；每段时长由 AI 计划决定。')
-          : '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。')),
+          : (uiLang === 'en'
+            ? 'Aspect ratio / resolution / audio are shared across the whole video; each segment\'s duration is set separately in the segment cards below.'
+            : '画面比例 / 清晰度 / 音频 是全片共用的；每一段的时长在下面的片段卡片里单独设置。'))
+        + (longAutoHint ? ' · ' + longAutoHint : ''))),
     (execMode === 'shots' || (execMode === 'concat' && longMode === 'manual')) ? h('section', { style: longSectionStyle },
       longSectionTitle(3, '拆分并编辑片段', '把长文拆成片段，检查后一次性生成整条长视频'),
       execMode === 'concat' ? h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },

@@ -2,6 +2,7 @@
 import React from 'react'
 import { uiLang } from './i18n/runtime.js'
 import { engineMatchState } from './engine-match.js'
+import { AUTO_ASPECT } from './media-aspect.js'
 import {
   PROMPT_REQUEST_TIMEOUT_MS,
   REMAKE_PROMPT_TIMEOUT_MS,
@@ -734,7 +735,7 @@ const freshShotId = () => 's' + (++shotCounter) + Date.now().toString(36) + Math
   const emptySlotMap = (keys) => Object.fromEntries(keys.map((k) => [k, '']))
   const newShot = (audio = 'auto') => ({
   id: freshShotId(), name: '', first: '', last: '', prompt: '', seconds: 15, seed: '-1',
-  ratio: '9:16', mp: 1, audio, manual: false, sizeText: '', framesText: '',
+  ratio: AUTO_ASPECT, mp: 1, audio, manual: false, sizeText: '', framesText: '',
   latentSplit: '4+2', latentScale: '2', pins: '', refMods: {},
   control: '', controlnetStrength: '', controlnetStart: '', controlnetEnd: '', refmodItems: [], dialItems: [],
   audioWindowStart: '', audioWindowEnd: '', canvas: '', mask: '', maskInvert: false, maskGrow: '', maskFeather: '',
@@ -762,7 +763,7 @@ const newLongSegment = (seconds) => ({
   id: freshShotId(), prompt: '', seconds: seconds === undefined ? 5 : seconds,
 })
 const freshLongForm = () => ({
-  name: '', idea: '', master: '', first: '', ratio: '9:16', mp: 1, audio: 'generate',
+  name: '', idea: '', master: '', first: '', ratio: AUTO_ASPECT, mp: 1, audio: 'generate',
   execMode: 'concat', nativePage: 'fl', windowFrames: 124, windowOverlap: 0,
   windowBlend: 'auto', windowRope: 'local', windowSeconds: 30, shotsChain: true,
   segments: [newLongSegment(5), newLongSegment(5)],

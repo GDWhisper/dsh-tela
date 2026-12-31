@@ -3,6 +3,7 @@ import React from 'react'
 import { h, uiLang, useUiLang, brandTitle, brandDescription, translateString } from './i18n/runtime.js'
 import { ensureStyles } from './styles/workbench-styles.js'
 import { getSlotDims, setSlotDims, clearSlotDims, clearShotDims } from './slot-dims.js'
+import { AUTO_ASPECT, firstAutoAspectSource, parseDimsText, resolveAspectParts } from './media-aspect.js'
 import { isLatentFile } from '../server/video-edit-rules.js'
 import {
   PROMPT_PREF_KEY,
@@ -58,8 +59,6 @@ import {
   freshLongForm,
   parseLongSegments,
   FPS,
-  RATIOS,
-  RATIO_MAP,
   solveSize,
   snapFrameCount,
   framesForSeconds,
@@ -693,7 +692,12 @@ return Boolean(
       return {
         name: String(saved.name || ''),
         idea: String(saved.idea || ''), master: String(saved.master || ''),
-        first: String(saved.first || ''), ratio: saved.ratio || fallback.ratio,
+        first: String(saved.first || ''),
+        // Version < 4 had no "auto" option, so its old default 9:16 becomes
+        // "follow the first frame" once instead of silently staying fixed.
+        ratio: saved.version !== 4 && (!saved.ratio || saved.ratio === '9:16')
+          ? AUTO_ASPECT
+          : (saved.ratio || fallback.ratio),
         mp: saved.mp === undefined || saved.mp === '' ? fallback.mp : saved.mp,
         audio: ['generate', 'none'].includes(saved.audio) ? saved.audio : fallback.audio,
         segments,
@@ -718,6 +722,7 @@ return Boolean(
   React.useEffect(() => {
     try {
       window.localStorage.setItem(LONG_KEY, JSON.stringify({
+        version: 4,
         name: longForm.name, idea: longForm.idea, master: longForm.master, first: longForm.first,
         ratio: longForm.ratio, mp: longForm.mp, audio: longForm.audio,
         segments: longForm.segments,
@@ -733,6 +738,14 @@ return Boolean(
       }))
     } catch { /* storage blocked */ }
   }, [longForm])
+  // First-frame dimensions for the long-video tab's auto ratio.
+  const longFirstDims = getSlotDims(dims, 'long:first', longForm.first)
+  const onLongFirstMeta = (width, height) => {
+    setDims((prev) => setSlotDims(prev, 'long:first', longForm.first, width, height))
+  }
+  const clearLongFirstDims = () => {
+    setDims((prev) => clearSlotDims(prev, 'long:first'))
+  }
   React.useEffect(() => {
     try {
       window.localStorage.setItem(SCENE_KEY, JSON.stringify({
@@ -974,10 +987,13 @@ return Boolean(
       // Drafts written before the seed default changed hold an empty seed,
       // which reads as "fixed 0". Fold those into the new random default once.
       const migrating = saved.version !== 2
+      // Version < 4 had no "auto" ratio; the old fixed 9:16 default becomes
+      // "follow the clip's own media" once, keeping explicit other presets.
+      const ratioAutoMigration = saved.version !== 4
       // Drafts written before every clip carried its own settings keep those
       // values on the first clip only.
       const carried = {
-        ratio: saved.ratio || '9:16',
+        ratio: saved.ratio || AUTO_ASPECT,
         mp: saved.mp === undefined || saved.mp === '' ? 1 : saved.mp,
         audio: saved.audio || 'generate',
         manual: Boolean(saved.manual),
@@ -988,6 +1004,7 @@ return Boolean(
         const merged = Object.assign(newShot(mode === 'fl' ? 'generate' : 'auto'), carried, shot)
         merged.id = shot && shot.id ? shot.id : freshShotId()
         if (migrating && !merged.seed) merged.seed = '-1'
+        if (ratioAutoMigration && merged.ratio === '9:16') merged.ratio = AUTO_ASPECT
         if (mode === 'fl' && merged.audio === 'auto') merged.audio = 'generate'
         return merged
       }
@@ -1007,7 +1024,7 @@ return Boolean(
         }
         return null
       }
-      if (saved.version === 3 && saved.tabs) {
+      if (saved.version >= 3 && saved.tabs) {
         return {
           fl: reviveForm(saved.tabs.fl, 'fl') || fresh('fl'),
           ref: reviveForm(saved.tabs.ref, 'ref') || fresh('ref'),
@@ -1030,6 +1047,7 @@ return Boolean(
   React.useEffect(() => { setSlot(null) }, [tab])
   const [longSlot, setLongSlot] = React.useState(false)
   const [videoAudioMeta, setVideoAudioMeta] = React.useState({})
+  const [videoDims, setVideoDims] = React.useState({})
   const [audioPanelsOpen, setAudioPanelsOpen] = React.useState({})
   const referenceVideoKey = ((form && form.shots) || [])
     .flatMap((shot) => REFERENCE_SLOT_KEYS.map((key) => shot[key]))
@@ -1044,15 +1062,23 @@ return Boolean(
       try {
         const response = await fetch(API + '/clip-meta?path=' + encodeURIComponent(file))
         const info = response.ok ? await response.json() : null
-        return [file, info && typeof info.hasAudio === 'boolean' ? info.hasAudio : null]
+        const dims = info && Number(info.width) > 0 && Number(info.height) > 0
+          ? { w: Number(info.width), h: Number(info.height) }
+          : null
+        return [file, info && typeof info.hasAudio === 'boolean' ? info.hasAudio : null, dims]
       } catch {
-        return [file, null]
+        return [file, null, null]
       }
     })).then((pairs) => {
       if (!alive) return
       setVideoAudioMeta((prev) => {
         const next = Object.assign({}, prev)
         for (const [file, hasAudio] of pairs) next[file] = hasAudio
+        return next
+      })
+      setVideoDims((prev) => {
+        const next = Object.assign({}, prev)
+        for (const [file, , dims] of pairs) next[file] = dims
         return next
       })
     })
@@ -1182,7 +1208,7 @@ return Boolean(
       shots: prev.shots.concat([Object.assign(newShot(defaultAudio), {
         seconds: last ? last.seconds : 15,
         seed: last ? last.seed : '',
-        ratio: last ? last.ratio : '9:16',
+        ratio: last ? last.ratio : AUTO_ASPECT,
         mp: last ? last.mp : 1,
         audio: last
           ? (bucket === 'fl' && last.audio === 'auto' ? 'generate' : last.audio)
@@ -1222,22 +1248,48 @@ return Boolean(
   const framesFor = (shot) => (shot.manual
     ? snapFrameCount(Number(shot.framesText) || framesForSeconds(shot.seconds))
     : framesForSeconds(shot.seconds))
-  const sizeFor = (shot) => {
+  // Resolve the media source that "auto" follows: keyframes first, then
+  // optional FL2VA refs; Ref2VA walks the reference slots in order; long
+  // video only has the optional clip-1 first frame. Images report dimensions
+  // from their <img> load; reference videos from the /clip-meta probe.
+  const autoAspectFor = (shot, mode) => {
+    if (mode === 'long') {
+      const path = longForm.first
+      if (!path) return null
+      const parsed = parseDimsText(getSlotDims(dims, 'long:first', path))
+      return {
+        field: 'first',
+        path,
+        w: parsed ? parsed.w : 0,
+        h: parsed ? parsed.h : 0,
+      }
+    }
+    const fields = mode === 'ref'
+      ? REFERENCE_SLOT_KEYS
+      : ['first', 'last'].concat(REFERENCE_SLOT_KEYS)
+    return firstAutoAspectSource(shot, fields, (field, file) => (
+      isVideoPath(file)
+        ? (videoDims[file] || null)
+        : parseDimsText(getSlotDims(dims, shot.id + ':' + field, file))
+    ))
+  }
+  const sizeFor = (shot, mode) => {
     if (shot.manual) {
       const manual = normalizeSize(shot.sizeText)
       if (manual) return manual
     }
-    const solved = solveSize(RATIO_MAP[shot.ratio] || RATIOS[0][1], shot.mp)
+    const autoSource = shot.ratio === AUTO_ASPECT ? autoAspectFor(shot, mode) : null
+    const solved = solveSize(resolveAspectParts(shot.ratio, autoSource, [9, 16]), shot.mp)
     return solved.w + 'x' + solved.h
   }
-  const mpFor = (shot) => {
-    const [w, hh] = sizeFor(shot).split('x').map(Number)
+  const mpFor = (shot, mode) => {
+    const [w, hh] = sizeFor(shot, mode).split('x').map(Number)
     return ((w * hh) / 1048576).toFixed(2)
   }
   // One measured point: 362 frames at 736x1312 took 606 s on this machine.
   // Scaled by frame count and pixel area, with a floor for fixed overheads.
-  const estimate = (shot) => {
-    const [w, hh] = sizeFor(shot).split('x').map(Number)
+  const estimate = (shot, mode) => {
+    const [w, hh] = sizeFor(shot, mode).split('x').map(Number)
     const mp = (w * hh) / 1048576
     const seconds = Math.max(20, Math.round(framesFor(shot) * 1.674 * (mp / 0.9216)))
     return seconds < 120 ? seconds + ' 秒' : (Math.round(seconds / 30) / 2).toFixed(1) + ' 分钟'
@@ -1247,7 +1299,7 @@ return Boolean(
   // live outside React or the image paths vanish on every round trip.
   React.useEffect(() => {
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 3, tab, tabs: drafts }))
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 4, tab, tabs: drafts }))
     } catch { /* quota */ }
   }, [drafts, tab])
 
@@ -2653,7 +2705,7 @@ return Boolean(
         lang: uiLang,
         prompt,
         first: String(longForm.first || ''),
-        size: sizeFor(settingShot),
+        size: sizeFor(settingShot, 'long'),
         frames: framesFor(settingShot),
         audio: longForm.audio || 'generate',
         windowFrames: longForm.windowFrames === '' || longForm.windowFrames === undefined || longForm.windowFrames === null
@@ -2686,7 +2738,7 @@ return Boolean(
         page: targetPage,
         name: longForm.name || (uiLang === 'en' ? defaultNamePrefix('long') + shortStamp() : ''),
         lang: uiLang,
-        size: sizeFor(settingShot),
+        size: sizeFor(settingShot, 'long'),
         audio: longForm.audio || 'generate',
         shots,
       })
@@ -2712,7 +2764,7 @@ return Boolean(
           prompt: '',
           first: index === 0 && longForm.planMode === 'firstframe' ? String(longForm.first || '') : '',
           last: '',
-          size: sizeFor(settingShot),
+          size: sizeFor(settingShot, 'long'),
           frames: segment.frames,
           seed: '-1',
           audio: longForm.audio || 'generate',
@@ -2751,7 +2803,7 @@ return Boolean(
         prompt: shot.prompt,
         first: index === 0 ? String(longForm.first || '') : '',
         last: '',
-        size: sizeFor(shot), frames: framesFor(shot), seed: '-1', audio: longForm.audio || 'generate',
+        size: sizeFor(shot, 'long'), frames: framesFor(shot), seed: '-1', audio: longForm.audio || 'generate',
       }
     })
     await call('POST', '/long-film/start', {
@@ -3208,9 +3260,11 @@ return Boolean(
       patchShot(shot.id, { [field]: '' })
     }
     if (allowVideo && isVideoPath(currentFile)) {
+      const videoInfo = videoDims[currentFile]
       return h(VideoSlot, {
         label,
         file: currentFile,
+        dims: videoInfo && videoInfo.w > 0 ? videoInfo.w + '×' + videoInfo.h : '',
         fill,
         reserveDims: true,
         onPlay: () => setPlaying({
@@ -3479,7 +3533,7 @@ name: shot.name || (defaultNamePrefix(tab === 'ref' ? 'ref' : 'fl') + shortStamp
 source: shot.id,
 page: pageId,
 first: shot.first, last: shot.last, prompt: shot.prompt,
-      size: sizeFor(shot), frames: framesFor(shot), seed: shot.seed, audio: audioValue,
+      size: sizeFor(shot, pageId), frames: framesFor(shot), seed: shot.seed, audio: audioValue,
       latentSplit, latentScale: shot.latentScale || '2',
       pins: pins || undefined,
       control: shot.control || undefined,
@@ -3787,8 +3841,8 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
   // Shared Panel render context passed to extracted workflow tabs and inline modals.
   const panelViewCtx = {
     DEFAULT_ENGINE_OPTS, acceptAudio, acceptRedrawBase, activePromptProfile, addLongSegment,
-    addShot, appendImageEditSlot, appendImageRedrawRefSlot, askDelete, audioPanelsOpen, busy,
-    cancelLongFilm, changePromptProfile, clearImageEditRef, clearImageRedrawRef, clips,
+    addShot, appendImageEditSlot, appendImageRedrawRefSlot, askDelete, audioPanelsOpen, autoAspectFor, busy,
+    cancelLongFilm, changePromptProfile, clearImageEditRef, clearImageRedrawRef, clearLongFirstDims, clips,
     closeLlmModal, closePresetForm, continueFromFrame, discoverCustomModels, emptyProviderDraft,
     engine, ensureEngineForPage, estimate, flash, form, framesFor, imageAspect, imageBusyNow,
     imageClips, imageCount, imageEditActive, imageEditAspect, imageEditCount, imageEditDims,
@@ -3801,7 +3855,8 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     imageRedrawName, imageRedrawPrompt, imageRedrawPromptBusy, imageRedrawPromptSettings,
     imageRedrawPromptUndo, imageRedrawRefs, imageRedrawSeed, imageRedrawSource, imageResults,
     imageSeed, imageSelected, imageTextPromptSettings, llmModal, loadAllImagesForUpscale,
-    loadLlmModalData, longFilmInfo, longFilmJob, longForm, longPromptBusy, longPromptFeedback, longShotOf, longSlot,
+    loadLlmModalData, longFilmInfo, longFilmJob, longFirstDims, longForm, longPromptBusy, longPromptFeedback, longShotOf, longSlot,
+    onLongFirstMeta,
     longWriteSegments, modelPages, moveLongSegment, mpFor, nextLlmRowKey, openImageTemplateManager,
     openPresetForm, openPromptManager, openRedrawMaskEditor, outputs, pageInfo, pageSelected,
     pager, patchLongSegment, patchShot, presetDrafts, presetForm, presetTextEncoder, promptBusy, promptFeedbackByShot,
