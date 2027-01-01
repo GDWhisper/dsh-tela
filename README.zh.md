@@ -79,7 +79,8 @@
 
 ## 许可证
 
-- 插件代码：**Apache License 2.0** 许可证，见 [LICENSE](LICENSE)。
+- 插件代码：**Business Source License 1.1（`BUSL-1.1`）**，见 [LICENSE](LICENSE)。个人非商业使用、学术/非营利研究、非生产评估，以及综合财务规模（Total Finances）严格低于 **100 万美元**的生产使用均免费（超额后有 60 天宽限期）；首次公开发布 4 年后自动转为 **Apache-2.0**（本版本为 `2031-01-02`）。超过门槛或涉及排除的托管服务需联系 [gdwhisper@protonmail.com](mailto:gdwhisper@protonmail.com) 获取商业授权。
+- 历史版本与上游声明：见 [NOTICE](NOTICE)（源自 `gjunyoung/dsh-tela` 的原始部分仍遵守 MIT 许可证；本次切换前已发布的版本仍适用其原发布许可证）。
 - [tela](https://github.com/sfumato-ai/tela) 是 ScrapeGraphAI Inc.（Sfumato AI）的独立项目，使用 Business Source License 1.1；你对 tela 的使用受其[许可证](https://github.com/sfumato-ai/tela/blob/main/LICENSE)约束。
 - MiniMax-H3 / H3-Image 权重及其他模型文件由各自发行方按其许可证分发；除非适用许可证允许，不要二次分发这些文件。
 
