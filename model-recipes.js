@@ -629,6 +629,7 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
       const missing = []
       if (!files.upscaler) missing.push('upscaler')
       if (!files.upscalerVae) missing.push('upscalerVae')
+      const requiredCount = 2
       return {
         id: fam.id,
         tier: fam.id,
@@ -640,8 +641,10 @@ export function buildRecommendedStacks(pageId, kind, candidates, gpu) {
         recommended: fam.id === 'relayvsr',
         supported: true,
         ready: missing.length === 0,
-        partial: missing.length > 0 && missing.length < 2,
+        partial: missing.length > 0 && missing.length < requiredCount,
         missingRoles: missing,
+        requiredCount,
+        foundCount: requiredCount - missing.length,
         files,
         loraApply: 'fold',
         recommendedLora: null,

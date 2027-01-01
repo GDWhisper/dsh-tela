@@ -6,11 +6,13 @@ import {
   MODEL_PAGES,
   MODEL_PAGE_LABELS,
   MODEL_ROLE_LABELS,
+  MODEL_ROLE_LABELS_EN,
   MODEL_SAMPLERS,
   editorFileRoles,
   pathName,
   call,
 } from '../api.js'
+import { pickAutoFillStack, buildAutoFilledDraft, missingRequiredLoraRole } from '../model-stack-autofill.js'
 import { button, field, ConfirmDialog } from '../components/primitives.js'
 import { analyzeSpectralCompatibility, LIGHTX2V_KNOTS } from '../../server/inference-rules.js'
 import { EcologyModelSection } from '../components/ecology-controls.js'
@@ -20,6 +22,11 @@ import {
   isIdeogramKind,
 } from '../../server/model-registry.js'
 import { listPassThroughParamKeys } from '../../server/tela-discovery.js'
+
+function roleLabel(role) {
+  if (uiLang === 'en') return MODEL_ROLE_LABELS_EN[role] || role
+  return MODEL_ROLE_LABELS[role] || role
+}
 
 function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
   const [pageId, setPageId] = React.useState(initialPageId || 'fl')
@@ -217,6 +224,77 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     return true
   }
 
+  function autoFillNoteFor(stack, addedLora, missingLora) {
+    const stackLabel = uiLang === 'en' ? (stack.labelEn || stack.label) : stack.label
+    const sep = uiLang === 'en' ? ', ' : '、'
+    const missingLabels = (stack.missingRoles || []).map(roleLabel)
+    if (missingLora) {
+      const loraLabel = roleLabel(missingLora)
+      if (!missingLabels.includes(loraLabel)) missingLabels.push(loraLabel)
+    }
+    const found = Number(stack.foundCount) || 0
+    const total = Number(stack.requiredCount) || 0
+    const withLora = (text) => {
+      if (!addedLora) return text
+      const name = pathName(addedLora.path)
+      return uiLang === 'en'
+        ? text.replace(/\.$/, '') + '; added LoRA ' + name + '.'
+        : text.replace(/。$/, '') + '；已自动填入 LoRA ' + name + '。'
+    }
+    if (stack.recommended) {
+      if (stack.ready && !missingLora) {
+        return withLora(uiLang === 'en'
+          ? `Auto-filled the GPU-recommended "${stackLabel}" stack (${found}/${total}). You can save & check now.`
+          : `已按本机显卡推荐自动填入「${stackLabel}」套组（${found}/${total} 项），可直接保存并检查。`)
+      }
+      if (stack.ready) {
+        return withLora(uiLang === 'en'
+          ? `Auto-filled the GPU-recommended "${stackLabel}" stack (${found}/${total}); still missing: ${missingLabels.join(sep)} (add it manually or see Model downloads).`
+          : `已按本机显卡推荐自动填入「${stackLabel}」套组（${found}/${total} 项）；仍缺少：${missingLabels.join(sep)}（可手动添加或查看模型下载地址）。`)
+      }
+      if (stack.partial) {
+        return withLora(uiLang === 'en'
+          ? `Auto-filled ${found}/${total} local item(s) for the GPU-recommended "${stackLabel}" stack; missing: ${missingLabels.join(sep)} (pick manually or see Model downloads).`
+          : `已按本机显卡推荐自动填入「${stackLabel}」套组本地已有的 ${found}/${total} 项；仍缺少：${missingLabels.join(sep)}（可手动选择或查看模型下载地址）。`)
+      }
+    }
+    if (stack.ready && !missingLora) {
+      return withLora(uiLang === 'en'
+        ? `GPU-recommended tier was not found locally; filled the available "${stackLabel}" stack (${found}/${total}).`
+        : `本机未扫到显卡推荐档位，已填入可用的「${stackLabel}」套组（${found}/${total} 项）。`)
+    }
+    if (stack.ready) {
+      return withLora(uiLang === 'en'
+        ? `GPU-recommended tier was not found locally; filled the available "${stackLabel}" stack (${found}/${total}); still missing: ${missingLabels.join(sep)}.`
+        : `本机未扫到显卡推荐档位，已填入可用的「${stackLabel}」套组（${found}/${total} 项）；仍缺少：${missingLabels.join(sep)}。`)
+    }
+    return withLora(uiLang === 'en'
+      ? `GPU-recommended tier was not found locally; filled ${found}/${total} local item(s) from the "${stackLabel}" stack; missing: ${missingLabels.join(sep)}.`
+      : `本机未扫到显卡推荐档位，已填入「${stackLabel}」套组本地已有的 ${found}/${total} 项；仍缺少：${missingLabels.join(sep)}。`)
+  }
+
+  function autoFillNewDraft(pageData, freshDraft, targetPageId) {
+    const stacks = (pageData && pageData.recommendedStacksByKind && pageData.recommendedStacksByKind[freshDraft.kind]) || []
+    const stack = pickAutoFillStack(stacks)
+    if (!stack) {
+      const hasAnyFiles = stacks.some((item) => item && item.supported && (Number(item.foundCount) > 0))
+      const note = hasAnyFiles ? '' : (uiLang === 'en'
+        ? 'No scanned files matched the recommended stack; pick files manually or see Model downloads.'
+        : '本机未扫到推荐套组文件，可手动选择或到模型下载页查看。')
+      return { draft: freshDraft, note }
+    }
+    const auto = buildAutoFilledDraft(freshDraft, stack, targetPageId)
+    let nextDraft = auto.draft
+    if (!String(nextDraft.name || '').trim()) {
+      const suggestedName = suggestedNameForKind(nextDraft.kind, stack.tier, stack.label, pageData, targetPageId)
+      if (suggestedName) {
+        nextDraft = Object.assign({}, nextDraft, { name: suggestedName })
+        autoFilledRef.current = { name: suggestedName, tier: String(stack.tier || '').trim() }
+      }
+    }
+    return { draft: nextDraft, note: autoFillNoteFor(stack, auto.addedLora, auto.missingLora) }
+  }
+
   async function fetchPage(targetPage, selection) {
     const seq = ++seqRef.current
     lastSelectionRef.current = selection || { mode: 'existing', versionId: '' }
@@ -235,8 +313,11 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
         const requestedKind = (payload.kinds || []).find((item) => item.id === selection.kind)
         const kind = requestedKind ? selection.kind
           : ((payload.kinds && payload.kinds[0] && payload.kinds[0].id) || 'standard')
-        setDraft(makeNewDraft(payload, kind, targetPage))
+        const fresh = makeNewDraft(payload, kind, targetPage)
+        const auto = autoFillNewDraft(payload, fresh, targetPage)
+        setDraft(auto.draft)
         setValidation(null)
+        if (auto.note) setPairingNote(auto.note)
         autoActivateRef.current = true
       } else {
         autoActivateRef.current = false
@@ -283,9 +364,12 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     runWithDiscard(() => {
       const kind = (data.kinds && data.kinds[0] && data.kinds[0].id) || 'standard'
       autoActivateRef.current = true
-      setDraft(makeNewDraft(data, kind, pageId))
-      setValidation(null)
+      const fresh = makeNewDraft(data, kind, pageId)
       resetTransient()
+      const auto = autoFillNewDraft(data, fresh, pageId)
+      setDraft(auto.draft)
+      setValidation(null)
+      if (auto.note) setPairingNote(auto.note)
     })
   }
 
@@ -396,9 +480,9 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     } catch { /* non-fatal: manual selection still works */ }
   }
 
-  function suggestedNameForKind(targetKind, tier, label) {
-    const baseName = String((data && data.defaults && data.defaults[targetKind] && data.defaults[targetKind].name) || '').trim()
-    if (pageId === 'upscale') return baseName || String(label || '').trim()
+  function suggestedNameForKind(targetKind, tier, label, pageData = data, targetPageId = pageId) {
+    const baseName = String((pageData && pageData.defaults && pageData.defaults[targetKind] && pageData.defaults[targetKind].name) || '').trim()
+    if (targetPageId === 'upscale' || pageId === 'upscale') return baseName || String(label || '').trim()
     if (!baseName) return ''
     const tierText = String(tier || '').trim().toUpperCase()
     return tierText ? baseName + ' (' + tierText + ')' : baseName
@@ -452,12 +536,21 @@ function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind
     touch(nextDraft)
     setLiveRanked(null)
     const stackLabel = uiLang === 'en' ? (stack.labelEn || stack.label) : stack.label
-    const missingLabels = (stack.missingRoles || []).map((r) => MODEL_ROLE_LABELS[r] || r)
+    const missingLabels = (stack.missingRoles || []).map(roleLabel)
+    const missingLora = missingRequiredLoraRole(pageId, nextDraft, loras)
+    if (missingLora) {
+      const loraLabel = roleLabel(missingLora)
+      if (!missingLabels.includes(loraLabel)) missingLabels.push(loraLabel)
+    }
     const listSep = uiLang === 'en' ? ', ' : '、'
     if (missingLabels.length) {
-      setPairingNote('已填入「' + stackLabel + '」本地已扫描到的 ' + filledRoles.length + ' 项；仍缺少：' + missingLabels.join(listSep) + '（可手动选择或查看模型下载文档）。')
+      setPairingNote(uiLang === 'en'
+        ? `Filled ${filledRoles.length} local item(s) from "${stackLabel}"; still missing: ${missingLabels.join(listSep)} (pick manually or see Model downloads).`
+        : '已填入「' + stackLabel + '」本地已扫描到的 ' + filledRoles.length + ' 项；仍缺少：' + missingLabels.join(listSep) + '（可手动选择或查看模型下载文档）。')
     } else {
-      setPairingNote('已一键填入「' + stackLabel + '」完整推荐套组，可直接点击「保存并检查」。')
+      setPairingNote(uiLang === 'en'
+        ? `Applied the complete "${stackLabel}" stack. You can click Save & check.`
+        : '已一键填入「' + stackLabel + '」完整推荐套组，可直接点击「保存并检查」。')
     }
   }
 

@@ -72,6 +72,25 @@ export function isPikaFile(file) {
   return /pika/i.test(baseNameLower(file))
 }
 
+/** Required companion LoRA role for a page/kind (empty when none is required). */
+export function requiredLoraRole(pageId, kind, latentRecipe) {
+  if (pageId !== 'fl' && pageId !== 'ref') return ''
+  if (kind === 'pika' || (kind === 'latent' && String(latentRecipe || '') === 'pika')) return 'pikaLora'
+  if (kind === 'anyflow2') return 'anyflowLora'
+  if (pageId === 'fl' && kind === 'lightx2v') return 'lightx2vLora'
+  if (pageId === 'fl' && kind === 'pih3') return 'pih3Lora'
+  return ''
+}
+
+/** Whether a LoRA file path satisfies the given required LoRA role. */
+export function loraRoleMatches(role, file) {
+  if (role === 'pikaLora') return isPikaFile(file)
+  if (role === 'anyflowLora') return isAnyFlow2File(file)
+  if (role === 'lightx2vLora') return isLightX2VFile(file)
+  if (role === 'pih3Lora') return isPiH3OverlayFile(file)
+  return false
+}
+
 export function isIdeogramKind(pageId, kind) {
   return (pageId === 'image' || pageId === 'imgedit' || pageId === 'repaint') && kind === 'ideogram4'
 }

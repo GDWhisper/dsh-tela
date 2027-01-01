@@ -1,13 +1,58 @@
 // Model configuration overview modal: GPU profile, scan directories, and per-page version cards.
 import React from 'react'
 import { h, uiLang } from '../i18n/runtime.js'
-import { c, MODEL_PAGES, MODEL_VERSION_KINDS, call } from '../api.js'
+import { c, MODEL_PAGES, MODEL_VERSION_KINDS, MODEL_ROLE_LABELS, MODEL_ROLE_LABELS_EN, call } from '../api.js'
 import { button } from '../components/primitives.js'
 
 const GPU_TIER_LABELS = {
   nvfp4: '推荐 NVFP4',
   int8: '推荐 INT8',
   int4: '推荐 INT4/W4A8',
+}
+
+function tr(zh, en) {
+  return uiLang === 'en' ? en : zh
+}
+
+function roleLabel(role) {
+  if (uiLang === 'en') return MODEL_ROLE_LABELS_EN[role] || role
+  return MODEL_ROLE_LABELS[role] || role
+}
+
+function readinessKindLabel(kind) {
+  if (uiLang === 'en') {
+    if (kind.kindId === 'dwd') return 'Pi-H3 1.5 (DWD)'
+    if (kind.kindId === 'pih3') return 'pi-H3 1.5 (LoRA)'
+  }
+  return kind.label
+}
+
+function readinessKindMeta(kind) {
+  if (kind.status === 'ready') {
+    return {
+      pillClass: 'ok',
+      text: tr('已就绪 ' + kind.foundCount + '/' + kind.requiredCount, 'Ready ' + kind.foundCount + '/' + kind.requiredCount),
+    }
+  }
+  if (kind.status === 'partial') {
+    return {
+      pillClass: 'warn',
+      text: tr('缺 ' + kind.missingCount + ' 项', 'Missing ' + kind.missingCount),
+    }
+  }
+  if (kind.status === 'unsupported') {
+    return { pillClass: 'warn', text: tr('显卡不支持', 'Unsupported GPU') }
+  }
+  return { pillClass: '', text: tr('未下载', 'Not found') }
+}
+
+function readinessPagePillClass(page) {
+  const total = Number(page.totalKinds) || 0
+  const ready = Number(page.readyKinds) || 0
+  const partial = Number(page.partialKinds) || 0
+  if (total > 0 && ready === total) return 'ok'
+  if (ready > 0 || partial > 0) return 'warn'
+  return ''
 }
 
 function formatGpuSummary(gpuProfile, lang) {
@@ -29,10 +74,11 @@ function formatGpuSummary(gpuProfile, lang) {
   return { heading, badge, detail }
 }
 
-function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
+function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete, onOpenDownloads }) {
   const [pendingDelete, setPendingDelete] = React.useState('')
   const [scanDirs, setScanDirs] = React.useState(null)
   const [candidateCounts, setCandidateCounts] = React.useState(null)
+  const [readiness, setReadiness] = React.useState(null)
   const [gpuProfile, setGpuProfile] = React.useState(null)
   const [scanning, setScanning] = React.useState(true)
   const [scanFailed, setScanFailed] = React.useState(false)
@@ -57,6 +103,7 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
       setScanFailed(false)
       setScanDirs((out && out.scanDirs) || null)
       setGpuProfile((out && out.gpuProfile) || null)
+      setReadiness((out && out.readiness) || null)
       const rawCandidates = (out && out.candidates) || null
       if (rawCandidates && typeof rawCandidates === 'object') {
         const counts = {}
@@ -253,6 +300,65 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
     scanError
       ? h('div', { className: 'tw-scan-error' }, scanError)
       : null)
+  const readinessCard = readiness && Array.isArray(readiness.pages) ? (() => {
+    const summary = readiness.summary || {}
+    const totalKinds = Number(summary.totalKinds) || 0
+    const readyKinds = Number(summary.readyKinds) || 0
+    const partialKinds = Number(summary.partialKinds) || 0
+    const missingKinds = Number(summary.missingKinds) || 0
+    const unsupportedKinds = Number(summary.unsupportedKinds) || 0
+    const sep = uiLang === 'en' ? ', ' : '、'
+    return h('div', { className: 'tw-cfg-section tw-ready-card' },
+      h('div', { className: 'tw-cfg-section-head' },
+        h('div', { className: 'tw-cfg-section-title' }, tr('本机模型体检', 'Local model checkup')),
+        h('div', { className: 'tw-cfg-section-hint' },
+          tr('按当前显卡推荐档位检查本机已扫描文件；只提示缺失项，不自动下载。',
+            'Checks scanned files against the GPU-recommended tier; reports gaps only, never downloads.'))),
+      h('div', { className: 'tw-ready-summary' },
+        h('span', { className: 'tw-cfg-pill ok' }, tr('已就绪 ', 'Ready ') + readyKinds + '/' + totalKinds),
+        partialKinds > 0 ? h('span', { className: 'tw-cfg-pill warn' }, tr('部分就绪 ', 'Partial ') + partialKinds) : null,
+        missingKinds > 0 ? h('span', { className: 'tw-cfg-pill' }, tr('缺文件 ', 'Missing ') + missingKinds) : null,
+        unsupportedKinds > 0 ? h('span', { className: 'tw-cfg-pill warn' }, tr('显卡不支持 ', 'Unsupported ') + unsupportedKinds) : null,
+        onOpenDownloads ? h('button', {
+          type: 'button',
+          className: 'tw-file-btn tw-ready-download-btn',
+          onClick: onOpenDownloads,
+        }, tr('查看模型下载地址', 'Model download links')) : null),
+      h('div', { className: 'tw-ready-pages' },
+        readiness.pages.map((page) => {
+          const total = Number(page.totalKinds) || 0
+          const ready = Number(page.readyKinds) || 0
+          const partial = Number(page.partialKinds) || 0
+          return h('details', { key: 'ready-page-' + page.pageId, className: 'tw-ready-page' },
+            h('summary', { className: 'tw-ready-page-summary' },
+              h('span', { className: 'tw-ready-page-label' }, page.label),
+              h('span', { className: 'tw-cfg-pill ' + readinessPagePillClass(page) },
+                tr(ready + '/' + total + ' 就绪', ready + '/' + total + ' ready')),
+              partial > 0
+                ? h('span', { className: 'tw-ready-page-meta' }, tr(partial + ' 种缺文件', partial + ' partial'))
+                : null),
+            h('div', { className: 'tw-ready-kinds' },
+              (page.kinds || []).map((kind) => {
+                const meta = readinessKindMeta(kind)
+                const stackLabel = uiLang === 'en' ? (kind.stackLabelEn || kind.stackLabel) : kind.stackLabel
+                const missingText = (kind.missingRoles || []).map(roleLabel).join(sep)
+                return h('div', { key: 'ready-kind-' + page.pageId + '-' + kind.kindId, className: 'tw-ready-kind' },
+                  h('div', { className: 'tw-ready-kind-head' },
+                    h('span', { className: 'tw-ready-kind-name' }, readinessKindLabel(kind)),
+                    stackLabel ? h('span', { className: 'tw-ready-kind-stack' }, stackLabel) : null,
+                    h('span', { className: 'tw-cfg-pill ' + meta.pillClass }, meta.text)),
+                  missingText
+                    ? h('div', { className: 'tw-ready-kind-missing' },
+                        tr(
+                          '已扫到 ' + kind.foundCount + '/' + kind.requiredCount + ' 项；缺少：' + missingText,
+                          'Scanned ' + kind.foundCount + '/' + kind.requiredCount + '; missing: ' + missingText))
+                    : null)
+              })))
+        })),
+      h('div', { className: 'tw-scan-note' },
+        tr('体检结果只读；补齐模型或切换目录后点「重新扫描」刷新。',
+          'Read-only checkup; click Rescan after adding files or switching directories.')))
+  })() : null
   return h('div', {
     className: 'tw-cfg-overlay',
     onClick: (event) => { if (event.target === event.currentTarget) onClose() },
@@ -266,7 +372,7 @@ function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit
         type: 'button', className: 'tw-cfg-close', onClick: onClose,
         disabled: busy, title: '关闭',
       }, '✕')),
-    h('div', { className: 'tw-cfg-body' }, scanBar, MODEL_PAGES.map(pageSection)),
+    h('div', { className: 'tw-cfg-body' }, scanBar, readinessCard, MODEL_PAGES.map(pageSection)),
     h('div', { className: 'tw-cfg-foot' },
       h('span', { className: 'tw-cfg-note', style: { flex: '1 1 240px', lineHeight: 1.7 } }, lockNote),
       button('关闭', onClose, { disabled: busy }))))

@@ -2718,6 +2718,24 @@ You can let the plugin move the path and save, or continue saving with the curre
       ".tw-scan-gpu-detail{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:break-word}",
       ".tw-scan-note{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:break-word}",
       ".tw-scan-error{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-state-error-primary);padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);overflow-wrap:anywhere}",
+      ".tw-ready-card{gap:10px}",
+      ".tw-ready-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}",
+      ".tw-ready-download-btn{height:28px;padding:0 10px;font-size:12px}",
+      ".tw-ready-pages{display:grid;gap:6px;min-width:0}",
+      ".tw-ready-page{border:1px solid var(--tw-border);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:0 10px;min-width:0}",
+      ".tw-ready-page-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px;padding:6px 0;cursor:pointer;font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-primary);list-style:none;min-width:0}",
+      ".tw-ready-page-summary::-webkit-details-marker{display:none}",
+      '.tw-ready-page-summary::before{content:"▸";flex:0 0 auto;font-size:10px;line-height:1;color:var(--dsw-alias-label-secondary);transition:transform .12s ease}',
+      ".tw-ready-page[open]>.tw-ready-page-summary::before{transform:rotate(90deg)}",
+      ".tw-ready-page-label{font-weight:500;min-width:0}",
+      ".tw-ready-page-meta{font-size:11.5px;color:var(--dsw-alias-state-warn-primary);min-width:0}",
+      ".tw-ready-kinds{display:grid;gap:5px;padding:8px 0 9px;border-top:1px solid var(--tw-border);min-width:0}",
+      ".tw-ready-kind{display:grid;gap:3px;padding:6px 8px;border-radius:7px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--tw-border);min-width:0}",
+      ".tw-ready-kind-head{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0}",
+      ".tw-ready-kind-name{font-size:12px;font-weight:500;line-height:1.4;color:var(--dsw-alias-label-primary);min-width:0;overflow-wrap:break-word}",
+      ".tw-ready-kind-stack{font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary);min-width:0;overflow-wrap:break-word}",
+      ".tw-ready-kind-missing{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-state-warn-primary);overflow-wrap:break-word}",
+      "@media (max-width:540px){.tw-ready-page{padding:0 8px}.tw-ready-kind{padding:6px 7px}}",
       ".tw-cfg-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}",
       ".tw-rule-row{display:grid;grid-template-columns:auto 130px minmax(0,1fr) auto;gap:8px;align-items:start;min-width:0}",
       ".tw-llm-proto-grid{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:10px;min-width:0}",
@@ -3966,7 +3984,29 @@ You can let the plugin move the path and save, or continue saving with the curre
     controlnet: "ControlNet",
     upscaler: "超分模型",
     upscalerVae: "超分 VAE",
-    lora: "LoRA"
+    lora: "LoRA",
+    pikaLora: "Pika LoRA",
+    anyflowLora: "AnyFlow 2.0 LoRA",
+    lightx2vLora: "LightX2V 8步 LoRA",
+    pih3Lora: "pi-H3 Overlay LoRA"
+  };
+  var MODEL_ROLE_LABELS_EN = {
+    checkpoint: "Main model",
+    textEncoder: "Text encoder",
+    videoVae: "Video VAE",
+    audioVae: "Audio VAE",
+    imageVae: "Image VAE",
+    dwdAdapter: "DWD Adapter",
+    latentUpscaler: "Latent upscaler",
+    platoKey: "Plato Key",
+    controlnet: "ControlNet",
+    upscaler: "Upscaling model",
+    upscalerVae: "Upscale VAE",
+    lora: "LoRA",
+    pikaLora: "Pika LoRA",
+    anyflowLora: "AnyFlow 2.0 LoRA",
+    lightx2vLora: "LightX2V 8-step LoRA",
+    pih3Lora: "pi-H3 Overlay LoRA"
   };
   var MODEL_SAMPLERS = [
     "",
@@ -11782,6 +11822,51 @@ You can let the plugin move the path and save, or continue saving with the curre
     int8: "推荐 INT8",
     int4: "推荐 INT4/W4A8"
   };
+  function tr(zh, en) {
+    return uiLang === "en" ? en : zh;
+  }
+  __name(tr, "tr");
+  function roleLabel(role) {
+    if (uiLang === "en") return MODEL_ROLE_LABELS_EN[role] || role;
+    return MODEL_ROLE_LABELS[role] || role;
+  }
+  __name(roleLabel, "roleLabel");
+  function readinessKindLabel(kind) {
+    if (uiLang === "en") {
+      if (kind.kindId === "dwd") return "Pi-H3 1.5 (DWD)";
+      if (kind.kindId === "pih3") return "pi-H3 1.5 (LoRA)";
+    }
+    return kind.label;
+  }
+  __name(readinessKindLabel, "readinessKindLabel");
+  function readinessKindMeta(kind) {
+    if (kind.status === "ready") {
+      return {
+        pillClass: "ok",
+        text: tr("已就绪 " + kind.foundCount + "/" + kind.requiredCount, "Ready " + kind.foundCount + "/" + kind.requiredCount)
+      };
+    }
+    if (kind.status === "partial") {
+      return {
+        pillClass: "warn",
+        text: tr("缺 " + kind.missingCount + " 项", "Missing " + kind.missingCount)
+      };
+    }
+    if (kind.status === "unsupported") {
+      return { pillClass: "warn", text: tr("显卡不支持", "Unsupported GPU") };
+    }
+    return { pillClass: "", text: tr("未下载", "Not found") };
+  }
+  __name(readinessKindMeta, "readinessKindMeta");
+  function readinessPagePillClass(page) {
+    const total = Number(page.totalKinds) || 0;
+    const ready = Number(page.readyKinds) || 0;
+    const partial = Number(page.partialKinds) || 0;
+    if (total > 0 && ready === total) return "ok";
+    if (ready > 0 || partial > 0) return "warn";
+    return "";
+  }
+  __name(readinessPagePillClass, "readinessPagePillClass");
   function formatGpuSummary(gpuProfile, lang) {
     if (!gpuProfile || !(gpuProfile.gpuName || gpuProfile.vramGB)) return null;
     const name = gpuProfile.gpuName || "";
@@ -11801,10 +11886,11 @@ You can let the plugin move the path and save, or continue saving with the curre
     return { heading, badge, detail };
   }
   __name(formatGpuSummary, "formatGpuSummary");
-  function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete }) {
+  function ModelConfigHomeModal({ pages, workRunning, busy, onClose, onAdd, onEdit, onActivate, onDuplicate, onDelete, onOpenDownloads }) {
     const [pendingDelete, setPendingDelete] = import_react13.default.useState("");
     const [scanDirs, setScanDirs] = import_react13.default.useState(null);
     const [candidateCounts, setCandidateCounts] = import_react13.default.useState(null);
+    const [readiness, setReadiness] = import_react13.default.useState(null);
     const [gpuProfile, setGpuProfile] = import_react13.default.useState(null);
     const [scanning, setScanning] = import_react13.default.useState(true);
     const [scanFailed, setScanFailed] = import_react13.default.useState(false);
@@ -11829,6 +11915,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         setScanFailed(false);
         setScanDirs(out && out.scanDirs || null);
         setGpuProfile(out && out.gpuProfile || null);
+        setReadiness(out && out.readiness || null);
         const rawCandidates = out && out.candidates || null;
         if (rawCandidates && typeof rawCandidates === "object") {
           const counts = {};
@@ -12050,6 +12137,105 @@ You can let the plugin move the path and save, or continue saving with the curre
       h("div", { className: "tw-scan-note" }, "仅作候选，点下方「＋ 新增版本」或「修改」后选用并保存检查"),
       scanError ? h("div", { className: "tw-scan-error" }, scanError) : null
     );
+    const readinessCard = readiness && Array.isArray(readiness.pages) ? (() => {
+      const summary = readiness.summary || {};
+      const totalKinds = Number(summary.totalKinds) || 0;
+      const readyKinds = Number(summary.readyKinds) || 0;
+      const partialKinds = Number(summary.partialKinds) || 0;
+      const missingKinds = Number(summary.missingKinds) || 0;
+      const unsupportedKinds = Number(summary.unsupportedKinds) || 0;
+      const sep = uiLang === "en" ? ", " : "、";
+      return h(
+        "div",
+        { className: "tw-cfg-section tw-ready-card" },
+        h(
+          "div",
+          { className: "tw-cfg-section-head" },
+          h("div", { className: "tw-cfg-section-title" }, tr("本机模型体检", "Local model checkup")),
+          h(
+            "div",
+            { className: "tw-cfg-section-hint" },
+            tr(
+              "按当前显卡推荐档位检查本机已扫描文件；只提示缺失项，不自动下载。",
+              "Checks scanned files against the GPU-recommended tier; reports gaps only, never downloads."
+            )
+          )
+        ),
+        h(
+          "div",
+          { className: "tw-ready-summary" },
+          h("span", { className: "tw-cfg-pill ok" }, tr("已就绪 ", "Ready ") + readyKinds + "/" + totalKinds),
+          partialKinds > 0 ? h("span", { className: "tw-cfg-pill warn" }, tr("部分就绪 ", "Partial ") + partialKinds) : null,
+          missingKinds > 0 ? h("span", { className: "tw-cfg-pill" }, tr("缺文件 ", "Missing ") + missingKinds) : null,
+          unsupportedKinds > 0 ? h("span", { className: "tw-cfg-pill warn" }, tr("显卡不支持 ", "Unsupported ") + unsupportedKinds) : null,
+          onOpenDownloads ? h("button", {
+            type: "button",
+            className: "tw-file-btn tw-ready-download-btn",
+            onClick: onOpenDownloads
+          }, tr("查看模型下载地址", "Model download links")) : null
+        ),
+        h(
+          "div",
+          { className: "tw-ready-pages" },
+          readiness.pages.map((page) => {
+            const total = Number(page.totalKinds) || 0;
+            const ready = Number(page.readyKinds) || 0;
+            const partial = Number(page.partialKinds) || 0;
+            return h(
+              "details",
+              { key: "ready-page-" + page.pageId, className: "tw-ready-page" },
+              h(
+                "summary",
+                { className: "tw-ready-page-summary" },
+                h("span", { className: "tw-ready-page-label" }, page.label),
+                h(
+                  "span",
+                  { className: "tw-cfg-pill " + readinessPagePillClass(page) },
+                  tr(ready + "/" + total + " 就绪", ready + "/" + total + " ready")
+                ),
+                partial > 0 ? h("span", { className: "tw-ready-page-meta" }, tr(partial + " 种缺文件", partial + " partial")) : null
+              ),
+              h(
+                "div",
+                { className: "tw-ready-kinds" },
+                (page.kinds || []).map((kind) => {
+                  const meta = readinessKindMeta(kind);
+                  const stackLabel = uiLang === "en" ? kind.stackLabelEn || kind.stackLabel : kind.stackLabel;
+                  const missingText = (kind.missingRoles || []).map(roleLabel).join(sep);
+                  return h(
+                    "div",
+                    { key: "ready-kind-" + page.pageId + "-" + kind.kindId, className: "tw-ready-kind" },
+                    h(
+                      "div",
+                      { className: "tw-ready-kind-head" },
+                      h("span", { className: "tw-ready-kind-name" }, readinessKindLabel(kind)),
+                      stackLabel ? h("span", { className: "tw-ready-kind-stack" }, stackLabel) : null,
+                      h("span", { className: "tw-cfg-pill " + meta.pillClass }, meta.text)
+                    ),
+                    missingText ? h(
+                      "div",
+                      { className: "tw-ready-kind-missing" },
+                      tr(
+                        "已扫到 " + kind.foundCount + "/" + kind.requiredCount + " 项；缺少：" + missingText,
+                        "Scanned " + kind.foundCount + "/" + kind.requiredCount + "; missing: " + missingText
+                      )
+                    ) : null
+                  );
+                })
+              )
+            );
+          })
+        ),
+        h(
+          "div",
+          { className: "tw-scan-note" },
+          tr(
+            "体检结果只读；补齐模型或切换目录后点「重新扫描」刷新。",
+            "Read-only checkup; click Rescan after adding files or switching directories."
+          )
+        )
+      );
+    })() : null;
     return h(
       "div",
       {
@@ -12078,7 +12264,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             title: "关闭"
           }, "✕")
         ),
-        h("div", { className: "tw-cfg-body" }, scanBar, MODEL_PAGES.map(pageSection)),
+        h("div", { className: "tw-cfg-body" }, scanBar, readinessCard, MODEL_PAGES.map(pageSection)),
         h(
           "div",
           { className: "tw-cfg-foot" },
@@ -12092,6 +12278,163 @@ You can let the plugin move the path and save, or continue saving with the curre
 
   // src/client/modals/model-config-modal.js
   var import_react15 = __toESM(require_react(), 1);
+
+  // src/server/model-registry.js
+  var KNOWN_TELA_FAMILIES = Object.freeze(["h3", "ideogram4", "relayvsr", "seedvr2"]);
+  var MODEL_PATH_KEYS = Object.freeze([
+    "checkpoint",
+    "lora",
+    "text-encoder",
+    "video-vae",
+    "video-vae-decode",
+    "audio-vae",
+    "image-vae",
+    "vae",
+    "upscaler",
+    "dwd-adapter",
+    "plato-key",
+    "controlnet",
+    "refmod"
+  ]);
+  function baseNameLower(file) {
+    const text = String(file || "").replace(/\\/g, "/");
+    const idx = text.lastIndexOf("/");
+    return (idx >= 0 ? text.slice(idx + 1) : text).toLowerCase();
+  }
+  __name(baseNameLower, "baseNameLower");
+  function parentDirLower(file) {
+    const text = String(file || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const idx = text.lastIndexOf("/");
+    if (idx < 0) return "";
+    const parent = text.slice(0, idx);
+    const pIdx = parent.lastIndexOf("/");
+    return (pIdx >= 0 ? parent.slice(pIdx + 1) : parent).toLowerCase();
+  }
+  __name(parentDirLower, "parentDirLower");
+  function isAnyFlow2File(file) {
+    return /anyflow|any[_-]?flow/.test(String(file || "").toLowerCase());
+  }
+  __name(isAnyFlow2File, "isAnyFlow2File");
+  function isLightX2VFile(file) {
+    return /lightx2v|light[_-]?x2v/.test(String(file || "").toLowerCase());
+  }
+  __name(isLightX2VFile, "isLightX2VFile");
+  function isPiH3OverlayFile(file) {
+    const base = baseNameLower(file);
+    const parent = parentDirLower(file);
+    if (/pi[_-]?h3/.test(base) && !/dwd/.test(base)) return true;
+    if (/pi[_-]?h3/.test(parent) && !/dwd/.test(base)) return true;
+    return false;
+  }
+  __name(isPiH3OverlayFile, "isPiH3OverlayFile");
+  function isPikaFile(file) {
+    return /pika/i.test(baseNameLower(file));
+  }
+  __name(isPikaFile, "isPikaFile");
+  function requiredLoraRole(pageId, kind, latentRecipe) {
+    if (pageId !== "fl" && pageId !== "ref") return "";
+    if (kind === "pika" || kind === "latent" && String(latentRecipe || "") === "pika") return "pikaLora";
+    if (kind === "anyflow2") return "anyflowLora";
+    if (pageId === "fl" && kind === "lightx2v") return "lightx2vLora";
+    if (pageId === "fl" && kind === "pih3") return "pih3Lora";
+    return "";
+  }
+  __name(requiredLoraRole, "requiredLoraRole");
+  function loraRoleMatches(role, file) {
+    if (role === "pikaLora") return isPikaFile(file);
+    if (role === "anyflowLora") return isAnyFlow2File(file);
+    if (role === "lightx2vLora") return isLightX2VFile(file);
+    if (role === "pih3Lora") return isPiH3OverlayFile(file);
+    return false;
+  }
+  __name(loraRoleMatches, "loraRoleMatches");
+  function isIdeogramKind(pageId, kind) {
+    return (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && kind === "ideogram4";
+  }
+  __name(isIdeogramKind, "isIdeogramKind");
+  function detectPrecisionTier(file) {
+    const name = baseNameLower(file);
+    if (!name) return "";
+    if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return "nvfp4";
+    if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return "int4";
+    if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return "int8";
+    if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return "bf16";
+    return "";
+  }
+  __name(detectPrecisionTier, "detectPrecisionTier");
+  function isUnsupportedComfyImageNvfp4(file) {
+    const name = baseNameLower(file);
+    if (!name) return false;
+    const isImage = /h3[_-]?image|image[_-]?h3/.test(name);
+    const isNvfp4 = detectPrecisionTier(name) === "nvfp4";
+    if (!isImage || !isNvfp4) return false;
+    if (name === "minimax-h3-image-nvfp4.safetensors") return false;
+    if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false;
+    return /pruned|comfy/.test(name);
+  }
+  __name(isUnsupportedComfyImageNvfp4, "isUnsupportedComfyImageNvfp4");
+
+  // src/client/model-stack-autofill.js
+  function missingRequiredLoraRole(pageId, draft, loras) {
+    if (!draft) return "";
+    const role = requiredLoraRole(pageId, draft.kind, draft.latentRecipe);
+    if (!role) return "";
+    const present = (Array.isArray(loras) ? loras : []).some((row) => row && loraRoleMatches(role, row.path || row.name || ""));
+    return present ? "" : role;
+  }
+  __name(missingRequiredLoraRole, "missingRequiredLoraRole");
+  function stackHasFiles(stack) {
+    if (!stack) return false;
+    if (Number(stack.foundCount) > 0) return true;
+    return Object.values(stack.files || {}).some((value) => Boolean(String(value || "").trim()));
+  }
+  __name(stackHasFiles, "stackHasFiles");
+  function stackFillRank(stack) {
+    return stack.ready ? 2 : stack.partial ? 1 : 0;
+  }
+  __name(stackFillRank, "stackFillRank");
+  function pickAutoFillStack(stacks) {
+    const usable = (Array.isArray(stacks) ? stacks : []).filter((stack) => stack && stack.supported && stackHasFiles(stack));
+    if (!usable.length) return null;
+    const pickBest = /* @__PURE__ */ __name((list) => list.slice().sort((a, b) => stackFillRank(b) - stackFillRank(a))[0] || null, "pickBest");
+    return pickBest(usable.filter((stack) => stack.recommended)) || pickBest(usable);
+  }
+  __name(pickAutoFillStack, "pickAutoFillStack");
+  function buildAutoFilledDraft(draft, stack, pageId) {
+    if (!draft || !stack) return { draft, addedLora: null, filledRoles: [], missingLora: "" };
+    const kind = pageId === "upscale" && stack.kind ? stack.kind : draft.kind;
+    const files = Object.assign({}, draft.files || {});
+    const filledRoles = [];
+    for (const [role, rawPath] of Object.entries(stack.files || {})) {
+      const nextPath = String(rawPath || "").trim();
+      if (!nextPath) continue;
+      if (String(files[role] || "").trim()) continue;
+      files[role] = nextPath;
+      filledRoles.push(role);
+    }
+    const needsRecommendedLora = kind === "pika" || kind === "anyflow2" || kind === "lightx2v" || kind === "pih3" || kind === "latent" && String(draft.latentRecipe || "") === "pika";
+    let loras = Array.isArray(draft.loras) ? draft.loras.map((row) => Object.assign({}, row)) : [];
+    let addedLora = null;
+    if (stack.recommendedLora && (needsRecommendedLora || pageId === "repaint") && !loras.some((row) => row && row.path)) {
+      addedLora = {
+        path: stack.recommendedLora.path,
+        strength: stack.recommendedLora.strength ?? 1,
+        apply: stack.recommendedLora.apply || stack.loraApply || "fold"
+      };
+      loras = [addedLora];
+    }
+    const nextDraft = Object.assign({}, draft, { kind, files, loras });
+    const missingLora = missingRequiredLoraRole(pageId, nextDraft, loras);
+    const changed = filledRoles.length > 0 || addedLora !== null || kind !== draft.kind;
+    if (!changed) return { draft, addedLora: null, filledRoles, missingLora };
+    return {
+      draft: nextDraft,
+      addedLora: addedLora ? Object.assign({}, addedLora) : null,
+      filledRoles,
+      missingLora
+    };
+  }
+  __name(buildAutoFilledDraft, "buildAutoFilledDraft");
 
   // engine-settings.js
   var IMAGE_OUTPUT_FORMATS = ["png", "jpeg", "webp"];
@@ -12925,55 +13268,6 @@ You can let the plugin move the path and save, or continue saving with the curre
   // src/client/components/ecology-controls.js
   var import_react14 = __toESM(require_react(), 1);
 
-  // src/server/model-registry.js
-  var KNOWN_TELA_FAMILIES = Object.freeze(["h3", "ideogram4", "relayvsr", "seedvr2"]);
-  var MODEL_PATH_KEYS = Object.freeze([
-    "checkpoint",
-    "lora",
-    "text-encoder",
-    "video-vae",
-    "video-vae-decode",
-    "audio-vae",
-    "image-vae",
-    "vae",
-    "upscaler",
-    "dwd-adapter",
-    "plato-key",
-    "controlnet",
-    "refmod"
-  ]);
-  function baseNameLower(file) {
-    const text = String(file || "").replace(/\\/g, "/");
-    const idx = text.lastIndexOf("/");
-    return (idx >= 0 ? text.slice(idx + 1) : text).toLowerCase();
-  }
-  __name(baseNameLower, "baseNameLower");
-  function isIdeogramKind(pageId, kind) {
-    return (pageId === "image" || pageId === "imgedit" || pageId === "repaint") && kind === "ideogram4";
-  }
-  __name(isIdeogramKind, "isIdeogramKind");
-  function detectPrecisionTier(file) {
-    const name = baseNameLower(file);
-    if (!name) return "";
-    if (/(?:^|[^a-z0-9])nvfp4(?:[_-]?awq|a8)?(?:[^a-z0-9]|$)/.test(name)) return "nvfp4";
-    if (/(?:^|[^a-z0-9])(?:int4|w4a8|w4a4)(?:[^a-z0-9]|$)/.test(name)) return "int4";
-    if (/(?:^|[^a-z0-9])int8(?:[_-]?convrot)?(?:[^a-z0-9]|$)/.test(name)) return "int8";
-    if (/(?:^|[^a-z0-9])(?:bf16|fp16|f16)(?:[^a-z0-9]|$)/.test(name)) return "bf16";
-    return "";
-  }
-  __name(detectPrecisionTier, "detectPrecisionTier");
-  function isUnsupportedComfyImageNvfp4(file) {
-    const name = baseNameLower(file);
-    if (!name) return false;
-    const isImage = /h3[_-]?image|image[_-]?h3/.test(name);
-    const isNvfp4 = detectPrecisionTier(name) === "nvfp4";
-    if (!isImage || !isNvfp4) return false;
-    if (name === "minimax-h3-image-nvfp4.safetensors") return false;
-    if (/sfumato|tela/.test(name) && !/comfy|pruned/.test(name)) return false;
-    return /pruned|comfy/.test(name);
-  }
-  __name(isUnsupportedComfyImageNvfp4, "isUnsupportedComfyImageNvfp4");
-
   // src/server/ecology-rules.js
   var REFMOD_RETENTION_PRESETS = [
     "fully_preserved",
@@ -13653,6 +13947,11 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(listPassThroughParamKeys, "listPassThroughParamKeys");
 
   // src/client/modals/model-config-modal.js
+  function roleLabel2(role) {
+    if (uiLang === "en") return MODEL_ROLE_LABELS_EN[role] || role;
+    return MODEL_ROLE_LABELS[role] || role;
+  }
+  __name(roleLabel2, "roleLabel");
   function ModelConfigModal({ initialPageId, initialVersionId, startNew, startKind, workRunning, fromHome, onClose, onChanged, onSaved }) {
     const [pageId, setPageId] = import_react15.default.useState(initialPageId || "fl");
     const [data, setData] = import_react15.default.useState(null);
@@ -13830,6 +14129,61 @@ You can let the plugin move the path and save, or continue saving with the curre
       return true;
     }
     __name(loadExistingVersion, "loadExistingVersion");
+    function autoFillNoteFor(stack, addedLora, missingLora) {
+      const stackLabel = uiLang === "en" ? stack.labelEn || stack.label : stack.label;
+      const sep = uiLang === "en" ? ", " : "、";
+      const missingLabels = (stack.missingRoles || []).map(roleLabel2);
+      if (missingLora) {
+        const loraLabel = roleLabel2(missingLora);
+        if (!missingLabels.includes(loraLabel)) missingLabels.push(loraLabel);
+      }
+      const found = Number(stack.foundCount) || 0;
+      const total = Number(stack.requiredCount) || 0;
+      const withLora = /* @__PURE__ */ __name((text) => {
+        if (!addedLora) return text;
+        const name = pathName(addedLora.path);
+        return uiLang === "en" ? text.replace(/\.$/, "") + "; added LoRA " + name + "." : text.replace(/。$/, "") + "；已自动填入 LoRA " + name + "。";
+      }, "withLora");
+      if (stack.recommended) {
+        if (stack.ready && !missingLora) {
+          return withLora(uiLang === "en" ? `Auto-filled the GPU-recommended "${stackLabel}" stack (${found}/${total}). You can save & check now.` : `已按本机显卡推荐自动填入「${stackLabel}」套组（${found}/${total} 项），可直接保存并检查。`);
+        }
+        if (stack.ready) {
+          return withLora(uiLang === "en" ? `Auto-filled the GPU-recommended "${stackLabel}" stack (${found}/${total}); still missing: ${missingLabels.join(sep)} (add it manually or see Model downloads).` : `已按本机显卡推荐自动填入「${stackLabel}」套组（${found}/${total} 项）；仍缺少：${missingLabels.join(sep)}（可手动添加或查看模型下载地址）。`);
+        }
+        if (stack.partial) {
+          return withLora(uiLang === "en" ? `Auto-filled ${found}/${total} local item(s) for the GPU-recommended "${stackLabel}" stack; missing: ${missingLabels.join(sep)} (pick manually or see Model downloads).` : `已按本机显卡推荐自动填入「${stackLabel}」套组本地已有的 ${found}/${total} 项；仍缺少：${missingLabels.join(sep)}（可手动选择或查看模型下载地址）。`);
+        }
+      }
+      if (stack.ready && !missingLora) {
+        return withLora(uiLang === "en" ? `GPU-recommended tier was not found locally; filled the available "${stackLabel}" stack (${found}/${total}).` : `本机未扫到显卡推荐档位，已填入可用的「${stackLabel}」套组（${found}/${total} 项）。`);
+      }
+      if (stack.ready) {
+        return withLora(uiLang === "en" ? `GPU-recommended tier was not found locally; filled the available "${stackLabel}" stack (${found}/${total}); still missing: ${missingLabels.join(sep)}.` : `本机未扫到显卡推荐档位，已填入可用的「${stackLabel}」套组（${found}/${total} 项）；仍缺少：${missingLabels.join(sep)}。`);
+      }
+      return withLora(uiLang === "en" ? `GPU-recommended tier was not found locally; filled ${found}/${total} local item(s) from the "${stackLabel}" stack; missing: ${missingLabels.join(sep)}.` : `本机未扫到显卡推荐档位，已填入「${stackLabel}」套组本地已有的 ${found}/${total} 项；仍缺少：${missingLabels.join(sep)}。`);
+    }
+    __name(autoFillNoteFor, "autoFillNoteFor");
+    function autoFillNewDraft(pageData, freshDraft, targetPageId) {
+      const stacks = pageData && pageData.recommendedStacksByKind && pageData.recommendedStacksByKind[freshDraft.kind] || [];
+      const stack = pickAutoFillStack(stacks);
+      if (!stack) {
+        const hasAnyFiles = stacks.some((item2) => item2 && item2.supported && Number(item2.foundCount) > 0);
+        const note = hasAnyFiles ? "" : uiLang === "en" ? "No scanned files matched the recommended stack; pick files manually or see Model downloads." : "本机未扫到推荐套组文件，可手动选择或到模型下载页查看。";
+        return { draft: freshDraft, note };
+      }
+      const auto = buildAutoFilledDraft(freshDraft, stack, targetPageId);
+      let nextDraft = auto.draft;
+      if (!String(nextDraft.name || "").trim()) {
+        const suggestedName = suggestedNameForKind(nextDraft.kind, stack.tier, stack.label, pageData, targetPageId);
+        if (suggestedName) {
+          nextDraft = Object.assign({}, nextDraft, { name: suggestedName });
+          autoFilledRef.current = { name: suggestedName, tier: String(stack.tier || "").trim() };
+        }
+      }
+      return { draft: nextDraft, note: autoFillNoteFor(stack, auto.addedLora, auto.missingLora) };
+    }
+    __name(autoFillNewDraft, "autoFillNewDraft");
     async function fetchPage(targetPage, selection) {
       const seq = ++seqRef.current;
       lastSelectionRef.current = selection || { mode: "existing", versionId: "" };
@@ -13847,8 +14201,11 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (selection && selection.mode === "new") {
           const requestedKind = (payload.kinds || []).find((item2) => item2.id === selection.kind);
           const kind = requestedKind ? selection.kind : payload.kinds && payload.kinds[0] && payload.kinds[0].id || "standard";
-          setDraft(makeNewDraft(payload, kind, targetPage));
+          const fresh = makeNewDraft(payload, kind, targetPage);
+          const auto = autoFillNewDraft(payload, fresh, targetPage);
+          setDraft(auto.draft);
           setValidation(null);
+          if (auto.note) setPairingNote(auto.note);
           autoActivateRef.current = true;
         } else {
           autoActivateRef.current = false;
@@ -13893,9 +14250,12 @@ You can let the plugin move the path and save, or continue saving with the curre
       runWithDiscard(() => {
         const kind = data.kinds && data.kinds[0] && data.kinds[0].id || "standard";
         autoActivateRef.current = true;
-        setDraft(makeNewDraft(data, kind, pageId));
-        setValidation(null);
+        const fresh = makeNewDraft(data, kind, pageId);
         resetTransient();
+        const auto = autoFillNewDraft(data, fresh, pageId);
+        setDraft(auto.draft);
+        setValidation(null);
+        if (auto.note) setPairingNote(auto.note);
       });
     }
     __name(selectNewVersion, "selectNewVersion");
@@ -13996,9 +14356,9 @@ You can let the plugin move the path and save, or continue saving with the curre
       }
     }
     __name(autoPairAfterCheckpoint, "autoPairAfterCheckpoint");
-    function suggestedNameForKind(targetKind, tier, label) {
-      const baseName2 = String(data && data.defaults && data.defaults[targetKind] && data.defaults[targetKind].name || "").trim();
-      if (pageId === "upscale") return baseName2 || String(label || "").trim();
+    function suggestedNameForKind(targetKind, tier, label, pageData = data, targetPageId = pageId) {
+      const baseName2 = String(pageData && pageData.defaults && pageData.defaults[targetKind] && pageData.defaults[targetKind].name || "").trim();
+      if (targetPageId === "upscale" || pageId === "upscale") return baseName2 || String(label || "").trim();
       if (!baseName2) return "";
       const tierText = String(tier || "").trim().toUpperCase();
       return tierText ? baseName2 + " (" + tierText + ")" : baseName2;
@@ -14044,12 +14404,17 @@ You can let the plugin move the path and save, or continue saving with the curre
       touch(nextDraft);
       setLiveRanked(null);
       const stackLabel = uiLang === "en" ? stack.labelEn || stack.label : stack.label;
-      const missingLabels = (stack.missingRoles || []).map((r) => MODEL_ROLE_LABELS[r] || r);
+      const missingLabels = (stack.missingRoles || []).map(roleLabel2);
+      const missingLora = missingRequiredLoraRole(pageId, nextDraft, loras);
+      if (missingLora) {
+        const loraLabel = roleLabel2(missingLora);
+        if (!missingLabels.includes(loraLabel)) missingLabels.push(loraLabel);
+      }
       const listSep = uiLang === "en" ? ", " : "、";
       if (missingLabels.length) {
-        setPairingNote("已填入「" + stackLabel + "」本地已扫描到的 " + filledRoles.length + " 项；仍缺少：" + missingLabels.join(listSep) + "（可手动选择或查看模型下载文档）。");
+        setPairingNote(uiLang === "en" ? `Filled ${filledRoles.length} local item(s) from "${stackLabel}"; still missing: ${missingLabels.join(listSep)} (pick manually or see Model downloads).` : "已填入「" + stackLabel + "」本地已扫描到的 " + filledRoles.length + " 项；仍缺少：" + missingLabels.join(listSep) + "（可手动选择或查看模型下载文档）。");
       } else {
-        setPairingNote("已一键填入「" + stackLabel + "」完整推荐套组，可直接点击「保存并检查」。");
+        setPairingNote(uiLang === "en" ? `Applied the complete "${stackLabel}" stack. You can click Save & check.` : "已一键填入「" + stackLabel + "」完整推荐套组，可直接点击「保存并检查」。");
       }
     }
     __name(applyRecommendedStack, "applyRecommendedStack");
@@ -23466,7 +23831,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   __name(formatHistoryKindLabel, "formatHistoryKindLabel");
   function MetaDetailModal({ item: item2, onClose, onPlay, onZoom, onReveal, flash }) {
     const en = uiLang === "en";
-    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const tr2 = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const [fullRecord, setFullRecord] = import_react23.default.useState(null);
     const [loading, setLoading] = import_react23.default.useState(false);
     const seqRef = import_react23.default.useRef(0);
@@ -23514,21 +23879,21 @@ You can let the plugin move the path and save, or continue saving with the curre
     const sizeText = merged.width && merged.height ? merged.width + "×" + merged.height : merged.size ? String(merged.size).replace("x", "×") : "";
     const params = merged.params || {};
     const facts = [
-      [tr("类型", "Type"), formatHistoryKindLabel(kind, merged.mode, en)],
-      [tr("状态", "Status"), STATUS_LABELS[status] ? en ? STATUS_LABELS[status].en : STATUS_LABELS[status].zh : status, statusTone],
-      elapsedText ? [tr("生成耗时", "Gen time"), elapsedText, c.brand] : null,
-      merged.model ? [tr("模型版本", "Model"), merged.model + (merged.modelKind ? " (" + merged.modelKind + ")" : "")] : null,
-      merged.checkpoint ? [tr("权重文件", "Checkpoint"), merged.checkpoint] : null,
-      sizeText ? [tr("分辨率", "Resolution"), sizeText] : null,
-      merged.frames ? [tr("帧数", "Frames"), String(merged.frames)] : null,
-      merged.seconds ? [tr("视频时长", "Clip length"), Number(merged.seconds).toFixed(2) + (en ? "s" : " 秒")] : null,
-      merged.seed !== void 0 && merged.seed !== null && merged.seed !== "" ? [tr("种子", "Seed"), String(merged.seed) + (merged.seedRandom ? en ? " (random)" : "（随机）" : "")] : null,
-      merged.bytes ? [tr("文件大小", "Size"), merged.bytes >= 1048576 ? (merged.bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(merged.bytes / 1024)) + " KB"] : null,
-      merged.startedAt ? [tr("开始时间", "Started"), formatFullTime(merged.startedAt, uiLang)] : null,
-      merged.completedAt ? [tr("完成时间", "Completed"), formatFullTime(merged.completedAt, uiLang)] : null,
-      merged.savedAt && merged.savedAt !== merged.completedAt ? [tr("保存时间", "Saved"), formatFullTime(merged.savedAt, uiLang)] : null,
-      merged.source ? [tr("来源", "Source"), merged.source] : null,
-      merged.file ? [tr("文件名", "File"), merged.file] : null
+      [tr2("类型", "Type"), formatHistoryKindLabel(kind, merged.mode, en)],
+      [tr2("状态", "Status"), STATUS_LABELS[status] ? en ? STATUS_LABELS[status].en : STATUS_LABELS[status].zh : status, statusTone],
+      elapsedText ? [tr2("生成耗时", "Gen time"), elapsedText, c.brand] : null,
+      merged.model ? [tr2("模型版本", "Model"), merged.model + (merged.modelKind ? " (" + merged.modelKind + ")" : "")] : null,
+      merged.checkpoint ? [tr2("权重文件", "Checkpoint"), merged.checkpoint] : null,
+      sizeText ? [tr2("分辨率", "Resolution"), sizeText] : null,
+      merged.frames ? [tr2("帧数", "Frames"), String(merged.frames)] : null,
+      merged.seconds ? [tr2("视频时长", "Clip length"), Number(merged.seconds).toFixed(2) + (en ? "s" : " 秒")] : null,
+      merged.seed !== void 0 && merged.seed !== null && merged.seed !== "" ? [tr2("种子", "Seed"), String(merged.seed) + (merged.seedRandom ? en ? " (random)" : "（随机）" : "")] : null,
+      merged.bytes ? [tr2("文件大小", "Size"), merged.bytes >= 1048576 ? (merged.bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(merged.bytes / 1024)) + " KB"] : null,
+      merged.startedAt ? [tr2("开始时间", "Started"), formatFullTime(merged.startedAt, uiLang)] : null,
+      merged.completedAt ? [tr2("完成时间", "Completed"), formatFullTime(merged.completedAt, uiLang)] : null,
+      merged.savedAt && merged.savedAt !== merged.completedAt ? [tr2("保存时间", "Saved"), formatFullTime(merged.savedAt, uiLang)] : null,
+      merged.source ? [tr2("来源", "Source"), merged.source] : null,
+      merged.file ? [tr2("文件名", "File"), merged.file] : null
     ].filter(Boolean);
     const paramRows = [
       params.steps ? ["steps", String(params.steps)] : null,
@@ -23536,30 +23901,30 @@ You can let the plugin move the path and save, or continue saving with the curre
       params.sampler ? ["sampler", String(params.sampler)] : null,
       params.cfg !== void 0 ? ["cfg", String(params.cfg)] : null,
       params.shift ? ["shift", String(params.shift)] : null,
-      params.scheduleMode ? [tr("调度模式", "Schedule"), String(params.scheduleMode)] : null,
-      params.latentPlan ? [tr("二采步数", "Latent plan"), String(params.latentPlan)] : null,
-      params.latentSpec ? [tr("二采参数", "Latent spec"), String(params.latentSpec)] : null,
-      params.audioMode ? [tr("音频模式", "Audio mode"), String(params.audioMode)] : null,
-      params.denoise !== void 0 || merged.denoise !== void 0 ? [tr("降噪", "Denoise"), String(params.denoise !== void 0 ? params.denoise : merged.denoise)] : null,
-      params.maskUsed ? [tr("遮罩", "Mask"), tr("已使用", "Used") + (params.maskGrow ? " · " + tr("扩张 ", "grow ") + params.maskGrow : "") + (params.maskFeather ? " · " + tr("羽化 ", "feather ") + params.maskFeather : "") + (params.maskInvert ? " · " + tr("反选", "invert") : "")] : null,
-      params.facefix ? ["facefix", tr("开启", "On")] : null,
-      params.snapback !== void 0 ? ["snapback", params.snapback ? tr("开启", "On") : tr("关闭", "Off")] : null,
-      params.refCount ? [tr("参考素材数", "Ref count"), String(params.refCount)] : null,
-      params.audioRefCount ? [tr("参考音频数", "Audio refs"), String(params.audioRefCount)] : null,
+      params.scheduleMode ? [tr2("调度模式", "Schedule"), String(params.scheduleMode)] : null,
+      params.latentPlan ? [tr2("二采步数", "Latent plan"), String(params.latentPlan)] : null,
+      params.latentSpec ? [tr2("二采参数", "Latent spec"), String(params.latentSpec)] : null,
+      params.audioMode ? [tr2("音频模式", "Audio mode"), String(params.audioMode)] : null,
+      params.denoise !== void 0 || merged.denoise !== void 0 ? [tr2("降噪", "Denoise"), String(params.denoise !== void 0 ? params.denoise : merged.denoise)] : null,
+      params.maskUsed ? [tr2("遮罩", "Mask"), tr2("已使用", "Used") + (params.maskGrow ? " · " + tr2("扩张 ", "grow ") + params.maskGrow : "") + (params.maskFeather ? " · " + tr2("羽化 ", "feather ") + params.maskFeather : "") + (params.maskInvert ? " · " + tr2("反选", "invert") : "")] : null,
+      params.facefix ? ["facefix", tr2("开启", "On")] : null,
+      params.snapback !== void 0 ? ["snapback", params.snapback ? tr2("开启", "On") : tr2("关闭", "Off")] : null,
+      params.refCount ? [tr2("参考素材数", "Ref count"), String(params.refCount)] : null,
+      params.audioRefCount ? [tr2("参考音频数", "Audio refs"), String(params.audioRefCount)] : null,
       params.pins ? ["pins", String(params.pins)] : null,
-      params.scale || merged.scale ? [tr("超分倍率", "Scale"), "×" + (params.scale || merged.scale)] : null,
-      params.clipCount || merged.clipCount ? [tr("分段数", "Clips"), String(params.clipCount || merged.clipCount)] : null,
-      params.concatMode || merged.concatMode ? [tr("拼接方式", "Merge mode"), String(params.concatMode || merged.concatMode)] : null,
+      params.scale || merged.scale ? [tr2("超分倍率", "Scale"), "×" + (params.scale || merged.scale)] : null,
+      params.clipCount || merged.clipCount ? [tr2("分段数", "Clips"), String(params.clipCount || merged.clipCount)] : null,
+      params.concatMode || merged.concatMode ? [tr2("拼接方式", "Merge mode"), String(params.concatMode || merged.concatMode)] : null,
       Array.isArray(params.loras) && params.loras.length ? ["LoRA", params.loras.map((l) => l.name + " (" + l.strength + ", " + l.apply + ")").join("\n")] : null
     ].filter(Boolean);
     const clipList = Array.isArray(params.clips) && params.clips.length ? params.clips : Array.isArray(merged.clips) ? merged.clips : [];
     const copyText = /* @__PURE__ */ __name((text, label) => {
       if (!text) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => flash && flash(tr("已复制", "Copied ") + label, c.ok)).catch(() => flash && flash(tr("复制失败", "Copy failed"), c.error));
+        navigator.clipboard.writeText(text).then(() => flash && flash(tr2("已复制", "Copied ") + label, c.ok)).catch(() => flash && flash(tr2("复制失败", "Copy failed"), c.error));
         return;
       }
-      if (flash) flash(tr("当前环境不支持自动复制", "Clipboard copy is unavailable here"), c.warn);
+      if (flash) flash(tr2("当前环境不支持自动复制", "Clipboard copy is unavailable here"), c.warn);
     }, "copyText");
     const hasFile = Boolean(merged.path) && merged.fileExists !== false;
     const canOpenImage = hasFile && (kind === "image" || kind === "upscale" && /\.(?:png|jpe?g|webp)$/i.test(merged.path || merged.file || ""));
@@ -23569,7 +23934,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       {
         role: "dialog",
         "aria-modal": "true",
-        "aria-label": tr("生成详情", "Generation details"),
+        "aria-label": tr2("生成详情", "Generation details"),
         onClick: onClose,
         style: {
           position: "fixed",
@@ -23622,13 +23987,13 @@ You can let the plugin move the path and save, or continue saving with the curre
               whiteSpace: "nowrap"
             },
             title: merged.name || merged.file || ""
-          }, merged.name || merged.file || tr("生成详情", "Generation details")),
+          }, merged.name || merged.file || tr2("生成详情", "Generation details")),
           h("button", {
             type: "button",
             onClick: onClose,
             className: "tw-file-btn",
             style: { padding: "4px 10px", fontSize: 12 }
-          }, tr("关闭", "Close"))
+          }, tr2("关闭", "Close"))
         ),
         h(
           "div",
@@ -23673,14 +24038,14 @@ You can let the plugin move the path and save, or continue saving with the curre
               h(
                 "span",
                 { style: { fontSize: 12, fontWeight: 600, color: c.text } },
-                tr("提示词", "Prompt") + (loading ? tr("（加载完整内容…）", " (loading full prompt…)") : "")
+                tr2("提示词", "Prompt") + (loading ? tr2("（加载完整内容…）", " (loading full prompt…)") : "")
               ),
               promptText ? h("button", {
                 type: "button",
                 className: "tw-file-btn",
-                onClick: /* @__PURE__ */ __name(() => copyText(promptText, tr("提示词", "prompt")), "onClick"),
+                onClick: /* @__PURE__ */ __name(() => copyText(promptText, tr2("提示词", "prompt")), "onClick"),
                 style: { padding: "2px 8px", fontSize: 11, marginLeft: "auto" }
-              }, tr("复制提示词", "Copy prompt")) : null
+              }, tr2("复制提示词", "Copy prompt")) : null
             ),
             h("pre", {
               style: {
@@ -23703,7 +24068,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           paramRows.length ? h(
             "div",
             { style: { display: "grid", gap: 6 } },
-            h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, tr("生成参数", "Parameters")),
+            h("div", { style: { fontSize: 12, fontWeight: 600, color: c.text } }, tr2("生成参数", "Parameters")),
             h("div", {
               style: {
                 display: "grid",
@@ -23729,7 +24094,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "div",
               { style: { fontSize: 12, fontWeight: 600, color: c.text } },
-              tr("合并片段（" + clipList.length + "）", "Merged clips (" + clipList.length + ")")
+              tr2("合并片段（" + clipList.length + "）", "Merged clips (" + clipList.length + ")")
             ),
             h("div", {
               style: {
@@ -23762,9 +24127,9 @@ You can let the plugin move the path and save, or continue saving with the curre
           merged.seed !== void 0 && merged.seed !== null && merged.seed !== "" ? h("button", {
             type: "button",
             className: "tw-file-btn",
-            onClick: /* @__PURE__ */ __name(() => copyText(String(merged.seed), tr("种子", "seed")), "onClick"),
+            onClick: /* @__PURE__ */ __name(() => copyText(String(merged.seed), tr2("种子", "seed")), "onClick"),
             style: { padding: "5px 11px", fontSize: 12 }
-          }, tr("复制种子", "Copy seed")) : null,
+          }, tr2("复制种子", "Copy seed")) : null,
           canOpenImage && merged.path && onZoom ? h("button", {
             type: "button",
             className: "tw-file-btn",
@@ -23773,7 +24138,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               onZoom({ path: merged.path });
             }, "onClick"),
             style: { padding: "5px 11px", fontSize: 12 }
-          }, tr("查看图片", "View image")) : null,
+          }, tr2("查看图片", "View image")) : null,
           canPlayVideo && onPlay ? h("button", {
             type: "button",
             className: "tw-file-btn",
@@ -23787,20 +24152,20 @@ You can let the plugin move the path and save, or continue saving with the curre
               });
             }, "onClick"),
             style: { padding: "5px 11px", fontSize: 12 }
-          }, tr("播放视频", "Play video")) : null,
+          }, tr2("播放视频", "Play video")) : null,
           hasFile && onReveal ? h("button", {
             type: "button",
             className: "tw-file-btn",
             onClick: /* @__PURE__ */ __name(() => onReveal(merged.path), "onClick"),
             style: { padding: "5px 11px", fontSize: 12 }
-          }, tr("打开所在文件夹", "Open folder")) : null,
+          }, tr2("打开所在文件夹", "Open folder")) : null,
           h("div", { style: { flex: 1 } }),
           h("button", {
             type: "button",
             className: "tw-file-btn",
             onClick: onClose,
             style: { padding: "5px 14px", fontSize: 12 }
-          }, tr("关闭", "Close"))
+          }, tr2("关闭", "Close"))
         )
       )
     );
@@ -23811,7 +24176,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   function HistoryTabView(ctx) {
     const { flash, run, setMetaDetail, setPlaying, setZoom, historyRefreshTick } = ctx;
     const en = uiLang === "en";
-    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const tr2 = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const [items, setItems] = import_react24.default.useState(null);
     const [summary, setSummary] = import_react24.default.useState(null);
     const [page, setPage] = import_react24.default.useState(1);
@@ -23872,13 +24237,13 @@ You can let the plugin move the path and save, or continue saving with the curre
     const deleteOne = /* @__PURE__ */ __name((id) => run(async () => {
       await call("POST", "/history/delete", { id });
       loadHistory(page, kindFilter, statusFilter, query);
-      flash(tr("已删除该条记录", "History entry deleted"), c.ok);
+      flash(tr2("已删除该条记录", "History entry deleted"), c.ok);
     }), "deleteOne");
     const clearCurrent = /* @__PURE__ */ __name(() => run(async () => {
       setClearConfirm(false);
       const out = await call("POST", "/history/clear", { kind: kindFilter });
       loadHistory(1, kindFilter, statusFilter, query);
-      flash(tr("已清空 " + (out.removed || 0) + " 条历史记录", "Cleared " + (out.removed || 0) + " history record(s)"), c.ok);
+      flash(tr2("已清空 " + (out.removed || 0) + " 条历史记录", "Cleared " + (out.removed || 0) + " history record(s)"), c.ok);
     }), "clearCurrent");
     const pillStyle = /* @__PURE__ */ __name((active) => ({
       padding: "4px 10px",
@@ -23893,7 +24258,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }), "pillStyle");
     const avgChips = [];
     if (summary && summary.byKind) {
-      const order = [["video", tr("视频", "Video")], ["image", tr("图片", "Image")], ["long-video", tr("长视频", "Long")], ["upscale", tr("超分", "Upscale")]];
+      const order = [["video", tr2("视频", "Video")], ["image", tr2("图片", "Image")], ["long-video", tr2("长视频", "Long")], ["upscale", tr2("超分", "Upscale")]];
       for (const [k, label] of order) {
         const bucket = summary.byKind[k];
         if (bucket && bucket.avgElapsedS !== null && bucket.avgElapsedS !== void 0) {
@@ -23920,12 +24285,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { style: { fontSize: 13, fontWeight: 600, color: c.text } },
-          tr("生成历史（" + pageInfo.total + "）", "History (" + pageInfo.total + ")")
+          tr2("生成历史（" + pageInfo.total + "）", "History (" + pageInfo.total + ")")
         ),
         summary ? h(
           "span",
           { style: { fontSize: 11.5, color: c.text2 } },
-          tr(
+          tr2(
             "完成 " + summary.completed + " · 失败 " + summary.failed + (summary.cancelled ? " · 取消 " + summary.cancelled : ""),
             summary.completed + " done · " + summary.failed + " failed" + (summary.cancelled ? " · " + summary.cancelled + " canceled" : "")
           )
@@ -23947,7 +24312,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           className: "tw-file-btn",
           onClick: /* @__PURE__ */ __name(() => loadHistory(page, kindFilter, statusFilter, query), "onClick"),
           style: { padding: "4px 10px", fontSize: 12 }
-        }, tr("刷新", "Refresh")),
+        }, tr2("刷新", "Refresh")),
         clearConfirm ? h(
           "div",
           { style: { display: "inline-flex", gap: 6, alignItems: "center" } },
@@ -23963,13 +24328,13 @@ You can let the plugin move the path and save, or continue saving with the curre
               background: c.error,
               color: "#fff"
             }
-          }, tr("确认清空", "Confirm clear")),
+          }, tr2("确认清空", "Confirm clear")),
           h("button", {
             type: "button",
             className: "tw-file-btn",
             onClick: /* @__PURE__ */ __name(() => setClearConfirm(false), "onClick"),
             style: { padding: "4px 10px", fontSize: 12 }
-          }, tr("取消", "Cancel"))
+          }, tr2("取消", "Cancel"))
         ) : (() => {
           const clearCount = !summary ? 0 : kindFilter === "all" ? summary.total || 0 : summary.byKind && summary.byKind[kindFilter] && summary.byKind[kindFilter].count || 0;
           return h("button", {
@@ -23986,7 +24351,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               background: "transparent",
               color: c.error
             }
-          }, kindFilter === "all" ? tr("清空全部", "Clear all") : tr("清空当前类型", "Clear type"));
+          }, kindFilter === "all" ? tr2("清空全部", "Clear all") : tr2("清空当前类型", "Clear type"));
         })()
       ),
       h(
@@ -23995,7 +24360,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { style: { display: "flex", gap: 5, flexWrap: "wrap" } },
-          [["all", tr("全部", "All")], ["video", tr("视频", "Video")], ["image", tr("图片", "Image")], ["long-video", tr("长视频", "Long video")], ["upscale", tr("超分", "Upscale")]].map(([id, label]) => h("button", {
+          [["all", tr2("全部", "All")], ["video", tr2("视频", "Video")], ["image", tr2("图片", "Image")], ["long-video", tr2("长视频", "Long video")], ["upscale", tr2("超分", "Upscale")]].map(([id, label]) => h("button", {
             key: "kind-" + id,
             type: "button",
             style: pillStyle(kindFilter === id),
@@ -24009,7 +24374,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           "select",
           {
             value: statusFilter,
-            "aria-label": tr("状态筛选", "Filter by status"),
+            "aria-label": tr2("状态筛选", "Filter by status"),
             onChange: /* @__PURE__ */ __name((event) => {
               setPage(1);
               setStatusFilter(event.target.value);
@@ -24024,15 +24389,15 @@ You can let the plugin move the path and save, or continue saving with the curre
               outline: "none"
             }
           },
-          h("option", { value: "all" }, tr("全部状态", "All statuses")),
-          h("option", { value: "completed" }, tr("完成", "Completed")),
-          h("option", { value: "failed" }, tr("失败", "Failed")),
-          h("option", { value: "cancelled" }, tr("已取消", "Canceled"))
+          h("option", { value: "all" }, tr2("全部状态", "All statuses")),
+          h("option", { value: "completed" }, tr2("完成", "Completed")),
+          h("option", { value: "failed" }, tr2("失败", "Failed")),
+          h("option", { value: "cancelled" }, tr2("已取消", "Canceled"))
         ),
         h("input", {
           value: queryInput,
           onChange: /* @__PURE__ */ __name((event) => setQueryInput(event.target.value), "onChange"),
-          placeholder: tr("搜索名称 / 提示词 / 模型 / 种子…", "Search name / prompt / model / seed…"),
+          placeholder: tr2("搜索名称 / 提示词 / 模型 / 种子…", "Search name / prompt / model / seed…"),
           style: {
             flex: "1 1 200px",
             minWidth: 160,
@@ -24051,7 +24416,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         className: "tw-skel-rows",
         role: "status",
         "aria-busy": "true",
-        "aria-label": tr("读取中…", "Loading…")
+        "aria-label": tr2("读取中…", "Loading…")
       }, [0, 1, 2, 3, 4].map((i) => h("div", { key: "h-skel-" + i, className: "tw-skel tw-skel-row", "aria-hidden": "true" }))) : items.length ? h(
         "div",
         null,
@@ -24061,23 +24426,23 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "div",
             { className: "tw-hist-head" },
-            h("span", null, tr("类型", "Type")),
-            h("span", null, tr("名称 / 提示词", "Name / Prompt")),
-            h("span", { className: "tw-hist-stat" }, tr("模型", "Model")),
-            h("span", { className: "tw-hist-stat" }, tr("耗时", "Elapsed")),
-            h("span", { className: "tw-hist-stat" }, tr("状态", "Status")),
-            h("span", { className: "tw-hist-stat" }, tr("时间", "Time")),
-            h("span", { className: "tw-hist-stat" }, tr("操作", "Actions"))
+            h("span", null, tr2("类型", "Type")),
+            h("span", null, tr2("名称 / 提示词", "Name / Prompt")),
+            h("span", { className: "tw-hist-stat" }, tr2("模型", "Model")),
+            h("span", { className: "tw-hist-stat" }, tr2("耗时", "Elapsed")),
+            h("span", { className: "tw-hist-stat" }, tr2("状态", "Status")),
+            h("span", { className: "tw-hist-stat" }, tr2("时间", "Time")),
+            h("span", { className: "tw-hist-stat" }, tr2("操作", "Actions"))
           ),
           items.map((row) => {
             const statusTone = row.status === "completed" ? c.ok : row.status === "cancelled" ? c.warn : c.error;
-            const statusText = row.status === "completed" ? tr("完成", "Done") : row.status === "cancelled" ? tr("取消", "Canceled") : tr("失败", "Failed");
+            const statusText = row.status === "completed" ? tr2("完成", "Done") : row.status === "cancelled" ? tr2("取消", "Canceled") : tr2("失败", "Failed");
             const hasFile = Boolean(row.path) && row.fileExists !== false;
             const canZoom = hasFile && (row.kind === "image" || /\.(?:png|jpe?g|webp)$/i.test(row.path));
             const canPlay = hasFile && !canZoom && /\.(?:mp4|mov|webm|mkv)$/i.test(row.path);
             const elapsedText = row.elapsedS !== void 0 && row.elapsedS !== null ? formatElapsed(row.elapsedS, uiLang) : "—";
             const whenMs = row.completedAt || row.savedAt || row.startedAt || row.createdAt;
-            const missingTag = row.path && row.fileExists === false ? tr("文件已删除", "File deleted") : "";
+            const missingTag = row.path && row.fileExists === false ? tr2("文件已删除", "File deleted") : "";
             const subLine = [missingTag, row.promptHead, row.size ? row.size.replace("x", "×") : "", row.seed !== void 0 && row.seed !== null ? (en ? "seed " : "种子 ") + row.seed : ""].filter(Boolean).join(" · ");
             return h(
               "div",
@@ -24121,13 +24486,13 @@ You can let the plugin move the path and save, or continue saving with the curre
                   className: "tw-file-btn",
                   onClick: /* @__PURE__ */ __name(() => setMetaDetail(Object.assign({}, row, { historyId: row.id })), "onClick"),
                   style: { padding: "4px 8px", fontSize: 11.5 }
-                }, tr("详情", "Details")),
+                }, tr2("详情", "Details")),
                 canZoom ? h("button", {
                   type: "button",
                   className: "tw-file-btn",
                   onClick: /* @__PURE__ */ __name(() => setZoom({ path: row.path }), "onClick"),
                   style: { padding: "4px 8px", fontSize: 11.5 }
-                }, tr("查看", "View")) : null,
+                }, tr2("查看", "View")) : null,
                 canPlay ? h("button", {
                   type: "button",
                   className: "tw-file-btn",
@@ -24138,7 +24503,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                     path: row.path
                   }), "onClick"),
                   style: { padding: "4px 8px", fontSize: 11.5 }
-                }, tr("播放", "Play")) : null,
+                }, tr2("播放", "Play")) : null,
                 h("button", {
                   type: "button",
                   onClick: /* @__PURE__ */ __name(() => deleteOne(row.id), "onClick"),
@@ -24151,7 +24516,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                     background: "transparent",
                     color: c.error
                   }
-                }, tr("删除", "Delete"))
+                }, tr2("删除", "Delete"))
               )
             );
           })
@@ -24176,8 +24541,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             onClick: /* @__PURE__ */ __name(() => setPage(Math.max(1, pageInfo.page - 1)), "onClick"),
             className: "tw-file-btn",
             style: { padding: "5px 12px", fontSize: 12, opacity: pageInfo.page <= 1 ? 0.5 : 1 }
-          }, tr("‹ 上一页", "‹ Prev")),
-          h("span", null, tr(
+          }, tr2("‹ 上一页", "‹ Prev")),
+          h("span", null, tr2(
             "第 " + pageInfo.page + " / " + pageInfo.pages + " 页 · 共 " + pageInfo.total + " 条",
             "Page " + pageInfo.page + " / " + pageInfo.pages + " · " + pageInfo.total + " items"
           )),
@@ -24187,12 +24552,12 @@ You can let the plugin move the path and save, or continue saving with the curre
             onClick: /* @__PURE__ */ __name(() => setPage(Math.min(pageInfo.pages, pageInfo.page + 1)), "onClick"),
             className: "tw-file-btn",
             style: { padding: "5px 12px", fontSize: 12, opacity: pageInfo.page >= pageInfo.pages ? 0.5 : 1 }
-          }, tr("下一页 ›", "Next ›"))
+          }, tr2("下一页 ›", "Next ›"))
         ) : null
       ) : h(
         "div",
         { style: { fontSize: 12, color: c.text2, padding: "12px 0" } },
-        tr(
+        tr2(
           "还没有匹配的生成历史记录。之后完成的视频、图片、长视频、超分及失败记录都会保存在这里。",
           "No matching history records yet. Completed and failed videos, images, long videos, and upscales will appear here."
         )
@@ -24300,39 +24665,39 @@ You can let the plugin move the path and save, or continue saving with the curre
   }
   __name(InfoIcon, "InfoIcon");
   function describeDevError(err, en) {
-    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const tr2 = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const code = String(err && err.payload && err.payload.code || err && err.code || "");
     if (code === "gh_missing") {
-      return tr(
+      return tr2(
         "未找到本机 GitHub CLI（gh）。请先安装 GitHub CLI 并执行 gh auth login，再重试。",
         "GitHub CLI (gh) was not found. Install GitHub CLI and run gh auth login, then retry."
       );
     }
     if (code === "gh_unauthenticated") {
-      return tr(
+      return tr2(
         "本机 gh 尚未登录 GitHub。请在终端运行 gh auth login 后重试。",
         "The local gh CLI is not signed in. Run gh auth login in a terminal, then retry."
       );
     }
     if (code === "gh_timeout") {
-      return tr("验证超时，请检查网络后重试。", "Verification timed out. Check your network and retry.");
+      return tr2("验证超时，请检查网络后重试。", "Verification timed out. Check your network and retry.");
     }
     if (code === "invalid_response") {
-      return tr(
+      return tr2(
         "GitHub CLI 返回了无法识别的验证结果，请更新 gh 后重试。",
         "GitHub CLI returned an unexpected verification result. Update gh and retry."
       );
     }
     if (code === "gh_failed") {
-      return tr(
+      return tr2(
         "GitHub CLI 验证失败，请检查网络或 gh 登录状态后重试。",
         "Verification failed. Check your network or gh sign-in, then retry."
       );
     }
     if (code === "gh_aborted") {
-      return tr("验证已取消。", "Verification was cancelled.");
+      return tr2("验证已取消。", "Verification was cancelled.");
     }
-    return tr("验证失败：", "Verification failed: ") + String(err && err.message || err || "");
+    return tr2("验证失败：", "Verification failed: ") + String(err && err.message || err || "");
   }
   __name(describeDevError, "describeDevError");
   function purgeNsfwFromStorage() {
@@ -24654,7 +25019,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   function renderDeveloperModeModal(devMode) {
     if (!devMode || !devMode.devDialogOpen) return null;
     const en = uiLang === "en";
-    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const tr2 = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const {
       developer,
       devBusy,
@@ -24676,7 +25041,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         className: "tw-insp-modal tw-insp-dev-modal",
         role: "dialog",
         "aria-modal": "true",
-        "aria-label": tr("开发者模式", "Developer mode"),
+        "aria-label": tr2("开发者模式", "Developer mode"),
         "aria-describedby": "tw-insp-dev-desc"
       },
       rawH(
@@ -24688,20 +25053,20 @@ You can let the plugin move the path and save, or continue saving with the curre
           rawH(
             "div",
             { className: "tw-insp-modal-titleline" },
-            rawH("span", { className: "tw-insp-modal-type" }, rawH(LockIcon, { size: 11 }), tr("Star 验证", "Star check")),
-            rawH("div", { className: "tw-insp-modal-title" }, tr("开发者模式", "Developer mode"))
+            rawH("span", { className: "tw-insp-modal-type" }, rawH(LockIcon, { size: 11 }), tr2("Star 验证", "Star check")),
+            rawH("div", { className: "tw-insp-modal-title" }, tr2("开发者模式", "Developer mode"))
           ),
           rawH(
             "div",
             { className: "tw-insp-modal-sub" },
-            tr("保护内容安全设置，普通浏览不受影响", "Protects the content safety setting; normal browsing is unaffected")
+            tr2("保护内容安全设置，普通浏览不受影响", "Protects the content safety setting; normal browsing is unaffected")
           )
         ),
         rawH("button", {
           type: "button",
           className: "tw-insp-iconbtn is-lg",
-          title: tr("关闭", "Close"),
-          "aria-label": tr("关闭", "Close"),
+          title: tr2("关闭", "Close"),
+          "aria-label": tr2("关闭", "Close"),
           disabled: devBusy,
           onClick: closeDeveloperDialog
         }, rawH(CloseIcon, { size: 16 }))
@@ -24709,7 +25074,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       rawH(
         "div",
         { className: "tw-insp-dev-lead", id: "tw-insp-dev-desc" },
-        tr(
+        tr2(
           "灵感库的内容安全设置默认锁定为 SFW 安全模式；只有通过 GitHub Star 验证后才会显示。",
           "Content safety settings in Inspiration are locked to SFW safe mode by default and appear only after GitHub star verification."
         )
@@ -24720,12 +25085,12 @@ You can let the plugin move the path and save, or continue saving with the curre
         rawH(
           "div",
           null,
-          tr(
+          tr2(
             "点击「允许并验证」后，Tela 会在本机调用 GitHub CLI（gh），读取当前登录的 GitHub 账号，并查询该账号是否已给 ",
             'When you choose "Allow & verify", Tela runs your local GitHub CLI (gh) to read the signed-in GitHub account and check whether it has starred '
           ),
           rawH("strong", null, "GDWhisper/dsh-tela"),
-          tr(
+          tr2(
             " 点了 Star。Tela 不会读取或上传你的 GitHub Token；验证结果仅在本次 DSH 运行期间保留，重启后自动重新锁定。",
             ". Tela never reads or uploads your GitHub token. The result is kept only for this DSH run; restarting re-locks it."
           )
@@ -24735,12 +25100,12 @@ You can let the plugin move the path and save, or continue saving with the curre
           href: developer && developer.repoUrl || DEVELOPER_REPO_URL,
           target: "_blank",
           rel: "noreferrer noopener"
-        }, tr("在 GitHub 打开项目 ↗", "Open the repository on GitHub ↗"))
+        }, tr2("在 GitHub 打开项目 ↗", "Open the repository on GitHub ↗"))
       ),
       rawH(
         "div",
         { className: "tw-insp-dev-note" },
-        tr(
+        tr2(
           "开发者模式只校验 Star，不是年龄或身份验证；请确认你已成年并遵守当地法律法规。",
           "Developer mode only checks a star; it is not age or identity verification. Make sure you are an adult and follow local laws."
         )
@@ -24749,7 +25114,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         "div",
         { className: "tw-insp-dev-error is-warn", role: "status" },
         rawH(InfoIcon, { size: 15 }),
-        rawH("span", null, tr(
+        rawH("span", null, tr2(
           "当前 GitHub 账号 @" + devNotStarred + " 尚未给本项目点 Star。点 Star 后再重新验证。",
           "The GitHub account @" + devNotStarred + " has not starred this project yet. Star it, then verify again."
         ))
@@ -24768,13 +25133,13 @@ You can let the plugin move the path and save, or continue saving with the curre
           className: "tw-insp-btn",
           disabled: devBusy,
           onClick: closeDeveloperDialog
-        }, devNotStarred || errorText ? tr("关闭", "Close") : tr("取消", "Cancel")),
+        }, devNotStarred || errorText ? tr2("关闭", "Close") : tr2("取消", "Cancel")),
         rawH("button", {
           type: "button",
           className: "tw-insp-btn is-primary",
           disabled: devBusy,
           onClick: verifyDeveloper
-        }, devBusy ? tr("正在验证…", "Verifying…") : devNotStarred || errorText ? tr("重新验证", "Verify again") : tr("允许并验证", "Allow & verify"))
+        }, devBusy ? tr2("正在验证…", "Verifying…") : devNotStarred || errorText ? tr2("重新验证", "Verify again") : tr2("允许并验证", "Allow & verify"))
       )
     ));
   }
@@ -25065,12 +25430,12 @@ You can let the plugin move the path and save, or continue saving with the curre
     ]);
   }
   __name(HistoryIcon, "HistoryIcon");
-  function assetTypeLabel(type, tr) {
+  function assetTypeLabel(type, tr2) {
     return {
-      character: tr("角色卡", "Character"),
-      pose: tr("姿势", "Pose"),
-      costume: tr("服装", "Costume"),
-      portrait: tr("人像", "Portrait")
+      character: tr2("角色卡", "Character"),
+      pose: tr2("姿势", "Pose"),
+      costume: tr2("服装", "Costume"),
+      portrait: tr2("人像", "Portrait")
     }[type] || type;
   }
   __name(assetTypeLabel, "assetTypeLabel");
@@ -25092,7 +25457,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   function InspirationTabView(ctx) {
     const { flash, onSendToWorkflow, onZoom, getActiveDraftPaths, usedTick, devMode, onOpenWorkbenchSettings } = ctx;
     const en = uiLang === "en";
-    const tr = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
+    const tr2 = /* @__PURE__ */ __name((zh, eng) => en ? eng : zh, "tr");
     const flashRef = import_react26.default.useRef(flash);
     flashRef.current = flash;
     const getActivePathsRef = import_react26.default.useRef(getActiveDraftPaths);
@@ -25107,7 +25472,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "openZoom");
     const renderZoomBtn = /* @__PURE__ */ __name((rawUrl, caption, altText, iconSize = 15, decorative = false) => {
       if (!rawUrl || !onZoom) return null;
-      const label = tr("查看大图", "View full image");
+      const label = tr2("查看大图", "View full image");
       return h("button", {
         type: "button",
         className: "tw-insp-zoom-btn",
@@ -25599,7 +25964,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (basketOpen) {
           if (!isStudioHeaderVisible() && flashRef.current) {
             const addedName = en && normalized.name_en ? normalized.name_en : normalized.label || "";
-            flashRef.current(tr("已加入组合篮：", "Added to basket: ") + addedName, c.ok);
+            flashRef.current(tr2("已加入组合篮：", "Added to basket: ") + addedName, c.ok);
           }
         } else {
           revealStudioRef.current = true;
@@ -25629,7 +25994,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (mountedRef.current && seq === favSeqRef.current) {
             setFavorites(Array.isArray(res && res.items) ? res.items : []);
           }
-          if (flashRef.current) flashRef.current(tr("已取消收藏", "Removed from favorites"));
+          if (flashRef.current) flashRef.current(tr2("已取消收藏", "Removed from favorites"));
         } else {
           const seq = ++favSeqRef.current;
           const forceDepth = item2.type === "pose" ? explicitDepth !== void 0 ? Boolean(explicitDepth) : item2.variant ? item2.variant === "depth" : Boolean(filters.poseDepth) : void 0;
@@ -25640,7 +26005,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           if (mountedRef.current && seq === favSeqRef.current) {
             setFavorites(Array.isArray(res && res.items) ? res.items : []);
           }
-          if (flashRef.current) flashRef.current(tr("已保存到灵感收藏夹", "Saved to inspiration favorites"), c.ok);
+          if (flashRef.current) flashRef.current(tr2("已保存到灵感收藏夹", "Saved to inspiration favorites"), c.ok);
         }
       } catch (err) {
         if (!handleDeveloperLocked(err) && flashRef.current) flashRef.current(String(err && err.message || err), c.error);
@@ -25648,7 +26013,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, "toggleFavoriteItem");
     const saveBasketRecipeFavorite = /* @__PURE__ */ __name(async () => {
       if (!orderedRefs.length) return;
-      const name = favSaveName.trim() || orderedRefs.map((r) => r.label.split(" · ")[0]).slice(0, 3).join(" + ") || tr("灵感配方", "Inspiration recipe");
+      const name = favSaveName.trim() || orderedRefs.map((r) => r.label.split(" · ")[0]).slice(0, 3).join(" + ") || tr2("灵感配方", "Inspiration recipe");
       const id = "recipe:" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
       const payload = {
         id,
@@ -25670,7 +26035,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         }
         setSaveDialogOpen(false);
         setFavSaveName("");
-        if (flashRef.current) flashRef.current(tr("已保存当前配方到收藏夹", "Saved recipe to favorites"), c.ok);
+        if (flashRef.current) flashRef.current(tr2("已保存当前配方到收藏夹", "Saved recipe to favorites"), c.ok);
       } catch (err) {
         if (!handleDeveloperLocked(err) && flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       }
@@ -25682,7 +26047,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === favSeqRef.current) {
           setFavorites(Array.isArray(res && res.items) ? res.items : []);
         }
-        if (flashRef.current) flashRef.current(tr("已删除收藏", "Deleted favorite"));
+        if (flashRef.current) flashRef.current(tr2("已删除收藏", "Deleted favorite"));
       } catch (err) {
         if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       }
@@ -25694,7 +26059,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (mountedRef.current && seq === usedSeqRef.current) {
           setUsedItems(Array.isArray(res && res.items) ? res.items : []);
         }
-        if (flashRef.current) flashRef.current(tr("已删除该条使用记录", "Removed used entry"));
+        if (flashRef.current) flashRef.current(tr2("已删除该条使用记录", "Removed used entry"));
       } catch (err) {
         if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       }
@@ -25705,7 +26070,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       try {
         await call("POST", "/inspiration/used/clear", {});
         if (mountedRef.current && seq === usedSeqRef.current) setUsedItems([]);
-        if (flashRef.current) flashRef.current(tr("已清空使用记录（不影响收藏夹和草稿）", "Cleared used index (favorites and drafts untouched)"), c.ok);
+        if (flashRef.current) flashRef.current(tr2("已清空使用记录（不影响收藏夹和草稿）", "Cleared used index (favorites and drafts untouched)"), c.ok);
       } catch (err) {
         if (flashRef.current) flashRef.current(String(err && err.message || err), c.error);
       }
@@ -25720,14 +26085,14 @@ You can let the plugin move the path and save, or continue saving with the curre
         if (flashRef.current) {
           if (res && res.removedFiles > 0) {
             flashRef.current(
-              tr(
+              tr2(
                 "已清理 " + res.removedFiles + " 张未使用的下载图，释放 " + formatBytes(res.freedBytes) + "；使用记录已保留",
                 "Cleaned " + res.removedFiles + " unused image(s), freed " + formatBytes(res.freedBytes) + "; history kept"
               ),
               c.ok
             );
           } else {
-            flashRef.current(tr("没有可清理的下载图（正在草稿里使用或刚下载）", "No removable images (in active drafts or recently downloaded)"));
+            flashRef.current(tr2("没有可清理的下载图（正在草稿里使用或刚下载）", "No removable images (in active drafts or recently downloaded)"));
           }
         }
       } catch (err) {
@@ -25774,7 +26139,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           });
         });
         setBasketOpen(true);
-        if (flashRef.current) flashRef.current(tr("已生成搭配配方与提示词", "Recipe and prompt generated"), c.ok);
+        if (flashRef.current) flashRef.current(tr2("已生成搭配配方与提示词", "Recipe and prompt generated"), c.ok);
       } catch (err) {
         if (mountedRef.current && seq === recipeSeqRef.current && flashRef.current) {
           if (!handleDeveloperLocked(err)) flashRef.current(String(err && err.message || err), c.error);
@@ -25802,7 +26167,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           promptFreshRef.current = true;
           setBasket((prev) => Object.assign({}, prev, { prompt: promptText2 }));
           setBasketOpen(true);
-          if (flashRef.current) flashRef.current(tr("已生成角色设定卡提示词", "Character sheet prompt generated"), c.ok);
+          if (flashRef.current) flashRef.current(tr2("已生成角色设定卡提示词", "Character sheet prompt generated"), c.ok);
         }
       } catch (err) {
         if (mountedRef.current && seq === recipeSeqRef.current && flashRef.current) {
@@ -25833,11 +26198,11 @@ You can let the plugin move the path and save, or continue saving with the curre
       const limited = spec.needImages ? refs.slice(0, spec.maxImages) : [];
       const adaptedPrompt = adaptInspirationPrompt(rawPrompt, targetId, limited.length);
       if (spec.needImages && !limited.length) {
-        if (flashRef.current) flashRef.current(tr("请先选择至少一张参考图", "Select at least one reference image first"), c.warn);
+        if (flashRef.current) flashRef.current(tr2("请先选择至少一张参考图", "Select at least one reference image first"), c.warn);
         return;
       }
       if (!spec.needImages && !adaptedPrompt) {
-        if (flashRef.current) flashRef.current(tr("请先生成或填写提示词", "Generate or enter a prompt first"), c.warn);
+        if (flashRef.current) flashRef.current(tr2("请先生成或填写提示词", "Generate or enter a prompt first"), c.warn);
         return;
       }
       const cleanMeta = targetId === "image" ? Object.assign({}, meta || null, { slots: {} }) : meta || null;
@@ -25871,7 +26236,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           prompt: fav.prompt || ""
         }));
         setBasketOpen(true);
-        if (flashRef.current) flashRef.current(tr("已载入配方到组合篮", "Loaded recipe into basket"), c.ok);
+        if (flashRef.current) flashRef.current(tr2("已载入配方到组合篮", "Loaded recipe into basket"), c.ok);
         return;
       }
       const first = Array.isArray(fav.refs) && fav.refs[0] ? fav.refs[0] : fav;
@@ -25908,21 +26273,21 @@ You can let the plugin move the path and save, or continue saving with the curre
     }, [usedItems, sfwOnly, usedFilter]);
     const totals = stats && stats.totals ? stats.totals : null;
     const tabs = [
-      ["character", tr("角色卡", "Characters"), totals ? totals.characters : null],
-      ["pose", tr("姿势", "Poses"), totals ? sfwOnly ? totals.poses_sfw : totals.poses_total : null],
-      ["costume", tr("服装", "Costumes"), totals ? sfwOnly ? totals.costumes_sfw : totals.costumes_total : null],
-      ["portrait", tr("人像", "Portraits"), totals ? totals.portraits : null],
-      ["used", tr("使用过", "Used"), usedTabCount || null],
-      ["favorites", tr("收藏夹", "Favorites"), favTabCount || null]
+      ["character", tr2("角色卡", "Characters"), totals ? totals.characters : null],
+      ["pose", tr2("姿势", "Poses"), totals ? sfwOnly ? totals.poses_sfw : totals.poses_total : null],
+      ["costume", tr2("服装", "Costumes"), totals ? sfwOnly ? totals.costumes_sfw : totals.costumes_total : null],
+      ["portrait", tr2("人像", "Portraits"), totals ? totals.portraits : null],
+      ["used", tr2("使用过", "Used"), usedTabCount || null],
+      ["favorites", tr2("收藏夹", "Favorites"), favTabCount || null]
     ];
     const sfwMenu = sfwMenuOpen && developer.verified ? h(
       "div",
-      { className: "tw-insp-popover", role: "dialog", "aria-label": tr("内容安全筛选", "Content safety filter") },
-      h("div", { className: "tw-insp-pop-title" }, tr("内容安全筛选", "Content Safety Filter")),
+      { className: "tw-insp-popover", role: "dialog", "aria-label": tr2("内容安全筛选", "Content safety filter") },
+      h("div", { className: "tw-insp-pop-title" }, tr2("内容安全筛选", "Content Safety Filter")),
       h(
         "div",
         { className: "tw-insp-pop-desc" },
-        tr(
+        tr2(
           "严格遵循源站默认设置：默认隐藏 18+ 性感/双人姿势与内衣分类。仅供合法艺术与人体动态学习参考。",
           "Mirrors the source default: hides 18+ poses and lingerie categories. For lawful art study and reference only."
         )
@@ -25952,12 +26317,12 @@ You can let the plugin move the path and save, or continue saving with the curre
             setOffset(0);
           }, "onChange")
         }),
-        tr("开启 SFW 安全模式（推荐）", "Enable SFW safe mode (recommended)")
+        tr2("开启 SFW 安全模式（推荐）", "Enable SFW safe mode (recommended)")
       ),
       devRecheckBusy ? h(
         "div",
         { className: "tw-insp-pop-dev-note", role: "status", "aria-live": "polite" },
-        tr("正在复查 GitHub Star…", "Rechecking GitHub star…")
+        tr2("正在复查 GitHub Star…", "Rechecking GitHub star…")
       ) : null,
       devRecheckWarning ? h(
         "div",
@@ -25967,7 +26332,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "div",
         { className: "tw-insp-pop-foot" },
-        h("button", { type: "button", className: "tw-insp-btn", onClick: closeSfwMenu }, tr("完成", "Done"))
+        h("button", { type: "button", className: "tw-insp-btn", onClick: closeSfwMenu }, tr2("完成", "Done"))
       ),
       h(
         "div",
@@ -25976,7 +26341,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           "span",
           { className: "tw-insp-pop-dev-id" },
           h(LockIcon, { size: 12 }),
-          tr("开发者模式", "Developer mode") + (developer.login ? " · @" + developer.login : "")
+          tr2("开发者模式", "Developer mode") + (developer.login ? " · @" + developer.login : "")
         ),
         onOpenWorkbenchSettings ? h("button", {
           type: "button",
@@ -25985,7 +26350,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             closeSfwMenu();
             onOpenWorkbenchSettings();
           }, "onClick")
-        }, tr("前往设置", "Settings")) : null
+        }, tr2("前往设置", "Settings")) : null
       )
     ) : null;
     const topBar = h(
@@ -25993,7 +26358,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       { className: "tw-insp-topbar" },
       h(
         "div",
-        { className: "tw-insp-tabs", role: "tablist", "aria-label": tr("素材分类", "Asset categories") },
+        { className: "tw-insp-tabs", role: "tablist", "aria-label": tr2("素材分类", "Asset categories") },
         tabs.map(([id, label, count]) => h(
           "button",
           {
@@ -26019,51 +26384,51 @@ You can let the plugin move the path and save, or continue saving with the curre
             {
               type: "button",
               className: "tw-insp-sfw" + (sfwOnly ? " is-on" : " is-off"),
-              title: tr("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
+              title: tr2("默认开启 SFW 安全模式", "SFW safe mode is ON by default"),
               "aria-haspopup": "dialog",
               "aria-expanded": sfwMenuOpen ? "true" : "false",
               onClick: toggleSfwMenu
             },
             h("span", { className: "tw-insp-sfw-dot", "aria-hidden": true }),
-            sfwOnly ? tr("SFW 安全模式：开", "SFW safe mode: on") : tr("SFW 已关闭（18+）", "SFW: OFF (18+)")
+            sfwOnly ? tr2("SFW 安全模式：开", "SFW safe mode: on") : tr2("SFW 已关闭（18+）", "SFW: OFF (18+)")
           ),
           sfwMenu
         )
       ) : null
     );
-    const searchPlaceholder = subTab === "character" ? tr("搜角色/风格/服装，如 旗袍、JK、cyberpunk…", "Search character, outfit, style...") : subTab === "pose" ? tr("搜动作/编号，如 坐姿、回头、P001…", "Search pose or ID, e.g. sitting, P001...") : subTab === "costume" ? tr("搜服装/关键词，如 汉服、水手服、denim…", "Search outfit, e.g. hanfu, sailor, denim...") : tr("搜发型/发长，如 波波头、短发、wolf cut…", "Search hairstyle, e.g. bob, wolf cut...");
+    const searchPlaceholder = subTab === "character" ? tr2("搜角色/风格/服装，如 旗袍、JK、cyberpunk…", "Search character, outfit, style...") : subTab === "pose" ? tr2("搜动作/编号，如 坐姿、回头、P001…", "Search pose or ID, e.g. sitting, P001...") : subTab === "costume" ? tr2("搜服装/关键词，如 汉服、水手服、denim…", "Search outfit, e.g. hanfu, sailor, denim...") : tr2("搜发型/发长，如 波波头、短发、wolf cut…", "Search hairstyle, e.g. bob, wolf cut...");
     const selectField = /* @__PURE__ */ __name((key, zh, en2, value, onChange, options) => h(
       "label",
       { className: "tw-insp-field", key },
-      h("span", { className: "tw-insp-field-label" }, tr(zh, en2)),
-      h("select", { className: "tw-insp-select", value, "aria-label": tr(zh, en2), onChange }, options)
+      h("span", { className: "tw-insp-field-label" }, tr2(zh, en2)),
+      h("select", { className: "tw-insp-select", value, "aria-label": tr2(zh, en2), onChange }, options)
     ), "selectField");
     let browseFields = [];
     if (subTab === "character") {
       browseFields = [
         selectField("cat", "分类", "Category", filters.category, (e) => applyFilter({ category: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部分类", "All categories")),
+          h("option", { key: "", value: "" }, tr2("全部分类", "All categories")),
           charCategories.map((cat) => h("option", { key: cat.name, value: cat.name }, entryName(cat, en) + " (" + cat.count + ")"))
         ]),
         selectField("style", "画风", "Style", filters.style, (e) => applyFilter({ style: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部画风", "All styles")),
-          h("option", { key: "写实", value: "写实" }, tr("写实", "Realistic")),
-          h("option", { key: "二次元", value: "二次元" }, tr("二次元", "Anime"))
+          h("option", { key: "", value: "" }, tr2("全部画风", "All styles")),
+          h("option", { key: "写实", value: "写实" }, tr2("写实", "Realistic")),
+          h("option", { key: "二次元", value: "二次元" }, tr2("二次元", "Anime"))
         ]),
         selectField("gender", "性别", "Gender", filters.gender, (e) => applyFilter({ gender: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("不限性别", "Any gender")),
-          h("option", { key: "女", value: "女" }, tr("女", "Female")),
-          h("option", { key: "男", value: "男" }, tr("男", "Male"))
+          h("option", { key: "", value: "" }, tr2("不限性别", "Any gender")),
+          h("option", { key: "女", value: "女" }, tr2("女", "Female")),
+          h("option", { key: "男", value: "男" }, tr2("男", "Male"))
         ])
       ];
     } else if (subTab === "pose") {
       browseFields = [
         selectField("system", "体系", "System", filters.system, (e) => applyFilter({ system: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部体系", "All systems")),
+          h("option", { key: "", value: "" }, tr2("全部体系", "All systems")),
           poseSystems.filter((s) => !sfwOnly || !s.is_nsfw).map((s) => h("option", { key: s.name, value: s.name }, entryName(s, en) + (s.count ? " (" + s.count + ")" : "")))
         ]),
         selectField("pcat", "动作", "Action", filters.category, (e) => applyFilter({ category: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部动作", "All actions")),
+          h("option", { key: "", value: "" }, tr2("全部动作", "All actions")),
           poseCategories.map((cat) => {
             const val = typeof cat === "string" ? cat : cat.name || "";
             const cnt = typeof cat === "object" && cat && cat.count ? " (" + cat.count + ")" : "";
@@ -26071,8 +26436,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           })
         ]),
         selectField("angle", "视角", "Angle", filters.angle, (e) => applyFilter({ angle: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部视角", "All angles")),
-          [["正面", "Front"], ["斜侧", "3/4"], ["侧面", "Side"], ["俯视", "High"], ["仰视", "Low"]].map(([zh, eng]) => h("option", { key: zh, value: zh }, tr(zh, eng)))
+          h("option", { key: "", value: "" }, tr2("全部视角", "All angles")),
+          [["正面", "Front"], ["斜侧", "3/4"], ["侧面", "Side"], ["俯视", "High"], ["仰视", "Low"]].map(([zh, eng]) => h("option", { key: zh, value: zh }, tr2(zh, eng)))
         ]),
         h("button", {
           key: "depth",
@@ -26080,24 +26445,24 @@ You can let the plugin move the path and save, or continue saving with the curre
           className: "tw-insp-toggle" + (filters.poseDepth ? " is-on" : ""),
           "aria-pressed": filters.poseDepth ? "true" : "false",
           onClick: /* @__PURE__ */ __name(() => applyFilter({ poseDepth: !filters.poseDepth }), "onClick")
-        }, filters.poseDepth ? tr("当前：深度图", "Mode: Depth") : tr("当前：素体图", "Mode: Mannequin"))
+        }, filters.poseDepth ? tr2("当前：深度图", "Mode: Depth") : tr2("当前：素体图", "Mode: Mannequin"))
       ];
     } else if (subTab === "costume") {
       browseFields = [
         selectField("tier", "类型", "Type", filters.tier, (e) => applyFilter({ tier: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部类型", "All tiers")),
-          h("option", { key: "现实", value: "现实" }, tr("现实", "Realistic")),
-          h("option", { key: "二次元", value: "二次元" }, tr("二次元", "Anime"))
+          h("option", { key: "", value: "" }, tr2("全部类型", "All tiers")),
+          h("option", { key: "现实", value: "现实" }, tr2("现实", "Realistic")),
+          h("option", { key: "二次元", value: "二次元" }, tr2("二次元", "Anime"))
         ]),
         selectField("source", "来源", "Source", filters.source, (e) => applyFilter({ source: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部来源", "All sources")),
-          h("option", { key: "gia-real", value: "gia-real" }, tr("ギア · 现实", "Gia · Realistic")),
-          h("option", { key: "shisei", value: "shisei" }, tr("中国历代 (Shisei)", "Chinese dynasties (Shisei)")),
-          h("option", { key: "gia-anime", value: "gia-anime" }, tr("ギア · 二次元", "Gia · Anime")),
-          h("option", { key: "charadb", value: "charadb" }, tr("CharaDB · 二次元", "CharaDB · Anime"))
+          h("option", { key: "", value: "" }, tr2("全部来源", "All sources")),
+          h("option", { key: "gia-real", value: "gia-real" }, tr2("ギア · 现实", "Gia · Realistic")),
+          h("option", { key: "shisei", value: "shisei" }, tr2("中国历代 (Shisei)", "Chinese dynasties (Shisei)")),
+          h("option", { key: "gia-anime", value: "gia-anime" }, tr2("ギア · 二次元", "Gia · Anime")),
+          h("option", { key: "charadb", value: "charadb" }, tr2("CharaDB · 二次元", "CharaDB · Anime"))
         ]),
         costumeCategories.length ? selectField("ccat", "分类", "Category", filters.category, (e) => applyFilter({ category: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部分类", "All categories")),
+          h("option", { key: "", value: "" }, tr2("全部分类", "All categories")),
           costumeCategories.filter((cat) => !sfwOnly || !(typeof cat === "object" && cat && cat.is_nsfw)).slice(0, 60).map((cat) => {
             const val = typeof cat === "string" ? cat : cat.name || "";
             const cnt = typeof cat === "object" && cat && cat.count ? " (" + cat.count + ")" : "";
@@ -26108,7 +26473,7 @@ You can let the plugin move the path and save, or continue saving with the curre
     } else if (subTab === "portrait") {
       browseFields = [
         selectField("length", "发长", "Length", filters.hairLength, (e) => applyFilter({ hairLength: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部发长", "All lengths")),
+          h("option", { key: "", value: "" }, tr2("全部发长", "All lengths")),
           (portraitLengths.length ? portraitLengths : [
             { name: "短发", name_en: "Short" },
             { name: "中长发", name_en: "Medium" },
@@ -26121,7 +26486,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           })
         ]),
         portraitHairstyles.length ? selectField("style", "发型", "Hairstyle", filters.hairstyle, (e) => applyFilter({ hairstyle: e.target.value }), [
-          h("option", { key: "", value: "" }, tr("全部发型", "All hairstyles")),
+          h("option", { key: "", value: "" }, tr2("全部发型", "All hairstyles")),
           portraitHairstyles.map((x) => {
             const val = typeof x === "string" ? x : x.name || "";
             const cnt = typeof x === "object" && x && x.count ? " (" + x.count + ")" : "";
@@ -26134,7 +26499,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           className: "tw-insp-toggle" + (filters.popularOnly ? " is-on" : ""),
           "aria-pressed": filters.popularOnly ? "true" : "false",
           onClick: /* @__PURE__ */ __name(() => applyFilter({ popularOnly: !filters.popularOnly }), "onClick")
-        }, tr("热门", "Popular"))
+        }, tr2("热门", "Popular"))
       ].filter(Boolean);
     }
     let filterBar;
@@ -26147,8 +26512,8 @@ You can let the plugin move the path and save, or continue saving with the curre
         { className: "tw-insp-filters" },
         h(
           "div",
-          { className: "tw-insp-seg", role: "tablist", "aria-label": tr("筛选", "Filter") },
-          [["all", tr("全部", "All")], ["item", tr("单图素材", "Single items")], ["recipe", isUsed ? tr("搭配配方", "Recipes") : tr("保存的配方", "Saved recipes")]].map(([id, label]) => h("button", {
+          { className: "tw-insp-seg", role: "tablist", "aria-label": tr2("筛选", "Filter") },
+          [["all", tr2("全部", "All")], ["item", tr2("单图素材", "Single items")], ["recipe", isUsed ? tr2("搭配配方", "Recipes") : tr2("保存的配方", "Saved recipes")]].map(([id, label]) => h("button", {
             key: id,
             type: "button",
             role: "tab",
@@ -26160,10 +26525,10 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "span",
           { className: "tw-insp-filter-note" + (isUsed ? " tw-insp-filter-note-grow" : "") },
-          isUsed ? cacheInfo ? tr(
+          isUsed ? cacheInfo ? tr2(
             "已下载 " + cacheInfo.totalFiles + " 张 (" + formatBytes(cacheInfo.totalBytes) + ") · 可清理 " + cacheInfo.removableFiles + " 张",
             cacheInfo.totalFiles + " cached (" + formatBytes(cacheInfo.totalBytes) + ") · " + cacheInfo.removableFiles + " removable"
-          ) : "" : tr("共 " + filteredFavorites.length + " 条收藏（仅保存在本机）", filteredFavorites.length + " saved locally")
+          ) : "" : tr2("共 " + filteredFavorites.length + " 条收藏（仅保存在本机）", filteredFavorites.length + " saved locally")
         ),
         isUsed ? h(
           "div",
@@ -26171,19 +26536,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("button", {
             type: "button",
             disabled: cacheBusy || !(cacheInfo && cacheInfo.removableFiles > 0),
-            title: tr(
+            title: tr2(
               "仅清理未出现在当前草稿里的灵感下载图；使用记录和收藏夹不会丢，下次发送会自动重下",
               "Removes only downloaded inspiration images not used in current drafts; index entries are preserved and auto-redownloaded if needed."
             ),
             className: "tw-insp-btn is-small",
             onClick: runCacheCleanup
-          }, cacheBusy ? tr("清理中…", "Cleaning…") : tr("清理未使用的下载图", "Clean unused images")),
+          }, cacheBusy ? tr2("清理中…", "Cleaning…") : tr2("清理未使用的下载图", "Clean unused images")),
           usedItems.length > 0 ? clearUsedConfirm ? h(
             import_react26.default.Fragment,
             null,
-            h("button", { type: "button", className: "tw-insp-btn is-small is-danger-solid", onClick: clearAllUsed }, tr("确认清空", "Confirm")),
-            h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(false), "onClick") }, tr("取消", "Cancel"))
-          ) : h("button", { type: "button", className: "tw-insp-btn is-small is-danger", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(true), "onClick") }, tr("清空记录", "Clear index")) : null
+            h("button", { type: "button", className: "tw-insp-btn is-small is-danger-solid", onClick: clearAllUsed }, tr2("确认清空", "Confirm")),
+            h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(false), "onClick") }, tr2("取消", "Cancel"))
+          ) : h("button", { type: "button", className: "tw-insp-btn is-small is-danger", onClick: /* @__PURE__ */ __name(() => setClearUsedConfirm(true), "onClick") }, tr2("清空记录", "Clear index")) : null
         ) : null
       );
     } else {
@@ -26199,7 +26564,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             className: "tw-insp-search-input tw-insp-input",
             value: queryInput,
             placeholder: searchPlaceholder,
-            "aria-label": tr("搜索素材", "Search assets"),
+            "aria-label": tr2("搜索素材", "Search assets"),
             onChange: /* @__PURE__ */ __name((e) => setQueryInput(e.target.value), "onChange"),
             onKeyDown: /* @__PURE__ */ __name((e) => {
               if (e.key === "Enter") triggerSearch();
@@ -26208,8 +26573,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           queryInput ? h("button", {
             type: "button",
             className: "tw-insp-search-clear",
-            title: tr("清空搜索", "Clear search"),
-            "aria-label": tr("清空搜索", "Clear search"),
+            title: tr2("清空搜索", "Clear search"),
+            "aria-label": tr2("清空搜索", "Clear search"),
             onClick: clearSearch
           }, h(CloseIcon2, { size: 14 })) : null
         ),
@@ -26217,14 +26582,14 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { className: "tw-insp-filter-actions" },
-          hasActiveFilters ? h("button", { type: "button", className: "tw-insp-btn is-quiet", onClick: resetFilters }, tr("重置", "Reset")) : null,
-          h("button", { type: "button", className: "tw-insp-btn is-primary", onClick: triggerSearch }, tr("搜索", "Search")),
+          hasActiveFilters ? h("button", { type: "button", className: "tw-insp-btn is-quiet", onClick: resetFilters }, tr2("重置", "Reset")) : null,
+          h("button", { type: "button", className: "tw-insp-btn is-primary", onClick: triggerSearch }, tr2("搜索", "Search")),
           h("button", {
             type: "button",
             className: "tw-insp-btn",
-            title: tr("在当前筛选范围内随机换一组", "Shuffle within the current filters"),
+            title: tr2("在当前筛选范围内随机换一组", "Shuffle within the current filters"),
             onClick: triggerRandom
-          }, h(ShuffleIcon, { size: 14 }), tr("随机一组", "Random"))
+          }, h(ShuffleIcon, { size: 14 }), tr2("随机一组", "Random"))
         )
       );
     }
@@ -26235,7 +26600,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       ["pose", "姿势", "Pose"]
     ];
     const renderRefTile = /* @__PURE__ */ __name((key, labelZh, labelEn) => {
-      const label = tr(labelZh, labelEn);
+      const label = tr2(labelZh, labelEn);
       const slotItem = basket.slots[key];
       if (!slotItem) {
         return h(
@@ -26243,7 +26608,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           { key, className: "tw-insp-ref is-empty" },
           h("span", { className: "tw-insp-ref-empty-plus", "aria-hidden": true }, h(PlusIcon, { size: 15 })),
           h("span", { className: "tw-insp-ref-empty-title" }, label),
-          h("span", { className: "tw-insp-ref-empty-sub" }, tr("从图库添加", "Add from gallery"))
+          h("span", { className: "tw-insp-ref-empty-sub" }, tr2("从图库添加", "Add from gallery"))
         );
       }
       const useDepth = key === "pose" && Boolean(basket.useDepth);
@@ -26259,25 +26624,25 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("button", {
           type: "button",
           className: "tw-insp-ref-media",
-          title: tr("查看大图", "View full image"),
-          "aria-label": tr("查看大图：", "View full image: ") + tileLabel,
+          title: tr2("查看大图", "View full image"),
+          "aria-label": tr2("查看大图：", "View full image: ") + tileLabel,
           onClick: /* @__PURE__ */ __name(() => openZoom(full, tileLabel, tileLabel), "onClick")
         }, thumb ? h("img", { src: proxySrc(thumb), alt: tileLabel }) : null),
         h(
           "div",
           { className: "tw-insp-ref-top" },
-          orderIdx >= 0 ? h("span", { className: "tw-insp-ref-no", title: tr("参考顺序 图", "Reference order: image ") + (orderIdx + 1) }, tr("图", "Img ") + (orderIdx + 1)) : null,
+          orderIdx >= 0 ? h("span", { className: "tw-insp-ref-no", title: tr2("参考顺序 图", "Reference order: image ") + (orderIdx + 1) }, tr2("图", "Img ") + (orderIdx + 1)) : null,
           h("span", { className: "tw-insp-ref-kind" }, label),
           overridden ? h("span", {
             className: "tw-insp-ref-warn",
-            title: tr("角色卡优先于人像，此人像不会作为参考发送", "Character sheet overrides the portrait; it will not be sent")
-          }, tr("未参与", "Not sent")) : null
+            title: tr2("角色卡优先于人像，此人像不会作为参考发送", "Character sheet overrides the portrait; it will not be sent")
+          }, tr2("未参与", "Not sent")) : null
         ),
         h("button", {
           type: "button",
           className: "tw-insp-ref-remove",
-          title: tr("移除", "Remove"),
-          "aria-label": tr("移除", "Remove") + " " + tileLabel,
+          title: tr2("移除", "Remove"),
+          "aria-label": tr2("移除", "Remove") + " " + tileLabel,
           onClick: /* @__PURE__ */ __name(() => removeBasketSlot(key), "onClick")
         }, h(CloseIcon2, { size: 13 })),
         h(
@@ -26286,19 +26651,19 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("span", { className: "tw-insp-ref-name", title: tileLabel }, tileLabel),
           key === "pose" ? h(
             "div",
-            { className: "tw-insp-depth", role: "group", "aria-label": tr("姿势参考类型", "Pose reference type") },
+            { className: "tw-insp-depth", role: "group", "aria-label": tr2("姿势参考类型", "Pose reference type") },
             h("button", {
               type: "button",
               className: !basket.useDepth ? "is-on" : "",
               "aria-pressed": !basket.useDepth ? "true" : "false",
               onClick: /* @__PURE__ */ __name(() => setBasketPoseDepth(false), "onClick")
-            }, tr("素体", "Body")),
+            }, tr2("素体", "Body")),
             h("button", {
               type: "button",
               className: basket.useDepth ? "is-on" : "",
               "aria-pressed": basket.useDepth ? "true" : "false",
               onClick: /* @__PURE__ */ __name(() => setBasketPoseDepth(true), "onClick")
-            }, tr("深度", "Depth"))
+            }, tr2("深度", "Depth"))
           ) : null
         )
       );
@@ -26314,28 +26679,28 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "label",
         { className: "tw-insp-field" },
-        h("span", { className: "tw-insp-field-label" }, tr("风格", "Style")),
+        h("span", { className: "tw-insp-field-label" }, tr2("风格", "Style")),
         h("select", {
           className: "tw-insp-select",
           value: basket.stylePreset,
-          "aria-label": tr("画面风格", "Visual style"),
+          "aria-label": tr2("画面风格", "Visual style"),
           onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { stylePreset: e.target.value })), "onChange")
-        }, STYLE_PRESETS.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng))))
+        }, STYLE_PRESETS.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr2(zh, eng))))
       ),
       h(
         "label",
         { className: "tw-insp-field" },
-        h("span", { className: "tw-insp-field-label" }, tr("语言", "Language")),
+        h("span", { className: "tw-insp-field-label" }, tr2("语言", "Language")),
         h(
           "select",
           {
             className: "tw-insp-select",
             value: basket.lang,
-            "aria-label": tr("提示词语言", "Prompt language"),
+            "aria-label": tr2("提示词语言", "Prompt language"),
             onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { lang: e.target.value })), "onChange")
           },
-          h("option", { value: "zh" }, tr("中文提示词", "Chinese prompt")),
-          h("option", { value: "en" }, tr("英文提示词", "English prompt"))
+          h("option", { value: "zh" }, tr2("中文提示词", "Chinese prompt")),
+          h("option", { value: "en" }, tr2("英文提示词", "English prompt"))
         )
       ),
       h("button", {
@@ -26343,31 +26708,31 @@ You can let the plugin move the path and save, or continue saving with the curre
         className: "tw-insp-btn is-primary",
         disabled: recipeBusy,
         onClick: /* @__PURE__ */ __name(() => generateRecipe(false), "onClick")
-      }, h(SparkIcon, { size: 14 }), recipeBusy ? tr("生成中…", "Generating…") : tr("生成配方提示词", "Generate recipe prompt")),
+      }, h(SparkIcon, { size: 14 }), recipeBusy ? tr2("生成中…", "Generating…") : tr2("生成配方提示词", "Generate recipe prompt")),
       h("span", { className: "tw-insp-tools-sep", "aria-hidden": true }),
       h(
         "label",
         { className: "tw-insp-field" },
-        h("span", { className: "tw-insp-field-label" }, tr("版式", "Layout")),
+        h("span", { className: "tw-insp-field-label" }, tr2("版式", "Layout")),
         h("select", {
           className: "tw-insp-select",
           value: basket.sheetTemplate,
-          "aria-label": tr("设定卡版式", "Sheet layout"),
+          "aria-label": tr2("设定卡版式", "Sheet layout"),
           onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { sheetTemplate: e.target.value })), "onChange")
-        }, SHEET_TEMPLATES.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr(zh, eng))))
+        }, SHEET_TEMPLATES.map(([id, zh, eng]) => h("option", { key: id, value: id }, tr2(zh, eng))))
       ),
       h("button", {
         type: "button",
         className: "tw-insp-btn",
         disabled: sheetBusy,
         onClick: generateSheetPrompt
-      }, sheetBusy ? tr("生成中…", "Generating…") : tr("角色设定卡提示词", "Sheet prompt")),
+      }, sheetBusy ? tr2("生成中…", "Generating…") : tr2("角色设定卡提示词", "Sheet prompt")),
       basketCount > 0 ? h("button", {
         type: "button",
         className: "tw-insp-btn is-quiet tw-insp-save-btn",
         "aria-expanded": saveDialogOpen ? "true" : "false",
         onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen((v) => !v), "onClick")
-      }, h(StarIcon, { size: 14 }), tr("保存配方", "Save recipe")) : null
+      }, h(StarIcon, { size: 14 }), tr2("保存配方", "Save recipe")) : null
     );
     const saveRow = basketCount > 0 && saveDialogOpen ? h(
       "div",
@@ -26377,15 +26742,15 @@ You can let the plugin move the path and save, or continue saving with the curre
         className: "tw-insp-input",
         value: favSaveName,
         autoFocus: true,
-        placeholder: tr("给这套搭配起个名字（可选）", "Name this recipe (optional)"),
-        "aria-label": tr("配方名称", "Recipe name"),
+        placeholder: tr2("给这套搭配起个名字（可选）", "Name this recipe (optional)"),
+        "aria-label": tr2("配方名称", "Recipe name"),
         onChange: /* @__PURE__ */ __name((e) => setFavSaveName(e.target.value), "onChange"),
         onKeyDown: /* @__PURE__ */ __name((e) => {
           if (e.key === "Enter") saveBasketRecipeFavorite();
         }, "onKeyDown")
       }),
-      h("button", { type: "button", className: "tw-insp-btn is-primary is-small", onClick: saveBasketRecipeFavorite }, tr("确认保存", "Save")),
-      h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen(false), "onClick") }, tr("取消", "Cancel"))
+      h("button", { type: "button", className: "tw-insp-btn is-primary is-small", onClick: saveBasketRecipeFavorite }, tr2("确认保存", "Save")),
+      h("button", { type: "button", className: "tw-insp-btn is-small", onClick: /* @__PURE__ */ __name(() => setSaveDialogOpen(false), "onClick") }, tr2("取消", "Cancel"))
     ) : null;
     const promptText = String(basket.prompt || "");
     const promptBlock = h(
@@ -26394,15 +26759,15 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "div",
         { className: "tw-insp-prompt-head" },
-        h("span", { className: "tw-insp-prompt-label" }, tr("提示词", "Prompt")),
-        h("span", { className: "tw-insp-prompt-meta" + (promptStale ? " is-stale" : "") }, promptStale ? tr("素材或选项已变更，建议重新生成提示词", "Inputs changed — regenerate the prompt") : promptText.trim() ? tr(promptText.length + " 字符 · 可直接编辑", promptText.length + " chars · editable") : tr("生成后可在这里微调", "Generate, then fine-tune here"))
+        h("span", { className: "tw-insp-prompt-label" }, tr2("提示词", "Prompt")),
+        h("span", { className: "tw-insp-prompt-meta" + (promptStale ? " is-stale" : "") }, promptStale ? tr2("素材或选项已变更，建议重新生成提示词", "Inputs changed — regenerate the prompt") : promptText.trim() ? tr2(promptText.length + " 字符 · 可直接编辑", promptText.length + " chars · editable") : tr2("生成后可在这里微调", "Generate, then fine-tune here"))
       ),
       h("textarea", {
         className: "tw-insp-textarea",
         value: basket.prompt,
         rows: 4,
-        placeholder: tr("点击「生成配方提示词」或「角色设定卡提示词」，也可以直接在这里修改…", 'Click "Generate recipe prompt" or "Sheet prompt", or type here...'),
-        "aria-label": tr("配方提示词", "Recipe prompt"),
+        placeholder: tr2("点击「生成配方提示词」或「角色设定卡提示词」，也可以直接在这里修改…", 'Click "Generate recipe prompt" or "Sheet prompt", or type here...'),
+        "aria-label": tr2("配方提示词", "Recipe prompt"),
         onChange: /* @__PURE__ */ __name((e) => setBasket((prev) => Object.assign({}, prev, { prompt: e.target.value })), "onChange")
       })
     );
@@ -26416,14 +26781,14 @@ You can let the plugin move the path and save, or continue saving with the curre
         h("span", { className: "tw-insp-order-no" }, String(i + 1)),
         h("span", { className: "tw-insp-order-name" }, rlabel)
       );
-    }) : h("span", { className: "tw-insp-order-empty" }, tr("添加素材后按发送顺序显示在这里", "Added assets appear here in send order"));
+    }) : h("span", { className: "tw-insp-order-empty" }, tr2("添加素材后按发送顺序显示在这里", "Added assets appear here in send order"));
     const targetButtons = h(
       "div",
       { className: "tw-insp-targets" },
       SEND_TARGETS.map((target) => {
         const blocked = target.needImages ? !orderedRefs.length : !basket.prompt.trim();
         const busy = sendBusy === target.id;
-        const blockedHint = target.needImages ? tr("先添加至少一张参考图", "Add at least one reference image first") : tr("先填写或生成提示词", "Enter or generate a prompt first");
+        const blockedHint = target.needImages ? tr2("先添加至少一张参考图", "Add at least one reference image first") : tr2("先填写或生成提示词", "Enter or generate a prompt first");
         return h("button", {
           key: target.id,
           type: "button",
@@ -26437,7 +26802,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             orderedRefs[0] ? orderedRefs[0].label : "",
             { slots: basket.slots, stylePreset: basket.stylePreset, lang: basket.lang, useDepth: basket.useDepth, mode: basket.slots.character ? "character" : "mix" }
           ), "onClick")
-        }, busy ? tr("下载中…", "Sending…") : tr(target.zh, target.en));
+        }, busy ? tr2("下载中…", "Sending…") : tr2(target.zh, target.en));
       })
     );
     const exportBlock = h(
@@ -26446,14 +26811,14 @@ You can let the plugin move the path and save, or continue saving with the curre
       h(
         "div",
         { className: "tw-insp-export-row" },
-        h("span", { className: "tw-insp-export-label" }, tr("参考顺序", "Reference order")),
+        h("span", { className: "tw-insp-export-label" }, tr2("参考顺序", "Reference order")),
         h("div", { className: "tw-insp-order" }, orderStrip),
-        orderedRefs.length ? h("span", { className: "tw-insp-export-hint" }, tr("按此顺序作为参考图发送", "Sent as references in this order")) : null
+        orderedRefs.length ? h("span", { className: "tw-insp-export-hint" }, tr2("按此顺序作为参考图发送", "Sent as references in this order")) : null
       ),
       h(
         "div",
         { className: "tw-insp-export-row" },
-        h("span", { className: "tw-insp-export-label" }, tr("发送到", "Send to")),
+        h("span", { className: "tw-insp-export-label" }, tr2("发送到", "Send to")),
         targetButtons
       )
     );
@@ -26467,8 +26832,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           "div",
           { className: "tw-insp-studio-title" },
           h("span", { className: "tw-insp-studio-ico", "aria-hidden": true }, h(LayersIcon, { size: 15 })),
-          h("span", { className: "tw-insp-studio-name" }, tr("组合篮", "Basket")),
-          h("span", { className: "tw-insp-mode" }, basket.slots.character ? tr("角色卡模式", "Character mode") : tr("混搭模式", "Mix mode")),
+          h("span", { className: "tw-insp-studio-name" }, tr2("组合篮", "Basket")),
+          h("span", { className: "tw-insp-mode" }, basket.slots.character ? tr2("角色卡模式", "Character mode") : tr2("混搭模式", "Mix mode")),
           h("span", { className: "tw-insp-studio-count" }, basketCount + " / 4")
         ),
         !basketOpen ? orderedRefs.length ? h("div", { className: "tw-insp-studio-minis" }, orderedRefs.map((ref, i) => {
@@ -26479,12 +26844,12 @@ You can let the plugin move the path and save, or continue saving with the curre
             {
               key: ref.type + "-" + ref.id + "-" + i,
               className: "tw-insp-studio-mini",
-              title: tr("参考图 " + (i + 1) + " · ", "Reference " + (i + 1) + " · ") + refLabel
+              title: tr2("参考图 " + (i + 1) + " · ", "Reference " + (i + 1) + " · ") + refLabel
             },
             turl ? h("img", { src: proxySrc(turl), alt: refLabel }) : null,
             h("span", null, String(i + 1))
           );
-        })) : h("span", { className: "tw-insp-studio-hint" }, tr("挑几件素材，一键生成搭配配方", "Pick a few assets, then generate a recipe")) : null
+        })) : h("span", { className: "tw-insp-studio-hint" }, tr2("挑几件素材，一键生成搭配配方", "Pick a few assets, then generate a recipe")) : null
       ),
       h(
         "div",
@@ -26493,14 +26858,14 @@ You can let the plugin move the path and save, or continue saving with the curre
           type: "button",
           className: "tw-insp-btn is-quiet",
           disabled: recipeBusy,
-          title: tr("随机补齐缺失素材并生成提示词", "Fill missing slots randomly and generate a prompt"),
+          title: tr2("随机补齐缺失素材并生成提示词", "Fill missing slots randomly and generate a prompt"),
           onClick: /* @__PURE__ */ __name(() => generateRecipe(true), "onClick")
-        }, h(ShuffleIcon, { size: 14 }), recipeBusy ? tr("搭配中…", "Mixing…") : tr("随机搭配", "Surprise me")),
+        }, h(ShuffleIcon, { size: 14 }), recipeBusy ? tr2("搭配中…", "Mixing…") : tr2("随机搭配", "Surprise me")),
         basketOpen && basketCount > 0 ? h("button", {
           type: "button",
           className: "tw-insp-btn is-quiet is-danger",
           onClick: clearBasket
-        }, tr("清空", "Clear")) : null,
+        }, tr2("清空", "Clear")) : null,
         h(
           "button",
           {
@@ -26509,7 +26874,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             "aria-expanded": basketOpen ? "true" : "false",
             onClick: /* @__PURE__ */ __name(() => setBasketOpen((v) => !v), "onClick")
           },
-          basketOpen ? tr("收起", "Collapse") : tr("展开配方", "Open recipe"),
+          basketOpen ? tr2("收起", "Collapse") : tr2("展开配方", "Open recipe"),
           h(ChevronDownIcon, { size: 13, style: { transform: basketOpen ? "rotate(180deg)" : "none", transition: "transform .16s ease" } })
         )
       )
@@ -26519,7 +26884,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       {
         ref: studioRef,
         className: "tw-insp-studio" + (basketOpen ? " is-open" : ""),
-        "aria-label": tr("组合篮与配方工作台", "Composition basket and recipe studio")
+        "aria-label": tr2("组合篮与配方工作台", "Composition basket and recipe studio")
       },
       studioHeader,
       basketOpen ? h("div", { className: "tw-insp-studio-body" }, refsRow, toolsRow, saveRow, promptBlock, exportBlock) : null
@@ -26545,8 +26910,8 @@ You can let the plugin move the path and save, or continue saving with the curre
             {
               type: "button",
               className: "tw-insp-thumb-btn" + (item2.type === "character" ? " is-landscape" : ""),
-              title: tr("查看详情", "Open details"),
-              "aria-label": tr("查看详情：", "Open details: ") + title,
+              title: tr2("查看详情", "Open details"),
+              "aria-label": tr2("查看详情：", "Open details: ") + title,
               onClick: /* @__PURE__ */ __name(() => openDetail(item2), "onClick")
             },
             h("img", {
@@ -26577,21 +26942,21 @@ You can let the plugin move the path and save, or continue saving with the curre
                 onClick: /* @__PURE__ */ __name(() => toggleBasketItem(item2), "onClick")
               },
               inBasket ? h(CheckIcon, { size: 13 }) : h(PlusIcon, { size: 13 }),
-              inBasket ? tr("已加入", "Added") : tr("加入组合", "Add")
+              inBasket ? tr2("已加入", "Added") : tr2("加入组合", "Add")
             ),
             h("button", {
               type: "button",
               className: "tw-insp-iconbtn" + (isFav ? " is-on" : ""),
-              title: isFav ? tr("取消收藏", "Remove favorite") : tr("收藏", "Add to favorites"),
-              "aria-label": isFav ? tr("取消收藏", "Remove favorite") : tr("收藏", "Add to favorites"),
+              title: isFav ? tr2("取消收藏", "Remove favorite") : tr2("收藏", "Add to favorites"),
+              "aria-label": isFav ? tr2("取消收藏", "Remove favorite") : tr2("收藏", "Add to favorites"),
               "aria-pressed": isFav ? "true" : "false",
               onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(item2), "onClick")
             }, h(StarIcon, { size: 15, filled: isFav })),
             h("button", {
               type: "button",
               className: "tw-insp-iconbtn",
-              title: tr("查看详情", "Details"),
-              "aria-label": tr("查看详情：", "Details: ") + title,
+              title: tr2("查看详情", "Details"),
+              "aria-label": tr2("查看详情：", "Details: ") + title,
               onClick: /* @__PURE__ */ __name(() => openDetail(item2), "onClick")
             }, h(InfoIcon2, { size: 15 }))
           )
@@ -26617,7 +26982,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               type: "button",
               className: "tw-insp-thumb-btn" + (!isRecipe && fav.type === "character" ? " is-landscape" : ""),
               title: favLabel,
-              "aria-label": tr("打开：", "Open: ") + favLabel,
+              "aria-label": tr2("打开：", "Open: ") + favLabel,
               onClick: /* @__PURE__ */ __name(() => {
                 if (isRecipe) restoreFavoriteToBasket(fav);
                 else openDetail(fav);
@@ -26627,7 +26992,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "span",
               { className: "tw-insp-badge" + (isRecipe ? " is-recipe" : "") },
-              isRecipe ? tr("配方 · " + sendList.length + " 图", "Recipe · " + sendList.length) : assetTypeLabel(fav.type, tr)
+              isRecipe ? tr2("配方 · " + sendList.length + " 图", "Recipe · " + sendList.length) : assetTypeLabel(fav.type, tr2)
             )
           ),
           renderZoomBtn(fullUrl, favLabel, favLabel)
@@ -26639,7 +27004,7 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "div",
             { className: "tw-insp-sub" },
-            isRecipe ? fav.mode === "character" ? tr("角色卡搭配", "Character recipe") : tr("混搭配方", "Mix recipe") : displaySub(fav, en)
+            isRecipe ? fav.mode === "character" ? tr2("角色卡搭配", "Character recipe") : tr2("混搭配方", "Mix recipe") : displaySub(fav, en)
           ),
           h(
             "div",
@@ -26648,18 +27013,18 @@ You can let the plugin move the path and save, or continue saving with the curre
               type: "button",
               className: "tw-insp-addbtn" + (isRecipe ? " is-on" : ""),
               onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(fav), "onClick")
-            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "Add")),
+            }, isRecipe ? tr2("载入组合篮", "Load") : tr2("加入组合篮", "Add")),
             h("button", {
               type: "button",
               disabled: Boolean(sendBusy),
               className: "tw-insp-minibtn",
               onClick: /* @__PURE__ */ __name(() => handleSend("imgedit", sendList, fav.prompt || "", favLabel), "onClick")
-            }, tr("发图生图", "To Edit")),
+            }, tr2("发图生图", "To Edit")),
             h("button", {
               type: "button",
               className: "tw-insp-iconbtn is-danger",
-              title: tr("删除收藏", "Delete favorite"),
-              "aria-label": tr("删除收藏", "Delete favorite"),
+              title: tr2("删除收藏", "Delete favorite"),
+              "aria-label": tr2("删除收藏", "Delete favorite"),
               onClick: /* @__PURE__ */ __name(() => deleteFavoriteById(fav.id), "onClick")
             }, h(TrashIcon, { size: 15 }))
           )
@@ -26672,13 +27037,13 @@ You can let the plugin move the path and save, or continue saving with the curre
       const single = !isRecipe && refs[0] ? refs[0] : null;
       const thumb = entry.thumbnail_url || single && (single.thumbnail_url || single.image_url) || "";
       const targetSpec = SEND_TARGET_LABELS[entry.target] || SEND_TARGET_LABELS.imgedit;
-      const targetLabel = tr(targetSpec.zh, targetSpec.en);
+      const targetLabel = tr2(targetSpec.zh, targetSpec.en);
       const displayName = en && entry.name_en ? entry.name_en : entry.name;
-      const typeLabel = single ? assetTypeLabel(single.type, tr) : refs.length ? tr("配方 · " + refs.length + " 图", "Recipe · " + refs.length) : tr("提示词", "Prompt");
+      const typeLabel = single ? assetTypeLabel(single.type, tr2) : refs.length ? tr2("配方 · " + refs.length + " 图", "Recipe · " + refs.length) : tr2("提示词", "Prompt");
       const busyKey = "used:" + entry.id;
       const subParts = [
-        tr("发往 " + targetLabel, "To " + targetLabel),
-        entry.useCount > 1 ? tr("用过 " + entry.useCount + " 次", entry.useCount + "×") : "",
+        tr2("发往 " + targetLabel, "To " + targetLabel),
+        entry.useCount > 1 ? tr2("用过 " + entry.useCount + " 次", entry.useCount + "×") : "",
         formatUsedTime(entry.usedAt)
       ].filter(Boolean).join(" · ");
       const firstRef = single || firstRefOfEntry(entry);
@@ -26695,7 +27060,7 @@ You can let the plugin move the path and save, or continue saving with the curre
               type: "button",
               className: "tw-insp-thumb-btn" + (single && single.type === "character" ? " is-landscape" : ""),
               title: displayName,
-              "aria-label": tr("载入到组合篮：", "Load into basket: ") + displayName,
+              "aria-label": tr2("载入到组合篮：", "Load into basket: ") + displayName,
               onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
             },
             thumb ? h("img", { src: proxySrc(thumb), loading: "lazy", alt: displayName, className: "tw-insp-thumb" }) : h("div", { className: "tw-insp-thumb-fallback" }, (entry.prompt || displayName).slice(0, 48)),
@@ -26724,17 +27089,17 @@ You can let the plugin move the path and save, or continue saving with the curre
                 { slots: entry.slots, stylePreset: entry.stylePreset, lang: entry.lang, useDepth: entry.useDepth, mode: entry.mode },
                 busyKey
               ), "onClick")
-            }, sendBusy === busyKey ? entry.target === "image" ? tr("发送中…", "Sending…") : tr("下载中…", "Sending…") : tr("再次发送", "Send again")),
+            }, sendBusy === busyKey ? entry.target === "image" ? tr2("发送中…", "Sending…") : tr2("下载中…", "Sending…") : tr2("再次发送", "Send again")),
             h("button", {
               type: "button",
               className: "tw-insp-minibtn",
               onClick: /* @__PURE__ */ __name(() => restoreFavoriteToBasket(entry), "onClick")
-            }, isRecipe ? tr("载入组合篮", "Load") : tr("加入组合篮", "Add")),
+            }, isRecipe ? tr2("载入组合篮", "Load") : tr2("加入组合篮", "Add")),
             h("button", {
               type: "button",
               className: "tw-insp-iconbtn is-danger",
-              title: tr("删除记录", "Delete entry"),
-              "aria-label": tr("删除记录", "Delete entry"),
+              title: tr2("删除记录", "Delete entry"),
+              "aria-label": tr2("删除记录", "Delete entry"),
               onClick: /* @__PURE__ */ __name(() => deleteUsedById(entry.id), "onClick")
             }, h(TrashIcon, { size: 15 }))
           )
@@ -26762,7 +27127,7 @@ You can let the plugin move the path and save, or continue saving with the curre
       const sameId = Boolean(existingSlot && existingSlot.id === (base.itemId || base.id));
       const nextVariant = useDepth ? "depth" : "default";
       const sameVariant = sameId && (base.type !== "pose" || existingSlot.variant === nextVariant);
-      const basketActionLabel = sameVariant ? tr("从组合篮移除", "Remove from basket") : sameId && base.type === "pose" ? useDepth ? tr("更新为深度图", "Switch to depth") : tr("更新为素体图", "Switch to mannequin") : tr("加入组合篮", "Add to basket");
+      const basketActionLabel = sameVariant ? tr2("从组合篮移除", "Remove from basket") : sameId && base.type === "pose" ? useDepth ? tr2("更新为深度图", "Switch to depth") : tr2("更新为素体图", "Switch to mannequin") : tr2("加入组合篮", "Add to basket");
       return h(
         "div",
         { className: "tw-insp-modal", role: "dialog", "aria-modal": "true", "aria-label": modalTitle },
@@ -26775,7 +27140,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             h(
               "div",
               { className: "tw-insp-modal-titleline" },
-              h("span", { className: "tw-insp-modal-type" }, assetTypeLabel(base.type, tr)),
+              h("span", { className: "tw-insp-modal-type" }, assetTypeLabel(base.type, tr2)),
               h("div", { className: "tw-insp-modal-title" }, modalTitle)
             ),
             modalSub ? h("div", { className: "tw-insp-modal-sub" }, modalSub) : null
@@ -26783,8 +27148,8 @@ You can let the plugin move the path and save, or continue saving with the curre
           h("button", {
             type: "button",
             className: "tw-insp-iconbtn is-lg",
-            title: tr("关闭", "Close"),
-            "aria-label": tr("关闭", "Close"),
+            title: tr2("关闭", "Close"),
+            "aria-label": tr2("关闭", "Close"),
             onClick: /* @__PURE__ */ __name(() => setDetailModal(null), "onClick")
           }, h(CloseIcon2, { size: 16 }))
         ),
@@ -26800,8 +27165,8 @@ You can let the plugin move the path and save, or continue saving with the curre
               h("button", {
                 type: "button",
                 className: "tw-insp-modal-img-btn",
-                title: tr("查看大图", "View full image"),
-                "aria-label": tr("查看大图", "View full image"),
+                title: tr2("查看大图", "View full image"),
+                "aria-label": tr2("查看大图", "View full image"),
                 onClick: /* @__PURE__ */ __name(() => openZoom(previewUrl, modalCaption, modalTitle), "onClick")
               }, h("img", { src: proxySrc(previewUrl), alt: modalTitle })),
               renderZoomBtn(previewUrl, modalCaption, modalTitle, 16, true)
@@ -26813,17 +27178,17 @@ You can let the plugin move the path and save, or continue saving with the curre
                 type: "button",
                 className: "tw-insp-chip" + (!useDepth ? " is-on" : ""),
                 onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, { useDepth: false })), "onClick")
-              }, tr("3D 素体图", "Mannequin")),
+              }, tr2("3D 素体图", "Mannequin")),
               h("button", {
                 type: "button",
                 className: "tw-insp-chip" + (useDepth ? " is-on" : ""),
                 onClick: /* @__PURE__ */ __name(() => setDetailModal((prev) => Object.assign({}, prev, { useDepth: true })), "onClick")
-              }, tr("深度图 (Depth)", "Depth map"))
+              }, tr2("深度图 (Depth)", "Depth map"))
             ) : null,
             angles.length > 1 ? h(
               "div",
               { className: "tw-insp-angles" },
-              h("div", { className: "tw-insp-sect-label" }, tr("切换角度", "Switch angle")),
+              h("div", { className: "tw-insp-sect-label" }, tr2("切换角度", "Switch angle")),
               h(
                 "div",
                 { className: "tw-insp-chip-row" },
@@ -26850,24 +27215,24 @@ You can let the plugin move the path and save, or continue saving with the curre
           h(
             "div",
             { className: "tw-insp-modal-info" },
-            detailModal.loading ? h("div", { className: "tw-insp-inline-note" }, tr("正在加载详情…", "Loading details…")) : null,
+            detailModal.loading ? h("div", { className: "tw-insp-inline-note" }, tr2("正在加载详情…", "Loading details…")) : null,
             detailModal.error ? h("div", { className: "tw-insp-inline-note is-error" }, detailModal.error) : null,
             base.outfit_summary ? h(
               "div",
               { className: "tw-insp-detail-block" },
-              h("div", { className: "tw-insp-sect-label" }, tr("造型摘要", "Summary")),
+              h("div", { className: "tw-insp-sect-label" }, tr2("造型摘要", "Summary")),
               h("div", { className: "tw-insp-summary" }, en ? base.outfit_summary_en || base.outfit_summary : base.outfit_summary)
             ) : null,
             base.english_keywords ? h(
               "div",
               { className: "tw-insp-detail-block" },
-              h("div", { className: "tw-insp-sect-label" }, tr("英文关键词", "English keywords")),
+              h("div", { className: "tw-insp-sect-label" }, tr2("英文关键词", "English keywords")),
               h("div", { className: "tw-insp-keywords" }, base.english_keywords)
             ) : null,
             Array.isArray(base.palette) && base.palette.length ? h(
               "div",
               { className: "tw-insp-palette" },
-              h("span", { className: "tw-insp-sect-label" }, tr("配色", "Palette")),
+              h("span", { className: "tw-insp-sect-label" }, tr2("配色", "Palette")),
               base.palette.map((tone) => h("span", { key: String(tone), className: "tw-insp-tag" }, String(tone)))
             ) : null,
             h(
@@ -26882,13 +27247,13 @@ You can let the plugin move the path and save, or continue saving with the curre
                 type: "button",
                 className: "tw-insp-btn" + (isFav ? " is-fav" : ""),
                 onClick: /* @__PURE__ */ __name(() => toggleFavoriteItem(base, useDepth), "onClick")
-              }, h(StarIcon, { size: 14, filled: isFav }), isFav ? tr("已收藏", "Favorited") : tr("收藏", "Favorite"))
+              }, h(StarIcon, { size: 14, filled: isFav }), isFav ? tr2("已收藏", "Favorited") : tr2("收藏", "Favorite"))
             ),
             h("div", { className: "tw-insp-modal-divider", "aria-hidden": true }),
             h(
               "div",
               { className: "tw-insp-modal-send" },
-              h("div", { className: "tw-insp-sect-label" }, tr("直接发送到", "Send directly to")),
+              h("div", { className: "tw-insp-sect-label" }, tr2("直接发送到", "Send directly to")),
               h(
                 "div",
                 { className: "tw-insp-targets" },
@@ -26898,7 +27263,7 @@ You can let the plugin move the path and save, or continue saving with the curre
                   disabled: Boolean(sendBusy) || !sendItem,
                   className: "tw-insp-target" + (target.id === "imgedit" ? " is-primary" : ""),
                   onClick: /* @__PURE__ */ __name(() => handleSend(target.id, [sendItem], base.english_keywords || displayTitle(base, en), displayTitle(base, en)), "onClick")
-                }, sendBusy === target.id ? tr("下载中…", "Sending…") : tr(target.zh, target.en)))
+                }, sendBusy === target.id ? tr2("下载中…", "Sending…") : tr2(target.zh, target.en)))
               )
             ),
             base.source || base.license ? h(
@@ -26922,24 +27287,24 @@ You can let the plugin move the path and save, or continue saving with the curre
     const totalPages = Math.max(1, Math.ceil(totalMatched / 12));
     let content;
     if (subTab === "used") {
-      content = usedLoading ? h("div", { className: "tw-insp-loading" }, tr("正在读取使用记录…", "Loading used history…")) : filteredUsed.length ? h("div", { className: "tw-insp-grid" }, filteredUsed.map(renderUsedCard)) : renderEmpty(
+      content = usedLoading ? h("div", { className: "tw-insp-loading" }, tr2("正在读取使用记录…", "Loading used history…")) : filteredUsed.length ? h("div", { className: "tw-insp-grid" }, filteredUsed.map(renderUsedCard)) : renderEmpty(
         h(HistoryIcon, { size: 20 }),
-        tr("还没有使用记录", "No used entries yet"),
-        tr(
+        tr2("还没有使用记录", "No used entries yet"),
+        tr2(
           "把角色卡、姿势、服装、人像或搭配配方发送到任意工作流后，会自动记在这里。",
           "Anything you send to a workflow is indexed here automatically."
         ),
-        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => switchSubTab("character"), "onClick") }, tr("去挑素材", "Browse assets"))
+        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => switchSubTab("character"), "onClick") }, tr2("去挑素材", "Browse assets"))
       );
     } else if (subTab === "favorites") {
-      content = favLoading ? h("div", { className: "tw-insp-loading" }, tr("正在读取收藏夹…", "Loading favorites…")) : filteredFavorites.length ? h("div", { className: "tw-insp-grid" }, filteredFavorites.map(renderFavoriteCard)) : renderEmpty(
+      content = favLoading ? h("div", { className: "tw-insp-loading" }, tr2("正在读取收藏夹…", "Loading favorites…")) : filteredFavorites.length ? h("div", { className: "tw-insp-grid" }, filteredFavorites.map(renderFavoriteCard)) : renderEmpty(
         h(StarIcon, { size: 20 }),
-        tr("收藏夹还是空的", "No favorites yet"),
-        tr(
+        tr2("收藏夹还是空的", "No favorites yet"),
+        tr2(
           "浏览角色卡、姿势、服装或人像时点星形按钮收藏，或在组合篮里保存搭配配方。",
           "Star any asset while browsing, or save a recipe from the basket."
         ),
-        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => switchSubTab("character"), "onClick") }, tr("去挑素材", "Browse assets"))
+        h("button", { type: "button", className: "tw-insp-btn", onClick: /* @__PURE__ */ __name(() => switchSubTab("character"), "onClick") }, tr2("去挑素材", "Browse assets"))
       );
     } else if (loading && !items) {
       content = h(
@@ -26956,9 +27321,9 @@ You can let the plugin move the path and save, or continue saving with the curre
     } else if (errorMsg) {
       content = renderEmpty(
         h(ImageIcon, { size: 20 }),
-        tr("加载失败", "Load failed"),
+        tr2("加载失败", "Load failed"),
         errorMsg,
-        h("button", { type: "button", className: "tw-insp-btn is-primary", onClick: /* @__PURE__ */ __name(() => fetchSearch(subTab, { random: randomTick > 0 }), "onClick") }, tr("重试", "Retry")),
+        h("button", { type: "button", className: "tw-insp-btn is-primary", onClick: /* @__PURE__ */ __name(() => fetchSearch(subTab, { random: randomTick > 0 }), "onClick") }, tr2("重试", "Retry")),
         true
       );
     } else if (items && items.length) {
@@ -26974,11 +27339,11 @@ You can let the plugin move the path and save, or continue saving with the curre
             className: "tw-insp-btn",
             disabled: offset <= 0,
             onClick: /* @__PURE__ */ __name(() => setOffset(Math.max(0, offset - 12)), "onClick")
-          }, tr("‹ 上一页", "‹ Prev")),
+          }, tr2("‹ 上一页", "‹ Prev")),
           h(
             "span",
             { className: "tw-insp-pager-info" },
-            tr(
+            tr2(
               "第 " + pageNum + " / " + totalPages + " 页 · 共 " + totalMatched + " 条",
               "Page " + pageNum + " / " + totalPages + " · " + totalMatched + " total"
             )
@@ -26988,15 +27353,15 @@ You can let the plugin move the path and save, or continue saving with the curre
             className: "tw-insp-btn",
             disabled: offset + 12 >= totalMatched,
             onClick: /* @__PURE__ */ __name(() => setOffset(offset + 12), "onClick")
-          }, tr("下一页 ›", "Next ›"))
+          }, tr2("下一页 ›", "Next ›"))
         ) : null
       );
     } else {
       content = renderEmpty(
         h(SearchIcon, { size: 20 }),
-        tr("没有匹配的素材", "No matching assets"),
-        tr("试试换个关键词，或清除当前的搜索与筛选条件。", "Try different keywords, or clear the current search and filters."),
-        hasActiveFilters ? h("button", { type: "button", className: "tw-insp-btn", onClick: resetFilters }, tr("清除搜索与筛选", "Clear search & filters")) : null
+        tr2("没有匹配的素材", "No matching assets"),
+        tr2("试试换个关键词，或清除当前的搜索与筛选条件。", "Try different keywords, or clear the current search and filters."),
+        hasActiveFilters ? h("button", { type: "button", className: "tw-insp-btn", onClick: resetFilters }, tr2("清除搜索与筛选", "Clear search & filters")) : null
       );
     }
     return h(
@@ -27009,15 +27374,15 @@ You can let the plugin move the path and save, or continue saving with the curre
         statsError ? h(
           "div",
           { className: "tw-insp-notice" },
-          h("span", null, tr("参考库统计加载失败：", "Failed to load gallery stats: ") + statsError),
-          h("button", { type: "button", className: "tw-insp-btn is-small", onClick: refreshStats }, tr("重试", "Retry"))
+          h("span", null, tr2("参考库统计加载失败：", "Failed to load gallery stats: ") + statsError),
+          h("button", { type: "button", className: "tw-insp-btn is-small", onClick: refreshStats }, tr2("重试", "Retry"))
         ) : null,
         filterBar,
         studioPanel,
         subTab === "used" ? h(
           "div",
           { className: "tw-insp-note" },
-          tr(
+          tr2(
             "这里仅保存发送记录索引，不强留图片文件；清理本地下载图后，再次发送会自动按原址重新下载。",
             "Stores index entries only (not image files). After cleaning local downloads, re-sending automatically fetches the image again."
           )
@@ -27026,7 +27391,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         h(
           "div",
           { className: "tw-insp-footer" },
-          tr(
+          tr2(
             "数据源：POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · 在线按需拉取，不打包原站图库；二次元服装来自 CharaDB，仅供个人学习与创作参考。",
             "Source: POSE & CHARACTER Atlas (ai-pose-gallery.anhao.app) · Loaded on demand, not bundled; CharaDB anime outfits are for personal AI reference only."
           )
@@ -34492,7 +34857,11 @@ You can let the plugin move the path and save, or continue saving with the curre
           onEdit: /* @__PURE__ */ __name((pageId, versionId) => openModelEditor(pageId, versionId, { returnHome: true }), "onEdit"),
           onActivate: activateModelVersion,
           onDuplicate: duplicateModelVersion,
-          onDelete: deleteModelVersion
+          onDelete: deleteModelVersion,
+          onOpenDownloads: /* @__PURE__ */ __name(() => {
+            setModelConfigHome(false);
+            setHelpModal("models");
+          }, "onOpenDownloads")
         }) : null,
         modelEditor ? h(ModelConfigModal, {
           key: [

@@ -4533,6 +4533,10 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
       onActivate: activateModelVersion,
       onDuplicate: duplicateModelVersion,
       onDelete: deleteModelVersion,
+      onOpenDownloads: () => {
+        setModelConfigHome(false)
+        setHelpModal('models')
+      },
     }) : null,
     modelEditor ? h(ModelConfigModal, {
       key: [

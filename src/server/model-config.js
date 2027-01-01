@@ -2313,7 +2313,7 @@ export function createModelConfigService(ctx) {
       })
     }
     if (pageId === 'fl' && version.kind === 'pih3'
-      && !(version.loras || []).some((item) => item && item.path)) {
+      && !(version.loras || []).some((item) => item && item.path && isPiH3OverlayFile(item.path))) {
       loraOk = false
       errors.push({
         role: 'lora',

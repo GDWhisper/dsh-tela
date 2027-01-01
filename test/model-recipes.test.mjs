@@ -168,8 +168,31 @@ test('buildRecommendedStacks matches GPU support and picks Ostris image VAE and 
   assert.equal(upStacks.length, 2)
   assert.equal(upStacks[0].id, 'relayvsr')
   assert.equal(upStacks[0].ready, true)
+  assert.equal(upStacks[0].foundCount, 2)
+  assert.equal(upStacks[0].requiredCount, 2)
   assert.equal(upStacks[1].id, 'seedvr2')
   assert.equal(upStacks[1].ready, true)
+  assert.equal(upStacks[1].foundCount, 2)
+  assert.equal(upStacks[1].requiredCount, 2)
+
+  const partialUp = buildRecommendedStacks('upscale', 'relayvsr', {
+    upscaler: SAMPLE_CANDIDATES.upscaler,
+    upscalerVae: [],
+  }, rtx4090)
+  const partialRelay = partialUp.find((s) => s.id === 'relayvsr')
+  assert.equal(partialRelay.ready, false)
+  assert.equal(partialRelay.partial, true)
+  assert.equal(partialRelay.foundCount, 1)
+  assert.equal(partialRelay.requiredCount, 2)
+  assert.deepEqual(partialRelay.missingRoles, ['upscalerVae'])
+
+  const missingUp = buildRecommendedStacks('upscale', 'relayvsr', {}, rtx4090)
+  const missingRelay = missingUp.find((s) => s.id === 'relayvsr')
+  assert.equal(missingRelay.ready, false)
+  assert.equal(missingRelay.partial, false)
+  assert.equal(missingRelay.foundCount, 0)
+  assert.equal(missingRelay.requiredCount, 2)
+  assert.deepEqual(missingRelay.missingRoles, ['upscaler', 'upscalerVae'])
 })
 
 test('suggestCompanionsForCheckpoint fills empty companion slots and flips fold LoRAs to branch for INT4', () => {

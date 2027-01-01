@@ -16,6 +16,8 @@ import {
   isPlatoKeyFile,
   isDwdAdapterFile,
   isPikaFile,
+  requiredLoraRole,
+  loraRoleMatches,
   isIdeogramKind,
   isFlux2SmallVae,
   detectPrecisionTier,
@@ -74,6 +76,22 @@ test('variant and family flag matchers', () => {
   assert.equal(isPlatoKeyFile('M:\\model\\plato_keys\\proj.safetensors'), true)
   assert.equal(isDwdAdapterFile('pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors'), true)
   assert.equal(isPikaFile('pika_h3_flex_fl2va_v1_bf16.safetensors'), true)
+  assert.equal(requiredLoraRole('fl', 'pika'), 'pikaLora')
+  assert.equal(requiredLoraRole('ref', 'pika'), 'pikaLora')
+  assert.equal(requiredLoraRole('fl', 'anyflow2'), 'anyflowLora')
+  assert.equal(requiredLoraRole('fl', 'lightx2v'), 'lightx2vLora')
+  assert.equal(requiredLoraRole('ref', 'lightx2v'), '')
+  assert.equal(requiredLoraRole('fl', 'pih3'), 'pih3Lora')
+  assert.equal(requiredLoraRole('fl', 'latent', 'pika'), 'pikaLora')
+  assert.equal(requiredLoraRole('fl', 'latent', 'h3'), '')
+  assert.equal(requiredLoraRole('image', 'pika'), '')
+  assert.equal(loraRoleMatches('pikaLora', 'M:\\loras\\pika_h3_flex_fl2va_v1_bf16.safetensors'), true)
+  assert.equal(loraRoleMatches('anyflowLora', 'anyflow2_h3_t2va_33b_4step_bf16.safetensors'), true)
+  assert.equal(loraRoleMatches('lightx2vLora', 'minimax_h3_lightx2v_8step_bf16.safetensors'), true)
+  assert.equal(loraRoleMatches('pih3Lora', 'M:\\loras\\pi_h3_1_5_4step_adapter\\diffusion_pytorch_model.safetensors'), true)
+  assert.equal(loraRoleMatches('pih3Lora', 'M:\\loras\\pika_h3_flex_fl2va_v1_bf16.safetensors'), false)
+  assert.equal(loraRoleMatches('pih3Lora', 'anyflow2_h3_t2va_33b_4step_bf16.safetensors'), false)
+  assert.equal(loraRoleMatches('lora', 'anything.safetensors'), false)
   assert.equal(isIdeogramKind('image', 'ideogram4'), true)
   assert.equal(isIdeogramKind('fl', 'ideogram4'), false)
   assert.equal(isFlux2SmallVae('flux2-vae_small.safetensors'), true)

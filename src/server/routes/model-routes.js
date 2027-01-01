@@ -8,6 +8,7 @@ import {
   IDEOGRAM_TIER_ORDER,
 } from '../../../model-recipes.js'
 import { buildPresetImportDraftPatch } from '../tela-discovery.js'
+import { buildModelReadiness } from '../model-readiness.js'
 
 export function createRoutes(ctx) {
   const { runOnce, env, paths, engine, state, jobs, sseClients, engineBase, sendJson, readJsonBody, services } = ctx
@@ -29,9 +30,11 @@ export function createRoutes(ctx) {
       method === 'POST' ? rescanModelCandidates() : scanModelCandidates(),
       sampleSystem(),
     ])
+    const gpuProfile = classifyGpuProfile(sys)
     return sendJson(res, 200, {
       candidates,
-      gpuProfile: classifyGpuProfile(sys),
+      gpuProfile,
+      readiness: buildModelReadiness(PAGE_DEFS, candidates, gpuProfile),
       scanDirs: { tela: paths.models || '', comfy: paths.comfy || '', hf: resolveHfCacheRoots ? (resolveHfCacheRoots()[0] || '') : '' },
     })
   }
