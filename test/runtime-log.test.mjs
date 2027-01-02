@@ -11,7 +11,7 @@ import {
 } from '../src/server/runtime-log.js'
 
 async function tempDir() {
-  return fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-runtime-log-'))
+  return fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-creative-studio-runtime-log-'))
 }
 
 function makeClock() {

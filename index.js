@@ -1,5 +1,5 @@
 /**
- * dsh-studio — Host half.
+ * dsh-creative-studio — Host half.
  *
  * Owns exactly three things, because the engine already owns the rest:
  *   1. the `tela serve` process (weights stay warm between jobs),

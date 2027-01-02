@@ -7,9 +7,9 @@ import { promisify } from 'node:util'
 
 export const DEVELOPER_MODE_REPO = {
   owner: 'GDWhisper',
-  name: 'dsh-studio',
-  fullName: 'GDWhisper/dsh-studio',
-  url: 'https://github.com/GDWhisper/dsh-studio',
+  name: 'dsh-creative-studio',
+  fullName: 'GDWhisper/dsh-creative-studio',
+  url: 'https://github.com/GDWhisper/dsh-creative-studio',
 }
 
 const VERIFY_TIMEOUT_MS = 15000

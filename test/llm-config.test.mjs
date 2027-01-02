@@ -190,7 +190,7 @@ async function invokeRoute(host, method, subPath, body) {
 }
 
 async function withTempProfile(fn) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-llm-test-'))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-creative-studio-llm-test-'))
   const prev = process.env.DSH_PROFILE_DIR
   process.env.DSH_PROFILE_DIR = dir
   try {

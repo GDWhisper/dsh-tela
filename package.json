@@ -1,5 +1,5 @@
 {
-  "name": "dsh-studio",
+  "name": "dsh-creative-studio",
   "version": "1.6.0",
   "type": "module",
   "scripts": {
@@ -40,11 +40,11 @@
   "license": "BUSL-1.1",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GDWhisper/dsh-studio.git"
+    "url": "git+https://github.com/GDWhisper/dsh-creative-studio.git"
   },
-  "homepage": "https://github.com/GDWhisper/dsh-studio#readme",
+  "homepage": "https://github.com/GDWhisper/dsh-creative-studio#readme",
   "bugs": {
-    "url": "https://github.com/GDWhisper/dsh-studio/issues"
+    "url": "https://github.com/GDWhisper/dsh-creative-studio/issues"
   },
   "keywords": [
     "dsh",

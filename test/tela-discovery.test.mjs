@@ -130,7 +130,7 @@ test('buildPresetImportDraftPatch aligns fold->branch on INT4 checkpoints and fi
 })
 
 test('listTelaShippedPresets blocks symlinks outside presets/ and aliases to dsh-* files; normaliseVersion drops bad param keys', async () => {
-  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-disc-sym-'))
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-creative-studio-disc-sym-'))
   try {
     const binDir = path.join(tmpRoot, 'bin')
     const presetsDir = path.join(tmpRoot, 'presets')
@@ -218,7 +218,7 @@ test('buildPresetImportDraftPatch matches local files and reports missing ones s
 })
 
 test('listTelaShippedPresets skips dsh- files, blocks traversal, and standard mode preserves pass-through params', async () => {
-  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-disc-'))
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-creative-studio-disc-'))
   try {
     const binDir = path.join(tmpRoot, 'bin')
     const presetsDir = path.join(tmpRoot, 'presets')

@@ -4713,7 +4713,7 @@ export default {
           try {
             offs.push(ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
               name: 'plugins.bundle.config',
-              key: 'dsh-studio',
+              key: 'dsh-creative-studio',
             }, PluginBundleConfig)))
           } catch (error) {
             console.error('[studio-workbench] plugin config section failed:', error && error.message)

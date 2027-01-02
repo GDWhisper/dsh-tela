@@ -1,6 +1,6 @@
 # Modularization Plan (`index.js` & `client.js`)
 
-**Status: Phases 0–4 Completed.** This plan broke down the two monoliths in `dsh-studio` ([index.js](../index.js), reduced from 10,528 to 270 lines; and [client.js](../client.js), now built from 26 cohesive ES modules under `src/client/`) into responsibility-scoped modules **without changing runtime contracts or breaking DSH plugin loading**.
+**Status: Phases 0–4 Completed.** This plan broke down the two monoliths in `dsh-creative-studio` ([index.js](../index.js), reduced from 10,528 to 270 lines; and [client.js](../client.js), now built from 26 cohesive ES modules under `src/client/`) into responsibility-scoped modules **without changing runtime contracts or breaking DSH plugin loading**.
 
 > **Principle**: Split by domain boundary and ownership, never to chase an arbitrary line-count number. Do not delete useful comments, compress formatting, or wrap trivial helpers just to make a file look shorter.
 
@@ -25,7 +25,7 @@ Remaining responsibilities packed inside `index.js`:
 11. **DSH chat image tools (`studio_generate_image` / `studio_edit_image`) & plugin `apply()`** (`L9707–L10528`)
 
 ### Frontend (`client.js`, 18,149 lines, `window.__ModuleLoader__.load`)
-DSH loads `./client` directly as a single browser script calling `window.__ModuleLoader__.load({ id: 'dsh-studio', factory(require) { ... } })`.
+DSH loads `./client` directly as a single browser script calling `window.__ModuleLoader__.load({ id: 'dsh-creative-studio', factory(require) { ... } })`.
 
 Remaining responsibilities packed inside `client.js`:
 1. **i18n (`EN_DICT`, `DYNAMIC_RULES`, `h()` translation wrapper)** (`L1–L1375`)
@@ -110,7 +110,7 @@ Introduce a single explicit runtime context object (`createServerContext()`) pas
 ### Phase 3 — Frontend Build Pipeline (`src/client/` -> `client.js`)
 Because `client.js` is loaded directly by DSH's `window.__ModuleLoader__` (zero runtime module resolution in browser), splitting it cleanly requires a deterministic build step:
 - **Choice to align before starting Phase 3**:
-  - **Option A (Recommended)**: Add `esbuild` as a `devDependency` + `scripts/build-client.mjs` (`npm run build:client`) that bundles `src/client/entry.js` into root `./client.js` wrapped in `window.__ModuleLoader__.load({ id: 'dsh-studio', factory(require) { ... } })`, preserving `require('react')` as external. Commit built `./client.js` (or generate on `prepack`) so `link:` / npm install in DSH works with zero runtime dependencies.
+  - **Option A (Recommended)**: Add `esbuild` as a `devDependency` + `scripts/build-client.mjs` (`npm run build:client`) that bundles `src/client/entry.js` into root `./client.js` wrapped in `window.__ModuleLoader__.load({ id: 'dsh-creative-studio', factory(require) { ... } })`, preserving `require('react')` as external. Commit built `./client.js` (or generate on `prepack`) so `link:` / npm install in DSH works with zero runtime dependencies.
   - **Option B (Zero-dependency fallback)**: A ~60-line Node concat/IIFE assembler script in `scripts/build-client.mjs` if adding `devDependencies` is undesirable. (Trades away ESM import/export checking and IDE go-to-definition, so Option A is strongly preferred.)
 - Add a CI/test check (`test/client-bundle.test.mjs`) that verifies `client.js` is up-to-date with `src/client/` and passes `node --check`.
 

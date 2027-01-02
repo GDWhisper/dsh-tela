@@ -3,7 +3,7 @@
 读者是**代替用户操作的智能体**。这里只写可验证的事实、命令和判定标准。
 面向人的步骤见 `INSTALL.md`；模型下载地址见 `MODELS.md`；面板接口与实现见 `DETAIL.md`。
 
-界面显示名是 **创作台**；npm 包名和客户端模块 ID 为 `dsh-studio`。面板 ID、右侧页签 ID、API 路由、profile 配置文件名和草稿 localStorage key 统一使用 `dsh-studio-workbench` / `studio-workbench`（已从旧标识 `dsh-tela-workbench` / `tela-workbench` 迁出）；日常不要随意改动这些内部标识，否则会丢 profile 配置或草稿数据。
+界面显示名是 **创作台**；npm 包名和客户端模块 ID 为 `dsh-creative-studio`。面板 ID、右侧页签 ID、API 路由、profile 配置文件名和草稿 localStorage key 统一使用 `dsh-studio-workbench` / `studio-workbench`（已从旧标识 `dsh-tela-workbench` / `tela-workbench` 迁出）；日常不要随意改动这些内部标识，否则会丢 profile 配置或草稿数据。
 
 界面里把模型配置页统一称为「功能」；内部代码、配置字段和 API 参数仍沿用 `page` / `pageId`。
 
@@ -373,4 +373,4 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 - 自动化测试：`npm test` 运行 `package.json` `scripts.test` 中的全部 `node:test` 单测与集成测试（覆盖长视频规划/原生窗口化、模型配方、引擎设置与 `extraArgs` 冲突矩阵、HF/URL/文件头变体识别、LoRA/推理/参考/Ideogram/超分/生态/视频编辑规则、任务取消与客户端打包校验）。
 - 任何代码改动后至少运行 `node --check index.js client.js longfilm-harness.js` 和 `npm test`；发布前用 `npm pack --dry-run` 确认 `files` 包含 `longfilm-harness.js`、`skills/long-video` 和 `docs`。
-- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> dsh-studio-<version>.tgz --title "vX.Y.Z — dsh-studio" --notes-file <notes> --verify-tag --latest` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。
+- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> dsh-creative-studio-<version>.tgz --title "vX.Y.Z — dsh-creative-studio" --notes-file <notes> --verify-tag --latest` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。

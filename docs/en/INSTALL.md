@@ -7,9 +7,9 @@ Once installed, you can install the engine, configure models, generate videos an
 
 The complete model download links are listed separately in [MODELS.md](MODELS.md); the panel top bar also has a **Model downloads** button next to "Documentation".
 
-> About the name: the display name in the interface is **Creative Studio**, and the npm package is `dsh-studio`. The panel ID, API routes, configuration file names, and draft keys use `dsh-studio-workbench` / `studio-workbench` (renamed from `dsh-tela-workbench` / `tela-workbench`); do not modify these internal identifiers casually, or you may lose configurations or drafts.
+> About the name: the display name in the interface is **Creative Studio**, and the npm package is `dsh-creative-studio`. The panel ID, API routes, configuration file names, and draft keys use `dsh-studio-workbench` / `studio-workbench` (renamed from `dsh-tela-workbench` / `tela-workbench`); do not modify these internal identifiers casually, or you may lose configurations or drafts.
 >
-> To install the plugin: run `dsh plugin add github:GDWhisper/dsh-studio` or use a GitHub Release package; for version changes, see [CHANGELOG.md](../../CHANGELOG.md).
+> To install the plugin: run `dsh plugin add github:GDWhisper/dsh-creative-studio` or use a GitHub Release package; for version changes, see [CHANGELOG.md](../../CHANGELOG.md).
 
 **Open the panel**:
 

@@ -5,7 +5,7 @@
 The reader is an **agent acting on behalf of the user**. Only verifiable facts, commands, and decision criteria are written here.
 For human-oriented steps, see `INSTALL.md`; for model download links, see `MODELS.md`; for the panel API and implementation, see `DETAIL.md`.
 
-The UI display name is **Creative Studio**; the npm package name and client module ID are `dsh-studio`. The panel ID, right-side tab ID, API route, profile configuration filename, and draft localStorage key use `dsh-studio-workbench` / `studio-workbench` (renamed from `dsh-tela-workbench` / `tela-workbench`); do not change these internal identifiers casually, or profile configuration or draft data will be lost.
+The UI display name is **Creative Studio**; the npm package name and client module ID are `dsh-creative-studio`. The panel ID, right-side tab ID, API route, profile configuration filename, and draft localStorage key use `dsh-studio-workbench` / `studio-workbench` (renamed from `dsh-tela-workbench` / `tela-workbench`); do not change these internal identifiers casually, or profile configuration or draft data will be lost.
 
 The UI uniformly calls model configuration pages "features"; internal code, configuration fields, and API parameters still use `page` / `pageId`.
 
@@ -376,4 +376,4 @@ tela render -i <source video> --upscaler <absolute weight path>:x<scale>:vae=<ve
 
 - Automated tests: `npm test` runs all `node:test` unit and integration suites listed in `package.json` `scripts.test` (covering long-video planning/native windowing, model recipes, engine settings & `extraArgs` conflict matrix, HF/URL/header variant detection, LoRA/inference/reference/Ideogram/upscale/ecology/video-edit rules, job cancel, and client bundle sync).
 - After any code change run at least `node --check index.js client.js longfilm-harness.js` and `npm test`; before a release use `npm pack --dry-run` to confirm `files` includes `longfilm-harness.js`, `skills/long-video`, and `docs`.
-- Release flow: update the version in `package.json`, `CHANGELOG.md`, and the README Latest release / Release package URLs; commit and tag (for example `Release v1.5.0` / `v1.5.0`); push to GitHub; run `npm publish`; run `npm pack` and create the GitHub Release with `gh release create <tag> dsh-studio-<version>.tgz --title "vX.Y.Z — dsh-studio" --notes-file <notes> --verify-tag --latest`. Release notes must list breaking changes and removed APIs.
+- Release flow: update the version in `package.json`, `CHANGELOG.md`, and the README Latest release / Release package URLs; commit and tag (for example `Release v1.5.0` / `v1.5.0`); push to GitHub; run `npm publish`; run `npm pack` and create the GitHub Release with `gh release create <tag> dsh-creative-studio-<version>.tgz --title "vX.Y.Z — dsh-creative-studio" --notes-file <notes> --verify-tag --latest`. Release notes must list breaking changes and removed APIs.

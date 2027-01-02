@@ -1,6 +1,6 @@
 // Generated from src/client/ by scripts/build-client.mjs — edit src/client/ and run `npm run build:client`.
 window.__ModuleLoader__.load({
-  id: 'dsh-studio',
+  id: 'dsh-creative-studio',
   factory(require) {
     const __dshRequire = require
 var __dshStudioPlugin = (() => {
@@ -24625,7 +24625,7 @@ You can let the plugin move the path and save, or continue saving with the curre
   var import_react25 = __toESM(require_react(), 1);
   var INSPIRATION_BASKET_KEY = "studio-workbench.inspiration-basket.v1";
   var INSPIRATION_SFW_KEY = "studio-workbench.inspiration-sfw.v1";
-  var DEVELOPER_REPO_URL = "https://github.com/GDWhisper/dsh-studio";
+  var DEVELOPER_REPO_URL = "https://github.com/GDWhisper/dsh-creative-studio";
   function CloseIcon({ size = 16 } = {}) {
     return rawH("svg", {
       viewBox: "0 0 24 24",
@@ -25089,7 +25089,7 @@ You can let the plugin move the path and save, or continue saving with the curre
             "点击「允许并验证」后，创作台会在本机调用 GitHub CLI（gh），读取当前登录的 GitHub 账号，并查询该账号是否已给 ",
             'When you choose "Allow & verify", Creative Studio runs your local GitHub CLI (gh) to read the signed-in GitHub account and check whether it has starred '
           ),
-          rawH("strong", null, "GDWhisper/dsh-studio"),
+          rawH("strong", null, "GDWhisper/dsh-creative-studio"),
           tr2(
             " 点了 Star。创作台不会读取或上传你的 GitHub Token；验证结果仅在本次 DSH 运行期间保留，重启后自动重新锁定。",
             ". Creative Studio never reads or uploads your GitHub token. The result is kept only for this DSH run; restarting re-locks it."
@@ -35014,7 +35014,7 @@ You can let the plugin move the path and save, or continue saving with the curre
         try {
           offs.push(ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({
             name: "plugins.bundle.config",
-            key: "dsh-studio"
+            key: "dsh-creative-studio"
           }, PluginBundleConfig)));
         } catch (error) {
           console.error("[studio-workbench] plugin config section failed:", error && error.message);

@@ -8,7 +8,7 @@ import {
 const STARRED_PAYLOAD = JSON.stringify({
   data: {
     viewer: { login: 'octocat' },
-    repository: { nameWithOwner: 'GDWhisper/dsh-studio', viewerHasStarred: true },
+    repository: { nameWithOwner: 'GDWhisper/dsh-creative-studio', viewerHasStarred: true },
   },
 })
 
@@ -33,8 +33,8 @@ test('developer mode starts locked, verifies a star via local gh, and revokes', 
   const initial = service.status()
   assert.equal(initial.verified, false)
   assert.equal(initial.login, '')
-  assert.equal(initial.repo, 'GDWhisper/dsh-studio')
-  assert.equal(initial.repoUrl, 'https://github.com/GDWhisper/dsh-studio')
+  assert.equal(initial.repo, 'GDWhisper/dsh-creative-studio')
+  assert.equal(initial.repoUrl, 'https://github.com/GDWhisper/dsh-creative-studio')
   assert.equal(initial.sessionOnly, true)
   assert.equal(service.isVerified(), false)
 
@@ -50,7 +50,7 @@ test('developer mode starts locked, verifies a star via local gh, and revokes', 
   assert.equal(call.cmd, 'C:/fake/gh.exe')
   assert.deepEqual(call.args.slice(0, 5), ['api', '--hostname', 'github.com', 'graphql', '-f'])
   assert.match(call.args[5], /^query=/)
-  assert.match(call.args[5], /repository\(owner: "GDWhisper", name: "dsh-studio"\)/)
+  assert.match(call.args[5], /repository\(owner: "GDWhisper", name: "dsh-creative-studio"\)/)
   assert.match(call.args[5], /viewerHasStarred/)
   assert.doesNotMatch(call.args[5], /starredRepository\(/)
   assert.equal(call.args.length, 6)
@@ -70,7 +70,7 @@ test('developer mode reports a signed-in account that has not starred the reposi
     stdout: JSON.stringify({
       data: {
         viewer: { login: 'octocat' },
-        repository: { nameWithOwner: 'GDWhisper/dsh-studio', viewerHasStarred: false },
+        repository: { nameWithOwner: 'GDWhisper/dsh-creative-studio', viewerHasStarred: false },
       },
     }),
     stderr: '',
@@ -152,7 +152,7 @@ test('developer mode maps malformed and GraphQL responses without unlocking', as
       stdout: JSON.stringify({
         data: {
           viewer: { login: 'bad login' },
-          repository: { nameWithOwner: 'GDWhisper/dsh-studio', viewerHasStarred: true },
+          repository: { nameWithOwner: 'GDWhisper/dsh-creative-studio', viewerHasStarred: true },
         },
       }),
       stderr: '',
@@ -254,7 +254,7 @@ test('on-demand recheck waits for the TTL, locks only on confirmed unstar, and k
       stdout: JSON.stringify({
         data: {
           viewer: { login: 'octocat' },
-          repository: { nameWithOwner: 'GDWhisper/dsh-studio', viewerHasStarred: starred },
+          repository: { nameWithOwner: 'GDWhisper/dsh-creative-studio', viewerHasStarred: starred },
         },
       }),
       stderr: '',
@@ -424,6 +424,6 @@ test('an authorize failure joined to an in-flight recheck keeps an already verif
 })
 
 test('developer mode repo constant matches the published package repository', () => {
-  assert.equal(DEVELOPER_MODE_REPO.fullName, 'GDWhisper/dsh-studio')
-  assert.equal(DEVELOPER_MODE_REPO.url, 'https://github.com/GDWhisper/dsh-studio')
+  assert.equal(DEVELOPER_MODE_REPO.fullName, 'GDWhisper/dsh-creative-studio')
+  assert.equal(DEVELOPER_MODE_REPO.url, 'https://github.com/GDWhisper/dsh-creative-studio')
 })

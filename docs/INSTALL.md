@@ -5,9 +5,9 @@
 
 模型的完整下载地址单独放在 [MODELS.md](MODELS.md)，面板顶栏「说明文档」旁边也有 **模型下载** 按钮。
 
-> 名字说明：界面显示名是 **创作台**，npm 包名为 `dsh-studio`。面板 ID、API 路由、配置文件名和草稿 key 使用 `dsh-studio-workbench` / `studio-workbench`（已从 `dsh-tela-workbench` / `tela-workbench` 迁出），日常不要修改这些内部标识，以免丢配置或草稿。
+> 名字说明：界面显示名是 **创作台**，npm 包名为 `dsh-creative-studio`。面板 ID、API 路由、配置文件名和草稿 key 使用 `dsh-studio-workbench` / `studio-workbench`（已从 `dsh-tela-workbench` / `tela-workbench` 迁出），日常不要修改这些内部标识，以免丢配置或草稿。
 >
-> 安装插件：运行 `dsh plugin add github:GDWhisper/dsh-studio` 或使用 GitHub Release 安装包；版本变化见 [CHANGELOG.md](../CHANGELOG.md)。
+> 安装插件：运行 `dsh plugin add github:GDWhisper/dsh-creative-studio` 或使用 GitHub Release 安装包；版本变化见 [CHANGELOG.md](../CHANGELOG.md)。
 
 **打开面板**：
 

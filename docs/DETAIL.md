@@ -14,7 +14,7 @@
 - **右侧边栏页签**：通过 `ctx.sidebarRightTabs.register({ id: 'dsh-studio-workbench/workbench', kind: 'studio-workbench', title, guide, keepMounted: true })` 注册类型，正文注册在 `sidebar.right.pane.tab`（key 必须等于定义 `id`）
 - 客户端插件需声明注入 `['slots', 'sidebarRight', 'sidebarRightTabs']`；缺少 `sidebarRightTabs` 会导致页签类型和正文都不注册，缺少 `sidebarRight` 会导致顶部按钮打不开
 - 右侧引导页卡片使用当前 API 的 `guide` 结构：`{ order, title(), description() }`
-- npm 包名和客户端模块 ID 为 `dsh-studio`；面板 ID、右侧页签 ID、API 路由、配置文件和草稿 key 统一使用 `dsh-studio-workbench` / `studio-workbench`（已从 `dsh-tela-workbench` / `tela-workbench` 迁出），界面显示名统一为「创作台」
+- npm 包名和客户端模块 ID 为 `dsh-creative-studio`；面板 ID、右侧页签 ID、API 路由、配置文件和草稿 key 统一使用 `dsh-studio-workbench` / `studio-workbench`（已从 `dsh-tela-workbench` / `tela-workbench` 迁出），界面显示名统一为「创作台」
 - **中英文切换**：顶栏按钮在 `English` / `中文` 间切换，只切换插件面板自身的界面语言，不修改 DSH 的语言设置；选择保存在 `localStorage['studio-workbench.lang.v1']`。界面所有文案通过内嵌的 `EN_DICT`（836 条原文翻译 + 人工修正）与动态消息规则翻译，英文模式下文档/弹窗随之切换。左侧边栏标签在宿主注册时读取 `brandTitle`，面板内切换语言时不会强制刷新宿主侧栏
 - **默认文件名跟随界面语言**：英文界面新任务使用 `first-last-frame-` / `reference-` / `person-replacement-` / `scene-replacement-` / `long-video-` / `last-frame-` 前缀；中文界面使用 `首尾帧-` / `参考图-` / `人物替换-` / `场景替换-` / `长视频-` / `尾帧-`。任务列表和长视频识别同时兼容旧前缀 `person-swap-` / `scene-change-` / `换人-` / `换场景-`
 

@@ -1,4 +1,4 @@
-// Explicit shared runtime context for dsh-studio server modules.
+// Explicit shared runtime context for dsh-creative-studio server modules.
 // Centralizes mutable state and constants so domain modules never rely on
 // implicit file-scoped globals or circular module imports.
 import { execFile } from 'node:child_process'
@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 
 export const runOnce = promisify(execFile)
-export const PLUGIN_NAME = 'dsh-studio'
+export const PLUGIN_NAME = 'dsh-creative-studio'
 export const ROUTE = '/api/studio-workbench'
 export const LOG_LIMIT = 600
 export const RELEASE_API = 'https://api.github.com/repos/sfumato-ai/tela/releases/latest'

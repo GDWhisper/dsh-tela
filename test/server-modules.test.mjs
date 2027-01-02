@@ -135,7 +135,7 @@ test('writeRuntimePreset falls back to os.tmpdir() when profileDir() is empty', 
     params: { sampler: 'euler' },
   })
   try {
-    assert.ok(presetFile.startsWith(path.join(os.tmpdir(), 'dsh-studio-runtime')))
+    assert.ok(presetFile.startsWith(path.join(os.tmpdir(), 'dsh-creative-studio-runtime')))
     const body = await fsp.readFile(presetFile, 'utf8')
     assert.match(body, /checkpoint=D:\/models\/a\.safetensors/)
   } finally {

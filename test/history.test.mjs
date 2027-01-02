@@ -21,7 +21,7 @@ import {
 } from '../src/server/history.js'
 
 async function withTempDir(fn) {
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-history-'))
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-creative-studio-history-'))
   try {
     await fn(dir)
   } finally {

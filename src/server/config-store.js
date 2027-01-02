@@ -403,7 +403,7 @@ export function createConfigStore(ctx) {
 
   async function latestRelease() {
     const res = await fetch(RELEASE_API, {
-      headers: { 'User-Agent': 'dsh-studio', Accept: 'application/vnd.github+json' },
+      headers: { 'User-Agent': 'dsh-creative-studio', Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(20000),
     })
     if (!res.ok) throw new Error('GitHub 返回 ' + res.status)

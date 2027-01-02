@@ -44,7 +44,7 @@ export async function compileClientBundle() {
   const lines = [
     '// Generated from src/client/ by scripts/build-client.mjs — edit src/client/ and run `npm run build:client`.',
     'window.__ModuleLoader__.load({',
-    "  id: 'dsh-studio',",
+    "  id: 'dsh-creative-studio',",
     '  factory(require) {',
     '    const __dshRequire = require',
     output,

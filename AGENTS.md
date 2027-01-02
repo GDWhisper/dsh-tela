@@ -7,7 +7,7 @@
 
 ## Product UX & Anti-Slop Engineering Rules
 
-Follow these rules for every feature or fix in `dsh-studio` so the plugin feels like a deliberate tool rather than a raw CLI wrapper:
+Follow these rules for every feature or fix in `dsh-creative-studio` so the plugin feels like a deliberate tool rather than a raw CLI wrapper:
 
 ### 1. Guided Defaults First, Freedom Second
 - Never force users to assemble compatible models/encoders/VAEs/LoRAs by hand from flat, unfiltered file lists or memorized docs.
@@ -47,8 +47,8 @@ Follow these rules for every feature or fix in `dsh-studio` so the plugin feels 
 
 - Do **not** connect to `http://localhost:1808/` for visual verification — that port is the `dsh-mobile-plugin` remote entry (401 login gate), not the local plugin UI.
 - Instead, spin up an isolated `dsh web` instance using a temporary `DSH_HOME` (never touch the user's `desktop` or `web` profiles) and link this repo into it:
-  1. Create `<temp>/profiles/studio-verify/package.json` (UTF-8 **without BOM**; in PowerShell 5.1 use `[System.IO.File]::WriteAllText` with `UTF8Encoding($false)`) using the current DSH profile schema: `{"name":"dsh-profile-studio-verify","private":true,"dependencies":{"dsh-studio":"link:M:/Coding/dsh-tela"},"dsh":{"profile":{"bundles":["@deepseek-ai/dsh-base","@deepseek-ai/dsh-web-app","dsh-studio"]}}}`.
-  2. Create a directory junction `<temp>/profiles/studio-verify/node_modules/dsh-studio` pointing to `M:\Coding\dsh-tela`.
+  1. Create `<temp>/profiles/studio-verify/package.json` (UTF-8 **without BOM**; in PowerShell 5.1 use `[System.IO.File]::WriteAllText` with `UTF8Encoding($false)`) using the current DSH profile schema: `{"name":"dsh-profile-studio-verify","private":true,"dependencies":{"dsh-creative-studio":"link:M:/Coding/dsh-creative-studio"},"dsh":{"profile":{"bundles":["@deepseek-ai/dsh-base","@deepseek-ai/dsh-web-app","dsh-creative-studio"]}}}`.
+  2. Create a directory junction `<temp>/profiles/studio-verify/node_modules/dsh-creative-studio` pointing to `M:\Coding\dsh-creative-studio`.
   3. Set `$env:DSH_HOME = "<temp>"` **and isolate workbench data files** because `applyProfileDirs()` prefers the detected `tela` install directory over `DSH_HOME`: set `$env:STUDIO_WORKBENCH_INSPIRATION = "<temp>/inspiration.json"`, `$env:STUDIO_WORKBENCH_INDEX = "<temp>/library.json"`, `$env:STUDIO_WORKBENCH_HISTORY = "<temp>/history.json"`, `$env:STUDIO_WORKBENCH_INPUT = "<temp>/input"` (and optionally `$env:STUDIO_WORKBENCH_LOG = "<temp>/verify-studio.log"`). Then run `dsh --profile studio-verify --host 127.0.0.1 --port <free-port> --no-open` as a background daemon and grab the printed `http://127.0.0.1:<port>/?token=...` URL. **Record the port and the real `node.exe` PID when starting** (`Start-Process ... -PassThru` gives the PID; for a background job/tool shell look it up via `Get-CimInstance Win32_Process`).
 - Use `playwright-cli` in a **single shell command** (each `run_command` call starts a fresh shell, so keep `open`, interactions, screenshots, `console`, and `close` together) to open the tokenized URL, dismiss the startup dialogs (`继续` / `关闭`), click `创作台` (or `Creative Studio`), capture affected desktop/narrow screenshots, and verify 0 console errors/warnings.
 - Read the captured screenshots with `read_file` to inspect alignment, spacing, truncation, icons/arrows, sticky/fixed bars, and overlays before closing.

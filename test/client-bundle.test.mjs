@@ -88,7 +88,7 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
   vm.runInNewContext(code, sandbox, { filename: 'client.js' })
   const registered = getRegistered()
   assert.ok(registered, 'window.__ModuleLoader__.load must be called')
-  assert.equal(registered.id, 'dsh-studio')
+  assert.equal(registered.id, 'dsh-creative-studio')
   assert.equal(typeof registered.factory, 'function')
 
   const plugin = registered.factory((mod) => {
