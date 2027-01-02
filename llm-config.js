@@ -1,6 +1,6 @@
-// Pure helpers for Tela's independent LLM configuration and DSH host
+// Pure helpers for Creative Studio's independent LLM configuration and DSH host
 // `llm-pi-ai` provider reuse. No secrets are ever persisted in
-// tela-workbench.json; API keys go strictly through DSH's `credentials` service.
+// studio-workbench.json; API keys go strictly through DSH's `credentials` service.
 
 export const DEFAULT_PI_AI_NS = 'llm-pi-ai'
 

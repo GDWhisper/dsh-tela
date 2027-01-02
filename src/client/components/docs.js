@@ -104,7 +104,7 @@ function GuideDoc({ onModels }) {
       background: c.layer2, fontSize: 12.5, color: c.text2, lineHeight: 1.85,
     },
   },
-  docLine(h('b', { style: { color: c.text } }, 'Tela 工作台'),
+  docLine(h('b', { style: { color: c.text } }, '创作台'),
     ' 把本地 tela（MiniMax-H3 的本地视频生成引擎）接进 DSH。装好后可以在面板里点鼠标完成'
     + '安装引擎、配置模型、生成视频、超分、保存和管理成片，不用敲命令。'),
   docList([
@@ -118,9 +118,9 @@ function GuideDoc({ onModels }) {
   ]),
   docHeading('怎么打开这个面板'),
   docList([
-    '· 左侧边栏点「Tela」图标：在主区域打开完整面板。',
-    '· 对话顶部点「Tela 工作台」按钮：在右侧边栏打开同一个工作台，可以一边看对话一边生成视频。',
-    '· 右侧边栏的引导页里也有「Tela 工作台」卡片；已经打开的页签可以关掉再重新打开。',
+    '· 左侧边栏点「创作台」图标：在主区域打开完整面板。',
+    '· 对话顶部点「创作台」按钮：在右侧边栏打开同一个创作台，可以一边看对话一边生成视频。',
+    '· 右侧边栏的引导页里也有「创作台」卡片；已经打开的页签可以关掉再重新打开。',
   ]),
   docHeading('新用户怎么开始'),
   docList([
@@ -472,7 +472,7 @@ function ThanksDoc() {
   },
   docLine('感谢 ',
     h('b', { style: { color: c.text } }, 'tela 团队（sfumato-ai）'),
-    ' 开发了本地 MiniMax-H3 视频生成引擎。Tela 工作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。'),
+    ' 开发了本地 MiniMax-H3 视频生成引擎。创作台只是把它包装成 DSH 里更易用的面板；真正的推理、模型、预设和视频生成能力都来自 tela。'),
   docLine('没有 tela 团队的工作，就没有这个插件。也感谢 MiniMax H3 以及 Comfy-Org 等社区提供的模型与工作流。'),
   docHeading('tela 项目地址'),
   docList([

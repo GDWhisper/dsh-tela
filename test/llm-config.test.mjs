@@ -165,7 +165,7 @@ async function invokeRoute(host, method, subPath, body) {
   const payload = body === undefined ? '' : JSON.stringify(body)
   const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : [])
   req.method = method
-  req.url = '/api/tela-workbench' + subPath
+  req.url = '/api/studio-workbench' + subPath
   req.headers = {
     host: '127.0.0.1:0',
     'content-type': 'application/json',
@@ -190,7 +190,7 @@ async function invokeRoute(host, method, subPath, body) {
 }
 
 async function withTempProfile(fn) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-tela-llm-test-'))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-llm-test-'))
   const prev = process.env.DSH_PROFILE_DIR
   process.env.DSH_PROFILE_DIR = dir
   try {

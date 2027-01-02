@@ -1,5 +1,5 @@
 // ffmpeg/ffprobe lookup for the media toolbox. Tela release archives do not
-// always bundle ffmpeg, so fall back from explicit TELA_FFMPEG/TELA_FFPROBE
+// always bundle ffmpeg, so fall back from explicit STUDIO_FFMPEG/STUDIO_FFPROBE
 // overrides to tela-adjacent folders and then system PATH. Bare command names
 // like `ffmpeg.exe` must not be checked with bare existsSync(), which only looks
 // in process.cwd() and misses binaries installed via WinGet or Chocolatey.

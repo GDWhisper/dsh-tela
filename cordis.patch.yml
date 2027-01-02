@@ -1,4 +1,4 @@
 - insert:
-    - id: tela-workbench
-      name: dsh-tela
+    - id: studio-workbench
+      name: dsh-studio
       config: {}

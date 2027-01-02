@@ -1,6 +1,6 @@
 # Modularization Plan (`index.js` & `client.js`)
 
-**Status: Phases 0–4 Completed.** This plan broke down the two monoliths in `dsh-tela` ([index.js](../index.js), reduced from 10,528 to 270 lines; and [client.js](../client.js), now built from 26 cohesive ES modules under `src/client/`) into responsibility-scoped modules **without changing runtime contracts or breaking DSH plugin loading**.
+**Status: Phases 0–4 Completed.** This plan broke down the two monoliths in `dsh-studio` ([index.js](../index.js), reduced from 10,528 to 270 lines; and [client.js](../client.js), now built from 26 cohesive ES modules under `src/client/`) into responsibility-scoped modules **without changing runtime contracts or breaking DSH plugin loading**.
 
 > **Principle**: Split by domain boundary and ownership, never to chase an arbitrary line-count number. Do not delete useful comments, compress formatting, or wrap trivial helpers just to make a file look shorter.
 
@@ -22,10 +22,10 @@ Remaining responsibilities packed inside `index.js`:
 8. **Model config validation, safetensors inspection, candidate scan & CRUD** (`L5488–L6570`) + legacy preset helpers (`L4623–L4860`)
 9. **Installers (tela GitHub release / chunked curl / ffmpeg) & Windows folder picker** (`L6571–L7336`)
 10. **HTTP router (`handle()`, 72 routes + range streaming)** (`L7337–L9706`)
-11. **DSH chat image tools (`tela_generate_image` / `tela_edit_image`) & plugin `apply()`** (`L9707–L10528`)
+11. **DSH chat image tools (`studio_generate_image` / `studio_edit_image`) & plugin `apply()`** (`L9707–L10528`)
 
 ### Frontend (`client.js`, 18,149 lines, `window.__ModuleLoader__.load`)
-DSH loads `./client` directly as a single browser script calling `window.__ModuleLoader__.load({ id: 'dsh-tela', factory(require) { ... } })`.
+DSH loads `./client` directly as a single browser script calling `window.__ModuleLoader__.load({ id: 'dsh-studio', factory(require) { ... } })`.
 
 Remaining responsibilities packed inside `client.js`:
 1. **i18n (`EN_DICT`, `DYNAMIC_RULES`, `h()` translation wrapper)** (`L1–L1375`)
@@ -59,7 +59,7 @@ src/
     engine.js           # tela serve supervisor, runtime preset writer, video/image job execution
     upscale.js          # RelayVSR / SeedVR2 queue, state persistence, orphan recovery
     longfilm.js         # Long-film execution runner
-    image-tools.js      # DSH chat tools (tela_generate_image, tela_edit_image) registration
+    image-tools.js      # DSH chat tools (studio_generate_image, studio_edit_image) registration
     routes/             # Feature-scoped HTTP route handlers dispatched from index.js
       engine-routes.js
       model-routes.js
@@ -103,14 +103,14 @@ Extract self-contained leaf domains from `index.js` first (fewest shared globals
 Introduce a single explicit runtime context object (`createServerContext()`) passed via dependency injection instead of module-level singletons, eliminating circular imports:
 1. `src/server/config-store.js` + `src/server/model-config.js` (~1,700 lines): config I/O, lock, v2 migration, safetensors inspection, candidate scanning, `validateVersion`, CRUD.
 2. `src/server/engine.js` + `src/server/upscale.js` + `src/server/longfilm.js` (~2,200 lines): `tela serve` lifecycle, job queue, image execution, upscale queue & recovery, long-film runner.
-3. `src/server/image-tools.js` (~680 lines): DSH `tela_generate_image` / `tela_edit_image` tools.
+3. `src/server/image-tools.js` (~680 lines): DSH `studio_generate_image` / `studio_edit_image` tools.
 4. `src/server/routes/*.js` (~2,300 lines): split the 72-route `if/else` chain in `handle()` by feature area.
 - End state: `index.js` becomes a ~150–300 line entry point wiring context, routes, and `export function apply(ctx)`.
 
 ### Phase 3 — Frontend Build Pipeline (`src/client/` -> `client.js`)
 Because `client.js` is loaded directly by DSH's `window.__ModuleLoader__` (zero runtime module resolution in browser), splitting it cleanly requires a deterministic build step:
 - **Choice to align before starting Phase 3**:
-  - **Option A (Recommended)**: Add `esbuild` as a `devDependency` + `scripts/build-client.mjs` (`npm run build:client`) that bundles `src/client/entry.js` into root `./client.js` wrapped in `window.__ModuleLoader__.load({ id: 'dsh-tela', factory(require) { ... } })`, preserving `require('react')` as external. Commit built `./client.js` (or generate on `prepack`) so `link:` / npm install in DSH works with zero runtime dependencies.
+  - **Option A (Recommended)**: Add `esbuild` as a `devDependency` + `scripts/build-client.mjs` (`npm run build:client`) that bundles `src/client/entry.js` into root `./client.js` wrapped in `window.__ModuleLoader__.load({ id: 'dsh-studio', factory(require) { ... } })`, preserving `require('react')` as external. Commit built `./client.js` (or generate on `prepack`) so `link:` / npm install in DSH works with zero runtime dependencies.
   - **Option B (Zero-dependency fallback)**: A ~60-line Node concat/IIFE assembler script in `scripts/build-client.mjs` if adding `devDependencies` is undesirable. (Trades away ESM import/export checking and IDE go-to-definition, so Option A is strongly preferred.)
 - Add a CI/test check (`test/client-bundle.test.mjs`) that verifies `client.js` is up-to-date with `src/client/` and passes `node --check`.
 

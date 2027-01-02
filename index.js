@@ -1,12 +1,12 @@
 /**
- * dsh-tela — Host half.
+ * dsh-studio — Host half.
  *
  * Owns exactly three things, because the engine already owns the rest:
  *   1. the `tela serve` process (weights stay warm between jobs),
  *   2. the keyframe job queue (tela serializes GPU work itself),
  *   3. the local output folder.
  *
- * Node builtins only. The panel talks to these routes under /api/tela-workbench.
+ * Node builtins only. The panel talks to these routes under /api/studio-workbench.
  */
 import { createServerContext, PLUGIN_NAME } from './src/server/context.js'
 import { createConfigStore } from './src/server/config-store.js'
@@ -293,7 +293,7 @@ export function apply(ctx) {
   // constant note so state changes do not emit system prompt update rows.
   ctx.inject(['systemPrompt'], (promptCtx) => {
     promptCtx.effect(() => promptCtx.systemPrompt.section({
-      name: 'tela-workbench:image-tools',
+      name: 'studio-workbench:image-tools',
       order: 4000,
       replacement: '',
       interpolate: false,

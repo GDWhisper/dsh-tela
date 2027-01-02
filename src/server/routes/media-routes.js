@@ -73,7 +73,7 @@ export function createRoutes(ctx) {
       if (!id) return sendJson(res, 400, { error: 'missing id' })
       // Cache the engine copy once, then serve it with range support so the
       // player can seek instead of only playing straight through.
-      const cacheDir = path.join(os.tmpdir(), 'tela-preview')
+      const cacheDir = path.join(os.tmpdir(), 'studio-preview')
       const file = path.join(cacheDir, String(id).replace(/[^A-Za-z0-9._-]/g, '_') + '.mp4')
       if (!existsSync(file)) {
         const upstream = await fetch(`${engineBase()}/v1/videos/${encodeURIComponent(id)}/content`, {

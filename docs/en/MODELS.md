@@ -1,8 +1,8 @@
-# Model download links (Tela Workbench)
+# Model download links (Creative Studio)
 
 > English | [中文](../MODELS.md)
 
-This page lists the model files used by each Tela Workbench feature. Model files are published upstream and are not distributed with this plugin; follow their respective licenses.
+This page lists the model files used by each Creative Studio feature. Model files are published upstream and are not distributed with this plugin; follow their respective licenses.
 
 - **Mirror link**: `hf-mirror.com` (Hugging Face mirror)
 - **Hugging Face link**: `huggingface.co`

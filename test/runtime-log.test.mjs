@@ -11,7 +11,7 @@ import {
 } from '../src/server/runtime-log.js'
 
 async function tempDir() {
-  return fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-tela-runtime-log-'))
+  return fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-runtime-log-'))
 }
 
 function makeClock() {
@@ -22,14 +22,14 @@ function makeClock() {
 test('runtime log writes leveled workbench lines, parses legacy lines, and classifies HTTP access', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const log = createRuntimeLog({ getWorkbenchFile: () => file, now: makeClock() })
     log.diag('settings updated models=D:/models')
     log.diag('auto-save failed job-1: disk full', 'warn')
     log.diag('handler error on POST /api/x: boom', 'error')
-    log.diag('GET /api/tela-workbench/history?page=1 -> 200 12ms')
-    log.diag('POST /api/tela-workbench/prompt -> 400 5ms')
-    log.diag('GET /api/tela-workbench/state -> 500 2000ms')
+    log.diag('GET /api/studio-workbench/history?page=1 -> 200 12ms')
+    log.diag('POST /api/studio-workbench/prompt -> 400 5ms')
+    log.diag('GET /api/studio-workbench/state -> 500 2000ms')
     log.diag('line one\nline two', 'info')
     await log.flush()
 
@@ -58,12 +58,12 @@ test('runtime log writes leveled workbench lines, parses legacy lines, and class
 test('runtime log filters by level, keyword, hides HTTP access, and pages backwards with cursors', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const log = createRuntimeLog({ getWorkbenchFile: () => file, now: makeClock() })
     for (let index = 0; index < 12; index += 1) {
       log.diag(`event marker-${index}`, index === 4 ? 'warn' : (index === 8 ? 'error' : 'info'))
     }
-    log.diag('GET /api/tela-workbench/logs -> 200 1ms')
+    log.diag('GET /api/studio-workbench/logs -> 200 1ms')
     await log.flush()
 
     const all = await log.read('workbench', { limit: 5 })
@@ -100,12 +100,12 @@ test('runtime log filters by level, keyword, hides HTTP access, and pages backwa
 test('runtime log source files stay bounded with size rotation and keep backups readable', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const log = createRuntimeLog({ getWorkbenchFile: () => file, rotateBytes: 260, keepFiles: 3, now: makeClock() })
     for (let index = 0; index < 40; index += 1) log.engine(`engine output line ${String(index).padStart(2, '0')}`)
     await log.flush()
 
-    const engineFile = path.join(dir, 'tela-engine.log')
+    const engineFile = path.join(dir, 'studio-engine.log')
     const files = (await log.listFiles('engine')).map((item) => item.id).sort()
     assert.deepEqual(files, ['1', '2', 'active'])
     for (const id of files) {
@@ -121,11 +121,11 @@ test('runtime log source files stay bounded with size rotation and keep backups 
     assert.ok(active.entries.length < 20, 'active page should be a rotated slice, not the full history')
     const backup1 = await log.read('engine', { file: '1' })
     assert.ok(backup1.entries.length > 0)
-    assert.ok(backup1.file.name.endsWith('tela-engine.log.1'))
+    assert.ok(backup1.file.name.endsWith('studio-engine.log.1'))
     const fileNames = active.files.map((item) => item.name)
-    assert.ok(fileNames.includes('tela-engine.log'))
-    assert.ok(fileNames.includes('tela-engine.log.1'))
-    assert.ok(fileNames.includes('tela-engine.log.2'))
+    assert.ok(fileNames.includes('studio-engine.log'))
+    assert.ok(fileNames.includes('studio-engine.log.1'))
+    assert.ok(fileNames.includes('studio-engine.log.2'))
     await assert.rejects(log.read('engine', { file: '3' }), (error) => error.status === 400)
     await assert.rejects(log.read('engine', { file: '9' }), (error) => error.status === 400)
     await assert.rejects(log.read('unknown'), (error) => error.status === 400)
@@ -137,7 +137,7 @@ test('runtime log source files stay bounded with size rotation and keep backups 
 test('runtime log stores LLM calls as JSON lines with clipped previews and resolves them in read', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const log = createRuntimeLog({ getWorkbenchFile: () => file, now: makeClock() })
     const big = 'x'.repeat(7000)
     log.llm({
@@ -160,7 +160,7 @@ test('runtime log stores LLM calls as JSON lines with clipped previews and resol
     log.llm({ task: 'llm-config', summary: 'llm-config updated mode=dsh' })
     await log.flush()
 
-    const raw = await fsp.readFile(path.join(dir, 'tela-llm.log'), 'utf8')
+    const raw = await fsp.readFile(path.join(dir, 'studio-llm.log'), 'utf8')
     const rows = raw.trim().split('\n').map((line) => JSON.parse(line))
     assert.equal(rows.length, 3)
     assert.equal(rows[0].ts, '2026-12-31T03:00:00.000Z')
@@ -195,7 +195,7 @@ test('runtime log stores LLM calls as JSON lines with clipped previews and resol
 test('runtime log clear removes active and rotated files and keeps writer usable', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const log = createRuntimeLog({ getWorkbenchFile: () => file, rotateBytes: 200, keepFiles: 3, now: makeClock() })
     for (let index = 0; index < 20; index += 1) log.diag(`line ${index} padding-padding-padding`)
     await log.flush()
@@ -244,7 +244,7 @@ test('runtime log helpers strip ANSI, collapse multi-line text, and normalize en
 test('telemetry routes diag and engine stdout into the bounded runtime log', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const runtimeLog = createRuntimeLog({ getWorkbenchFile: () => file, now: makeClock() })
     const { createTelemetry } = await import('../src/server/telemetry.js')
     const engine = { log: [] }
@@ -282,10 +282,10 @@ test('telemetry routes diag and engine stdout into the bounded runtime log', asy
 test('log routes expose GET /logs and POST /logs/clear with validation', async () => {
   const dir = await tempDir()
   try {
-    const file = path.join(dir, 'tela-workbench.log')
+    const file = path.join(dir, 'studio-workbench.log')
     const runtimeLog = createRuntimeLog({ getWorkbenchFile: () => file, now: makeClock() })
     runtimeLog.diag('alpha event')
-    runtimeLog.diag('GET /api/tela-workbench/state -> 200 1ms')
+    runtimeLog.diag('GET /api/studio-workbench/state -> 200 1ms')
     runtimeLog.llm({ task: 'prompt:fl2va:expand', ok: true, durationMs: 1200, output: 'done' })
     await runtimeLog.flush()
     const { createRoutes } = await import('../src/server/routes/log-routes.js')
@@ -300,7 +300,7 @@ test('log routes expose GET /logs and POST /logs/clear with validation', async (
     } })
 
     const res1 = {}
-    const handled = await route({}, res1, null, new URL('http://127.0.0.1/api/tela-workbench/logs?source=workbench&hideHttp=1'), '/logs', 'GET')
+    const handled = await route({}, res1, null, new URL('http://127.0.0.1/api/studio-workbench/logs?source=workbench&hideHttp=1'), '/logs', 'GET')
     assert.equal(handled, true)
     assert.equal(res1.code, 200)
     assert.equal(res1.body.ok, true)
@@ -308,19 +308,19 @@ test('log routes expose GET /logs and POST /logs/clear with validation', async (
     assert.equal(res1.body.source, 'workbench')
 
     const res2 = {}
-    await route({}, res2, null, new URL('http://127.0.0.1/api/tela-workbench/logs?source=llm&q=prompt&level=info'), '/logs', 'GET')
+    await route({}, res2, null, new URL('http://127.0.0.1/api/studio-workbench/logs?source=llm&q=prompt&level=info'), '/logs', 'GET')
     assert.equal(res2.code, 200)
     assert.equal(res2.body.entries.length, 1)
     assert.equal(res2.body.entries[0].kind, 'llm')
 
     const res3 = {}
-    await route({}, res3, null, new URL('http://127.0.0.1/api/tela-workbench/logs?source=bad'), '/logs', 'GET')
+    await route({}, res3, null, new URL('http://127.0.0.1/api/studio-workbench/logs?source=bad'), '/logs', 'GET')
     assert.equal(res3.code, 400)
     assert.match(res3.body.error, /unknown log source/)
 
     const req = { async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ source: 'llm' })) } }
     const res4 = {}
-    await route(req, res4, null, new URL('http://127.0.0.1/api/tela-workbench/logs/clear'), '/logs/clear', 'POST')
+    await route(req, res4, null, new URL('http://127.0.0.1/api/studio-workbench/logs/clear'), '/logs/clear', 'POST')
     assert.equal(res4.code, 200)
     assert.equal(res4.body.removed, 1)
     const after = await runtimeLog.read('llm')

@@ -11,7 +11,7 @@ import {
   formatPromptError,
 } from './prompt-feedback.js'
 
-const PROMPT_PREF_KEY = 'tela-workbench.prompt-prefs.v1'
+const PROMPT_PREF_KEY = 'studio-workbench.prompt-prefs.v1'
 const PROMPT_GROUP_IDS = ['fl', 'ref', 'long']
 const PROMPT_GROUP_LABELS = { fl: '首尾帧', ref: '参考图', long: '长视频' }
 const PROMPT_DEFAULT_IDS = {
@@ -89,10 +89,10 @@ function promptGroupForTab(tab) {
   return PROMPT_TAB_GROUP[tab] || 'fl'
 }
 
-const PANEL_ID = 'dsh-tela-workbench'
-const API = '/api/tela-workbench'
-const DRAFT_KEY = 'tela-workbench.draft.v1'
-const REMAKE_KEY = 'tela-workbench.remake.v1'
+const PANEL_ID = 'dsh-studio-workbench'
+const API = '/api/studio-workbench'
+const DRAFT_KEY = 'studio-workbench.draft.v1'
+const REMAKE_KEY = 'studio-workbench.remake.v1'
 const readRemakeDraft = () => {
   try {
 const draft = JSON.parse(window.localStorage.getItem(REMAKE_KEY)) || {}
@@ -102,11 +102,11 @@ if (!draft.refSemantics) {
 return draft
   } catch { return {} }
 }
-const SCENE_KEY = 'tela-workbench.scene.v1'
-const LONG_KEY = 'tela-workbench.long.v1'
-const IMAGE_KEY = 'tela-workbench.image.v1'
-const IMAGE_RESULTS_KEY = 'tela-workbench.image-results.v1'
-const IMAGE_PROMPT_SETTINGS_KEY = 'tela-workbench.image-prompt-settings.v1'
+const SCENE_KEY = 'studio-workbench.scene.v1'
+const LONG_KEY = 'studio-workbench.long.v1'
+const IMAGE_KEY = 'studio-workbench.image.v1'
+const IMAGE_RESULTS_KEY = 'studio-workbench.image-results.v1'
+const IMAGE_PROMPT_SETTINGS_KEY = 'studio-workbench.image-prompt-settings.v1'
 const IMAGE_EDIT_MAX_REFS = 16
 const readSceneDraft = () => {
   try { return JSON.parse(window.localStorage.getItem(SCENE_KEY)) || {} } catch { return {} }
@@ -256,9 +256,9 @@ rows.push({
   }
   return rows
 }
-const TAB_KEY = 'tela-workbench.tab.v1'
-const WORKBENCH_TAB_ID = 'dsh-tela-workbench/workbench'
-const WORKBENCH_KIND = 'tela-workbench'
+const TAB_KEY = 'studio-workbench.tab.v1'
+const WORKBENCH_TAB_ID = 'dsh-studio-workbench/workbench'
+const WORKBENCH_KIND = 'studio-workbench'
 let clientCtx = null
 const MODEL_PAGE_FOR_TAB = {
   fl: 'fl', ref: 'ref', image: 'image', imgedit: 'imgedit', redraw: 'repaint',

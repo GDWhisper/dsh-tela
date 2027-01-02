@@ -82,14 +82,14 @@ test('deriveTelaStatus distinguishes starting engine, imageBusy, single queued, 
   assert.equal(singleQueued.labelEn, 'Queued')
 
   const errOutcome = deriveTelaStatus({ engine: { status: 'stopped' } }, {
-    phase: 'error', titleZh: 'Tela 生成失败', titleEn: 'Tela generation failed', source: 'job', detail: 'shot.mp4',
+    phase: 'error', titleZh: '创作台生成失败', titleEn: 'Creative Studio generation failed', source: 'job', detail: 'shot.mp4',
   })
   assert.equal(errOutcome.phase, 'error')
   assert.equal(errOutcome.labelZh, '失败')
   assert.equal(errOutcome.labelEn, 'Failed')
 
   const doneOutcome = deriveTelaStatus({ engine: { status: 'stopped' } }, {
-    phase: 'done', titleZh: 'Tela 完成', titleEn: 'Tela done', source: 'job', detail: 'shot.mp4',
+    phase: 'done', titleZh: '创作台完成', titleEn: 'Creative Studio done', source: 'job', detail: 'shot.mp4',
   })
   assert.equal(doneOutcome.phase, 'done')
   assert.equal(doneOutcome.labelZh, '完成')

@@ -1,4 +1,4 @@
-// DSH chat tool card view for tela_generate_image and tela_edit_image.
+// DSH chat tool card view for studio_generate_image and studio_edit_image.
 import React from 'react'
 import { h, uiLang, useUiLang } from '../i18n/runtime.js'
 import { API } from '../api.js'
@@ -57,7 +57,7 @@ function TelaToolImage(props) {
     style: { display: 'block', marginTop: '8px', lineHeight: 0 },
   }, h('img', {
     src,
-    alt: alt || (uiLang === 'en' ? 'Tela generated image' : 'Tela 生成的图片'),
+    alt: alt || (uiLang === 'en' ? 'Creative Studio generated image' : '创作台生成的图片'),
     style: {
       display: 'block', maxWidth: '100%', height: 'auto', maxHeight: '560px',
       borderRadius: '10px', background: 'var(--dsw-alias-bg-base)',
@@ -73,10 +73,10 @@ function TelaImageToolView(props) {
   useUiLang()
   const phase = props && props.phase
   const block = props && props.block
-  const isEdit = props && props.toolName === 'tela_edit_image'
+  const isEdit = props && props.toolName === 'studio_edit_image'
   const title = uiLang === 'en'
-    ? (isEdit ? 'Tela image edit' : 'Tela image generation')
-    : (isEdit ? 'Tela 改图' : 'Tela 生图')
+    ? (isEdit ? 'Creative Studio image edit' : 'Creative Studio image generation')
+    : (isEdit ? '创作台改图' : '创作台生图')
   const result = phase === 'result' ? block : null
   const content = result && Array.isArray(result.content) ? result.content : []
   const imageParts = []
@@ -113,7 +113,7 @@ function TelaImageToolView(props) {
           const attachment = imageParts[index]
           const metaImage = metaImages[index] || null
           tiles.push(h(TelaToolImage, {
-            key: 'tela-image-' + index,
+            key: 'studio-image-' + index,
             attachment,
             fallbackSrc: metaImage && metaImage.path ? telaToolImageUrl(metaImage.path) : '',
             loadImage: props.loadImage,

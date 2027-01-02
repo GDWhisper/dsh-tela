@@ -192,7 +192,7 @@ export function longPlanSystem({ mode, skillText }) {
     ? 'An actual first-frame image is attached. It is the real opening frame of the long video; inspect it before planning, and never contradict it. Treat it as the first frame condition, not as a <Picture 1> reference.'
     : 'No starting image is attached. Establish concrete, stable visual facts from the user story idea.'
   return [
-    'You are the planning stage of the Tela Workbench long-video prompt harness.',
+    'You are the planning stage of the Creative Studio long-video prompt harness.',
     'You plan a MiniMax-H3 FL2VA (first/last-frame video) long video as a small number of separately generated clips.',
     'You do not write final H3 prompts. Return ONLY one JSON object describing the plan.',
     modeLine,
@@ -313,7 +313,7 @@ export function longSegmentSystem({ plan, index, skillText, additionalRules, has
   const styleRules = (Array.isArray(additionalRules) ? additionalRules.join('\n') : String(additionalRules || '')).trim()
   const hostRules = (Array.isArray(fixedRules) ? fixedRules.join('\n') : String(fixedRules || '')).trim()
   return [
-    'You are the segment-writing stage of the Tela Workbench long-video prompt harness.',
+    'You are the segment-writing stage of the Creative Studio long-video prompt harness.',
     'Write the final MiniMax-H3 FL2VA prompt for exactly one segment. Do not write the other segments and do not write a plan.',
     'Do not call tools. Return ONLY one JSON object.',
     '',

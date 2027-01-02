@@ -23,7 +23,7 @@ async function invokeRoute(method, urlPath, body) {
   const payload = body === undefined ? '' : JSON.stringify(body)
   const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : [])
   req.method = method
-  req.url = '/api/tela-workbench' + urlPath
+  req.url = '/api/studio-workbench' + urlPath
   req.headers = { 'content-type': 'application/json' }
   const chunks = []
   const res = {
@@ -62,7 +62,7 @@ function createInspirationRouteHarness(services) {
     const raw = body === undefined ? '' : JSON.stringify(body)
     const req = Readable.from(raw ? [Buffer.from(raw, 'utf8')] : [])
     req.method = method
-    req.url = '/api/tela-workbench' + urlPath
+    req.url = '/api/studio-workbench' + urlPath
     req.headers = { 'content-type': 'application/json' }
     const chunks = []
     const res = {
@@ -270,7 +270,7 @@ test('inspiration HTTP proxy rejects disallowed hosts with 400 and invalid JSON 
 
   const badReq = Readable.from([Buffer.from('{broken', 'utf8')])
   badReq.method = 'POST'
-  badReq.url = '/api/tela-workbench/inspiration/search'
+  badReq.url = '/api/studio-workbench/inspiration/search'
   badReq.headers = { 'content-type': 'application/json' }
   const chunks = []
   let statusCode = 0
@@ -932,7 +932,7 @@ test('developer gate routes default to locked, require consent, and reject unaut
   // Malformed JSON is rejected before any gh invocation.
   const badReq = Readable.from([Buffer.from('{broken', 'utf8')])
   badReq.method = 'POST'
-  badReq.url = '/api/tela-workbench/inspiration/developer/authorize'
+  badReq.url = '/api/studio-workbench/inspiration/developer/authorize'
   badReq.headers = { 'content-type': 'application/json' }
   const chunks = []
   let badStatus = 0
@@ -944,7 +944,7 @@ test('developer gate routes default to locked, require consent, and reject unaut
   assert.equal(badStatus, 400)
 
   // Use a local stubbed service instead of global __handleForTest so revoke
-  // never triggers the real telemetry diag writer (tela-workbench.log).
+  // never triggers the real telemetry diag writer (studio-workbench.log).
   const localCalls = []
   const localRoute = createInspirationRouteHarness({
     inspiration: {},

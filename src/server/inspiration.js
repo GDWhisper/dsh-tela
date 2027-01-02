@@ -788,7 +788,7 @@ export function createInspirationService(ctx, options = {}) {
         redirect: 'manual',
         headers: {
           Accept: 'image/webp,image/png,image/jpeg,image/avif,image/gif',
-          'User-Agent': 'dsh-tela-workbench/1.0',
+          'User-Agent': 'dsh-studio-workbench/1.0',
         },
         signal: AbortSignal.timeout(timeoutMs),
       })

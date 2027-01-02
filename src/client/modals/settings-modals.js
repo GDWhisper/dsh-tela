@@ -404,7 +404,7 @@ export function renderWorkbenchSettingsModal(ctx) {
       rawH('div', { className: 'tw-entry-setting' },
         rawH('div', { className: 'tw-entry-setting-text' },
           rawH('div', { className: 'tw-entry-setting-title' }, wt('界面语言 / Language', 'Interface language / 界面语言')),
-          rawH('div', { className: 'tw-entry-setting-desc' }, wt('仅切换 Tela 工作台语言，不影响 DSH 宿主界面。', 'Only switches Tela Workbench language without changing DSH itself.'))),
+          rawH('div', { className: 'tw-entry-setting-desc' }, wt('仅切换创作台语言，不影响 DSH 宿主界面。', 'Only switches Creative Studio language without changing DSH itself.'))),
         rawH('div', { style: { display: 'inline-flex', gap: 6, flex: '0 0 auto' } },
           button('中文', () => setUiLang('zh'), {
             primary: uiLang === 'zh',

@@ -21,7 +21,7 @@ import {
 } from '../src/server/history.js'
 
 async function withTempDir(fn) {
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-tela-history-'))
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-history-'))
   try {
     await fn(dir)
   } finally {
@@ -259,7 +259,7 @@ function makeMockReq(method, urlPath, body) {
   const payload = body === undefined ? '' : JSON.stringify(body)
   const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : [])
   req.method = method
-  req.url = '/api/tela-workbench' + urlPath
+  req.url = '/api/studio-workbench' + urlPath
   req.headers = { 'content-type': 'application/json' }
   return req
 }
@@ -329,14 +329,14 @@ test('media-routes cleans library.json on delete and workflow-routes guards upsc
 
     // Delete single file -> removes a.mp4 from library.json.
     const r1 = makeMockRes()
-    await mediaRoute(makeMockReq('POST', '/delete-file', { path: fileA }), r1, null, new URL('http://127.0.0.1/api/tela-workbench/delete-file'), '/delete-file', 'POST')
+    await mediaRoute(makeMockReq('POST', '/delete-file', { path: fileA }), r1, null, new URL('http://127.0.0.1/api/studio-workbench/delete-file'), '/delete-file', 'POST')
     assert.equal(r1.statusCode, 200)
     assert.equal((await ctx.services.history.readIndex())['a.mp4'], undefined)
     assert.equal((await ctx.services.history.readIndex())['b.mp4'].elapsedS, 34)
 
     // Batch delete -> removes b.mp4 from library.json.
     const r2 = makeMockRes()
-    await mediaRoute(makeMockReq('POST', '/delete-files', { paths: [fileB] }), r2, null, new URL('http://127.0.0.1/api/tela-workbench/delete-files'), '/delete-files', 'POST')
+    await mediaRoute(makeMockReq('POST', '/delete-files', { paths: [fileB] }), r2, null, new URL('http://127.0.0.1/api/studio-workbench/delete-files'), '/delete-files', 'POST')
     assert.equal(r2.statusCode, 200)
     assert.equal(Object.keys(await ctx.services.history.readIndex()).length, 0)
 
@@ -344,7 +344,7 @@ test('media-routes cleans library.json on delete and workflow-routes guards upsc
     await ctx.services.history.recordHistory({ id: 'up_done_1', kind: 'upscale', status: 'completed', elapsedS: 15, file: 'out.mp4' })
     upscales.set('up_done_1', { id: 'up_done_1', status: 'done', child: null, source: 'in.mp4', kind: 'video', scale: 2, startedAt: Date.now() - 15000 })
     const r3 = makeMockRes()
-    await wfRoute(makeMockReq('POST', '/upscale/cancel', { id: 'up_done_1' }), r3, null, new URL('http://127.0.0.1/api/tela-workbench/upscale/cancel'), '/upscale/cancel', 'POST')
+    await wfRoute(makeMockReq('POST', '/upscale/cancel', { id: 'up_done_1' }), r3, null, new URL('http://127.0.0.1/api/studio-workbench/upscale/cancel'), '/upscale/cancel', 'POST')
     assert.equal(r3.statusCode, 409)
     assert.equal((await ctx.services.history.getHistoryEntry('up_done_1')).status, 'completed')
   })

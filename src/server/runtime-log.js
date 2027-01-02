@@ -6,10 +6,10 @@ import path from 'node:path'
 
 export const LOG_SOURCES = ['workbench', 'engine', 'llm']
 // The workbench file keeps its historical path (state.DIAG_FILE); the other two
-// live next to it so TELA_WORKBENCH_LOG also relocates them in isolated runs.
+// live next to it so STUDIO_WORKBENCH_LOG also relocates them in isolated runs.
 export const LOG_SECONDARY_NAMES = {
-  engine: 'tela-engine.log',
-  llm: 'tela-llm.log',
+  engine: 'studio-engine.log',
+  llm: 'studio-llm.log',
 }
 export const LOG_ROTATE_BYTES = 2 * 1024 * 1024
 export const LOG_KEEP_FILES = 3

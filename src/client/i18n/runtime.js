@@ -5,7 +5,7 @@ import { createDynamicRules } from './dynamic-rules.js'
 import { localizeEngineErrorText } from './engine-errors.js'
 
 const rawH = React.createElement
-const LANG_KEY = 'tela-workbench.lang.v1'
+const LANG_KEY = 'studio-workbench.lang.v1'
 let uiLang = 'zh'
 try {
   const savedLang = window.localStorage.getItem(LANG_KEY)
@@ -32,7 +32,7 @@ function useUiLang() {
   }, [])
   return uiLang
 }
-const HEADER_ENTRY_KEY = 'tela-workbench.header-entry.v1'
+const HEADER_ENTRY_KEY = 'studio-workbench.header-entry.v1'
 let showHeaderEntry = true
 try {
   const savedHeaderEntry = window.localStorage.getItem(HEADER_ENTRY_KEY)
@@ -59,7 +59,7 @@ function useShowHeaderEntry() {
   }, [])
   return showHeaderEntry
 }
-const brandTitle = () => (uiLang === 'en' ? 'Tela Workbench' : 'Tela 工作台')
+const brandTitle = () => (uiLang === 'en' ? 'Creative Studio' : '创作台')
 const brandDescription = () => (uiLang === 'en'
   ? 'Install and configure the engine; generate long videos / first-last frame / reference / remake / upscale and manage clips'
   : '安装、配置引擎，生成长视频 / 首尾帧 / 参考图 / 人物替换 / 超分并管理成片')

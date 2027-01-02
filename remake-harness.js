@@ -82,7 +82,7 @@ export function remakePlanSystem(refCount) {
     ? pictures.map((picture) => picture.label).join(', ')
     : 'unsupported reference count'
   return [
-    'You are the planning stage of the Tela Workbench person-replacement prompt harness.',
+    'You are the planning stage of the Creative Studio person-replacement prompt harness.',
     'You inspect the user reference images, the guide-video frames, and the user target/mapping instruction.',
     'You do not write the final prompt. Return ONLY one JSON object with the keys described below.',
     'Reference images: ' + pictureText + '. These are individual pictures with no preset pairs or fixed roles.',
@@ -276,7 +276,7 @@ export function remakeWriterSystem({ plan, refCount, skillText, customSkill }) {
   const pictures = parseReferencePictures(refCount)
   const pictureList = pictures.map((picture) => picture.label).join(', ')
   return [
-    'You are the prompt-writing stage of the Tela Workbench person-replacement harness.',
+    'You are the prompt-writing stage of the Creative Studio person-replacement harness.',
     'Write the final MiniMax-H3 Ref2VA prompt yourself, following the fixed harness rules and selected skills below. Do not call tools.',
     'Do not return a plan, analysis, or commentary. Return only the six MiniMax-H3 section bodies as JSON.',
     '',

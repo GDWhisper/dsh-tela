@@ -1,4 +1,4 @@
-// DSH chat image tools (tela_generate_image & tela_edit_image) registration and health checks.
+// DSH chat image tools (studio_generate_image & studio_edit_image) registration and health checks.
 import { existsSync, promises as fsp } from 'node:fs'
 import path from 'node:path'
 
@@ -584,10 +584,10 @@ export function createImageToolsService(ctx) {
   function telaImageToolsModelNote() {
     // Keep this text constant. A state-dependent system section would make DSH
     // emit a visible "system prompt updated" row every time the switch changes.
-    // The precise state is shown inside the Tela workbench (the switch tooltip
+    // The precise state is shown inside Creative Studio (the switch tooltip
     // and dismissible notice); the model only needs the generic rule and the
     // place to send the user.
-    return 'Tela 本地生图/改图说明：`tela_generate_image`（文生图）和 `tela_edit_image`（图生图）各自以是否出现在你的工具列表为准。未出现的那个工具不要声称可用；用户提出对应请求或询问时，请说明当前该能力不可用，并请用户在 Tela 工作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开或提示缺少配置，请用户到对应的图片页查看配置错误。'
+    return '创作台本地生图/改图说明：`studio_generate_image`（文生图）和 `studio_edit_image`（图生图）各自以是否出现在你的工具列表为准。未出现的那个工具不要声称可用；用户提出对应请求或询问时，请说明当前该能力不可用，并请用户在创作台顶部硬件状态行（显存 / GPU / 温度 / 内存 / 显卡名）右侧的“DSH 本地生图 / 改图能力”开关查看或打开；如果开关无法打开或提示缺少配置，请用户到对应的图片页查看配置错误。'
   }
 
   function registerTelaImageTools(hostCtx, tools, readyPages = IMAGE_TOOL_PAGES) {
@@ -601,8 +601,8 @@ export function createImageToolsService(ctx) {
     try {
       if (allowed.has('image')) {
       disposers.push(tools.register({
-      name: 'tela_generate_image',
-      description: '根据提示词生成一张图片（支持 H3-Image / Ideogram 4.6）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到 Tela 图片库；这个工具不会生成视频。默认 1:1、约 4MP。',
+      name: 'studio_generate_image',
+      description: '根据提示词生成一张图片（支持 H3-Image / Ideogram 4.6）。当用户想画图、生成照片、海报、插画、表情包等静态图片时使用。请先用你自己的语言能力把用户需求写成完整、具体的提示词（主体、动作、场景、构图、光线、风格、画幅等），不要只是原样转述用户的话。生成图会直接显示在聊天里并保存到创作台图片库；这个工具不会生成视频。默认 1:1、约 4MP。',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -634,7 +634,7 @@ export function createImageToolsService(ctx) {
 
       if (allowed.has('imgedit')) {
       disposers.push(tools.register({
-      name: 'tela_edit_image',
+      name: 'studio_edit_image',
       description: '根据文字指令修改已有图片（支持 H3-Image / Ideogram 4.6 图生图）。当用户想改图、换背景、加删元素、调整风格或对刚生成的图片继续修改时使用。请先用你自己的语言能力写出完整、具体的修改提示词。若当前用户消息附带了图片，省略 images，工具会自动使用当前消息里的图片；修改之前生成的图片时，把那张图片的保存路径填进 images。最多 16 张参考图。',
       parameters: {
         type: 'object',

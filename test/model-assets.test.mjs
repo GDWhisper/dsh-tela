@@ -153,7 +153,7 @@ test('inspectSafetensorsVariant identifies Qwen3-VL size/quant, Ideogram 4.6, an
 })
 
 test('model-config scans HF Hub cache snapshots and blocks renamed incompatible variants', async () => {
-  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-tela-assets-'))
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-studio-assets-'))
   const oldHub = process.env.HF_HUB_CACHE
   const oldHome = process.env.HF_HOME
   try {

@@ -14,16 +14,16 @@ export function createConfigStore(ctx) {
     const exe = state.detection.exe || TELA_EXE
     const installBase = exe ? path.dirname(path.dirname(exe)) : ''
     const dir = profileDir()
-    const base = installBase || (dir ? path.join(dir, 'tela-workbench') : '')
+    const base = installBase || (dir ? path.join(dir, 'studio-workbench') : '')
     if (!base) return
-    if (!process.env.TELA_WORKBENCH_CACHE) state.CACHE_DIR = path.join(base, 'cache')
-    if (!process.env.TELA_WORKBENCH_SPILL) state.SPILL_DIR = path.join(state.CACHE_DIR, 'spill')
-    if (!process.env.TELA_WORKBENCH_OUTPUT) state.OUTPUT_DIR = path.join(base, 'output')
-    if (!process.env.TELA_WORKBENCH_INPUT) state.INPUT_DIR = path.join(base, 'input')
-    if (!process.env.TELA_WORKBENCH_LOG) state.DIAG_FILE = path.join(base, 'tela-workbench.log')
-    if (!process.env.TELA_WORKBENCH_INDEX) state.INDEX_FILE = path.join(base, 'library.json')
-    if (!process.env.TELA_WORKBENCH_HISTORY) state.HISTORY_FILE = path.join(base, 'history.json')
-    if (!process.env.TELA_WORKBENCH_INSPIRATION) state.INSPIRATION_FILE = path.join(base, 'inspiration.json')
+    if (!process.env.STUDIO_WORKBENCH_CACHE) state.CACHE_DIR = path.join(base, 'cache')
+    if (!process.env.STUDIO_WORKBENCH_SPILL) state.SPILL_DIR = path.join(state.CACHE_DIR, 'spill')
+    if (!process.env.STUDIO_WORKBENCH_OUTPUT) state.OUTPUT_DIR = path.join(base, 'output')
+    if (!process.env.STUDIO_WORKBENCH_INPUT) state.INPUT_DIR = path.join(base, 'input')
+    if (!process.env.STUDIO_WORKBENCH_LOG) state.DIAG_FILE = path.join(base, 'studio-workbench.log')
+    if (!process.env.STUDIO_WORKBENCH_INDEX) state.INDEX_FILE = path.join(base, 'library.json')
+    if (!process.env.STUDIO_WORKBENCH_HISTORY) state.HISTORY_FILE = path.join(base, 'history.json')
+    if (!process.env.STUDIO_WORKBENCH_INSPIRATION) state.INSPIRATION_FILE = path.join(base, 'inspiration.json')
   }
   function firstExisting(candidates) {
     for (const candidate of candidates) {
@@ -84,7 +84,7 @@ export function createConfigStore(ctx) {
         path.join(os.homedir(), 'ComfyUI', 'models'),
       ])
     paths.text = config.textEncoder
-      || process.env.TELA_WORKBENCH_TEXT_ENCODER
+      || process.env.STUDIO_WORKBENCH_TEXT_ENCODER
       || (TEXT_ENCODER && existsSync(TEXT_ENCODER) ? TEXT_ENCODER : '')
       || await findTextEncoderFile().catch(() => '')
     // Fresh users should see the folders the warnings tell them to use.
@@ -124,7 +124,7 @@ export function createConfigStore(ctx) {
         try { text = await fsp.readFile(patch, 'utf8') } catch { continue }
         const stats = await fsp.stat(patch).catch(() => null)
         const mtime = stats ? stats.mtimeMs : 0
-        if (/tela-workbench/.test(text)) {
+        if (/studio-workbench/.test(text)) {
           profileDirCache = path.dirname(patch)
           services.telemetry.diag(`profile dir from overlay: ${profileDirCache}`)
           return profileDirCache
@@ -139,17 +139,17 @@ export function createConfigStore(ctx) {
   }
   function configPath() {
     const dir = profileDir()
-    return dir ? path.join(dir, 'tela-workbench.json') : ''
+    return dir ? path.join(dir, 'studio-workbench.json') : ''
   }
   function promptProfilesPath() {
     const dir = profileDir()
-    return dir ? path.join(dir, 'tela-prompt-profiles.json') : ''
+    return dir ? path.join(dir, 'studio-prompt-profiles.json') : ''
   }
   // User presets live next to the plugin config so a plugin update never touches
   // them. Anything dropped here shows up in the picker on the next load.
   function userPresetsDir() {
     const dir = profileDir()
-    return dir ? path.join(dir, 'tela-presets') : ''
+    return dir ? path.join(dir, 'studio-presets') : ''
   }
 
   // `sfumato tela 0.5.20 (abi v5)` -> `0.5.20`
@@ -403,7 +403,7 @@ export function createConfigStore(ctx) {
 
   async function latestRelease() {
     const res = await fetch(RELEASE_API, {
-      headers: { 'User-Agent': 'dsh-tela', Accept: 'application/vnd.github+json' },
+      headers: { 'User-Agent': 'dsh-studio', Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(20000),
     })
     if (!res.ok) throw new Error('GitHub 返回 ' + res.status)
@@ -430,11 +430,11 @@ export function createConfigStore(ctx) {
       ? [dir, path.join(dir, 'bin'), path.join(dir, '..', 'bin')]
       : []
     state.FFMPEG = resolveMediaTool('ffmpeg', {
-      explicit: process.env.TELA_FFMPEG,
+      explicit: process.env.STUDIO_FFMPEG,
       localDirs,
     })
     state.FFPROBE = resolveMediaTool('ffprobe', {
-      explicit: process.env.TELA_FFPROBE,
+      explicit: process.env.STUDIO_FFPROBE,
       localDirs,
     })
   }

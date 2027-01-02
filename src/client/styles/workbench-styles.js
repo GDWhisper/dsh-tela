@@ -1,7 +1,7 @@
 // Depth + hover feedback need real CSS (:hover, transitions, keyframes), which
 // inline styles cannot express. One idempotent stylesheet, theme-aware via the
 // same --dsw-alias variables the rest of the panel uses.
-const STYLE_ID = 'tela-workbench-style'
+const STYLE_ID = 'studio-workbench-style'
 function ensureStyles() {
   if (typeof document === 'undefined') return
   const style = document.createElement('style')

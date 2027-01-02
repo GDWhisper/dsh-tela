@@ -6,8 +6,8 @@ import { rawH, uiLang } from '../i18n/runtime.js'
 import { c, call } from '../api.js'
 import { LockIcon } from '../components/primitives.js'
 
-export const INSPIRATION_BASKET_KEY = 'tela-workbench.inspiration-basket.v1'
-export const INSPIRATION_SFW_KEY = 'tela-workbench.inspiration-sfw.v1'
+export const INSPIRATION_BASKET_KEY = 'studio-workbench.inspiration-basket.v1'
+export const INSPIRATION_SFW_KEY = 'studio-workbench.inspiration-sfw.v1'
 export const DEVELOPER_REPO_URL = 'https://github.com/GDWhisper/dsh-tela'
 
 function CloseIcon({ size = 16 } = {}) {

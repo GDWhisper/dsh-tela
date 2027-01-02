@@ -381,7 +381,7 @@ export function createLlmBridge({ readConfig, diag, llmLog }) {
     let credentialsWritable = Boolean(credentials && typeof credentials.set === 'function')
     if (credentialsWritable && typeof credentials.describe === 'function') {
       try {
-        const probe = await credentials.describe('DSH_TELA_WRITABLE_PROBE')
+        const probe = await credentials.describe('DSH_STUDIO_WRITABLE_PROBE')
         if (probe && probe.writable === false) credentialsWritable = false
       } catch { /* ignore probe failure; actual set reports errors */ }
     }

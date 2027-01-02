@@ -1,9 +1,9 @@
-# 给 AI 的配置与排错手册（Tela 工作台）
+# 给 AI 的配置与排错手册（创作台）
 
 读者是**代替用户操作的智能体**。这里只写可验证的事实、命令和判定标准。
 面向人的步骤见 `INSTALL.md`；模型下载地址见 `MODELS.md`；面板接口与实现见 `DETAIL.md`。
 
-界面显示名是 **Tela 工作台**；npm 包名和客户端模块 ID 为 `dsh-tela`。面板 ID、右侧页签 ID、API 路由、profile 配置文件名和草稿 localStorage key 仍沿用 `dsh-tela-workbench`；这些内部标识不要改，否则会丢 profile 配置或草稿数据。
+界面显示名是 **创作台**；npm 包名和客户端模块 ID 为 `dsh-studio`。面板 ID、右侧页签 ID、API 路由、profile 配置文件名和草稿 localStorage key 统一使用 `dsh-studio-workbench` / `studio-workbench`（已从旧标识 `dsh-tela-workbench` / `tela-workbench` 迁出）；日常不要随意改动这些内部标识，否则会丢 profile 配置或草稿数据。
 
 界面里把模型配置页统一称为「功能」；内部代码、配置字段和 API 参数仍沿用 `page` / `pageId`。
 
@@ -14,9 +14,9 @@
 把本地 `tela`（MiniMax-H3 / H3-Image 的 C++/CUDA 推理引擎）接进 DSH：
 安装/探测引擎、按功能管理模型版本（显式绝对路径 + LoRA + 参数）、启动引擎、提交首尾帧 / 参考图 / 长视频 / 文生图 / 图生图 / 重绘 / 人物替换 / 场景替换 / 超分任务、保存成片和图片、管理视频库和图片库。
 
-界面入口：左侧边栏「Tela」图标打开主面板；对话顶部「Tela 工作台」按钮通过 `sidebarRight.openTab('tela-workbench')` 在右侧边栏打开同一个工作台。右侧页签类型注册依赖客户端插件注入 `sidebarRightTabs` 与 `sidebarRight`（详见 `DETAIL.md` 的「界面入口与右侧边栏」）。
+界面入口：左侧边栏「创作台」图标打开主面板；对话顶部「创作台」按钮通过 `sidebarRight.openTab('studio-workbench')` 在右侧边栏打开同一个工作台。右侧页签类型注册依赖客户端插件注入 `sidebarRightTabs` 与 `sidebarRight`（详见 `DETAIL.md` 的「界面入口与右侧边栏」）。
 
-界面支持中英文切换：顶栏按钮在 `English` / `中文` 间切换，只影响插件面板，不修改 DSH 的语言设置（不要调用 `locale.setLocale`）；左侧边栏名称固定为 `Tela`。语言选择存 `localStorage['tela-workbench.lang.v1']`，英文文案字典内嵌在 `client.js` 的 `EN_DICT`；宿主返回的中文错误/状态也会经过同一套翻译（精确匹配 + 动态规则 + 片段回退），文件名和路径受保护不改写。
+界面支持中英文切换：顶栏按钮在 `English` / `中文` 间切换，只影响插件面板，不修改 DSH 的语言设置（不要调用 `locale.setLocale`）；左侧边栏标签通过 `brandTitle` 函数提供（注册时读取一次，切换面板内语言时不会强制刷新宿主侧栏）。语言选择存 `localStorage['studio-workbench.lang.v1']`，英文文案字典内嵌在 `client.js` 的 `EN_DICT`；宿主返回的中文错误/状态也会经过同一套翻译（精确匹配 + 动态规则 + 片段回退），文件名和路径受保护不改写。
 
 英文界面下新建任务的默认文件名用英文前缀（`first-last-frame-`、`reference-`、`person-replacement-`、`scene-replacement-`、`long-video-`、`last-frame-`），中文界面使用 `首尾帧-` / `参考图-` / `人物替换-` / `场景替换-` / `长视频-` / `尾帧-`；按名称分组/识别任务时还兼容旧前缀 `person-swap-` / `scene-change-` / `换人-` / `换场景-`。相关请求会把当前 `lang` 或默认 `name` 传给宿主，宿主生成中间帧/合并文件时也按该语言命名。
 
@@ -26,7 +26,7 @@
 对用户的副作用（必须先征得同意）：
 - 启动引擎会占用显存与 10–20 GB 内存，并使 GPU 满载数分钟
 - 一键安装会下载并写入所选安装目录（约 500 MB 压缩包，解压后约 1.5 GB；ffmpeg 约 35 MB 压缩包）；下载 tela 或自动安装 ffmpeg 的阶段都可以取消
-- 写 profile 配置 `%DSH_PROFILE_DIR%\tela-workbench.json`
+- 写 profile 配置 `%DSH_PROFILE_DIR%\studio-workbench.json`
 - 删除成片会真的删磁盘文件
 - 长视频会串行提交多个生成任务，可能运行很久
 
@@ -38,22 +38,22 @@
 
 | 项 | 值 |
 |---|---|
-| 插件配置 | `%DSH_PROFILE_DIR%\tela-workbench.json` |
-| 引擎二进制 | `<安装目录>\bin\tela.exe`（`TELA_WORKBENCH_EXE` 覆盖） |
+| 插件配置 | `%DSH_PROFILE_DIR%\studio-workbench.json` |
+| 引擎二进制 | `<安装目录>\bin\tela.exe`（`STUDIO_WORKBENCH_EXE` 覆盖） |
 | 模型目录 | `<安装目录>\model`（未检测到 tela 时显示「未设置」，不自动建 C 盘目录） |
 | 输出 / 输入 | `<安装目录>\output` / `<安装目录>\input` |
 | 缓存 | `<安装目录>\cache`；spill 为 `<安装目录>\cache\spill` |
-| 日志 / 索引 | `<安装目录>\tela-workbench.log` / `library.json` |
-| 模型版本配置 | `%DSH_PROFILE_DIR%\tela-workbench.json` → `schemaVersion: 2`、`pageConfigs` |
-| 提示词风格 | `%DSH_PROFILE_DIR%\tela-prompt-profiles.json`（保存后的完整风格数组） |
+| 日志 / 索引 | `<安装目录>\studio-workbench.log` / `library.json` |
+| 模型版本配置 | `%DSH_PROFILE_DIR%\studio-workbench.json` → `schemaVersion: 2`、`pageConfigs` |
+| 提示词风格 | `%DSH_PROFILE_DIR%\studio-prompt-profiles.json`（保存后的完整风格数组） |
 | 旧固定预设 | `<安装目录>\presets\dsh-{fl2va,ref2va,viggle-swap,viggle-edit}.txt`（只作为迁移来源） |
 | ffmpeg / ffprobe | `<安装目录>\bin\ffmpeg.exe` / `ffprobe.exe` |
-| 服务端口 | `127.0.0.1:8765`（`TELA_WORKBENCH_PORT` 覆盖） |
-| 面板 API 前缀 | `/api/tela-workbench` |
+| 服务端口 | `127.0.0.1:8765`（`STUDIO_WORKBENCH_PORT` 覆盖） |
+| 面板 API 前缀 | `/api/studio-workbench` |
 
 子进程环境由插件注入：`TELA_MODELS=<模型目录>`、有 ComfyUI 目录时 `COMFYUI_MODELS=<comfyDir>`、`TELA_CACHE=<缓存目录>`、`TELA_SPILL_DIR=<spill 目录>`，并把 `<安装目录>\bin` 放到 `PATH` 前面（Windows 上的 tela 通过 PATH 找 ffmpeg/ffprobe；当前按 0.6.1 测试）。
 
-没有 tela 时工作目录回退到 profile 下的 `tela-workbench`；检测到 tela 后自动切到安装目录。
+没有 tela 时工作目录回退到 profile 下的 `studio-workbench`；检测到 tela 后自动切到安装目录。
 
 ---
 
@@ -61,7 +61,7 @@
 
 ### 3.1 找 tela
 
-顺序：profile 配置里的 `exe` → 环境变量 `TELA_WORKBENCH_EXE` → `where tela`（PATH） → 常见目录（`<安装目录>\bin`、`D:\tela\bin`、`%LOCALAPPDATA%\tela\bin`、`~\tela\bin` 等）。
+顺序：profile 配置里的 `exe` → 环境变量 `STUDIO_WORKBENCH_EXE` → `where tela`（PATH） → 常见目录（`<安装目录>\bin`、`D:\tela\bin`、`%LOCALAPPDATA%\tela\bin`、`~\tela\bin` 等）。
 对候选跑 `tela --version`，第一个成功的选中并写回配置；`POST /scan` 可手动触发。
 
 ### 3.2 模型版本检查（替代旧 doctor 模型判定）
@@ -76,9 +76,9 @@
 
 ### 3.3 验证服务
 
-- `GET /api/tela-workbench/model-config?page=fl` 看当前版本、默认参数和逐版本校验
-- `GET /api/tela-workbench/state` 看 `engine.status`、`engine.session`、`modelPages`、`longFilm`
-- `POST /api/tela-workbench/engine/ensure { page: "fl" }` 后等 `engine.status === "ready"`；配置未通过会返回 `code: "MODEL_CONFIG_INVALID"`
+- `GET /api/studio-workbench/model-config?page=fl` 看当前版本、默认参数和逐版本校验
+- `GET /api/studio-workbench/state` 看 `engine.status`、`engine.session`、`modelPages`、`longFilm`
+- `POST /api/studio-workbench/engine/ensure { page: "fl" }` 后等 `engine.status === "ready"`；配置未通过会返回 `code: "MODEL_CONFIG_INVALID"`
 
 ---
 
@@ -172,7 +172,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 ## 6. 模型版本配置（schema 2）
 
-配置在 `%DSH_PROFILE_DIR%\tela-workbench.json`；每个功能都有 `activeVersionId` 和 `versions[]`。版本字段：
+配置在 `%DSH_PROFILE_DIR%\studio-workbench.json`；每个功能都有 `activeVersionId` 和 `versions[]`。版本字段：
 
 ```json
 {
@@ -213,22 +213,22 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 - 旧配置只有一个合并的 `image` 页面；首次加载时自动一次性拆分。原 `image` 页面保留给文生图；`imgedit`（图生图）得到当前版本副本，保留名称和类型，复制 `checkpoint`、`textEncoder`、`imageVae`、旧版本已选的 `videoVae`、参数、`migrationPending` 和对应确认，清空 `loras`，生成新版本 id。标记为顶层 `imageEditSplitDone: true`；`imgedit` 已有版本或旧 image 为空时不复制，但仍写标记。没有「从文生图复制」按钮
 - `image`（文生图）的 `imageVae` 已改为可选/`auto`（`ref2va` 静帧版本需 `videoVae`，默认 4MP `2048x2048`）；非 Ideogram `imgedit`（图生图）与 `repaint`（重绘）的 `videoVae` 必填（Ideogram 4.6 使用 Flux.2 VAE 不需要 `videoVae` 或 `platoKey`）
-- DSH 本地生图 / 改图开关对应顶层配置 `imageToolsEnabled` 和接口 `GET/POST /image-tools`。开启时 `checkImageToolsConfig` 分别检查 `image` 与 `imgedit` 当前版本：全部通过时注册 `tela_generate_image`（文生图）和 `tela_edit_image`（图生图）；仅一个通过时放行并只注册对应工具，同时在工作台内显示可关闭的软提醒（`pageId` 指向未就绪页面）；两个都未通过才阻止开启。任一页面配置改动后会重新检查
+- DSH 本地生图 / 改图开关对应顶层配置 `imageToolsEnabled` 和接口 `GET/POST /image-tools`。开启时 `checkImageToolsConfig` 分别检查 `image` 与 `imgedit` 当前版本：全部通过时注册 `studio_generate_image`（文生图）和 `studio_edit_image`（图生图）；仅一个通过时放行并只注册对应工具，同时在工作台内显示可关闭的软提醒（`pageId` 指向未就绪页面）；两个都未通过才阻止开启。任一页面配置改动后会重新检查
 
 ### 提示词风格（AI 扩写）
 
-- `promptProfiles` 是功能级“提示词风格”，不再叫“预设”。分 `fl` / `ref` / `long` 三组；风格可由用户新建、修改、复制、删除；保存后在 profile 目录的 `tela-prompt-profiles.json`。文件不存在时提供可编辑的初始「标准 H3 提示词扩写」（ID 为 `default-{fl,ref,long}-standard`）并首次保存写入。每个分组至少保留一个风格。
+- `promptProfiles` 是功能级“提示词风格”，不再叫“预设”。分 `fl` / `ref` / `long` 三组；风格可由用户新建、修改、复制、删除；保存后在 profile 目录的 `studio-prompt-profiles.json`。文件不存在时提供可编辑的初始「标准 H3 提示词扩写」（ID 为 `default-{fl,ref,long}-standard`）并首次保存写入。每个分组至少保留一个风格。
 - 标准 H3 与官方视频 skill [h3-prompt-writing](https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/SKILL.md) 对齐：字段名/顺序、`[Shot N]`/时间记法、参考标签、原文保留、英文官方正文规则等。FL2VA 通常偏好单镜头；用户明确要求，或故事/整体想法中明确描述切镜头/镜头切换时，改用多镜头并写 `[Shot N]`。标准风格不预置插件自定的可选要求；旧的插件默认要求（`fl-time-beats` 等）在读取默认风格时被清理，自定义风格保留。
 - 所有视频模式的扩写正文固定为英文（旁白、对白、招牌、画面文字等原文保留）；自定义风格的要求条目/额外要求可调整内容、风格和镜头偏好，但不能覆盖正文语言、H3 字段名、结构、标签、时间记法和原文保留。读取时默认风格内的旧默认可选要求会被清理，下一次保存写回。
 - 长视频的 `片段1：` 标记和自动续帧属于插件工作流固定约定，不冒充 H3 官方要求；提示词管理详情中单独显示。
 - `GET /state` 返回 `promptProfiles`；`GET /prompt-profiles` 也可读取；`POST /prompt-profiles/save { profiles[] }` 保存完整风格列表。主提示词区和长视频区都从提示词风格菜单底部进入「管理提示词风格…」；管理器结构是「功能页签 → 风格列表 → 风格详情」。
-- 当前选择仍在 AI 扩写旁的提示词风格按钮里切换，只存 `localStorage['tela-workbench.prompt-prefs.v1']` 中每组 `profileId`。视频模式扩写的正文语言固定为官方英文，不再跟随界面或所选风格的语言要求；旁白、对白、招牌、画面文字等原文仍原样保留；`mode=format` 不套用风格。
+- 当前选择仍在 AI 扩写旁的提示词风格按钮里切换，只存 `localStorage['studio-workbench.prompt-prefs.v1']` 中每组 `profileId`。视频模式扩写的正文语言固定为官方英文，不再跟随界面或所选风格的语言要求；旁白、对白、招牌、画面文字等原文仍原样保留；`mode=format` 不套用风格。
 
 ---
 
 ## 7. 提交参数
 
-`POST /api/tela-workbench/jobs`
+`POST /api/studio-workbench/jobs`
 
 | 字段 | 说明 |
 |---|---|
@@ -271,7 +271,7 @@ Pi-H3 1.5（DWD）还需要 DWD Adapter：`Lakonik/pi-H3` → `pi_h3_1_5_4step_d
 
 ## 8. 长视频（当前实现）
 
-- 独立功能，不依赖首尾帧队列；表单存 `localStorage['tela-workbench.long.v1']`，字段包括 `mode`（`auto` 默认 / `manual`）、`plan`、`planMode`（`text` / `firstframe`）、手动 `segments` 等。切换模式不会删除另一模式的内容。
+- 独立功能，不依赖首尾帧队列；表单存 `localStorage['studio-workbench.long.v1']`，字段包括 `mode`（`auto` 默认 / `manual`）、`plan`、`planMode`（`text` / `firstframe`）、手动 `segments` 等。切换模式不会删除另一模式的内容。
 - 固定 harness：`longfilm-harness.js`；固定 skill：`skills/long-video/{plan.md,text-plan.md,first-frame-plan.md,base.md,segment.md}`。规划与逐段写作不给模型任何 tools。
 - 规划阶段（AI 动态模式）：
   - `POST /long-video/plan { mode: 'text'|'firstframe', idea, first?, language? }`。`text` 不发送首帧；`firstframe` 必须发送已存在的图片首帧。使用当前 DSH 对话模型；不检查模型是否支持图片输入。
@@ -317,7 +317,7 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 - 模型和 VAE 来自「超分」功能当前版本；在超分功能的「修改配置」里选择。倍率必须一致（RelayVSR x2 配 Flash VAE x2 等）
 - 提交前会校验版本；迁移未确认/缺文件会返回预检错误，不会先入队
 - 输出 `<源名>_upscale<N>x.mp4`；界面源名过长会截到 28 字符；重名加 `_2`
-- 失败/取消会删除半截输出；状态存 `<安装目录>\tela-upscale-run.json`，插件重载后可认出遗留进程
+- 失败/取消会删除半截输出；状态存 `<安装目录>\studio-upscale-run.json`，插件重载后可认出遗留进程
 - 任务列表按创建时间倒序显示，新的在上；运行中、排队中、完成、失败和恢复的任务共用这一顺序
 
 ---
@@ -360,8 +360,8 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 ## 13. 验证清单（改完配置后按序做）
 
-1. `GET /api/tela-workbench/model-config?page=fl` → 当前版本 `validation.ok === true`（迁移后需先用 `confirmMigration` 保存）
-2. `GET /api/tela-workbench/state` → `modelPages.fl` 有版本列表和当前版本；`engine.session` 记录当前版本和指纹
+1. `GET /api/studio-workbench/model-config?page=fl` → 当前版本 `validation.ok === true`（迁移后需先用 `confirmMigration` 保存）
+2. `GET /api/studio-workbench/state` → `modelPages.fl` 有版本列表和当前版本；`engine.session` 记录当前版本和指纹
 3. 空闲时直接提交最小任务（`size=320x576`、`frames=5`、无图片）→ 客户端先 `/engine/ensure`，任务完成后等 `engine.status === 'ready'`
 4. `POST /save` → 文件出现在 `output`，视频库 `/outputs` 能看到
 5. 视频库点「续首尾帧」→ 首尾帧功能最上面出现带首帧的新镜头
@@ -373,4 +373,4 @@ tela render -i <源片> --upscaler <权重绝对路径>:x<倍率>:vae=<版本 VA
 
 - 自动化测试：`npm test` 运行 `package.json` `scripts.test` 中的全部 `node:test` 单测与集成测试（覆盖长视频规划/原生窗口化、模型配方、引擎设置与 `extraArgs` 冲突矩阵、HF/URL/文件头变体识别、LoRA/推理/参考/Ideogram/超分/生态/视频编辑规则、任务取消与客户端打包校验）。
 - 任何代码改动后至少运行 `node --check index.js client.js longfilm-harness.js` 和 `npm test`；发布前用 `npm pack --dry-run` 确认 `files` 包含 `longfilm-harness.js`、`skills/long-video` 和 `docs`。
-- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> dsh-tela-<version>.tgz --title "vX.Y.Z — dsh-tela" --notes-file <notes> --verify-tag --latest` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。
+- 发布流程：更新 `package.json` 版本、`CHANGELOG.md` 和 README 的 Latest release / Release 安装包链接；提交并打 tag（例如 `Release v1.5.0` / `v1.5.0`）；推送到 GitHub；`npm publish`；`npm pack` 生成 tarball，再用 `gh release create <tag> dsh-studio-<version>.tgz --title "vX.Y.Z — dsh-studio" --notes-file <notes> --verify-tag --latest` 创建 GitHub Release。发布说明必须列出破坏性变更和删除的 API。

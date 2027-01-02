@@ -58,17 +58,17 @@ export function createDeveloperModeService(options = {}) {
   const runOnce = options.runOnce || promisify(execFile)
   // Optional override for a custom gh install; the isolated verification
   // harness uses it to substitute a fake binary without touching the user's gh.
-  const ghBin = options.ghBin || process.env.TELA_WORKBENCH_GH || 'gh'
+  const ghBin = options.ghBin || process.env.STUDIO_WORKBENCH_GH || 'gh'
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : VERIFY_TIMEOUT_MS
   const diag = typeof options.diag === 'function' ? options.diag : () => {}
   // Optional TTL override lets the isolated UI harness exercise stale rechecks
   // without waiting ten minutes; normal sessions use the production default.
   const recheckTtlMs = positiveMs(
-    options.recheckTtlMs !== undefined ? options.recheckTtlMs : process.env.TELA_WORKBENCH_DEV_RECHECK_TTL_MS,
+    options.recheckTtlMs !== undefined ? options.recheckTtlMs : process.env.STUDIO_WORKBENCH_DEV_RECHECK_TTL_MS,
     RECHECK_TTL_MS,
   )
   const recheckBackoffMs = positiveMs(
-    options.recheckBackoffMs !== undefined ? options.recheckBackoffMs : process.env.TELA_WORKBENCH_DEV_RECHECK_BACKOFF_MS,
+    options.recheckBackoffMs !== undefined ? options.recheckBackoffMs : process.env.STUDIO_WORKBENCH_DEV_RECHECK_BACKOFF_MS,
     RECHECK_BACKOFF_MS,
   )
   const nowFn = typeof options.now === 'function' ? options.now : () => Date.now()

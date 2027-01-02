@@ -182,7 +182,7 @@ export function createInstaller({
   async function archiveSize(url) {
     try {
       const res = await fetch(url, {
-        headers: { 'User-Agent': 'dsh-tela', Range: 'bytes=0-0' },
+        headers: { 'User-Agent': 'dsh-studio', Range: 'bytes=0-0' },
         signal: AbortSignal.timeout(30000),
       })
       const range = res.headers.get('content-range') || ''
@@ -404,7 +404,7 @@ export function createInstaller({
 
   async function downloadStream(url, target, cancelCheck, onProgress) {
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'dsh-tela' },
+      headers: { 'User-Agent': 'dsh-studio' },
       signal: AbortSignal.timeout(30 * 60 * 1000),
     })
     if (!res.ok || !res.body) throw new Error('HTTP ' + res.status)

@@ -1,4 +1,4 @@
-# Tela Workbench
+# Creative Studio
 
 Unofficial Windows plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) that installs, configures, and drives the local [tela](https://github.com/sfumato-ai/tela) (MiniMax-H3 / H3-Image) engine from a DSH panel.
 
@@ -7,7 +7,7 @@ English | [中文](README.zh.md)
 ## Features
 
 - **Video generation** — first/last-frame (with optional extra refs), reference image/video/audio (up to 16 each with `size`/`window`/`prompt_only` modifiers and `pins` precheck), video inpainting (`canvas` + `mask` + `denoise` + `facefix`), `dub` audio replacement, `forced:START-END` audio window lock, `extend` continuation, ControlNet-Union v2, RefMod (with in-app baking), Dials, long video (AI/manual ffmpeg concat, native `windowed` streaming, and up to 64-shot `shots` storyboards), person replacement (AI read-image harness or visual RefMod), and scene replacement; active video jobs support immediate Cancel, live preview frames / SSE progress, and one-click `remix`
-- **Image generation** — text-to-image (1–10 images per request with derived seeds, PNG/JPEG/WebP output and quality setting), reference-image editing (up to 16 reference images), and canvas redraw (MiniMax-H3-Image, Ref2VA still, and Ideogram 4.6), with an image library; optionally expose `tela_generate_image` / `tela_edit_image` to DSH chat from the top hardware-status switch
+- **Image generation** — text-to-image (1–10 images per request with derived seeds, PNG/JPEG/WebP output and quality setting), reference-image editing (up to 16 reference images), and canvas redraw (MiniMax-H3-Image, Ref2VA still, and Ideogram 4.6), with an image library; optionally expose `studio_generate_image` / `studio_edit_image` to DSH chat from the top hardware-status switch
 - **Upscaling and libraries** — RelayVSR x2/x4 and SeedVR2 3B/7B Sharp pixel upscaling (HTTP standalone without stopping the main engine, or CLI exclusive mode, plus chained upscaling and quantization/advanced modifiers), 5 H3 latent upscaling modes (including TaoMate-RefVSR 2K), video library, image library, and persistent generation history
 - **Inspiration tab** — browse POSE & CHARACTER Atlas character cards, poses/depth maps, clothing, and portraits; favorite items or send them into any workflow (requires the Atlas MCP server configured in DSH). Content safety stays locked to SFW safe mode by default; the developer-mode setting that reveals it requires a signed-in local GitHub CLI (`gh`) and a star on this repository, is rechecked on demand after 10 minutes, and re-locks when DSH restarts (an inconclusive network check keeps an already verified session).
 - **AI prompt tools** — prompt expansion, long-video planning, and per-segment writing through the chat model configured in DSH, with editable per-function prompt styles
@@ -46,12 +46,12 @@ English | [中文](README.zh.md)
 1. Install DSH on Windows, then add the plugin in any of these ways (or paste the name/URL into **Plugins → Add plugin**):
 
    ```bash
-   dsh plugin add dsh-tela            # npm package (latest release)
+   dsh plugin add dsh-studio            # npm package (once published; repository currently at github:GDWhisper/dsh-tela)
    dsh plugin add github:GDWhisper/dsh-tela
    # or download the .tgz from the latest GitHub Release and pass its URL to `dsh plugin add`
    ```
 
-2. Enable the plugin and open **Tela** in the left sidebar. Use **Download and install in one click** to install tela and ffmpeg, or point **Engine settings** at an existing `tela.exe`.
+2. Enable the plugin and open **Creative Studio** in the left sidebar. Use **Download and install in one click** to install tela and ffmpeg, or point **Engine settings** at an existing `tela.exe`.
 3. Open **Model downloads** beside **Documentation** (or [docs/MODELS.md](docs/en/MODELS.md)) and download the models for your GPU tier. They can live anywhere; compatible files already under a ComfyUI folder can be reused.
 4. In a function, click the version beside the tab or **Modify configuration**, add a version with **＋ Add version**, and set its file paths (candidate dropdown, file picker, or typed path). A fresh install starts with no model versions; see [docs/INSTALL.md](docs/en/INSTALL.md) for the full walkthrough.
 

@@ -171,7 +171,7 @@ export function createModelConfigService(ctx) {
 
   function buildPresetText(target, keys) {
     const order = ['remake', 'checkpoint', 'lora', 'sampler', 'cfg', 'knots', 'audio', 'megapixels', 'keyframe-until', 'spark']
-    const lines = ['# name: ' + services.engine.TARGET_LABELS[target] + '（dsh 工作台）', '# 由插件的预设配置生成，可直接修改']
+    const lines = ['# name: ' + services.engine.TARGET_LABELS[target] + '（创作台）', '# 由插件的预设配置生成，可直接修改']
     const done = new Set()
     for (const key of order) {
       if (keys[key] === undefined) continue

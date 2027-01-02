@@ -185,7 +185,7 @@ function openTelaWorkbench() {
       right.openTab(WORKBENCH_KIND)
     }
   } catch (error) {
-    console.error('[tela-workbench] open from toast failed:', error && error.message)
+    console.error('[studio-workbench] open from toast failed:', error && error.message)
   }
   clearOutcome()
   dismissGlobalToast()

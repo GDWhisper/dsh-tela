@@ -1,13 +1,13 @@
-# Tela 工作台
+# 创作台
 
-**Tela 工作台**是一个非官方 Windows DSH 插件，用来在 DSH 面板里安装、配置并驱动本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 / H3-Image）引擎。
+**创作台**是一个非官方 Windows DSH 插件，用来在 DSH 面板里安装、配置并驱动本地 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 / H3-Image）引擎。
 
 [English](README.md) | 中文
 
 ## 功能
 
 - **视频生成** — 首尾帧（可附加参考素材）、参考图/视频/音频（各最多 16 个，支持 `size`/`window`/`prompt_only` 修饰符与 `pins` 钉帧预检）、视频局部重绘（`canvas` + `mask` + `denoise` + `facefix`）、`dub` 无损配音、`forced:START-END` 音频窗口锁定、`extend` 续写、ControlNet-Union v2、RefMod（含在线烘焙）、Dials、长视频（AI/手动尾帧拼接、原生 `windowed` 窗口化流式长片、最多 64 镜头的 `shots` 故事板）、人物替换（AI 读图生成官方六段式或视觉 RefMod）、场景替换；运行中任务支持即时取消、实时预览帧 / SSE 进度与完成后一键 `remix` 重混
-- **图片生成** — 文生图（单次请求 1–10 张批量、种子自动派生、PNG/JPEG/WebP 格式与画质设置）、参考图改图（最多 16 张参考图）和底图重绘（MiniMax-H3-Image、Ref2VA 静帧及 Ideogram 4.6），结果进入图片库；顶部硬件状态行可开启开关，将 `tela_generate_image` / `tela_edit_image` 暴露给 DSH 对话
+- **图片生成** — 文生图（单次请求 1–10 张批量、种子自动派生、PNG/JPEG/WebP 格式与画质设置）、参考图改图（最多 16 张参考图）和底图重绘（MiniMax-H3-Image、Ref2VA 静帧及 Ideogram 4.6），结果进入图片库；顶部硬件状态行可开启开关，将 `studio_generate_image` / `studio_edit_image` 暴露给 DSH 对话
 - **超分与资料库** — RelayVSR x2/x4 与 SeedVR2 3B/7B Sharp 像素超分（引擎运行时支持 HTTP 独立超分免停机，或 CLI 独占模式；支持链式超分、量化与参数修饰符）、5 种 H3 潜空间二采模式（含 TaoMate-RefVSR 2K）；视频库、图片库与持久化生成历史
 - **灵感页签** — 浏览 POSE & CHARACTER Atlas 的角色卡、姿势/深度图、服装与人像，可收藏并一键发送到各工作流（需要在 DSH 里配置好 Atlas MCP 服务）。内容安全默认锁定为 SFW 安全模式；显示并调整该设置的开发者模式需已登录本机的 GitHub CLI（`gh`）且已给本项目点 Star，每 10 分钟后的按需操作会复查 Star，DSH 重启后自动重新锁定（复查遇到网络超时等无法确认的情况时保留当前已验证会话）。
 - **AI 提示词工具** — 通过 DSH 里已配置的对话模型做提示词扩写、长视频规划与逐段写作，并可按功能保存可编辑的提示词风格
@@ -46,12 +46,12 @@
 1. 在 Windows 上安装 DSH，然后任选一种方式添加插件（也可以在 **插件 → 添加插件** 里粘贴名称或地址）：
 
    ```powershell
-   dsh plugin add dsh-tela            # npm 包（最新发布版）
+   dsh plugin add dsh-studio            # npm 包（发布后可用；当前 GitHub 仓库仍为 GDWhisper/dsh-tela）
    dsh plugin add github:GDWhisper/dsh-tela
    # 或者从最新 GitHub Release 下载 .tgz，再把它的地址传给 `dsh plugin add`
    ```
 
-2. 启用插件并点击左侧边栏的 **Tela**。用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。
+2. 启用插件并点击左侧边栏的 **创作台**。用「一键下载并安装」安装 tela 和 ffmpeg，或在「引擎设置」里指定已有的 `tela.exe`。
 3. 点顶栏 **说明文档** 旁边的「模型下载」（或看 [docs/MODELS.md](docs/MODELS.md)），按自己的显存档位下载模型，放到任意目录；已经在 ComfyUI 里且 Tela 兼容的文件也可以直接用。
 4. 在某个功能页签旁点模型版本（如「首尾帧 | Pika H3」），或点「修改配置」，用「＋ 新增版本」新建版本并填写文件路径（可从候选下拉里选、用选择文件、或直接输入路径）。全新安装不预建任何模型版本；完整流程见 [docs/INSTALL.md](docs/INSTALL.md)。
 

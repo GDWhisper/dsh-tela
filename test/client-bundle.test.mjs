@@ -7,7 +7,7 @@ import { compileClientBundle, OUT_FILE } from '../scripts/build-client.mjs'
 function createClientSandbox({ initialLang = null } = {}) {
   let registered = null
   const storage = new Map()
-  if (initialLang) storage.set('tela-workbench.lang.v1', initialLang)
+  if (initialLang) storage.set('studio-workbench.lang.v1', initialLang)
   const appendedStyles = []
   class FakeComponent {
     constructor(props) { this.props = props; this.state = {} }
@@ -88,7 +88,7 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
   vm.runInNewContext(code, sandbox, { filename: 'client.js' })
   const registered = getRegistered()
   assert.ok(registered, 'window.__ModuleLoader__.load must be called')
-  assert.equal(registered.id, 'dsh-tela')
+  assert.equal(registered.id, 'dsh-studio')
   assert.equal(typeof registered.factory, 'function')
 
   const plugin = registered.factory((mod) => {
@@ -130,7 +130,7 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
   plugin.apply(fakeCtx)
   assert.equal(appendedStyles.length, 1, 'ensureStyles should inject one stylesheet')
   assert.equal(registeredRightTabs.length, 1, 'should register sidebar right tab definition')
-  assert.equal(registeredRightTabs[0].title(), 'Tela 工作台')
+  assert.equal(registeredRightTabs[0].title(), '创作台')
   assert.equal(registeredSlots.length, 10, 'should register all 10 DSH UI slots')
 
   // Render every registered slot component (including Panel inside PanelSafe) to catch mount-time ReferenceErrors
@@ -158,7 +158,7 @@ test('client.js registers with ModuleLoader, runs apply(ctx), renders Panel & sl
   const bundleCfgSlot = registeredSlots.find((s) => s.meta.name === 'plugins.bundle.config')
   assert.ok(bundleCfgSlot && bundleCfgSlot.component({}), 'PluginBundleConfig must render')
   const toolViewSlot = registeredSlots.find((s) => s.meta.name === 'tool.call.toolview')
-  assert.ok(toolViewSlot && toolViewSlot.component({ call: { name: 'tela_generate_image', status: 'completed', result: '{}' } }), 'TelaImageToolView must render')
+  assert.ok(toolViewSlot && toolViewSlot.component({ call: { name: 'studio_generate_image', status: 'completed', result: '{}' } }), 'TelaImageToolView must render')
 
   // Run all effect disposers cleanly
   for (const cleanup of effectCleanups) cleanup()
@@ -178,6 +178,6 @@ test('client.js respects saved English language preference via live i18n binding
     slots: { inject: (_n, f) => f(), register: () => () => {} },
   })
   assert.ok(tabDef)
-  assert.equal(tabDef.title(), 'Tela Workbench')
+  assert.equal(tabDef.title(), 'Creative Studio')
   assert.match(tabDef.guide[0].description(), /Install and configure the engine/)
 })

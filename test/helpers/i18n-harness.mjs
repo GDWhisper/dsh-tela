@@ -36,7 +36,7 @@ export async function loadRuntimeInLang(initialLang = 'en') {
     cachedCode = result.outputFiles[0].text
   }
   const storage = new Map()
-  if (initialLang) storage.set('tela-workbench.lang.v1', initialLang)
+  if (initialLang) storage.set('studio-workbench.lang.v1', initialLang)
   const moduleObj = { exports: {} }
   const sandbox = {
     module: moduleObj,

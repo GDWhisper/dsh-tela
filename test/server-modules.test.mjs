@@ -28,7 +28,7 @@ async function invokeRoute(method, urlPath, body) {
   const payload = body === undefined ? '' : JSON.stringify(body)
   const req = Readable.from(payload ? [Buffer.from(payload, 'utf8')] : [])
   req.method = method
-  req.url = '/api/tela-workbench' + urlPath
+  req.url = '/api/studio-workbench' + urlPath
   req.headers = { 'content-type': 'application/json' }
   const chunks = []
   const res = {
@@ -105,17 +105,17 @@ test('media-ffmpeg validates Ref2VA reference tags and audio modes', () => {
 })
 
 test('upscaleStateFile resolves lazily after state.DIAG_FILE is populated', () => {
-  const prevEnv = process.env.TELA_WORKBENCH_UPSCALE_STATE
-  delete process.env.TELA_WORKBENCH_UPSCALE_STATE
+  const prevEnv = process.env.STUDIO_WORKBENCH_UPSCALE_STATE
+  delete process.env.STUDIO_WORKBENCH_UPSCALE_STATE
   try {
     const ctx = createServerContext()
     ctx.state.DIAG_FILE = ''
     const upscale = createUpscaleService(ctx)
     assert.equal(upscale.upscaleStateFile(), '')
-    ctx.state.DIAG_FILE = path.join('D:', 'TelaBase', 'tela-workbench.log')
-    assert.equal(upscale.upscaleStateFile(), path.join('D:', 'TelaBase', 'tela-upscale-run.json'))
+    ctx.state.DIAG_FILE = path.join('D:', 'TelaBase', 'studio-workbench.log')
+    assert.equal(upscale.upscaleStateFile(), path.join('D:', 'TelaBase', 'studio-upscale-run.json'))
   } finally {
-    if (prevEnv !== undefined) process.env.TELA_WORKBENCH_UPSCALE_STATE = prevEnv
+    if (prevEnv !== undefined) process.env.STUDIO_WORKBENCH_UPSCALE_STATE = prevEnv
   }
 })
 
@@ -135,7 +135,7 @@ test('writeRuntimePreset falls back to os.tmpdir() when profileDir() is empty', 
     params: { sampler: 'euler' },
   })
   try {
-    assert.ok(presetFile.startsWith(path.join(os.tmpdir(), 'dsh-tela-runtime')))
+    assert.ok(presetFile.startsWith(path.join(os.tmpdir(), 'dsh-studio-runtime')))
     const body = await fsp.readFile(presetFile, 'utf8')
     assert.match(body, /checkpoint=D:\/models\/a\.safetensors/)
   } finally {
@@ -436,7 +436,7 @@ test('model-config validates Ideogram 4.6 params, strips stale H3 fields, and ex
   }
   try {
     // Write an empty schema v2 config for this isolated tmpDir (configMigrationPromise is process-scoped).
-    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+    await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({
       schemaVersion: 2,
       imageEditSplitDone: true,
       pageConfigs: {
@@ -569,7 +569,7 @@ test('model-config check enforces :ref page/slot/format rules and preserves 0 / 
     for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
       emptyPages[p] = { activeVersionId: '', versions: [] }
     }
-    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+    await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({
       schemaVersion: 2,
       imageEditSplitDone: true,
       pageConfigs: emptyPages,
@@ -686,7 +686,7 @@ test('DWD validation enforces tensor pruned/audio, 2/4/8 steps, window conflicts
     for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
       emptyPages[p] = { activeVersionId: '', versions: [] }
     }
-    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+    await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({
       schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages,
     }), 'utf8')
 
@@ -805,7 +805,7 @@ test('model-config check enforces spectral/guidance/slg/cfg/knots cross rules an
     for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
       emptyPages[p] = { activeVersionId: '', versions: [] }
     }
-    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+    await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({
       schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages,
     }), 'utf8')
     const ckpt = await writeTensors('minimax_h3_fl2va_pruned_int8_convrot.safetensors', ['adaln_t_table', 'audio_patch_proj.weight'])
@@ -1129,7 +1129,7 @@ test('/settings exposes gpu computeCap and enforces quant enum and GPU red lines
   for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
     emptyPages[p] = { activeVersionId: '', versions: [] }
   }
-  await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+  await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({
     schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages,
   }), 'utf8')
   const get0 = await invokeRoute('GET', '/settings')
@@ -1164,7 +1164,7 @@ test('/settings exposes gpu computeCap and enforces quant enum and GPU red lines
     // w4a8 is allowed on all GPUs; persisted quantWarnings recompute on GET.
     const okW4a8 = await invokeRoute('POST', '/settings', { engineOptions: { quantDit: 'w4a8', quantVaeVideoDec: '', extraArgs: '' } })
     assert.equal(okW4a8.statusCode, 200, okW4a8.raw)
-    const onDisk = JSON.parse(await fsp.readFile(path.join(tmpDir, 'tela-workbench.json'), 'utf8'))
+    const onDisk = JSON.parse(await fsp.readFile(path.join(tmpDir, 'studio-workbench.json'), 'utf8'))
     assert.equal(onDisk.engineOptions.quantDit, 'w4a8', 'settings must be written inside isolated temp profile')
     const getAfter = await invokeRoute('GET', '/settings')
     assert.equal(getAfter.json.settings.engineOptions.quantDit, 'w4a8')
@@ -1264,7 +1264,7 @@ test('POST /jobs verifies session fingerprint and switches safely or returns 409
       events,
       call: async (body) => {
         const res = {}
-        await route({ body }, res, null, new URL('http://localhost/api/tela-workbench/jobs'), '/jobs', 'POST')
+        await route({ body }, res, null, new URL('http://localhost/api/studio-workbench/jobs'), '/jobs', 'POST')
         return res
       },
     }
@@ -1353,7 +1353,7 @@ test('DWD window-frames error is emitted once and global extraArgs --window-fram
   try {
     const emptyPages = {}
     for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) emptyPages[p] = { activeVersionId: '', versions: [] }
-    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({ schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages }), 'utf8')
+    await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({ schemaVersion: 2, imageEditSplitDone: true, pageConfigs: emptyPages }), 'utf8')
     const ckpt = await writeTensors('minimax_h3_fl2va_pruned_int8_convrot.safetensors', ['adaln_t_table', 'audio_patch_proj.weight'])
     const enc = await writeTensors('qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', ['model.embed_tokens.weight'])
     const avae = await writeTensors('minimax_h3_audio_vae_fp32.safetensors', ['audio_enc.weight'])
@@ -1408,7 +1408,7 @@ test('model-config check and save reject non-H3 LoRA input dimensions from real 
     for (const p of ['fl', 'ref', 'image', 'imgedit', 'repaint', 'remake', 'scene', 'upscale']) {
       emptyPages[p] = { activeVersionId: '', versions: [] }
     }
-    await fsp.writeFile(path.join(tmpDir, 'tela-workbench.json'), JSON.stringify({
+    await fsp.writeFile(path.join(tmpDir, 'studio-workbench.json'), JSON.stringify({
       schemaVersion: 2,
       imageEditSplitDone: true,
       pageConfigs: emptyPages,

@@ -13,8 +13,8 @@ function OpenInSidebar() {
   const status = useTelaStatus()
   if (!visible) return null
   const baseLabel = lang === 'en'
-    ? 'Open Tela Workbench in the right sidebar'
-    : '在右侧栏打开 Tela 工作台'
+    ? 'Open Creative Studio in the right sidebar'
+    : '在右侧栏打开创作台'
   const statusNote = status && status.phase !== 'idle'
     ? (lang === 'en' ? status.ariaEn : status.ariaZh)
     : ''
@@ -26,7 +26,7 @@ function OpenInSidebar() {
       if (!right || typeof right.openTab !== 'function') return
       right.openTab(WORKBENCH_KIND)
     } catch (error) {
-      console.error('[tela-workbench] open failed:', error && error.message)
+      console.error('[studio-workbench] open failed:', error && error.message)
     }
   }
   return rawH('button', {
@@ -44,8 +44,8 @@ function HeaderEntrySetting() {
   const isEn = lang === 'en'
   const title = isEn ? 'Conversation header shortcut icon' : '对话右上角快捷图标'
   const desc = isEn
-    ? 'Show the compact Tela icon in the conversation top-right bar to open the workbench in the right sidebar. When hidden, you can still open it from the left sidebar or the right-sidebar guide. Takes effect immediately.'
-    : '在对话右上角显示 Tela 单图标，点击即可在右侧栏打开工作台。隐藏后仍可从左侧栏 Tela 或右侧栏引导页打开；切换后立即生效。'
+    ? 'Show the compact Creative Studio icon in the conversation top-right bar to open the studio in the right sidebar. When hidden, you can still open it from the left sidebar or the right-sidebar guide. Takes effect immediately.'
+    : '在对话右上角显示创作台快捷图标，点击即可在右侧栏打开创作台。隐藏后仍可从左侧栏「创作台」或右侧栏引导页打开；切换后立即生效。'
   const label = isEn
     ? (visible ? 'Hide conversation header shortcut icon' : 'Show conversation header shortcut icon')
     : (visible ? '隐藏对话右上角快捷图标' : '显示对话右上角快捷图标')
@@ -98,7 +98,7 @@ class PanelBoundary extends React.Component {
           padding: 20, fontFamily: mono, fontSize: 12, lineHeight: 1.6,
           color: c.error, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
         },
-      }, 'tela 面板渲染失败：\n\n' + String((this.state.error && this.state.error.stack) || this.state.error))
+      }, '创作台面板渲染失败：\n\n' + String((this.state.error && this.state.error.stack) || this.state.error))
     }
     return this.props.children
   }

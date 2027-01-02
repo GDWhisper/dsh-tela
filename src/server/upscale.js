@@ -26,8 +26,8 @@ export function createUpscaleService(ctx) {
   // Survives a plugin reload: without it a running render becomes an untracked
   // orphan and the panel silently forgets it was ever started.
   function upscaleStateFile() {
-    if (process.env.TELA_WORKBENCH_UPSCALE_STATE) return process.env.TELA_WORKBENCH_UPSCALE_STATE
-    return state.DIAG_FILE ? path.join(path.dirname(state.DIAG_FILE), 'tela-upscale-run.json') : ''
+    if (process.env.STUDIO_WORKBENCH_UPSCALE_STATE) return process.env.STUDIO_WORKBENCH_UPSCALE_STATE
+    return state.DIAG_FILE ? path.join(path.dirname(state.DIAG_FILE), 'studio-upscale-run.json') : ''
   }
 
   function upscaleStem(base, factor, kind = 'video') {
@@ -396,7 +396,7 @@ export function createUpscaleService(ctx) {
 
   function upscaleRoots() {
     const roots = []
-    const extra = process.env.TELA_WORKBENCH_UPSCALERS
+    const extra = process.env.STUDIO_WORKBENCH_UPSCALERS
     if (extra) {
       for (const dir of extra.split(path.delimiter)) {
         if (dir.trim()) roots.push(dir.trim())

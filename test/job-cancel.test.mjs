@@ -312,7 +312,7 @@ test('/discard rejects active jobs with 409 without touching upstream, and clean
   const route = createMediaRoutes(ctx)
   const callDiscard = async (id) => {
     const res = {}
-    await route({ body: { id } }, res, null, new URL('http://localhost/api/tela-workbench/discard'), '/discard', 'POST')
+    await route({ body: { id } }, res, null, new URL('http://localhost/api/studio-workbench/discard'), '/discard', 'POST')
     callsRes.push(res)
     return res
   }

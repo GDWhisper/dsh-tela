@@ -1,4 +1,4 @@
-// Explicit shared runtime context for dsh-tela server modules.
+// Explicit shared runtime context for dsh-studio server modules.
 // Centralizes mutable state and constants so domain modules never rely on
 // implicit file-scoped globals or circular module imports.
 import { execFile } from 'node:child_process'
@@ -8,8 +8,8 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 
 export const runOnce = promisify(execFile)
-export const PLUGIN_NAME = 'dsh-tela'
-export const ROUTE = '/api/tela-workbench'
+export const PLUGIN_NAME = 'dsh-studio'
+export const ROUTE = '/api/studio-workbench'
 export const LOG_LIMIT = 600
 export const RELEASE_API = 'https://api.github.com/repos/sfumato-ai/tela/releases/latest'
 // Tried before the official GitHub asset when the release API supplies a
@@ -37,15 +37,15 @@ export async function readJsonBody(req) {
 }
 
 export function createServerContext() {
-  const DEFAULT_PORT = Number(process.env.TELA_WORKBENCH_PORT || 8765)
-  const DEFAULT_IDLE_FREE_MIN = Number(process.env.TELA_WORKBENCH_IDLE_FREE_MIN ?? 10)
-  const DEFAULT_IDLE_STOP_MIN = Number(process.env.TELA_WORKBENCH_IDLE_STOP_MIN ?? 60)
+  const DEFAULT_PORT = Number(process.env.STUDIO_WORKBENCH_PORT || 8765)
+  const DEFAULT_IDLE_FREE_MIN = Number(process.env.STUDIO_WORKBENCH_IDLE_FREE_MIN ?? 10)
+  const DEFAULT_IDLE_STOP_MIN = Number(process.env.STUDIO_WORKBENCH_IDLE_STOP_MIN ?? 60)
 
   const env = {
-    TELA_EXE: process.env.TELA_WORKBENCH_EXE || '',
-    MODEL_ROOT: process.env.TELA_WORKBENCH_MODELS || path.join(os.homedir(), '.tela', 'models'),
-    PRESET_FILE: process.env.TELA_WORKBENCH_PRESET || '',
-    TEXT_ENCODER: process.env.TELA_WORKBENCH_TEXT_ENCODER || '',
+    TELA_EXE: process.env.STUDIO_WORKBENCH_EXE || '',
+    MODEL_ROOT: process.env.STUDIO_WORKBENCH_MODELS || path.join(os.homedir(), '.tela', 'models'),
+    PRESET_FILE: process.env.STUDIO_WORKBENCH_PRESET || '',
+    TEXT_ENCODER: process.env.STUDIO_WORKBENCH_TEXT_ENCODER || '',
     DEFAULT_PORT,
     DEFAULT_IDLE_FREE_MIN,
     DEFAULT_IDLE_STOP_MIN,
@@ -72,18 +72,18 @@ export function createServerContext() {
   }
 
   const state = {
-    SPILL_DIR: process.env.TELA_WORKBENCH_SPILL || '',
-    CACHE_DIR: process.env.TELA_WORKBENCH_CACHE || '',
-    OUTPUT_DIR: process.env.TELA_WORKBENCH_OUTPUT || '',
-    INPUT_DIR: process.env.TELA_WORKBENCH_INPUT || '',
+    SPILL_DIR: process.env.STUDIO_WORKBENCH_SPILL || '',
+    CACHE_DIR: process.env.STUDIO_WORKBENCH_CACHE || '',
+    OUTPUT_DIR: process.env.STUDIO_WORKBENCH_OUTPUT || '',
+    INPUT_DIR: process.env.STUDIO_WORKBENCH_INPUT || '',
     PORT: DEFAULT_PORT,
     configuredPort: DEFAULT_PORT,
-    DIAG_FILE: process.env.TELA_WORKBENCH_LOG || '',
-    FFPROBE: process.env.TELA_FFPROBE || 'ffprobe.exe',
-    FFMPEG: process.env.TELA_FFMPEG || 'ffmpeg.exe',
-    INDEX_FILE: process.env.TELA_WORKBENCH_INDEX || '',
-    HISTORY_FILE: process.env.TELA_WORKBENCH_HISTORY || '',
-    INSPIRATION_FILE: process.env.TELA_WORKBENCH_INSPIRATION || '',
+    DIAG_FILE: process.env.STUDIO_WORKBENCH_LOG || '',
+    FFPROBE: process.env.STUDIO_FFPROBE || 'ffprobe.exe',
+    FFMPEG: process.env.STUDIO_FFMPEG || 'ffmpeg.exe',
+    INDEX_FILE: process.env.STUDIO_WORKBENCH_INDEX || '',
+    HISTORY_FILE: process.env.STUDIO_WORKBENCH_HISTORY || '',
+    INSPIRATION_FILE: process.env.STUDIO_WORKBENCH_INSPIRATION || '',
     IDLE_FREE_MIN: DEFAULT_IDLE_FREE_MIN,
     IDLE_STOP_MIN: DEFAULT_IDLE_STOP_MIN,
     lastAction: Date.now(),

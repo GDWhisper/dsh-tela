@@ -208,7 +208,7 @@ export function createMediaFfmpeg({
     if (!isMediaToolAvailable(getFfmpeg())) throw new Error('没有找到 ffmpeg：' + getFfmpeg())
     if (!Array.isArray(files) || files.length < 2) throw new Error('至少需要 2 个视频')
     const target = await uniqueOutput(stem)
-    const listFile = path.join(os.tmpdir(), `tela_concat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.txt`)
+    const listFile = path.join(os.tmpdir(), `studio_concat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.txt`)
     const lines = files.map((file) => `file '${String(file).replace(/'/g, "'\\''")}'`)
     const extra = meta && typeof meta === 'object' ? meta : {}
     try {
@@ -458,7 +458,7 @@ export function createMediaFfmpeg({
     if (!isMediaToolAvailable(getFfmpeg())) return null
     let stats = null
     try { stats = await fsp.stat(source) } catch { return null }
-    const cacheDir = path.join(os.tmpdir(), 'tela-video-thumbs')
+    const cacheDir = path.join(os.tmpdir(), 'studio-video-thumbs')
     const key = createHash('sha1')
       .update(path.resolve(source) + '|' + stats.mtimeMs + '|' + stats.size)
       .digest('hex').slice(0, 24)
@@ -511,7 +511,7 @@ export function createMediaFfmpeg({
       // 10 / 50 / 90 %: covers opening, the main action, and the ending pose.
       const points = duration > 0.6 ? [duration * 0.1, duration * 0.5, duration * 0.9] : [0]
       for (const at of points) {
-        const target = path.join(os.tmpdir(), `tela-frame-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.png`)
+        const target = path.join(os.tmpdir(), `studio-frame-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.png`)
         try {
           await runOnce(getFfmpeg(), [
             '-y', '-ss', at.toFixed(2), '-i', file,

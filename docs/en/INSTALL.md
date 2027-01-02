@@ -1,28 +1,28 @@
-# Install and Quick Start (Tela Workbench)
+# Install and Quick Start (Creative Studio)
 
 > English | [中文](../INSTALL.md)
 
-Tela Workbench integrates the local [tela](https://github.com/sfumato-ai/tela) (the local video and image generation engine for MiniMax-H3 / H3-Image) into DSH.
+Creative Studio integrates the local [tela](https://github.com/sfumato-ai/tela) (the local video and image generation engine for MiniMax-H3 / H3-Image) into DSH.
 Once installed, you can install the engine, configure models, generate videos and images, upscale, and save and manage finished clips and images with a few mouse clicks in the panel, without typing commands.
 
 The complete model download links are listed separately in [MODELS.md](MODELS.md); the panel top bar also has a **Model downloads** button next to "Documentation".
 
-> About the name: the display name in the interface is **Tela Workbench**, and the npm package is `dsh-tela`. The panel ID, API routes, configuration file names, and draft keys still use `dsh-tela-workbench`; do not modify these internal identifiers, or you may lose configurations or drafts.
+> About the name: the display name in the interface is **Creative Studio**, and the npm package is `dsh-studio`. The panel ID, API routes, configuration file names, and draft keys use `dsh-studio-workbench` / `studio-workbench` (renamed from `dsh-tela-workbench` / `tela-workbench`); do not modify these internal identifiers casually, or you may lose configurations or drafts.
 >
-> To install the plugin: run `dsh plugin add dsh-tela` (npm), or use a GitHub Release package / repository URL; for version changes, see [CHANGELOG.md](../../CHANGELOG.md).
+> To install the plugin: run `dsh plugin add dsh-studio` once published to npm; the GitHub repository is currently `GDWhisper/dsh-tela`, so you can also install via `dsh plugin add github:GDWhisper/dsh-tela` or a GitHub Release package; for version changes, see [CHANGELOG.md](../../CHANGELOG.md).
 
 **Open the panel**:
 
-- Click the "Tela" icon in the left sidebar → opens the full panel in the main area
-- Click the "Tela Workbench" button at the top of the chat → opens the same workbench in the right sidebar (you can watch the conversation and generate at the same time)
-- The guide page in the right sidebar also has a "Tela Workbench" card; after you close the tab, you can reopen it
+- Click the "Creative Studio" icon in the left sidebar → opens the full panel in the main area
+- Click the "Creative Studio" button at the top of the chat → opens the same workbench in the right sidebar (you can watch the conversation and generate at the same time)
+- The guide page in the right sidebar also has a "Creative Studio" card; after you close the tab, you can reopen it
 - The `English / 中文` button in the top bar switches the plugin interface language (it only affects the plugin panel and does not change DSH language settings); your choice is remembered automatically
 
 ---
 
 ## Step 1: Install tela and ffmpeg
 
-Open Tela Workbench, click **"Download and install in one click"** in the engine area, and choose an installation folder (**required**; drive D is recommended, for example `D:\Tela`).
+Open Creative Studio, click **"Download and install in one click"** in the engine area, and choose an installation folder (**required**; drive D is recommended, for example `D:\Tela`).
 
 The plugin will:
 
@@ -165,7 +165,7 @@ The **"Prompt style" button** beside AI expand selects the prompt style used by 
 
 For audio: First/Last frame and Long video offer "Generate audio / No audio" (generate by default); Reference defaults to "Auto (by source)" and supports keeping guide audio, `forced:START-END` partial audio window lock, generate, or none; video jobs also support `dub` video-to-audio replacement; Person replacement / Scene replacement always keep the guide video's original audio.
 
-The top hardware status row also has a "DSH local image generation/editing" switch. When it is on, DSH conversations provide `tela_generate_image` (using the current version of Text to image) and/or `tela_edit_image` (using the current version of Image edit) based on availability; Text to image and Image edit are checked independently—passing at least one enables that tool with a dismissible soft notice in the workbench for the other page, and the switch stays off only when neither passes.
+The top hardware status row also has a "DSH local image generation/editing" switch. When it is on, DSH conversations provide `studio_generate_image` (using the current version of Text to image) and/or `studio_edit_image` (using the current version of Image edit) based on availability; Text to image and Image edit are checked independently—passing at least one enables that tool with a dismissible soft notice in the workbench for the other page, and the switch stays off only when neither passes.
 
 By default, completed jobs are saved automatically to `<installation folder>\output`; videos appear in the video library and images appear in the image library (files are in `output\image`).
 
@@ -176,7 +176,7 @@ By default, completed jobs are saved automatically to `<installation folder>\out
 ### 1. New users
 
 ```
-Tela Workbench → Download and install in one click (choose a folder such as D:\Tela)
+Creative Studio → Download and install in one click (choose a folder such as D:\Tela)
 → Follow Step 2 to download models and put them in D:\Tela\model
 → Beside the First/Last frame tab, click the version or click "Modify configuration", select the model files, and save
 → Submit your first video directly (the engine starts automatically)
@@ -193,7 +193,7 @@ Tela Workbench → Download and install in one click (choose a folder such as D:
 ### 3. Existing tela users
 
 1. In the `tela.exe` field of "Engine settings", select your existing `tela.exe`
-2. After upgrading and reloading the plugin, the first use of the new version automatically migrates old presets into model versions for each feature and backs up the old configuration as `tela-workbench.v1-backup-*.json`
+2. After upgrading and reloading the plugin, the first use of the new version automatically migrates old presets into model versions for each feature and backs up the old configuration as `studio-workbench.v1-backup-*.json`
 3. Migrated versions carry a "Needs confirmation" mark; open "Modify configuration" for each feature, verify the files, and check the migration confirmation before using them
 4. The same feature can store multiple versions (for example, `Pika H3` and `Pi H3`), switched in the dropdown beside the tab; old fixed preset files are not overwritten
 5. Old combined image configurations are additionally split automatically into two version pages, "Text to image" and "Image edit"; the original image version is kept for Text to image, while Image edit receives a copy of the base files and the old Video VAE (if any); LoRAs are not copied
@@ -226,7 +226,7 @@ D:\Tela\
 ├── cache\           ← tela cache (text_encoders/prompts/spill)
 ├── spill\
 ├── library.json
-└── tela-workbench.log
+└── studio-workbench.log
 ```
 
 VAEs can be placed in any directory (including ComfyUI's nested `vae` subdirectories); simply select or enter the file path in the feature version configuration.

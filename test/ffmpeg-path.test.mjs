@@ -92,8 +92,8 @@ test('syncToolPaths resolves system PATH ffmpeg when tela bundle only ships tela
   })
 
   await withProcessEnv({
-    TELA_FFMPEG: undefined,
-    TELA_FFPROBE: undefined,
+    STUDIO_FFMPEG: undefined,
+    STUDIO_FFPROBE: undefined,
     PATH: path.join(root, 'WinGet', 'Links'),
   }, () => {
     store.syncToolPaths()
@@ -112,7 +112,7 @@ test('syncToolPaths falls back to PATH even before tela.exe is detected', async 
   const state = { FFMPEG: 'ffmpeg.exe', detection: { exe: '' } }
   const store = createConfigStore({ env: {}, paths: {}, state, services: {} })
   await withProcessEnv({
-    TELA_FFMPEG: undefined,
+    STUDIO_FFMPEG: undefined,
     PATH: path.dirname(ffmpegPath),
   }, () => {
     store.syncToolPaths()

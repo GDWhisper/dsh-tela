@@ -1,4 +1,4 @@
-# Tela Workbench
+# Creative Studio
 
 > English | [中文](../DETAIL.md)
 
@@ -10,13 +10,13 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 
 ## UI entry points and the right sidebar
 
-- **Left sidebar icon**: registered in `sidebar.panellist` with `label` fixed to `Tela`; clicking it shows the full panel in the main area
-- **Conversation header shortcut icon**: registered in `conversation.session.header.utilities` as a borderless single icon button (tooltip: "Open Tela Workbench in the right sidebar"); clicking it calls `ctx.sidebarRight.openTab('tela-workbench')` to open the same workbench in the right sidebar. Visibility can be toggled in the workbench "Engine settings" modal or on the DSH plugin detail page (`plugins.bundle.config`); enabled by default, takes effect immediately, and is stored in `localStorage['tela-workbench.header-entry.v1']`
-- **Right sidebar tab**: the type is registered through `ctx.sidebarRightTabs.register({ id: 'dsh-tela-workbench/workbench', kind: 'tela-workbench', title, guide, keepMounted: true })`; the body is registered in `sidebar.right.pane.tab` (the key must equal the definition's `id`)
+- **Left sidebar icon**: registered in `sidebar.panellist` with `label` supplied by `brandTitle` ("创作台" in ZH / "Creative Studio" in EN, evaluated by the host at registration); clicking it shows the full panel in the main area
+- **Conversation header shortcut icon**: registered in `conversation.session.header.utilities` as a borderless single icon button (tooltip: "Open Creative Studio in the right sidebar"); clicking it calls `ctx.sidebarRight.openTab('studio-workbench')` to open the same workbench in the right sidebar. Visibility can be toggled in the workbench "Engine settings" modal or on the DSH plugin detail page (`plugins.bundle.config`); enabled by default, takes effect immediately, and is stored in `localStorage['studio-workbench.header-entry.v1']`
+- **Right sidebar tab**: the type is registered through `ctx.sidebarRightTabs.register({ id: 'dsh-studio-workbench/workbench', kind: 'studio-workbench', title, guide, keepMounted: true })`; the body is registered in `sidebar.right.pane.tab` (the key must equal the definition's `id`)
 - The client plugin must declare injection of `['slots', 'sidebarRight', 'sidebarRightTabs']`; without `sidebarRightTabs`, neither the tab type nor the body is registered, and without `sidebarRight`, the header button cannot open
 - The right-side guide card uses the current API's `guide` structure: `{ order, title(), description() }`
-- The npm package name and client module ID are `dsh-tela`; legacy data/internal identifiers (panel ID, right-side tab ID, API route, configuration file, and draft keys) remain `dsh-tela-workbench`, and the UI display name is uniformly "Tela Workbench"
-- **English/Chinese switching**: the top bar button switches between `English` / `中文`; it only switches the plugin panel's own UI language and does not modify DSH's language setting. The choice is saved in `localStorage['tela-workbench.lang.v1']`. All UI copy is translated through the embedded `EN_DICT` (836 source translations + manual corrections) and dynamic message rules; in English mode, documentation/dialogs switch accordingly. The left sidebar name is fixed to `Tela`
+- The npm package name and client module ID are `dsh-studio`; panel ID, right-side tab ID, API route, configuration file, and draft keys use `dsh-studio-workbench` / `studio-workbench` (renamed from `dsh-tela-workbench` / `tela-workbench`), and the UI display name is uniformly "Creative Studio"
+- **English/Chinese switching**: the top bar button switches between `English` / `中文`; it only switches the plugin panel's own UI language and does not modify DSH's language setting. The choice is saved in `localStorage['studio-workbench.lang.v1']`. All UI copy is translated through the embedded `EN_DICT` (836 source translations + manual corrections) and dynamic message rules; in English mode, documentation/dialogs switch accordingly. The left sidebar label reads `brandTitle` at host registration and does not force-refresh when toggling the panel language
 - **Default filenames follow the UI language**: in the English UI, new jobs use the `first-last-frame-` / `reference-` / `person-replacement-` / `scene-replacement-` / `long-video-` / `last-frame-` prefixes; the Chinese UI uses `首尾帧-` / `参考图-` / `人物替换-` / `场景替换-` / `长视频-` / `尾帧-`. The job list and long video detection also recognize the legacy prefixes `person-swap-` / `scene-change-` / `换人-` / `换场景-`
 
 ## What it does
@@ -26,14 +26,14 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 - **Start / stop / adopt**: launches `tela serve`; after a DSH restart, it adopts an existing healthy engine on the port; when stopping, it looks up the PID by port if necessary and ends it
 - **Paths and caches**:
   - The model directory defaults to `<tela installation folder>\model`; when tela is not detected, it displays "Not set"
-  - Output / input / logs / index are placed in `<tela installation folder>\output`, `input`, `tela-workbench.log`, and `library.json`
+  - Output / input / logs / index are placed in `<tela installation folder>\output`, `input`, `studio-workbench.log`, and `library.json`
   - Cache directory `<tela installation folder>\cache`, with spill in `<tela installation folder>\cache\spill`; `TELA_CACHE` / `TELA_SPILL_DIR` are passed when starting tela
   - Automatically creates `model\vae`, `model\text_encoders`, and `model\upscale_models`
 - **Main generation pipelines**:
   - First/Last frame (FL2VA): text only / first frame only / last frame only / both, plus optional reference images/videos/audio (note: in Tela 0.6.1 `serve`, image `job.refs` triggers an upstream `cannot upgrade shared ledger gate` defect, fixed in 0.6.2+ — see `AGENT.md`); audio offers only "Generate audio / No audio", with Generate audio as the default (the "Auto" option is no longer offered)
   - Reference (Ref2VA): reference image, video, and extra audio limits are raised to **16** each (first 9 ref slots and first 4 audio slots visible by default, the rest collapsible); exceeding a limit returns 400 instead of silently truncating. Supports per-slot reference modifiers (`size` / `window` / `prompt_only`) sent as JSON `images` / `videos` / `audios` objects (240 MB encoded cap) plus `pins` preflight. Audio for new shots defaults to "Auto": when there is exactly one reference video with sound and no extra audio, it keeps the original audio; otherwise it generates audio. Reference images, reference video frames, reference original audio, and extra audio all display reference tags
   - Images: Text to image and Image edit (reference image editing) each have an independent model version page, with LoRA configured separately; supports **H3-Image**, **Ideogram 4.6**, and **Ref2VA still** (`kind=ref2va`, defaulting to **4 MP `2048x2048`** for text-to-image instead of H3-Image's 16 MP default). `imageVae` on Text to image is optional/`auto` (empty omits `--image-vae`; `auto` passes `--image-vae auto`, falling back to Video VAE). Non-Ideogram Image edit requires a Video VAE to encode reference media (Ideogram 4.6 uses the Flux.2 VAE and needs no Video VAE). Includes **Ideogram 4.6 low-VRAM text encoder stacks** (`int8-w4a16` / `int8-w4a8` / Blackwell-only `int8-nvfp4`), live geometry/token-budget/snapback-noop prechecks (`src/server/ideogram-rules.js`), and **H3 32-multiple size precheck**. Text to image supports 1–10 images in a single request with `seed+i` derivation for fixed seeds; output format (PNG/JPEG/WebP) follows the engine's Default image output format (changes apply immediately), and quality is entered per generation on the Text to image page (0–100, leave blank for the engine's default quality). Non-Ideogram Redraw uses a Ref2VA main model + Image VAE + Video VAE (required, encodes the base image) to generate a still frame; results go into the Image library
-- **Local image generation / editing (DSH tools)**: the top hardware status row has a "DSH local image generation/editing" switch; when enabled, DSH conversations provide `tela_generate_image` (using the current Text to image version) and/or `tela_edit_image` (using the current Image edit version) based on availability. The two image model pages are checked independently: when only one passes, it still enables and registers that tool while showing a dismissible soft notice in the workbench for the other page; enabling is blocked only when neither passes. Changing either image model page triggers a recheck
+- **Local image generation / editing (DSH tools)**: the top hardware status row has a "DSH local image generation/editing" switch; when enabled, DSH conversations provide `studio_generate_image` (using the current Text to image version) and/or `studio_edit_image` (using the current Image edit version) based on availability. The two image model pages are checked independently: when only one passes, it still enables and registers that tool while showing a dismissible soft notice in the workbench for the other page; enabling is blocked only when neither passes. Changing either image model page triggers a recheck
 - **Long video**: "AI dynamic" mode is the default: the AI plans 2–12 clips with 5–362 frames each (`17n+5`), and during generation writes each segment's prompt from the actual first frame or the previous clip's real last frame, then generates and merges the clips automatically. Text-only and first-frame planning correspond to clip 1 without an image or using the user's first frame. "Manual storyboard" keeps the old clip-editing flow. Audio offers only "Generate audio / No audio", with Generate audio as the default
 - **Person replacement / Scene replacement (Viggle Remake)**: guide video + reference images + prompt; Person replacement supports “AI image prompt”: upload 1–4 reference images (no fixed groups or face close-up / three-view pairing), and the user states which person each image replaces first; a harness plans with the current vision-capable DSH model, loads fixed skills plus editable notes to have the model write the official MiniMax-H3 six-section prompt, then validates it and repairs at most once (no tools are exposed to the model). Pin frames are optional; for Scene replacement, the target frame is recommended to be pinned to a source frame (without a pin it only serves as an appearance reference and the model decides the composition). The reference slots and the job results below reuse the First/Last frame image-slot and task-list interactions respectively; up to 4 reference images for Person replacement and 2 target frames for Scene replacement; audio is always the guide video's original audio. Includes ffmpeg utilities (frame rate, trim, transcode, frame count, normalize)
 - **Upscale**: a separate `tela render` process, with source files from the Video library; both the model and its matching VAE come from the current version of the Upscale page
@@ -56,25 +56,25 @@ The UI uniformly calls model configuration pages "features"; internal code, conf
 
 | Item | Default | Override |
 |---|---|---|
-| Engine binary | `<tela installation folder>\bin\tela.exe` (user-saved configuration takes precedence) | `TELA_WORKBENCH_EXE` |
-| Model directory | `<tela installation folder>\model` | `modelsDir` in settings or `TELA_WORKBENCH_MODELS` |
+| Engine binary | `<tela installation folder>\bin\tela.exe` (user-saved configuration takes precedence) | `STUDIO_WORKBENCH_EXE` |
+| Model directory | `<tela installation folder>\model` | `modelsDir` in settings or `STUDIO_WORKBENCH_MODELS` |
 | ComfyUI model directory | auto-detected as `~/ComfyUI/models` when unset | `comfyDir` in settings or `COMFYUI_MODELS` |
 | Text encoder | saved explicitly per model version | `files.textEncoder` of the feature version (the legacy configuration's `textEncoder` is only used for migration) |
-| Output / input | `<tela installation folder>\output` / `input` | `TELA_WORKBENCH_OUTPUT` / `INPUT` |
-| Cache | `<tela installation folder>\cache` | `TELA_WORKBENCH_CACHE` / `TELA_CACHE` |
-| spill | `<tela installation folder>\cache\spill` | `TELA_WORKBENCH_SPILL` / `TELA_SPILL_DIR` |
-| Port | `8765` | `TELA_WORKBENCH_PORT` |
-| Finished-clip index | `<tela installation folder>\library.json` | `TELA_WORKBENCH_INDEX` |
-| Diagnostic log | `<tela installation folder>\tela-workbench.log` | `TELA_WORKBENCH_LOG` |
-| Idle policy | free after 10 minutes / stop after 60 minutes | `TELA_WORKBENCH_IDLE_FREE_MIN` / `_STOP_MIN` |
-| ffmpeg / ffprobe | `bin` next to tela, falling back to system `PATH` | `TELA_FFMPEG` / `TELA_FFPROBE` |
+| Output / input | `<tela installation folder>\output` / `input` | `STUDIO_WORKBENCH_OUTPUT` / `INPUT` |
+| Cache | `<tela installation folder>\cache` | `STUDIO_WORKBENCH_CACHE` / `TELA_CACHE` |
+| spill | `<tela installation folder>\cache\spill` | `STUDIO_WORKBENCH_SPILL` / `TELA_SPILL_DIR` |
+| Port | `8765` | `STUDIO_WORKBENCH_PORT` |
+| Finished-clip index | `<tela installation folder>\library.json` | `STUDIO_WORKBENCH_INDEX` |
+| Diagnostic log | `<tela installation folder>\studio-workbench.log` | `STUDIO_WORKBENCH_LOG` |
+| Idle policy | free after 10 minutes / stop after 60 minutes | `STUDIO_WORKBENCH_IDLE_FREE_MIN` / `_STOP_MIN` |
+| ffmpeg / ffprobe | `bin` next to tela, falling back to system `PATH` | `STUDIO_FFMPEG` / `STUDIO_FFPROBE` |
 
-When tela is not detected, the working directory temporarily resides in `tela-workbench` under the DSH profile, the model directory displays "Not set", and it does not create `~/.tela/models` on the C: drive.
+When tela is not detected, the working directory temporarily resides in `studio-workbench` under the DSH profile, the model directory displays "Not set", and it does not create `~/.tela/models` on the C: drive.
 
 ### Profile configuration
 
-`%DSH_PROFILE_DIR%\tela-workbench.json` now contains `schemaVersion: 2`, `pageConfigs`, `imageToolsEnabled` (the DSH local image generation/editing switch), and `imageEditSplitDone` (the image configuration split migration marker); legacy fields (`exe`, `modelsDir`, `comfyDir`, `textEncoder`, `preset`, `upscaleModel`, `vramBudget`, `gpuLimit`, `autoSave`, `installDir`, etc.) are retained.
-Prompt styles are stored separately in `%DSH_PROFILE_DIR%\tela-prompt-profiles.json`, not in the model configuration file; when the file does not exist, the Host first generates an editable initial standard style, which is written on the first save. Each group keeps at least one style. The standard style no longer carries the plugin's old default requirements; historical default requirements inside the old default style are cleaned up on read, while custom styles are kept.
+`%DSH_PROFILE_DIR%\studio-workbench.json` now contains `schemaVersion: 2`, `pageConfigs`, `imageToolsEnabled` (the DSH local image generation/editing switch), and `imageEditSplitDone` (the image configuration split migration marker); legacy fields (`exe`, `modelsDir`, `comfyDir`, `textEncoder`, `preset`, `upscaleModel`, `vramBudget`, `gpuLimit`, `autoSave`, `installDir`, etc.) are retained.
+Prompt styles are stored separately in `%DSH_PROFILE_DIR%\studio-prompt-profiles.json`, not in the model configuration file; when the file does not exist, the Host first generates an editable initial standard style, which is written on the first save. Each group keeps at least one style. The standard style no longer carries the plugin's old default requirements; historical default requirements inside the old default style are cleaned up on read, while custom styles are kept.
 
 The keys of `pageConfigs` are internal feature IDs: `fl`, `ref`, `image`, `imgedit`, `repaint`, `remake`, `scene`, `upscale`. Each feature has an `activeVersionId` and `versions[]`. A version contains:
 
@@ -116,7 +116,7 @@ All model paths must be explicit absolute paths. `/model-config` validates paths
 
 Older versions used tela's fixed preset files (`presets\dsh-{fl2va,ref2va,viggle-swap,viggle-edit}.txt`). On first load of the new version:
 
-1. First back up the old `tela-workbench.json` to `tela-workbench.v1-backup-<UTC time>.json`
+1. First back up the old `studio-workbench.json` to `studio-workbench.v1-backup-<UTC time>.json`
 2. Migrate the main model, LoRA, and fixed parameters from the fixed presets and the legacy configuration's `preset` target
 3. During migration, search the legacy configuration's model root once for text encoders, VAEs, and upscale models (legacy configuration completion logic; routine scanning is handled by the scan bar at the top of the model configuration page)
 4. Generate initial versions for five features, all marked `migrationPending: true`
@@ -154,7 +154,7 @@ The legacy `/preset-config`, `/preset-save`, and `/switch` routes are temporaril
 
 ## Launch command
 
-The plugin generates a runtime preset inside the profile for the current version (`tela-runtime\<page>-<versionId>.txt`) containing only non-model-path parameters and `checkpoint=...`, then passes the model files explicitly:
+The plugin generates a runtime preset inside the profile for the current version (`studio-runtime\<page>-<versionId>.txt`) containing only non-model-path parameters and `checkpoint=...`, then passes the model files explicitly:
 
 ```
 tela serve --preset <runtime preset> --quant text=auto
@@ -175,7 +175,7 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 
 ## Long video implementation
 
-- Front-end state is stored in `localStorage['tela-workbench.long.v1']`: name, clip 1 first frame, overall idea, `mode` (`auto` by default / `manual`), `plan`, `planMode` (`text` / `firstframe`), manual segmented script, manual clip list (prompt + seconds), aspect ratio/resolution/audio. Switching modes does not delete the other mode's content
+- Front-end state is stored in `localStorage['studio-workbench.long.v1']`: name, clip 1 first frame, overall idea, `mode` (`auto` by default / `manual`), `plan`, `planMode` (`text` / `firstframe`), manual segmented script, manual clip list (prompt + seconds), aspect ratio/resolution/audio. Switching modes does not delete the other mode's content
 - Fixed harness: `longfilm-harness.js`; fixed skills: `skills/long-video/`
 - AI dynamic mode:
   - `POST /long-video/plan { mode, idea, first?, language? }`: planning uses the current DSH chat model and chooses 2–12 clips and each clip's frame count. Every `frames` value must be `5 + 17n` within 5–362 (24 fps; 362 frames ≈ 15.08 s). The plan JSON contains characters/setting/lighting/camera/audio/anchors/segments; anchors number at least 3; validation failures get at most one repair. The planning stage does not use the `long` prompt style
@@ -222,12 +222,12 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 - Upscale versions using remote `hf://` / `https://` URLs require CLI exclusive mode or local cached files
 - The upscale version is validated before queueing; if migration is unconfirmed or files are invalid, it returns a preflight error instead of queueing first and failing later
 - Output naming: `<source filename>_upscale<N>x.mp4`, with `_2` added on name collisions; the UI truncates overly long source names to 28 characters
-- Upscale results automatically enter the Video library; start/cancel/failure states are written to `<installation folder>\tela-upscale-run.json`, so leftover processes can be identified after the plugin reloads
+- Upscale results automatically enter the Video library; start/cancel/failure states are written to `<installation folder>\studio-upscale-run.json`, so leftover processes can be identified after the plugin reloads
 - Upscale tasks are listed newest first by creation time; running, queued, completed, failed, and recovered tasks share this ordering
 
 ## Prompts
 
-- Prompt styles are grouped by `fl` / `ref` / `long`; users can create, modify, copy, and delete styles. They are saved to `%DSH_PROFILE_DIR%\tela-prompt-profiles.json`; when the file does not exist, `/state` returns an editable initial "Standard H3 prompt expansion" (default IDs `default-{fl,ref,long}-standard`). `GET /prompt-profiles` reads them, and `POST /prompt-profiles/save { profiles[] }` saves the full list, with at least one style per group. The dropdown next to AI expand selects the current style; the manager is reachable from "Prompt management" at the top right of the prompt area or "Manage prompt styles…" in that dropdown, with the structure feature tabs → style list → style details. The current `profileId` is stored in `localStorage['tela-workbench.prompt-prefs.v1']` (the body language is no longer saved).
+- Prompt styles are grouped by `fl` / `ref` / `long`; users can create, modify, copy, and delete styles. They are saved to `%DSH_PROFILE_DIR%\studio-prompt-profiles.json`; when the file does not exist, `/state` returns an editable initial "Standard H3 prompt expansion" (default IDs `default-{fl,ref,long}-standard`). `GET /prompt-profiles` reads them, and `POST /prompt-profiles/save { profiles[] }` saves the full list, with at least one style per group. The dropdown next to AI expand selects the current style; the manager is reachable from "Prompt management" at the top right of the prompt area or "Manage prompt styles…" in that dropdown, with the structure feature tabs → style list → style details. The current `profileId` is stored in `localStorage['studio-workbench.prompt-prefs.v1']` (the body language is no longer saved).
 - `/prompt`: `mode=expand` expands / `mode=format` formats into the standard format; `pipeline=fl2va` uses three parts and `ref2va` uses six parts; when the current DSH model can read images, reference images / first/last frame images are attached; otherwise the `note` says "only text was used". `expand` receives `promptProfileId`; `format` does not apply a style. For every video mode, expanded prompt prose is fixed to English, and the selected style cannot change the prose language; H3 fields and tags stay unchanged.
 - `/long-video/plan`: AI dynamic planning endpoint; accepts `mode` (`text` / `firstframe`), `idea`, `first` (required in first-frame mode), and `language`; uses the fixed plan skill and the current DSH chat model, exposes no tools, and does not check model vision capability; returns the plan JSON plus planning metadata; validation gets at most one repair
 - FL2VA three-part format:
@@ -238,7 +238,7 @@ Since Tela 0.5.22, the multipart form fields `audio` / `audios` on `/v1/videos` 
 - Safety boundaries for prompt styles: custom style requirements can change content, style, and shot preference, but cannot change H3 field names, output structure, structure tags, time notation, the prose language (fixed to English for every video mode), or original-text retention rules. Long-video segment writing removes Markdown sections of the extra whose headings explicitly call for output modes, output formats, or bilingual delivery from that context without modifying the style file. The standard style no longer presets the plugin's old default requirements.
 - Save flow: the client runs full validation before saving and only calls `/model-config/save` to write and close when checks pass; on failure it shows specific errors and blocks saving (the `/model-config/save` backend also rejects non-`dryRun` versions with `validation.ok === false` with `MODEL_CONFIG_INVALID`), never writing half-configured drafts
 
-## Panel API (prefix `/api/tela-workbench`)
+## Panel API (prefix `/api/studio-workbench`)
 
 | Method | Path | Purpose |
 |---|---|---|

@@ -1,4 +1,4 @@
-// Tela Workbench client entry point (built into ./client.js via scripts/build-client.mjs).
+// Creative Studio client entry point (built into ./client.js via scripts/build-client.mjs).
 import React from 'react'
 import { h, uiLang, useUiLang, brandTitle, brandDescription, translateString } from './i18n/runtime.js'
 import { ensureStyles } from './styles/workbench-styles.js'
@@ -608,12 +608,12 @@ return Boolean(
   const [imageSeed, setImageSeed] = React.useState(() => readImageModeDraft().text.seed)
   const [imageCount, setImageCount] = React.useState(() => readImageModeDraft().text.count)
   const [imageOutputQuality, setImageOutputQualityState] = React.useState(() => {
-    try { return window.localStorage.getItem('tela-workbench.image-quality.v1') || '' } catch { return '' }
+    try { return window.localStorage.getItem('studio-workbench.image-quality.v1') || '' } catch { return '' }
   })
   const setImageOutputQuality = (value) => {
     const next = String(value === undefined || value === null ? '' : value)
     setImageOutputQualityState(next)
-    try { window.localStorage.setItem('tela-workbench.image-quality.v1', next) } catch { /* storage blocked */ }
+    try { window.localStorage.setItem('studio-workbench.image-quality.v1', next) } catch { /* storage blocked */ }
   }
   const [imageEditMP, setImageEditMP] = React.useState(() => readImageModeDraft().edit.mp)
   const [imageEditSeed, setImageEditSeed] = React.useState(() => readImageModeDraft().edit.seed)
@@ -3916,13 +3916,13 @@ first: shot.first, last: shot.last, prompt: shot.prompt,
     h('div', { ref: columnRef, className: 'tw-panel' },
       h('div', { className: 'tw-head-bar' },
         h('div', { className: 'tw-head-brand' },
-          h('h1', { style: { margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.01em' } }, 'Tela 工作台'),
+          h('h1', { style: { margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.01em' } }, '创作台'),
           h('span', { style: { fontSize: 13, color: c.text2 } }, 'MiniMax-H3 本地引擎')),
         h('div', { className: 'tw-head-tools' },
           h('button', {
             type: 'button',
             className: 'tw-head-link',
-            title: '查看 Tela 工作台的说明',
+            title: '查看创作台的说明',
             onClick: () => setHelpModal('guide'),
           }, '说明文档'),
           h('button', {
@@ -4650,7 +4650,7 @@ export default {
 
         // Keep one live SSE status stream running independently of whether the
         // workbench panel is mounted, powering sidebar/header/tab/toast cues.
-        ctx.effect(() => startStatusStore(), 'tela-workbench: live status store')
+        ctx.effect(() => startStatusStore(), 'studio-workbench: live status store')
 
         // The workbench also lives in the right sidebar, so it can sit beside the
         // conversation where the script is being written. A page tab needs a
@@ -4672,28 +4672,28 @@ export default {
                 }],
               }))
             } catch (error) {
-              console.error('[tela-workbench] sidebar type failed:', error && error.message)
+              console.error('[studio-workbench] sidebar type failed:', error && error.message)
             }
             try {
               offs.push(ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
                 name: 'sidebar.right.pane.tab', key: WORKBENCH_TAB_ID,
               }, PanelSafe)))
             } catch (error) {
-              console.error('[tela-workbench] sidebar body failed:', error && error.message)
+              console.error('[studio-workbench] sidebar body failed:', error && error.message)
             }
             try {
               offs.push(ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
                 name: 'sidebar.right.pane.tab.title', key: WORKBENCH_TAB_ID,
               }, TelaRightTabTitle)))
             } catch (error) {
-              console.error('[tela-workbench] sidebar tab title failed:', error && error.message)
+              console.error('[studio-workbench] sidebar tab title failed:', error && error.message)
             }
             return () => {
               for (const off of offs) {
                 try { off() } catch { /* already disposed */ }
               }
             }
-          }, 'tela-workbench: sidebar workbench tab')
+          }, 'studio-workbench: sidebar workbench tab')
         }
 
         // A one-click icon entry in the conversation header, so the workbench can be
@@ -4703,20 +4703,20 @@ export default {
           try {
             offs.push(ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
               name: 'conversation.session.header.utilities',
-              id: 'tela-workbench-open',
+              id: 'studio-workbench-open',
               order: 60,
               label: brandTitle,
             }, OpenInSidebar)))
           } catch (error) {
-            console.error('[tela-workbench] header entry failed:', error && error.message)
+            console.error('[studio-workbench] header entry failed:', error && error.message)
           }
           try {
             offs.push(ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
               name: 'plugins.bundle.config',
-              key: 'dsh-tela',
+              key: 'dsh-studio',
             }, PluginBundleConfig)))
           } catch (error) {
-            console.error('[tela-workbench] plugin config section failed:', error && error.message)
+            console.error('[studio-workbench] plugin config section failed:', error && error.message)
           }
           return () => {
             for (const off of offs) {
@@ -4724,7 +4724,7 @@ export default {
               try { off() } catch { /* already disposed */ }
             }
           }
-        }, 'tela-workbench: header entry + plugin config')
+        }, 'studio-workbench: header entry + plugin config')
 
 
         // `main` and `sidebar.panellist` are declared lazily by the layout
@@ -4737,28 +4737,28 @@ export default {
               name: 'main', key: PANEL_ID,
             }, PanelSafe)))
           } catch (error) {
-            console.error('[tela-workbench] main panel registration failed:', error && error.message)
+            console.error('[studio-workbench] main panel registration failed:', error && error.message)
           }
           try {
             offs.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-              name: 'sidebar.panellist', id: PANEL_ID, order: 6, label: 'Tela',
+              name: 'sidebar.panellist', id: PANEL_ID, order: 6, label: brandTitle,
             }, TelaSidebarIcon)))
           } catch (error) {
-            console.error('[tela-workbench] sidebar row registration failed:', error && error.message)
+            console.error('[studio-workbench] sidebar row registration failed:', error && error.message)
           }
           try {
             offs.push(ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
               name: 'sidebar.panellist.trailing', id: PANEL_ID,
             }, TelaSidebarTrailing)))
           } catch (error) {
-            console.error('[tela-workbench] sidebar trailing registration failed:', error && error.message)
+            console.error('[studio-workbench] sidebar trailing registration failed:', error && error.message)
           }
           try {
             offs.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-              name: 'shell.overlay', id: 'tela-workbench-toast',
+              name: 'shell.overlay', id: 'studio-workbench-toast',
             }, TelaGlobalToast)))
           } catch (error) {
-            console.error('[tela-workbench] global toast registration failed:', error && error.message)
+            console.error('[studio-workbench] global toast registration failed:', error && error.message)
           }
           return () => {
             for (const off of offs) {
@@ -4766,19 +4766,19 @@ export default {
               try { off() } catch { /* already disposed */ }
             }
           }
-        }, 'tela-workbench: panel + sidebar row')
+        }, 'studio-workbench: panel + sidebar row')
 
         // Show images returned by the two chat tools. The keyed view replaces
         // the generic tool card for these tool names only.
         ctx.effect(() => {
           const offs = []
-          for (const key of ['tela_generate_image', 'tela_edit_image']) {
+          for (const key of ['studio_generate_image', 'studio_edit_image']) {
             try {
               offs.push(ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
                 name: 'tool.call.toolview', key,
               }, TelaImageToolView)))
             } catch (error) {
-              console.error('[tela-workbench] image tool view failed:', error && error.message)
+              console.error('[studio-workbench] image tool view failed:', error && error.message)
             }
           }
           return () => {
@@ -4787,6 +4787,6 @@ export default {
               try { off() } catch { /* already disposed */ }
             }
           }
-        }, 'tela-workbench: image tool views')
+        }, 'studio-workbench: image tool views')
       },
     }

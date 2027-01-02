@@ -1,6 +1,6 @@
 # Changelog
 
-Notable user-visible changes to Tela Workbench. English and Chinese sections are provided for each release.
+Notable user-visible changes to Creative Studio (formerly Tela Workbench). English and Chinese sections are provided for each release.
 
 ## v1.6.0 — 2026-12-24
 

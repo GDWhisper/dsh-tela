@@ -165,8 +165,8 @@ function deriveTelaStatus(snapshot, outcome) {
         badgeCount: totalCount,
         labelZh: (allRunning ? '并行 ' : '排队 ') + totalCount,
         labelEn: allRunning ? (totalCount + ' active') : ('Queue ' + totalCount),
-        ariaZh: 'Tela 正在处理 ' + totalCount + ' 个任务' + (pctRounded === null ? '' : '，当前 ' + pctRounded + '%'),
-        ariaEn: 'Tela processing ' + totalCount + ' tasks' + (pctRounded === null ? '' : ', current ' + pctRounded + '%'),
+        ariaZh: '创作台正在处理 ' + totalCount + ' 个任务' + (pctRounded === null ? '' : '，当前 ' + pctRounded + '%'),
+        ariaEn: 'Creative Studio processing ' + totalCount + ' tasks' + (pctRounded === null ? '' : ', current ' + pctRounded + '%'),
         source,
         detail,
       }
@@ -182,8 +182,8 @@ function deriveTelaStatus(snapshot, outcome) {
         badgeCount: 0,
         labelZh: '生图中',
         labelEn: 'Imaging',
-        ariaZh: 'Tela 正在生成图片',
-        ariaEn: 'Tela generating image',
+        ariaZh: '创作台正在生成图片',
+        ariaEn: 'Creative Studio generating image',
         source,
         detail,
       }
@@ -200,8 +200,8 @@ function deriveTelaStatus(snapshot, outcome) {
         badgeCount: 0,
         labelZh: '安装中' + pctText,
         labelEn: 'Install' + pctText,
-        ariaZh: 'Tela 正在安装组件' + pctText,
-        ariaEn: 'Tela installing component' + pctText,
+        ariaZh: '创作台正在安装组件' + pctText,
+        ariaEn: 'Creative Studio installing component' + pctText,
         source,
         detail,
       }
@@ -217,8 +217,8 @@ function deriveTelaStatus(snapshot, outcome) {
         badgeCount: 0,
         labelZh: '排队中',
         labelEn: 'Queued',
-        ariaZh: 'Tela 有 1 个任务排队中',
-        ariaEn: 'Tela has 1 queued task',
+        ariaZh: '创作台有 1 个任务排队中',
+        ariaEn: 'Creative Studio has 1 queued task',
         source,
         detail,
       }
@@ -233,8 +233,8 @@ function deriveTelaStatus(snapshot, outcome) {
       badgeCount: 0,
       labelZh: pctRounded === null ? '运行中' : pctRounded + '%',
       labelEn: pctRounded === null ? 'Running' : pctRounded + '%',
-      ariaZh: 'Tela 正在运行' + (pctRounded === null ? '' : '，进度 ' + pctRounded + '%'),
-      ariaEn: 'Tela running' + (pctRounded === null ? '' : ', ' + pctRounded + '%'),
+      ariaZh: '创作台正在运行' + (pctRounded === null ? '' : '，进度 ' + pctRounded + '%'),
+      ariaEn: 'Creative Studio running' + (pctRounded === null ? '' : ', ' + pctRounded + '%'),
       source,
       detail,
     }
@@ -295,8 +295,8 @@ function detectStatusEvents(tracker, snapshot) {
         id: 'job:' + job.id + ':done',
         phase: 'done',
         source: 'job',
-        titleZh: 'Tela 视频生成完成',
-        titleEn: 'Tela video ready',
+        titleZh: '创作台视频生成完成',
+        titleEn: 'Creative Studio video ready',
         detail: name,
         subZh: name ? name + ' 已保存，点此查看' : '已保存到输出目录，点此查看',
         subEn: name ? name + ' saved — click to view' : 'Saved to outputs — click to view',
@@ -308,11 +308,11 @@ function detectStatusEvents(tracker, snapshot) {
         id: 'job:' + job.id + ':error',
         phase: 'error',
         source: 'job',
-        titleZh: 'Tela 生成失败',
-        titleEn: 'Tela generation failed',
+        titleZh: '创作台生成失败',
+        titleEn: 'Creative Studio generation failed',
         detail: name || err,
-        subZh: err || (name ? name + ' 运行异常，切回查看日志' : '切回 Tela 面板查看日志'),
-        subEn: err || (name ? name + ' failed — open logs' : 'Open Tela panel to inspect logs'),
+        subZh: err || (name ? name + ' 运行异常，切回查看日志' : '切回创作台查看日志'),
+        subEn: err || (name ? name + ' failed — open logs' : 'Open Creative Studio to inspect logs'),
       })
     }
   }
@@ -331,8 +331,8 @@ function detectStatusEvents(tracker, snapshot) {
         id: 'upscale:' + row.id + ':done',
         phase: 'done',
         source: 'upscale',
-        titleZh: 'Tela 超分完成',
-        titleEn: 'Tela upscale ready',
+        titleZh: '创作台超分完成',
+        titleEn: 'Creative Studio upscale ready',
         detail: name,
         subZh: name ? name + ' 已保存，点此查看' : '超分结果已保存，点此查看',
         subEn: name ? name + ' saved — click to view' : 'Upscaled output saved — click to view',
@@ -344,11 +344,11 @@ function detectStatusEvents(tracker, snapshot) {
         id: 'upscale:' + row.id + ':error',
         phase: 'error',
         source: 'upscale',
-        titleZh: 'Tela 超分失败',
-        titleEn: 'Tela upscale failed',
+        titleZh: '创作台超分失败',
+        titleEn: 'Creative Studio upscale failed',
         detail: name || err,
-        subZh: err || '切回 Tela 面板查看超分状态',
-        subEn: err || 'Open Tela panel to inspect upscale status',
+        subZh: err || '切回创作台查看超分状态',
+        subEn: err || 'Open Creative Studio to inspect upscale status',
       })
     }
   }
@@ -361,11 +361,11 @@ function detectStatusEvents(tracker, snapshot) {
         id: 'long:' + (longFilm.finishedAt || 'err') + ':error',
         phase: 'error',
         source: 'longFilm',
-        titleZh: 'Tela 长视频失败',
-        titleEn: 'Tela long video failed',
+        titleZh: '创作台长视频失败',
+        titleEn: 'Creative Studio long video failed',
         detail: err,
-        subZh: err || '切回 Tela 面板查看日志',
-        subEn: err || 'Open Tela panel to inspect logs',
+        subZh: err || '切回创作台查看日志',
+        subEn: err || 'Open Creative Studio to inspect logs',
       })
     } else if (longFilm.output || longFilm.outputName) {
       const name = String(longFilm.outputName || baseName(longFilm.output)).trim()
@@ -373,8 +373,8 @@ function detectStatusEvents(tracker, snapshot) {
         id: 'long:' + (longFilm.finishedAt || 'done') + ':done',
         phase: 'done',
         source: 'longFilm',
-        titleZh: 'Tela 长视频合成完成',
-        titleEn: 'Tela long video ready',
+        titleZh: '创作台长视频合成完成',
+        titleEn: 'Creative Studio long video ready',
         detail: name,
         subZh: name ? name + ' 已保存，点此查看' : '已保存到输出目录，点此查看',
         subEn: name ? name + ' saved — click to view' : 'Saved to outputs — click to view',
@@ -439,8 +439,8 @@ function detectStatusEvents(tracker, snapshot) {
       titleZh: 'Tela 引擎异常停止',
       titleEn: 'Tela engine error',
       detail: '',
-      subZh: '切回 Tela 面板查看日志',
-      subEn: 'Open Tela panel to inspect logs',
+      subZh: '切回创作台查看日志',
+      subEn: 'Open Creative Studio to inspect logs',
     })
   }
 
