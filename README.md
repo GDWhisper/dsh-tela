@@ -46,8 +46,7 @@ English | [中文](README.zh.md)
 1. Install DSH on Windows, then add the plugin in any of these ways (or paste the name/URL into **Plugins → Add plugin**):
 
    ```bash
-   dsh plugin add dsh-studio            # npm package (once published; repository currently at github:GDWhisper/dsh-tela)
-   dsh plugin add github:GDWhisper/dsh-tela
+   dsh plugin add github:GDWhisper/dsh-studio
    # or download the .tgz from the latest GitHub Release and pass its URL to `dsh plugin add`
    ```
 
@@ -104,6 +103,6 @@ npm test               # node:test suites under test/
 
 ---
 
-Repository: <https://github.com/GDWhisper/dsh-tela> · [Latest release](https://github.com/GDWhisper/dsh-tela/releases/latest) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela) · [Changelog](CHANGELOG.md)
+Repository: <https://github.com/GDWhisper/dsh-studio> · [Latest release](https://github.com/GDWhisper/dsh-studio/releases/latest) · npm: [dsh-tela](https://www.npmjs.com/package/dsh-tela) · [Changelog](CHANGELOG.md)
 
 > **Unofficial community project.** Not affiliated with, sponsored by, or endorsed by Sfumato AI / ScrapeGraphAI Inc. This repository does not include tela source code, tela binaries, or model weights; those keep their own licenses (see [License](#license)).

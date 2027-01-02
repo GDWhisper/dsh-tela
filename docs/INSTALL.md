@@ -7,7 +7,7 @@
 
 > 名字说明：界面显示名是 **创作台**，npm 包名为 `dsh-studio`。面板 ID、API 路由、配置文件名和草稿 key 使用 `dsh-studio-workbench` / `studio-workbench`（已从 `dsh-tela-workbench` / `tela-workbench` 迁出），日常不要修改这些内部标识，以免丢配置或草稿。
 >
-> 安装插件：发布到 npm 后可运行 `dsh plugin add dsh-studio`；当前 GitHub 仓库仍为 `GDWhisper/dsh-tela`，可使用 `dsh plugin add github:GDWhisper/dsh-tela` 或 Release 安装包；版本变化见 [CHANGELOG.md](../CHANGELOG.md)。
+> 安装插件：运行 `dsh plugin add github:GDWhisper/dsh-studio` 或使用 GitHub Release 安装包；版本变化见 [CHANGELOG.md](../CHANGELOG.md)。
 
 **打开面板**：
 

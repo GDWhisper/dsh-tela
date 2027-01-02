@@ -891,7 +891,7 @@ test('developer gate routes default to locked, require consent, and reject unaut
   const status = await invokeRoute('GET', '/inspiration/developer')
   assert.equal(status.statusCode, 200)
   assert.equal(status.json.verified, false)
-  assert.equal(status.json.repo, 'GDWhisper/dsh-tela')
+  assert.equal(status.json.repo, 'GDWhisper/dsh-studio')
   assert.equal(status.json.sessionOnly, true)
 
   const search = await invokeRoute('POST', '/inspiration/search', { kind: 'pose', includeNsfw: true })

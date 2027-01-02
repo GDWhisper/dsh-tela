@@ -40,11 +40,11 @@
   "license": "BUSL-1.1",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GDWhisper/dsh-tela.git"
+    "url": "git+https://github.com/GDWhisper/dsh-studio.git"
   },
-  "homepage": "https://github.com/GDWhisper/dsh-tela#readme",
+  "homepage": "https://github.com/GDWhisper/dsh-studio#readme",
   "bugs": {
-    "url": "https://github.com/GDWhisper/dsh-tela/issues"
+    "url": "https://github.com/GDWhisper/dsh-studio/issues"
   },
   "keywords": [
     "dsh",

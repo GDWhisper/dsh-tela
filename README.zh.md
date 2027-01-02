@@ -46,8 +46,7 @@
 1. 在 Windows 上安装 DSH，然后任选一种方式添加插件（也可以在 **插件 → 添加插件** 里粘贴名称或地址）：
 
    ```powershell
-   dsh plugin add dsh-studio            # npm 包（发布后可用；当前 GitHub 仓库仍为 GDWhisper/dsh-tela）
-   dsh plugin add github:GDWhisper/dsh-tela
+   dsh plugin add github:GDWhisper/dsh-studio
    # 或者从最新 GitHub Release 下载 .tgz，再把它的地址传给 `dsh plugin add`
    ```
 
@@ -104,6 +103,6 @@ npm test               # test/ 下的 node:test 测试套件
 
 ---
 
-仓库：<https://github.com/GDWhisper/dsh-tela> · [最新发布](https://github.com/GDWhisper/dsh-tela/releases/latest) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela) · [更新记录](CHANGELOG.md)
+仓库：<https://github.com/GDWhisper/dsh-studio> · [最新发布](https://github.com/GDWhisper/dsh-studio/releases/latest) · npm：[dsh-tela](https://www.npmjs.com/package/dsh-tela) · [更新记录](CHANGELOG.md)
 
 > **本项目是社区作品**，与 Sfumato AI / ScrapeGraphAI Inc. 没有关联，也未获得其赞助或背书。仓库不包含 tela 源码、tela 二进制或模型权重；它们各自遵守自己的许可证（见[许可证](#许可证)）。
